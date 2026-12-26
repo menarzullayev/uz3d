@@ -22,8 +22,9 @@ export const TAXI = {
   /** m/s: slower than this is standing still; faster than `fast` frightens the passenger. */
   stopped: 1,
   fast: 22,
-  /** m/s: a ride finished with a higher average was not driven. */
+  /** m/s: faster than this was not driven. A stalled connection may catch up this many seconds at once. */
   impossible: 45,
+  burstSeconds: 3,
   /** A change of speed harsher than this throws the passenger about, m/s2. */
   harsh: 7,
   offerSeconds: 30,
@@ -49,6 +50,8 @@ export interface TaxiJob {
   /** ms: when the present stage runs out. */
   deadline: number;
   pickedAt: number;
+  /** Where the car was last seen, and how far it may still jump from there, metres. */
+  seen: { x: number; z: number; at: number; room: number };
   /** The ride as it was seen, one sample a second. */
   sample: { x: number; z: number; at: number; speed: number };
   fastSeconds: number;
@@ -98,6 +101,7 @@ export function offerTaxi(
       fare: fareFor(way.metres),
       deadline: now + TAXI.offerSeconds * 1000,
       pickedAt: 0,
+      seen: { x: car.x, z: car.z, at: now, room: TAXI.impossible * TAXI.burstSeconds },
       sample: { x: car.x, z: car.z, at: now, speed: 0 },
       fastSeconds: 0,
       harshMoments: 0,
@@ -109,6 +113,7 @@ export function offerTaxi(
 export function acceptTaxi(job: TaxiJob, car: Car, now: number): boolean {
   if (job.state !== 'offered' || now >= job.deadline) return false;
   job.state = 'accepted';
+  job.seen = { x: car.x, z: car.z, at: now, room: TAXI.impossible * TAXI.burstSeconds };
   // A minute to get going and the straight distance at 14 km/h: generous, streets are never straight.
   job.deadline = now + 60_000 + (between(car, job.pickup) / 4) * 1000;
   return true;
@@ -142,6 +147,18 @@ function watch(job: TaxiJob, car: Car, now: number) {
   job.sample = { x: car.x, z: car.z, at: now, speed };
 }
 
+/**
+ * False when the car got here faster than anything drives. The server's own position check allows a jump of
+ * 150 m after a pause, so the job keeps its own account: room to move fills with time and never piles up.
+ */
+function driven(job: TaxiJob, car: Car, now: number) {
+  const s = job.seen;
+  const refill = (Math.max(0, now - s.at) / 1000) * TAXI.impossible;
+  const room = Math.min(TAXI.impossible * TAXI.burstSeconds, s.room + refill) - Math.hypot(car.x - s.x, car.z - s.z);
+  job.seen = { x: car.x, z: car.z, at: now, room };
+  return room >= 0;
+}
+
 const fail = (job: TaxiJob, why: TaxiFailure) => {
   job.state = 'failed';
   job.why = why;
@@ -156,6 +173,8 @@ export function stepTaxi(job: TaxiJob, car: Car, now: number): TaxiState | undef
     job.state = 'cancelled';
     return job.state;
   }
+  if (!taxiLive(job)) return undefined;
+  if (!driven(job, car, now)) return fail(job, 'too-fast');
   if (job.state === 'accepted') {
     if (now >= job.deadline) return fail(job, 'too-late');
     if (!arrived(car, job.pickup)) return undefined;

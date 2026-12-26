@@ -30,6 +30,7 @@ export interface Change {
 export interface PlayOptions {
   roads: Road[];
   send(id: number, events: PlayEvent[]): void;
+  /** Must not throw: keep what could not be written and try again. */
   store?(change: Change): void;
   /** 0 up to 1. */
   random(): number;
@@ -42,13 +43,14 @@ interface Seat {
   car: Car;
   progress: Progress;
   job?: TaxiJob;
-  nextOffer: number;
 }
 
 export function createPlay(o: PlayOptions) {
   const graph = roadGraph(o.roads);
   const book: Book = newBook();
   const seats = new Map<number, Seat>();
+  /** By player, so that leaving and coming back does not skip the wait. */
+  const nextOffer = new Map<string, number>();
 
   const report = (seat: Seat, job: TaxiJob, now: number): PlayEvent => {
     const target = job.state === 'picked_up' || job.state === 'done' ? job.dropoff : job.pickup;
@@ -80,7 +82,7 @@ export function createPlay(o: PlayOptions) {
     join(id: number, player: string, car: Car, saved?: Saved): boolean {
       if (seats.has(id) || book.balances.has(player)) return false;
       openWallet(book, player, saved?.balance);
-      seats.set(id, { player, car, progress: saved?.progress ?? newProgress(), nextOffer: 0 });
+      seats.set(id, { player, car, progress: saved?.progress ?? newProgress() });
       return true;
     },
     leave(id: number) {
@@ -94,12 +96,16 @@ export function createPlay(o: PlayOptions) {
       const seat = seats.get(id);
       if (!seat) return;
       const refuse = (code: string) => o.send(id, [{ type: 'refused', code }]);
-      if (cmd.type === 'me') return o.send(id, [me(book, seat.progress, seat.player)]);
       const { job } = seat;
+      if (cmd.type === 'me') {
+        // A client that (re)connects forgets its job and hears it again here.
+        const running = job && taxiLive(job) ? [report(seat, job, now)] : [];
+        return o.send(id, [me(book, seat.progress, seat.player), ...running]);
+      }
       if (cmd.do === 'ask') {
         if (job && taxiLive(job)) return refuse('busy');
-        if (now < seat.nextOffer) return refuse('wait');
-        seat.nextOffer = now + BETWEEN_OFFERS;
+        if (now < (nextOffer.get(seat.player) ?? 0)) return refuse('wait');
+        nextOffer.set(seat.player, now + BETWEEN_OFFERS);
         seat.job = offerTaxi(o.newId(), seat.car, graph, o.random, now);
         return seat.job ? o.send(id, [report(seat, seat.job, now)]) : refuse('no-ride-here');
       }

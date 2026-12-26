@@ -118,8 +118,24 @@ export const play: Feature = {
       if (e.code === 'KeyX' && !e.repeat) drop();
     });
 
+    const show = (next: Job | undefined) => {
+      job = next;
+      deadline = performance.now() + (job?.secondsLeft ?? 0) * 1000;
+      if (job) {
+        marker.position.set(job.target[0], 0, job.target[1]);
+        beam.color.set(job.state === 'picked_up' ? 0x3fd07a : 0xffc53d);
+        road.color.copy(beam.color);
+      }
+      line.geometry.dispose();
+      line.geometry = ribbon(job?.route ?? [], 1.8, 0.3);
+      draw();
+    };
+
     link.on((events) => {
       for (const e of events) {
+        // The server repeats a running job right after `me`; one it no longer knows disappears here.
+        if (e.type === 'me') show(undefined);
+        if (e.type === 'refused' && (e.code === 'no-job' || e.code === 'no-offer')) show(undefined);
         if (e.type === 'me') level.textContent = ` · ${t('play.level', { level: e.level })}`;
         if (e.type === 'me' || e.type === 'money') money.textContent = t('play.money', { amount: e.balance });
         if (e.type === 'level') {
@@ -128,19 +144,10 @@ export const play: Feature = {
         }
         if (e.type === 'xp') say(t('play.xp', { gained: e.gained }));
         if (e.type === 'refused') say(t(`play.refused.${e.code}`));
-        if (e.type === 'job') {
-          job = e;
-          deadline = performance.now() + e.secondsLeft * 1000;
-          marker.position.set(e.target[0], 0, e.target[1]);
-          beam.color.set(e.state === 'picked_up' ? 0x3fd07a : 0xffc53d);
-          road.color.copy(beam.color);
-          line.geometry.dispose();
-          line.geometry = ribbon(e.route, 1.8, 0.3);
-          draw();
-        }
+        if (e.type === 'job') show(e);
       }
     });
-    draw();
+    show(undefined);
     link.send({ type: 'me' });
 
     update = () => {

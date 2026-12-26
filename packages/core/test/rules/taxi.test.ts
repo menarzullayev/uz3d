@@ -43,7 +43,7 @@ function town() {
     for (let i = 0; i < seconds * 10; i++) play.tick((now += 100));
   };
   /** Drives the streets to a point at a steady speed, then stands still. */
-  const drive = (to: [number, number], metresPerSecond = 12) => {
+  const drive = (to: [number, number], metresPerSecond = 12, rest = 0) => {
     const way = wayBetween(graph, nearest(graph, car.x, car.z), nearest(graph, ...to))!;
     for (let i = 2; i < way.line.length; i += 2) {
       for (;;) {
@@ -60,7 +60,7 @@ function town() {
         if (left <= step) break;
       }
     }
-    car.speed = 0;
+    car.speed = rest;
     wait(0.2);
   };
   const command = (what: 'ask' | 'accept' | 'cancel') => play.command(1, { type: 'job', kind: 'taxi', do: what }, now);
@@ -70,7 +70,33 @@ function town() {
   };
   const job = () => sent.findLast((e) => e.type === 'job')!;
   const refusals = () => sent.flatMap((e) => (e.type === 'refused' ? [e.code] : []));
-  return { play, car, sent, stored, wait, drive, command, me, job, refusals };
+  /** Drives in jerks: two seconds at a brisk speed, two seconds stopped dead. */
+  const jerk = (to: [number, number]) => {
+    const way = wayBetween(graph, nearest(graph, car.x, car.z), nearest(graph, ...to))!;
+    let ticks = 0;
+    for (let i = 2; i < way.line.length; ) {
+      const moving = ticks++ % 40 < 20;
+      let step = moving ? 1.8 : 0;
+      while (step > 1e-9 && i < way.line.length) {
+        const dx = way.line[i] - car.x;
+        const dz = way.line[i + 1] - car.z;
+        const left = Math.hypot(dx, dz);
+        const part = Math.min(left, step);
+        if (left > 1e-6) {
+          car.x += (dx / left) * part;
+          car.z += (dz / left) * part;
+        }
+        step -= part;
+        if (part >= left) i += 2;
+      }
+      car.speed = moving ? 18 : 0;
+      play.tick((now += 100));
+    }
+    car.speed = 0;
+    wait(0.2);
+  };
+  const at = () => now;
+  return { play, car, sent, stored, wait, drive, jerk, command, me, job, refusals, at };
 }
 
 /** Ask, accept, pick up and arrive. */
@@ -149,22 +175,53 @@ test('a crawl costs stars, and past the deadline the passenger leaves unpaid', (
   assert.deepEqual([late.job().state, late.job().why, late.me().balance], ['failed', 'too-late', 0]);
 });
 
-test('a ride that was not driven is not paid', () => {
+test('jerking the passenger about costs stars even at a lawful speed', () => {
   const t = town();
   t.command('ask');
   t.command('accept');
   t.drive(t.job().target);
-  [t.car.x, t.car.z] = t.job().target;
-  t.wait(2);
-  assert.deepEqual([t.job().state, t.job().why, t.me().balance], ['failed', 'too-fast', 0]);
+  t.jerk(t.job().target);
+  assert.equal(t.job().state, 'done');
+  assert.equal(t.job().rating, 3);
+});
+
+test('a jump to the passenger or to the drop-off is not paid, however long one waits first', () => {
+  for (const waited of [0, 200]) {
+    const t = town();
+    t.command('ask');
+    t.command('accept');
+    t.drive(t.job().target);
+    t.wait(waited);
+    [t.car.x, t.car.z] = t.job().target;
+    t.wait(2);
+    assert.deepEqual([t.job().state, t.job().why, t.me().balance], ['failed', 'too-fast', 0], `after ${waited} s`);
+  }
+  const t = town();
+  t.command('ask');
+  t.command('accept');
+  t.wait(30);
+  t.car.x += 140;
+  t.wait(0.1);
+  assert.deepEqual([t.job().state, t.job().why], ['failed', 'too-fast']);
+});
+
+test('a connection that stalls and catches up is not called a jump', () => {
+  const t = town();
+  t.command('ask');
+  t.command('accept');
+  t.wait(3);
+  t.car.x += 100;
+  t.wait(5);
+  t.car.x += 100;
+  t.wait(1);
+  assert.equal(t.job().state, 'accepted');
 });
 
 test('passing the passenger without stopping picks nobody up', () => {
   const t = town();
   t.command('ask');
   t.command('accept');
-  [t.car.x, t.car.z] = t.job().target;
-  t.car.speed = TAXI.stopped;
+  t.drive(t.job().target, 12, TAXI.stopped);
   t.wait(3);
   assert.equal(t.job().state, 'accepted');
   t.car.speed = 0;
@@ -190,6 +247,22 @@ test('orders cannot be stacked, spammed or accepted late', () => {
   assert.equal(t.job().state, 'cancelled');
   t.command('ask');
   assert.deepEqual(t.refusals(), ['no-offer', 'no-job', 'busy', 'no-offer', 'wait']);
+  t.play.leave(1);
+  t.play.join(1, 'p', t.car);
+  t.command('ask');
+  assert.equal(t.refusals().at(-1), 'wait', 'coming back does not skip the wait');
+});
+
+test('asking who I am repeats a running job, so a client that reconnects finds it', () => {
+  const t = town();
+  t.command('ask');
+  t.command('accept');
+  t.sent.length = 0;
+  t.play.command(1, { type: 'me' }, t.at());
+  assert.deepEqual(
+    t.sent.map((e) => e.type),
+    ['me', 'job'],
+  );
 });
 
 test('one player sits once; leaving mid ride pays nothing and frees the wallet', () => {
