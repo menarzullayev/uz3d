@@ -107,6 +107,22 @@ test('it is bought from in front of it, with enough money, up to the limit of th
   }
 });
 
+test('selling makes room under the limit', () => {
+  const m = market();
+  const stand = (i: number) => {
+    m.cars[0].x = i * 100 - 5;
+    return ['a', 'b', 'c'][i];
+  };
+  m.buy(1, stand(0));
+  m.buy(1, stand(1));
+  m.say(1, { type: 'property', do: 'sell', building: 'a' });
+  m.buy(1, stand(2));
+  assert.deepEqual(
+    m.of(m.say(1, { type: 'me' }), 'estate').owned.map((o) => o.id),
+    ['b', 'c'],
+  );
+});
+
 test('rent gathers with time up to a week and is collected once', () => {
   const m = market();
   m.buy(1, 'a');

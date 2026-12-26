@@ -141,9 +141,22 @@ const paid = (posted: Posted, amount: number, deed: Deed): Dealt => {
 
 /** Who owns which building. `saved` is game.property as it was stored. */
 export function createEstate(book: Book, saved: readonly Deed[] = []) {
-  const deeds = new Map(saved.map((d) => [d.building, { ...d }]));
+  const deeds = new Map<string, Deed>();
+  /** By owner, so that a message of one player never looks through the whole city. */
+  const holdings = new Map<string, Set<string>>();
   const world = worldAccount('property');
-  const owned = (player: string) => [...deeds.values()].filter((d) => d.owner === player);
+  const keep = (d: Deed) => {
+    deeds.set(d.building, d);
+    const set = holdings.get(d.owner);
+    if (set) set.add(d.building);
+    else holdings.set(d.owner, new Set([d.building]));
+  };
+  const drop = (d: Deed) => {
+    deeds.delete(d.building);
+    holdings.get(d.owner)?.delete(d.building);
+  };
+  for (const d of saved) keep({ ...d });
+  const owned = (player: string) => Array.from(holdings.get(player) ?? [], (b) => deeds.get(b)!);
   return {
     get: (building: string) => deeds.get(building),
     owned,
@@ -157,7 +170,7 @@ export function createEstate(book: Book, saved: readonly Deed[] = []) {
         price,
         deed,
       );
-      if (result.ok) deeds.set(b.id, deed);
+      if (result.ok) keep(deed);
       return result;
     },
     /** Sells back to the city; rent not yet collected is paid with it. */
@@ -167,7 +180,7 @@ export function createEstate(book: Book, saved: readonly Deed[] = []) {
       const amount = resaleOf(deed.price) + rentDue(deed, now);
       const key = `sell:${building}:${player}:${deed.boughtAt}`;
       const result = paid(transfer(book, key, 'property', world, player, amount), amount, deed);
-      if (result.ok) deeds.delete(building);
+      if (result.ok) drop(deed);
       return result;
     },
     collect(player: string, building: string, now: number): Dealt {
@@ -180,14 +193,15 @@ export function createEstate(book: Book, saved: readonly Deed[] = []) {
       const key = `rent:${building}:${player}:${deed.collectedAt}`;
       const next = { ...deed, collectedAt: now };
       const result = paid(transfer(book, key, 'property', world, player, amount), amount, next);
-      if (result.ok) deeds.set(building, next);
+      if (result.ok) keep(next);
       return result;
     },
     /** A player who is not kept (a guest) gives everything up. */
     release(player: string): string[] {
-      const gone = owned(player).map((d) => d.building);
-      for (const b of gone) deeds.delete(b);
-      return gone;
+      const gone = owned(player);
+      for (const d of gone) drop(d);
+      holdings.delete(player);
+      return gone.map((d) => d.building);
     },
   };
 }

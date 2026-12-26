@@ -1,6 +1,7 @@
 // Owning buildings: E shows the one the car stands by, with its price and rent; it can be bought or sold, and H
 // collects the rent of everything owned. The server decides all of it.
 import type { PlayCommand, PlayEvent } from '@uz3d/core/rules/messages';
+import { distanceTo, PROPERTY } from '@uz3d/core/rules/property';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
 import { ribbon } from './ribbon.ts';
@@ -90,8 +91,8 @@ export function createEstateCard(
     tick() {
       const player = ctx.find('player');
       if (!view || !player) return;
-      const [x, z] = view.outline;
-      if (Math.hypot(x - player.position.x, z - player.position.z) < 150) return;
+      // Measured to the walls, as the server does: large buildings reach far from any one corner.
+      if (distanceTo(view.outline, player.position.x, player.position.z) < PROPERTY.reach + 20) return;
       view = undefined;
       draw();
     },
