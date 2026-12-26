@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "types": "tsc --noEmit"
+    "types": "tsc --noEmit",
+    "test": "node --test --test-force-exit --test-timeout=60000 \"test/**/*.test.ts\""
   },
   "dependencies": {
     "@uz3d/core": "workspace:*",

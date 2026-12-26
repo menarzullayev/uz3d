@@ -8,18 +8,20 @@ import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { SKY } from '../engine/stage.ts';
 
 type Corner = 'fl' | 'fr' | 'rl' | 'rr';
+/** One entry of vehicles.json, written by pipeline/cars. */
 export interface CarInfo {
-  nomi: string;
-  haqiqiy?: boolean;
-  ulush: number;
-  rang: boolean;
-  L: number;
-  W: number;
-  H: number;
-  r: number;
-  eni: number;
-  wheel: Record<Corner, { p: [number, number, number]; tri: number }>;
-  uchburchak: number[];
+  name: string;
+  /** How often it appears in the street, relative to the others. */
+  share: number;
+  /** The body takes any colour; taxis, trucks and buses keep their own. */
+  paintable: boolean;
+  length: number;
+  width: number;
+  height: number;
+  wheelRadius: number;
+  wheels: Record<Corner, { at: [number, number, number]; triangles: number }>;
+  /** Body triangles: near, mid, far. */
+  triangles: number[];
 }
 const CORNERS: Corner[] = ['fl', 'fr', 'rl', 'rr'],
   NEAR = [32, 95],
@@ -47,7 +49,7 @@ export async function loadFleet(renderer: THREE.WebGLRenderer, big: boolean, cou
   const manager = new KTX2Loader().setTranscoderPath('basis/').detectSupport(renderer);
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),
     [info, gltf, map] = await Promise.all([
-      fetch(`${base}fleet.json`).then((r) => r.json()) as Promise<Record<string, CarInfo>>,
+      fetch(`${base}vehicles.json`).then((r) => r.json()) as Promise<Record<string, CarInfo>>,
       loader.loadAsync(`${base}fleet.glb`),
       manager.loadAsync(`${base}plates-${big ? 4096 : 2048}.ktx2`),
     ]);
@@ -113,17 +115,17 @@ export async function loadFleet(renderer: THREE.WebGLRenderer, big: boolean, cou
   mesh.name = 'park';
   const id = new Map([...meshes].map(([n, g]) => [n, mesh.addGeometry(g)])),
     kinds = Object.keys(info),
-    total = kinds.reduce((a, k) => a + info[k].ulush, 0);
+    total = kinds.reduce((a, k) => a + info[k].share, 0);
   // Deterministic choice, so every run and every device shows the same street.
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
     pick = () => {
       let r = rnd() * total;
-      for (const k of kinds) if ((r -= info[k].ulush) <= 0) return k;
+      for (const k of kinds) if ((r -= info[k].share) <= 0) return k;
       return kinds[0];
     };
   const colour = (k: string) =>
-    !info[k].rang
+    !info[k].paintable
       ? WHITE
       : k === 'damas' || k === 'labo'
         ? COLOURS[Math.floor(rnd() * 60) % 60]
@@ -141,7 +143,7 @@ export async function loadFleet(renderer: THREE.WebGLRenderer, big: boolean, cou
       return i;
     }),
     size = new Float32Array(count * 3);
-  cars.forEach((c, n) => size.set([info[c.k].W / 2, info[c.k].H, info[c.k].L / 2], n * 3));
+  cars.forEach((c, n) => size.set([info[c.k].width / 2, info[c.k].height, info[c.k].length / 2], n * 3));
   const M = new THREE.Matrix4(),
     B = new THREE.Matrix4(),
     R = new THREE.Matrix4(),
@@ -157,10 +159,10 @@ export async function loadFleet(renderer: THREE.WebGLRenderer, big: boolean, cou
     steer: number,
     lift: number,
   ) => {
-    const w = info[k].wheel[c.slice(-2) as Corner],
+    const w = info[k].wheels[c.slice(-2) as Corner],
       i = pool[slot];
     mesh.setGeometryIdAt(i, id.get(`${k}_${c}`)!);
-    M.makeTranslation(w.p[0], w.p[1] + lift, w.p[2])
+    M.makeTranslation(w.at[0], w.at[1] + lift, w.at[2])
       .multiply(S.makeRotationY(steer))
       .multiply(R.makeRotationX(spin))
       .premultiply(body);
@@ -181,7 +183,7 @@ export async function loadFleet(renderer: THREE.WebGLRenderer, big: boolean, cou
     spot.setMatrixAt(
       n,
       M.copy(body)
-        .multiply(S.makeScale(info[k].W * 1.42, 1, info[k].L * 1.2))
+        .multiply(S.makeScale(info[k].width * 1.42, 1, info[k].length * 1.2))
         .multiply(R.makeTranslation(0, 0.035, 0)),
     );
   };
@@ -192,7 +194,6 @@ export async function loadFleet(renderer: THREE.WebGLRenderer, big: boolean, cou
     wanted = '';
   /** Fetches the fine version of one car and puts it in place of the previous one. */
   const fetchFine = async (kind: string) => {
-    if (!info[kind].haqiqiy) return false;
     wanted = kind;
     if (id.has(kind + '_h')) return true;
     const g = await loader.loadAsync(`${base}hero-${big ? 'high' : 'low'}-${kind}.glb`),
@@ -230,7 +231,7 @@ export async function loadFleet(renderer: THREE.WebGLRenderer, big: boolean, cou
         const step = Math.hypot(x - c.x, z - c.z);
         c.x = x;
         c.z = z;
-        if (step < 3) c.spin += step / info[c.k].r;
+        if (step < 3) c.spin += step / info[c.k].wheelRadius;
         const show = d < far;
         if (mesh.getVisibleAt(c.i) !== show) mesh.setVisibleAt(c.i, show);
         if (!show) {
@@ -269,7 +270,7 @@ export async function loadFleet(renderer: THREE.WebGLRenderer, big: boolean, cou
     },
     /** The player's car: shown at once in the street version, replaced by the fine one as soon as it has arrived. */
     async player(kind: string, paint: number) {
-      if (!info[kind]) throw new Error(`bunday mashina yo'q: ${kind}`);
+      if (!info[kind]) throw new Error(`unknown vehicle: ${kind}`);
       const put = () => {
         mineFine = id.has(kind + '_h') ? 'h' : '';
         mineKind = kind;
@@ -280,14 +281,14 @@ export async function loadFleet(renderer: THREE.WebGLRenderer, big: boolean, cou
           for (let i = 0; i < 4; i++) mesh.setVisibleAt(pool[POOL * 4 + i], true);
         }
         mesh.setGeometryIdAt(mine, body);
-        mesh.setColorAt(mine, info[kind].rang ? new THREE.Color(paint) : WHITE);
+        mesh.setColorAt(mine, info[kind].paintable ? new THREE.Color(paint) : WHITE);
       };
       if (mine >= 0) mesh.setGeometryIdAt(mine, id.get(kind + '_0')!);
       CORNERS.forEach((c, i) => mesh.setGeometryIdAt(pool[POOL * 4 + i], id.get(`${kind}_${c}`)!));
       mineKind = kind;
       mineFine = '';
       if (mine < 0) put();
-      else mesh.setColorAt(mine, info[kind].rang ? new THREE.Color(paint) : WHITE);
+      else mesh.setColorAt(mine, info[kind].paintable ? new THREE.Color(paint) : WHITE);
       if ((await fetchFine(kind)) && mineKind === kind) put();
     },
     drive(p: Pose, ground: number) {
@@ -308,13 +309,13 @@ export async function loadFleet(renderer: THREE.WebGLRenderer, big: boolean, cou
       spot.count = stills;
       spot.instanceMatrix.needsUpdate = true;
       mesh.setMatrixAt(i, at);
-      mesh.setColorAt(i, info[kind].rang ? new THREE.Color(paint) : WHITE);
+      mesh.setColorAt(i, info[kind].paintable ? new THREE.Color(paint) : WHITE);
       const w: number[] = [];
       if (lod === 0)
         for (const c of CORNERS) {
           const n = mesh.addInstance(id.get(`${kind}_${c}`)!);
           mesh.setColorAt(n, WHITE);
-          mesh.setMatrixAt(n, new THREE.Matrix4().makeTranslation(...info[kind].wheel[c].p).premultiply(at));
+          mesh.setMatrixAt(n, new THREE.Matrix4().makeTranslation(...info[kind].wheels[c].at).premultiply(at));
           w.push(n);
         }
       const set = (h: string) => {

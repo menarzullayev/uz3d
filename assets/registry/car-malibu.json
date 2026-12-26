@@ -1,0 +1,42 @@
+{
+  "code": "car-malibu",
+  "kind": "vehicle",
+  "name": {
+    "uz": "Malibu"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "cars/hero-low-malibu.glb",
+        "bytes": 248616,
+        "sha256": "ec7dbe201b90d375b7a78b448738b22dffb086df48bf0cc3c12551c4727b6d2e",
+        "triangles": 17993
+      }
+    ],
+    "mid": [
+      {
+        "path": "cars/hero-high-malibu.glb",
+        "bytes": 642768,
+        "sha256": "309f382ea287d46b506e70c91df9458d4fda2d2fe618bacc628f72b24067d14f",
+        "triangles": 59979
+      }
+    ],
+    "high": [
+      {
+        "path": "cars/hero-high-malibu.glb",
+        "bytes": 642768,
+        "sha256": "309f382ea287d46b506e70c91df9458d4fda2d2fe618bacc628f72b24067d14f",
+        "triangles": 59979
+      }
+    ]
+  },
+  "size": [4.93, 1.85, 1.49],
+  "source": [
+    {
+      "title": "Chevrolet Malibu 2021",
+      "author": "ItsDiyor",
+      "url": "https://sketchfab.com/3d-models/none-cd2db315d2284c7e9cf1bc07dde42eb1",
+      "date": "2026-12-27"
+    }
+  ]
+}

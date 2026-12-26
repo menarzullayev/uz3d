@@ -1,8 +1,8 @@
 #!/bin/sh
 # Every commit that leaves this computer is searched, not only the last state.
 zero=0000000000000000000000000000000000000000
-while read -r _ local _ remote; do
+while read -r _ local _ _; do
   [ "$local" = "$zero" ] && continue
-  if [ "$remote" = "$zero" ]; then set -- "$local" --not --remotes=origin; else set -- "$local" "^$remote"; fi
-  node tools/secrets.mjs --range "$@" || exit 1
+  # Only what the server does not have yet: a merge of main brings in commits that are already public.
+  node tools/secrets.mjs --range "$local" --not --remotes=origin || exit 1
 done

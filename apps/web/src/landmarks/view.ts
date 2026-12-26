@@ -1,0 +1,92 @@
+// Model viewer for development: /src/landmarks/view.html?asset=<code>&tier=low|mid|high
+// Without ?asset every model stands in a grid at its nearest level; with it, all levels of one model, near to far.
+import type { AssetEntry } from '@uz3d/core';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { chooseTier, createStage } from '../engine/stage.ts';
+import { createLibrary } from './library.ts';
+
+const entries = Object.values(
+  import.meta.glob<AssetEntry>('../../../../assets/registry/*.json', { eager: true, import: 'default' }),
+)
+  .filter((e) => ['prop', 'plant', 'landmark', 'material'].includes(e.kind))
+  .sort((a, b) => a.code.localeCompare(b.code));
+const params = new URLSearchParams(location.search);
+const tier = chooseTier(params);
+const asked = params.get('asset') ?? '';
+const info = document.getElementById('info')!;
+
+const nav = document.querySelector('nav')!;
+const link = (label: string, asset: string, quality: string, current: boolean) => {
+  const a = Object.assign(document.createElement('a'), { textContent: label, href: `?asset=${asset}&tier=${quality}` });
+  a.ariaCurrent = String(current);
+  nav.append(a);
+};
+for (const quality of ['low', 'mid', 'high']) link(quality, asked, quality, quality === tier);
+link('Hammasi', '', tier, !asked);
+for (const e of entries) link(e.name.uz, e.code, tier, e.code === asked);
+
+const stage = createStage(document.getElementById('view') as HTMLCanvasElement, tier);
+const library = createLibrary(stage.renderer, '/assets/', '/basis/');
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(600, 600).rotateX(-Math.PI / 2),
+  new THREE.MeshStandardMaterial({ color: 0x8f9290, roughness: 0.95 }),
+);
+ground.receiveShadow = true;
+/** A person of 1.75 m, to judge sizes. */
+const person = new THREE.Mesh(
+  new THREE.CapsuleGeometry(0.22, 1.31, 4, 12).translate(0, 0.875, 0),
+  new THREE.MeshStandardMaterial({ color: 0x3c6e8f }),
+);
+person.castShadow = true;
+stage.scene.add(ground, person);
+
+const chosen = asked ? entries.filter((e) => e.code === asked) : entries;
+if (!chosen.length) info.textContent = `Model topilmadi: ${asked || 'registry boş'}`;
+const lines: string[] = [];
+const shown = new THREE.Group();
+stage.scene.add(shown);
+try {
+  const gap = Math.max(1, ...chosen.map((e) => Math.max(e.size![0], e.size![1]))) * 1.3 + 0.4;
+  if (asked)
+    for (const e of chosen) {
+      const levels = await library.load(e, tier);
+      for (const [i, model] of levels.entries()) {
+        model.position.x = i * gap;
+        shown.add(model);
+        const file = e.files[tier][i];
+        lines.push(`${i}-daraja: ${file.triangles} uçburçak, ${(file.bytes / 1024).toFixed(0)} KB`);
+      }
+      lines.unshift(`${e.name.uz} (${e.code}): ${e.size!.join(' × ')} m, ${tier}. Çapdan öngga: yaqindan uzoqqa`);
+    }
+  else {
+    const columns = Math.ceil(Math.sqrt(chosen.length * 2));
+    for (const [n, e] of chosen.entries()) {
+      const [model] = await library.load({ ...e, files: { ...e.files, [tier]: [e.files[tier][0]] } }, tier);
+      model.position.set((n % columns) * gap, 0, Math.floor(n / columns) * gap);
+      shown.add(model);
+    }
+    lines.push(`${chosen.length} model, ${tier}, eng yaqin daraja`);
+  }
+} catch (e) {
+  lines.push(`Yuklab bölmadi: ${(e as Error).message}`);
+  console.error(e);
+}
+
+const box = new THREE.Box3().setFromObject(shown);
+if (box.isEmpty()) box.set(new THREE.Vector3(-1, 0, -1), new THREE.Vector3(1, 2, 1));
+const centre = box.getCenter(new THREE.Vector3());
+const size = box.getSize(new THREE.Vector3());
+person.position.set(box.min.x - 0.7, 0, centre.z);
+const orbit = new OrbitControls(stage.camera, stage.canvas);
+orbit.target.copy(centre);
+orbit.maxPolarAngle = 1.55;
+const distance = Math.max(size.x + 1.5, size.y * 2, size.z * 1.5) / stage.camera.aspect ** 0.5 + 2;
+stage.camera.position.set(centre.x + distance * 0.25, centre.y + distance * 0.45, box.max.z + distance);
+stage.renderer.setAnimationLoop(() => {
+  orbit.update();
+  stage.render();
+  const c = stage.counters();
+  info.textContent = `${lines.join('\n')}\nEkranda (soya bilan): ${c.triangles} uçburçak, ${c.calls} çizma`;
+});
+Object.assign(window, { viewer: { stage, shown, orbit, entries } });
