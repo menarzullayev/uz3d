@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./fonts.css": "./src/fonts.css"
   },
   "scripts": {
     "types": "tsc --noEmit",
@@ -13,5 +14,9 @@
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"
+  },
+  "dependencies": {
+    "@fontsource-variable/onest": "^6.0.0",
+    "@fontsource/fira-sans-extra-condensed": "^6.0.0"
   }
 }

@@ -1,0 +1,272 @@
+// Accounts and sessions against a real database, real HTTP and a real game server.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createHash, generateKeyPairSync } from 'node:crypto';
+import path from 'node:path';
+import { after, before, test } from 'node:test';
+import pg from 'pg';
+import { ticketIdentify } from '../../game/src/identify.ts';
+import { startServer } from '../../game/src/server.ts';
+import { connect } from '../../game/test/client.ts';
+import { createApp } from '../dist/app.js';
+
+const live = process.env.TEST_DATABASE_URL;
+assert.ok(live, 'run through `pnpm test`, which starts the database');
+const { privateKey, publicKey } = generateKeyPairSync('ed25519');
+const env = {
+  DATABASE_URL: live,
+  TICKET_PRIVATE_KEY: privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64'),
+  API_CORS_ORIGINS: 'http://game.test',
+  API_GUEST_LIMIT: '8',
+};
+Object.assign(process.env, env);
+
+let app;
+let url;
+let game;
+const db = new pg.Client({ connectionString: live });
+const rows = async (sql, values) => (await db.query(sql, values)).rows;
+const start = async () => {
+  app = await createApp();
+  await app.listen(0, '127.0.0.1');
+  url = (await app.getUrl()).replace('[::1]', '127.0.0.1');
+};
+before(async () => {
+  await db.connect();
+  await start();
+  game = await startServer({
+    ...{ host: '127.0.0.1', port: 0, maxPlayers: 10, city: 'test', spawn: [0, 0.6, 0, 0] },
+    identify: ticketIdentify(publicKey),
+  });
+});
+after(async () => {
+  await game.stop();
+  await app.close();
+  await db.end();
+});
+
+let address = 0;
+/** Every call comes from a new address unless one is given, so the guest limit does not get in the way. */
+async function call(method, route, { token, ip = `203.0.113.${++address}`, headers = {} } = {}) {
+  const r = await fetch(url + route, {
+    method,
+    headers: { 'x-forwarded-for': ip, ...(token && { authorization: `Bearer ${token}` }), ...headers },
+  });
+  const text = await r.text();
+  return { status: r.status, headers: r.headers, body: text ? JSON.parse(text) : undefined };
+}
+const guest = async () => {
+  const r = await call('POST', '/auth/guest');
+  assert.equal(r.status, 201);
+  return r.body;
+};
+const sessionId = (token) => token.split('.')[0];
+
+test('a guest gets an account, a player and a session whose secret is not stored', async () => {
+  const r = await call('POST', '/auth/guest');
+  assert.equal(r.status, 201);
+  assert.equal(r.headers.get('cache-control'), 'no-store');
+  const { token, account } = r.body;
+  assert.match(token, /^[0-9a-f-]{36}\.[A-Za-z0-9_-]{43}$/);
+  assert.match(account.code, /^[2-9A-HJKMNP-Z]{10}$/);
+  assert.deepEqual([account.state, account.age], ['guest', 'teen']);
+  const [s] = await rows(
+    `select s.refresh_hash, s.ip, a.public_code, a.state, p.display_name, g.id as player
+     from iam.session s join iam.account a on a.id = s.account_id
+     join iam.profile p on p.account_id = a.id join game.player g on g.account_id = a.id where s.id = $1`,
+    [sessionId(token)],
+  );
+  assert.deepEqual([s.public_code, s.state, s.display_name, s.ip], [account.code, 'guest', account.name, null]);
+  assert.equal(s.refresh_hash, createHash('sha256').update(token.split('.')[1]).digest('hex'));
+  assert.deepEqual((await call('GET', '/me', { token })).body, account);
+});
+
+test('anything but a live token of an open account is refused', async () => {
+  const mine = await guest();
+  const other = await guest();
+  const [id, secret] = mine.token.split('.');
+  const bad = [
+    undefined,
+    'x',
+    `${id}.`,
+    `${id}.${'A'.repeat(43)}`,
+    `${sessionId(other.token)}.${secret}`,
+    `00000000-0000-0000-0000-000000000000.${secret}`,
+    `' or 1=1 --.${secret}`,
+    `${mine.token}x`,
+    'x'.repeat(8000),
+  ];
+  for (const token of bad) assert.equal((await call('GET', '/me', { token })).status, 401, String(token).slice(0, 60));
+  assert.equal((await call('POST', '/game/ticket', {})).status, 401);
+  assert.equal((await call('POST', '/auth/logout', {})).status, 401);
+  assert.equal((await call('GET', '/me', { token: mine.token })).status, 200, 'guessing does not end a session');
+
+  await db.query("update iam.session set expires_at = now() - interval '1 second' where id = $1", [id]);
+  assert.equal((await call('GET', '/me', { token: mine.token })).status, 401, 'expired');
+  await db.query(
+    "update iam.account set state = 'suspended' where id = (select account_id from iam.session where id = $1)",
+    [sessionId(other.token)],
+  );
+  assert.equal((await call('GET', '/me', { token: other.token })).status, 403, 'suspended');
+  assert.equal((await call('POST', '/game/ticket', { token: other.token })).status, 403);
+});
+
+test('logout ends that session only, and use keeps a session alive', async () => {
+  const a = await guest();
+  const b = await guest();
+  assert.equal((await call('POST', '/auth/logout', { token: a.token })).status, 204);
+  assert.equal((await call('GET', '/me', { token: a.token })).status, 401);
+  await db.query("update iam.session set expires_at = now() + interval '1 day' where id = $1", [sessionId(b.token)]);
+  assert.equal((await call('GET', '/me', { token: b.token })).status, 200);
+  const [s] = await rows("select expires_at > now() + interval '89 days' as long from iam.session where id = $1", [
+    sessionId(b.token),
+  ]);
+  assert.equal(s.long, true);
+});
+
+test('a ticket from the API opens the game server, once', async () => {
+  const me = await guest();
+  const r = await call('POST', '/game/ticket', { token: me.token });
+  assert.equal(r.status, 201);
+  assert.equal(r.body.expiresIn, 60);
+  const first = await connect(game.port);
+  first.hello(r.body.ticket);
+  await first.welcome();
+  for (const token of [r.body.ticket, me.token]) {
+    const c = await connect(game.port); // used already, and the session token itself is not a ticket
+    c.hello(token);
+    await c.error('bad-token');
+  }
+  first.ws.close();
+});
+
+test('a session outlives a restart of the API', async () => {
+  const me = await guest();
+  await app.close();
+  await start();
+  assert.equal((await call('GET', '/me', { token: me.token })).status, 200);
+});
+
+test('a guest is created whole or not at all, and the error says nothing', async () => {
+  const count = async () => (await rows('select count(*)::int as n from iam.account'))[0].n;
+  const before = await count();
+  await db.query(`create function public.refuse() returns trigger language plpgsql as
+    $$ begin raise exception 'secret detail'; end $$;
+    create trigger refuse before insert on game.player for each row execute function public.refuse()`);
+  try {
+    const r = await call('POST', '/auth/guest');
+    assert.equal(r.status, 500);
+    assert.doesNotMatch(JSON.stringify(r.body), /secret detail|player/);
+    assert.equal(await count(), before);
+  } finally {
+    await db.query('drop trigger refuse on game.player; drop function public.refuse()');
+  }
+});
+
+test('new guests are limited by network', async () => {
+  const from = async (ip) => (await call('POST', '/auth/guest', { ip })).status;
+  for (let i = 0; i < 8; i++) assert.equal(await from('198.51.100.7'), 201);
+  assert.equal(await from('198.51.100.7'), 429);
+  assert.equal(await from('198.51.100.8'), 201, 'another address');
+  assert.equal(await from('192.0.2.1, 198.51.100.7'), 429, 'a made up first hop does not help');
+  for (let i = 0; i < 8; i++) assert.equal(await from(`2001:db8:1:2::${i + 1}`), 201);
+  assert.equal(await from('2001:db8:1:2:ffff:ffff:ffff:ffff'), 429, 'the same /64');
+});
+
+test('a whole IPv6 /48 has a limit of its own', async () => {
+  const from = async (ip) => (await call('POST', '/auth/guest', { ip })).status;
+  for (let net = 1; net <= 10; net++)
+    for (let i = 1; i <= 8; i++) assert.equal(await from(`2001:db8:aaaa:${net}::${i}`), 201);
+  assert.equal(await from('2001:db8:aaaa:99::1'), 429);
+  assert.equal(await from('2001:db8:bbbb:99::1'), 201);
+});
+
+test('another site cannot make guests through its visitors', async () => {
+  const from = async (origin) => (await call('POST', '/auth/guest', { headers: { origin } })).status;
+  assert.equal(await from('http://evil.test'), 403);
+  assert.equal(await from('null'), 403);
+  assert.equal(await from('http://game.test'), 201);
+});
+
+test('one address cannot flood the API', async () => {
+  process.env.API_REQUEST_LIMIT = '5';
+  await app.close();
+  await start();
+  try {
+    const ip = '192.0.2.77';
+    for (let i = 0; i < 5; i++) assert.equal((await call('GET', '/health', { ip })).status, 200);
+    assert.equal((await call('GET', '/health', { ip })).status, 429);
+    assert.equal((await call('GET', '/me', { ip })).status, 429, 'every route');
+    assert.equal((await call('GET', '/health')).status, 200, 'others go on');
+  } finally {
+    delete process.env.API_REQUEST_LIMIT;
+    await app.close();
+    await start();
+  }
+});
+
+test('only listed origins may read answers from a browser', async () => {
+  const ask = async (origin) =>
+    (
+      await fetch(`${url}/me`, {
+        method: 'OPTIONS',
+        headers: { origin, 'access-control-request-method': 'GET', 'access-control-request-headers': 'authorization' },
+      })
+    ).headers.get('access-control-allow-origin');
+  assert.equal(await ask('http://game.test'), 'http://game.test');
+  assert.equal(await ask('http://evil.test'), null);
+});
+
+test('without a ticket key guests still work and the ticket says why not', async () => {
+  delete process.env.TICKET_PRIVATE_KEY;
+  await app.close();
+  await start();
+  const me = await guest();
+  const r = await call('POST', '/game/ticket', { token: me.token });
+  assert.equal(r.status, 503);
+  assert.match(r.body.message, /no ticket key/);
+  Object.assign(process.env, env);
+  await app.close();
+  await start();
+});
+
+test('a killed API leaves only whole accounts, and they still log in', async () => {
+  const run = async () => {
+    const child = spawn(process.execPath, [path.join(import.meta.dirname, '../dist/main.js')], {
+      env: { ...process.env, ...env, API_PORT: '0', API_GUEST_LIMIT: '100000' },
+    });
+    const address = await new Promise((ok, no) => {
+      child.stdout.on('data', (d) => {
+        const m = /api on (\S+)/.exec(d);
+        if (m) ok(m[1].replace('[::1]', '127.0.0.1'));
+      });
+      child.on('exit', (code) => no(new Error(`the API stopped: ${code}`)));
+    });
+    return { child, address };
+  };
+  const first = await run();
+  const tokens = [];
+  const flood = Array.from({ length: 300 }, async () => {
+    const r = await fetch(`${first.address}/auth/guest`, { method: 'POST' });
+    tokens.push((await r.json()).token);
+    if (tokens.length === 20) first.child.kill('SIGKILL');
+  });
+  const results = await Promise.allSettled(flood);
+  assert.ok(
+    results.some((r) => r.status === 'rejected'),
+    'the kill came while requests were running',
+  );
+
+  const [half] = await rows(`select count(*)::int as n from iam.account a
+    where not exists (select from iam.profile p where p.account_id = a.id)
+       or not exists (select from game.player g where g.account_id = a.id)
+       or not exists (select from iam.session s where s.account_id = a.id)`);
+  assert.equal(half.n, 0);
+  const second = await run();
+  try {
+    const r = await fetch(`${second.address}/me`, { headers: { authorization: `Bearer ${tokens[0]}` } });
+    assert.equal(r.status, 200);
+  } finally {
+    second.child.kill('SIGKILL');
+  }
+});
