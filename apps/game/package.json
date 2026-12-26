@@ -15,5 +15,9 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "typescript": "catalog:"
+  },
+  "exports": {
+    "./network": "./src/network.ts",
+    "./ticket": "./src/ticket.ts"
   }
 }
