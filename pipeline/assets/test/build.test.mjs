@@ -183,6 +183,24 @@ test('refuses sources it would get wrong without a word', { timeout: 60_000 }, a
     await assert.rejects(buildAsset(`prop-${name}`, await quad(name, tweak), out), message);
 });
 
+/** Code-made models need no downloaded file, so CI builds every one of them and compares with the committed entry. */
+test('every code-made model builds within its budgets and matches its registry entry', {
+  timeout: 300_000,
+}, async () => {
+  const registry = path.join(import.meta.dirname, '../../../assets/registry');
+  for (const [code, s] of Object.entries(loadSpecs()).filter(([, s]) => s.make)) {
+    const built = await buildAsset(code, s, out);
+    const committed = JSON.parse(fs.readFileSync(path.join(registry, `${code}.json`), 'utf8'));
+    assert.deepEqual(built.size, committed.size, `${code}: run node build.mjs ${code}`);
+    for (const tier of TIERS)
+      assert.deepEqual(
+        built.files[tier].map((f) => f.triangles),
+        committed.files[tier].map((f) => f.triangles),
+        `${code} ${tier}: run node build.mjs ${code}`,
+      );
+  }
+});
+
 /** Guards the committed registry: CI has no model files, but it can read the numbers. */
 test('every spec has a registry entry that keeps its budgets', () => {
   const registry = path.join(import.meta.dirname, '../../../assets/registry');

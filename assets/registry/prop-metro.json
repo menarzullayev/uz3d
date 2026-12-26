@@ -1,0 +1,79 @@
+{
+  "code": "prop-metro",
+  "kind": "prop",
+  "name": {
+    "uz": "Metroga kiriş",
+    "ru": "Вход в метро",
+    "en": "Metro entrance"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-metro/low-0.glb",
+        "bytes": 11500,
+        "sha256": "6a0b88cf87041931c16b289986e13a36f8a2d1016adcb5964025782aa846f212",
+        "triangles": 812
+      },
+      {
+        "path": "props/prop-metro/low-1.glb",
+        "bytes": 7076,
+        "sha256": "449ba0d9abdf96b93493eced7c59405550b5f066187fdfc8f5544f814c828463",
+        "triangles": 416
+      },
+      {
+        "path": "props/prop-metro/low-2.glb",
+        "bytes": 3392,
+        "sha256": "e930c6e2b24b9fdb3d2580eae4020e37680ae8f98499f7cfb3617e131528cee6",
+        "triangles": 88
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-metro/low-0.glb",
+        "bytes": 11500,
+        "sha256": "6a0b88cf87041931c16b289986e13a36f8a2d1016adcb5964025782aa846f212",
+        "triangles": 812
+      },
+      {
+        "path": "props/prop-metro/low-1.glb",
+        "bytes": 7076,
+        "sha256": "449ba0d9abdf96b93493eced7c59405550b5f066187fdfc8f5544f814c828463",
+        "triangles": 416
+      },
+      {
+        "path": "props/prop-metro/low-2.glb",
+        "bytes": 3392,
+        "sha256": "e930c6e2b24b9fdb3d2580eae4020e37680ae8f98499f7cfb3617e131528cee6",
+        "triangles": 88
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-metro/low-0.glb",
+        "bytes": 11500,
+        "sha256": "6a0b88cf87041931c16b289986e13a36f8a2d1016adcb5964025782aa846f212",
+        "triangles": 812
+      },
+      {
+        "path": "props/prop-metro/low-1.glb",
+        "bytes": 7076,
+        "sha256": "449ba0d9abdf96b93493eced7c59405550b5f066187fdfc8f5544f814c828463",
+        "triangles": 416
+      },
+      {
+        "path": "props/prop-metro/low-2.glb",
+        "bytes": 3392,
+        "sha256": "e930c6e2b24b9fdb3d2580eae4020e37680ae8f98499f7cfb3617e131528cee6",
+        "triangles": 88
+      }
+    ]
+  },
+  "size": [7.28, 6.04, 4.3],
+  "source": [
+    {
+      "title": "Metro entrance (own model, pipeline/assets/make/metro.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

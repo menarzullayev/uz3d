@@ -1,9 +1,15 @@
 {
   "prop-bench": {
     "kind": "prop",
-    "name": { "uz": "Örindiq", "ru": "Скамейка", "en": "Bench" },
+    "name": {
+      "uz": "Örindiq",
+      "ru": "Скамейка",
+      "en": "Bench"
+    },
     "model": "source/prop/prop-bench/prop-bench.glb",
-    "fit": { "width": 2 },
+    "fit": {
+      "width": 2
+    },
     "budget": [400, 60],
     "texture": 256,
     "source": [
@@ -15,11 +21,139 @@
       }
     ]
   },
+  "prop-billboard": {
+    "kind": "prop",
+    "name": {
+      "uz": "Reklama lavhasi",
+      "ru": "Билборд",
+      "en": "Billboard"
+    },
+    "make": "billboard",
+    "budget": [600, 80, 12],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Billboard (own model, pipeline/assets/make/billboard.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-bin": {
+    "kind": "prop",
+    "name": {
+      "uz": "Axlat qutisi",
+      "ru": "Урна",
+      "en": "Litter bin"
+    },
+    "model": "source/prop/prop-bin/prop-bin.glb",
+    "fit": {
+      "height": 0.9
+    },
+    "budget": [300, 60],
+    "texture": 256,
+    "source": [
+      {
+        "title": "Trash Bin",
+        "author": "JungleBird",
+        "url": "https://sketchfab.com/3d-models/trash-bin-9c3b0578c10c4703a8bce2ebaa1748d3",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-bollard": {
+    "kind": "prop",
+    "name": {
+      "uz": "Ustunça",
+      "ru": "Столбик",
+      "en": "Bollard"
+    },
+    "model": "source/prop/prop-bollard/prop-bollard.glb",
+    "fit": {
+      "height": 0.8
+    },
+    "budget": [150, 30],
+    "texture": 256,
+    "source": [
+      {
+        "title": "Concrete Bollard - game Ready",
+        "author": "-Arthur-",
+        "url": "https://sketchfab.com/3d-models/concrete-bollard-game-ready-abc76e3e703449d9aed780ce7d40b6a3",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-boom": {
+    "kind": "prop",
+    "name": {
+      "uz": "Şlagbaum",
+      "ru": "Шлагбаум",
+      "en": "Boom barrier"
+    },
+    "make": "boom",
+    "budget": [250, 60],
+    "texture": 256,
+    "source": [
+      {
+        "title": "Boom barrier (own model, pipeline/assets/make/boom.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-busstop": {
+    "kind": "prop",
+    "name": {
+      "uz": "Bekat",
+      "ru": "Остановка",
+      "en": "Bus stop"
+    },
+    "model": "source/prop/prop-busstop/prop-busstop.glb",
+    "fit": {
+      "width": 5
+    },
+    "budget": [3000, 600, 80],
+    "texture": 512,
+    "drop": ["PAVES"],
+    "draws": 4,
+    "source": [
+      {
+        "title": "Simple Bus Stop",
+        "author": "Vagabondare",
+        "url": "https://sketchfab.com/3d-models/simple-bus-stop-ac13a4bade94409fa688f1c4185f126d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-camera": {
+    "kind": "prop",
+    "name": {
+      "uz": "Tezlik kamerasi",
+      "ru": "Камера скорости",
+      "en": "Speed camera"
+    },
+    "make": "camera",
+    "budget": [800, 150, 20],
+    "texture": 256,
+    "source": [
+      {
+        "title": "Speed camera (own model, pipeline/assets/make/camera.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
   "prop-cone": {
     "kind": "prop",
-    "name": { "uz": "Yöl konusi", "ru": "Дорожный конус", "en": "Traffic cone" },
+    "name": {
+      "uz": "Yöl konusi",
+      "ru": "Дорожный конус",
+      "en": "Traffic cone"
+    },
     "model": "source/prop/prop-cone/prop-cone.glb",
-    "fit": { "height": 0.75 },
+    "fit": {
+      "height": 0.75
+    },
     "budget": [300, 50],
     "texture": 512,
     "source": [
@@ -27,6 +161,227 @@
         "title": "Traffic Cone Low-poly PBR",
         "author": "MaX3Dd",
         "url": "https://sketchfab.com/3d-models/traffic-cone-low-poly-pbr-05d3184730f942a3a94465b72dfc766d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-fence": {
+    "kind": "prop",
+    "name": {
+      "uz": "Panjara",
+      "ru": "Забор",
+      "en": "Fence"
+    },
+    "make": "fence",
+    "budget": [200, 40, 8],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Fence (own model, pipeline/assets/make/fence.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-flagpole": {
+    "kind": "prop",
+    "name": {
+      "uz": "Bayroq ustuni",
+      "ru": "Флагшток",
+      "en": "Flagpole"
+    },
+    "make": "flagpole",
+    "budget": [400, 80],
+    "texture": 256,
+    "source": [
+      {
+        "title": "Flagpole (own model, pipeline/assets/make/flagpole.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-fountain": {
+    "kind": "prop",
+    "name": {
+      "uz": "Favvora",
+      "ru": "Фонтан",
+      "en": "Fountain"
+    },
+    "make": "fountain",
+    "budget": [3000, 800, 100],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Fountain (own model, pipeline/assets/make/fountain.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-gate": {
+    "kind": "prop",
+    "name": {
+      "uz": "Darvoza",
+      "ru": "Ворота",
+      "en": "Gate"
+    },
+    "make": "gate",
+    "budget": [400, 60],
+    "texture": 1024,
+    "source": [
+      {
+        "title": "Gate (own model, pipeline/assets/make/gate.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-kiosk": {
+    "kind": "prop",
+    "name": {
+      "uz": "Dökonça",
+      "ru": "Киоск",
+      "en": "Kiosk"
+    },
+    "make": "kiosk",
+    "budget": [1500, 400, 60],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Kiosk (own model, pipeline/assets/make/kiosk.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-lamp": {
+    "kind": "prop",
+    "name": {
+      "uz": "Köça çiroği",
+      "ru": "Уличный фонарь",
+      "en": "Street lamp"
+    },
+    "make": "lamp",
+    "budget": [400, 80, 16],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Street lamp (own model, pipeline/assets/make/lamp.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-metro": {
+    "kind": "prop",
+    "name": {
+      "uz": "Metroga kiriş",
+      "ru": "Вход в метро",
+      "en": "Metro entrance"
+    },
+    "make": "metro",
+    "budget": [4000, 1000, 150],
+    "texture": 1024,
+    "source": [
+      {
+        "title": "Metro entrance (own model, pipeline/assets/make/metro.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-parklamp": {
+    "kind": "prop",
+    "name": {
+      "uz": "Boğ çiroği",
+      "ru": "Парковый фонарь",
+      "en": "Park lamp"
+    },
+    "make": "parklamp",
+    "budget": [700, 150, 20],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Park lamp (own model, pipeline/assets/make/parklamp.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-planter": {
+    "kind": "prop",
+    "name": {
+      "uz": "Gul tuvagi",
+      "ru": "Цветник",
+      "en": "Planter"
+    },
+    "make": "planter",
+    "budget": [300, 50],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Planter (own model, pipeline/assets/make/planter.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-rail": {
+    "kind": "prop",
+    "name": {
+      "uz": "Yöl tösiği",
+      "ru": "Дорожное ограждение",
+      "en": "Guard rail"
+    },
+    "model": "source/prop/prop-rail/prop-rail.glb",
+    "fit": {
+      "height": 0.8
+    },
+    "budget": [200, 40, 8],
+    "texture": 512,
+    "paint": "average",
+    "source": [
+      {
+        "title": "Road Traffic Barrier",
+        "author": "MarkoJ",
+        "url": "https://sketchfab.com/3d-models/road-traffic-barrier-73569fc808c04e579bfa3b3bc76f99e5",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-signal": {
+    "kind": "prop",
+    "name": {
+      "uz": "Svetofor",
+      "ru": "Светофор",
+      "en": "Traffic light"
+    },
+    "make": "signal",
+    "budget": [800, 150, 30],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Traffic light (own model, pipeline/assets/make/signal.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-signal-ped": {
+    "kind": "prop",
+    "name": {
+      "uz": "Piyodalar svetofori",
+      "ru": "Пешеходный светофор",
+      "en": "Pedestrian light"
+    },
+    "make": "signal-ped",
+    "budget": [400, 80],
+    "texture": 256,
+    "source": [
+      {
+        "title": "Pedestrian light (own model, pipeline/assets/make/signal-ped.mjs)",
+        "author": "uz3d",
         "date": "2026-12-27"
       }
     ]

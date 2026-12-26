@@ -1,0 +1,61 @@
+{
+  "code": "prop-gate",
+  "kind": "prop",
+  "name": {
+    "uz": "Darvoza",
+    "ru": "Ворота",
+    "en": "Gate"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-gate/low-0.glb",
+        "bytes": 7188,
+        "sha256": "2a7afa89a337c15d66117d6a9704e6928c261f9e695031fb44b1a4f2b1aff066",
+        "triangles": 372
+      },
+      {
+        "path": "props/prop-gate/low-1.glb",
+        "bytes": 2852,
+        "sha256": "70c3a329186a42839af1b4105868172e8c100b0961f47f94a9a17a4bf559d9cd",
+        "triangles": 48
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-gate/low-0.glb",
+        "bytes": 7188,
+        "sha256": "2a7afa89a337c15d66117d6a9704e6928c261f9e695031fb44b1a4f2b1aff066",
+        "triangles": 372
+      },
+      {
+        "path": "props/prop-gate/low-1.glb",
+        "bytes": 2852,
+        "sha256": "70c3a329186a42839af1b4105868172e8c100b0961f47f94a9a17a4bf559d9cd",
+        "triangles": 48
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-gate/low-0.glb",
+        "bytes": 7188,
+        "sha256": "2a7afa89a337c15d66117d6a9704e6928c261f9e695031fb44b1a4f2b1aff066",
+        "triangles": 372
+      },
+      {
+        "path": "props/prop-gate/low-1.glb",
+        "bytes": 2852,
+        "sha256": "70c3a329186a42839af1b4105868172e8c100b0961f47f94a9a17a4bf559d9cd",
+        "triangles": 48
+      }
+    ]
+  },
+  "size": [0.797, 3.96, 2.861],
+  "source": [
+    {
+      "title": "Gate (own model, pipeline/assets/make/gate.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "code": "prop-fountain",
+  "kind": "prop",
+  "name": {
+    "uz": "Favvora",
+    "ru": "Фонтан",
+    "en": "Fountain"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-fountain/low-0.glb",
+        "bytes": 14432,
+        "sha256": "89b06b241a313db6e0c6b7d9abdc6c61d3e1224dd80d58dd3ef8dc10fa60c0e5",
+        "triangles": 1248
+      },
+      {
+        "path": "props/prop-fountain/low-1.glb",
+        "bytes": 5520,
+        "sha256": "cd76341e715550acfb4e01f038aca8197df6f36df7ee4a741f2f5f1ace140099",
+        "triangles": 384
+      },
+      {
+        "path": "props/prop-fountain/low-2.glb",
+        "bytes": 3220,
+        "sha256": "34b95cf383ad7216d29dc7b4db9a080801d0101d72c31f01d40091983816621b",
+        "triangles": 100
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-fountain/low-0.glb",
+        "bytes": 14432,
+        "sha256": "89b06b241a313db6e0c6b7d9abdc6c61d3e1224dd80d58dd3ef8dc10fa60c0e5",
+        "triangles": 1248
+      },
+      {
+        "path": "props/prop-fountain/low-1.glb",
+        "bytes": 5520,
+        "sha256": "cd76341e715550acfb4e01f038aca8197df6f36df7ee4a741f2f5f1ace140099",
+        "triangles": 384
+      },
+      {
+        "path": "props/prop-fountain/mid-2.glb",
+        "bytes": 3264,
+        "sha256": "b7ccab2b9dfc997fd24f037cf0d8ac8519c49704bbf46ff286636fa3c62125a4",
+        "triangles": 104
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-fountain/low-0.glb",
+        "bytes": 14432,
+        "sha256": "89b06b241a313db6e0c6b7d9abdc6c61d3e1224dd80d58dd3ef8dc10fa60c0e5",
+        "triangles": 1248
+      },
+      {
+        "path": "props/prop-fountain/low-1.glb",
+        "bytes": 5520,
+        "sha256": "cd76341e715550acfb4e01f038aca8197df6f36df7ee4a741f2f5f1ace140099",
+        "triangles": 384
+      },
+      {
+        "path": "props/prop-fountain/mid-2.glb",
+        "bytes": 3264,
+        "sha256": "b7ccab2b9dfc997fd24f037cf0d8ac8519c49704bbf46ff286636fa3c62125a4",
+        "triangles": 104
+      }
+    ]
+  },
+  "size": [5.24, 5.24, 3.75],
+  "source": [
+    {
+      "title": "Fountain (own model, pipeline/assets/make/fountain.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

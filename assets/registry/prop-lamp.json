@@ -1,0 +1,79 @@
+{
+  "code": "prop-lamp",
+  "kind": "prop",
+  "name": {
+    "uz": "Köça çiroği",
+    "ru": "Уличный фонарь",
+    "en": "Street lamp"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-lamp/low-0.glb",
+        "bytes": 3844,
+        "sha256": "dbb91afb04eb3bfc590a6bd3e1cb958cc12c8712ec9f2a255981f1cddfc9de24",
+        "triangles": 164
+      },
+      {
+        "path": "props/prop-lamp/low-1.glb",
+        "bytes": 2776,
+        "sha256": "08670cc4f664e6867513117f0a1f698b30f2accec68ed98c3b2e33a97d84de52",
+        "triangles": 44
+      },
+      {
+        "path": "props/prop-lamp/low-2.glb",
+        "bytes": 2372,
+        "sha256": "747c11eab52e460bbdbadf3ad0c7bec30c99d5ee066ef972aaefe6d3e378e79c",
+        "triangles": 16
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-lamp/low-0.glb",
+        "bytes": 3844,
+        "sha256": "dbb91afb04eb3bfc590a6bd3e1cb958cc12c8712ec9f2a255981f1cddfc9de24",
+        "triangles": 164
+      },
+      {
+        "path": "props/prop-lamp/low-1.glb",
+        "bytes": 2776,
+        "sha256": "08670cc4f664e6867513117f0a1f698b30f2accec68ed98c3b2e33a97d84de52",
+        "triangles": 44
+      },
+      {
+        "path": "props/prop-lamp/low-2.glb",
+        "bytes": 2372,
+        "sha256": "747c11eab52e460bbdbadf3ad0c7bec30c99d5ee066ef972aaefe6d3e378e79c",
+        "triangles": 16
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-lamp/low-0.glb",
+        "bytes": 3844,
+        "sha256": "dbb91afb04eb3bfc590a6bd3e1cb958cc12c8712ec9f2a255981f1cddfc9de24",
+        "triangles": 164
+      },
+      {
+        "path": "props/prop-lamp/low-1.glb",
+        "bytes": 2776,
+        "sha256": "08670cc4f664e6867513117f0a1f698b30f2accec68ed98c3b2e33a97d84de52",
+        "triangles": 44
+      },
+      {
+        "path": "props/prop-lamp/low-2.glb",
+        "bytes": 2372,
+        "sha256": "747c11eab52e460bbdbadf3ad0c7bec30c99d5ee066ef972aaefe6d3e378e79c",
+        "triangles": 16
+      }
+    ]
+  },
+  "size": [2.03, 0.44, 7.99],
+  "source": [
+    {
+      "title": "Street lamp (own model, pipeline/assets/make/lamp.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}
