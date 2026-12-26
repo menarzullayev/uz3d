@@ -78,7 +78,8 @@ export function highway(tags: Tags): Highway | undefined {
   else if (total && total > 1) lanes = [Math.ceil(total / 2), Math.floor(total / 2)];
   // One lane in both directions is a narrow street where cars give way: both directions stay open.
   else lanes = total === 1 ? [1, 1] : [each, each];
-  const closed = [tags.access, tags.vehicle, tags.motor_vehicle].includes('no') && tags.motor_vehicle !== 'yes';
+  // The most specific permission wins.
+  const closed = (tags.motorcar ?? tags.motor_vehicle ?? tags.vehicle ?? tags.access) === 'no';
   const speed = Number.parseInt(tags.maxspeed ?? '', 10);
   return {
     kind,

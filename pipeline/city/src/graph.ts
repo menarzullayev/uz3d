@@ -84,6 +84,7 @@ export function buildGraph(osm: Osm): Graph {
   for (const r of osm.relations) {
     const rule = r.tags.restriction ?? r.tags['restriction:motorcar'];
     if (r.tags.type !== 'restriction' || !/^(no|only)_/.test(rule ?? '')) continue;
+    if (/\b(motorcar|motor_vehicle)\b/.test(r.tags.except ?? '')) continue; // cars are excused
     const via = r.members.find((m) => m.role === 'via');
     if (via?.type !== 'n') {
       skippedTurns++;
@@ -95,8 +96,13 @@ export function buildGraph(osm: Osm): Graph {
         .filter((m) => m.role === role && m.type === 'w')
         .flatMap((m) => ofWay.get(m.ref) ?? [])
         .filter((e) => e.a === at || e.b === at);
+    // A U-turn ban on a way that runs through the node must not forbid going straight on.
+    const back = rule === 'no_u_turn';
+    const way = (e: Edge) => e.id.split(':')[0];
     for (const f of touching('from'))
-      for (const t of touching('to')) turns.push([f.id, at, t.id, rule.startsWith('no') ? 'no' : 'only']);
+      for (const t of touching('to'))
+        if (!back || way(f) !== way(t) || f.id === t.id)
+          turns.push([f.id, at, t.id, rule.startsWith('no') ? 'no' : 'only']);
   }
   return { edges, turns, signals: [...signals], skippedTurns };
 }

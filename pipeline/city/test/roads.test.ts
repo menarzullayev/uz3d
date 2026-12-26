@@ -38,6 +38,7 @@ test('lanes, direction and speed follow the tags, with defaults by kind', () => 
   assert.equal(of({ highway: 'trunk', maxspeed: '80' }).speed, 80);
   assert.equal(of({ highway: 'residential', maxspeed: 'signals' }).speed, 30);
   assert.equal(of({ highway: 'service', access: 'no' }).drive, false);
+  assert.equal(of({ highway: 'service', access: 'no', motorcar: 'yes' }).drive, true);
   assert.deepEqual(of({ highway: 'footway' }).lanes, [0, 0]);
   assert.equal(highway({ highway: 'construction' }), undefined);
   assert.equal(highway({ highway: 'pedestrian', area: 'yes' }), undefined);
@@ -77,6 +78,16 @@ test('ways are cut at junctions and traffic lights, restrictions name the pieces
     ['10:0', '2', '11:0', 'no'],
     ['10:1', '2', '11:0', 'no'],
   ]);
+});
+
+test('a U-turn ban keeps the way straight on open, and a rule that excuses cars is left out', () => {
+  const turns = (rest: string) =>
+    buildGraph(parseOpl(opl(square, [[10, 'highway=residential', [1, 2, 5]]], rest))).turns;
+  assert.deepEqual(turns('r1 Ttype=restriction,restriction=no_u_turn Mw10@from,n2@via,w10@to'), [
+    ['10:0', '2', '10:0', 'no'],
+    ['10:1', '2', '10:1', 'no'],
+  ]);
+  assert.deepEqual(turns('r1 Ttype=restriction,restriction=no_u_turn,except=motorcar Mw10@from,n2@via,w10@to'), []);
 });
 
 test('a one-way street that leads nowhere is not connected, a loop is', () => {
@@ -168,6 +179,46 @@ test('a bridge over a dip spans straight from end to end', () => {
     (x) => (Math.abs(x) < 30 ? 2 : 10),
   );
   assert.ok(roads[1].y.every((v) => v === 10));
+});
+
+test('stairs in the middle of a bridge do not pull its deck down', () => {
+  const { roads } = lift(
+    [
+      road('w:0', 'a', 'b', [-60, 0, -40, 0]),
+      road('o:0', 'b', 'm', [-40, 0, 0, 0], { bridge: true, layer: 1 }),
+      road('o:1', 'm', 'c', [0, 0, 40, 0], { bridge: true, layer: 1 }),
+      road('e:0', 'c', 'd', [40, 0, 60, 0]),
+      road('st:0', 'm', 'g', [0, 0, 0, 30], { kind: 'steps', drive: false }),
+    ],
+    (x, z) => (Math.abs(x) < 30 && z < 10 ? 2 : 10),
+  );
+  assert.ok([...roads[1].y, ...roads[2].y].every((v) => v === 10));
+});
+
+test('a ramp on a hillside fades out instead of building an embankment down the slope', () => {
+  const ground = (x: number) => -0.1 * x;
+  const { roads } = lift(
+    [
+      road('down:0', 'b', 'z', [20, 0, 600, 0]),
+      road('w:0', 'a', 'o', [-200, 0, -20, 0]),
+      road('o:0', 'o', 'b', [-20, 0, 20, 0], { bridge: true, layer: 1 }),
+      road('s:0', 'n', 's', [0, -100, 0, 100]),
+    ],
+    ground,
+  );
+  assert.ok(Math.abs(roads[0].y.at(-1)! - ground(600)) < 0.01);
+});
+
+test('a loop that bridges over the road it starts from is still a crossing', () => {
+  const { roads, crossings } = lift(
+    [
+      road('main:0', 'x', 'y', [-100, 0, 100, 0]),
+      road('loop:0', 'x', 'far', [-100, 0, -100, 80, 0, 80, 0, -80], { bridge: true, layer: 1 }),
+    ],
+    () => 0,
+  );
+  assert.equal(crossings.length, 1);
+  assert.ok(gap(roads, crossings[0]) >= CLEARANCE - 1e-6);
 });
 
 test('long segments get points every few metres', () => {

@@ -66,6 +66,11 @@ export interface Crossing {
   u: number;
 }
 
+const ends = (r: Edge): [string, number, number][] => [
+  [r.a, r.line[0], r.line[1]],
+  [r.b, r.line[r.line.length - 2], r.line[r.line.length - 1]],
+];
+
 /** Places where a road passes over another one without meeting it. */
 export function crossings(roads: Edge[]): Crossing[] {
   const CELL = 64;
@@ -100,7 +105,7 @@ export function crossings(roads: Edge[]): Crossing[] {
       for (const key of cells(l, i))
         for (const [other, seg] of grid.get(key) ?? []) {
           const a = roads[other];
-          if (a.layer === b.layer || a.a === b.a || a.a === b.b || a.b === b.a || a.b === b.b) continue;
+          if (a.layer === b.layer) continue;
           const j = seg * 2;
           const [px, pz, rx, rz] = [a.line[j], a.line[j + 1], a.line[j + 2] - a.line[j], a.line[j + 3] - a.line[j + 1]];
           const [sx, sz] = [l[i + 2] - l[i], l[i + 3] - l[i + 1]];
@@ -109,11 +114,17 @@ export function crossings(roads: Edge[]): Crossing[] {
           const t = ((l[i] - px) * sz - (l[i + 1] - pz) * sx) / d;
           const u = ((l[i] - px) * rz - (l[i + 1] - pz) * rx) / d;
           if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+          // Where the two meet at a shared node they do not cross; elsewhere they still may.
+          const meet = ends(a).some(
+            ([node, x, z]) => (node === b.a || node === b.b) && Math.hypot(px + rx * t - x, pz + rz * t - z) < 0.5,
+          );
+          if (meet) continue;
           const above = a.layer > b.layer;
           const c: Crossing = above
             ? { over: other, overAt: seg, under: id, underAt: i / 2, t, u }
             : { over: id, overAt: i / 2, under: other, underAt: seg, t: u, u: t };
-          const name = `${c.over}:${c.overAt}/${c.under}:${c.underAt}`;
+          // Meeting at a point of the line finds both segments beside it: once is enough.
+          const name = `${c.over}/${c.under}@${Math.round(px + rx * t)},${Math.round(pz + rz * t)}`;
           if (!seen.has(name)) {
             seen.add(name);
             out.push(c);
@@ -194,7 +205,8 @@ export function lift(
             done.add(to);
             group.push(to);
           }
-      const ends = group.filter((v) => outside.has(v));
+      // Stairs that join a bridge in the middle do not hold it down: only its tips are ends.
+      const ends = group.filter((v) => outside.has(v) && links.get(v)!.length === 1);
       if (ends.length < 2) continue;
       // Weighted by the inverse path distance to every end: a straight ramp between two of them.
       const sum = new Map<number, [number, number]>();
@@ -219,12 +231,14 @@ export function lift(
           sum.set(v, [h + floor[end] * weight, w + weight]);
         }
       }
-      for (const v of group) if (!outside.has(v)) y[v] = sum.get(v)![0] / sum.get(v)![1];
+      for (const v of group) if (!ends.includes(v)) y[v] = sum.get(v)![0] / sum.get(v)![1];
     }
   }
 
   const cross = crossings(roads);
   // Push decks up and tunnels down where they cross, then let the joined roads climb or descend to meet them.
+  // What is added to the profile fades with distance; on a hill the hill's own slope stays.
+  const profile = y.slice();
   const climb = (seeds: Set<number>, sign: 1 | -1) => {
     const queue = heap();
     for (const v of seeds) queue.push(sign * y[v], v);
@@ -234,8 +248,9 @@ export function lift(
       for (const [to, d, cars] of next[v]) {
         // A footbridge's stairs never lift the street they start from.
         if (!cars && paved[to]) continue;
-        const h = y[v] - sign * (cars ? GRADE : WALK_GRADE) * d;
-        if (sign * h > sign * y[to] + 1e-3) {
+        const added = y[v] - profile[v] - sign * (cars ? GRADE : WALK_GRADE) * d;
+        const h = profile[to] + added;
+        if (sign * added > 0 && sign * h > sign * y[to] + 1e-3) {
           y[to] = h;
           queue.push(sign * h, to);
         }
