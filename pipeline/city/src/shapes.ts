@@ -35,9 +35,10 @@ export function contains(rings: number[][], x: number, z: number): boolean {
   return inside;
 }
 
-/** How much of the smallest enclosing rectangle along one of its sides the ring fills, 0..1. */
-export function boxiness(ring: number[]): number {
+/** The smallest rectangle that lies along one of the ring's sides and encloses it: four corners. */
+export function minRect(ring: number[]): number[] {
   let best = Number.POSITIVE_INFINITY;
+  let out = [ring[0], ring[1], ring[0], ring[1], ring[0], ring[1], ring[0], ring[1]];
   for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
     const length = Math.hypot(ring[i] - ring[j], ring[i + 1] - ring[j + 1]);
     if (!length) continue;
@@ -49,9 +50,53 @@ export function boxiness(ring: number[]): number {
       const b = ring[k + 1] * ux - ring[k] * uz;
       [a0, a1, b0, b1] = [Math.min(a0, a), Math.max(a1, a), Math.min(b0, b), Math.max(b1, b)];
     }
-    best = Math.min(best, (a1 - a0) * (b1 - b0));
+    if ((a1 - a0) * (b1 - b0) >= best) continue;
+    best = (a1 - a0) * (b1 - b0);
+    const corner = (a: number, b: number) => [a * ux - b * uz, a * uz + b * ux];
+    out = [...corner(a0, b0), ...corner(a1, b0), ...corner(a1, b1), ...corner(a0, b1)];
   }
-  return best ? Math.min(1, Math.abs(area(ring)) / best) : 0;
+  return out;
+}
+
+/** How much of its smallest rectangle the ring fills, 0..1. */
+export function boxiness(ring: number[]): number {
+  const box = Math.abs(area(minRect(ring)));
+  return box ? Math.min(1, Math.abs(area(ring)) / box) : 0;
+}
+
+/** The ring without the points that stick out of it by less than `tolerance` (Douglas-Peucker). */
+export function simplify(ring: number[], tolerance: number): number[] {
+  const n = ring.length / 2;
+  if (n <= 4) return ring;
+  const point = (i: number) => [ring[(i % n) * 2], ring[(i % n) * 2 + 1]];
+  const keep = new Set([0]);
+  // Split the closed ring at the point farthest from the first.
+  let far = 0;
+  let distance = 0;
+  for (let i = 1; i < n; i++) {
+    const d = Math.hypot(ring[i * 2] - ring[0], ring[i * 2 + 1] - ring[1]);
+    if (d > distance) [far, distance] = [i, d];
+  }
+  keep.add(far);
+  const cut = (from: number, to: number) => {
+    const [ax, az] = point(from);
+    const [bx, bz] = point(to);
+    const length = Math.hypot(bx - ax, bz - az) || 1;
+    let worst = -1;
+    let off = tolerance;
+    for (let i = from + 1; i < to; i++) {
+      const [x, z] = point(i);
+      const d = Math.abs((bx - ax) * (z - az) - (bz - az) * (x - ax)) / length;
+      if (d > off) [worst, off] = [i, d];
+    }
+    if (worst < 0) return;
+    keep.add(worst);
+    cut(from, worst);
+    cut(worst, to);
+  };
+  cut(0, far);
+  cut(far, n);
+  return keep.size < 3 ? ring : [...keep].sort((a, b) => a - b).flatMap(point);
 }
 
 /** Points spread over the inside of a polygon, x, z pairs: for measuring how much of it something else covers. */

@@ -8,7 +8,8 @@
     "roads": "node src/roads.ts",
     "buildings": "node src/buildings.ts",
     "types": "tsc --noEmit",
-    "test": "node --test \"test/**/*.test.ts\""
+    "test": "node --test \"test/**/*.test.ts\"",
+    "tiles": "node src/tiles.ts"
   },
   "devDependencies": {
     "@types/node": "catalog:",
@@ -16,6 +17,11 @@
   },
   "dependencies": {
     "@duckdb/node-api": "2.0.1-r.2",
-    "@uz3d/core": "workspace:*"
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "@uz3d/core": "workspace:*",
+    "earcut": "^3.3.0",
+    "meshoptimizer": "catalog:"
   }
 }
