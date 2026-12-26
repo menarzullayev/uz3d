@@ -5,6 +5,7 @@
  * 60 neighbours at 15 Hz is 11 KB/s per player.
  */
 import { z } from 'zod';
+import { playCommand, playEvent } from './rules/messages.ts';
 
 export const PROTOCOL = 1;
 export const TICK = 15;
@@ -165,6 +166,8 @@ export const slowFromClient = z.discriminatedUnion('type', [
   z.object({ type: z.literal('hello'), protocol: z.number().int(), token: z.string().max(4096).optional() }),
   z.object({ type: z.literal('chat'), text: z.string().trim().min(1).max(300) }),
   z.object({ type: z.literal('ping'), at: z.number() }),
+  /** Jobs, property, shops: the commands themselves live in rules/messages.ts. */
+  z.object({ type: z.literal('play'), cmd: playCommand }),
 ]);
 export type SlowFromClient = z.infer<typeof slowFromClient>;
 /** Who an id in a snapshot is: sent once when it comes into sight. */
@@ -177,17 +180,20 @@ export const appearance = z.object({
   paint: z.number().int().optional(),
   plate: z.string().max(12).optional(),
 });
+export type Appearance = z.infer<typeof appearance>;
 export const slowFromServer = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('welcome'),
     id: z.number().int(),
     city: z.string(),
-    spawn: z.tuple([z.number(), z.number(), z.number()]),
+    /** x, y, z, yaw: the client puts its player there. */
+    spawn: z.tuple([z.number(), z.number(), z.number(), z.number()]),
   }),
   z.object({ type: z.literal('seen'), list: z.array(appearance) }),
   z.object({ type: z.literal('gone'), ids: z.array(z.number().int()) }),
   z.object({ type: z.literal('chat'), from: z.number().int(), text: z.string() }),
   z.object({ type: z.literal('pong'), at: z.number(), server: z.number() }),
+  z.object({ type: z.literal('play'), events: z.array(playEvent) }),
   z.object({ type: z.literal('error'), code: z.string() }),
 ]);
 export type SlowFromServer = z.infer<typeof slowFromServer>;

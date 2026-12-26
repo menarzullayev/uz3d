@@ -3,7 +3,7 @@
 //   ?show=crowd    ?n=300 people walking in front of the camera (default)
 //   ?show=act      &act=stroll|walk|jog|run|phone|sit|drive|talk|wave|bow|door, &view=side; in the console
 //                  play(seconds) freezes the picture that much later and act(name) changes what they do.
-//   ?show=street   the city's walkers with these bodies, as they will look once main.ts starts `people`
+//   ?show=street   the city's walkers with these bodies, as they look in the game
 //   ?tier=low|mid|high, ?people=0 to see what the city costs without them, ?frames=240 to measure.
 import * as THREE from 'three';
 import { createCtx } from '../engine/feature.ts';

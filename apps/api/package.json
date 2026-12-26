@@ -6,7 +6,7 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/main.js",
     "types": "tsc -p tsconfig.json --noEmit",
-    "test": "tsc -p tsconfig.json && node --test \"test/**/*.test.mjs\""
+    "test": "tsc -p tsconfig.json && node --test --test-force-exit --test-timeout=60000 \"test/**/*.test.mjs\""
   },
   "dependencies": {
     "@nestjs/common": "^12.7.6",

@@ -1,0 +1,42 @@
+{
+  "code": "car-isuzu",
+  "kind": "vehicle",
+  "name": {
+    "uz": "Isuzu yuk maşinasi"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "cars/hero-low-isuzu.glb",
+        "bytes": 284088,
+        "sha256": "23676983dd2d749c463138d3719eb6c4e43451e5536697c8c513a523c3ad1fdb",
+        "triangles": 17999
+      }
+    ],
+    "mid": [
+      {
+        "path": "cars/hero-high-isuzu.glb",
+        "bytes": 773656,
+        "sha256": "48d5417446435f5f88780dceaf65ffef85b7d6f90dfbc900d64ad459df6aa7bb",
+        "triangles": 58691
+      }
+    ],
+    "high": [
+      {
+        "path": "cars/hero-high-isuzu.glb",
+        "bytes": 773656,
+        "sha256": "48d5417446435f5f88780dceaf65ffef85b7d6f90dfbc900d64ad459df6aa7bb",
+        "triangles": 58691
+      }
+    ]
+  },
+  "size": [7.2, 2.2, 2.56],
+  "source": [
+    {
+      "title": "Isuzu Elf series",
+      "author": "Romanov_13",
+      "url": "https://sketchfab.com/3d-models/none-070bc8b65a224ca89a03bb6d67e22edc",
+      "date": "2026-12-27"
+    }
+  ]
+}

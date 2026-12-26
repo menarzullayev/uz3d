@@ -41,7 +41,7 @@ export interface Level {
     trunks: number[];
     buildings?: { mesh: Solid }[];
   };
-  start: { x: number; z: number; yaw: number };
+  start: { x: number; y?: number; z: number; yaw: number };
   ramp: Ramp;
   props: Prop[];
   traffic: Float32Array;
@@ -524,7 +524,7 @@ export async function rapierPhysics(L: Level, mixed: boolean): Promise<Physics> 
       props.push({ ...p, p: [...p.p], q: [...p.q] });
     }
     const q = quat(L.start.yaw, 0, 0);
-    body.setTranslation({ x: L.start.x, y: 0.7, z: L.start.z }, true);
+    body.setTranslation({ x: L.start.x, y: L.start.y ?? 0.7, z: L.start.z }, true);
     body.setRotation({ x: q[0], y: q[1], z: q[2], w: q[3] }, true);
     body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     body.setAngvel({ x: 0, y: 0, z: 0 }, true);

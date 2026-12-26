@@ -1,0 +1,62 @@
+{
+  "code": "prop-bench",
+  "kind": "prop",
+  "name": {
+    "uz": "Örindiq",
+    "ru": "Скамейка",
+    "en": "Bench"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-bench/low-0.glb",
+        "bytes": 27728,
+        "sha256": "7bf3f4a9280a6d86bf87efcd04941234a242db253ee64e33022a372408e27405",
+        "triangles": 280
+      },
+      {
+        "path": "props/prop-bench/low-1.glb",
+        "bytes": 9152,
+        "sha256": "1fc372134be5a5bd14b6be3930ee05a39285a963061df66fd9cd0439f0253f66",
+        "triangles": 60
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-bench/low-0.glb",
+        "bytes": 27728,
+        "sha256": "7bf3f4a9280a6d86bf87efcd04941234a242db253ee64e33022a372408e27405",
+        "triangles": 280
+      },
+      {
+        "path": "props/prop-bench/mid-1.glb",
+        "bytes": 10748,
+        "sha256": "569cb36321e14d29e5d535ba6d1b236206eb69160997ffc34731f65cabd9ce42",
+        "triangles": 120
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-bench/high-0.glb",
+        "bytes": 322916,
+        "sha256": "858b26d089a385281007f52092d5d04db9116583ca08027a15fca61869216146",
+        "triangles": 280
+      },
+      {
+        "path": "props/prop-bench/high-1.glb",
+        "bytes": 26648,
+        "sha256": "c80aeed3ef106183efe8e5c1c89445ee15b1126bc7a528ffca2c22e12bfa324b",
+        "triangles": 240
+      }
+    ]
+  },
+  "size": [0.627, 2, 0.786],
+  "source": [
+    {
+      "title": "Bench 2 USSR (Game ready)",
+      "author": "Nikita Filimonov",
+      "url": "https://sketchfab.com/3d-models/bench-2-ussr-game-ready-e5a9af56c9a247309e034f41a835f161",
+      "date": "2026-12-27"
+    }
+  ]
+}

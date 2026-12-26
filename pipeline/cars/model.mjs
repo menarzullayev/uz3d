@@ -1,4 +1,5 @@
-// Real car models (up to a million triangles, one material per part) -> light parts with a colour, a surface type and baked soft shadow per vertex.
+// One real car model (up to a million triangles, one material per part) -> light meshes with a colour, a surface type and
+// baked soft shadow per vertex: body and four wheels, several detail levels. Spec keys are described in README.md.
 
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -19,48 +20,44 @@ export const sourceFile = (k) => path.join(assetsDir(), 'source/cars', k, k + '.
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
 /** Surface types: colour (sRGB, null = keep the model's own), roughness, metalness, glass, light (0 none, 1 head, 2 tail, 3 turn). */
 export const SURFACE = {
-  boyoq: [[243, 243, 243], 0.3, 0, 0, 0],
-  oyna: [[14, 18, 21], 0.06, 0, 1, 0],
-  xrom: [[205, 208, 212], 0.16, 1, 0, 0],
-  disk: [[168, 172, 177], 0.34, 0.85, 0, 0],
-  shina: [[21, 21, 23], 0.92, 0, 0, 0],
-  qora: [[24, 25, 27], 0.62, 0, 0, 0],
-  fara: [[158, 166, 172], 0.07, 0.5, 0, 1],
-  qizil: [[150, 10, 12], 0.12, 0, 0, 2],
-  sariq: [[214, 96, 14], 0.14, 0, 0, 3],
-  taksi: [[250, 196, 18], 0.4, 0, 0, 0],
-  oz: [null, 0.38, 0, 0, 0],
-  tashla: null,
+  paint: [[243, 243, 243], 0.3, 0, 0, 0],
+  glass: [[14, 18, 21], 0.06, 0, 1, 0],
+  chrome: [[205, 208, 212], 0.16, 1, 0, 0],
+  rim: [[168, 172, 177], 0.34, 0.85, 0, 0],
+  tyre: [[21, 21, 23], 0.92, 0, 0, 0],
+  black: [[24, 25, 27], 0.62, 0, 0, 0],
+  headlight: [[158, 166, 172], 0.07, 0.5, 0, 1],
+  tail: [[150, 10, 12], 0.12, 0, 0, 2],
+  turn: [[214, 96, 14], 0.14, 0, 0, 3],
+  taxi: [[250, 196, 18], 0.4, 0, 0, 0],
+  own: [null, 0.38, 0, 0, 0],
+  drop: null,
 };
 const INSIDE = /salon|interior|painel|bancos|seat|steering|leather|dash|cabin|engine|radiator|amartizator/i;
 function guess(name, node, c, alpha, metal, pictured) {
   const s = `${name} ${node}`;
-  if (INSIDE.test(s)) return 'tashla';
-  if (/glass|windshield|window|windscreen/i.test(name) && !/red|orange|light/i.test(name)) return 'oyna';
-  if (/tire|tyre|shina|rubber/i.test(name)) return 'shina';
-  if (/paint|primary|kuzov|carbody/i.test(name)) return 'boyoq';
-  if (/orange|turn|indicator/i.test(name)) return 'sariq';
-  if (/rear.*light|tail|red/i.test(name)) return 'qizil';
-  if (/front.*light|head|lamp/i.test(name)) return 'fara';
-  if (/chrome|xrom|mirror/i.test(name)) return 'xrom';
-  if (/rim|disk|alloy|wheel/i.test(name)) return 'disk';
-  if (alpha < 0.7) return 'oyna';
-  if (pictured) return 'oz';
+  if (INSIDE.test(s)) return 'drop';
+  if (/glass|windshield|window|windscreen/i.test(name) && !/red|orange|light/i.test(name)) return 'glass';
+  if (/tire|tyre|shina|rubber/i.test(name)) return 'tyre';
+  if (/paint|primary|kuzov|carbody/i.test(name)) return 'paint';
+  if (/orange|turn|indicator/i.test(name)) return 'turn';
+  if (/rear.*light|tail|red/i.test(name)) return 'tail';
+  if (/front.*light|head|lamp/i.test(name)) return 'headlight';
+  if (/chrome|xrom|mirror/i.test(name)) return 'chrome';
+  if (/rim|disk|alloy|wheel/i.test(name)) return 'rim';
+  if (alpha < 0.7) return 'glass';
+  if (pictured) return 'own';
   const l = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
-  if (c[0] > 0.5 && c[1] < 0.15 && c[2] < 0.15) return 'qizil';
-  if (l < 0.12) return 'qora';
-  return metal > 0.8 && l > 0.4 ? 'xrom' : 'oz';
+  if (c[0] > 0.5 && c[1] < 0.15 && c[2] < 0.15) return 'tail';
+  if (l < 0.12) return 'black';
+  return metal > 0.8 && l > 0.4 ? 'chrome' : 'own';
 }
-const srgb = (v) => Math.round((v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055) * 255),
-  median = (a) => {
-    a.sort((p, q) => p - q);
-    return a[a.length >> 1];
-  };
+const srgb = (v) => Math.round((v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055) * 255);
 
 /** Reads every part, turned so that the car looks along +z, scaled to its real length, standing on the ground. Repeated parts are dropped. */
 async function parts(file, spec) {
   const doc = await io.read(file),
-    yaw = ((spec.burish ?? 0) * Math.PI) / 180,
+    yaw = ((spec.yaw ?? 0) * Math.PI) / 180,
     cy = Math.cos(yaw),
     sy = Math.sin(yaw),
     out = [],
@@ -86,8 +83,8 @@ async function parts(file, spec) {
           spec.material?.[name] ??
           rules.find(([q]) => q.test(name))?.[1] ??
           guess(name, n.getName(), c, c[3], mat?.getMetallicFactor() ?? 0, !!mat?.getBaseColorTexture());
-      if (!(type in SURFACE)) throw new Error(`noma'lum tur: ${type}`);
-      if (type === 'tashla') {
+      if (!(type in SURFACE)) throw new Error(`unknown surface type: ${type}`);
+      if (type === 'drop') {
         dropped++;
         continue;
       }
@@ -129,7 +126,7 @@ async function parts(file, spec) {
         continue;
       }
       seen.add(key);
-      const own = (type === 'boyoq' && spec.boya) || SURFACE[type][0] || [srgb(c[0]), srgb(c[1]), srgb(c[2])],
+      const own = (type === 'paint' && spec.factoryColour) || SURFACE[type][0] || [srgb(c[0]), srgb(c[1]), srgb(c[2])],
         tex = SURFACE[type][0] ? null : mat?.getBaseColorTexture();
       let pic;
       if (tex && uv) {
@@ -152,7 +149,7 @@ async function parts(file, spec) {
           C.set([pic[o] * c[0], pic[o + 1] * c[1], pic[o + 2] * c[2]], 3 * i);
         } else C.set(own, 3 * i);
       }
-      const cut = pic && spec.tekstura?.includes(name);
+      const cut = pic && spec.pictured?.includes(name);
       let T;
       if (cut) {
         T = new Float32Array(cnt * 2);
@@ -162,7 +159,7 @@ async function parts(file, spec) {
           T[2 * i + 1] = v[1];
         }
       }
-      out.push({ P, N, C, I, type, name, box, T, pic: cut ? pic : null, paint: spec.boya });
+      out.push({ P, N, C, I, type, name, box, T, pic: cut ? pic : null, paint: spec.factoryColour });
     }
   }
   // Loose parts left far from the car by the author must not decide its size.
@@ -189,14 +186,15 @@ async function parts(file, spec) {
   out.push(...near);
   lo = [0, 1, 2].map((k) => Math.min(...near.map((p) => p.box[k])));
   hi = [0, 1, 2].map((k) => Math.max(...near.map((p) => p.box[3 + k])));
-  const s = (spec.manba_uzunlik ?? spec.olcham[0]) / (hi[2] - lo[2]),
+  const s = (spec.sourceLength ?? spec.size[0]) / (hi[2] - lo[2]),
     mid = [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2];
   for (const p of out) for (let i = 0; i < p.P.length; i++) p.P[i] = (p.P[i] - mid[i % 3]) * s;
-  const list = out.flatMap((p) => (p.pic ? unpaint(p, spec.bolak ?? 0.05, (hi[1] - lo[1]) * s) : [p]));
+  const list = out.flatMap((p) => (p.pic ? unpaint(p, (hi[1] - lo[1]) * s) : [p]));
   return { list, dropped, size: [hi[2] - lo[2], hi[0] - lo[0], hi[1] - lo[1]].map((v) => v * s) };
 }
 /** A panel whose windows and paint exist only in its picture is cut into small triangles, and every one goes to paint, glass or its own colour. */
-function unpaint(p, step, height) {
+function unpaint(p, height) {
+  const step = 0.05;
   const P = [...p.P],
     N = [...p.N],
     T = [...p.T],
@@ -250,10 +248,10 @@ function unpaint(p, step, height) {
       y = (P[3 * t[0] + 1] + P[3 * t[1] + 1] + P[3 * t[2] + 1]) / 3,
       dark = Math.max(...c) < 60,
       red = c[0] > 40 && c[0] > 1.7 * c[1] && c[0] > 1.7 * c[2],
-      type = red ? 'boyoq' : dark && y > height * 0.34 ? 'oyna' : 'oz',
-      key = type === 'oz' ? 'oz' + c.map((q) => q >> 5) : type;
+      type = red ? 'paint' : dark && y > height * 0.34 ? 'glass' : 'own',
+      key = type === 'own' ? 'own' + c.map((q) => q >> 5) : type;
     let b = bins.get(key);
-    if (!b) bins.set(key, (b = { type, c: type === 'oz' ? c : null, I: [] }));
+    if (!b) bins.set(key, (b = { type, c: type === 'own' ? c : null, I: [] }));
     b.I.push(...t);
   }
   return [...bins.values()].map((b) => {
@@ -268,7 +266,7 @@ function unpaint(p, step, height) {
         }
         return k;
       }),
-      own = b.c ?? (b.type === 'boyoq' && p.paint) ?? SURFACE[b.type][0];
+      own = b.c ?? (b.type === 'paint' && p.paint) ?? SURFACE[b.type][0];
     return {
       P: Float32Array.from(src.flatMap((v) => P.slice(3 * v, 3 * v + 3))),
       N: Float32Array.from(src.flatMap((v) => N.slice(3 * v, 3 * v + 3))),
@@ -396,7 +394,7 @@ function findWheels(all, L) {
       .sort((a, b) => b.dz - a.dz)
       .filter((q, _, l) => q.dz > 0.95 * l[0].dz)
       .sort((a, b) => Math.abs(b.c.lo[0] + b.c.hi[0]) - Math.abs(a.c.lo[0] + a.c.hi[0]))[0];
-    if (!mine) throw new Error(`g'ildirak topilmadi: ${name}, nomzodlar ${round.length}`);
+    if (!mine) throw new Error(`wheel not found: ${name}, candidates ${round.length}`);
     const { c, dz, dy } = mine;
     out.push({
       name,
@@ -878,12 +876,8 @@ function shell(m, cell) {
 }
 /** Joins pieces into one mesh, drops what nobody can see, bakes the soft shadow into the colour. */
 function bake(list, views, R, keep) {
-  let nv = 0,
-    ni = 0;
-  for (const c of list) {
-    nv += c.part.P.length / 3;
-    ni += c.I.length;
-  }
+  let ni = 0;
+  for (const c of list) ni += c.I.length;
   const used = new Map(),
     P = [],
     N = [],
@@ -896,7 +890,7 @@ function bake(list, views, R, keep) {
     let m = used.get(c.part);
     if (!m) used.set(c.part, (m = new Map()));
     const s = SURFACE[c.part.type],
-      paint = c.part.type === 'boyoq' ? 255 : 0;
+      paint = c.part.type === 'paint' ? 255 : 0;
     for (const v of c.I) {
       let k = m.get(v);
       if (k === undefined) {
@@ -1167,7 +1161,7 @@ export function reduce(src, tris, small = 0) {
     out = compact(cut, J);
     if (J.length / 3 <= tris * 1.15) return out;
   }
-  if (!out) throw new Error("soddalashtirishda hamma narsa yo'qoldi");
+  if (!out) throw new Error('nothing left after simplification');
   if (out.I.length / 3 > tris * 1.15) {
     const [J] = MeshoptSimplifier.simplifySloppy(out.I, out.P, 3, null, tris * 3, 1);
     if (J.length) return compact(out, J);
@@ -1253,7 +1247,7 @@ function pickup(body, W, cut) {
           const v = put(t[k], t[n], z[k] / (z[k] - z[n])),
             y = Math.round(P[3 * v + 1] / 0.03);
           poly.push(v);
-          if (s.type === 'boyoq' || s.type === 'oyna') rim.set(y, Math.max(rim.get(y) ?? 0, Math.abs(P[3 * v])));
+          if (s.type === 'paint' || s.type === 'glass') rim.set(y, Math.max(rim.get(y) ?? 0, Math.abs(P[3 * v])));
         }
       }
       for (let k = 2; k < poly.length; k++) I.push(poly[0], poly[k - 1], poly[k]);
@@ -1274,11 +1268,11 @@ function pickup(body, W, cut) {
     }
   }
   const rows = [...rim].sort((a, b) => a[0] - b[0]);
-  if (rows.length < 12) throw new Error('kabina kesimi topilmadi');
+  if (rows.length < 12) throw new Error('cab cut not found');
   for (let i = 0; i + 1 < rows.length; i++)
     out.push(
       box(
-        'boyoq',
+        'paint',
         -Math.min(rows[i][1], rows[i + 1][1]),
         rows[i][0] * 0.03,
         cut - 0.012,
@@ -1290,9 +1284,9 @@ function pickup(body, W, cut) {
   const a = cut - 0.06,
     e = a - 2.12,
     b = (...q) => out.push(box(...q));
-  b('qora', -0.52, 1.2, cut - 0.02, 0.52, 1.66, cut - 0.01);
-  b('oyna', -0.48, 1.24, cut - 0.026, 0.48, 1.62, cut - 0.015);
-  b('boyoq', -0.69, 0.66, e, 0.69, 0.71, a);
+  b('black', -0.52, 1.2, cut - 0.02, 0.52, 1.66, cut - 0.01);
+  b('glass', -0.48, 1.24, cut - 0.026, 0.48, 1.62, cut - 0.015);
+  b('paint', -0.69, 0.66, e, 0.69, 0.71, a);
   for (const s of [-1, 1]) {
     const x = (p, q) => (s > 0 ? [p, q] : [-q, -p]),
       [x0, x1] = x(0.66, 0.69),
@@ -1301,23 +1295,23 @@ function pickup(body, W, cut) {
       [l0, l1] = x(0.5, 0.66),
       [t0, t1] = x(0.41, 0.5),
       [g0, g1] = x(0.5, 0.69);
-    b('boyoq', x0, 0.71, e, x1, 1, a);
+    b('paint', x0, 0.71, e, x1, 1, a);
     for (let k = 0; k < 5; k++) {
       const z = a - 0.16 - k * 0.45;
-      b('boyoq', h0, 0.72, z - 0.02, h1, 0.99, z + 0.02);
-      b('qora', h0, 0.665, z - 0.05, h1, 0.72, z + 0.05);
+      b('paint', h0, 0.72, z - 0.02, h1, 0.99, z + 0.02);
+      b('black', h0, 0.665, z - 0.05, h1, 0.72, z + 0.05);
     }
-    b('qora', c0, 0.42, e + 0.08, c1, 0.66, cut);
-    b('qizil', l0, 0.5, e - 0.02, l1, 0.6, e + 0.02);
-    b('sariq', t0, 0.5, e - 0.02, t1, 0.6, e + 0.02);
-    b('qora', g0, 0.3, W[2].z - 0.1 - W[2].r - 0.1, g1, 0.64, W[2].z - 0.1 - W[2].r - 0.085);
+    b('black', c0, 0.42, e + 0.08, c1, 0.66, cut);
+    b('tail', l0, 0.5, e - 0.02, l1, 0.6, e + 0.02);
+    b('turn', t0, 0.5, e - 0.02, t1, 0.6, e + 0.02);
+    b('black', g0, 0.3, W[2].z - 0.1 - W[2].r - 0.1, g1, 0.64, W[2].z - 0.1 - W[2].r - 0.085);
   }
-  b('boyoq', -0.66, 0.71, e, 0.66, 1, e + 0.03);
-  b('boyoq', -0.66, 0.71, a - 0.03, 0.66, 1.06, a);
-  b('qora', -0.66, 1.06, a - 0.035, 0.66, 1.1, a + 0.005);
-  for (const x of [-0.64, -0.02, 0.6]) b('qora', x, 1.1, a - 0.03, x + 0.04, 1.42, a);
-  b('qora', -0.64, 1.4, a - 0.03, 0.64, 1.44, a);
-  b('qora', -0.32, 0.47, e - 0.012, 0.32, 0.63, e + 0.02);
+  b('paint', -0.66, 0.71, e, 0.66, 1, e + 0.03);
+  b('paint', -0.66, 0.71, a - 0.03, 0.66, 1.06, a);
+  b('black', -0.66, 1.06, a - 0.035, 0.66, 1.1, a + 0.005);
+  for (const x of [-0.64, -0.02, 0.6]) b('black', x, 1.1, a - 0.03, x + 0.04, 1.42, a);
+  b('black', -0.64, 1.4, a - 0.03, 0.64, 1.44, a);
+  b('black', -0.32, 0.47, e - 0.012, 0.32, 0.63, e + 0.02);
   const shift = -(e + Math.max(...out.map((c) => c.hi[2]))) / 2,
     moved = new Set();
   for (const c of out)
@@ -1327,19 +1321,19 @@ function pickup(body, W, cut) {
     }
   return { body: out, shift, back: -0.1 };
 }
-export async function real(file, spec) {
+export async function model(file, spec) {
   const { list, dropped, size } = await parts(file, spec),
     all = list.flatMap(pieces),
-    W = findWheels(all, spec.manba_uzunlik ?? spec.olcham[0]),
+    W = findWheels(all, spec.sourceLength ?? spec.size[0]),
     sets = [[], [], [], []],
     body = [];
   for (const c of all)
-    if (c.part.type === 'oyna' && c.hi[1] < spec.chiroq)
+    if (c.part.type === 'glass' && c.hi[1] < spec.lampBelow)
       c.part = {
         ...c.part,
         P: c.part.P.slice(),
-        type: 'fara',
-        C: Uint8Array.from(c.part.C, (_, i) => SURFACE.fara[0][i % 3]),
+        type: 'headlight',
+        C: Uint8Array.from(c.part.C, (_, i) => SURFACE.headlight[0][i % 3]),
       }; // one glass for windows and lamps: the low ones are lamps
   for (const c of all) {
     const at = W.findIndex(
@@ -1353,8 +1347,8 @@ export async function real(file, spec) {
     );
     (at < 0 ? body : sets[at]).push(c);
   }
-  if (spec.tepa) {
-    const [y, z0, z1] = spec.tepa,
+  if (spec.roofCut) {
+    const [y, z0, z1] = spec.roofCut,
       over = (v) => v[1] > y && v[2] > z0 && v[2] < z1;
     let top = 0;
     for (const c of body) {
@@ -1373,12 +1367,13 @@ export async function real(file, spec) {
     }
     size[2] = top;
   } // a fairing the local version does not have
-  for (const [type, ...q] of spec.yopma ?? []) body.push(box(type, ...q, (type === 'boyoq' && spec.boya) || undefined)); // covers what the author left open
-  if (spec.shina)
+  for (const [type, ...q] of spec.covers ?? [])
+    body.push(box(type, ...q, (type === 'paint' && spec.factoryColour) || undefined)); // covers what the author left open
+  if (spec.tyreRatio)
     sets.forEach((set, i) => {
       const w = W[i];
       for (const c of [...set]) {
-        if (c.part.type !== 'disk') continue;
+        if (c.part.type !== 'rim') continue;
         const P = c.part.P,
           tyre = [],
           rim = [];
@@ -1386,38 +1381,38 @@ export async function real(file, spec) {
           const t = [c.I[k], c.I[k + 1], c.I[k + 2]],
             y = t.reduce((a, v) => a + P[3 * v + 1], 0) / 3 - w.y,
             z = t.reduce((a, v) => a + P[3 * v + 2], 0) / 3 - w.z;
-          (Math.hypot(y, z) > w.r * spec.shina ? tyre : rim).push(...t);
+          (Math.hypot(y, z) > w.r * spec.tyreRatio ? tyre : rim).push(...t);
         }
         c.I = rim;
         if (tyre.length)
           set.push({
             ...c,
             I: tyre,
-            part: { ...c.part, type: 'shina', C: Uint8Array.from(c.part.C, (_, q) => SURFACE.shina[0][q % 3]) },
+            part: { ...c.part, type: 'tyre', C: Uint8Array.from(c.part.C, (_, q) => SURFACE.tyre[0][q % 3]) },
           });
       }
     }); // tyre and rim drawn on one picture
   let shift = 0,
     back = 0,
     sign;
-  if (spec.kabina !== undefined) {
-    const q = pickup(body, W, spec.kabina);
+  if (spec.cabCut !== undefined) {
+    const q = pickup(body, W, spec.cabCut);
     body.length = 0;
     body.push(...q.body);
     ({ shift, back } = q);
-    size[0] = spec.olcham[0];
+    size[0] = spec.size[0];
   }
-  if (spec.belgi) {
+  if (spec.signZ) {
     let top = 0;
     for (const c of body)
       for (const v of c.I)
-        if (Math.abs(c.part.P[3 * v]) < 0.25 && Math.abs(c.part.P[3 * v + 2] - spec.belgi) < 0.12)
+        if (Math.abs(c.part.P[3 * v]) < 0.25 && Math.abs(c.part.P[3 * v + 2] - spec.signZ) < 0.12)
           top = Math.max(top, c.part.P[3 * v + 1]);
     body.push(
-      box('qora', -0.27, top - 0.02, spec.belgi - 0.09, 0.27, top + 0.025, spec.belgi + 0.09),
-      box('taksi', -0.25, top + 0.025, spec.belgi - 0.065, 0.25, top + 0.155, spec.belgi + 0.065),
+      box('black', -0.27, top - 0.02, spec.signZ - 0.09, 0.27, top + 0.025, spec.signZ + 0.09),
+      box('taxi', -0.25, top + 0.025, spec.signZ - 0.065, 0.25, top + 0.155, spec.signZ + 0.065),
     );
-    sign = { y: top + 0.09, z: [spec.belgi + 0.067, spec.belgi - 0.067] };
+    sign = { y: top + 0.09, z: [spec.signZ + 0.067, spec.signZ - 0.067] };
   }
   const mesh = bake(body, 44, 1000, 0.012),
     wheels = {};
@@ -1439,13 +1434,13 @@ export async function real(file, spec) {
 }
 /** All levels of one car, computed in its own thread so that several cars use several cores. */
 export async function levels(file, name, spec, want) {
-  const { ulush, nomi, rang, raqam, ...shape } = spec,
+  const { share, name: label, paintable, plateHeight, source, ...shape } = spec,
     code = createHash('sha256')
       .update(fs.readFileSync(new URL(import.meta.url)))
       .digest('hex'),
     only = process.env.ONLY?.split(','),
     key = JSON.stringify([fs.statSync(file).mtimeMs, shape, want]),
-    cache = path.join(path.dirname(file), name + '.kesh');
+    cache = path.join(path.dirname(file), name + '.cache');
   if (fs.existsSync(cache)) {
     const c = v8.deserialize(fs.readFileSync(cache));
     if (c.key === key && (c.code === code || (only && !only.includes(name)))) return c.value;
@@ -1463,7 +1458,7 @@ const work = (file, spec, want) =>
 if (!isMainThread && workerData?.want) {
   const { file, spec, want } = workerData,
     t = performance.now(),
-    { mesh, wheels: W, size, kinds, sign } = await real(file, spec),
+    { mesh, wheels: W, size, kinds, sign } = await model(file, spec),
     wheels = (n, small) => Object.fromEntries(Object.entries(W).map(([c, w]) => [c, reduce(w.mesh, n, small)]));
   const P = [],
     N = [],
@@ -1485,7 +1480,7 @@ if (!isMainThread && workerData?.want) {
     S: Uint8Array.from(S),
     I: Uint32Array.from(I),
   };
-  const skin = shell(whole, 0.034 * Math.max(1, spec.olcham[0] / 6));
+  const skin = shell(whole, 0.034 * Math.max(1, spec.size[0] / 6));
   // Where the nose and the tail are at every height near the middle: number plates are hung there.
   const face = [[], []];
   for (let b = 0; b < 100; b++) {
@@ -1517,23 +1512,23 @@ if (!isMainThread && workerData?.want) {
     seconds: (performance.now() - t) / 1000,
   });
 }
-if (isMainThread && process.argv[1] && path.resolve(process.argv[1]) === path.join(HERE, 'real.mjs')) {
-  // node real.mjs cobalt : report only
+if (isMainThread && process.argv[1] && path.resolve(process.argv[1]) === path.join(HERE, 'model.mjs')) {
+  // node model.mjs cobalt : report only
   const k = process.argv[2],
     spec = JSON.parse(fs.readFileSync(path.join(HERE, 'cars.json'), 'utf8'))[k],
     t = performance.now(),
-    r = await real(sourceFile(spec.asos ?? k), spec);
+    r = await model(sourceFile(spec.from ?? k), spec);
   console.log(
     k,
-    'olcham',
+    'size',
     r.size.map((v) => v.toFixed(2)).join(' x '),
-    'tashlandi',
+    'dropped',
     r.dropped,
-    '| kuzov',
+    '| body',
     r.mesh.before,
     '->',
     r.mesh.I.length / 3,
-    "| g'ildirak",
+    '| wheels',
     Object.values(r.wheels)
       .map((w) => `${w.mesh.I.length / 3} r${w.r.toFixed(3)} z${w.p[2].toFixed(2)} x${w.p[0].toFixed(2)}`)
       .join('; '),

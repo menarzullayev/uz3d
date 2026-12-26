@@ -1,0 +1,167 @@
+{
+  "code": "car-fleet",
+  "kind": "vehicle",
+  "name": {
+    "uz": "Köçadagi maşinalar parki"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "cars/fleet.glb",
+        "bytes": 4512472,
+        "sha256": "3132811a7ad4cc9c570ec20608d38c13f72cf62898d1b98f5af8a8328daeaed3",
+        "triangles": 262408
+      },
+      {
+        "path": "cars/vehicles.json",
+        "bytes": 11160,
+        "sha256": "d74692afa609ad6d35f610f6efaa6088344adb49edd0cb0f90d784d637b316b1"
+      },
+      {
+        "path": "cars/plates-2048.ktx2",
+        "bytes": 30149,
+        "sha256": "775d18d36f3c95fc80e9b83ca1e848368a0844416ddab3b3991e278466f9136c"
+      }
+    ],
+    "mid": [
+      {
+        "path": "cars/fleet.glb",
+        "bytes": 4512472,
+        "sha256": "3132811a7ad4cc9c570ec20608d38c13f72cf62898d1b98f5af8a8328daeaed3",
+        "triangles": 262408
+      },
+      {
+        "path": "cars/vehicles.json",
+        "bytes": 11160,
+        "sha256": "d74692afa609ad6d35f610f6efaa6088344adb49edd0cb0f90d784d637b316b1"
+      },
+      {
+        "path": "cars/plates-4096.ktx2",
+        "bytes": 67791,
+        "sha256": "389d62872c62ed741c3bcf658d2b628ea65af8a1e5f448df6df1f9b12e581e21"
+      }
+    ],
+    "high": [
+      {
+        "path": "cars/fleet.glb",
+        "bytes": 4512472,
+        "sha256": "3132811a7ad4cc9c570ec20608d38c13f72cf62898d1b98f5af8a8328daeaed3",
+        "triangles": 262408
+      },
+      {
+        "path": "cars/vehicles.json",
+        "bytes": 11160,
+        "sha256": "d74692afa609ad6d35f610f6efaa6088344adb49edd0cb0f90d784d637b316b1"
+      },
+      {
+        "path": "cars/plates-4096.ktx2",
+        "bytes": 67791,
+        "sha256": "389d62872c62ed741c3bcf658d2b628ea65af8a1e5f448df6df1f9b12e581e21"
+      }
+    ]
+  },
+  "source": [
+    {
+      "title": "Gentra",
+      "author": "uzb_rx7",
+      "url": "https://sketchfab.com/3d-models/none-99f158337e2741ac9af2848675f9128a",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Chevrolet Cobalt LTZ 2014",
+      "author": "Q.SARDOR",
+      "url": "https://sketchfab.com/3d-models/none-f91cbef731444f939e263041400216ca",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Daewoo Nexia 2",
+      "author": "Q.SARDOR",
+      "url": "https://sketchfab.com/3d-models/none-046bb8f994c3472393551ac7f729a477",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Chevrolet Damas",
+      "author": "own.guest",
+      "url": "https://sketchfab.com/3d-models/none-70f8556e4b3840e7b975f0e000b54757",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Chevrolet Spark",
+      "author": "Q.SARDOR",
+      "url": "https://sketchfab.com/3d-models/none-3833436502494906a2ea9c3975f4de94",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Daewoo Matiz",
+      "author": "nyranarod",
+      "url": "https://sketchfab.com/3d-models/none-4c13f142bf1141a8917f8bcea53068bc",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "2022 Chevrolet Tracker RS 335T",
+      "author": "Ddiaz Design",
+      "url": "https://sketchfab.com/3d-models/none-43e7378889b34e9cabf23e6f386d4b87",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "chevrolet onix",
+      "author": "uzb_rx7",
+      "url": "https://sketchfab.com/3d-models/none-bfd798c2695847b28ab681d42abc7056",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "2022 BYD Song Plus EV",
+      "author": "Ddiaz Design",
+      "url": "https://sketchfab.com/3d-models/none-dbc8a20d557042c5be32dd60bf470ae1",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "2025 BYD Seal 5 DM-i (Chazor)",
+      "author": "Ddiaz Design",
+      "url": "https://sketchfab.com/3d-models/none-c3bdefa332384e95a9fd249d0abb25c3",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Chevrolet Aveo Sedan LS 2006",
+      "author": "ItsDiyor",
+      "url": "https://sketchfab.com/3d-models/none-5630fb1987b1411d82bdaa073414cab6",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Chevrolet Malibu 2021",
+      "author": "ItsDiyor",
+      "url": "https://sketchfab.com/3d-models/none-cd2db315d2284c7e9cf1bc07dde42eb1",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Ford Transit L2H2",
+      "author": "geyges",
+      "url": "https://sketchfab.com/3d-models/none-7ba3c31431f34104902c5efcc112d4af",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Isuzu Elf series",
+      "author": "Romanov_13",
+      "url": "https://sketchfab.com/3d-models/none-070bc8b65a224ca89a03bb6d67e22edc",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Yutong U12sk Brt",
+      "author": "nguyenhung52caudat",
+      "url": "https://sketchfab.com/3d-models/none-18a2cb94bfb24c4ab4eb4a0d5601279b",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "MAN Lion's City 12G (EfficiencyHybrid)",
+      "author": "KarpWorkz",
+      "url": "https://sketchfab.com/3d-models/none-f4910577387c491bb37832d4abb1b01e",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Isuzu Citiport - Driving School 2016",
+      "author": "Villanueva-Jonatan-32621",
+      "url": "https://sketchfab.com/3d-models/none-cafc1b51f8424126946fec6ea12cd96b",
+      "date": "2026-12-27"
+    }
+  ]
+}

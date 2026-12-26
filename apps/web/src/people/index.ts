@@ -17,6 +17,7 @@ let walk: ((dt: number) => void) | undefined;
 
 export const people: Feature = {
   name: 'people',
+  after: ['world'],
   async start(ctx) {
     const { scene, quality } = ctx.stage;
     const crowd = createCrowd(await loadModel(), CAPACITY, quality.tier);
@@ -37,3 +38,4 @@ export const people: Feature = {
     ctx.use('people').update(dt, ctx.stage.camera.position);
   },
 };
+export default people;
