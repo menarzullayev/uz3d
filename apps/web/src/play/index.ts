@@ -23,7 +23,7 @@ let update: ((dt: number) => void) | undefined;
 
 const play: Feature = {
   name: 'play',
-  after: ['net'],
+  after: ['net', 'vehicles'],
   start(ctx) {
     const link = ctx.use('link');
     if (link.state === 'off') return; // built without a server, nothing to play with
