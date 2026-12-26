@@ -425,6 +425,9 @@ importers:
       '@duckdb/node-api':
         specifier: 2.0.1-r.2
         version: 2.0.1-r.2
+      '@uz3d/core':
+        specifier: workspace:*
+        version: link:../../packages/core
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
