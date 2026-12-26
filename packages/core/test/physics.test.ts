@@ -34,6 +34,23 @@ async function ready(kind: VehicleKey, l = level()) {
 }
 const up = (q: number[]) => 1 - 2 * (q[0] ** 2 + q[2] ** 2);
 const yaw = (q: number[]) => Math.atan2(2 * (q[0] * q[2] + q[3] * q[1]), 1 - 2 * (q[0] ** 2 + q[1] ** 2));
+/** How far the drawn wheel centres are from where a wheel on the road would be, m (as the client draws them). */
+function wheelGap(p: Physics, spec: (typeof VEHICLES)[VehicleKey]) {
+  const {
+    p: at,
+    q: [x, y, z, w],
+    susp,
+  } = p.pose();
+  return Math.max(
+    ...susp.map((s, k) => {
+      const vx = (k % 2 ? -1 : 1) * (spec.track / 2),
+        vy = spec.wheel - p.ride - s,
+        vz = spec.axles[k < 2 ? 0 : 1];
+      const high = at[1] + 2 * (x * y + w * z) * vx + (1 - 2 * (x * x + z * z)) * vy + 2 * (y * z - w * x) * vz;
+      return Math.abs(high - spec.wheel);
+    }),
+  );
+}
 const within = (value: number, low: number, high: number, what: string) =>
   assert.ok(
     value >= low && value <= high,
@@ -54,7 +71,7 @@ for (const [kind, spec] of Object.entries(VEHICLES) as [VehicleKey, (typeof VEHI
     const [kmh, seconds] = spec.accel;
     const p = await ready(kind);
     within(p.pose().p[1], p.ride - 0.02, p.ride + 0.02, 'standing height');
-    within(Math.max(...p.pose().susp.map(Math.abs)), 0, 0.02, 'wheels on the road');
+    within(wheelGap(p, spec), 0, 0.006, 'wheels on the road, m');
     within(Math.abs(p.pose().speed), 0, 0.05, 'standing speed');
 
     const t = run(p, 60, go, () => p.pose().speed > kmh / 3.6);
@@ -147,13 +164,18 @@ test('a tree stops the car, a ramp throws it, the hand brake makes it slide', as
   });
   within(high, 1.5, 6, 'jump height, m');
 
-  const slide = await ready('cobalt');
-  run(slide, 4, go);
-  let slip = 0;
-  run(slide, 1.5, { gas: 0.6, brake: 0, steer: 1, hand: true }, () => {
-    slip = Math.max(slip, slide.pose().slip);
-  });
-  within(slip, 0.15, 2, 'sliding');
+  const slide = async (hand: boolean) => {
+    const p = await ready('cobalt');
+    run(p, 4, go);
+    let slip = 0;
+    run(p, 1.5, { gas: 0.6, brake: 0, steer: 1, hand }, () => {
+      slip = Math.max(slip, p.pose().slip);
+    });
+    return slip;
+  };
+  const [held, free] = [await slide(true), await slide(false)];
+  console.log(`slip with the hand brake ${held.toFixed(2)}, without ${free.toFixed(2)}`);
+  within(held, Math.max(0.15, free * 1.5), 2, 'sliding with the hand brake');
 });
 
 test('the same input gives the same drive', async () => {
@@ -178,15 +200,28 @@ test('the same input gives the same drive', async () => {
 test('the vehicle can be changed where it stands', async () => {
   const p = await ready('cobalt');
   run(p, 3, go);
-  const before = p.pose().p;
+  run(p, 2, { gas: 0.3, brake: 0, steer: 1, hand: false });
+  run(p, 3, stop);
+  const { p: before, q: facing } = p.pose();
   p.use('yutong');
   run(p, 2, idle);
   const after = p.pose();
   within(Math.hypot(after.p[0] - before[0], after.p[2] - before[2]), 0, 1, 'moved, m');
   within(after.p[1], p.ride - 0.02, p.ride + 0.02, 'standing height of the bus');
   within(up(after.q), 0.99, 1, 'upright');
+  assert.ok(Math.abs(yaw(facing)) > 0.3, 'it was turned before the change');
+  within(yaw(after.q), yaw(facing) - 0.05, yaw(facing) + 0.05, 'heading');
   run(p, 4, go);
   assert.ok(p.pose().speed > 2, 'the bus drives on');
+});
+
+test('a longer vehicle that does not fit starts again from the start place', async () => {
+  const p = await ready('cobalt', level([box(-20, 20, 20, 40)]));
+  run(p, 20, () => ({ gas: p.pose().speed < 2 ? 0.3 : 0, brake: 0, steer: 0, hand: false }));
+  within(p.pose().p[2] + VEHICLES.cobalt.size[0] / 2, 19, 20.5, 'the nose at the wall, m');
+  p.use('yutong');
+  run(p, 2, idle);
+  within(Math.hypot(p.pose().p[0], p.pose().p[2]), 0, 0.5, 'distance from the start, m');
 });
 
 test.after(() => console.table(table));

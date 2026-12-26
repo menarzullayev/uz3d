@@ -307,6 +307,17 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
       me = make(derive(VEHICLES[next]));
       place(at.x, at.z, yaw);
       d = 0;
+      // A longer vehicle may not fit where the old one stood: then it starts again from the start place.
+      const { size, wheel } = me.v.spec,
+        half = (size[2] - wheel) / 2,
+        turn = me.body.rotation();
+      const blocked = w.intersectionWithShape(
+        { x: at.x, y: wheel + half + 0.02, z: at.z },
+        turn,
+        new RAPIER.Cuboid(size[1] / 2, half, size[0] / 2),
+        RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC,
+      );
+      if (blocked) reset();
     },
     step(dt, i) {
       w.timestep = dt;
@@ -377,11 +388,8 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
         speed: local().vf,
         steer: d,
         spin,
-        // Zero when standing: an axle that carries more of the weight sits deeper on its springs.
-        susp: [0, 1, 2, 3].map((k) => {
-          const share = k < 2 ? me.v.spec.front : 1 - me.v.spec.front;
-          return (me.car.wheelSuspensionLength(k) ?? REST) - (REST - 2 * share * SAG);
-        }),
+        // Against the average sag, so the wheels are drawn on the road although the two axles carry different weights.
+        susp: [0, 1, 2, 3].map((k) => (me.car.wheelSuspensionLength(k) ?? REST) - (REST - SAG)),
         slip,
       };
     },
