@@ -1,0 +1,42 @@
+{
+  "code": "car-labo",
+  "kind": "vehicle",
+  "name": {
+    "uz": "Labo"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "cars/hero-low-labo.glb",
+        "bytes": 226744,
+        "sha256": "b2160c549a94e3e7a40c5ccc3045a918f23ae708c452f47ec82de275f38eed5f",
+        "triangles": 17981
+      }
+    ],
+    "mid": [
+      {
+        "path": "cars/hero-high-labo.glb",
+        "bytes": 421488,
+        "sha256": "a0b258a4c3d7ad3a916dc6c06418084c138f9dc9f21cbaac4835fbef8750ee78",
+        "triangles": 37169
+      }
+    ],
+    "high": [
+      {
+        "path": "cars/hero-high-labo.glb",
+        "bytes": 421488,
+        "sha256": "a0b258a4c3d7ad3a916dc6c06418084c138f9dc9f21cbaac4835fbef8750ee78",
+        "triangles": 37169
+      }
+    ]
+  },
+  "size": [3.67, 1.4, 1.93],
+  "source": [
+    {
+      "title": "Chevrolet Damas",
+      "author": "own.guest",
+      "url": "https://sketchfab.com/3d-models/none-70f8556e4b3840e7b975f0e000b54757",
+      "date": "2026-12-27"
+    }
+  ]
+}

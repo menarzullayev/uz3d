@@ -72,3 +72,4 @@ export const world: Feature = {
     for (const t of trees) t.mesh.visible = Math.hypot(t.x - position.x, t.z - position.z) < range;
   },
 };
+export default world;

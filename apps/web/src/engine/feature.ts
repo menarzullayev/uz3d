@@ -1,9 +1,11 @@
 /**
  * How the teams' code meets without touching each other's files.
- * Every folder in src/ exports one Feature. A feature shares objects through `provide` / `use` and tells news through `emit` / `on`.
+ * Every folder in src/ with an index.ts default-exports one Feature; it is found and started by itself, nobody has to add it
+ * to a list. A feature shares objects through `provide` / `use` and tells news through `emit` / `on`.
  * A folder adds its own entries by declaration merging:
  *   declare module '../engine/feature.ts' { interface Services { fleet: Fleet } interface Events { 'car:changed': string } }
  */
+import { createRegistry, type Registry } from '@uz3d/core';
 import type { Stage } from './stage.ts';
 
 // biome-ignore lint/suspicious/noEmptyInterface: filled by declaration merging
@@ -13,14 +15,9 @@ export interface Events {
   ready: undefined;
 }
 
-export interface Ctx {
+export interface Ctx extends Registry<Services> {
   stage: Stage;
   params: URLSearchParams;
-  provide<K extends keyof Services>(name: K, value: Services[K]): void;
-  /** The service, or an error that names the missing one. */
-  use<K extends keyof Services>(name: K): Services[K];
-  /** The service if its feature is switched on. */
-  find<K extends keyof Services>(name: K): Services[K] | undefined;
   emit<K extends keyof Events>(name: K, value: Events[K]): void;
   /** Returns the function that stops listening. */
   on<K extends keyof Events>(name: K, f: (value: Events[K]) => void): () => void;
@@ -28,28 +25,19 @@ export interface Ctx {
 
 export interface Feature {
   name: string;
-  /** Features start one after another in the order of the list in main.ts. */
+  /** Names of features that must start earlier. */
+  after?: string[];
   start(ctx: Ctx): Promise<void> | void;
   /** Before every frame. dt in seconds, at most 0.1. */
   update?(dt: number, ctx: Ctx): void;
 }
 
 export function createCtx(stage: Stage, params: URLSearchParams): Ctx {
-  const services = new Map<string, unknown>();
   const listeners = new Map<string, Set<(v: never) => void>>();
   return {
+    ...createRegistry<Services>(),
     stage,
     params,
-    provide(name, value) {
-      if (services.has(name as string)) throw new Error(`service "${String(name)}" is provided twice`);
-      services.set(name as string, value);
-    },
-    use(name) {
-      if (!services.has(name as string))
-        throw new Error(`service "${String(name)}" is missing: is its feature started earlier?`);
-      return services.get(name as string) as never;
-    },
-    find: (name) => services.get(name as string) as never,
     emit(name, value) {
       for (const f of listeners.get(name) ?? []) f(value as never);
     },
