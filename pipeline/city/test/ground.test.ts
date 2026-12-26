@@ -25,6 +25,19 @@ test('buildings and trees are taken away, the slope stays', () => {
   assert.ok(worst < 0.8, `worst error ${worst.toFixed(2)} m`);
 });
 
+test('a steep hill is not mistaken for an object, up to the very edges', () => {
+  for (const [sx, sz] of [
+    [1.5, 0.8],
+    [-1.5, -0.8],
+  ]) {
+    const surface = Float32Array.from({ length: W * H }, (_, i) => 500 + (i % W) * sx + Math.floor(i / W) * sz);
+    const out = ground(surface, new Uint8Array(W * H), W, H, { radius: 4, tolerance: 2, smooth: 0 });
+    let worst = 0;
+    for (let i = 0; i < out.length; i++) worst = Math.max(worst, Math.abs(out[i] - surface[i]));
+    assert.ok(worst < 0.01, `worst error ${worst.toFixed(2)} m`);
+  }
+});
+
 test('a wholly covered map gives finite ground, never above the measured surface', () => {
   const surface = Float32Array.from({ length: 64 }, (_, i) => 400 + (i % 8));
   const out = ground(surface, new Uint8Array(64).fill(1), 8, 8, { radius: 2, tolerance: 1, smooth: 0 });

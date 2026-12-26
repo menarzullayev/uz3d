@@ -54,6 +54,7 @@ if (import.meta.main) {
   };
   const dsm = new Float32Array(new Uint8Array(read('dsm.raw', 4)).buffer);
   const cover = read('cover.raw', 1);
+  // Known limit: roofs are only known inside BBOX; the margin of the grid relies on the opening alone.
   const built = read('built.raw', 1);
   // A cell a quarter under roofs, or under tree crowns (WorldCover class 10), does not show the ground.
   const covered = new Uint8Array(w * h);

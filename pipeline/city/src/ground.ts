@@ -67,9 +67,37 @@ export interface GroundOptions {
   smooth: number;
 }
 
+/**
+ * Opening keeps slopes and takes away whatever is narrower than the window. The grid is first carried on past its
+ * edges along the slope (point reflection), or a hill rising towards an edge would look like something standing on it.
+ */
+function opening(surface: Float32Array, w: number, h: number, radius: number) {
+  const W = w + 2 * radius;
+  const H = h + 2 * radius;
+  // Index inside the grid, and how far outside of it.
+  const mirror = (i: number, n: number) => {
+    const edge = Math.min(n - 1, Math.max(0, i));
+    return [edge, Math.min(n - 1, Math.max(0, 2 * edge - i))] as const;
+  };
+  const across = new Float32Array(W * h);
+  for (let z = 0; z < h; z++)
+    for (let x = 0; x < W; x++) {
+      const [edge, back] = mirror(x - radius, w);
+      across[z * W + x] = 2 * surface[z * w + edge] - surface[z * w + back];
+    }
+  const wide = new Float32Array(W * H);
+  for (let z = 0; z < H; z++) {
+    const [edge, back] = mirror(z - radius, h);
+    for (let x = 0; x < W; x++) wide[z * W + x] = 2 * across[edge * W + x] - across[back * W + x];
+  }
+  const opened = extreme(extreme(wide, W, H, radius, Math.min), W, H, radius, Math.max);
+  const out = new Float32Array(w * h);
+  for (let z = 0; z < h; z++) out.set(opened.subarray((z + radius) * W + radius, (z + radius) * W + radius + w), z * w);
+  return out;
+}
+
 export function ground(surface: Float32Array, covered: Uint8Array, w: number, h: number, o: GroundOptions) {
-  // Opening keeps slopes and takes away whatever is narrower than the window.
-  const opened = extreme(extreme(surface, w, h, o.radius, Math.min), w, h, o.radius, Math.max);
+  const opened = opening(surface, w, h, o.radius);
   const known = new Uint8Array(surface.length);
   for (let i = 0; i < surface.length; i++) known[i] = !covered[i] && surface[i] - opened[i] <= o.tolerance ? 1 : 0;
   let out = Float32Array.from(surface);
