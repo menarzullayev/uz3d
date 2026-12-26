@@ -6,6 +6,7 @@ import {
   isWorld,
   newBook,
   openWallet,
+  operationKey,
   post,
   REASONS,
   transfer,
@@ -151,8 +152,16 @@ test('rows carry what game.wallet_entry needs', () => {
     balance: 700,
     reason: 'fine',
     ref: '7',
-    key: 'fine:7',
+    key: 'fine:7@a',
   });
+  assert.equal(operationKey(posted.rows[0].key), 'fine:7');
+});
+
+test('the two sides of a gift can both be stored: every row has its own key', () => {
+  const b = book({ a: 10, b: 0 });
+  const posted = transfer(b, 'gift:1', 'gift', 'a', 'b', 10);
+  assert.ok(posted.ok);
+  assert.equal(new Set(posted.rows.map((r) => r.key)).size, 2);
 });
 
 test('a wallet is opened once, with a whole amount of zero or more', () => {

@@ -39,7 +39,7 @@ export interface Operation {
   /** The same key is never applied twice. */
   key: string;
   reason: Reason;
-  /** wallet_entry.reference_id: the job, deal or race behind the money. */
+  /** wallet_entry.reference_id, a uuid there: the job, deal or race behind the money. */
   ref?: string;
   /** [account, change] pairs that sum to zero. */
   lines: [string, number][];
@@ -52,10 +52,15 @@ export interface Row {
   balance: number;
   reason: Reason;
   ref?: string;
+  /** wallet_entry.idempotency_key, unique per row: the operation's key and the account. */
   key: string;
 }
 export type Refusal = 'duplicate' | 'bad-amount' | 'unbalanced' | 'unknown-account' | 'not-enough';
 export type Posted = { ok: true; rows: Row[] } | { ok: false; why: Refusal };
+
+export const rowKey = (key: string, account: string) => `${key}@${account}`;
+/** The operation key of a stored row, to fill `done` after a restart. */
+export const operationKey = (row: string) => row.slice(0, row.lastIndexOf('@'));
 
 export const newBook = (): Book => ({ balances: new Map(), done: new Set() });
 
@@ -81,7 +86,7 @@ export function post(book: Book, op: Operation): Posted {
     const balance = now + delta;
     if (!Number.isSafeInteger(balance)) return { ok: false, why: 'bad-amount' };
     if (balance < 0 && !isWorld(account)) return { ok: false, why: 'not-enough' };
-    rows.push({ account, delta, balance, reason: op.reason, ref: op.ref, key: op.key });
+    rows.push({ account, delta, balance, reason: op.reason, ref: op.ref, key: rowKey(op.key, account) });
   }
   if (sum !== 0 || rows.length < 2) return { ok: false, why: 'unbalanced' };
   for (const r of rows) book.balances.set(r.account, r.balance);
