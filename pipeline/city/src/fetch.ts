@@ -4,33 +4,24 @@
  * A source without a recorded sha256 is fetched and recorded; to move to newer data, change its url, date and file
  * and drop bytes, rows and sha256. Needs Docker (to clip OSM) and the network.
  */
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DuckDBInstance } from '@duckdb/node-api';
-// @ts-expect-error plain JavaScript helper shared with the command line tools
-import { assetsDir } from '../../../tools/home.mjs';
+import { docker, project, sources } from './env.ts';
 import { BBOX, download, freeze, type Source } from './sources.ts';
 
-const project = path.join(import.meta.dirname, '..');
 const listFile = path.join(project, 'sources.json');
 const list: Source[] = JSON.parse(fs.readFileSync(listFile, 'utf8'));
-const dir = path.join(assetsDir() as string, 'source', 'city');
+const dir = sources;
 fs.mkdirSync(dir, { recursive: true });
 
 const [west, south, east, north] = BBOX;
-const docker = (...args: string[]) => execFileSync('docker', args, { stdio: ['ignore', 'ignore', 'inherit'] });
 
 async function clip(source: Source, to: string) {
   const whole = list.find((s) => s.name === source.from);
   if (!whole) throw new Error(`${source.name}: no source "${source.from}"`);
-  docker('build', '-q', '-t', 'uz3d-map-tools', project);
-  // On Linux the result must belong to the caller, not to root.
-  const user = process.getuid ? ['--user', `${process.getuid()}:${process.getgid?.()}`] : [];
-  const run = ['run', '--rm', ...user, '--name', `uz3d-map-${process.pid}`, '-v', `${dir}:/ish`, 'uz3d-map-tools'];
-  // "smart" keeps ways and multipolygons that cross the border whole.
-  docker(
-    ...run,
+  // "smart" keeps ways and multipolygons that cross the border whole. The tool's version must not change the bytes.
+  const extract = [
     'osmium',
     'extract',
     '-b',
@@ -40,11 +31,9 @@ async function clip(source: Source, to: string) {
     '-f',
     'pbf',
     '--overwrite',
-    '--generator=uz3d', // the tool's version must not change the bytes
-    '-o',
-    `/ish/${path.basename(to)}`,
-    `/ish/${whole.file}`,
-  );
+    '--generator=uz3d',
+  ];
+  docker(dir, [...extract, '-o', `/out/${path.basename(to)}`, `/src/${whole.file}`]);
 }
 
 /** Sorted by id, so that the same release gives the same bytes. The threads are for the many small requests. */

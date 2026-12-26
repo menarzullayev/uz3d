@@ -1,0 +1,141 @@
+// The album: places found, the hidden gates, their stories, and the pictures the camera takes. The pictures stay
+// in this browser; the server only knows that a place was photographed.
+import type { PlayCommand, PlayEvent } from '@uz3d/core/rules/messages';
+import type { Ctx } from '../engine/feature.ts';
+
+type Album = Extract<PlayEvent, { type: 'album' }>;
+const PHOTO = 'uz3d.photo.';
+
+const CSS = `#album{position:fixed;right:16px;top:64px;width:min(280px,calc(100vw - 32px));max-height:calc(100vh - 220px);
+overflow:auto;background:rgba(10,30,36,.88);border-radius:10px;padding:10px 14px}#album h2{margin:0;font-size:18px}
+#album p{margin:4px 0}#album ul{margin:8px 0 0;padding:0;list-style:none}#album li{display:flex;flex-wrap:wrap;gap:4px 8px;
+justify-content:space-between;margin:6px 0}#album img{width:100%;border-radius:6px}#play .story{color:#bfe9ff}`;
+
+/** A small copy of what is on screen now. */
+function snapshot(ctx: Ctx) {
+  ctx.stage.render(); // the drawing is only readable right after it is made
+  const view = ctx.stage.renderer.domElement;
+  const small = document.createElement('canvas');
+  small.width = 320;
+  small.height = Math.round((320 * view.height) / view.width);
+  small.getContext('2d')!.drawImage(view, 0, 0, small.width, small.height);
+  return small.toDataURL('image/jpeg', 0.7);
+}
+
+export function createAlbum(
+  ctx: Ctx,
+  panel: HTMLElement,
+  t: (key: string, values?: Record<string, string | number>) => string,
+  send: (cmd: PlayCommand) => void,
+  say: (message: string) => void,
+) {
+  const add = <K extends keyof HTMLElementTagNameMap>(tag: K, parent: Element, text = '') => {
+    const e = parent.appendChild(document.createElement(tag));
+    e.textContent = text;
+    return e;
+  };
+  add('style', document.head, CSS);
+  const hint = add('p', panel);
+  hint.setAttribute('role', 'status');
+  const story = add('p', panel);
+  story.className = 'story';
+  story.setAttribute('role', 'status');
+  const list = add('section', document.body);
+  list.id = 'album';
+  list.hidden = true;
+
+  let album: Album | undefined;
+  let storyUntil = 0;
+  let measured = 0;
+  /** The rows of places still to be found, for their distances. */
+  let waiting: { row: HTMLElement; far: HTMLElement; x: number; z: number }[] = [];
+
+  const away = (p: { x: number; z: number }) => {
+    const player = ctx.find('player');
+    return player ? Math.round(Math.hypot(p.x - player.position.x, p.z - player.position.z)) : 0;
+  };
+  /** Distances change as one drives; what is still to be found stays on top, the nearest first. */
+  const measure = () => {
+    for (const w of waiting) w.far.textContent = t('play.distance', { metres: away(w) });
+    const order = [...waiting].sort((a, b) => away(a) - away(b));
+    if (order.every((w, i) => w === waiting[i])) return;
+    waiting = order;
+    const first = order[0].row.parentElement!;
+    first.prepend(...order.map((w) => w.row));
+  };
+
+  const draw = () => {
+    if (list.hidden || !album) return;
+    list.replaceChildren();
+    add('h2', list, t('play.album.title'));
+    add('p', list, t('play.album.gates', { found: album.gates, total: album.gatesTotal }));
+    const rows = add('ul', list);
+    waiting = [];
+    for (const p of [...album.places].sort((a, b) => Number(a.found) - Number(b.found) || away(a) - away(b))) {
+      const row = add('li', rows);
+      const name = t(`place.${p.code}`);
+      add('span', row, name);
+      const far = add('small', row, p.found ? '✓' : '');
+      if (!p.found) waiting.push({ row, far, x: p.x, z: p.z });
+      let picture: string | null = null;
+      try {
+        if (p.photo) picture = localStorage.getItem(PHOTO + p.code);
+      } catch {} // storage closed in some private windows
+      if (picture) Object.assign(add('img', row), { src: picture, alt: name });
+    }
+    measure();
+  };
+
+  const shoot = () => send({ type: 'photo' });
+  const toggle = () => {
+    list.hidden = !list.hidden;
+    draw();
+  };
+  for (const [key, act] of [
+    ['play.photo.shoot', shoot],
+    ['play.album.open', toggle],
+  ] as const) {
+    const button = add('button', panel, t(key));
+    button.type = 'button';
+    button.onclick = () => {
+      button.blur(); // otherwise the space bar presses it again instead of braking
+      act();
+    };
+  }
+  addEventListener('keydown', (e) => {
+    if (e.repeat) return;
+    if (e.code === 'KeyF') shoot();
+    if (e.code === 'KeyB') toggle();
+  });
+
+  return {
+    hear(e: PlayEvent) {
+      if (e.type === 'me') hint.textContent = story.textContent = '';
+      if (e.type === 'album') {
+        album = e;
+        draw();
+      }
+      if (e.type === 'warm') hint.textContent = e.level ? t(`play.warm.${e.level}`) : '';
+      if (e.type === 'found') {
+        story.textContent = `${t('play.found', { place: t(`place.${e.code}`) })} ${t(`story.${e.code}`)}`;
+        storyUntil = performance.now() + 15_000;
+      }
+      if (e.type === 'photo') {
+        try {
+          localStorage.setItem(PHOTO + e.code, snapshot(ctx));
+        } catch {} // a full or closed storage loses the picture, not the game
+        say(t('play.photo.taken', { place: t(`place.${e.code}`) }));
+        draw();
+      }
+    },
+    /** Every frame. */
+    tick(now: number, online: boolean) {
+      if (story.textContent && now > storyUntil) story.textContent = '';
+      if (!online) list.hidden = true;
+      if (!list.hidden && now - measured > 1000) {
+        measured = now;
+        measure();
+      }
+    },
+  };
+}

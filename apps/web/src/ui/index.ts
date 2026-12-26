@@ -1,6 +1,7 @@
 // The page in the player's language. Elements name their keys: data-i18n (text), data-i18n-title, -label, -alt, -placeholder.
 import { detectLang, HTML_LANG, isKey, isLang, type Key, type Lang, type Params, translate } from '@uz3d/i18n';
 import type { Feature } from '../engine/feature.ts';
+import { startHud } from './hud.ts';
 
 declare module '../engine/feature.ts' {
   interface Services {
@@ -46,12 +47,17 @@ const lang = detectLang(asked, stored(isLang(asked) ? asked : undefined), naviga
 document.documentElement.lang = HTML_LANG[lang];
 localizePage(document, lang);
 
+let hud: ((dt: number) => void) | undefined;
+
 const ui: Feature = {
   name: 'ui',
+  after: ['world'], // the map is painted from its streets
   start(ctx) {
     ctx.provide('lang', lang);
     ctx.provide('i18n', { t: (key, values) => (isKey(key) ? translate(lang, key, values) : key) });
+    hud = startHud(ctx);
   },
+  update: (dt) => hud?.(dt),
 };
 
 export default ui;

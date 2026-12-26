@@ -1,123 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  type Car,
-  type Change,
-  createPlay,
-  fareFor,
-  nearest,
-  type PlayEvent,
-  playEvent,
-  type Road,
-  roadGraph,
-  TAXI,
-  tipFor,
-  wayBetween,
-} from '../../src/rules/index.ts';
-
-/** A town of 2 x 2 km: streets every 100 m, with a point at every crossing. */
-const roads: Road[] = [];
-for (let i = -10; i <= 10; i++) {
-  const along = Array.from({ length: 21 }, (_, k) => (k - 10) * 100);
-  roads.push({ line: along.flatMap((v) => [v, i * 100]) }, { line: along.flatMap((v) => [i * 100, v]) });
-}
-const graph = roadGraph(roads);
-const START = Date.UTC(2027, 4, 3, 6);
-
-function town() {
-  let seed = 5;
-  let ids = 0;
-  const sent: PlayEvent[] = [];
-  const stored: Change[] = [];
-  let now = START;
-  const play = createPlay({
-    roads,
-    send: (_, events) => sent.push(...events),
-    store: (c) => stored.push(c),
-    random: () => (seed = (seed * 48271) % 2147483647) / 2147483647,
-    newId: () => `job-${++ids}`,
-  });
-  const car: Car = { x: 0, z: 0, speed: 0 };
-  assert.equal(play.join(1, 'p', car), true);
-  const wait = (seconds: number) => {
-    for (let i = 0; i < seconds * 10; i++) play.tick((now += 100));
-  };
-  /** Drives the streets to a point at a steady speed, then stands still. */
-  const drive = (to: [number, number], metresPerSecond = 12, rest = 0) => {
-    const way = wayBetween(graph, nearest(graph, car.x, car.z), nearest(graph, ...to))!;
-    for (let i = 2; i < way.line.length; i += 2) {
-      for (;;) {
-        const dx = way.line[i] - car.x;
-        const dz = way.line[i + 1] - car.z;
-        const left = Math.hypot(dx, dz);
-        const step = Math.min(left, metresPerSecond / 10);
-        if (left > 1e-6) {
-          car.x += (dx / left) * step;
-          car.z += (dz / left) * step;
-        }
-        car.speed = metresPerSecond;
-        play.tick((now += 100));
-        if (left <= step) break;
-      }
-    }
-    car.speed = rest;
-    wait(0.2);
-  };
-  const command = (what: 'ask' | 'accept' | 'cancel') => play.command(1, { type: 'job', kind: 'taxi', do: what }, now);
-  const me = () => {
-    play.command(1, { type: 'me' }, now);
-    return sent.at(-1) as Extract<PlayEvent, { type: 'me' }>;
-  };
-  const job = () => sent.findLast((e) => e.type === 'job')!;
-  const refusals = () => sent.flatMap((e) => (e.type === 'refused' ? [e.code] : []));
-  /** Drives in jerks: two seconds at a brisk speed, two seconds stopped dead. */
-  const jerk = (to: [number, number]) => {
-    const way = wayBetween(graph, nearest(graph, car.x, car.z), nearest(graph, ...to))!;
-    let ticks = 0;
-    for (let i = 2; i < way.line.length; ) {
-      const moving = ticks++ % 40 < 20;
-      let step = moving ? 1.8 : 0;
-      while (step > 1e-9 && i < way.line.length) {
-        const dx = way.line[i] - car.x;
-        const dz = way.line[i + 1] - car.z;
-        const left = Math.hypot(dx, dz);
-        const part = Math.min(left, step);
-        if (left > 1e-6) {
-          car.x += (dx / left) * part;
-          car.z += (dz / left) * part;
-        }
-        step -= part;
-        if (part >= left) i += 2;
-      }
-      car.speed = moving ? 18 : 0;
-      play.tick((now += 100));
-    }
-    car.speed = 0;
-    wait(0.2);
-  };
-  const at = () => now;
-  return { play, car, sent, stored, wait, drive, jerk, command, me, job, refusals, at };
-}
-
-/** Ask, accept, pick up and arrive. */
-function ride(t: ReturnType<typeof town>, speed = 12) {
-  t.wait(5);
-  t.command('ask');
-  t.command('accept');
-  t.drive(t.job().target);
-  assert.equal(t.job().state, 'picked_up');
-  t.drive(t.job().target, speed);
-}
+import { fareFor, JOB, playEvent, TARIFF, tipFor } from '../../src/rules/index.ts';
+import { ride, START, town } from './town.ts';
 
 test('a ride from the order to the money, played to the end', () => {
   const t = town();
   t.command('ask');
   const offer = t.job();
   assert.equal(offer.state, 'offered');
-  assert.equal(offer.secondsLeft, TAXI.offerSeconds);
+  assert.equal(offer.secondsLeft, JOB.offerSeconds);
   assert.ok(offer.route.length >= 4, 'the way to the passenger is drawn');
   const away = Math.hypot(...offer.target);
-  assert.ok(away >= TAXI.pickupNear && away <= TAXI.pickupFar, `${away}`);
+  assert.ok(away >= JOB.pickupNear && away <= JOB.pickupFar, `${away}`);
   ride(t);
   const done = t.job();
   assert.equal(done.state, 'done');
@@ -126,8 +20,8 @@ test('a ride from the order to the money, played to the end', () => {
   const earned = done.fare + done.tip!;
   const [change] = t.stored;
   assert.deepEqual([change.rows.length, change.rows[0].delta, change.rows[0].reason], [1, earned, 'taxi']);
-  assert.ok(change.job.routeM >= TAXI.rideShort && change.job.routeM <= TAXI.rideLong);
-  assert.equal(done.fare, fareFor(change.job.routeM));
+  assert.ok(change.job!.routeM >= JOB.rideShort && change.job!.routeM <= JOB.rideLong);
+  assert.equal(done.fare, fareFor('taxi', change.job!.routeM));
   assert.equal(change.xp!.rule, 'taxi');
   assert.deepEqual([t.me().balance, t.me().xp], [earned, change.xp!.amount]);
   t.wait(60);
@@ -221,15 +115,17 @@ test('passing the passenger without stopping picks nobody up', () => {
   const t = town();
   t.command('ask');
   t.command('accept');
-  t.drive(t.job().target, 12, TAXI.stopped);
+  t.drive(t.job().target, 12, JOB.stopped);
   t.wait(3);
   assert.equal(t.job().state, 'accepted');
   t.car.speed = 0;
-  t.car.x += TAXI.reach + 0.1;
+  t.car.x += JOB.reach + 0.1;
   t.wait(3);
   assert.equal(t.job().state, 'accepted');
   t.car.x -= 0.2;
-  t.wait(0.2);
+  t.wait(JOB.standMs / 1000 - 0.2);
+  assert.equal(t.job().state, 'accepted', 'not yet standing long enough');
+  t.wait(0.4);
   assert.equal(t.job().state, 'picked_up');
 });
 
@@ -239,7 +135,7 @@ test('orders cannot be stacked, spammed or accepted late', () => {
   t.command('cancel');
   t.command('ask');
   t.command('ask');
-  t.wait(TAXI.offerSeconds);
+  t.wait(JOB.offerSeconds);
   assert.deepEqual([t.job().state, t.job().why], ['cancelled', 'expired']);
   t.command('accept');
   t.command('ask');
@@ -261,7 +157,7 @@ test('asking who I am repeats a running job, so a client that reconnects finds i
   t.play.command(1, { type: 'me' }, t.at());
   assert.deepEqual(
     t.sent.map((e) => e.type),
-    ['me', 'job'],
+    ['me', 'album', 'job'],
   );
 });
 
@@ -272,11 +168,14 @@ test('one player sits once; leaving mid ride pays nothing and frees the wallet',
   t.command('ask');
   t.command('accept');
   t.play.leave(1);
-  assert.equal(t.stored.at(-1)!.job.state, 'cancelled');
+  assert.equal(t.stored.at(-1)!.job!.state, 'cancelled');
   assert.equal(t.stored.at(-1)!.rows.length, 0);
   assert.equal(t.play.join(2, 'p', t.car, { balance: 777, progress: { xp: 120, day: 0, today: {} } }), true);
   t.play.command(2, { type: 'me' }, START);
-  assert.deepEqual(t.sent.at(-1), { type: 'me', balance: 777, xp: 120, level: 2 });
+  assert.deepEqual(
+    t.sent.findLast((e) => e.type === 'me'),
+    { type: 'me', balance: 777, xp: 120, level: 2 },
+  );
 });
 
 test('where there is no street there is no order', () => {
@@ -287,9 +186,10 @@ test('where there is no street there is no order', () => {
 });
 
 test('the fare grows with the road and has a floor', () => {
-  assert.equal(fareFor(0), TAXI.minimum);
-  assert.equal(fareFor(2000), 12_000);
-  assert.equal(fareFor(5000), 21_000);
+  assert.equal(fareFor('taxi', 0), TARIFF.taxi.minimum);
+  assert.equal(fareFor('taxi', 2000), 12_000);
+  assert.equal(fareFor('taxi', 5000), 21_000);
+  assert.equal(fareFor('delivery', 5000), 17_500);
   assert.equal(tipFor(21_000, 5), 4000);
   assert.equal(tipFor(21_000, 3), 0);
 });
