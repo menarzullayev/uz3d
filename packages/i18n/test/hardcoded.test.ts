@@ -35,6 +35,7 @@ test('the finder sees text on every way to the screen', () => {
   const see = (code: string) => inCode(code);
   assert.deepEqual(see("e.textContent = ok ? 'Start' : 'Stop'"), ['Start', 'Stop']);
   assert.deepEqual(see("e.title += name ?? 'Guest'"), ['Guest']);
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: the code under inspection has a template literal
   assert.deepEqual(see('e.textContent = `${n} cars`'), ['cars']);
   assert.deepEqual(see("e.setAttribute('aria-label', 'Close')"), ['Close']);
   assert.deepEqual(see("ctx.fillText('Game over', 0, 0); el.append('Buy now'); alert('Start game')"), [
