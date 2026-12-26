@@ -1,0 +1,19 @@
+{
+  "name": "@uz3d/pipeline-assets",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:assets": "node build.mjs",
+    "test": "node --test \"test/**/*.test.mjs\""
+  },
+  "dependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "@uz3d/core": "workspace:*",
+    "ktx2-encoder": "^0.6.0",
+    "meshoptimizer": "catalog:",
+    "sharp": "^0.35.4",
+    "three": "catalog:"
+  }
+}
