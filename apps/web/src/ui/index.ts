@@ -38,16 +38,19 @@ function stored(write?: Lang): string | null {
   }
 }
 
+const asked = new URLSearchParams(location.search).get('lang');
+const lang = detectLang(asked, stored(isLang(asked) ? asked : undefined), navigator.languages);
+
+// On import, not in start(): features start one after another and the city comes first, while every module is
+// imported before any of them. So the loading screen already speaks the player's language.
+document.documentElement.lang = HTML_LANG[lang];
+localizePage(document, lang);
+
 const ui: Feature = {
   name: 'ui',
   start(ctx) {
-    const asked = ctx.params.get('lang');
-    const lang = detectLang(asked, stored(isLang(asked) ? asked : undefined), navigator.languages);
     ctx.provide('lang', lang);
     ctx.provide('i18n', { t: (key, values) => (isKey(key) ? translate(lang, key, values) : key) });
-    document.documentElement.lang = HTML_LANG[lang];
-    document.title = translate(lang, 'app.title');
-    localizePage(document, lang);
   },
 };
 
