@@ -4779,8 +4779,10 @@ create table game.xp_entry (
   rule_id uuid not null,
   amount integer not null,
   reference_id uuid,
+  idempotency_key text not null,
   created_at timestamptz default now() not null,
-  primary key (id)
+  primary key (id),
+  unique (idempotency_key)
 );
 create table game.coin (
   id uuid default uuidv7() not null,
@@ -10138,6 +10140,7 @@ comment on table game.player_stat is 'O''yinchi ko''rsatkichlari';
 comment on table game.save_snapshot is 'Saqlangan holat, versiyasi bilan';
 comment on table game.level_rule is 'Daraja va kerakli tajriba';
 comment on table game.xp_rule is 'Tajriba manbasi va kunlik chegarasi';
+comment on column game.xp_entry.idempotency_key is 'Bitta to''lov tajribani bir marta beradi';
 comment on table game.xp_entry is 'Olingan tajriba yozuvi';
 comment on table game.coin is 'O''yin puli turi';
 comment on table game.wallet is 'O''yinchi hamyoni, haqiqiy pulga qaytmaydi';
