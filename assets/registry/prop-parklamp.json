@@ -1,0 +1,79 @@
+{
+  "code": "prop-parklamp",
+  "kind": "prop",
+  "name": {
+    "uz": "Boğ çiroği",
+    "ru": "Парковый фонарь",
+    "en": "Park lamp"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-parklamp/low-0.glb",
+        "bytes": 5400,
+        "sha256": "fe0f7e84d29d7febe045625b46b3444a5d85b975045d24b71182585821f77314",
+        "triangles": 304
+      },
+      {
+        "path": "props/prop-parklamp/low-1.glb",
+        "bytes": 2920,
+        "sha256": "1e2f1f2aac5a07adf45431e62edf85b7eefa5cd17709073550cf9c6927c4799b",
+        "triangles": 68
+      },
+      {
+        "path": "props/prop-parklamp/low-2.glb",
+        "bytes": 2528,
+        "sha256": "a9d8ddf619d5a97c6fb1059af30312ba158936bd094e50af7547449cf0040818",
+        "triangles": 20
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-parklamp/low-0.glb",
+        "bytes": 5400,
+        "sha256": "fe0f7e84d29d7febe045625b46b3444a5d85b975045d24b71182585821f77314",
+        "triangles": 304
+      },
+      {
+        "path": "props/prop-parklamp/low-1.glb",
+        "bytes": 2920,
+        "sha256": "1e2f1f2aac5a07adf45431e62edf85b7eefa5cd17709073550cf9c6927c4799b",
+        "triangles": 68
+      },
+      {
+        "path": "props/prop-parklamp/low-2.glb",
+        "bytes": 2528,
+        "sha256": "a9d8ddf619d5a97c6fb1059af30312ba158936bd094e50af7547449cf0040818",
+        "triangles": 20
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-parklamp/low-0.glb",
+        "bytes": 5400,
+        "sha256": "fe0f7e84d29d7febe045625b46b3444a5d85b975045d24b71182585821f77314",
+        "triangles": 304
+      },
+      {
+        "path": "props/prop-parklamp/low-1.glb",
+        "bytes": 2920,
+        "sha256": "1e2f1f2aac5a07adf45431e62edf85b7eefa5cd17709073550cf9c6927c4799b",
+        "triangles": 68
+      },
+      {
+        "path": "props/prop-parklamp/low-2.glb",
+        "bytes": 2528,
+        "sha256": "a9d8ddf619d5a97c6fb1059af30312ba158936bd094e50af7547449cf0040818",
+        "triangles": 20
+      }
+    ]
+  },
+  "size": [0.66, 0.66, 3.98],
+  "source": [
+    {
+      "title": "Park lamp (own model, pipeline/assets/make/parklamp.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}
