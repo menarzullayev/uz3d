@@ -1,0 +1,62 @@
+{
+  "code": "prop-bin",
+  "kind": "prop",
+  "name": {
+    "uz": "Axlat qutisi",
+    "ru": "Урна",
+    "en": "Litter bin"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-bin/low-0.glb",
+        "bytes": 22584,
+        "sha256": "9e216f4cb4d85bb5e28aef1204d616b7a813138baefa5e4a455d914171ed5afb",
+        "triangles": 212
+      },
+      {
+        "path": "props/prop-bin/low-1.glb",
+        "bytes": 9200,
+        "sha256": "c0eabeca5e71b4c73e3bf1a93912c35731adebefe1ac1fd2839965b5edf27a0e",
+        "triangles": 60
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-bin/low-0.glb",
+        "bytes": 22584,
+        "sha256": "9e216f4cb4d85bb5e28aef1204d616b7a813138baefa5e4a455d914171ed5afb",
+        "triangles": 212
+      },
+      {
+        "path": "props/prop-bin/mid-1.glb",
+        "bytes": 10436,
+        "sha256": "41968cc0cc7c31ead63675fb9f7a1c8984fcbac9400d7b40321ccb5c8c903794",
+        "triangles": 120
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-bin/high-0.glb",
+        "bytes": 213336,
+        "sha256": "30e2318409ec09e1a5786bfaa4a6d1d0462e15e082a8a570b12b7dcd9078152d",
+        "triangles": 212
+      },
+      {
+        "path": "props/prop-bin/low-0.glb",
+        "bytes": 22584,
+        "sha256": "9e216f4cb4d85bb5e28aef1204d616b7a813138baefa5e4a455d914171ed5afb",
+        "triangles": 212
+      }
+    ]
+  },
+  "size": [0.75, 0.731, 0.9],
+  "source": [
+    {
+      "title": "Trash Bin",
+      "author": "JungleBird",
+      "url": "https://sketchfab.com/3d-models/trash-bin-9c3b0578c10c4703a8bce2ebaa1748d3",
+      "date": "2026-12-27"
+    }
+  ]
+}

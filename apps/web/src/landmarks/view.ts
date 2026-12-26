@@ -1,5 +1,6 @@
 // Model viewer for development: /src/landmarks/view.html?asset=<code>&tier=low|mid|high
-// Without ?asset every model stands in a grid at its nearest level; with it, all levels of one model, near to far.
+// Without ?asset every model stands in a grid at its real size; with it, all levels of one model, near to far.
+// ?sheet&level=N draws one framed tile per model, to review a whole pack at once.
 import type { AssetEntry } from '@uz3d/core';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -14,6 +15,9 @@ const entries = Object.values(
 const params = new URLSearchParams(location.search);
 const tier = chooseTier(params);
 const asked = params.get('asset') ?? '';
+const sheet = params.has('sheet');
+const level = Number(params.get('level') ?? 0);
+const at = (e: AssetEntry) => Math.min(level, e.files[tier].length - 1);
 const info = document.getElementById('info')!;
 
 const nav = document.querySelector('nav')!;
@@ -62,11 +66,11 @@ try {
   else {
     const columns = Math.ceil(Math.sqrt(chosen.length * 2));
     for (const [n, e] of chosen.entries()) {
-      const [model] = await library.load({ ...e, files: { ...e.files, [tier]: [e.files[tier][0]] } }, tier);
+      const [model] = await library.load({ ...e, files: { ...e.files, [tier]: [e.files[tier][at(e)]] } }, tier);
       model.position.set((n % columns) * gap, 0, Math.floor(n / columns) * gap);
       shown.add(model);
     }
-    lines.push(`${chosen.length} model, ${tier}, eng yaqin daraja`);
+    lines.push(`${chosen.length} model, ${tier}, ${level}-daraja`);
   }
 } catch (e) {
   lines.push(`Yuklab bölmadi: ${(e as Error).message}`);
@@ -83,10 +87,45 @@ orbit.target.copy(centre);
 orbit.maxPolarAngle = 1.55;
 const distance = Math.max(size.x + 1.5, size.y * 2, size.z * 1.5) / stage.camera.aspect ** 0.5 + 2;
 stage.camera.position.set(centre.x + distance * 0.25, centre.y + distance * 0.45, box.max.z + distance);
-stage.renderer.setAnimationLoop(() => {
+function draw() {
   orbit.update();
   stage.render();
   const c = stage.counters();
   info.textContent = `${lines.join('\n')}\nEkranda (soya bilan): ${c.triangles} uçburçak, ${c.calls} çizma`;
-});
+}
+
+function contactSheet() {
+  nav.style.display = info.style.display = 'none';
+  person.visible = false;
+  const columns = Math.ceil(Math.sqrt((chosen.length * innerWidth) / innerHeight));
+  const [width, height] = [innerWidth / columns, innerHeight / Math.ceil(chosen.length / columns)];
+  const tiles = shown.children.map((model, i) => {
+    const e = chosen[i];
+    const [x, y] = [(i % columns) * width, Math.floor(i / columns) * height];
+    const label = Object.assign(document.createElement('div'), {
+      textContent: `${e.code.replace('prop-', '')} ${e.files[tier][at(e)].triangles}`,
+    });
+    label.style.cssText = `position:fixed;left:${x + 4}px;top:${y + 2}px;font-weight:600`;
+    document.body.append(label);
+    const bounds = new THREE.Box3().setFromObject(model);
+    return { model, x, y, sphere: bounds.getBoundingSphere(new THREE.Sphere()) };
+  });
+  const way = new THREE.Vector3(0.55, 0.4, 1).normalize();
+  return () => {
+    stage.renderer.setScissorTest(true);
+    stage.camera.aspect = width / height;
+    stage.camera.updateProjectionMatrix();
+    for (const tile of tiles) {
+      for (const other of tiles) other.model.visible = other === tile;
+      const { center, radius } = tile.sphere;
+      const distance = (radius * 1.9) / Math.min(1, stage.camera.aspect);
+      stage.camera.position.copy(way).multiplyScalar(distance).add(center);
+      stage.camera.lookAt(center);
+      stage.renderer.setViewport(tile.x, innerHeight - tile.y - height, width, height);
+      stage.renderer.setScissor(tile.x, innerHeight - tile.y - height, width, height);
+      stage.render();
+    }
+  };
+}
+stage.renderer.setAnimationLoop(sheet ? contactSheet() : draw);
 Object.assign(window, { viewer: { stage, shown, orbit, entries } });
