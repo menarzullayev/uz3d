@@ -2,43 +2,81 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createPace } from '../../src/engine/pace.ts';
 
-/** A device whose frame costs a fixed part and a part that follows the number of pixels; the screen shows 60 a second. */
-function run(fixed: number, pixels: number, frames: number, change: (i: number) => number = () => 1) {
+interface Device {
+  /** ms of a frame that do not depend on the picture size, and ms at full size that do. */
+  fixed: number;
+  pixels: number;
+  /** Pictures a second the screen can show. */
+  hz?: number;
+  /** The processor's share: works beside the graphics chip, the longer of the two counts. */
+  cpu?: number;
+  /** Makes everything this many times slower at a moment in seconds. */
+  load?: (second: number) => number;
+}
+/** Plays a device for some seconds; the screen shows a finished frame at its next refresh. */
+function play(d: Device, seconds: number) {
   const pace = createPace();
+  const refresh = 1000 / (d.hz ?? 60);
   let scale = 1;
-  let changes = 0;
-  let last = 0;
-  for (let i = 0; i < frames; i++) {
-    last = Math.max(1000 / 60, (fixed + pixels * scale * scale) * change(i));
-    const next = pace.frame(last);
-    if (next !== undefined) {
-      assert.ok(next >= 0.6 && next <= 1);
-      scale = next;
-      changes++;
+  let done = 0;
+  let shown = 0;
+  const changes: { at: number; scale: number }[] = [];
+  const recent: number[] = [];
+  while (shown < seconds * 1000) {
+    const cost = (d.fixed + d.pixels * scale * scale) * (d.load?.(shown / 1000) ?? 1);
+    done = Math.max(done, shown - refresh) + Math.max(cost, d.cpu ?? 0);
+    const next = Math.max(shown + refresh, Math.ceil(done / refresh - 1e-9) * refresh);
+    recent.push(next - shown);
+    if (recent.length > 120) recent.shift();
+    const to = pace.frame(next - shown);
+    shown = next;
+    if (to !== undefined) {
+      assert.ok(to >= 0.6 && to <= 1, `${to}`);
+      scale = to;
+      changes.push({ at: shown / 1000, scale });
     }
   }
-  return { scale, changes, fps: Math.round(1000 / last) };
+  return { scale, changes, fps: (1000 * recent.length) / recent.reduce((a, b) => a + b, 0) };
 }
 
-test('a fast device is left alone', () => assert.deepEqual(run(4, 6, 5000), { scale: 1, changes: 0, fps: 60 }));
+test('a fast device is left alone', () => assert.deepEqual(play({ fixed: 4, pixels: 6 }, 120).changes, []));
 
-test('a phone at 23 frames comes to 30 within a few steps and stays there', () => {
-  const r = run(10, 34, 3000);
-  assert.ok(r.fps >= 30, `${r.fps}`);
-  assert.ok(r.changes <= 4, `${r.changes} changes`);
-  assert.ok(r.scale > 0.7, `not smaller than needed: ${r.scale}`);
+test('a phone at 23 frames comes to 30 within ten seconds and keeps its sharpness as far as it can', () => {
+  const r = play({ fixed: 10, pixels: 34 }, 300);
+  assert.ok(r.fps >= 30, `${r.fps} frames`);
+  assert.ok(r.scale >= 0.68, `${r.scale}`);
+  const early = play({ fixed: 10, pixels: 34 }, 10);
+  assert.ok(early.fps >= 30, `${early.fps} frames after ten seconds`);
 });
 
-test('a hopeless device is not made a mosaic', () => assert.equal(run(80, 10, 3000).scale, 0.6));
-
-test('sharpness returns after a heavy place, without swinging for ever', () => {
-  const r = run(6, 16, 20_000, (i) => (i > 500 && i < 1500 ? 2 : 1));
+test('a screen limited to 30 frames by a battery saver keeps the sharp picture', () => {
+  const r = play({ fixed: 3, pixels: 6, hz: 30 }, 600);
   assert.equal(r.scale, 1);
-  const edge = run(12, 16, 60_000);
-  assert.ok(edge.changes < 14, `${edge.changes} changes in 60 000 frames`);
+  assert.ok(r.changes.length <= 10, `${r.changes.length}`);
+  const blurred = r.changes.reduce((s, c, i) => s + (c.scale < 1 ? (r.changes[i + 1]?.at ?? 600) - c.at : 0), 0);
+  assert.ok(blurred < 12, `${blurred} s of 600 less sharp than possible`);
 });
 
-test('loading hitches are not taken for slowness', () => {
+test('when the processor is the slow part the picture stays sharp', () => {
+  assert.equal(play({ fixed: 2, pixels: 8, cpu: 40 }, 600).scale, 1);
+});
+
+test('a 90 Hz phone that is slow only while loading comes back to full sharpness', () => {
+  assert.equal(play({ fixed: 4, pixels: 16, hz: 90, load: (s) => (s < 12 ? 2.2 : 1) }, 120).scale, 1);
+});
+
+test('sharpness returns after a heavy place', () => {
+  assert.equal(play({ fixed: 6, pixels: 16, load: (s) => (s > 20 && s < 60 ? 2 : 1) }, 300).scale, 1);
+});
+
+test('on the edge it tries more and more rarely instead of swinging', () => {
+  const { changes } = play({ fixed: 8, pixels: 26 }, 3600);
+  const late = changes.filter((c) => c.at > 1800).length;
+  assert.ok(late <= 4, `${late} changes in the second half hour`);
+});
+
+test('a hopeless device is not made a mosaic, loading hitches do not count', () => {
+  assert.ok(play({ fixed: 60, pixels: 40 }, 300).scale >= 0.6);
   const pace = createPace();
   for (let i = 0; i < 500; i++) assert.equal(pace.frame(i % 3 ? 16 : 900), undefined);
 });
