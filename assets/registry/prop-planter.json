@@ -1,0 +1,61 @@
+{
+  "code": "prop-planter",
+  "kind": "prop",
+  "name": {
+    "uz": "Gul tuvagi",
+    "ru": "Цветник",
+    "en": "Planter"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-planter/low-0.glb",
+        "bytes": 5888,
+        "sha256": "79da2b825cec1b0c2f1b8f3321871a2e7ceade54b9bc7a55fe49a404a82909c4",
+        "triangles": 172
+      },
+      {
+        "path": "props/prop-planter/low-1.glb",
+        "bytes": 2496,
+        "sha256": "7c889c1aa9f6ecf3da2cba702c333f5933d34b959e0e1fb420fb18272e86cb2f",
+        "triangles": 24
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-planter/low-0.glb",
+        "bytes": 5888,
+        "sha256": "79da2b825cec1b0c2f1b8f3321871a2e7ceade54b9bc7a55fe49a404a82909c4",
+        "triangles": 172
+      },
+      {
+        "path": "props/prop-planter/low-1.glb",
+        "bytes": 2496,
+        "sha256": "7c889c1aa9f6ecf3da2cba702c333f5933d34b959e0e1fb420fb18272e86cb2f",
+        "triangles": 24
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-planter/low-0.glb",
+        "bytes": 5888,
+        "sha256": "79da2b825cec1b0c2f1b8f3321871a2e7ceade54b9bc7a55fe49a404a82909c4",
+        "triangles": 172
+      },
+      {
+        "path": "props/prop-planter/low-1.glb",
+        "bytes": 2496,
+        "sha256": "7c889c1aa9f6ecf3da2cba702c333f5933d34b959e0e1fb420fb18272e86cb2f",
+        "triangles": 24
+      }
+    ]
+  },
+  "size": [0.58, 1.32, 0.87],
+  "source": [
+    {
+      "title": "Planter (own model, pipeline/assets/make/planter.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

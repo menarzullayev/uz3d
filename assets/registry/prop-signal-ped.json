@@ -1,0 +1,61 @@
+{
+  "code": "prop-signal-ped",
+  "kind": "prop",
+  "name": {
+    "uz": "Piyodalar svetofori",
+    "ru": "Пешеходный светофор",
+    "en": "Pedestrian light"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-signal-ped/low-0.glb",
+        "bytes": 3404,
+        "sha256": "8a55582e9f23b2be47d84dd4bc73558b9f044ce2a0aa9441af7cbc1f8ad9620d",
+        "triangles": 112
+      },
+      {
+        "path": "props/prop-signal-ped/low-1.glb",
+        "bytes": 2604,
+        "sha256": "816878d39bd475b29f2a01bd0df32fd5d4861e30c6671d4e82671cdc42974d7a",
+        "triangles": 32
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-signal-ped/low-0.glb",
+        "bytes": 3404,
+        "sha256": "8a55582e9f23b2be47d84dd4bc73558b9f044ce2a0aa9441af7cbc1f8ad9620d",
+        "triangles": 112
+      },
+      {
+        "path": "props/prop-signal-ped/low-1.glb",
+        "bytes": 2604,
+        "sha256": "816878d39bd475b29f2a01bd0df32fd5d4861e30c6671d4e82671cdc42974d7a",
+        "triangles": 32
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-signal-ped/low-0.glb",
+        "bytes": 3404,
+        "sha256": "8a55582e9f23b2be47d84dd4bc73558b9f044ce2a0aa9441af7cbc1f8ad9620d",
+        "triangles": 112
+      },
+      {
+        "path": "props/prop-signal-ped/low-1.glb",
+        "bytes": 2604,
+        "sha256": "816878d39bd475b29f2a01bd0df32fd5d4861e30c6671d4e82671cdc42974d7a",
+        "triangles": 32
+      }
+    ]
+  },
+  "size": [0.305, 0.3, 2.84],
+  "source": [
+    {
+      "title": "Pedestrian light (own model, pipeline/assets/make/signal-ped.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

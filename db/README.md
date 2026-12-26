@@ -1,0 +1,43 @@
+# Baza
+
+PostgreSQL 18 + PostGIS + pgvector (`db/Dockerfile`).
+
+| Fayl                      | Nima                                                                               |
+| ------------------------- | ---------------------------------------------------------------------------------- |
+| `model/*.er`, `logic.sql` | baza qanday bölişi kerak; `schema.sql` modeldan yasaladi (`python db/generate.py`) |
+| `migrations/`             | bazani oldingi holatdan yangisiga olib boradigan qadamlar, tartib bilan            |
+| `migrate.py`              | qadamlarni qöllaydi va qaytaradi, har qanday `psql` orqali                         |
+| `with-db.mjs`             | buyruqni migratsiyalardan qurilgan vaqtinçalik bazada yurgizadi (sinovlar)         |
+| `test.sh`                 | hammasini toza konteynerda tekşiradi                                               |
+
+## Özgariş kiritiş
+
+1. `model/*.er` yoki `logic.sql` ni özgartir, `python db/generate.py`.
+2. `migrations/NNNN_nomi.sql` va `NNNN_nomi.down.sql` yoz. Qöllanib bölgan fayl özgartirilmaydi.
+3. `pnpm --filter @uz3d/api db:types`: API turlari yangi bazadan qayta yasaladi.
+4. `test.sql` ga tekşiruv qoş, `bash db/test.sh`. U migratsiyalar bilan model bir xil baza berişini,
+   har qadam ortga qaytişini va zaxiradan tiklanişni tekşiradi.
+
+## Serverda qöllaş
+
+Avval zaxira, keyin qadamlar:
+
+```bash
+docker exec <konteyner> pg_dump -U postgres -Fc uz3d > uz3d-$(date +%F-%H%M).dump
+python db/migrate.py up -- docker exec -i <konteyner> psql -U postgres -d uz3d
+```
+
+Har fayl bitta tranzaksiya: yarmida uzilsa, hech narsa qolmaydi va buyruqni qayta yurgizsa böladi.
+
+## Orqaga qaytiş
+
+- Oxirgi qadamni bekor qiliş: `python db/migrate.py down -- <psql buyrug'i>`.
+  Qaytariş ma'lumotni yöqotadigan bölsa (masalan `uz_latn` matn yozilgan bölsa), rad etiladi.
+- Boşlanğiç sxema va rad etilgan qaytariş uçun zaxiradan tiklanadi, yangi bazaga:
+
+```bash
+docker exec <konteyner> createdb -U postgres uz3d_restored
+docker exec -i <konteyner> pg_restore -U postgres --exit-on-error -d uz3d_restored < uz3d-....dump
+```
+
+Tekşirib bölgaç, ilova `DATABASE_URL` i yangi bazaga ötkaziladi. Eski baza öçirilmaydi.
