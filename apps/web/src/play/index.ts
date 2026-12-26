@@ -5,6 +5,7 @@ import { JOB } from '@uz3d/core/rules/jobs';
 import type { PlayCommand, PlayEvent } from '@uz3d/core/rules/messages';
 import * as THREE from 'three';
 import type { Feature } from '../engine/feature.ts';
+import { createAlbum } from './album.ts';
 import { ribbon } from './ribbon.ts';
 
 /** From the ui team; looked up by name so that this folder works with or without it. */
@@ -136,6 +137,8 @@ const play: Feature = {
       if (e.code === 'KeyX') drop();
     });
 
+    const album = createAlbum(ctx, panel, t, send, say);
+
     const show = (next: Job | undefined) => {
       job = next;
       deadline = performance.now() + (job?.secondsLeft ?? 0) * 1000;
@@ -164,6 +167,7 @@ const play: Feature = {
         if (e.type === 'xp') say(t('play.xp', { gained: e.gained }));
         if (e.type === 'refused') say(t(`play.refused.${e.code}`));
         if (e.type === 'job') show(e);
+        album.hear(e);
       }
     });
     show(undefined); // the server introduces the player when the connection is made, and again after every reconnect
@@ -171,6 +175,7 @@ const play: Feature = {
     update = () => {
       const now = performance.now();
       panel.hidden = !known || link.state !== 'in';
+      album.tick(now, !panel.hidden);
       if (toast.textContent && now > toastUntil) toast.textContent = '';
       const player = ctx.find('player');
       if (!live(job) || !player) return;

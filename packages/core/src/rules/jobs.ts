@@ -47,6 +47,8 @@ export interface Car {
   speed: number;
   /** ms, when this position was accepted (the server's Body.moved). Only differences matter. */
   moved: number;
+  /** Radians; forward is (sin yaw, cos yaw). */
+  yaw: number;
 }
 export interface Job {
   /** game.job_order.id, a uuid. */

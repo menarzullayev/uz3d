@@ -26,7 +26,7 @@ test('a parcel carried well pays the fare and a bonus, once', () => {
   assert.equal(done.earned, done.fare + done.tip!);
   assert.ok(done.tip! > 0);
   const change = t.stored.at(-1)!;
-  assert.equal(done.fare, fareFor('delivery', change.job.routeM));
+  assert.equal(done.fare, fareFor('delivery', change.job!.routeM));
   assert.deepEqual(
     [change.rows[0].reason, change.rows[0].delta, change.xp!.rule],
     ['delivery', done.earned, 'delivery'],
