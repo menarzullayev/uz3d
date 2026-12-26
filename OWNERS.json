@@ -20,6 +20,7 @@
     "play": ["packages/core/src/rules/", "packages/core/test/rules/", "apps/game/src/play/", "apps/web/src/play/"],
     "srv": ["apps/game/", "apps/web/src/net/", "apps/web/test/net/", "apps/api/", "db/"],
     "ui": [
+      "apps/web/index.html",
       "apps/web/src/ui/",
       "apps/web/src/audio/",
       "apps/panel/",
@@ -31,5 +32,5 @@
     ],
     "qa": ["tests/", "deploy/", ".github/", "tools/phone/", "tools/load/"]
   },
-  "everyone": ["pnpm-lock.yaml"]
+  "everyone": ["pnpm-lock.yaml", "apps/web/package.json", "apps/game/package.json"]
 }

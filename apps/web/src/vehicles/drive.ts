@@ -53,7 +53,7 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
   const props: Prop[] = [];
   const level: Level = {
     world,
-    start,
+    start: { ...start },
     ramp: { x: 1e5, z: 1e5, yaw: 0, w: 5, l: 9, h: 1.5 },
     props,
     traffic: world.cars.matrices,
@@ -80,9 +80,17 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
   let look = start.yaw;
   let rest = 0;
   let placed = false;
-  const reset = () => {
+  /** Puts the car upright on its wheels at the given place. */
+  const place = (p: { x: number; y?: number; z: number; yaw: number }) => {
+    Object.assign(level.start, { x: p.x, y: p.y, z: p.z, yaw: p.yaw });
     physics.reset();
-    look = start.yaw;
+    look = p.yaw;
+    placed = false;
+  };
+  /** Alone: back to the start. With others in the city: upright where it stands, because only the server moves players. */
+  const reset = () => {
+    const { x, z } = player.position;
+    place(ctx.find('link')?.state === 'in' ? { x, z, yaw: player.yaw } : start);
   };
   const button = (id: string, f: () => void) => {
     const e = byId(id);
@@ -100,11 +108,7 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
     choose();
   });
   button('reset', reset);
-  ctx.on('net:place', (p) => {
-    Object.assign(level.start, { x: p.x, z: p.z, yaw: p.yaw });
-    reset();
-    placed = false;
-  });
+  ctx.on('net:place', place);
 
   const keys = new Set<string>();
   addEventListener('keydown', (e) => {

@@ -19,8 +19,8 @@ export interface Remote extends Seen {
   look: Appearance;
 }
 export interface Link {
-  /** off: built without a server address. */
-  readonly state: 'off' | 'connecting' | 'in' | 'refused';
+  /** off: built without a server address. full: tried again later. old: only reloading the page helps. */
+  readonly state: 'off' | 'connecting' | 'in' | 'full' | 'old';
   /** Own id on the server while `in`. */
   readonly id: number | undefined;
   /** False when there is no line at the moment; nothing is kept for later. */
@@ -78,12 +78,12 @@ function start(ctx: Ctx) {
       ctx.emit('net:place', { x, y, z, yaw });
     } else if (m.type === 'seen') for (const l of m.list) looks.set(l.id, l);
     else if (m.type === 'gone') for (const i of m.ids) looks.delete(i);
-    else if (m.type === 'error' && id === undefined && (m.code === 'old-client' || m.code === 'full'))
-      state = 'refused';
+    else if (m.type === 'error' && m.code === 'old-client') state = 'old';
+    else if (m.type === 'error' && m.code === 'full') state = 'full';
     for (const f of heard.get(m.type) ?? []) f(m as never);
   };
   const connect = () => {
-    if (state !== 'refused') state = 'connecting';
+    if (state === 'in') state = 'connecting';
     const socket = new WebSocket(ADDRESS!);
     ws = socket;
     socket.binaryType = 'arraybuffer';
@@ -105,6 +105,7 @@ function start(ctx: Ctx) {
     };
     socket.onclose = () => {
       leave();
+      if (state === 'old') return;
       // Everybody loses the line at once when a server restarts; the random part keeps them from returning at once.
       setTimeout(connect, pause * (0.5 + Math.random()));
       pause = Math.min(pause * 2, 30_000);

@@ -3,6 +3,10 @@ import { type Appearance, type InputMsg, MAX_SEEN, type Seen, SIGHT } from '@uz3
 
 /** Faster than any vehicle in the game, m/s. */
 const TOP_SPEED = 75;
+/** Falling or climbing, m/s. */
+const TOP_CLIMB = 40;
+/** Seconds of movement that may be saved up while messages are late. */
+const BANK = 2;
 /** The city plus a margin, metres from the origin. */
 const EDGE = 26_000;
 
@@ -17,6 +21,10 @@ export interface Body extends Seen {
   /** Time of the last accepted movement, ms. */
   moved: number;
   refused: number;
+  /** Store of metres that may still be moved, along the ground and up or down; `filled` is when it was last topped up. */
+  metres: number;
+  climb: number;
+  filled: number;
 }
 
 export class World {
@@ -41,6 +49,9 @@ export class World {
       ack: 0,
       moved: now,
       refused: 0,
+      metres: 5,
+      climb: 5,
+      filled: now,
       look,
       lookVersion: 0,
     };
@@ -56,26 +67,30 @@ export class World {
     this.bodies.delete(id);
   }
 
-  /** Accepts the claimed position only if the body could have got there since the last accepted one. */
+  /**
+   * Accepts the claimed position only if the body could have got there. Every body has a store of metres that fills with time
+   * and is used up by moving, so many small steps get no farther than one big one.
+   */
   apply(b: Body, m: InputMsg, now: number): boolean {
     if (((m.seq - b.ack) | 0) <= 0) return false; // old or repeated; survives the wrap of the counter
     b.ack = m.seq;
     b.flags = m.flags;
-    const seconds = Math.min(2, Math.max(0, (now - b.moved) / 1000));
+    const seconds = Math.max(0, (now - b.filled) / 1000);
+    b.filled = now;
+    b.metres = Math.min(TOP_SPEED * BANK, b.metres + TOP_SPEED * seconds);
+    b.climb = Math.min(TOP_CLIMB * BANK, b.climb + TOP_CLIMB * seconds);
     const step = Math.hypot(m.x - b.x, m.z - b.z);
-    if (
-      step > TOP_SPEED * seconds + 2 ||
-      Math.abs(m.x) > EDGE ||
-      Math.abs(m.z) > EDGE ||
-      Math.abs(m.y - b.y) > 40 * seconds + 2
-    ) {
+    const up = Math.abs(m.y - b.y);
+    if (step > b.metres || up > b.climb || Math.abs(m.x) > EDGE || Math.abs(m.z) > EDGE) {
       b.refused++;
       return false;
     }
-    if (seconds > 0) {
-      const ahead = Math.sin(m.yaw) * (m.x - b.x) + Math.cos(m.yaw) * (m.z - b.z);
-      b.speed = (step / seconds) * (ahead < 0 ? -1 : 1);
-    }
+    b.metres -= step;
+    b.climb -= up;
+    const moving = Math.max(0.001, (now - b.moved) / 1000);
+    const ahead = Math.sin(m.yaw) * (m.x - b.x) + Math.cos(m.yaw) * (m.z - b.z);
+    // Two messages that arrive together would give a wild speed: it is averaged and limited.
+    if (moving > 0.02) b.speed = Math.min(TOP_SPEED, step / moving) * (ahead < 0 ? -1 : 1);
     b.x = m.x;
     b.y = m.y;
     b.z = m.z;

@@ -22,6 +22,6 @@ try {
   if (import.meta.env.DEV || params.has('debug')) Object.assign(window, { uz3d: ctx });
 } catch (e) {
   console.error(e);
-  wait.textContent = 'Yuklab bo‘lmadi. Internetni tekshirib, sahifani yangilang.';
+  wait.textContent = wait.dataset.failed ?? ''; // the text belongs to the page, so that it can be translated
   throw e;
 }
