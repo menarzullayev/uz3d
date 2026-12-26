@@ -1,0 +1,84 @@
+// The same 60 second flight on every device. ?n=240 frames, each timed until the graphics card has finished.
+import * as THREE from 'three';
+import { createCtx } from './engine/feature.ts';
+import { chooseTier, createStage } from './engine/stage.ts';
+import { vehicles } from './vehicles/index.ts';
+import { world } from './world/index.ts';
+
+type P = [number, number, number];
+const PATH: [number, P, P][] = [
+  [0, [-620, 2.2, 30], [-400, 3, 20]],
+  [12, [-90, 2.4, 60], [60, 8, 0]],
+  [20, [120, 5, 140], [0, 6, 0]],
+  [30, [420, 60, 420], [0, 5, -60]],
+  [40, [700, 260, 900], [-100, 0, -200]],
+  [50, [-300, 90, 500], [-80, 10, -100]],
+  [60, [-160, 3, 120], [40, 6, -30]],
+];
+const eye = new THREE.Vector3();
+const aim = new THREE.Vector3();
+const to = new THREE.Vector3();
+function fly(camera: THREE.Camera, t: number) {
+  const i = Math.max(
+    0,
+    Math.min(
+      PATH.length - 2,
+      PATH.findLastIndex((k) => k[0] <= t),
+    ),
+  );
+  const [t0, e0, l0] = PATH[i];
+  const [t1, e1, l1] = PATH[i + 1];
+  const k = THREE.MathUtils.smoothstep(t, t0, t1);
+  camera.position.copy(eye.set(...e0).lerp(to.set(...e1), k));
+  camera.lookAt(aim.set(...l0).lerp(to.set(...l1), k));
+}
+
+const params = new URLSearchParams(location.search);
+params.set('still', '');
+const out = document.getElementById('out')!;
+const begun = performance.now();
+const stage = createStage(document.getElementById('view') as HTMLCanvasElement, chooseTier(params));
+const ctx = createCtx(stage, params);
+for (const f of [world, vehicles]) await f.start(ctx);
+const frame = (t: number, dt: number) => {
+  fly(stage.camera, t);
+  for (const f of [world, vehicles]) f.update?.(dt, ctx);
+  stage.render();
+  stage.finish();
+};
+frame(0, 0);
+const loaded = performance.now() - begun;
+for (let t = 0; t <= 60; t += 2) frame(t, 0); // shaders and buffers of the whole path are prepared first
+const n = Number(params.get('n') ?? 240);
+const ms: number[] = [];
+let calls = 0;
+let triangles = 0;
+for (let i = 0; i < n; i++) {
+  const a = performance.now();
+  frame((i / n) * 60, 60 / n);
+  ms.push(performance.now() - a);
+  const c = stage.counters();
+  calls = Math.max(calls, c.calls);
+  triangles = Math.max(triangles, c.triangles);
+  if (i % 20 === 0) await new Promise((r) => setTimeout(r));
+}
+ms.sort((a, b) => a - b);
+const mean = ms.reduce((a, b) => a + b, 0) / n;
+const result = {
+  tier: stage.quality.tier,
+  frames: n,
+  fps: +(1000 / mean).toFixed(1),
+  ms: +mean.toFixed(2),
+  p95ms: +ms[Math.floor(n * 0.95)].toFixed(2),
+  calls,
+  triangles,
+  loadSeconds: +(loaded / 1000).toFixed(1),
+  downloadMB: +(
+    performance.getEntriesByType('resource').reduce((a, r) => a + (r as PerformanceResourceTiming).encodedBodySize, 0) /
+    1e6
+  ).toFixed(1),
+  screen: `${innerWidth}x${innerHeight}@${devicePixelRatio}`,
+};
+Object.assign(window, { result });
+out.textContent = JSON.stringify(result);
+document.title = 'done';

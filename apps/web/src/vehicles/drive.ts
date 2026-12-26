@@ -1,0 +1,171 @@
+// The player's car: keys and touch, the chase camera, and the mixed physics of @uz3d/core.
+import { type Input, type Level, type Prop, rapierPhysics } from '@uz3d/core/physics';
+import * as THREE from 'three';
+import type { Ctx } from '../engine/feature.ts';
+import type { World } from '../world/prototype.ts';
+import type { Fleet } from './fleet.ts';
+
+declare module '../engine/feature.ts' {
+  interface Services {
+    player: { position: THREE.Vector3; yaw: number; speed: number; car: string };
+  }
+  interface Events {
+    'car:changed': string;
+  }
+}
+
+const STEP = 1 / 120;
+const PAINT = [0xf3f3f0, 0xb9bec3, 0x17191c, 0x1f3f6e, 0x7b1c22, 0x2f5a45];
+const KEYS: Record<string, string> = {
+  ArrowUp: 'w',
+  ArrowDown: 's',
+  ArrowLeft: 'a',
+  ArrowRight: 'd',
+  KeyW: 'w',
+  KeyS: 's',
+  KeyA: 'a',
+  KeyD: 'd',
+  Space: ' ',
+};
+const byId = (id: string) => document.getElementById(id)!;
+
+/** The straightest wide street near the centre. */
+function startPlace(world: World) {
+  let best = { x: 0, z: 0, yaw: 0, score: Number.NEGATIVE_INFINITY };
+  for (const { p, width } of world.streets) {
+    const far = Math.hypot(p[0], p[1]);
+    if (width < 10 || far > 900) continue;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const dx = p[i + 2] - p[i];
+      const dz = p[i + 3] - p[i + 1];
+      const l = Math.hypot(dx, dz);
+      const score = Math.min(l, 260) - far * 0.12;
+      if (score > best.score)
+        best = { x: p[i] + (dx / l) * 6, z: p[i + 1] + (dz / l) * 6, yaw: Math.atan2(dx, dz), score };
+    }
+  }
+  return best;
+}
+
+export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
+  const { camera, scene, canvas } = ctx.stage;
+  const start = startPlace(world);
+  const props: Prop[] = [];
+  const level: Level = {
+    world,
+    start,
+    ramp: { x: 1e5, z: 1e5, yaw: 0, w: 5, l: 9, h: 1.5 },
+    props,
+    traffic: world.cars.matrices,
+    trafficCount: world.cars.count,
+    trafficSize: fleet.size,
+  };
+  const physics = await rapierPhysics(level, true);
+
+  const asked = ctx.params.get('car') ?? '';
+  let kind = fleet.info[asked] ? asked : 'cobalt';
+  let paint = 0;
+  const player = { position: new THREE.Vector3(), yaw: start.yaw, speed: 0, car: kind };
+  ctx.provide('player', player);
+  const choose = () => {
+    void fleet.player(kind, PAINT[paint]);
+    byId('car').textContent = fleet.info[kind].nomi;
+    player.car = kind;
+    ctx.emit('car:changed', kind);
+  };
+  choose();
+  fleet.reflect(scene, start.x, start.z);
+
+  let view = 0;
+  let look = start.yaw;
+  let rest = 0;
+  const reset = () => {
+    physics.reset();
+    look = start.yaw;
+  };
+  const button = (id: string, f: () => void) => {
+    const e = byId(id);
+    e.onclick = () => {
+      e.blur(); // otherwise the space bar presses it again instead of braking
+      f();
+    };
+  };
+  button('car', () => {
+    kind = fleet.kinds[(fleet.kinds.indexOf(kind) + 1) % fleet.kinds.length];
+    choose();
+  });
+  button('paint', () => {
+    paint = (paint + 1) % PAINT.length;
+    choose();
+  });
+  button('reset', reset);
+
+  const keys = new Set<string>();
+  addEventListener('keydown', (e) => {
+    const k = KEYS[e.code];
+    if (k) {
+      keys.add(k);
+      e.preventDefault();
+    }
+    if (e.code === 'KeyR') reset();
+    if (e.code === 'KeyC') view = (view + 1) % 3;
+  });
+  addEventListener('keyup', (e) => keys.delete(KEYS[e.code]));
+  addEventListener('blur', () => keys.clear());
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  for (const e of document.querySelectorAll<HTMLElement>('[data-key]')) {
+    const k = e.dataset.key!;
+    e.onpointerdown = (ev) => {
+      e.setPointerCapture(ev.pointerId);
+      keys.add(k);
+    };
+    e.onpointerup = e.onpointercancel = () => keys.delete(k);
+    e.oncontextmenu = (ev) => ev.preventDefault();
+  }
+  if (ctx.params.has('debug')) Object.assign(window, { uz3dDrive: { keys, physics, player } });
+
+  const input: Input = { gas: 0, brake: 0, steer: 0, hand: false };
+  const eye = new THREE.Vector3();
+  const want = new THREE.Vector3();
+  const aim = new THREE.Vector3();
+  let placed = false;
+
+  return (dt: number) => {
+    input.gas = +keys.has('w');
+    input.brake = +keys.has('s');
+    input.steer = +keys.has('a') - +keys.has('d');
+    input.hand = keys.has(' ');
+    for (rest += dt; rest >= STEP; rest -= STEP) physics.step(STEP, input);
+    const pose = physics.pose();
+    const [x, y, z] = pose.p;
+    const q = pose.q;
+    fleet.drive(pose, 0.62);
+    player.position.set(x, y, z);
+    player.speed = pose.speed;
+    player.yaw = Math.atan2(2 * (q[0] * q[2] + q[3] * q[1]), 1 - 2 * (q[0] ** 2 + q[1] ** 2));
+
+    look += Math.atan2(Math.sin(player.yaw - look), Math.cos(player.yaw - look)) * (1 - Math.exp(-dt * 4.5));
+    // Buses and vans push the camera back and up.
+    const { L, H } = fleet.info[kind];
+    const long = Math.max(0, L - 4.7);
+    const tall = Math.max(0, H - 1.6);
+    const inside = view === 2;
+    const back =
+      [6.2 + long * 0.9, 9.5 + long * 0.9, long ? -L / 2 : 0.1][view] + (inside ? 0 : Math.abs(pose.speed) * 0.045);
+    const up = [2.3 + tall * 1.3, 4.2 + tall * 1.3, 0.75 + tall * 0.5][view];
+    want.set(x - Math.sin(look) * back, Math.max(1, y + up), z - Math.cos(look) * back);
+    if (!placed || inside) eye.copy(want);
+    placed = true;
+    eye.lerp(want, 1 - Math.exp(-dt * 14));
+    const reach = 5 + long / 2;
+    aim.set(x + Math.sin(look) * reach, y + (inside ? 0.6 : 0.9) + tall * 0.5, z + Math.cos(look) * reach);
+    camera.position.copy(eye);
+    camera.lookAt(aim);
+    const fov = 60 + Math.min(Math.abs(pose.speed), 45) * 0.28;
+    if (Math.abs(camera.fov - fov) > 0.2) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+    byId('kmh').textContent = String(Math.round(Math.abs(pose.speed) * 3.6));
+  };
+}

@@ -1,0 +1,130 @@
+schema pipe | Ma'lumot zanjiri, manbalar, versiyalar va tuzatishlar
+
+table attribution_line | Ekranda va hisobotda ko'rsatiladigan manba yozuvi
+  release_id > pipe.release
+  data_source_id > pipe.data_source
+  body i18n!
+  link text
+  sort int! =0
+  uk(release_id,data_source_id)
+table imagery_scene | Sun'iy yo'ldosh yoki aerosurat kadri
+  dataset_id > pipe.dataset
+  scene_code text! uk
+  taken_at ts!
+  cloud_percent num(5,2)
+  resolution_m num(6,2)!
+  footprint area!
+  file_id >? asset.file
+
+schema geo | Geografiya, manzil, relyef va tabiat
+
+table sport_ground | Sport maydoni: futbol, tennis, basketbol
+  pkfk > geo.feature
+  sport_id > core.code_value
+  shape area!
+  surface_id >? core.code_value
+  heading_deg num(5,2)
+table ground_area | Yer yuzasining chiziladigan bo'lagi: o'tloq, qum, tuproq, beton
+  shape area!
+  material_id > asset.material
+  layer_order small! =0
+  tile_id >? geo.tile
+  +prov
+
+schema road | Yo'llar, qoidalar va jamoat transporti
+
+table range_rule | Bo'lakning bir qismiga tegishli xususiyat: kenglik, qoplama, daraja, belgi
+  segment_id > road.segment
+  kind enum(width,surface,level,flag,subclass)!
+  value text!
+  from_ratio conf! =0
+  to_ratio conf! =1
+  +prov
+  ck(from_ratio >= 0 and to_ratio <= 1 and to_ratio > from_ratio)
+table destination_sign | Yo'nalish ko'rsatkichi: qaysi tomonda qaysi shahar
+  from_segment_id > road.segment
+  to_segment_id > road.segment
+  destination_unit_id >? geo.admin_unit
+  body i18n!
+  distance_km num(7,1)
+table plate_format | Davlat raqami ko'rinishi va hudud kodi
+  code text! uk
+  name i18n!
+  pattern text!
+  colours json!
+  asset_id >? asset.asset
+table fleet_vehicle | Tashuvchining haqiqiy transporti: avtobus, metro poyezdi
+  operator_id > road.operator
+  vehicle_model_id >? game.vehicle_model
+  fleet_number text!
+  is_accessible bool
+  in_service_from date
+  uk(operator_id,fleet_number)
+
+schema biz | Biznes, reklama va xizmatlar
+
+table brand | Brend yoki tarmoq
+  name i18n!
+  organisation_id >? biz.organisation
+  logo_media_id >? asset.media
+  colours json
+  wikidata_id text uk
+table shop_sign | Do'kon peshtaxtasi: matni, rangi va joyi
+  branch_id > biz.branch
+  facade_id >? bld.facade
+  body text!
+  text_colour text!
+  background text!
+  width_m num(6,2)
+  height_m num(5,2)
+  is_lit bool! =true
+table oauth_grant | Hamkor ilovaga foydalanuvchi bergan ruxsat
+  client_id > biz.api_client
+  account_id > iam.account
+  scopes texts!
+  token_hash text! uk
+  expires_at ts!
+  revoked_at ts
+
+schema pay | Haqiqiy pul: do'kon, to'lov, obuna, chek va buxgalteriya
+
+table tax_rate | Soliq stavkasi va amal qilish davri
+  code text!
+  percent num(5,2)!
+  effective tstzrange!
+  legal_document_id >? core.legal_document
+  uk(code,effective)
+
+schema game | O'yin: dunyo, transport, iqtisod, topshiriq va ko'p o'yinchi
+
+table stunt_zone | Tryuk joyi: tramplin, tezlatkich, drift maydoni
+  code text! uk
+  kind enum(ramp,boost,drift,loop,gap)!
+  position pointz!
+  heading_deg num(5,2)!
+  asset_id >? asset.asset
+  score_rule json!
+table stunt_score | Tryuk natijasi
+  zone_id > game.stunt_zone
+  player_id > game.player
+  best_score num(12,2)!
+  replay_id >? game.replay
+  pk(zone_id,player_id)
+table map_marker | O'yinchi xaritaga qo'ygan belgi
+  player_id > game.player
+  location point!
+  label text
+  colour text
+  is_shared_with_party bool! =false
+table metro_design | Metro zali va poyezd ko'rinishi
+  code text! uk
+  name i18n!
+  stop_area_id >? road.stop_area
+  hall enum(columns,arches,single_vault)!
+  colours json!
+  asset_id >? asset.asset
+table parked_vehicle_rule | Yo'l chetida turgan mashinalar zichligi
+  admin_unit_id >? geo.admin_unit
+  road_class text!
+  share conf!
+  uk(admin_unit_id,road_class)

@@ -1,0 +1,32 @@
+name: check
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+concurrency: { group: "${{ github.workflow }}-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  code:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: node tools/secrets.mjs --self-test && node tools/secrets.mjs
+      - if: github.event_name == 'pull_request'
+        run: node tools/owners.mjs "origin/${{ github.base_ref }}" "${{ github.head_ref }}"
+      - run: pnpm lint
+      - run: pnpm types
+      - run: pnpm test
+      - run: pnpm build
+  tools:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 tools/vaqt.py --sinov && node tools/owners.mjs --self-test
+      - run: python3 db/generate.py --check
+      - run: bash db/test.sh

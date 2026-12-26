@@ -1,0 +1,14 @@
+{
+  "name": "@uz3d/pipeline-cars",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:fleet": "bash build.sh"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "meshoptimizer": "catalog:",
+    "sharp": "^0.35.4"
+  }
+}

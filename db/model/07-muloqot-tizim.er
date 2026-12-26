@@ -1,0 +1,307 @@
+schema social | Do'stlar, matn va ovozli muloqot, nazorat
+
+table friendship | Do'stlik
+  requester_id > iam.account
+  addressee_id > iam.account
+  state enum(pending,accepted,declined)! ='pending'
+  accepted_at ts
+  uk(requester_id,addressee_id)
+  ck(requester_id <> addressee_id)
+table invite | Do'st taklif qilish havolasi
+  account_id > iam.account
+  code text! uk
+  channel enum(telegram,link,qr,sms)!
+  uses int! =0
+table invite_use | Taklif orqali kelgan foydalanuvchi va mukofot
+  invite_id > social.invite
+  new_account_id >! iam.account
+  reward_entry_id >? game.wallet_entry
+table party | Vaqtinchalik guruh
+  leader_id > iam.account
+  code text! uk
+  max_members small! =4
+  closed_at ts
+table party_member | Guruh a'zosi
+  party_id > social.party
+  account_id > iam.account
+  joined_at ts! =now()
+  left_at ts
+  pk(party_id,account_id)
+table channel | Suhbat kanali: yaqindagilar, guruh, jamoa, shaxsiy, shahar
+  kind enum(nearby,party,crew,direct,city,room,support)!
+  shard_id >? game.shard
+  party_id >? social.party
+  crew_id >? game.crew
+  room_id >? game.room
+  admin_unit_id >? geo.admin_unit
+  age_mode enum(teen,adult)!
+  slow_mode_s small! =0
+table channel_member | Kanal a'zosi
+  channel_id > social.channel
+  account_id > iam.account
+  last_read_at ts
+  muted_until ts
+  pk(channel_id,account_id)
+table message | Matnli xabar, vaqt bo'yicha bo'lingan
+  channel_id > social.channel
+  sender_id > iam.account
+  sent_at ts! =now()
+  language_code text
+  body text!
+  reply_to uuid
+  filter_state enum(clean,masked,held,removed)! ='clean'
+  toxicity conf
+  deleted_at ts
+  pk(id,sent_at)
+  part(sent_at)
+  ix(channel_id,sent_at)
+  ck(length(body) between 1 and 1000)
+  -time
+table quick_phrase | Tayyor ibora
+  code text! uk
+  body i18n!
+  sort int! =0
+table emote | Imo-ishora va raqs
+  code text! uk
+  name i18n!
+  animation_id > asset.animation
+  item_id >? game.item
+table word_rule | Taqiqlangan so'z yoki ibora
+  language_id > core.language
+  pattern text!
+  action enum(mask,hold,block)!
+  severity small!
+  is_active bool! =true
+table voice_room | Ovozli xona
+  channel_id >! social.channel
+  server_region text! ='uz' | Ovoz oqimi O'zbekistondagi serverdan o'tadi
+  mode enum(proximity,group)!
+  hearing_range_m num(6,2)
+  codec text! ='opus'
+table voice_presence | Ovozli xonada bo'lish: kim va qachon, ovozning o'zi yozilmaydi
+  voice_room_id > social.voice_room
+  account_id > iam.account
+  joined_at ts! =now()
+  left_at ts
+  is_muted_by_moderator bool! =false
+  push_to_talk bool! =true
+table voice_mute | Boshqa o'yinchining ovozini o'chirish
+  account_id > iam.account
+  target_id > iam.account
+  pk(account_id,target_id)
+  -upd
+table report | Shikoyat
+  reporter_id > iam.account
+  target_account_id >? iam.account
+  subject enum(message,voice,name,avatar,behaviour,cheating,review,property_decor,other)!
+  message_id uuid
+  message_sent_at ts
+  category enum(insult,threat,sexual,child_safety,hate,spam,fraud,cheating,privacy,other)!
+  body text
+  location point
+  case_id >? social.moderation_case
+table voice_clip | Shikoyat paytida saqlangan oxirgi 60 soniya, 30 kundan keyin o'chiriladi
+  report_id >! social.report
+  file_id > asset.file
+  speaker_id > iam.account
+  duration_s small!
+  recorded_at ts!
+  delete_after ts!
+  transcript text
+  ck(duration_s <= 60)
+  ck(delete_after <= recorded_at + interval '30 days')
+table moderation_case | Nazorat ishi
+  target_account_id >? iam.account
+  priority small! =3
+  state enum(open,assigned,decided,appealed,closed)! ='open'
+  assignee_id >? iam.account
+  ai_summary text
+  due_at ts
+table sanction | Jazo: ogohlantirish, ovozni o'chirish, vaqtincha yoki doimiy taqiq
+  account_id > iam.account
+  case_id >? social.moderation_case
+  kind enum(warning,text_mute,voice_mute,trade_lock,suspension,permanent_ban)!
+  reason i18n!
+  active tstzrange!
+  issued_by >? iam.account
+  revoked_at ts
+table appeal | Jazoga e'tiroz
+  sanction_id > social.sanction
+  body text!
+  state enum(pending,upheld,overturned)! ='pending'
+  decided_by >? iam.account
+  uk(sanction_id)
+table post | Lenta posti: surat, video yozuv, e'lon
+  account_id > iam.account
+  body text
+  media_id >? asset.media
+  replay_id >? game.replay
+  feature_id >? geo.feature
+  visibility enum(public,friends,crew)! ='public'
+  state enum(visible,held,removed)! ='visible'
+table post_reaction | Postga munosabat
+  post_id > social.post
+  account_id > iam.account
+  kind enum(like,wow,funny,sad)!
+  pk(post_id,account_id)
+  -upd
+table post_comment | Postga izoh
+  post_id > social.post
+  account_id > iam.account
+  body text!
+  state enum(visible,held,removed)! ='visible'
+table share_link | Ulashiladigan havola: joy, poyga, uy, sayohat
+  code text! uk
+  account_id >? iam.account
+  target_kind text!
+  target_id uuid
+  camera json
+  opens int! =0
+table gift | Do'stga sovg'a
+  from_id > iam.account
+  to_id > iam.account
+  item_id >? game.item
+  coin_amount som! =0
+  message text
+  opened_at ts
+
+schema ops | Tizimni boshqarish, kuzatish va yordam
+
+table feature_flag | Imkoniyatni yoqish yoki o'chirish
+  code text! uk
+  description text!
+  is_enabled bool! =false
+  rules json! ='{}'
+table experiment | Taqqoslash sinovi
+  code text! uk
+  hypothesis text!
+  variants json!
+  period tstzrange
+  winner text
+table experiment_member | Sinov ishtirokchisi
+  experiment_id > ops.experiment
+  account_id > iam.account
+  variant text!
+  pk(experiment_id,account_id)
+table config | Server sozlamasi, versiyasi bilan
+  key text!
+  version int!
+  value json!
+  changed_by >? iam.account
+  uk(key,version)
+table analytics_event | Foydalanish hodisasi, shaxssiz, vaqt bo'yicha bo'lingan
+  session_hash text!
+  name text!
+  at ts!
+  properties json! ='{}'
+  release_version text
+  admin_unit_code text
+  pk(id,at)
+  part(at)
+  -time
+table metric_day | Kunlik yig'ma ko'rsatkich
+  day date!
+  code text!
+  dimension text! =''
+  value num(20,4)!
+  pk(day,code,dimension)
+table client_error | Mijoz xatosi, bir xillari birlashtirilgan
+  fingerprint text! uk
+  message text!
+  first_release text
+  last_release text
+  occurrences big! =0
+  sessions big! =0
+  state enum(open,fixed,ignored)! ='open'
+  last_seen_at ts!
+table client_error_sample | Xato namunasi
+  error_id > ops.client_error
+  device text
+  context json!
+  stack text
+  -upd
+table perf_sample | Tezlik o'lchovi: kadr soni, xotira, yuklanish vaqti
+  session_hash text!
+  at ts!
+  tile_id >? geo.tile
+  quality_code text
+  fps_p50 num(5,1)
+  fps_p5 num(5,1)
+  memory_mb int
+  load_ms int
+  gpu text
+  pk(id,at)
+  part(at)
+  -time
+table support_ticket | Yordam so'rovi
+  account_id >? iam.account
+  organisation_id >? biz.organisation
+  topic enum(payment,account,bug,business,legal,idea,other)!
+  title text!
+  state enum(open,waiting,solved,closed)! ='open'
+  assignee_id >? iam.account
+  priority small! =3
+table support_message | Yordam so'rovidagi yozishuv
+  ticket_id > ops.support_ticket
+  author_id >? iam.account
+  body text!
+  file_id >? asset.file
+  is_internal bool! =false
+table job | Fon ishi
+  kind text!
+  payload json!
+  state enum(queued,running,done,failed,dead)! ='queued'
+  attempts small! =0
+  run_after ts! =now()
+  locked_until ts
+  last_error text
+  ix(state,run_after)
+table schedule | Muntazam ish jadvali
+  code text! uk
+  cron text!
+  job_kind text!
+  payload json! ='{}'
+  is_active bool! =true
+  last_run_at ts
+table rate_limit | So'rovlar chegarasi
+  scope text!
+  subject text!
+  bucket_start ts!
+  used int! =0
+  pk(scope,subject,bucket_start)
+  -time
+table external_service | Tashqi xizmat: narxi, kvotasi, holati
+  code text! uk
+  name text!
+  purpose text!
+  monthly_quota big
+  monthly_budget tiyin
+  used big! =0
+  is_healthy bool! =true
+  checked_at ts
+table deployment | Chiqarilgan dastur versiyasi
+  component text!
+  version text!
+  environment enum(staging,production)!
+  deployed_by >? iam.account
+  deployed_at ts!
+  rolled_back_at ts
+table maintenance | Texnik ishlar e'loni
+  title i18n!
+  period tstzrange!
+  affects texts!
+table backup | Zaxira nusxa va tiklash sinovi
+  target text!
+  started_at ts!
+  finished_at ts
+  bytes big
+  storage_key text!
+  restore_tested_at ts
+  state enum(running,done,failed)!
+table incident | Nosozlik
+  title text!
+  severity small!
+  started_at ts!
+  resolved_at ts
+  root_cause text
+  actions json

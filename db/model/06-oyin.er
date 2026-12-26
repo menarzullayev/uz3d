@@ -1,0 +1,878 @@
+schema game | O'yin: dunyo, transport, iqtisod, topshiriq va ko'p o'yinchi
+
+table mode | O'yin rejimi: 12+ va 18+
+  code text! uk
+  name i18n!
+  minimum_age small!
+  allows_combat bool! =false
+  allows_paid_loot_box bool! =false
+  rules json! ='{}'
+table region_server | Server guruhi: hudud va yosh rejimi bo'yicha
+  code text! uk
+  mode_id > game.mode
+  admin_unit_id >? geo.admin_unit
+  endpoint text!
+  capacity int!
+  state enum(starting,ready,draining,stopped)!
+  release_id >? pipe.release
+table shard | Dunyoning bitta nusxasi
+  server_id > game.region_server
+  number small!
+  online int! =0
+  time_scale real! =1
+  weather_code text
+  uk(server_id,number)
+table player | O'yinchi, akkauntning o'yindagi tomoni
+  account_id >! iam.account
+  level int! =1
+  xp big! =0
+  reputation int! =0
+  play_seconds big! =0
+  home_property_id >? game.property
+  current_outfit_id >? game.outfit
+  title_code text
+  last_position pointz
+  last_heading_deg num(5,2)
+  trust conf! =1 | Aldashga shubha bahosi
+table player_stat | O'yinchi ko'rsatkichlari
+  player_id > game.player
+  code text!
+  value num(18,2)! =0
+  pk(player_id,code)
+table save_snapshot | Saqlangan holat, versiyasi bilan
+  player_id > game.player
+  revision int!
+  device_id >? iam.device
+  data json!
+  bytes int!
+  is_conflict bool! =false
+  uk(player_id,revision)
+  -upd
+table level_rule | Daraja va kerakli tajriba
+  level int! uk
+  xp_required big! uk
+  rewards json
+table xp_rule | Tajriba manbasi va kunlik chegarasi
+  code text! uk
+  name i18n!
+  amount int!
+  daily_cap int
+table xp_entry | Olingan tajriba yozuvi
+  player_id > game.player
+  rule_id > game.xp_rule
+  amount int!
+  reference_id uuid
+  -upd
+table coin | O'yin puli turi
+  code text! uk
+  name i18n!
+  is_purchasable bool! =false
+table wallet | O'yinchi hamyoni, haqiqiy pulga qaytmaydi
+  player_id > game.player
+  coin_id > game.coin
+  balance som! =0
+  uk(player_id,coin_id)
+  ck(balance >= 0)
+table wallet_entry | O'yin pulining har bir harakati, serverda yoziladi
+  wallet_id > game.wallet
+  delta som!
+  balance_after som!
+  reason enum(mission,race,taxi,delivery,business,purchase,sale,fine,refuel,repair,property,gift,reward,loot_box,travel,admin)!
+  reference_id uuid
+  idempotency_key text! uk
+  ck(delta <> 0)
+  -upd
+table item | O'yin buyumi: mashina, kiyim, bo'yoq, bezak, qurol
+  code text! uk
+  name i18n!
+  kind enum(vehicle,outfit,paint,decal,wheel,horn,home_decor,emote,pet,weapon,tool,consumable,document,collectible)!
+  rarity enum(common,rare,epic,legendary)! ='common'
+  asset_id >? asset.asset
+  vehicle_model_id >? game.vehicle_model
+  weapon_id >? game.weapon
+  age_mode enum(all,adult)! ='all'
+  is_tradeable bool! =false
+  is_stackable bool! =false
+  level_required int! =1
+table item_price | O'yin puliga narxi
+  item_id > game.item
+  coin_id > game.coin
+  amount som!
+  active tstzrange!
+table inventory | O'yinchidagi buyum
+  player_id > game.player
+  item_id > game.item
+  quantity int! =1
+  origin enum(earned,bought_coin,bought_money,loot_box,gift,admin)!
+  order_item_id >? pay.order_item
+  expires_at ts
+  is_equipped bool! =false
+  ck(quantity > 0)
+table inventory_log | Buyum harakati jurnali
+  player_id > game.player
+  item_id > game.item
+  delta_quantity int!
+  reason text!
+  reference_id uuid
+  -upd
+table trade | O'yinchilar orasida almashish
+  from_player_id > game.player
+  to_player_id > game.player
+  state enum(offered,accepted,declined,cancelled)!
+  coin_amount som! =0
+  finished_at ts
+  ck(from_player_id <> to_player_id)
+table trade_item | Almashishdagi buyumlar
+  trade_id > game.trade
+  inventory_id > game.inventory
+  pk(trade_id,inventory_id)
+table loot_box | Tasodifiy quti
+  code text! uk
+  name i18n!
+  age_mode enum(all,adult)! ='adult' | Haqiqiy pulga faqat 18+
+  is_sold_for_money bool! =false
+  asset_id >? asset.asset
+  legal_review_file_id >? asset.file
+  is_active bool! =false
+  ck(not is_sold_for_money or age_mode = 'adult')
+table loot_box_version | Ehtimollar jadvalining versiyasi: e'lon qilingandan keyin o'zgarmaydi
+  loot_box_id > game.loot_box
+  version int!
+  published_at ts
+  guarantee_after small | Necha ochishda noyob buyum kafolatlanadi
+  uk(loot_box_id,version)
+table loot_drop | Qutidan chiqishi mumkin bo'lgan narsa va ehtimoli
+  box_version_id > game.loot_box_version
+  item_id >? game.item
+  coin_id >? game.coin
+  coin_amount som
+  probability num(9,8)!
+  ck(probability > 0 and probability <= 1)
+  ck(num_nonnulls(item_id, coin_id) = 1)
+table loot_opening | Quti ochilishi: natija serverda tanlanadi va isbotlanadi
+  player_id > game.player
+  box_version_id > game.loot_box_version
+  drop_id > game.loot_drop
+  order_item_id >? pay.order_item
+  server_seed_hash text!
+  roll num(12,11)!
+  -upd
+table vehicle_model | Transport modeli: mashina, mototsikl, avtobus, vertolyot
+  code text! uk
+  name i18n!
+  class enum(car,suv,van,truck,bus,minibus,motorcycle,bicycle,scooter,tram,train,metro,helicopter,plane,boat,horse,special)!
+  asset_id >? asset.asset
+  seats small!
+  year_from small
+  is_fictional_name bool! =true
+  is_player_drivable bool! =true
+table vehicle_spec | Haydash xususiyatlari
+  model_id >! game.vehicle_model
+  mass_kg num(9,2)!
+  power_kw num(8,2)!
+  torque_nm num(8,2)
+  top_speed_kmh num(6,1)!
+  acceleration_0_100_s num(5,2)
+  brake_ms2 num(5,2)!
+  wheelbase_m num(5,2)!
+  length_m num(5,2)!
+  width_m num(4,2)!
+  height_m num(4,2)!
+  grip num(4,2)! =1
+  drive enum(front,rear,all)!
+  gearbox enum(manual,automatic,electric)!
+  tank_capacity num(8,2)!
+  consumption_per_100km num(6,2)!
+  energy_kind text!
+table vehicle_attachment | Chiroq, raqam, nishon, quvur, o'rindiq joylari
+  model_id > game.vehicle_model
+  code text!
+  local_position vec3!
+  local_rotation vec4
+  uk(model_id,code)
+table livery | Transport bo'yog'i: taksi, politsiya, avtobus
+  model_id >? game.vehicle_model
+  code text! uk
+  name i18n!
+  colours json!
+  texture_id >? asset.texture
+  organisation_id >? biz.organisation
+table upgrade_type | Tyuning turi va darajalari
+  code text! uk
+  name i18n!
+  max_level small!
+  effects json!
+  prices json!
+table player_vehicle | O'yinchining mashinasi
+  player_id > game.player
+  model_id > game.vehicle_model
+  inventory_id >? game.inventory
+  plate text uk
+  livery_id >? game.livery
+  colour text
+  odometer_km num(12,3)! =0
+  energy_level num(8,2)! =0
+  damage json! ='{}'
+  parked_at pointz
+  state enum(garage,world,impounded,destroyed,sold)! ='garage'
+  has_gas_conversion bool! =false
+table player_vehicle_upgrade | O'rnatilgan tyuning
+  vehicle_id > game.player_vehicle
+  upgrade_type_id > game.upgrade_type
+  level small!
+  pk(vehicle_id,upgrade_type_id)
+table service_visit | Yoqilg'i, ta'mir yoki yuvish
+  vehicle_id > game.player_vehicle
+  station_id >? road.energy_station
+  kind enum(refuel,charge,repair,wash,gas_conversion)!
+  amount num(8,2)
+  wallet_entry_id >? game.wallet_entry
+table driver_licence | O'yindagi haydovchilik guvohnomasi va jarima ballari
+  player_id >! game.player
+  points num(4,2)! =0
+  state enum(none,valid,suspended,revoked)! ='none'
+  issued_at ts
+  suspended_until ts
+  ck(points >= 0)
+table exam_question | Haydovchilik imtihoni savoli
+  topic_id > core.code_value
+  body i18n!
+  answers json!
+  correct_index small!
+  explanation i18n
+  media_id >? asset.media
+  legal_document_id >? core.legal_document
+table exam_exercise | Avtodrom mashqi
+  code text! uk
+  name i18n!
+  shape area
+  penalty_rules json!
+table training_course | Haydovchilik kursi
+  code text! uk
+  name i18n!
+  price som!
+  hours small!
+table exam_attempt | Imtihon urinishi
+  player_id > game.player
+  kind enum(theory,practice,training)!
+  score small!
+  passed bool!
+  answers json
+  duration_s int
+table violation | O'yindagi qoidabuzarlik va jarima
+  player_id > game.player
+  vehicle_id >? game.player_vehicle
+  rule_id > road.fine_rule
+  point_id >? road.enforcement_point
+  location point!
+  measured_kmh num(5,1)
+  limit_kmh small
+  amount som!
+  points num(4,2)! =0
+  evidence_media_id >? asset.media
+  state enum(issued,paid,paid_discount,appealed,cancelled,in_court)! ='issued'
+  due_at ts!
+  wallet_entry_id >? game.wallet_entry
+table court_case | Sud ishi
+  player_id > game.player
+  violation_id >? game.violation
+  scheduled_at ts!
+  outcome enum(pending,fined,suspended,acquitted)! ='pending'
+table vehicle_hold | Jarima maydonchasiga olingan mashina
+  vehicle_id > game.player_vehicle
+  reason text!
+  fee som!
+  released_at ts
+table crime_type | O'yindagi qonunbuzarlik turi va og'irligi
+  code text! uk
+  name i18n!
+  heat small!
+  age_mode enum(all,adult)! ='all'
+table wanted_level | Qidiruv darajasi qoidasi: qachon qancha patrul keladi
+  stars small! uk
+  heat_from small!
+  units small!
+  tactics json!
+  cooldown_s small!
+table wanted_case | O'yinchi ustidan ta'qib
+  player_id > game.player
+  shard_id > game.shard
+  heat small!
+  stars small!
+  started_at ts!
+  ended_at ts
+  outcome enum(active,escaped,busted,surrendered)! ='active'
+table patrol_stop | Patrul to'xtatishi va hujjat tekshiruvi
+  player_id > game.player
+  officer_id >? game.character
+  reason text!
+  stage enum(signal,approach,documents,record,returned)!
+  result enum(released,warned,fined,arrested,fled)
+  violation_id >? game.violation
+table police_unit_type | Patrul birligi turi
+  code text! uk
+  name i18n!
+  vehicle_model_id > game.vehicle_model
+  crew small!
+  role enum(road,intercept,guard,tourist,heavy)!
+table roadblock_plan | To'siq qo'yish joyi va shakli
+  segment_id > road.segment
+  layout json!
+  minimum_stars small!
+table race_track | Poyga yo'li
+  code text! uk
+  name i18n!
+  kind enum(circuit,sprint,checkpoint,drift,drag)!
+  path linez!
+  length_m num(10,2)!
+  par_times json
+  admin_unit_id >? geo.admin_unit
+  is_official bool! =true
+table race_gate | Nazorat nuqtasi
+  track_id > game.race_track
+  seq small!
+  location pointz!
+  heading_deg num(5,2)!
+  width_m num(5,2)!
+  uk(track_id,seq)
+table race | Bitta poyga
+  track_id > game.race_track
+  room_id >? game.room
+  laps small! =1
+  traffic bool! =false
+  vehicle_rule json
+  started_at ts
+  finished_at ts
+  state enum(waiting,countdown,running,finished,cancelled)!
+table race_entry | Poyga ishtirokchisi va natijasi
+  race_id > game.race
+  player_id >? game.player
+  bot_code text
+  vehicle_id >? game.player_vehicle
+  place small
+  time_ms int
+  best_lap_ms int
+  is_valid bool! =true
+  prize_entry_id >? game.wallet_entry
+  ck(num_nonnulls(player_id, bot_code) = 1)
+  uk(race_id,player_id)
+table replay | Yozuv: poyga yoki sayohat, ulashish mumkin
+  player_id > game.player
+  race_entry_id >? game.race_entry
+  file_id > asset.file
+  duration_ms int!
+  share_code text uk
+  views int! =0
+  expires_at ts
+table best_time | Eng yaxshi vaqtlar
+  track_id > game.race_track
+  player_id > game.player
+  period text! ='all'
+  time_ms int!
+  replay_id >? game.replay
+  uk(track_id,player_id,period)
+table taxi_service | Taksi xizmati va klassi
+  code text! uk
+  name i18n!
+  class_code text!
+  minimum_fare som!
+  per_km som!
+  per_wait_minute som!
+  minimum_rating num(3,2)
+table job_order | Taksi, yetkazib berish yoki yuk buyurtmasi, masofani server hisoblaydi
+  player_id > game.player
+  kind enum(taxi,delivery,cargo,bus,tour,tow)!
+  service_id >? game.taxi_service
+  passenger_id >? game.character
+  pickup pointz!
+  dropoff pointz!
+  pickup_feature_id >? geo.feature
+  dropoff_feature_id >? geo.feature
+  route_m int! | Yo'l grafidan serverda hisoblangan
+  fare som!
+  tip som! =0
+  rating small
+  state enum(offered,accepted,picked_up,done,failed,cancelled)!
+  accepted_at ts
+  finished_at ts
+table mission | Topshiriq
+  code text! uk
+  title i18n!
+  summary i18n!
+  kind enum(story,side,daily,heritage,business,tutorial,coop,heist)!
+  mode_id >? game.mode
+  level_required int! =1
+  start_feature_id >? geo.feature
+  period_id >? hrt.period
+  rewards json!
+  is_published bool! =false
+table mission_step | Topshiriq qadami
+  mission_id > game.mission
+  seq small!
+  goal enum(go_to,drive,walk,talk,pick_up,deliver,pay,photograph,answer,race,escape,build,find,wait,fight)!
+  title i18n!
+  target_feature_id >? geo.feature
+  target_point pointz
+  radius_m num(7,2)
+  parameters json! ='{}'
+  time_limit_s int
+  uk(mission_id,seq)
+table mission_link | Topshiriqlar ketma-ketligi
+  mission_id > game.mission
+  requires_id > game.mission
+  pk(mission_id,requires_id)
+  ck(mission_id <> requires_id)
+table mission_run | O'yinchining topshiriqni bajarishi
+  mission_id > game.mission
+  player_id > game.player
+  room_id >? game.room
+  step_seq small! =1
+  state enum(active,done,failed,abandoned)! ='active'
+  medal enum(bronze,silver,gold)
+  finished_at ts
+table story | Hikoya: qismlar to'plami
+  code text! uk
+  title i18n!
+  season small! =1
+  is_published bool! =false
+table story_episode | Hikoya qismi
+  story_id > game.story
+  seq small!
+  mission_id > game.mission
+  title i18n!
+  uk(story_id,seq)
+table character | Personaj: yo'lovchi, sotuvchi, inspektor, tarixiy shaxs
+  code text! uk
+  name i18n!
+  role_id > core.code_value
+  person_id >? hrt.person
+  asset_id >? asset.asset
+  voice_pack_id >? asset.speech_pack
+  personality json! ='{}'
+  home_feature_id >? geo.feature
+  branch_id >? biz.branch
+  schedule json
+table dialogue_node | Suhbat bosqichi
+  character_id > game.character
+  mission_id >? game.mission
+  code text!
+  body i18n!
+  is_start bool! =false
+  uk(character_id,code)
+table dialogue_choice | Javob varianti
+  from_node_id > game.dialogue_node
+  to_node_id >? game.dialogue_node
+  body i18n!
+  condition json
+  effects json
+  sort small! =0
+table ai_talk | AI bilan jonli suhbat
+  player_id > game.player
+  character_id > game.character
+  language_id > core.language
+  model text!
+  started_at ts!
+  tokens int! =0
+  is_flagged bool! =false
+table ai_talk_message | AI suhbatidagi gap
+  talk_id > game.ai_talk
+  seq int!
+  speaker enum(player,character)!
+  body text!
+  uk(talk_id,seq)
+  -upd
+table chatter_pack | Ko'cha gaplari to'plami, odam tekshiradi
+  admin_unit_id >? geo.admin_unit
+  language_id > core.language
+  version int!
+  lines json!
+  names json!
+  reviewed_by >? iam.account
+  is_published bool! =false
+  uk(admin_unit_id,language_id,version)
+table crowd_profile | Odamlar ko'rinishi va zichligi, hudud va vaqt bo'yicha
+  admin_unit_id >? geo.admin_unit
+  code text! uk
+  density_by_hour json!
+  look_weights json!
+table traffic_profile | Trafik zichligi va tarkibi
+  admin_unit_id >? geo.admin_unit
+  code text! uk
+  density_by_hour json!
+  vehicle_weights json!
+  rush_factor num(4,2)! =1
+table driver_profile | Haydovchi xulqi: xotirjam, oddiy, tajovuzkor
+  code text! uk
+  name i18n!
+  desired_speed_factor num(4,2)!
+  headway_s num(4,2)!
+  minimum_gap_m num(4,2)!
+  max_acceleration num(4,2)!
+  comfort_brake num(4,2)!
+  lane_change_patience_s num(5,2)!
+  share conf!
+table animal_type | Hayvon va qushlar: it, mushuk, laylak, kabutar
+  code text! uk
+  name i18n!
+  asset_id >? asset.asset
+  behaviour json!
+  habitats texts!
+table spawn_point | Paydo bo'lish nuqtasi
+  name i18n!
+  location pointz!
+  heading_deg num(5,2)!
+  kind enum(player,vehicle,npc,item,event)!
+  mode_id >? game.mode
+  admin_unit_id >? geo.admin_unit
+  is_active bool! =true
+table travel_point | Tez yurish nuqtasi: vokzal, aeroport, metro
+  stop_area_id >? road.stop_area
+  feature_id >? geo.feature
+  name i18n!
+  kind enum(rail,air,metro,bus,teleport)!
+  arrival pointz!
+  arrival_heading_deg num(5,2)!
+  unlock_rule json
+  ck(num_nonnulls(stop_area_id, feature_id) >= 1)
+table travel_link | Tez yurish yo'nalishi: Toshkent-Samarqand poyezdi
+  from_id > game.travel_point
+  to_id > game.travel_point
+  line_id >? road.line
+  price som!
+  real_minutes int! | Hayotdagi vaqt
+  game_seconds int! | O'yindagi kutish
+  can_ride bool! =false | Vagonda haqiqiy vaqtda yurish mumkin
+  uk(from_id,to_id,line_id)
+  ck(from_id <> to_id)
+table travel | O'yinchining tez yurishi
+  player_id > game.player
+  link_id > game.travel_link
+  vehicle_id >? game.player_vehicle | Mashinasi bilan birga
+  mode enum(skip,ride)!
+  wallet_entry_id >? game.wallet_entry
+  arrived_at ts
+table property_rule | Binoning o'yindagi narxi qoidasi
+  admin_unit_id >? geo.admin_unit
+  family_id >? bld.family
+  per_m2 som!
+  landmark_factor num(5,2)! =2.5
+  commercial_factor num(5,2)! =1.2
+  resale_share conf! =0.7
+  weekly_tax conf! =0
+table property | O'yinda sotib olinadigan mulk: istalgan bino yoki xonadon
+  building_id > bld.building
+  unit_id >? bld.unit
+  slot_no small! =0
+  owner_player_id >? game.player
+  owner_crew_id >? game.crew
+  kind enum(home,shop,office,garage,hotel,factory,landmark)!
+  price som!
+  bought_at ts
+  is_for_sale bool! =false
+  asking_price som
+  uk(building_id,slot_no)
+  ck(num_nonnulls(owner_player_id, owner_crew_id) <= 1)
+table property_deal | O'yin mulki savdosi tarixi
+  property_id > game.property
+  seller_player_id >? game.player
+  buyer_player_id >? game.player
+  buyer_crew_id >? game.crew
+  price som!
+  wallet_entry_id >? game.wallet_entry
+  -upd
+table property_decor | Uyni bezash, jihozlar joylashuvi
+  property_id > game.property
+  item_id > game.item
+  local_position vec3!
+  local_rotation vec4!
+  placed_by > game.player
+table home_visit | Mehmonga borish va kirish ruxsati
+  property_id > game.property
+  guest_id > game.player
+  access enum(once,always,blocked)!
+  uk(property_id,guest_id)
+table business_type | O'yindagi biznes turi: choyxona, novvoyxona, avtoyuvish
+  code text! uk
+  name i18n!
+  setup_cost som!
+  base_income_per_hour som!
+  max_level small!
+  level_step num(4,2)!
+  needs_supplies bool! =true
+  icon_asset_id >? asset.asset
+table player_business | O'yinchining biznesi
+  property_id > game.property
+  type_id > game.business_type
+  name text!
+  level small! =1
+  till som! =0
+  supplies num(10,2)! =0
+  morale conf! =0.7
+  is_open bool! =true
+  simulated_until ts! =now()
+table employee | O'yindagi xodim
+  business_id > game.player_business
+  character_id >? game.character
+  name text!
+  role enum(manager,seller,cook,driver,guard)!
+  wage som!
+  skill small!
+  hired_at ts!
+  left_at ts
+table employee_trait | Xodim xislati
+  code text! uk
+  name i18n!
+  effects json!
+table employee_trait_link | Xodimning xislatlari
+  employee_id > game.employee
+  trait_id > game.employee_trait
+  pk(employee_id,trait_id)
+table business_hour | Biznesning soatlik natijasi, serverda hisoblanadi
+  business_id > game.player_business
+  hour ts!
+  income som!
+  wages som!
+  tax som!
+  events json
+  pk(business_id,hour)
+  -upd
+table crew | Jamoa yoki klan
+  name text! uk
+  tag text! uk
+  emblem_media_id >? asset.media
+  home_unit_id >? geo.admin_unit
+  level int! =1
+  xp big! =0
+  max_members small! =30
+  is_open bool! =false
+table crew_member | Jamoa a'zosi
+  crew_id > game.crew
+  player_id > game.player
+  role enum(leader,officer,member)!
+  joined_at ts! =now()
+  left_at ts
+  contribution big! =0
+  uk(crew_id,player_id,joined_at)
+table crew_request | Jamoaga ariza yoki taklif
+  crew_id > game.crew
+  player_id > game.player
+  direction enum(apply,invite)!
+  state enum(pending,accepted,declined)! ='pending'
+table crew_goal | Jamoaning haftalik maqsadi
+  crew_id > game.crew
+  week date!
+  code text!
+  target num(14,2)!
+  progress num(14,2)! =0
+  reward json!
+  claimed_at ts
+  uk(crew_id,week,code)
+table territory | Hudud: tuman yoki mahalla uchun kurash
+  admin_unit_id > geo.admin_unit
+  season_id > game.season
+  holder_crew_id >? game.crew
+  score num(14,2)! =0
+  uk(admin_unit_id,season_id)
+table war | Jamoalar bahsi
+  territory_id > game.territory
+  attacker_id > game.crew
+  defender_id >? game.crew
+  period tstzrange!
+  attacker_points num(12,2)! =0
+  defender_points num(12,2)! =0
+  winner_id >? game.crew
+table war_contribution | O'yinchining bahsdagi hissasi
+  war_id > game.war
+  player_id > game.player
+  points num(12,2)! =0
+  pk(war_id,player_id)
+table season | Mavsum
+  code text! uk
+  name i18n!
+  period tstzrange!
+  theme i18n
+table season_reward | Mavsum mukofoti
+  season_id > game.season
+  tier small!
+  points_required int!
+  item_id >? game.item
+  coin_amount som
+  is_premium bool! =false
+  uk(season_id,tier,is_premium)
+table season_progress | O'yinchining mavsumdagi natijasi
+  season_id > game.season
+  player_id > game.player
+  points int! =0
+  has_premium bool! =false
+  claimed_tiers ints! ='{}'
+  pk(season_id,player_id)
+table achievement | Yutuq
+  code text! uk
+  title i18n!
+  description i18n!
+  rarity enum(common,rare,epic,legendary)!
+  xp int! =0
+  item_id >? game.item
+  condition json!
+  is_hidden bool! =false
+table player_achievement | Olingan yutuq
+  player_id > game.player
+  achievement_id > game.achievement
+  unlocked_at ts! =now()
+  pk(player_id,achievement_id)
+  -time
+table leaderboard | Reyting jadvali
+  code text! uk
+  name i18n!
+  metric text!
+  period enum(day,week,season,all_time)!
+  scope enum(country,region,city,friends)!
+table leaderboard_entry | Reytingdagi natija
+  leaderboard_id > game.leaderboard
+  period_key text!
+  player_id > game.player
+  score num(18,2)!
+  rank int
+  is_suspicious bool! =false
+  pk(leaderboard_id,period_key,player_id)
+table daily_reward | Kunlik kirish mukofoti
+  day_no small! uk
+  coin_amount som! =0
+  item_id >? game.item
+table daily_claim | Olingan kunlik mukofot
+  player_id > game.player
+  day date!
+  streak small!
+  reward_id > game.daily_reward
+  pk(player_id,day)
+  -upd
+table live_event | Dunyodagi tadbir: Navro'z bayrami, poyga kuni, ikki barobar pul
+  code text! uk
+  title i18n!
+  kind enum(festival,bonus,sale,race_day,community,disaster_sandbox,partner)!
+  period tstzrange!
+  admin_unit_id >? geo.admin_unit
+  effects json!
+  organisation_id >? biz.organisation
+table live_event_entry | Tadbirda qatnashish
+  event_id > game.live_event
+  player_id > game.player
+  score num(14,2)! =0
+  pk(event_id,player_id)
+table collectible | Yashirilgan yig'iladigan narsa
+  code text! uk
+  name i18n!
+  location pointz!
+  item_id >? game.item
+  heritage_object_id >? hrt.heritage_object
+table discovery | O'yinchi topgan joy yoki narsa
+  player_id > game.player
+  feature_id >? geo.feature
+  collectible_id >? game.collectible
+  found_at ts! =now()
+  ck(num_nonnulls(feature_id, collectible_id) = 1)
+  uk(player_id,feature_id)
+  uk(player_id,collectible_id)
+  -time
+table outfit | Tashqi ko'rinish: kiyim, milliy libos, soch
+  player_id > game.player
+  name text!
+  body json!
+  is_public bool! =false
+table outfit_item | Kiyimdagi buyumlar
+  outfit_id > game.outfit
+  inventory_id > game.inventory
+  slot text!
+  pk(outfit_id,slot)
+table weapon | Qurol, faqat 18+ rejimda
+  code text! uk
+  name i18n!
+  class enum(melee,pistol,rifle,shotgun,thrown,non_lethal)!
+  damage num(6,2)!
+  range_m num(7,2)!
+  rate_per_s num(5,2)!
+  magazine small
+  asset_id >? asset.asset
+table combat_event | To'qnashuv yozuvi, 18+
+  shard_id > game.shard
+  attacker_id >? game.player
+  victim_id >? game.player
+  weapon_id >? game.weapon
+  damage num(6,2)!
+  is_knockout bool! =false
+  at ts! =now()
+  pk(id,at)
+  part(at)
+  -time
+table heist | Yirik jamoaviy topshiriq rejasi, 18+
+  mission_id >! game.mission
+  building_id > bld.building
+  preparation json!
+  loot_min som!
+  loot_max som!
+  players_min small!
+  players_max small!
+table physics_object | Urilganda uchadigan yoki sinadigan narsa sozlamasi
+  type_id > core.code_value
+  mass_kg num(8,2)!
+  break_energy_j num(10,2)
+  friction num(4,2)! =0.6
+  respawn_s int
+table quality_preset | Grafika sifati: ko'rish masofasi, soya, mashinalar soni
+  code text! uk
+  name i18n!
+  view_distance_m int!
+  unload_distance_m int!
+  shadow_px int!
+  max_vehicles small!
+  max_pedestrians small!
+  tree_detail_m int!
+  resolution_scale num(3,2)!
+table sky_preset | Osmon, yorug'lik va ob-havo ko'rinishi
+  code text! uk
+  name i18n!
+  parameters json!
+table room | O'yin xonasi: poyga, topshiriq, sayohat, uy
+  shard_id >? game.shard
+  code text! uk
+  kind enum(race,mission,tour,home,party,event)!
+  host_id > game.player
+  capacity small!
+  is_private bool! =true
+  state enum(open,running,closed)! ='open'
+table room_player | Xonadagi o'yinchi
+  room_id > game.room
+  player_id > game.player
+  joined_at ts! =now()
+  left_at ts
+  is_ready bool! =false
+  uk(room_id,player_id,joined_at)
+table match_ticket | O'yinchi qidirish navbati
+  player_id > game.player
+  kind text!
+  criteria json!
+  state enum(waiting,matched,cancelled,expired)! ='waiting'
+  room_id >? game.room
+table presence | Hozir onlayn o'yinchi
+  player_id >! game.player
+  shard_id > game.shard
+  location pointz!
+  heading_deg num(5,2)!
+  speed_ms num(6,2)! =0
+  activity enum(walking,driving,riding,flying,indoors,menu)!
+  vehicle_id >? game.player_vehicle
+  seen_at ts!
+table ride_share | Birga yurish: haydovchi va yo'lovchilar
+  vehicle_id > game.player_vehicle
+  passenger_id > game.player
+  seat small!
+  joined_at ts! =now()
+  left_at ts
+  end_reason enum(exit,kick,driver_left,teleport)
+table cheat_signal | Aldashga shubha: sakrash, imkonsiz daromad
+  player_id > game.player
+  kind enum(teleport,speed,income,packet_rate,modified_client,impossible_result)!
+  evidence json!
+  score conf!
+  reviewed_by >? iam.account
+  verdict enum(pending,confirmed,cleared)! ='pending'

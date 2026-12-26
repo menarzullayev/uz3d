@@ -1,0 +1,597 @@
+schema hrt | Madaniy meros
+
+table period | Tarixiy davr: Temuriylar, Shayboniylar, mustamlaka, sovet
+  code text! uk
+  name i18n!
+  parent_id >? hrt.period
+  year_from int
+  year_to int
+table heritage_object | Meros obyekti
+  feature_id >! geo.feature
+  title i18n!
+  kind enum(archaeology,architecture,monumental_art,memorial,site,cultural_landscape)!
+  main_period_id >? hrt.period
+  description i18n
+  is_open bool
+  protection_level enum(world,national,local,none)!
+table register_entry | Davlat ro'yxatidagi yozuv (846-son qaror, 8 437 obyekt)
+  heritage_object_id >? hrt.heritage_object
+  admin_unit_id > geo.admin_unit
+  category text!
+  entry_no text!
+  title text!
+  dating text
+  address_text text!
+  property_right text
+  geocode_state enum(none,approximate,exact,not_found)! ='none' | Ro'yxatda koordinata yo'q
+  geocoded_point point
+  legal_document_id > core.legal_document
+  uk(admin_unit_id,category,entry_no)
+table world_heritage | YUNESKO obyekti
+  unesco_id int! uk
+  title i18n!
+  inscribed_year small!
+  criteria text
+  kind enum(cultural,natural,mixed)!
+table world_heritage_component | YUNESKO obyektining tarkibiy qismi
+  site_id > hrt.world_heritage
+  heritage_object_id >? hrt.heritage_object
+  code text!
+  title i18n!
+  location point!
+  area_ha num(12,3)
+  buffer_ha num(12,3)
+  uk(site_id,code)
+table phase | Qurilish, qayta qurish yoki buzilish bosqichi
+  heritage_object_id > hrt.heritage_object
+  period_id >? hrt.period
+  kind enum(construction,extension,repair,destruction,relocation,discovery)!
+  year_from int
+  year_to int
+  dating_certainty enum(exact,approximate,disputed)!
+  description i18n
+table person | Tarixiy shaxs: me'mor, hukmdor, xattot
+  name i18n!
+  born_year int
+  died_year int
+  biography i18n
+  wikidata_id text
+table person_role | Shaxsning obyektdagi roli
+  heritage_object_id > hrt.heritage_object
+  person_id > hrt.person
+  role enum(patron,architect,craftsman,calligrapher,buried,restorer,scholar)!
+  pk(heritage_object_id,person_id,role)
+table inscription | Bitik: joyi, matni, tarjimasi
+  heritage_object_id > hrt.heritage_object
+  surface_id >? bld.surface
+  original text!
+  script text!
+  translation i18n
+  media_id >? asset.media
+table protection_zone | Muhofaza hududi
+  heritage_object_id > hrt.heritage_object
+  kind enum(core,buffer,landscape,regulated)!
+  shape area!
+  rules i18n
+  legal_document_id >? core.legal_document
+table condition_survey | Holat tekshiruvi
+  heritage_object_id > hrt.heritage_object
+  surveyed_on date!
+  condition enum(good,fair,poor,critical,lost)!
+  threats json
+  surveyor_id >? iam.account
+  report_file_id >? asset.file
+table conservation_work | Ta'mirlash va saqlash ishi
+  heritage_object_id > hrt.heritage_object
+  title i18n!
+  started_on date
+  finished_on date
+  organisation_id >? biz.organisation
+  budget tiyin
+  description i18n
+table source_document | Tarixiy manba: kitob, xarita, eski surat
+  title text!
+  author text
+  year int
+  kind enum(book,article,map,photo,drawing,archive,web)!
+  url text
+  media_id >? asset.media
+table heritage_source | Obyekt va manba bog'lanishi
+  heritage_object_id > hrt.heritage_object
+  document_id > hrt.source_document
+  page text
+  pk(heritage_object_id,document_id)
+table model | Merosning 3D modeli: o'lchangan yoki tiklangan alohida belgilanadi
+  heritage_object_id > hrt.heritage_object
+  version_id > asset.version
+  nature enum(measured,reconstructed,mixed)!
+  period_id >? hrt.period
+  accuracy_mm num(8,2)
+  reconstruction_id >? capture.reconstruction
+  is_default bool! =false
+table hypothesis | Qayta tiklash taxmini: nima uchun shunday tasvirlangan
+  model_id > hrt.model
+  title i18n!
+  reasoning i18n!
+  certainty conf!
+  author_id >? iam.account
+table hypothesis_evidence | Taxmin dalili
+  hypothesis_id > hrt.hypothesis
+  document_id > hrt.source_document
+  note text
+  pk(hypothesis_id,document_id)
+table annotation | Modeldagi izoh nuqtasi
+  model_id > hrt.model
+  local_position vec3!
+  title i18n!
+  body i18n!
+  sort int! =0
+
+schema tour | Turizm va sayohat
+
+table attraction | Diqqatga sazovor joy kartasi
+  feature_id >! geo.feature
+  title i18n!
+  summary i18n!
+  category_id > core.code_value
+  heritage_object_id >? hrt.heritage_object
+  branch_id >? biz.branch
+  typical_minutes int
+  best_time i18n
+  rating num(3,2)
+  is_published bool! =false
+table attraction_tip | Foydali maslahat: kiyim, suratga olish, qulaylik
+  attraction_id > tour.attraction
+  kind enum(dress,photo,accessibility,safety,food,transport)!
+  body i18n!
+table guide | Gid: odam yoki AI
+  account_id >? iam.account
+  character_id >? game.character
+  name i18n!
+  languages texts!
+  licence_number text
+  is_ai bool!
+  bio i18n
+  ck(num_nonnulls(account_id, character_id) >= 1)
+table tour | Sayohat dasturi, virtual yoki haqiqiy
+  title i18n!
+  summary i18n!
+  mode enum(virtual,real,both)!
+  organisation_id >? biz.organisation
+  guide_id >? tour.guide
+  duration_min int!
+  distance_m int
+  price tiyin
+  difficulty enum(easy,medium,hard)
+  is_published bool! =false
+table tour_stop | Sayohat bekati
+  tour_id > tour.tour
+  seq small!
+  attraction_id >? tour.attraction
+  view_point_id >? twin.view_point
+  title i18n!
+  narration i18n
+  minutes small!
+  uk(tour_id,seq)
+table tour_run | Foydalanuvchining sayohat o'tishi
+  tour_id > tour.tour
+  account_id > iam.account
+  started_at ts!
+  finished_at ts
+  last_stop small! =0
+table tour_group | Birga sayohat guruhi: jonli gid bilan virtual yurish
+  tour_id > tour.tour
+  guide_id >? tour.guide
+  starts_at ts!
+  capacity small!
+  room_id >? game.room
+  state enum(open,full,running,done,cancelled)!
+table audio_guide | Audio gid
+  attraction_id > tour.attraction
+  language_id > core.language
+  title text!
+  version int! =1
+  is_synthetic bool! | Kompyuter ovozi
+  is_reviewed bool! =false
+  uk(attraction_id,language_id,version)
+table audio_segment | Audio gid bo'lagi, joyga bog'langan
+  audio_guide_id > tour.audio_guide
+  seq small!
+  transcript text!
+  file_id >? asset.file
+  trigger_area area
+  duration_s int
+  uk(audio_guide_id,seq)
+table panorama | 360 darajali surat
+  media_id > asset.media
+  feature_id >? geo.feature
+  location pointz!
+  heading_deg num(5,2)!
+  taken_at ts!
+table panorama_link | Panoramalar orasida yurish
+  from_id > tour.panorama
+  to_id > tour.panorama
+  bearing_deg num(5,2)!
+  pk(from_id,to_id)
+table ticket_type | Kirish chiptasi turi
+  attraction_id > tour.attraction
+  sku_id >? pay.sku
+  name i18n!
+  audience enum(local,foreign,child,student,group,all)!
+  price tiyin!
+  effective tstzrange!
+table ticket | Sotilgan chipta
+  ticket_type_id > tour.ticket_type
+  order_item_id >? pay.order_item
+  account_id >? iam.account
+  code text! uk
+  valid_on date
+  state enum(issued,used,refunded,expired)! ='issued'
+  used_at ts
+table event | Tadbir: festival, ko'rgazma, konsert
+  title i18n!
+  summary i18n
+  feature_id >? geo.feature
+  organisation_id >? biz.organisation
+  period tstzrange!
+  is_virtual bool! =false
+  is_published bool! =false
+table itinerary | Shaxsiy sayohat rejasi
+  account_id > iam.account
+  title text!
+  starts_on date
+  days small!
+  visibility enum(private,link,public)! ='private'
+  made_by_ai bool! =false
+table itinerary_item | Reja bandi
+  itinerary_id > tour.itinerary
+  day_no small!
+  seq small!
+  attraction_id >? tour.attraction
+  branch_id >? biz.branch
+  event_id >? tour.event
+  note text
+  starts_at time
+  uk(itinerary_id,day_no,seq)
+table favourite | Saqlangan joy
+  account_id > iam.account
+  feature_id > geo.feature
+  pk(account_id,feature_id)
+  -upd
+table postcard | O'yinda olingan otkritka surati
+  attraction_id > tour.attraction
+  account_id > iam.account
+  media_id > asset.media
+  score small
+  uk(attraction_id,account_id)
+
+schema biz | Biznes, reklama va xizmatlar
+
+table organisation | Tashkilot yoki tadbirkor
+  name i18n!
+  legal_name text
+  stir text uk | Soliq raqami, 9 xona
+  kind enum(company,sole_trader,state,ngo,museum,school,other)!
+  website text
+  logo_media_id >? asset.media
+  state enum(open_data,contacted,verified,suspended)! ='open_data' | Ochiq ma'lumotdan yoki tasdiqlangan mijoz
+  verified_at ts
+  parent_id >? biz.organisation
+  +prov
+  ck(stir is null or stir ~ '^[0-9]{9}$')
+table member | Tashkilot xodimi va huquqi
+  organisation_id > biz.organisation
+  account_id > iam.account
+  role enum(owner,manager,editor,cashier,viewer)!
+  state enum(invited,active,removed)! ='invited'
+  pk(organisation_id,account_id)
+table category | Joy va biznes turi
+  parent_id >? biz.category
+  code text! uk
+  name i18n!
+  icon_asset_id >? asset.asset
+  osm_tags texts
+table branch | Filial yoki savdo nuqtasi
+  organisation_id > biz.organisation
+  feature_id >? geo.feature
+  address_id >? geo.address
+  category_id > biz.category
+  name i18n!
+  description i18n
+  price_level small
+  rating num(3,2)
+  state enum(active,temporarily_closed,closed)! ='active'
+  is_showcase bool! =false | Biz yuqori sifatda qurib bergan joy
+table branch_category | Qo'shimcha turlar
+  branch_id > biz.branch
+  category_id > biz.category
+  pk(branch_id,category_id)
+table contact | Aloqa: telefon, Telegram, Instagram, sayt
+  branch_id > biz.branch
+  kind enum(phone,telegram,instagram,facebook,website,email)!
+  value text!
+  is_primary bool! =false
+table opening_period | Ish vaqti
+  branch_id > biz.branch
+  weekday small!
+  opens time!
+  closes time!
+  is_overnight bool! =false
+  ck(weekday between 1 and 7)
+table special_day | Bayram yoki maxsus ish kuni
+  branch_id > biz.branch
+  day date!
+  is_closed bool!
+  opens time
+  closes time
+  uk(branch_id,day)
+table service_area | Yetkazib berish yoki xizmat hududi
+  branch_id > biz.branch
+  shape area!
+  fee tiyin
+  minimum_order tiyin
+table attribute | Qulaylik: Wi-Fi, to'xtash joyi, karta qabul qilish
+  branch_id > biz.branch
+  attribute_id > core.code_value
+  value text
+  uk(branch_id,attribute_id)
+table claim | Biznes egasining joyni tasdiqlashi
+  branch_id > biz.branch
+  account_id > iam.account
+  method enum(oneid,stir_document,phone_call,contract)!
+  state enum(submitted,approved,rejected)! ='submitted'
+  evidence_file_id >? asset.file
+  decided_by >? iam.account
+  decided_at ts
+table product | Mahsulot yoki xizmat
+  branch_id > biz.branch
+  category_id >? biz.product_category
+  name i18n!
+  description i18n
+  kind enum(goods,food,service,rental)!
+  price tiyin!
+  mxik_code text | Soliq tasnif kodi
+  package_code text
+  barcode text
+  vat_percent num(4,2)
+  media_id >? asset.media
+  asset_id >? asset.asset
+  is_available bool! =true
+table product_category | Menyu yoki katalog bo'limi
+  branch_id > biz.branch
+  parent_id >? biz.product_category
+  name i18n!
+  sort int! =0
+table mxik_code | Mahsulot va xizmatlar yagona tasnifi
+  code text! uk
+  name i18n!
+  parent_code text
+  package_codes json
+  is_active bool! =true
+table offer | Aksiya yoki chegirma
+  branch_id > biz.branch
+  title i18n!
+  percent num(5,2)
+  amount tiyin
+  active tstzrange!
+  conditions i18n
+table showcase_request | Biznesning "joyimni kuchli formatda qurib bering" so'rovi
+  organisation_id >? biz.organisation
+  branch_id >? biz.branch
+  contact_name text!
+  contact_phone text!
+  wishes text
+  state enum(new,contacted,quoted,won,lost)! ='new'
+  manager_id >? iam.account
+table showcase_contract | Qurib berish shartnomasi
+  request_id > biz.showcase_request
+  organisation_id > biz.organisation
+  number text! uk
+  tier_id > core.quality_tier
+  price tiyin!
+  signed_on date
+  file_id >? asset.file
+  state enum(draft,signed,active,completed,terminated)!
+table showcase_project | Biznes joyini 3D qurish loyihasi: tashqi, ichki, jihoz, xodim
+  contract_id > biz.showcase_contract
+  branch_id > biz.branch
+  capture_project_id >? capture.project
+  scope json!
+  state enum(planning,capturing,modelling,review,live,archived)!
+  lead_id >? iam.account
+  due_on date
+  live_at ts
+table showcase_task | Loyiha ishi
+  project_id > biz.showcase_project
+  title text!
+  kind enum(photo,exterior,interior,furniture,menu,character,event,test)!
+  assignee_id >? iam.account
+  state enum(todo,doing,review,done)! ='todo'
+  asset_version_id >? asset.version
+  due_on date
+table showcase_review | Mijozning qabul qilishi yoki izohi
+  project_id > biz.showcase_project
+  round small!
+  verdict enum(changes,accepted)!
+  comment text
+  reviewer_id >? iam.account
+  uk(project_id,round)
+table showcase_feature | Joydagi interaktiv imkoniyat: buyurtma, o'yin topshirig'i, chegirma sovg'asi
+  branch_id > biz.branch
+  kind enum(order,booking,quest,coupon_drop,npc_seller,mini_game,live_event)!
+  title i18n!
+  settings json! ='{}'
+  mission_id >? game.mission
+  is_active bool! =true
+table ad_campaign | Reklama kampaniyasi
+  organisation_id > biz.organisation
+  title text!
+  goal enum(awareness,visits,orders,launch)!
+  budget tiyin!
+  daily_budget tiyin
+  active tstzrange!
+  audience json! ='{}'
+  age_mode enum(all,teen,adult)! ='all'
+  state enum(draft,review,running,paused,done,rejected)! ='draft'
+table ad_creative | Reklama materiali
+  campaign_id > biz.ad_campaign
+  kind enum(billboard,screen,audio,vehicle_wrap,product,quest)!
+  title i18n!
+  media_id >? asset.media
+  asset_id >? asset.asset
+  target_url text
+  review_state enum(pending,approved,rejected)! ='pending'
+  review_note text
+table ad_slot | Dunyodagi reklama joyi
+  feature_id >? geo.feature
+  position pointz!
+  heading_deg num(5,2)
+  kind enum(billboard,led_screen,poster,shop_front,vehicle,radio)!
+  width_m num(6,2)
+  height_m num(6,2)
+  floor_price tiyin
+  is_active bool! =true
+  passport_id >? biz.outdoor_ad_passport
+table outdoor_ad_passport | Haqiqiy tashqi reklama joyining pasporti
+  number text! uk
+  location point!
+  valid tstzrange!
+  owner_id >? biz.organisation
+  legal_document_id >? core.legal_document
+table ad_rule | Qayerda reklama qo'yib bo'lmasligi, masalan meros obyektida
+  feature_class text
+  zone_shape area
+  category_id >? biz.category
+  is_forbidden bool! =true
+  reason i18n!
+  legal_document_id >? core.legal_document
+table ad_booking | Reklama joyining band qilinishi
+  slot_id > biz.ad_slot
+  creative_id > biz.ad_creative
+  period tstzrange!
+  price tiyin!
+  share_percent small! =100
+  ck(share_percent between 1 and 100)
+table ad_event | Ko'rish yoki bosish, vaqt bo'yicha bo'lingan
+  booking_id > biz.ad_booking
+  seen_at ts!
+  viewer_hash text! | Shaxsni ko'rsatmaydigan belgi
+  kind enum(view,click,visit,order)!
+  duration_ms int
+  distance_m num(7,2)
+  pk(booking_id,viewer_hash,kind,seen_at)
+  part(seen_at)
+  -time
+table ad_report_day | Kunlik reklama hisoboti
+  booking_id > biz.ad_booking
+  day date!
+  views int! =0
+  clicks int! =0
+  visits int! =0
+  spend tiyin! =0
+  pk(booking_id,day)
+table resource | Band qilinadigan narsa: stol, xona, usta
+  branch_id > biz.branch
+  name i18n!
+  kind enum(table,room,seat,staff,equipment,vehicle)!
+  capacity small! =1
+  room_id >? bld.room
+  slot_minutes small! =60
+table booking | Band qilish
+  resource_id > biz.resource
+  account_id > iam.account
+  period tstzrange!
+  people small! =1
+  state enum(pending,confirmed,cancelled,done,no_show)! ='pending'
+  order_id >? pay.purchase
+  note text
+table customer_order | Biznesga berilgan buyurtma
+  branch_id > biz.branch
+  account_id > iam.account
+  purchase_id >? pay.purchase
+  kind enum(pickup,delivery,on_site)!
+  state enum(new,accepted,preparing,ready,delivering,done,cancelled)! ='new'
+  total tiyin!
+  address_id >? geo.address
+  note text
+table customer_order_item | Buyurtma bandi
+  customer_order_id > biz.customer_order
+  product_id > biz.product
+  quantity num(10,3)!
+  unit_price tiyin!
+  options json
+  ck(quantity > 0)
+table delivery | Yetkazib berish
+  customer_order_id >! biz.customer_order
+  courier_id >? iam.account
+  state enum(waiting,assigned,picked_up,delivered,failed)!
+  fee tiyin!
+  distance_m int
+  picked_up_at ts
+  delivered_at ts
+table review | Joy, sayohat yoki mahsulotga baho
+  account_id > iam.account
+  branch_id >? biz.branch
+  attraction_id >? tour.attraction
+  tour_id >? tour.tour
+  stars small!
+  body text
+  state enum(visible,hidden,removed)! ='visible'
+  is_verified_visit bool! =false
+  ck(stars between 1 and 5)
+  ck(num_nonnulls(branch_id, attraction_id, tour_id) = 1)
+table review_reply | Biznes javobi
+  review_id >! biz.review
+  account_id > iam.account
+  body text!
+table estate_listing | Ko'chmas mulk e'loni
+  organisation_id >? biz.organisation
+  account_id >? iam.account
+  building_id > bld.building
+  unit_id >? bld.unit
+  deal enum(sale,rent,daily_rent)!
+  price tiyin!
+  currency_id > core.currency
+  title i18n!
+  description i18n
+  state enum(draft,active,reserved,closed)! ='draft'
+  published_at ts
+  ck(num_nonnulls(organisation_id, account_id) = 1)
+table estate_listing_media | E'lon rasmlari va virtual tur
+  listing_id > biz.estate_listing
+  media_id >? asset.media
+  interior_id >? bld.interior
+  sort int! =0
+table api_client | API mijozi: hamkor ilova
+  organisation_id > biz.organisation
+  name text!
+  client_code text! uk
+  scopes texts!
+  state enum(test,live,suspended)! ='test'
+table api_key | API kaliti, faqat xeshi saqlanadi
+  client_id > biz.api_client
+  prefix text! uk
+  secret_hash text!
+  expires_at ts
+  revoked_at ts
+  last_used_at ts
+table api_usage_day | Kunlik API sarfi
+  client_id > biz.api_client
+  day date!
+  endpoint text!
+  calls big! =0
+  errors big! =0
+  pk(client_id,day,endpoint)
+table webhook | Hamkorga avtomatik xabar manzili
+  client_id > biz.api_client
+  url text!
+  events texts!
+  secret_hash text!
+  is_active bool! =true
+table webhook_delivery | Yuborilgan xabar va javobi
+  webhook_id > biz.webhook
+  event_kind text!
+  payload json!
+  attempt small! =1
+  response_status int
+  delivered_at ts

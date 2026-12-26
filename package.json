@@ -1,0 +1,26 @@
+{
+  "name": "uz3d",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@12.23.0",
+  "scripts": {
+    "dev": "pnpm --filter @uz3d/web dev",
+    "build": "pnpm -r --if-present build",
+    "types": "pnpm -r --parallel --if-present types",
+    "lint": "biome ci .",
+    "fix": "biome check --write .",
+    "test": "pnpm -r --parallel --if-present test",
+    "secrets": "node tools/secrets.mjs",
+    "owners": "node tools/owners.mjs",
+    "check": "pnpm secrets && pnpm lint && pnpm types && pnpm test && pnpm build",
+    "prepare": "node tools/prepare.mjs"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}

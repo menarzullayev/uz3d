@@ -1,0 +1,8 @@
+#!/bin/sh
+# Every commit that leaves this computer is searched, not only the last state.
+zero=0000000000000000000000000000000000000000
+while read -r _ local _ remote; do
+  [ "$local" = "$zero" ] && continue
+  if [ "$remote" = "$zero" ]; then set -- "$local" --not --remotes=origin; else set -- "$local" "^$remote"; fi
+  node tools/secrets.mjs --range "$@" || exit 1
+done

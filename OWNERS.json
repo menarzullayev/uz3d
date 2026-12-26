@@ -1,0 +1,33 @@
+{
+  "about": "Who may change what. A branch named <team>/<topic> may touch only its own paths. Longest match wins. `shared` is changed only by the orchestrator (branch core/...).",
+  "teams": {
+    "core": ["", "packages/core/", "apps/web/src/engine/", "apps/web/src/main.ts", "tools/"],
+    "map": ["pipeline/city/", "apps/web/src/world/"],
+    "art": ["pipeline/assets/", "assets/", "apps/web/src/landmarks/"],
+    "car": [
+      "pipeline/cars/",
+      "packages/core/src/physics.ts",
+      "packages/core/src/physics/",
+      "packages/core/test/physics",
+      "apps/web/src/vehicles/",
+      "apps/game/src/traffic/",
+      "assets/registry/car-",
+      "assets/registry/bus-"
+    ],
+    "life": ["pipeline/people/", "apps/web/src/people/", "apps/game/src/life/", "assets/registry/person-"],
+    "play": ["packages/core/src/rules/", "packages/core/test/rules/", "apps/game/src/play/", "apps/web/src/play/"],
+    "srv": ["apps/game/", "apps/api/", "db/"],
+    "ui": [
+      "apps/web/src/ui/",
+      "apps/web/src/audio/",
+      "apps/panel/",
+      "packages/i18n/",
+      "pipeline/audio/",
+      "assets/registry/sound-",
+      "assets/registry/voice-",
+      "assets/registry/music-"
+    ],
+    "qa": ["tests/", "deploy/", ".github/", "tools/phone/", "tools/load/"]
+  },
+  "everyone": ["pnpm-lock.yaml"]
+}

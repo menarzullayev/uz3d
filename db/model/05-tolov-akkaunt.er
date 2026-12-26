@@ -1,0 +1,370 @@
+schema pay | Haqiqiy pul: do'kon, to'lov, obuna, chek va buxgalteriya
+
+table provider | To'lov tizimi: Payme, Click, Uzum, chet el kartasi
+  code text! uk
+  name i18n!
+  amount_unit enum(tiyin,som)! | Provayder summani qaysi birlikda kutadi
+  capabilities texts!
+  is_active bool! =true
+table sku | Sotiladigan narsa: buyum, quti, obuna, chipta, xizmat
+  code text! uk
+  name i18n!
+  kind enum(game_item,loot_box,subscription,ticket,showcase,advert,api_plan,booking,goods)!
+  item_id >? game.item
+  loot_box_id >? game.loot_box
+  plan_id >? pay.plan
+  age_mode enum(all,teen,adult)! ='all'
+  mxik_code_id >? biz.mxik_code
+  is_active bool! =true
+table price | Narx va amal qilish davri
+  sku_id > pay.sku
+  currency_id > core.currency
+  amount tiyin!
+  active tstzrange!
+  region_code text
+table promo_code | Chegirma kodi
+  code text! uk
+  percent num(5,2)
+  amount tiyin
+  active tstzrange!
+  max_uses int
+  used int! =0
+  ck(num_nonnulls(percent, amount) = 1)
+table purchase | Xarid (haqiqiy pul)
+  account_id > iam.account
+  organisation_id >? biz.organisation | Yuridik shaxs xaridi
+  number text! uk
+  currency_id > core.currency
+  subtotal tiyin!
+  discount tiyin! =0
+  total tiyin!
+  promo_code_id >? pay.promo_code
+  state enum(draft,awaiting_payment,paid,fulfilled,cancelled,refunded,partly_refunded)! ='draft'
+  guardian_approval_id >? iam.guardian_approval
+  ck(total = subtotal - discount)
+table order_item | Xarid bandi
+  purchase_id > pay.purchase
+  sku_id >? pay.sku
+  product_id >? biz.product
+  title i18n!
+  quantity num(10,3)!
+  unit_price tiyin!
+  vat_percent num(4,2)! =0
+  mxik_code text
+  package_code text
+  ck(quantity > 0)
+  ck(num_nonnulls(sku_id, product_id) = 1)
+table payment | To'lov urinishi
+  purchase_id > pay.purchase
+  provider_id > pay.provider
+  external_id text
+  amount tiyin!
+  state enum(created,pending,succeeded,failed,cancelled,refunded)! ='created'
+  failure_code text
+  idempotency_key text! uk
+  expires_at ts
+  paid_at ts
+  uk(provider_id,external_id)
+table payment_event | Provayderdan kelgan xabar, takrorlansa ikki marta hisoblanmaydi
+  payment_id >? pay.payment
+  provider_id > pay.provider
+  external_event_id text!
+  method text!
+  payload json!
+  signature_ok bool!
+  response json
+  uk(provider_id,external_event_id)
+  -upd
+table card_token | Karta tokeni: karta raqami bizda saqlanmaydi
+  account_id > iam.account
+  provider_id > pay.provider
+  token text!
+  masked text!
+  expires_on date
+  is_default bool! =false
+  removed_at ts
+  uk(provider_id,token)
+table refund | Qaytarish
+  payment_id > pay.payment
+  amount tiyin!
+  reason enum(customer,duplicate,fraud,minor,error)!
+  state enum(requested,processing,done,failed)!
+  external_id text
+  approved_by >? iam.account
+table dispute | Nizo yoki bank e'tirozi
+  payment_id > pay.payment
+  reason text!
+  amount tiyin!
+  state enum(open,won,lost)!
+  due_at ts
+  evidence_file_id >? asset.file
+table plan | Obuna rejasi
+  code text! uk
+  name i18n!
+  audience enum(player,business,developer)!
+  period enum(month,quarter,year)!
+  features json!
+  is_active bool! =true
+table subscription | Obuna
+  plan_id > pay.plan
+  account_id >? iam.account
+  organisation_id >? biz.organisation
+  state enum(trial,active,past_due,paused,cancelled,expired)!
+  current_period tstzrange!
+  renews bool! =true
+  card_token_id >? pay.card_token
+  ck(num_nonnulls(account_id, organisation_id) = 1)
+table entitlement | Berilgan huquq yoki imkoniyat
+  account_id >? iam.account
+  organisation_id >? biz.organisation
+  feature_code text!
+  origin enum(purchase,subscription,gift,promo,staff)!
+  order_item_id >? pay.order_item
+  subscription_id >? pay.subscription
+  active tstzrange!
+  revoked_at ts
+  ck(num_nonnulls(account_id, organisation_id) = 1)
+table fiscal_receipt | Soliq cheki
+  payment_id > pay.payment
+  kind enum(sale,refund,advance,credit)!
+  terminal_id text
+  receipt_no text
+  fiscal_sign text
+  qr_url text
+  issued_at ts
+  total tiyin!
+  vat_total tiyin!
+  state enum(pending,issued,failed)!
+table fiscal_line | Chek qatori
+  receipt_id > pay.fiscal_receipt
+  seq small!
+  title text!
+  mxik_code text!
+  package_code text!
+  barcode text
+  quantity num(12,3)!
+  price tiyin!
+  vat_percent num(4,2)!
+  vat_amount tiyin!
+  committent_stir text
+  uk(receipt_id,seq)
+table invoice | Yuridik shaxsga hisob-faktura
+  organisation_id > biz.organisation
+  number text! uk
+  purchase_id >? pay.purchase
+  issued_on date!
+  due_on date
+  total tiyin!
+  vat_total tiyin!
+  state enum(draft,sent,paid,overdue,void)!
+  file_id >? asset.file
+table ledger_account | Buxgalteriya hisobi
+  code text! uk
+  name i18n!
+  kind enum(asset,liability,income,expense,equity)!
+  organisation_id >? biz.organisation
+  currency_id > core.currency
+table ledger_entry | Ikki yoqlama yozuv: haqiqiy pulning to'liq tarixi
+  operation_id uuid!
+  account_id > pay.ledger_account
+  delta_amount tiyin! | Musbat debet, manfiy kredit; bitta amal yig'indisi nolga teng
+  payment_id >? pay.payment
+  refund_id >? pay.refund
+  payout_id >? pay.payout
+  memo text
+  booked_at ts! =now()
+  ck(delta_amount <> 0)
+  ix(operation_id)
+  -time
+table payout | Hamkorga pul o'tkazish
+  organisation_id > biz.organisation
+  amount tiyin!
+  fee tiyin! =0
+  period tstzrange!
+  state enum(planned,approved,sent,done,failed)!
+  approved_by >? iam.account
+table reconciliation | Provayder hisoboti bilan solishtirish
+  provider_id > pay.provider
+  day date!
+  file_id >? asset.file
+  matched int! =0
+  missing_here int! =0
+  missing_there int! =0
+  is_closed bool! =false
+  uk(provider_id,day)
+table spending_limit | Xarajat chegarasi: qonun, tizim yoki o'zi qo'ygan
+  account_id > iam.account
+  scope enum(all,loot_box)!
+  period enum(day,month)!
+  amount tiyin!
+  set_by enum(system,self,guardian)!
+  active_from ts!
+  uk(account_id,scope,period,set_by)
+table spending_counter | Davrdagi xarajat hisoblagichi
+  account_id > iam.account
+  scope enum(all,loot_box)!
+  period enum(day,month)!
+  period_start date!
+  spent tiyin! =0
+  pk(account_id,scope,period,period_start)
+
+schema iam | Akkaunt, kirish, rozilik va xavfsizlik
+
+table account | Yagona akkaunt: o'yin, turizm, biznes va raqamli nusxa uchun
+  public_code text! uk
+  state enum(guest,active,suspended,deletion_requested,deleted)! ='guest'
+  birth_date date
+  age_mode enum(teen,adult)! ='teen'
+  language_id >? core.language
+  country_code text! ='UZ'
+  last_seen_at ts
+table profile | Ommaviy profil
+  account_id >! iam.account
+  display_name text!
+  handle text uk
+  avatar_media_id >? asset.media
+  bio text
+  home_unit_id >? geo.admin_unit
+  visibility enum(public,friends,private)! ='public'
+table identity | Kirish usuli: telefon, Telegram, Google, OneID
+  account_id > iam.account
+  provider enum(phone,telegram,google,oneid,email)!
+  subject text! | Provayderdagi doimiy raqam
+  verified_at ts
+  last_used_at ts
+  is_primary bool! =false
+  uk(provider,subject)
+table phone_code | Bir martalik SMS kodi, xeshi saqlanadi
+  phone text! ix
+  code_hash text!
+  purpose enum(login,link,confirm_payment,mfa)!
+  attempts small! =0
+  expires_at ts!
+  used_at ts
+  sender text
+  cost tiyin
+  ck(attempts <= 5)
+table oneid_profile | OneID'dan olingan tasdiqlangan ma'lumot, shifrlangan
+  account_id >! iam.account
+  pinfl_encrypted bytes!
+  pinfl_hash text! uk
+  full_name_encrypted bytes!
+  birth_date date!
+  verified_at ts!
+  legal_entities json
+table age_verification | Yosh tasdig'i: 18+ rejim va qutilar uchun
+  account_id > iam.account
+  method enum(oneid,document,self_declared)!
+  is_adult bool!
+  checked_at ts!
+  expires_at ts
+table guardian_link | Ota-ona va farzand akkaunti
+  guardian_id > iam.account
+  child_id > iam.account
+  state enum(requested,active,revoked)!
+  permissions json!
+  uk(guardian_id,child_id)
+  ck(guardian_id <> child_id)
+table guardian_approval | Ota-ona tasdig'i: xarid, chat, do'stlik
+  link_id > iam.guardian_link
+  subject enum(purchase,voice,text_chat,friend)!
+  details json!
+  state enum(pending,approved,declined,expired)!
+  decided_at ts
+table session | Kirish seansi
+  account_id > iam.account
+  device_id >? iam.device
+  refresh_hash text! uk
+  ip inet
+  expires_at ts!
+  mfa_at ts | Ikkinchi bosqich oxirgi marta qachon tasdiqlangan
+  revoked_at ts
+table device | Qurilma
+  account_id > iam.account
+  kind enum(phone,tablet,desktop,console,vr)!
+  platform text!
+  gpu text
+  quality_code text
+  push_token text
+  last_seen_at ts
+table role | Rol
+  code text! uk
+  name i18n!
+table permission | Ruxsat
+  code text! uk
+  name i18n!
+  mfa_within interval | Bu amal uchun ikkinchi bosqich shu vaqt ichida tasdiqlangan bo'lishi kerak
+table role_permission | Rolga berilgan ruxsatlar
+  role_id > iam.role
+  permission_id > iam.permission
+  pk(role_id,permission_id)
+table account_role | Akkauntga berilgan rollar, hudud bilan cheklash mumkin
+  account_id > iam.account
+  role_id > iam.role
+  admin_unit_id >? geo.admin_unit
+  granted_by >? iam.account
+  uk(account_id,role_id,admin_unit_id)
+table consent_document | Rozilik matni va versiyasi
+  kind enum(terms,privacy,voice,marketing,location,biometric,minor)!
+  version text!
+  body i18n!
+  published_at ts
+  uk(kind,version)
+table consent | Berilgan yoki qaytarib olingan rozilik
+  account_id > iam.account
+  document_id > iam.consent_document
+  given_by_id > iam.account | O'zi yoki ota-onasi
+  granted_at ts!
+  withdrawn_at ts
+  uk(account_id,document_id)
+table data_category | Shaxsiy ma'lumot turi va saqlash joyi
+  code text! uk
+  name i18n!
+  residency enum(uzbekistan_only,any)!
+  retention interval!
+  legal_document_id >? core.legal_document
+  registry_number text
+table data_request | Ma'lumotni olish yoki o'chirish so'rovi
+  account_id > iam.account
+  kind enum(export,delete,correct,restrict)!
+  state enum(received,processing,done,rejected)!
+  due_at ts!
+  result_file_id >? asset.file
+table setting | Foydalanuvchi sozlamalari
+  account_id > iam.account
+  scope enum(graphics,sound,controls,interface,privacy,gameplay)!
+  values_json json!
+  uk(account_id,scope)
+table notification | Xabarnoma
+  account_id > iam.account
+  topic_id > iam.notification_topic
+  template_version_id >? iam.notification_template_version
+  params json! ='{}'
+  title i18n!
+  body i18n
+  link text
+  read_at ts
+  -upd
+table notification_channel | Xabar olish yo'li: butunlay yoqish yoki o'chirish
+  account_id > iam.account
+  channel enum(push,telegram,sms,email,in_app)!
+  is_enabled bool! =true
+  uk(account_id,channel)
+table block | Bloklangan foydalanuvchi
+  account_id > iam.account
+  blocked_id > iam.account
+  pk(account_id,blocked_id)
+  ck(account_id <> blocked_id)
+  -upd
+table audit | Muhim amallar jurnali, o'zgartirilmaydi
+  actor_id >? iam.account
+  action text!
+  subject_kind text!
+  subject_id uuid
+  before json
+  after json
+  ip inet
+  at ts! =now()
+  pk(id,at)
+  part(at)
+  -time

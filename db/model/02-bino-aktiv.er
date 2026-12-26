@@ -1,0 +1,547 @@
+schema bld | Binolar, inshootlar va ichki makonlar
+
+table family | Bino oilasi: xrushchyovka, panel, stalinka, mahalla hovlisi, madrasa
+  code text! uk
+  name i18n!
+  era text
+  floor_height_m num(4,2)!
+  ground_floor_height_m num(4,2)
+  typical_floors_min small
+  typical_floors_max small
+  default_roof_id >? core.code_value
+  facade_style_id >? bld.facade_style
+table family_rule | Binoning oilasini o'lchami, qavati va joyiga qarab aniqlash qoidasi, tartib muhim
+  family_id > bld.family
+  seq int! uk
+  condition json!
+  admin_unit_id >? geo.admin_unit
+  is_active bool! =true
+table building | Bino: butun mamlakatdagi 7,2 mln kontur
+  pkfk > geo.feature
+  footprint area!
+  height_m num(7,2)! | Yer sathidan tomgacha
+  height_origin enum(measured,tagged,floors,neighbour,area_average,family_default)! | Balandlik qayerdan olingani
+  height_confidence conf!
+  height_error_m num(5,2) | Kutilgan xato
+  floors small ix
+  floors_below small
+  ground_level_m num(8,2)
+  family_id >? bld.family
+  use_id >? core.code_value
+  built_year small
+  parcel_id >? geo.parcel
+  cadastre_number text ix
+  has_interior bool! =false
+  is_landmark bool! =false
+  ck(height_m between 0 and 1000)
+  ck(height_confidence between 0 and 1)
+  ck(floors is null or floors between 0 and 200)
+table height_estimate | Balandlik bo'yicha har bir manbaning bahosi, eng ishonchlisi binoga yoziladi
+  building_id > bld.building
+  method enum(measured,tagged,floors,neighbour,area_average,family_default,photo,community)!
+  height_m num(7,2)!
+  error_m num(5,2)
+  confidence conf!
+  data_source_id >? pipe.data_source
+  uk(building_id,method,data_source_id)
+table building_part | Binoning alohida balandlikdagi qismi
+  pkfk > geo.feature
+  building_id > bld.building
+  footprint area!
+  base_height_m num(7,2)! =0
+  top_height_m num(7,2)!
+  ck(top_height_m > base_height_m)
+table building_solid | Aniq 3D shakl: faqat yuqori sifatli binolar uchun
+  building_id > bld.building
+  lod num(2,1)!
+  shape geomz!
+  volume_m3 num(14,2)
+  geometry_error_m num(6,3)
+  +prov
+  uk(building_id,lod)
+table surface | Tom, devor, deraza va eshik yuzalari, ma'noli bo'linish
+  building_id > bld.building
+  parent_id >? bld.surface
+  kind enum(roof,wall,ground,window,door,ceiling,floor,balcony,other)!
+  shape geomz!
+  material_id >? asset.material
+  area_m2 num(12,2)
+  azimuth_deg num(5,2)
+  tilt_deg num(5,2)
+table roof | Tom shakli va materiali
+  building_id >! bld.building
+  shape_id > core.code_value
+  height_m num(6,2)
+  direction_deg num(5,2)
+  material_id >? asset.material
+  colour text
+  +prov
+table appearance | Binoning umumiy ko'rinishi: rang, material, uslub
+  building_id >! bld.building
+  facade_style_id >? bld.facade_style
+  wall_material_id >? asset.material
+  wall_colour text
+  accent_colour text
+  condition enum(new,good,worn,ruined)
+  origin enum(photo,registry,community,rule)!
+  +prov
+table facade_style | Fasad uslubi: deraza qatori, balkon, naqsh qoidalari
+  code text! uk
+  name i18n!
+  grammar json! | Derazalar oralig'i, qavat bo'linishi, karniz
+  night_window_share conf
+  ornament_id >? asset.ornament
+table facade | Bitta fasadning suratga asoslangan tavsifi
+  building_id > bld.building
+  side_index small!
+  azimuth_deg num(5,2)
+  floors small
+  bays small
+  description json!
+  photo_reference_id >? capture.photo_reference
+  +prov
+  uk(building_id,side_index)
+table facade_element | Fasaddagi element: peshtoq, ustun, ayvon, konditsioner, reklama taxtasi
+  facade_id > bld.facade
+  kind_id > core.code_value
+  floor small
+  u_m num(7,2)!
+  v_m num(7,2)!
+  width_m num(6,2)
+  height_m num(6,2)
+  asset_id >? asset.asset
+table entrance | Kirish eshigi, zina yoki pandus bilan
+  building_id > bld.building
+  location pointz!
+  kind enum(main,secondary,service,garage,emergency,shop)!
+  heading_deg num(5,2)
+  is_accessible bool
+  door_width_m num(4,2)
+  +prov
+table building_use | Binoning vaqt bo'yicha vazifasi, masalan birinchi qavat do'kon
+  building_id > bld.building
+  use_id > core.code_value
+  floor_from small
+  floor_to small
+  +prov
+table unit | Xonadon, ofis yoki do'kon xonasi
+  building_id > bld.building
+  number text!
+  floor small
+  rooms small
+  area_m2 num(9,2)
+  cadastre_number text uk
+  uk(building_id,number)
+table risk | Zilzila, sel va yong'in bo'yicha xavf darajasi
+  building_id > bld.building
+  hazard enum(earthquake,flood,mudflow,fire,landslide,subsidence)!
+  level small!
+  typology text | Seysmik tur, masalan GEM tasnifi
+  model_version text!
+  assessed_at ts!
+  data_source_id >? pipe.data_source
+  uk(building_id,hazard,model_version)
+  ck(level between 0 and 5)
+table building_operation | Binodan foydalanish: energiya, bandlik, texnik holat
+  building_id > bld.building
+  period tstzrange!
+  energy_kwh num(14,2)
+  water_m3 num(12,2)
+  occupancy int
+  +prov
+table structure | Ko'prik, tunnel, devor, minora, to'g'on
+  pkfk > geo.feature
+  kind enum(bridge,tunnel,wall,tower,dam,mast,gate,monument,stadium,other)!
+  shape geomz!
+  height_m num(7,2)
+  clearance_m num(5,2)
+  load_limit_t num(7,2)
+  built_year small
+table landmark | Mashhur obyekt: alohida model va sahna bilan
+  feature_id >! geo.feature
+  title i18n!
+  summary i18n!
+  category_id > core.code_value
+  quality_tier_id > core.quality_tier
+  replaces_source_object bool! =true | Xaritadagi oddiy kontur o'rniga shu model chiziladi
+  card_media_id >? asset.media
+  is_published bool! =false
+table landmark_part | Mashhur obyekt qismi: gumbaz, minora, peshtoq
+  landmark_id > bld.landmark
+  code text!
+  name i18n
+  shape_kind text!
+  dimensions json!
+  local_position vec3!
+  local_rotation vec4
+  material_id >? asset.material
+  uk(landmark_id,code)
+table landmark_fact | Tasdiqlangan fakt: balandlik, yil, me'mor
+  landmark_id > bld.landmark
+  label i18n!
+  value i18n!
+  source_url text!
+  checked_at ts
+table interior | Ichki makon: o'lchangan yoki avtomatik yaratilgan
+  pkfk > geo.feature
+  building_id > bld.building
+  kind enum(measured,designed,generated)!
+  seed big | Avtomatik yaratish uchun, doim bir xil chiqadi
+  rule_id >? bld.interior_rule
+  asset_version_id >? asset.version
+  column_grid_m num(5,2)
+  bearing_deg num(5,2)
+  is_published bool! =false
+table interior_rule | Bino ichini avtomatik yaratish qoidasi: halqa, yo'lak yoki ochiq reja
+  code text! uk
+  layout enum(ring,spine,open,courtyard,hall)!
+  min_width_m num(6,2)!
+  min_depth_m num(6,2)!
+  use_id >? core.code_value
+  room_mix json!
+table floor | Qavat
+  interior_id > bld.interior
+  number small!
+  elevation_m num(7,2)!
+  height_m num(5,2)!
+  outline area
+  uk(interior_id,number)
+table room | Xona yoki hudud
+  floor_id > bld.floor
+  code text!
+  name i18n
+  use_id >? core.code_value
+  outline area
+  local_outline json! | Mahalliy metrlarda aniq chegara
+  organisation_id >? biz.organisation
+  uk(floor_id,code)
+table wall | Devor yoki ustun
+  floor_id > bld.floor
+  kind enum(wall,column,partition,glass,railing)!
+  local_from vec3!
+  local_to vec3!
+  thickness_m num(4,2)!
+  height_m num(5,2)!
+  material_id >? asset.material
+table opening | Eshik yoki deraza, ikki xonani bog'laydi
+  wall_id > bld.wall
+  kind enum(door,window,arch,gate)!
+  room_a_id >? bld.room
+  room_b_id >? bld.room
+  offset_m num(6,2)!
+  width_m num(4,2)!
+  height_m num(4,2)!
+  is_locked bool! =false
+table vertical_link | Zina, lift, eskalator, pandus
+  interior_id > bld.interior
+  kind enum(stairs,elevator,escalator,ramp,ladder)!
+  from_floor_id > bld.floor
+  to_floor_id > bld.floor
+  local_position vec3!
+  width_m num(4,2)
+  is_accessible bool! =false
+table furniture_type | Jihoz turi
+  code text! uk
+  name i18n!
+  asset_id >? asset.asset
+  is_seat bool! =false
+table furniture | Ichki makondagi jihoz
+  room_id > bld.room
+  type_id > bld.furniture_type
+  local_position vec3!
+  yaw_deg num(5,2)! =0
+  count small! =1
+  spacing_m num(5,2)
+table interior_measurement | Ichki o'lchov, aniqligi va manbasi
+  interior_id > bld.interior
+  subject text!
+  value_m num(8,3)!
+  accuracy_m num(5,3)!
+  photo_reference_id >? capture.photo_reference
+  confidence conf!
+table waypoint | Ichki yurish yo'li nuqtasi
+  floor_id > bld.floor
+  local_position vec3!
+  name i18n
+  is_poi bool! =false
+table waypoint_link | Ichki yurish yo'li bog'lanishi
+  from_id > bld.waypoint
+  to_id > bld.waypoint
+  length_m num(7,2)!
+  is_accessible bool! =true
+  pk(from_id,to_id)
+
+schema asset | 3D modellar, teksturalar, tovushlar va media
+
+table file | Saqlangan fayl, nazorat yig'indisi bilan
+  storage_key text! uk
+  bucket text!
+  mime text!
+  bytes big!
+  sha256 text! ix
+  compression text
+  residency enum(uzbekistan_only,any)! ='any' | Shaxsiy va biometrik fayl faqat O'zbekistonda
+table asset | Aktiv: model, tekstura, tovush, animatsiya
+  code text! uk
+  kind enum(model,texture,material,animation,sound,music,splat,point_cloud,character,ui,effect)!
+  name i18n!
+  owner_team text
+  origin enum(made,captured,generated,purchased,partner)!
+  attribution text
+  current_version_id >? asset.version
+  is_adult_only bool! =false
+table version | Aktivning versiyasi va tekshiruv holati
+  asset_id > asset.asset
+  number int!
+  state enum(draft,review,approved,retired)!
+  triangles int
+  size_m vec3
+  bounds json
+  made_by >? iam.account
+  approved_by >? iam.account
+  notes text
+  uk(asset_id,number)
+table lod | Tafsilot darajasi va uning fayli
+  version_id > asset.version
+  level small!
+  file_id > asset.file
+  triangles int!
+  max_distance_m num(8,2)!
+  uk(version_id,level)
+table material | Material: rang, g'adir-budurlik, tekstura
+  code text! uk
+  name i18n!
+  base_colour text!
+  roughness conf
+  metallic conf
+  texture_id >? asset.texture
+  night_glow conf
+  is_local bool! =false | Mahalliy material: pishiq g'isht, ganch, koshin
+table texture | Tekstura to'plami
+  asset_id >? asset.asset
+  kind enum(albedo,normal,orm,emissive,atlas,lightmap,far_view)!
+  file_id > asset.file
+  width int!
+  height int!
+  metres_per_tile num(7,3)
+table ornament | Naqsh: girih, islimiy, koshin
+  code text! uk
+  name i18n!
+  tradition enum(girih,islimi,kufic,epigraphic,modern)!
+  period_id >? hrt.period
+  texture_id >? asset.texture
+  parameters json
+table animation | Animatsiya klipi
+  asset_id > asset.asset
+  code text! uk
+  duration_s num(7,3)!
+  is_loop bool! =false
+  file_id > asset.file
+table sound | Tovush effekti
+  asset_id > asset.asset
+  code text! uk
+  category enum(vehicle,nature,crowd,interface,machine,animal,weather,music,voice)!
+  file_id >? asset.file
+  synthesis json | Fayl o'rniga hisoblab chiqariladigan tovush
+  loudness_db num(5,2)
+table music_track | Musiqa: muallifi va radio navbati
+  title i18n!
+  artist text!
+  file_id > asset.file
+  duration_s int!
+  mood text
+  is_licensed_for_stream bool! =false | Ruxsatni egasi tekshiradi
+table radio_station | Radio stansiya: tashqi oqim yoki ichki navbat
+  name i18n!
+  stream_url text
+  admin_unit_id >? geo.admin_unit
+  coverage_km num(7,2)
+  is_live bool! =false
+table radio_item | Stansiya navbati: qo'shiq, reklama yoki e'lon
+  station_id > asset.radio_station
+  seq int!
+  track_id >? asset.music_track
+  creative_id >? biz.ad_creative
+  uk(station_id,seq)
+  ck(num_nonnulls(track_id, creative_id) = 1)
+table speech_pack | Ovozni tanish yoki o'qish modeli to'plami
+  language_id > core.language
+  kind enum(recognition,synthesis)!
+  version text!
+  file_id > asset.file
+  runs_on enum(device,server)!
+table media | Rasm, video, audio yoki hujjat
+  file_id > asset.file
+  kind enum(photo,video,audio,document,panorama)!
+  title i18n
+  author text
+  taken_at ts
+  location pointz
+  heading_deg num(5,2)
+  width int
+  height int
+  is_anonymised bool! =false | Yuz va raqamlar yashirilgan
+  uploaded_by >? iam.account
+  rights_note text
+table feature_media | Obyektga biriktirilgan media
+  feature_id > geo.feature
+  media_id > asset.media
+  role enum(cover,gallery,evidence,historic,texture_source)!
+  sort int! =0
+  pk(feature_id,media_id)
+table placement | Modelning dunyodagi o'rni
+  asset_version_id > asset.version
+  feature_id >? geo.feature
+  position pointz!
+  rotation vec4!
+  scale vec3! ='{1,1,1}'
+  active tstzrange
+  age_mode enum(all,teen,adult)! ='all'
+table tileset | 3D Tiles to'plami
+  release_id > pipe.release
+  layer_id > pipe.layer
+  format enum(3d_tiles,quantized_mesh,game_tile,raster,vector)!
+  root_url text!
+  geometric_error num(10,2)
+  schema_json json
+  uk(release_id,layer_id,format)
+table tile_content | Bitta bo'lak fayli
+  tileset_id > asset.tileset
+  tile_id > geo.tile
+  lod small!
+  file_id > asset.file
+  feature_count int! =0
+  geometric_error num(10,2)
+  uk(tileset_id,tile_id,lod)
+table splat | Gaussian splat modeli, obyekt raqamiga bog'langan
+  feature_id > geo.feature
+  version_id > asset.version
+  splat_count big!
+  sh_degree small!
+  frame json!
+table point_cloud | Nuqta buluti
+  feature_id >? geo.feature
+  capture_session_id >? capture.session
+  file_id > asset.file
+  point_count big!
+  spacing_mm num(7,2)
+  is_georeferenced bool! =false
+  coverage area
+
+schema capture | Suratga olish, skanerlash va qayta tiklash
+
+table project | Suratga olish loyihasi, masalan Registon
+  title i18n!
+  feature_id >? geo.feature
+  admin_unit_id >? geo.admin_unit
+  target_tier_id > core.quality_tier
+  state enum(planned,permitting,capturing,processing,review,done,cancelled)!
+  lead_id >? iam.account
+table permit | Dron va aerosuratga olish ruxsatnomasi
+  project_id > capture.project
+  kind enum(drone_flight,aerial_survey,heritage_access,property_access)!
+  authority text!
+  number text
+  valid_from date
+  valid_to date
+  area area
+  state enum(draft,submitted,granted,refused,expired)!
+  legal_document_id >? core.legal_document
+  file_id >? asset.file
+table restricted_zone | Suratga olib bo'lmaydigan yoki yashiriladigan hudud
+  shape area!
+  reason enum(military,border,airport,state,private,heritage)!
+  action enum(exclude,blur,low_detail,delay)!
+  legal_document_id >? core.legal_document
+table grid_cell | Suratga olish kataklari va navbati
+  project_id > capture.project
+  code text!
+  shape area!
+  priority small!
+  crowd_risk small
+  state enum(todo,assigned,captured,redo,done)!
+  uk(project_id,code)
+table device | Dron, kamera, lazer skaner
+  kind enum(drone,camera,phone,laser_scanner,car_rig,panorama)!
+  model text!
+  serial text
+  registration_mark text | Dronning davlat belgisi
+  calibration json
+table session | Bitta suratga olish seansi
+  project_id > capture.project
+  cell_id >? capture.grid_cell
+  device_id > capture.device
+  permit_id >? capture.permit
+  operator_id >? iam.account
+  started_at ts!
+  finished_at ts
+  weather text
+  track linez
+table frame | Seansdagi kadr yoki skan
+  session_id > capture.session
+  seq int!
+  media_id > asset.media
+  position pointz
+  orientation vec4
+  taken_at ts!
+  review enum(pending,cleared,masked,rejected)! ='pending'
+  uk(session_id,seq)
+table control_point | Geodezik tayanch nuqta
+  project_id > capture.project
+  code text!
+  position pointz!
+  accuracy_mm num(7,2)!
+  uk(project_id,code)
+table photo_reference | Bino yoki fasadni tekshirishga ishlatilgan surat
+  media_id > asset.media
+  feature_id > geo.feature
+  shows text!
+  seen_at date
+  confidence conf!
+table detection | Suratdan topilgan obyekt: belgi, chiroq, yoriq
+  frame_id > capture.frame
+  class_code text!
+  outline json!
+  score conf!
+  model_version text!
+  feature_id >? geo.feature
+table anonymisation_run | Yuz va avtoraqamni yashirish bosqichi
+  session_id > capture.session
+  model_version text!
+  faces_masked int! =0
+  plates_masked int! =0
+  checked_by >? iam.account
+  passed bool! =false
+table commission_review | Aerosurat materialini maxsus komissiya ko'rigi
+  session_id > capture.session
+  submitted_at ts!
+  verdict enum(pending,approved,cut,refused)!
+  cut_area area
+  decided_at ts
+  number text
+table reconstruction | Suratlardan 3D model tiklash ishi
+  project_id > capture.project
+  method enum(photogrammetry,laser,splat,mixed)!
+  software text!
+  parameters json! ='{}'
+  output_version_id >? asset.version
+  error_mm num(8,2)
+  scale_checked bool! =false
+  state enum(queued,running,succeeded,failed)!
+table reconstruction_input | Tiklashga kirgan seanslar
+  reconstruction_id > capture.reconstruction
+  session_id > capture.session
+  pk(reconstruction_id,session_id)
+table visual_check | AI yoki odam 3D ko'rinishni haqiqiy surat bilan solishtirgan natija
+  feature_id > geo.feature
+  photo_reference_id > capture.photo_reference
+  render_media_id > asset.media
+  release_id >? pipe.release
+  checker enum(ai,human)!
+  floors_match bool
+  windows_match bool
+  colour_match bool
+  roof_match bool
+  score conf!
+  findings text
+  fixed_at ts

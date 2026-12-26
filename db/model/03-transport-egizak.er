@@ -1,0 +1,657 @@
+schema road | Yo'llar, qoidalar va jamoat transporti
+
+table node | Yo'l tuguni
+  pkfk > geo.feature
+  location pointz!
+  degree small! =0
+  junction_id >? road.junction
+table segment | Yo'l bo'lagi: ikki tugun orasi, o'yin va raqamli nusxa uchun yagona graf
+  pkfk > geo.feature
+  from_node_id > road.node
+  to_node_id > road.node
+  street_id >? geo.street
+  path linez!
+  class enum(motorway,trunk,primary,secondary,tertiary,residential,living_street,service,unclassified,track,pedestrian,footway,cycleway,steps,bridleway)!
+  length_m num(10,2)!
+  width_m num(5,2)
+  lanes_forward small
+  lanes_backward small
+  lanes_origin enum(tagged,class_default,measured,community)! ='class_default'
+  is_oneway bool! =false
+  level small! =0 | Ko'prik va tunnel qavati
+  is_bridge bool! =false
+  is_tunnel bool! =false
+  is_private bool! =false
+  surface_id >? core.code_value
+  condition enum(excellent,good,fair,poor,impassable)
+  is_lit bool
+  structure_id >? bld.structure
+  ck(length_m > 0)
+table class_default | Belgisi yo'q yo'llar uchun standart: qatorlar, kenglik, tezlik
+  class text!
+  in_settlement bool!
+  settlement_level text
+  lanes small!
+  lane_width_m num(4,2)!
+  speed_kmh small!
+  legal_document_id >? core.legal_document
+  uk(class,in_settlement,settlement_level)
+table lane | Qator
+  segment_id > road.segment
+  seq small!
+  direction enum(forward,backward,both)!
+  kind enum(driving,bus,bicycle,parking,turn,emergency,tram,sidewalk,shoulder)!
+  width_m num(4,2)!
+  path linez
+  turn_marks texts
+  uk(segment_id,seq)
+table lane_boundary | Qator chizig'i: uzuq, yaxlit, bordyur
+  segment_id > road.segment
+  left_lane_id >? road.lane
+  right_lane_id >? road.lane
+  kind enum(solid,dashed,double_solid,curb,barrier,virtual)!
+  colour text
+  path linez
+  can_cross bool!
+table lane_connection | Chorrahada qaysi qatordan qaysi qatorga o'tish mumkin
+  from_lane_id > road.lane
+  to_lane_id > road.lane
+  via_junction_id >? road.junction
+  movement enum(straight,left,right,uturn,merge,split)!
+  path linez
+  priority small! =0
+  uk(from_lane_id,to_lane_id)
+table junction | Chorraha
+  pkfk > geo.feature
+  kind enum(priority,signals,roundabout,uncontrolled,interchange,rail_crossing)!
+  shape area
+  name i18n
+table conflict | Ikki harakat yo'li kesishadigan joy
+  junction_id > road.junction
+  connection_a_id > road.lane_connection
+  connection_b_id > road.lane_connection
+  yields enum(a,b,both)!
+  uk(connection_a_id,connection_b_id)
+table turn_restriction | Burilish taqiqi
+  from_segment_id > road.segment
+  via_node_id > road.node
+  to_segment_id > road.segment
+  kind enum(no_left,no_right,no_straight,no_uturn,only_left,only_right,only_straight,only_uturn)!
+  applies_to texts
+  schedule json
+  +prov
+table speed_limit | Bo'lakdagi tezlik chegarasi va asosi
+  segment_id > road.segment
+  direction enum(forward,backward,both)! ='both'
+  kmh small!
+  vehicle_class text
+  basis enum(sign,law_default,local_decision,estimate)!
+  schedule json
+  +prov
+  ck(kmh between 5 and 150)
+table access_rule | Kimga kirish mumkin: piyoda, avtobus, yuk mashinasi, vaqt bo'yicha
+  segment_id > road.segment
+  mode text!
+  is_allowed bool!
+  max_weight_t num(6,2)
+  max_height_m num(4,2)
+  schedule json
+  +prov
+table crossing | Piyodalar o'tish joyi
+  pkfk > geo.feature
+  segment_id > road.segment
+  location point!
+  kind enum(zebra,signals,underpass,overpass,unmarked)!
+  width_m num(4,2)
+  has_tactile bool
+table surface_area | Yo'l, trotuar va maydon yuzasi
+  pkfk > geo.feature
+  kind enum(carriageway,sidewalk,square,yard,parking,island,shoulder)!
+  shape area!
+  material_id >? asset.material
+  segment_id >? road.segment
+table marking | Yo'l chizig'i va belgisi
+  segment_id >? road.segment
+  kind_id > core.code_value
+  shape geom!
+  colour text! ='white'
+table sign_type | Yo'l belgisi turi, O'zbekiston raqamlari bilan
+  code text! uk
+  name i18n!
+  category enum(warning,priority,prohibitory,mandatory,informational,service,plate)!
+  face_asset_id >? asset.asset
+  legal_document_id >? core.legal_document
+table sign | O'rnatilgan yo'l belgisi
+  pkfk > geo.feature
+  type_id > road.sign_type
+  location pointz!
+  heading_deg num(5,2)!
+  value text
+  segment_id >? road.segment
+table signal_controller | Svetofor boshqaruvchisi
+  pkfk > geo.feature
+  junction_id > road.junction
+  mode enum(fixed,actuated,adaptive,flashing,off)!
+  is_estimated bool! =true
+  +prov
+table signal_group | Birga yonadigan chiroqlar guruhi
+  controller_id > road.signal_controller
+  code text!
+  kind enum(vehicle,pedestrian,bicycle,tram,arrow)!
+  uk(controller_id,code)
+table signal_head | Bitta chiroq qutisi
+  signal_group_id > road.signal_group
+  location pointz!
+  heading_deg num(5,2)!
+  asset_id >? asset.asset
+table signal_group_connection | Guruh qaysi harakatlarga ruxsat beradi
+  signal_group_id > road.signal_group
+  connection_id > road.lane_connection
+  pk(signal_group_id,connection_id)
+table signal_plan | Kun vaqti bo'yicha svetofor dasturi
+  controller_id > road.signal_controller
+  code text!
+  cycle_s small!
+  offset_s small! =0
+  schedule json
+  uk(controller_id,code)
+table signal_phase | Dastur bosqichi
+  plan_id > road.signal_plan
+  seq small!
+  duration_s small!
+  states json! | Har guruh uchun yashil, sariq yoki qizil
+  uk(plan_id,seq)
+table parking | Avtoturargoh
+  pkfk > geo.feature
+  kind enum(surface,street,underground,multi_storey,private)!
+  capacity int
+  shape area
+  organisation_id >? biz.organisation
+  is_paid bool! =false
+table parking_space | Bitta mashina o'rni
+  parking_id > road.parking
+  number text
+  shape area!
+  kind enum(standard,disabled,ev,truck,motorcycle)! ='standard'
+table tariff | To'xtash, pullik yo'l va quvvatlash tarifi
+  organisation_id >? biz.organisation
+  name i18n!
+  rules json!
+  currency_id > core.currency
+  effective tstzrange!
+table toll_gate | Pullik yo'l darvozasi
+  pkfk > geo.feature
+  segment_id > road.segment
+  tariff_id >? road.tariff
+table energy_station | Yoqilg'i quyish yoki quvvatlash shoxobchasi
+  pkfk > geo.feature
+  branch_id >? biz.branch
+  location pointz!
+  sells texts! | petrol_80, petrol_92, petrol_95, diesel, methane, propane, electric
+table energy_connector | Quvvatlash ulagichi yoki kolonka
+  station_id > road.energy_station
+  code text!
+  kind text!
+  power_kw num(7,2)
+  status enum(available,occupied,broken,unknown)! ='unknown'
+  uk(station_id,code)
+table energy_price | Yoqilg'i narxi tarixi
+  station_id > road.energy_station
+  energy_kind text!
+  price_per_unit tiyin!
+  unit_id > core.unit
+  seen_at ts!
+  +prov
+table enforcement_point | Tezlik kamerasi, radar yoki inspektor joyi: faqat ochiq ma'lumot
+  pkfk > geo.feature
+  kind enum(speed_camera,red_light_camera,average_speed,radar,inspector,bus_lane_camera)!
+  location point!
+  heading_deg num(5,2)
+  segment_id >? road.segment
+  limit_kmh small
+  is_real bool! | O'yin uchun qo'yilgan nuqta emasligi
+  +prov
+table fine_rule | Qonundagi jarima: miqdori bazaviy hisoblash miqdorida, ball va chegirma
+  code text!
+  name i18n!
+  units num(7,2)!
+  points num(4,2)! =0
+  over_from_kmh small
+  over_to_kmh small
+  discount_rule json
+  legal_document_id >? core.legal_document
+  effective tstzrange!
+  exclude_note text
+  uk(code,effective)
+table closure | Yo'l yopilishi yoki ta'mir
+  segment_id > road.segment
+  reason enum(roadwork,event,accident,weather,security,other)!
+  active tstzrange!
+  detour json
+  +prov
+table accident | Yo'l-transport hodisasi, shaxsiy ma'lumotsiz
+  location point!
+  segment_id >? road.segment
+  happened_at ts!
+  severity enum(damage,injury,fatal)!
+  vehicles small
+  cause_id >? core.code_value
+  +prov
+table rail_segment | Temir yo'l yoki metro izi
+  pkfk > geo.feature
+  kind enum(rail,high_speed,metro,tram,light_rail,industrial)!
+  path linez!
+  gauge_mm small
+  is_electrified bool
+  level small! =0
+  max_kmh small
+table rail_switch | Strelka
+  pkfk > geo.feature
+  location point!
+  segment_ids texts
+table rail_signal | Temir yo'l signali
+  pkfk > geo.feature
+  location point!
+  kind text!
+table operator | Tashuvchi tashkilot
+  organisation_id >? biz.organisation
+  code text! uk
+  name i18n!
+  timezone text! ='Asia/Tashkent'
+  website text
+table line | Marshrut: avtobus, metro, poyezd, reys
+  operator_id > road.operator
+  code text!
+  name i18n!
+  mode enum(bus,minibus,metro,tram,rail,high_speed_rail,air,cable_car,ferry)!
+  colour text
+  uk(operator_id,mode,code)
+table stop_area | Bekat majmuasi: vokzal, metro bekati, aeroport
+  pkfk > geo.feature
+  name i18n!
+  mode text!
+  interior_id >? bld.interior
+  opened_on date
+table stop | Bekat yoki platforma
+  pkfk > geo.feature
+  area_id >? road.stop_area
+  code text
+  name i18n!
+  location pointz!
+  platform_height_m num(4,2)
+  segment_id >? road.segment
+  has_shelter bool
+  is_accessible bool
+table stop_entrance | Bekatga kirish: metro zinasi, yer osti yo'li
+  area_id > road.stop_area
+  location pointz!
+  name i18n
+  heading_deg num(5,2)
+  is_accessible bool
+table pattern | Marshrutning bir yo'nalishdagi bekatlar ketma-ketligi
+  line_id > road.line
+  direction small!
+  headsign i18n
+  path linez
+table pattern_stop | Marshrutdagi bekat
+  pattern_id > road.pattern
+  seq small!
+  stop_id > road.stop
+  distance_m num(10,2)
+  pk(pattern_id,seq)
+table pattern_segment | Marshrut o'tadigan yo'l yoki iz bo'laklari
+  pattern_id > road.pattern
+  seq int!
+  feature_id > geo.feature
+  is_reversed bool! =false
+  pk(pattern_id,seq)
+table calendar | Qatnov kunlari
+  code text! uk
+  weekdays ints!
+  starts_on date!
+  ends_on date!
+table calendar_exception | Bayram yoki o'zgargan kun
+  calendar_id > road.calendar
+  day date!
+  is_running bool!
+  pk(calendar_id,day)
+table trip | Bitta reys
+  pattern_id > road.pattern
+  calendar_id > road.calendar
+  code text
+  headway_s int | Aniq jadval bo'lmasa oraliq
+  starts_at interval
+  ends_at interval
+  is_estimated bool! =true | Rasmiy jadval emas
+  +prov
+table stop_time | Reysning bekatdagi vaqti
+  trip_id > road.trip
+  seq small!
+  arrival interval!
+  departure interval!
+  pk(trip_id,seq)
+  ck(departure >= arrival)
+table fare | Yo'l haqi
+  operator_id > road.operator
+  name i18n!
+  price tiyin!
+  rules json! ='{}'
+  effective tstzrange!
+table vehicle_position | Jonli transport joylashuvi, vaqt bo'yicha bo'lingan
+  line_id >? road.line
+  trip_id >? road.trip
+  vehicle_code text!
+  location point!
+  heading_deg num(5,2)
+  speed_kmh num(5,1)
+  occupancy text
+  seen_at ts!
+  pk(vehicle_code,seen_at)
+  part(seen_at)
+  -time
+table service_alert | Marshrutdagi o'zgarish yoki kechikish
+  line_id >? road.line
+  stop_id >? road.stop
+  title i18n!
+  body i18n
+  active tstzrange!
+  severity enum(info,warning,severe)!
+table airport | Aeroport
+  pkfk > geo.feature
+  iata text uk
+  icao text uk
+  name i18n!
+  stop_area_id >? road.stop_area
+  elevation_m num(7,2)
+table airport_area | Uchish yo'lagi, perron, yurish yo'lagi, terminal
+  airport_id > road.airport
+  kind enum(runway,taxiway,apron,terminal,helipad)!
+  code text!
+  shape area!
+  length_m num(8,2)
+  surface_id >? core.code_value
+  uk(airport_id,kind,code)
+table airport_gate | Chiqish eshigi yoki samolyot o'rni
+  airport_id > road.airport
+  code text!
+  kind enum(gate,stand)!
+  location point!
+  uk(airport_id,kind,code)
+table cableway | Osma yo'l yoki parom yo'li
+  pkfk > geo.feature
+  kind enum(gondola,chairlift,ferry,funicular)!
+  path linez!
+  line_id >? road.line
+table shared_vehicle_station | Velosiped yoki skuter ijarasi
+  pkfk > geo.feature
+  operator_id >? road.operator
+  location point!
+  capacity small
+table traffic_count | Yo'ldagi oqim o'lchovi, vaqt bo'yicha bo'lingan
+  segment_id > road.segment
+  direction enum(forward,backward,both)!
+  period_start ts!
+  period_s int!
+  vehicle_class text! ='all'
+  flow int!
+  mean_kmh num(5,1)
+  occupancy conf
+  origin enum(sensor,simulation,estimate)!
+  pk(segment_id,direction,vehicle_class,period_start)
+  part(period_start)
+  -time
+table od_flow | Hududlar orasidagi kunlik qatnov hajmi
+  from_unit_id > geo.admin_unit
+  to_unit_id > geo.admin_unit
+  day_type enum(weekday,weekend,holiday)!
+  hour small!
+  mode text!
+  trips num(12,2)!
+  data_source_id >? pipe.data_source
+  uk(from_unit_id,to_unit_id,day_type,hour,mode)
+  ck(hour between 0 and 23)
+
+schema twin | Shahar raqamli nusxasi: datchiklar, ob-havo, xavf, reja va murojaatlar
+
+table thing | Kuzatiladigan qurilma yoki obyekt
+  feature_id >? geo.feature
+  organisation_id >? biz.organisation
+  name i18n!
+  kind text!
+  properties json! ='{}'
+  gateway_id >? twin.gateway
+table gateway | Datchiklar uchun aloqa nuqtasi
+  code text! uk
+  location point!
+  network text!
+table thing_location | Qurilmaning o'rni va tarixi
+  thing_id > twin.thing
+  location pointz!
+  period tstzrange!
+table sensor | Datchik modeli va kalibrlashi
+  code text! uk
+  name i18n!
+  manufacturer text
+  accuracy text
+  calibration json
+table observed_property | O'lchanadigan kattalik: harorat, chang, shovqin
+  code text! uk
+  name i18n!
+  definition_uri text
+table datastream | Bitta datchikning bitta kattalik oqimi
+  thing_id > twin.thing
+  sensor_id > twin.sensor
+  property_id > twin.observed_property
+  unit_id > core.unit
+  name i18n!
+  interval_s int
+  visibility enum(public,partner,restricted)! ='restricted'
+  is_simulated bool! =false
+  last_value double
+  last_seen_at ts
+  uk(thing_id,sensor_id,property_id)
+table observation | O'lchov qiymati, vaqt bo'yicha bo'lingan
+  datastream_id > twin.datastream
+  observed_at ts!
+  value double!
+  quality enum(good,suspect,bad,estimated)! ='good'
+  parameters json
+  pk(datastream_id,observed_at)
+  part(observed_at)
+  -time
+table observation_hour | Soatlik yig'indi, eski aniq qiymatlar o'chirilgandan keyin ham qoladi
+  datastream_id > twin.datastream
+  hour ts!
+  samples int!
+  mean double!
+  minimum double!
+  maximum double!
+  pk(datastream_id,hour)
+  -time
+table weather | Ob-havo holati, hudud bo'yicha
+  admin_unit_id > geo.admin_unit
+  at ts!
+  code small! | WMO kodi
+  temperature_c num(4,1)!
+  humidity conf
+  wind_ms num(5,2)
+  wind_deg small
+  cloud conf
+  precipitation_mm num(6,2)
+  visibility_m int
+  is_forecast bool!
+  data_source_id > pipe.data_source
+  uk(admin_unit_id,at,is_forecast,data_source_id)
+table weather_alert | Ob-havo ogohlantirishi
+  admin_unit_id > geo.admin_unit
+  kind text!
+  severity enum(yellow,orange,red)!
+  title i18n!
+  active tstzrange!
+  data_source_id > pipe.data_source
+table alert | Chegaradan chiqqan o'lchov yoki hodisa haqida xabar
+  datastream_id >? twin.datastream
+  feature_id >? geo.feature
+  rule_id >? twin.alert_rule
+  severity enum(info,warning,critical)!
+  message i18n!
+  raised_at ts!
+  acknowledged_by >? iam.account
+  closed_at ts
+table alert_rule | Ogohlantirish qoidasi
+  datastream_id > twin.datastream
+  name i18n!
+  condition json!
+  severity enum(info,warning,critical)!
+  is_active bool! =true
+table hazard_zone | Sel, zilzila, ko'chki xavfi hududi
+  hazard enum(earthquake,flood,mudflow,landslide,fire,subsidence)!
+  level small!
+  shape area!
+  return_period_years int
+  model_version text!
+  +prov
+table utility_network | Suv, gaz, issiqlik, elektr, aloqa tarmog'i
+  kind enum(water,sewer,gas,heat,power,telecom,irrigation)!
+  name i18n!
+  owner_id >? biz.organisation
+  visibility enum(public,partner,restricted)! ='restricted'
+table utility_node | Tarmoq tuguni: quduq, nasos, podstansiya
+  pkfk > geo.feature
+  network_id > twin.utility_network
+  kind_id > core.code_value
+  location pointz!
+table utility_segment | Quvur yoki kabel bo'lagi
+  pkfk > geo.feature
+  network_id > twin.utility_network
+  from_node_id >? twin.utility_node
+  to_node_id >? twin.utility_node
+  path linez!
+  diameter_mm int
+  material text
+  installed_year small
+table project | Shahar rejalashtirish loyihasi
+  title i18n!
+  admin_unit_id > geo.admin_unit
+  owner_id >? biz.organisation
+  state enum(idea,draft,public_review,approved,building,done,cancelled)!
+  shape area
+  starts_on date
+  ends_on date
+  is_public bool! =false
+table project_member | Loyiha ishtirokchisi va huquqi
+  project_id > twin.project
+  account_id > iam.account
+  right_level enum(view,comment,edit,approve)!
+  pk(project_id,account_id)
+table variant | Loyihaning muqobil varianti
+  project_id > twin.project
+  code text!
+  name i18n!
+  is_preferred bool! =false
+  uk(project_id,code)
+table variant_object | Rejadagi bino, yo'l yoki park
+  variant_id > twin.variant
+  replaces_feature_id >? geo.feature
+  kind text!
+  shape geomz!
+  height_m num(7,2)
+  asset_version_id >? asset.version
+  properties json! ='{}'
+table project_document | Loyiha hujjati
+  project_id > twin.project
+  title i18n!
+  file_id > asset.file
+  is_public bool! =false
+table project_comment | Jamoatchilik fikri
+  project_id > twin.project
+  variant_id >? twin.variant
+  account_id > iam.account
+  body text!
+  location point
+  stance enum(support,oppose,question,idea)!
+  state enum(visible,hidden,answered)! ='visible'
+table scenario | Simulyatsiya ssenariysi: trafik, sel, zilzila, soya
+  kind enum(traffic,flood,earthquake,evacuation,shadow,noise,air)!
+  name i18n!
+  admin_unit_id > geo.admin_unit
+  variant_id >? twin.variant
+  parameters json!
+  created_by >? iam.account
+table scenario_run | Ssenariyni bajarish
+  scenario_id > twin.scenario
+  engine text!
+  engine_version text!
+  state enum(queued,running,succeeded,failed)!
+  started_at ts
+  finished_at ts
+  result_file_id >? asset.file
+  summary json
+table scenario_result | Obyekt bo'yicha natija
+  run_id > twin.scenario_run
+  feature_id > geo.feature
+  metric text!
+  value double!
+  uk(run_id,feature_id,metric)
+table citizen_report | Aholi murojaati: chuqur, singan chiroq, chiqindi
+  account_id >? iam.account
+  category_id > core.code_value
+  feature_id >? geo.feature
+  admin_unit_id > geo.admin_unit
+  location point!
+  body text!
+  state enum(received,routed,in_progress,resolved,rejected)! ='received'
+  assigned_org_id >? biz.organisation
+  due_at ts
+table citizen_report_event | Murojaat holatining o'zgarishi
+  report_id > twin.citizen_report
+  state text!
+  note text
+  media_id >? asset.media
+  actor_id >? iam.account
+  -upd
+table maintenance_work | Obyektdagi ta'mir ishi
+  feature_id > geo.feature
+  organisation_id >? biz.organisation
+  title i18n!
+  period tstzrange!
+  cost tiyin
+  report_id >? twin.citizen_report
+table camera | Shahar kamerasi: faqat ruxsat berilgan ommaviy oqimlar
+  pkfk > geo.feature
+  thing_id >? twin.thing
+  location pointz!
+  heading_deg num(5,2)
+  fov_deg num(5,2)
+  stream_url text
+  consent_basis text!
+  visibility enum(public,partner,restricted)! ='restricted'
+table indicator | Statistik ko'rsatkich: aholi, uy-joy, ish haqi
+  code text! uk
+  name i18n!
+  unit_id >? core.unit
+  +prov
+table indicator_value | Ko'rsatkichning hudud va davr bo'yicha qiymati
+  indicator_id > twin.indicator
+  admin_unit_id > geo.admin_unit
+  period_start date!
+  period_kind enum(month,quarter,year)!
+  value double!
+  uk(indicator_id,admin_unit_id,period_start,period_kind)
+table view_point | Saqlangan ko'rinish yoki taqdimot kadri
+  owner_id >? iam.account
+  project_id >? twin.project
+  title i18n!
+  camera pointz!
+  heading_deg num(5,2)!
+  pitch_deg num(5,2)!
+  layers json! ='[]'
+  at ts
+  sort int! =0
+table layer_style | Qatlamni bo'yash uslubi
+  layer_id > pipe.layer
+  code text!
+  name i18n!
+  rules json!
+  is_default bool! =false
+  uk(layer_id,code)

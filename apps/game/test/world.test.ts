@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { MAX_SEEN, SIGHT } from '@uz3d/core';
+import { World } from '../src/world.ts';
+
+test('near returns exactly the closest visible bodies', () => {
+  const w = new World();
+  let s = 5;
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 900; i++) w.add((rnd() - 0.5) * 1600, 0, (rnd() - 0.5) * 1600, 0);
+  w.index();
+  const all = [...w.bodies.values()];
+  for (const me of all.slice(0, 60)) {
+    const d = (b: { x: number; z: number }) => Math.hypot(b.x - me.x, b.z - me.z);
+    const want = all
+      .filter((b) => b !== me && d(b) <= SIGHT)
+      .sort((a, b) => d(a) - d(b))
+      .slice(0, MAX_SEEN);
+    assert.deepEqual(
+      w.near(me).map((b) => b.id),
+      want.map((b) => b.id),
+    );
+  }
+});
+
+test('movement: speed limit, city edge, old and wrapped sequence numbers', () => {
+  const w = new World();
+  const b = w.add(0, 0, 0, 0);
+  const m = (seq: number, x: number, z = 0) => ({ seq, x, z, y: 0, yaw: Math.PI / 2, gas: 0, steer: 0, flags: 0 });
+  assert.ok(w.apply(b, m(1, 20), 1000));
+  assert.ok(Math.abs(b.speed - 20) < 0.01);
+  assert.ok(!w.apply(b, m(1, 21), 1100), 'repeated number');
+  assert.ok(!w.apply(b, m(2, 300), 1100), 'too fast');
+  assert.ok(w.apply(b, m(3, 10), 2000));
+  assert.ok(b.speed < 0, 'reverse');
+  b.x = 25_990;
+  assert.ok(!w.apply(b, m(4, 26_050), 3000), 'edge of the city');
+  b.ack = 4294967295;
+  b.x = 0;
+  assert.ok(w.apply(b, m(0, 1), 4000), 'counter wrapped');
+});

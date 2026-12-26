@@ -1,0 +1,371 @@
+// The street fleet: every model, detail level and wheel lives in one BatchedMesh with one texture, so all cars cost one draw call (plus one for shadows).
+
+import type { Pose } from '@uz3d/core/physics';
+import * as THREE from 'three';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { SKY } from '../engine/stage.ts';
+
+type Corner = 'fl' | 'fr' | 'rl' | 'rr';
+export interface CarInfo {
+  nomi: string;
+  haqiqiy?: boolean;
+  ulush: number;
+  rang: boolean;
+  L: number;
+  W: number;
+  H: number;
+  r: number;
+  eni: number;
+  wheel: Record<Corner, { p: [number, number, number]; tri: number }>;
+  uchburchak: number[];
+}
+const CORNERS: Corner[] = ['fl', 'fr', 'rl', 'rr'],
+  NEAR = [32, 95],
+  POOL = 28;
+/** Common body colours on Tashkent streets, white first. */
+const COLOURS = (
+  [
+    [0xf3f3f0, 46],
+    [0xb9bec3, 15],
+    [0x17191c, 11],
+    [0x5d6267, 10],
+    [0xd8cfb8, 6],
+    [0x1f3f6e, 5],
+    [0x7b1c22, 4],
+    [0x2f5a45, 3],
+  ] as const
+)
+  .flatMap(([c, n]) => Array(n).fill(c))
+  .map((c) => new THREE.Color(c));
+const WHITE = new THREE.Color(1, 1, 1),
+  NOTHING = new THREE.Matrix4().makeScale(0, 0, 0);
+
+/** big = computer: finer player cars, larger texture, a real clear coat. */
+export async function loadFleet(renderer: THREE.WebGLRenderer, big: boolean, count: number, base = 'assets/cars/') {
+  const manager = new KTX2Loader().setTranscoderPath('basis/').detectSupport(renderer);
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),
+    [info, gltf, map] = await Promise.all([
+      fetch(`${base}fleet.json`).then((r) => r.json()) as Promise<Record<string, CarInfo>>,
+      loader.loadAsync(`${base}fleet.glb`),
+      manager.loadAsync(`${base}plates-${big ? 4096 : 2048}.ktx2`),
+    ]);
+  manager.dispose();
+  map.anisotropy = 4;
+  const meshes = new Map<string, THREE.BufferGeometry>();
+  gltf.scene.traverse((o) => {
+    if (o instanceof THREE.Mesh) meshes.set(o.name, o.geometry);
+  });
+  let V = 0,
+    I = 0;
+  for (const g of meshes.values()) {
+    V += g.attributes.position.count;
+    I += g.index!.count;
+  }
+  const ROOM = big ? [90000, 190000] : [32000, 64000]; // space for one finely detailed car, exchanged when the player changes cars
+  const look = { map, vertexColors: true, envMap: sky(renderer) as THREE.Texture, envMapIntensity: 1 },
+    material: THREE.MeshStandardMaterial = big
+      ? new THREE.MeshPhysicalMaterial({ ...look, clearcoat: 1, clearcoatRoughness: 0.05 })
+      : new THREE.MeshStandardMaterial(look);
+  // Alpha of the texture or of the vertex colour says where the paint is; only there the car colour applies.
+  // _surf: roughness, metalness, glass, light (1 head, 2 tail, 3 turn, times 60). 255 in the last one marks a textured car, whose glass is guessed.
+  material.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader
+      .replace(
+        '#include <color_pars_vertex>',
+        '#include <color_pars_vertex>\nattribute vec4 _surf; varying vec4 vSurf; varying vec3 vPaint; varying float vUp;',
+      )
+      .replace(
+        '#include <color_vertex>',
+        'vColor = vec4( pow( color.rgb, vec3( 2.2 ) ), color.a ); vPaint = getBatchingColor( getIndirectIndex( gl_DrawID ) ).rgb; vUp = position.y; vSurf = _surf;',
+      );
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <color_pars_fragment>',
+        '#include <color_pars_fragment>\nvarying vec4 vSurf; varying vec3 vPaint; varying float vUp; float paint;',
+      )
+      .replace(
+        '#include <color_fragment>',
+        'paint = diffuseColor.a * vColor.a; diffuseColor.rgb *= vColor.rgb * mix( vec3( 1. ), vPaint, paint ); diffuseColor.a = 1.;',
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        'bool pictured = vSurf.a > .9; float shine = pictured ? smoothstep( .62, .72, vUp ) * ( 1. - smoothstep( .05, .2, dot( diffuseColor.rgb, vec3( .33 ) ) ) ) : vSurf.b; float roughnessFactor = mix( mix( vSurf.r, .06, shine ), .28, paint );',
+      )
+      .replace(
+        '#include <metalnessmap_fragment>',
+        'float metalnessFactor = mix( vSurf.g, .45 * ( 1. - smoothstep( .45, .8, dot( vPaint, vec3( .33 ) ) ) ), paint );',
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\nfloat lamp = pictured ? 0. : floor( vSurf.a * 4.25 + .5 ); if ( lamp > 1.5 ) totalEmissiveRadiance += diffuseColor.rgb * .35;',
+      )
+      .replace(
+        '#include <lights_physical_fragment>',
+        '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= paint;\n#endif',
+      );
+  };
+  const mesh = new THREE.BatchedMesh(count + 1 + (POOL + 1) * 4, V + ROOM[0], I + ROOM[1], material);
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.sortObjects = false;
+  mesh.frustumCulled = false;
+  mesh.name = 'park';
+  const id = new Map([...meshes].map(([n, g]) => [n, mesh.addGeometry(g)])),
+    kinds = Object.keys(info),
+    total = kinds.reduce((a, k) => a + info[k].ulush, 0);
+  // Deterministic choice, so every run and every device shows the same street.
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
+    pick = () => {
+      let r = rnd() * total;
+      for (const k of kinds) if ((r -= info[k].ulush) <= 0) return k;
+      return kinds[0];
+    };
+  const colour = (k: string) =>
+    !info[k].rang
+      ? WHITE
+      : k === 'damas' || k === 'labo'
+        ? COLOURS[Math.floor(rnd() * 60) % 60]
+        : COLOURS[Math.floor(rnd() * COLOURS.length)];
+  const cars = Array.from({ length: count }, () => {
+    const k = pick(),
+      i = mesh.addInstance(id.get(k + '_2')!);
+    mesh.setColorAt(i, colour(k));
+    return { k, i, lod: 2, spin: 0, x: 0, z: 0 };
+  });
+  const pool = Array.from({ length: (POOL + 1) * 4 }, () => {
+      const i = mesh.addInstance(id.get(kinds[0] + '_fl')!);
+      mesh.setVisibleAt(i, false);
+      mesh.setColorAt(i, WHITE);
+      return i;
+    }),
+    size = new Float32Array(count * 3);
+  cars.forEach((c, n) => size.set([info[c.k].W / 2, info[c.k].H, info[c.k].L / 2], n * 3));
+  const M = new THREE.Matrix4(),
+    B = new THREE.Matrix4(),
+    R = new THREE.Matrix4(),
+    S = new THREE.Matrix4(),
+    O = new THREE.Vector3();
+  let used = 0;
+  const wheel = (
+    slot: number,
+    k: string,
+    c: Corner | `h${Corner}`,
+    body: THREE.Matrix4,
+    spin: number,
+    steer: number,
+    lift: number,
+  ) => {
+    const w = info[k].wheel[c.slice(-2) as Corner],
+      i = pool[slot];
+    mesh.setGeometryIdAt(i, id.get(`${k}_${c}`)!);
+    M.makeTranslation(w.p[0], w.p[1] + lift, w.p[2])
+      .multiply(S.makeRotationY(steer))
+      .multiply(R.makeRotationX(spin))
+      .premultiply(body);
+    mesh.setMatrixAt(i, M);
+  };
+  // A soft dark spot under every car: without it cars seem to float.
+  const spot = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map: shade(), transparent: true, depthWrite: false, toneMapped: false }),
+    count + 1 + 40,
+  );
+  spot.frustumCulled = false;
+  spot.renderOrder = 1;
+  spot.count = count;
+  mesh.add(spot);
+  let stills = 0;
+  const under = (n: number, k: string, body: THREE.Matrix4) => {
+    spot.setMatrixAt(
+      n,
+      M.copy(body)
+        .multiply(S.makeScale(info[k].W * 1.42, 1, info[k].L * 1.2))
+        .multiply(R.makeTranslation(0, 0.035, 0)),
+    );
+  };
+  let mine = -1,
+    mineKind = 'cobalt',
+    mineFine = '',
+    fineIds: number[] = [],
+    wanted = '';
+  /** Fetches the fine version of one car and puts it in place of the previous one. */
+  const fetchFine = async (kind: string) => {
+    if (!info[kind].haqiqiy) return false;
+    wanted = kind;
+    if (id.has(kind + '_h')) return true;
+    const g = await loader.loadAsync(`${base}hero-${big ? 'high' : 'low'}-${kind}.glb`),
+      list: [string, THREE.BufferGeometry][] = [];
+    g.scene.traverse((o) => {
+      if (o instanceof THREE.Mesh) list.push([o.name, o.geometry]);
+    });
+    if (wanted !== kind) return false;
+    for (const [n, i] of [...id]) if (fineIds.includes(i)) id.delete(n);
+    for (const i of fineIds) mesh.deleteGeometry(i);
+    if (fineIds.length) mesh.optimize();
+    fineIds = list.map(([n, q]) => {
+      const i = mesh.addGeometry(q);
+      id.set(n, i);
+      q.dispose();
+      return i;
+    });
+    return true;
+  };
+  return {
+    mesh,
+    info,
+    kinds,
+    size,
+    /** Moves the traffic (16 numbers per car) and picks the detail level by distance. */
+    update(traffic: Float32Array, eye: { x: number; y: number; z: number }, far: number) {
+      const before = used;
+      used = 0;
+      for (const [n, c] of cars.entries()) {
+        const o = n * 16,
+          x = traffic[o + 12],
+          z = traffic[o + 14],
+          d = Math.hypot(x - eye.x, z - eye.z, eye.y);
+        const lod = d < NEAR[0] && used < POOL ? 0 : d < NEAR[1] ? 1 : 2;
+        const step = Math.hypot(x - c.x, z - c.z);
+        c.x = x;
+        c.z = z;
+        if (step < 3) c.spin += step / info[c.k].r;
+        const show = d < far;
+        if (mesh.getVisibleAt(c.i) !== show) mesh.setVisibleAt(c.i, show);
+        if (!show) {
+          spot.setMatrixAt(n, NOTHING);
+          continue;
+        }
+        if (lod !== c.lod) {
+          mesh.setGeometryIdAt(c.i, id.get(`${c.k}_${lod}`)!);
+          c.lod = lod;
+        }
+        B.fromArray(traffic, o);
+        mesh.setMatrixAt(c.i, B);
+        if (d < 220) under(n, c.k, B);
+        else spot.setMatrixAt(n, NOTHING);
+        if (lod === 0) {
+          CORNERS.forEach((w, i) => {
+            wheel(used * 4 + i, c.k, w, B, c.spin, 0, 0);
+            if (used >= before) mesh.setVisibleAt(pool[used * 4 + i], true);
+          });
+          used++;
+        }
+      }
+      for (let k = used; k < before; k++) for (let i = 0; i < 4; i++) mesh.setVisibleAt(pool[k * 4 + i], false);
+      spot.instanceMatrix.needsUpdate = true;
+    },
+    /** Renders the surroundings once and uses them as the reflection on paint and glass. */
+    reflect(scene: THREE.Scene, x: number, z: number) {
+      const shown = mesh.visible;
+      mesh.visible = false;
+      const p = new THREE.PMREMGenerator(renderer),
+        t = p.fromScene(scene, 0, 0.5, 1500, { position: new THREE.Vector3(x, 1.4, z) }).texture;
+      p.dispose();
+      mesh.visible = shown;
+      if (material.envMap !== look.envMap) material.envMap?.dispose();
+      material.envMap = t;
+    },
+    /** The player's car: shown at once in the street version, replaced by the fine one as soon as it has arrived. */
+    async player(kind: string, paint: number) {
+      if (!info[kind]) throw new Error(`bunday mashina yo'q: ${kind}`);
+      const put = () => {
+        mineFine = id.has(kind + '_h') ? 'h' : '';
+        mineKind = kind;
+        const body = id.get(`${kind}_${mineFine || 0}`)!;
+        if (mine < 0) {
+          mine = mesh.addInstance(body);
+          spot.count = count + 1;
+          for (let i = 0; i < 4; i++) mesh.setVisibleAt(pool[POOL * 4 + i], true);
+        }
+        mesh.setGeometryIdAt(mine, body);
+        mesh.setColorAt(mine, info[kind].rang ? new THREE.Color(paint) : WHITE);
+      };
+      if (mine >= 0) mesh.setGeometryIdAt(mine, id.get(kind + '_0')!);
+      CORNERS.forEach((c, i) => mesh.setGeometryIdAt(pool[POOL * 4 + i], id.get(`${kind}_${c}`)!));
+      mineKind = kind;
+      mineFine = '';
+      if (mine < 0) put();
+      else mesh.setColorAt(mine, info[kind].rang ? new THREE.Color(paint) : WHITE);
+      if ((await fetchFine(kind)) && mineKind === kind) put();
+    },
+    drive(p: Pose, ground: number) {
+      if (mine < 0) return;
+      B.compose(O.set(...p.p), new THREE.Quaternion(...p.q), new THREE.Vector3(1, 1, 1)).multiply(
+        S.makeTranslation(0, -ground, 0),
+      );
+      mesh.setMatrixAt(mine, B);
+      under(count, mineKind, B);
+      CORNERS.forEach((c, i) =>
+        wheel(POOL * 4 + i, mineKind, `${mineFine}${c}` as Corner, B, p.spin, i < 2 ? p.steer : 0, -p.susp[i]),
+      );
+    },
+    /** One still car for the showroom; `fine` swaps the near version for the detailed one. */
+    still(kind: string, lod: number, at: THREE.Matrix4, paint: number) {
+      const i = mesh.addInstance(id.get(`${kind}_${lod}`)!);
+      under(stills++, kind, at);
+      spot.count = stills;
+      spot.instanceMatrix.needsUpdate = true;
+      mesh.setMatrixAt(i, at);
+      mesh.setColorAt(i, info[kind].rang ? new THREE.Color(paint) : WHITE);
+      const w: number[] = [];
+      if (lod === 0)
+        for (const c of CORNERS) {
+          const n = mesh.addInstance(id.get(`${kind}_${c}`)!);
+          mesh.setColorAt(n, WHITE);
+          mesh.setMatrixAt(n, new THREE.Matrix4().makeTranslation(...info[kind].wheel[c].p).premultiply(at));
+          w.push(n);
+        }
+      const set = (h: string) => {
+        mesh.setGeometryIdAt(i, id.get(`${kind}_${h || lod}`)!);
+        w.forEach((n, q) => mesh.setGeometryIdAt(n, id.get(`${kind}_${h}${CORNERS[q]}`)!));
+      };
+      return {
+        plain: () => set(''),
+        fine: async () => {
+          if ((await fetchFine(kind)) && id.has(kind + '_h')) set('h');
+        },
+      };
+    },
+  };
+}
+export type Fleet = Awaited<ReturnType<typeof loadFleet>>;
+
+/** A small gradient sky for reflections: bright horizon, blue top, warm ground. */
+function sky(renderer: THREE.WebGLRenderer) {
+  const c = document.createElement('canvas');
+  c.width = 8;
+  c.height = 128;
+  const x = c.getContext('2d')!,
+    g = x.createLinearGradient(0, 0, 0, 128),
+    css = (v: number[], k = 1) => `rgb(${v.map((a) => Math.round(Math.min(1, a * k) ** (1 / 2.2) * 255)).join()})`;
+  g.addColorStop(0, css([0.2, 0.42, 0.78]));
+  g.addColorStop(0.42, css([...SKY], 1.25));
+  g.addColorStop(0.5, css([1, 0.98, 0.93]));
+  g.addColorStop(0.53, css([0.24, 0.23, 0.2]));
+  g.addColorStop(1, css([0.12, 0.115, 0.1]));
+  x.fillStyle = g;
+  x.fillRect(0, 0, 8, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  const p = new THREE.PMREMGenerator(renderer),
+    r = p.fromEquirectangular(t).texture;
+  p.dispose();
+  t.dispose();
+  return r;
+}
+
+function shade() {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 128;
+  const x = c.getContext('2d')!;
+  x.filter = 'blur(7px)';
+  x.fillStyle = 'rgba(0,0,0,.78)';
+  x.beginPath();
+  x.roundRect(13, 16, 38, 96, 9);
+  x.fill();
+  return new THREE.CanvasTexture(c);
+}

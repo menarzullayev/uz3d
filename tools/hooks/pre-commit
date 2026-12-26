@@ -1,0 +1,2 @@
+#!/bin/sh
+node tools/secrets.mjs --staged && pnpm exec biome check --staged --no-errors-on-unmatched

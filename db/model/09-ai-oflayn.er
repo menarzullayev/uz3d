@@ -1,0 +1,464 @@
+schema ai | Sun'iy intellekt: modellar, xarajat, tarjima va ma'no bo'yicha qidiruv
+
+table provider | AI xizmati: bulutdagi yoki o'z serverimizdagi
+  code text! uk
+  name text!
+  kind enum(cloud,local)!
+  service_id >?! ops.external_service | Oylik byudjet va kvota shu yerda
+  base_url text
+  sends_data_abroad bool! =true | Shaxsiy ma'lumot bunday xizmatga yuborilmaydi
+  state enum(active,disabled,retired)! ='active'
+  ck(kind = 'cloud' or not sends_data_abroad)
+table model | AI modeli va narxi
+  provider_id > ai.provider
+  code text! uk
+  name text!
+  task enum(text,vision,speech,recognition,translation,embedding,moderation)!
+  modalities texts!
+  context_tokens int
+  max_output_tokens int
+  input_usd_per_million num(12,6)
+  output_usd_per_million num(12,6)
+  supports_tools bool! =false
+  supports_streaming bool! =false
+  is_enabled bool! =true
+  sort int! =100
+  ck(context_tokens > 0 and max_output_tokens > 0)
+  ck(input_usd_per_million >= 0 and output_usd_per_million >= 0)
+table model_version | Modelning aniq versiyasi, bir vaqtda bittasi joriy
+  model_id > ai.model
+  version text!
+  dimensions int | Vektor uzunligi, faqat qidiruv modellarida
+  is_current bool! =false
+  file_id >? asset.file | O'z serverimizda ishlaydigan model fayli
+  released_at ts
+  retired_at ts
+  uk(model_id,version)
+  ck(dimensions between 32 and 4096)
+  ck(retired_at is null or released_at is null or retired_at >= released_at)
+table route | Vazifa uchun modellar navbati: birinchisi ishlamasa keyingisi
+  code text! uk
+  name text!
+  task enum(text,vision,speech,recognition,translation,embedding,moderation)!
+  is_active bool! =true
+table route_step | Navbatdagi model, vaqt va narx chegarasi
+  route_id > ai.route
+  seq small!
+  model_id > ai.model
+  max_latency_ms int
+  max_cost_usd num(14,8)
+  condition json! ='{}'
+  uk(route_id,seq)
+  ck(seq >= 1)
+  ck(max_latency_ms > 0 and max_cost_usd >= 0)
+table prompt | So'rov andozasi: gid, tarjima, personaj suhbati
+  code text! uk
+  name text!
+  route_id > ai.route
+  is_active bool! =true
+table prompt_version | Andoza versiyasi, e'lon qilingach o'zgarmaydi
+  prompt_id > ai.prompt
+  number int!
+  system_text text
+  user_text text!
+  output_schema json
+  made_by >? iam.account
+  published_at ts
+  retired_at ts
+  uk(prompt_id,number)
+  ck(number >= 1)
+table call | Har bir AI chaqiruvi, tokenlari va narxi, vaqt bo'yicha bo'lingan
+  at ts! =now()
+  account_id >? iam.account
+  organisation_id >? biz.organisation | Xarajat shu biznes hisobiga bo'lsa
+  model_version_id > ai.model_version
+  prompt_version_id >? ai.prompt_version
+  task enum(text,vision,speech,recognition,translation,embedding,moderation)!
+  input_hash bytes!
+  input_summary text
+  output_text text
+  output json
+  tokens_in int! =0
+  tokens_out int! =0
+  cost_usd num(14,8)! =0
+  latency_ms int
+  state enum(ok,error,timeout,blocked)!
+  trace_id text
+  pk(id,at)
+  part(at)
+  -time
+  ck(octet_length(input_hash) = 32)
+  ck(tokens_in >= 0 and tokens_out >= 0 and cost_usd >= 0 and latency_ms >= 0)
+table usage_day | Foydalanuvchining kunlik AI sarfi, chaqiruvlardan o'zi yig'iladi
+  account_id > iam.account
+  model_id > ai.model
+  day date!
+  tokens_in big! =0
+  tokens_out big! =0
+  calls int! =0
+  cost_usd num(14,8)! =0
+  pk(account_id,model_id,day)
+  -time
+table result_cache | Bir xil so'rovning tayyor javobi, qayta pul sarflanmaydi
+  input_hash bytes!
+  model_version_id > ai.model_version
+  output json!
+  hits int! =0
+  last_hit_at ts
+  expires_at ts
+  pk(input_hash,model_version_id)
+  -upd
+  ck(octet_length(input_hash) = 32)
+  ck(expires_at > created_at)
+table translation | Tarjima xotirasi: bir marta tarjima qilingan matn qayta ishlatiladi
+  source_hash bytes!
+  source_language_id > core.language
+  target_language_id > core.language
+  model_version_id >? ai.model_version | Bo'sh bo'lsa odam tarjimasi
+  source_text text!
+  target_text text!
+  confidence conf
+  reviewed_by >? iam.account
+  reviewed_at ts
+  hits int! =0
+  last_hit_at ts
+  ck(octet_length(source_hash) = 32)
+  ck(source_language_id <> target_language_id)
+  ck(confidence between 0 and 1)
+  ck((reviewed_by is null) = (reviewed_at is null))
+table translation_job | Bitta maydonni bir tildan boshqasiga tarjima qilish ishi
+  target_table text!
+  target_id uuid!
+  target_column text!
+  source_language_id > core.language
+  target_language_id > core.language
+  state enum(pending,running,review,done,failed,cancelled)! ='pending'
+  translation_id >? ai.translation
+  error text
+  finished_at ts
+  ix(state,created_at)
+  ix(target_table,target_id)
+  ck(source_language_id <> target_language_id)
+  ck(state <> 'done' or translation_id is not null)
+table text_embedding | Matn bo'lagining ma'no vektori: "ko'k gumbazli madrasa" kabi qidiruv uchun
+  feature_id >? geo.feature
+  source_kind enum(feature,heritage,attraction,branch,event,review,article)!
+  source_id uuid!
+  language_id > core.language
+  chunk_no int! =0
+  chunk_text text!
+  text_hash bytes!
+  model_version_id > ai.model_version
+  embedding emb1024!
+  uk(source_kind,source_id,language_id,chunk_no,model_version_id)
+  -upd
+  ck(chunk_no >= 0)
+  ck(length(chunk_text) > 0)
+  ck(octet_length(text_hash) = 32)
+table image_embedding | Rasmning ma'no vektori: suratdan joy topish va o'xshash rasmlar
+  media_id > asset.media
+  feature_id >? geo.feature
+  model_version_id > ai.model_version
+  embedding emb768!
+  uk(media_id,model_version_id)
+  -upd
+table embedding_job | Model almashganda vektorlarni qayta hisoblash ishi
+  model_version_id > ai.model_version
+  target enum(text,image)!
+  state enum(pending,running,done,failed)! ='pending'
+  rows_total big
+  rows_done big! =0
+  error text
+  started_at ts
+  finished_at ts
+  ck(rows_done >= 0 and rows_done <= rows_total)
+
+schema asset | 3D modellar, teksturalar, tovushlar va media
+
+table signing_key | Oflayn paketlarni imzolash kaliti, faqat ochiq qismi
+  code text! uk
+  public_key bytes!
+  valid_from ts! =now()
+  revoked_at ts
+  ck(octet_length(public_key) = 32)
+table offline_pack | Internetsiz ishlash uchun yuklab olinadigan paket
+  code text! uk
+  name i18n!
+  kind enum(base,country,region,city,heritage_site,tour,language)!
+  admin_unit_id >? geo.admin_unit
+  heritage_object_id >? hrt.heritage_object
+  tour_id >? tour.tour
+  language_id >? core.language
+  is_active bool! =true
+  ck(kind not in ('country','region','city') or admin_unit_id is not null)
+  ck(kind <> 'heritage_site' or heritage_object_id is not null)
+  ck(kind <> 'tour' or tour_id is not null)
+  ck(kind <> 'language' or language_id is not null)
+table offline_pack_language | Paketga kirgan tillar
+  pack_id > asset.offline_pack
+  language_id > core.language
+  pk(pack_id,language_id)
+  -upd
+table offline_pack_version | Paket versiyasi: imzolanadi, e'lon qilingach o'zgarmaydi
+  pack_id > asset.offline_pack
+  number int!
+  map_release_id >? pipe.release
+  bytes big!
+  file_count int!
+  manifest_file_id > asset.file
+  manifest_sha256 bytes!
+  signing_key_id >? asset.signing_key
+  signature bytes
+  delta_from_id >? asset.offline_pack_version | Faqat farqi yuklanadigan oldingi versiya
+  published_at ts
+  retired_at ts
+  uk(pack_id,number)
+  ck(number > 0 and bytes >= 0 and file_count >= 0)
+  ck(octet_length(manifest_sha256) = 32)
+  ck(octet_length(signature) = 64)
+  ck((signature is null) = (signing_key_id is null))
+  ck(published_at is null or signature is not null)
+  ck(retired_at >= published_at)
+  ck(delta_from_id <> id)
+table offline_pack_file | Paketdagi fayl
+  version_id > asset.offline_pack_version
+  file_id > asset.file
+  path text!
+  tier small! | 1 asosiy ma'lumot, 2 to'liq media, 3 internet borida yuklanadi
+  is_required bool! =true
+  pk(version_id,file_id)
+  uk(version_id,path)
+  -upd
+  ck(tier between 1 and 3)
+table offline_download | Paketni yuklab olish, vaqt bo'yicha bo'lingan
+  started_at ts! =now()
+  version_id > asset.offline_pack_version
+  account_id >? iam.account
+  device_id >? iam.device
+  state enum(started,completed,failed,aborted)! ='started'
+  bytes big! =0
+  finished_at ts
+  pk(id,started_at)
+  part(started_at)
+  -time
+  ck(bytes >= 0)
+  ck(finished_at >= started_at)
+
+schema tour | Turizm va sayohat
+
+table ar_anchor | AR langari: virtual narsani haqiqiy joyga bog'laydigan nuqta
+  feature_id > geo.feature
+  provider enum(arcore_cloud,arcore_geospatial,arkit,marker)!
+  anchor_code text! | Provayder bergan raqam
+  position pointz!
+  heading_deg num(5,2)
+  data json! ='{}'
+  expires_at ts
+  uk(provider,anchor_code)
+table ar_overlay | Telefon kamerasida obyekt ustida ko'rinadigan narsa
+  feature_id > geo.feature
+  anchor_id >? tour.ar_anchor
+  kind enum(info_card,historic_photo,model,reconstruction,audio,measure)!
+  title i18n!
+  body i18n
+  media_id >? asset.media
+  asset_id >? asset.asset
+  hypothesis_id >? hrt.hypothesis | Tiklangan ko'rinish qaysi taxminga asoslangan
+  local_position vec3! ='{0,0,0}'
+  local_rotation vec4! ='{0,0,0,1}'
+  scale real! =1
+  shown tstzrange | Faqat shu davrda ko'rinadi, masalan Navro'zda
+  is_active bool! =true
+  ck(scale > 0)
+  ck(kind not in ('historic_photo','audio') or media_id is not null)
+  ck(kind <> 'model' or asset_id is not null)
+  ck(kind <> 'reconstruction' or (asset_id is not null and hypothesis_id is not null))
+table ar_challenge | Joyga borib bajariladigan AR topshiriq
+  code text! uk
+  feature_id > geo.feature
+  anchor_id >? tour.ar_anchor
+  title i18n!
+  clue i18n!
+  hint i18n
+  kind enum(riddle,object_hunt,reconstruction_quiz,photo_spot,period_guess)!
+  difficulty enum(easy,medium,hard,expert)!
+  period_id >? hrt.period
+  position pointz!
+  trigger_radius_m num(6,1)! =50
+  time_limit_s int
+  answer json! | Faqat serverda, mijozga yuborilmaydi
+  xp int! =50
+  item_id >? game.item
+  is_active bool! =true
+  ck(trigger_radius_m > 0 and xp >= 0)
+  ck(time_limit_s > 0)
+table ar_challenge_run | Bajarilgan AR topshiriq, har kim bir marta mukofot oladi
+  challenge_id > tour.ar_challenge
+  account_id > iam.account
+  location point!
+  duration_s int!
+  score small!
+  is_hint_used bool! =false
+  photo_media_id >? asset.media
+  xp_entry_id >?! game.xp_entry
+  uk(challenge_id,account_id)
+  -upd
+  ck(duration_s >= 0)
+  ck(score between 0 and 100)
+table ar_session | Yakka yoki birgalikdagi AR sayohat
+  host_id > iam.account
+  feature_id >? geo.feature
+  kind enum(solo,group)!
+  join_code text uk
+  max_members small! =1
+  ended_at ts
+  ck(max_members between 1 and 20)
+  ck((kind = 'group' and join_code is not null and max_members > 1) or (kind = 'solo' and join_code is null and max_members = 1))
+table ar_session_member | AR sayohat ishtirokchisi
+  session_id > tour.ar_session
+  account_id > iam.account
+  joined_at ts! =now()
+  left_at ts
+  pk(session_id,account_id)
+  -time
+  ck(left_at >= joined_at)
+
+schema iam | Akkaunt, kirish, rozilik va xavfsizlik
+
+table notification_topic | Xabarnoma mavzusi: xavfsizlik, to'lov, do'stlar, aksiya
+  code text! uk
+  name i18n!
+  description i18n
+  is_on_by_default bool! =true
+  is_critical bool! =false | O'chirib bo'lmaydi va tinch soatda ham yuboriladi
+  ck(is_on_by_default or not is_critical)
+table notification_template | Xabarnoma andozasi
+  topic_id > iam.notification_topic
+  code text! uk
+  channels texts!
+  priority small! =5
+  is_active bool! =true
+  ck(priority between 1 and 10)
+  ck(cardinality(channels) > 0 and channels <@ array['push','telegram','sms','email','in_app'])
+table notification_template_version | Andoza matni barcha tillarda, e'lon qilingach o'zgarmaydi
+  template_id > iam.notification_template
+  number int!
+  title i18n!
+  body i18n!
+  short_body i18n | SMS va push uchun
+  link_template text
+  published_at ts
+  uk(template_id,number)
+  ck(number > 0)
+table notification_preference | Foydalanuvchi qaysi mavzuni qaysi yo'l bilan olishi
+  account_id > iam.account
+  topic_id > iam.notification_topic
+  channel enum(push,telegram,sms,email,in_app)!
+  is_enabled bool!
+  pk(account_id,topic_id,channel)
+table quiet_hours | Tinch soatlar: bu vaqtda muhim bo'lmagan xabar kelmaydi
+  account_id >! iam.account
+  time_zone text! ='Asia/Tashkent'
+  starts_at time! ='22:00'
+  ends_at time! ='08:00'
+  weekdays ints! ='{1,2,3,4,5,6,7}' | 1 dushanba, 7 yakshanba, boshlangan kun bo'yicha
+  is_enabled bool! =true
+  ck(starts_at <> ends_at)
+  ck(cardinality(weekdays) > 0 and weekdays <@ array[1,2,3,4,5,6,7])
+table notification_delivery | Xabarni bitta yo'l bilan yuborish urinishi, vaqt bo'yicha bo'lingan
+  queued_at ts! =now()
+  notification_id > iam.notification
+  channel enum(push,telegram,sms,email,in_app)!
+  service_id >? ops.external_service
+  external_id text ix
+  state enum(queued,held,sent,delivered,bounced,failed,clicked)! ='queued'
+  hold_until ts | Tinch soat tugaguncha kutadi
+  attempt small! =1
+  cost tiyin! =0
+  error text
+  delivered_at ts
+  opened_at ts
+  pk(id,queued_at)
+  part(queued_at)
+  -time
+  ck(attempt >= 1)
+  ck(state <> 'held' or hold_until is not null)
+table notification_bounce | Xabar bormaydigan manzil, unga qayta yuborilmaydi
+  account_id >? iam.account
+  channel enum(push,telegram,sms,email)!
+  address_hash text! ix | Manzilning o'zi saqlanmaydi
+  kind enum(hard,soft,complaint)!
+  service_id >? ops.external_service
+  error text
+  -upd
+table mfa_method | Ikkinchi himoya bosqichi: kod ilovasi, passkey, zaxira kodlar
+  account_id > iam.account
+  kind enum(totp,passkey,backup_codes,sms)!
+  label text! =''
+  state enum(pending,active,disabled)! ='pending'
+  secret_encrypted bytes | Kod ilovasi kaliti, shifrlangan
+  credential_id bytes uk
+  public_key bytes
+  sign_count big! =0
+  transports texts
+  enrolled_at ts
+  last_used_at ts
+  uk(account_id,kind,label)
+  ck(kind <> 'totp' or secret_encrypted is not null)
+  ck(kind <> 'passkey' or (credential_id is not null and public_key is not null))
+  ck(state <> 'active' or enrolled_at is not null)
+  ck(sign_count >= 0)
+table mfa_backup_code | Zaxira kod, xeshi saqlanadi, bir marta ishlaydi
+  account_id > iam.account
+  code_hash bytes!
+  used_at ts
+  uk(account_id,code_hash)
+  -upd
+table mfa_challenge | Ikkinchi bosqichni so'rash, bir necha daqiqa yashaydi
+  account_id > iam.account
+  session_id >? iam.session
+  method_id >? iam.mfa_method
+  purpose enum(login,payment,admin,security_change)!
+  challenge bytes
+  attempts small! =0
+  expires_at ts! =now()+interval'5minutes'
+  completed_at ts
+  -upd
+  ck(attempts between 0 and 5)
+  ck(completed_at is null or completed_at <= expires_at)
+
+schema ops | Tizimni boshqarish, kuzatish va yordam
+
+table event_type | Tizim voqealari ro'yxati, masalan building.updated.v1
+  code text! uk
+  name i18n!
+  payload_schema json
+  retention interval! ='90 days'
+  is_retired bool! =false
+  ck(code ~ '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+\.v[0-9]+$')
+table event_outbox | Yuborilishi kerak bo'lgan voqealar: asosiy o'zgarish bilan bitta amalda yoziladi
+  event_type_id > ops.event_type
+  subject_kind text!
+  subject_id uuid
+  payload json!
+  headers json! ='{}'
+  trace_id text
+  run_after ts! =now()
+  locked_until ts
+  attempts small! =0
+  last_error text
+  -upd
+  ix(run_after,created_at)
+  ck(attempts >= 0)
+table event_log | Yuborilgan voqealar tarixi, o'zgarmaydi, vaqt bo'yicha bo'lingan
+  published_at ts! =now()
+  event_type_id > ops.event_type
+  subject_kind text!
+  subject_id uuid
+  payload json!
+  headers json! ='{}'
+  trace_id text
+  pk(id,published_at)
+  part(published_at)
+  -time
+  ix(subject_kind,subject_id,published_at)

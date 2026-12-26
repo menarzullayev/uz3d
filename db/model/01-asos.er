@@ -1,0 +1,450 @@
+schema core | Umumiy ma'lumotnomalar
+
+table language | Tizim tillari: o'zbek lotin, o'zbek kirill, qoraqalpoq, rus, ingliz
+  code text! uk | uz, uz_cyrl, kaa, ru, en
+  name i18n!
+  script enum(latin,cyrillic)!
+  is_default bool! =false
+table ui_text | Interfeys matnlari kaliti
+  key text! uk
+  body i18n!
+  context text
+table unit | O'lchov birligi
+  code text! uk
+  name i18n!
+  quantity text!
+table currency | Haqiqiy valyutalar
+  code text! uk | ISO 4217, masalan UZS
+  numeric_code int! uk
+  minor_digits small! =2
+  name i18n!
+table code_list | Boshqariladigan ro'yxat: standartda bo'sh qoldirilgan turlar shu yerda
+  code text! uk
+  name i18n!
+  standard_uri text
+table code_value | Ro'yxatdagi qiymat, iyerarxiya bilan
+  list_id > core.code_list
+  parent_id >? core.code_value
+  code text!
+  name i18n!
+  definition i18n
+  external_uri text
+  sort int! =0
+  is_active bool! =true
+  uk(list_id,code)
+table quality_tier | Sifat darajasi: oddiy hajmdan muzey darajasigacha
+  code text! uk | base, city, street, hero, museum
+  name i18n!
+  rank small! uk
+  target_accuracy_m num(6,3)
+  max_triangles_per_object int
+  needs_capture bool! =false
+table holiday | Bayramlar va mavsumlar, tadbir va ish vaqtiga ta'sir qiladi
+  day date!
+  name i18n!
+  is_day_off bool! =true
+  is_recurring bool! =true
+  uk(day)
+table legal_constant | Qonunda belgilangan va vaqt bilan o'zgaradigan qiymat, masalan bazaviy hisoblash miqdori
+  code text!
+  value num(18,4)!
+  unit_id >? core.unit
+  effective_from date!
+  effective_to date
+  legal_document_id >? core.legal_document
+  uk(code,effective_from)
+table legal_document | Qonun, qaror yoki modda havolasi
+  title i18n!
+  number text
+  article text
+  url text
+  adopted_on date
+  edition_on date | Qaysi tahrirga tayanilgani
+  reviewed_by_lawyer bool! =false
+
+schema pipe | Ma'lumot zanjiri, manbalar, versiyalar va tuzatishlar
+
+table data_source | Tashqi yoki ichki manba: OpenStreetMap, Microsoft, dron, reyestr
+  code text! uk
+  name i18n!
+  kind enum(open_data,state_registry,satellite,aerial,drone,laser_scan,street_photo,partner,community,manual,simulation)!
+  publisher text
+  home_url text
+  terms_url text | Shartlarni egasi tekshiradi
+  attribution_text i18n
+  default_confidence conf
+  contact text
+  ck(default_confidence between 0 and 1)
+table dataset | Manbadagi alohida to'plam
+  data_source_id > pipe.data_source
+  code text! uk
+  name i18n!
+  format text!
+  coverage area
+  update_interval interval
+  owner_note text
+  access enum(public,on_request,contract,internal)!
+table dataset_release | To'plamning aniq sanadagi nashri
+  dataset_id > pipe.dataset
+  version text!
+  released_on date
+  fetched_at ts
+  record_count big
+  uk(dataset_id,version)
+table download_file | Yuklab olingan fayl va uning nazorat yig'indisi
+  release_id > pipe.dataset_release
+  url text!
+  storage_key text!
+  bytes big!
+  sha256 text!
+  uk(release_id,storage_key)
+table layer | Xarita qatlami: egasi, yangilanish muddati va ochiqlik darajasi
+  code text! uk
+  name i18n!
+  domain text!
+  owner_team text!
+  update_interval interval!
+  visibility enum(public,registered,partner,restricted)! ='public'
+  quality_tier_id >? core.quality_tier
+  is_simulated bool! =false | Simulyatsiya natijasi haqiqiy o'lchovdan ajratiladi
+table layer_dataset | Qatlam qaysi to'plamlardan yig'iladi va ustuvorligi
+  layer_id > pipe.layer
+  dataset_id > pipe.dataset
+  priority small!
+  pk(layer_id,dataset_id)
+table import_run | Bitta import ishi
+  release_id > pipe.dataset_release
+  layer_id > pipe.layer
+  state enum(queued,running,succeeded,failed,cancelled)!
+  parameters json! ='{}'
+  started_at ts
+  finished_at ts
+  rows_read big! =0
+  rows_written big! =0
+  rows_rejected big! =0
+table import_error | Import paytida rad etilgan yozuv
+  import_run_id > pipe.import_run
+  source_ref text
+  rule text!
+  detail text!
+  raw json
+  -upd
+table source_record | Har bir obyekt qaysi tashqi yozuvdan kelgani
+  feature_id > geo.feature
+  dataset_id > pipe.dataset
+  external_id text!
+  external_version text
+  raw json
+  first_import_id >? pipe.import_run
+  last_import_id >? pipe.import_run
+  uk(dataset_id,external_id,feature_id)
+table feature_match | Ikki manbadagi bir obyektni birlashtirish natijasi
+  kept_record_id > pipe.source_record
+  merged_record_id > pipe.source_record
+  method enum(overlap,name,address,manual)!
+  score conf!
+  overlap_ratio conf
+  decided_by >? iam.account
+  uk(kept_record_id,merged_record_id)
+table field_provenance | Muhim maydonning alohida manbasi, masalan balandlik OSM'dan, rang fotosuratdan
+  feature_id > geo.feature
+  field text!
+  data_source_id > pipe.data_source
+  source_ref text
+  confidence conf!
+  measured_at ts
+  uk(feature_id,field,data_source_id)
+table validation_rule | Ma'lumot sifati qoidasi
+  code text! uk
+  name i18n!
+  severity enum(info,warning,error)!
+  expression text!
+  layer_id >? pipe.layer
+table validation_result | Qoidani buzgan obyektlar
+  rule_id > pipe.validation_rule
+  feature_id >? geo.feature
+  build_id >? pipe.build
+  detail text!
+  resolved_at ts
+  resolved_by >? iam.account
+table build | Xarita yoki aktivlarni yig'ish ishi
+  kind enum(terrain,buildings,roads,game_tiles,search,textures,navigation,full)!
+  code_version text!
+  parameters json! ='{}'
+  state enum(queued,running,succeeded,failed,cancelled)!
+  started_at ts
+  finished_at ts
+  triggered_by >? iam.account
+table build_step | Yig'ish bosqichi va o'lchovi
+  build_id > pipe.build
+  seq small!
+  name text!
+  state enum(queued,running,succeeded,failed,skipped)!
+  items_done big! =0
+  items_total big
+  duration interval
+  log_key text
+  uk(build_id,seq)
+table release | Foydalanuvchiga chiqadigan xarita versiyasi
+  version text! uk
+  build_id > pipe.build
+  channel enum(internal,beta,public)!
+  notes i18n
+  published_at ts
+  published_by >? iam.account
+  rolled_back_at ts
+table release_area | Versiya qamragan hudud
+  release_id > pipe.release
+  admin_unit_id > geo.admin_unit
+  quality_tier_id > core.quality_tier
+  reviewed_by >? iam.account
+  reviewed_at ts
+  pk(release_id,admin_unit_id)
+table feature_revision | Obyektning o'zgarish tarixi
+  feature_id > geo.feature
+  revision int!
+  change enum(create,update,merge,split,retire,restore)!
+  before json
+  after json
+  changed_by >? iam.account
+  import_run_id >? pipe.import_run
+  suggestion_id >? pipe.edit_suggestion
+  changed_at ts! =now()
+  uk(feature_id,revision)
+  -time
+table edit_suggestion | Foydalanuvchining xarita tuzatish taklifi
+  feature_id >? geo.feature
+  account_id > iam.account
+  kind enum(height,floors,name,address,position,shape,use,colour,road_attribute,missing_object,removed_object,photo,other)!
+  location point!
+  proposed json!
+  comment text
+  state enum(submitted,in_review,accepted,rejected,duplicate,withdrawn)! ='submitted'
+  duplicate_of >? pipe.edit_suggestion
+  decided_at ts
+  ix(state,created_at)
+table suggestion_evidence | Taklifga ilova: rasm, havola yoki o'lchov
+  suggestion_id > pipe.edit_suggestion
+  media_id >? asset.media
+  url text
+  measurement json
+  taken_at ts
+  location point
+table suggestion_review | Taklifni ko'rib chiqish qarori
+  suggestion_id > pipe.edit_suggestion
+  reviewer_id > iam.account
+  verdict enum(accept,reject,need_more)!
+  reason text
+  uk(suggestion_id,reviewer_id)
+table contributor_score | Faol foydalanuvchining ishonch bahosi
+  account_id >! iam.account
+  accepted int! =0
+  rejected int! =0
+  trust conf! =0.5
+  rank_code text
+table contribution_reward | Qabul qilingan taklif uchun o'yin mukofoti
+  suggestion_id >! pipe.edit_suggestion
+  wallet_entry_id >? game.wallet_entry
+  item_id >? game.item
+  xp int! =0
+
+schema geo | Geografiya, manzil, relyef va tabiat
+
+table feature | Barcha fazoviy obyektlarning yagona ro'yxati: bino, yo'l, daraxt, yodgorlik
+  class enum(building,building_part,structure,landmark,road_segment,road_node,junction,crossing,rail_segment,transit_stop,water,green,tree,terrain_object,parcel,place,street_object,heritage_object,utility,sensor_site,interior,zone,other)!
+  admin_unit_id >? geo.admin_unit
+  tile_id >? geo.tile
+  quality_tier_id >? core.quality_tier
+  centroid point!
+  status enum(planned,active,under_construction,demolished,hidden)! ='active'
+  is_restricted bool! =false | Rejimli obyekt: ommaviy qatlamga chiqmaydi
+  +prov
+  ix(class,admin_unit_id)
+  ix(source_id,source_ref)
+table feature_name | Obyekt nomlari: rasmiy, xalq orasidagi, eski, barcha tillarda
+  feature_id > geo.feature
+  language_id > core.language
+  kind enum(official,common,short,historic,alternative)!
+  value text!
+  search_key text! | Apostrof va yozuv farqi olib tashlangan qidiruv kaliti
+  is_generated bool! =false | Transliteratsiya qilingan nom
+  uk(feature_id,language_id,kind,value)
+  ix(search_key)
+table feature_tag | Manbadagi qo'shimcha kalit va qiymatlar
+  feature_id > geo.feature
+  key text!
+  value text!
+  pk(feature_id,key)
+table feature_link | Obyektlar orasidagi bog'lanish: qismi, oldida, ichida, o'rnini bosgan
+  from_id > geo.feature
+  to_id > geo.feature
+  kind enum(part_of,inside,in_front_of,replaces,serves,belongs_to,related)!
+  uk(from_id,to_id,kind)
+  ck(from_id <> to_id)
+table admin_unit | Ma'muriy hudud: davlat, viloyat, tuman, shahar, mahalla
+  parent_id >? geo.admin_unit
+  level enum(country,region,district,city,town,village,mahalla)!
+  name i18n!
+  soato text uk
+  boundary area
+  label_point point
+  population int
+  area_km2 num(12,3)
+  is_first_wave bool! =false | Toshkent, Samarqand, Buxoro, Xiva
+  +prov
+table admin_unit_code | Hududning boshqa tizimlardagi kodlari: avtoraqam, pochta, SIAT
+  admin_unit_id > geo.admin_unit
+  scheme enum(soato,plate,postal,siat,iso,cadastre)!
+  code text!
+  uk(scheme,code,admin_unit_id)
+table street | Ko'cha, shohko'cha, tor ko'cha
+  admin_unit_id > geo.admin_unit
+  name i18n!
+  kind enum(avenue,street,lane,passage,square,embankment,highway,other)!
+  previous_name i18n
+  search_key text! ix
+  +prov
+table address | Manzil: uy raqami, ko'cha, mahalla, indeks
+  admin_unit_id > geo.admin_unit
+  street_id >? geo.street
+  house_number text
+  block text
+  postal_code text
+  full_text i18n!
+  location point!
+  +prov
+  ix(street_id,house_number)
+table feature_address | Obyektning manzillari
+  feature_id > geo.feature
+  address_id > geo.address
+  is_primary bool! =false
+  pk(feature_id,address_id)
+table parcel | Yer uchastkasi, kadastr raqami bilan
+  pkfk > geo.feature
+  cadastre_number text uk
+  shape area
+  area_m2 num(14,2)
+  land_use_id >? core.code_value
+  +prov
+table land_use_area | Yerdan foydalanish zonasi
+  pkfk > geo.feature
+  use_id > core.code_value
+  shape area!
+table land_cover_area | Yer qoplami: ekin, cho'l, o'rmon, shahar
+  cover enum(tree,shrub,grass,crop,built,bare,snow,water,wetland,salt,sand)!
+  shape area!
+  tile_id >? geo.tile
+  +prov
+table water_body | Ko'l, suv ombori, hovuz, favvora havzasi
+  pkfk > geo.feature
+  kind enum(lake,reservoir,pond,pool,fountain,wetland,other)!
+  shape area!
+  surface_level_m num(8,2)
+  depth_m num(7,2)
+  is_seasonal bool! =false
+table waterway | Daryo, kanal, ariq
+  pkfk > geo.feature
+  kind enum(river,canal,stream,ditch,aryk,drain)!
+  path linez!
+  width_m num(7,2)
+  is_covered bool! =false
+  flow_direction_known bool! =false
+table green_area | Park, bog', xiyobon, dala
+  pkfk > geo.feature
+  kind enum(park,garden,square,lawn,orchard,forest,field,cemetery,other)!
+  shape area!
+  tree_density_per_ha num(8,2)
+table tree_species | Daraxt turi: chinor, terak, archa, tut
+  code text! uk
+  name i18n!
+  latin_name text
+  height_min_m num(5,2)
+  height_max_m num(5,2)
+  crown_ratio num(4,2)
+  is_evergreen bool! =false
+  season_colours json
+  asset_id >? asset.asset
+table tree | Alohida daraxt
+  pkfk > geo.feature
+  species_id >? geo.tree_species
+  location pointz!
+  height_m num(5,2)
+  crown_m num(5,2)
+  is_generated bool! =false | Qoida bo'yicha qo'yilgan, o'lchanmagan
+table planting_rule | Ko'cha va hovlilarga daraxt qo'yish qoidasi
+  code text! uk
+  context enum(street,yard,park,canal,highway)!
+  species_id >? geo.tree_species
+  spacing_m num(5,2)!
+  offset_m num(5,2)!
+  probability conf! =1
+table elevation_layer | Relyef qatlami: manba, aniqlik va bo'rttirishsiz haqiqiy balandlik
+  code text! uk
+  dataset_id > pipe.dataset
+  resolution_m num(7,2)!
+  vertical_datum text!
+  vertical_accuracy_m num(6,2)
+  coverage area
+table elevation_tile | Relyef bo'lagi: har birining o'z boshlang'ich balandligi bor, shuning uchun tog'larda ham kesilmaydi
+  layer_id > geo.elevation_layer
+  tile_id > geo.tile
+  base_height_m num(9,3)!
+  step_m num(6,4)! =0.01
+  min_m num(9,3)!
+  max_m num(9,3)!
+  file_id > asset.file
+  uk(layer_id,tile_id)
+  ck(max_m >= min_m)
+table terrain_edit | Relyefni qo'lda tekislash: yo'l, maydon, bino osti
+  shape area!
+  mode enum(flatten,raise,lower,smooth)!
+  height_m num(9,3)
+  reason text!
+  build_id >? pipe.build
+table tile | Xarita bo'lagi va uning mahalliy koordinata boshi
+  scheme enum(quadtree,game_grid)!
+  level small!
+  x int!
+  y int!
+  parent_id >? geo.tile
+  bounds area!
+  origin pointz! | Mahalliy metr hisobining boshi
+  min_height_m num(9,3)
+  max_height_m num(9,3)
+  feature_count int! =0
+  uk(scheme,level,x,y)
+table poi | Joy: do'kon, maktab, bankomat, ochiq ma'lumotdan kelgan nuqta
+  pkfk > geo.feature
+  category_id > biz.category
+  location pointz!
+  building_id >? bld.building
+  phone text
+  website text
+  opening_text text
+  branch_id >? biz.branch | Egasi tasdiqlagan yoki biz yuritayotgan filial
+  +prov
+table street_object | Ko'cha jihozi: o'rindiq, urna, simyog'och, favvora, bekat ayvoni
+  pkfk > geo.feature
+  type_id > core.code_value
+  location pointz!
+  heading_deg num(5,2)
+  asset_id >? asset.asset
+  is_breakable bool! =false
+  mass_kg num(8,2)
+  is_generated bool! =false
+table street_light | Ko'cha chirog'i va uning boshqaruvi
+  pkfk > geo.street_object
+  height_m num(5,2)
+  power_w num(7,2)
+  colour_k int
+  group_code text
+  schedule json
+table search_entry | Qidiruv indeksi: ko'cha, uy, joy, yodgorlik
+  feature_id >? geo.feature
+  address_id >? geo.address
+  admin_unit_id >? geo.admin_unit
+  title i18n!
+  search_text text!
+  weight real! =1
+  location point!
+  ck(num_nonnulls(feature_id, address_id, admin_unit_id) = 1)
