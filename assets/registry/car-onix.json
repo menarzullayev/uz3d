@@ -1,0 +1,42 @@
+{
+  "code": "car-onix",
+  "kind": "vehicle",
+  "name": {
+    "uz": "Onix"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "cars/hero-low-onix.glb",
+        "bytes": 239108,
+        "sha256": "170312d1584d80847d527a23399adba00698c0556141efd54870cd4faf21bb97",
+        "triangles": 17976
+      }
+    ],
+    "mid": [
+      {
+        "path": "cars/hero-high-onix.glb",
+        "bytes": 706624,
+        "sha256": "bc721c722316298d7a9f2ed2e59bd9125b39dcb6f970e129c7f537848c68554a",
+        "triangles": 59988
+      }
+    ],
+    "high": [
+      {
+        "path": "cars/hero-high-onix.glb",
+        "bytes": 706624,
+        "sha256": "bc721c722316298d7a9f2ed2e59bd9125b39dcb6f970e129c7f537848c68554a",
+        "triangles": 59988
+      }
+    ]
+  },
+  "size": [4.47, 1.73, 1.7],
+  "source": [
+    {
+      "title": "chevrolet onix",
+      "author": "uzb_rx7",
+      "url": "https://sketchfab.com/3d-models/none-bfd798c2695847b28ab681d42abc7056",
+      "date": "2026-12-27"
+    }
+  ]
+}

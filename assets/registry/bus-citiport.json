@@ -1,0 +1,42 @@
+{
+  "code": "bus-citiport",
+  "kind": "vehicle",
+  "name": {
+    "uz": "Isuzu Citiport avtobusi"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "cars/hero-low-citiport.glb",
+        "bytes": 208236,
+        "sha256": "c26adbbc3c20d863dd65c846795f515b86c7ad447626450fc50cdd7912ab83bf",
+        "triangles": 18002
+      }
+    ],
+    "mid": [
+      {
+        "path": "cars/hero-high-citiport.glb",
+        "bytes": 426380,
+        "sha256": "75c584564328f7360daf9ac2093243d84d276a09dbe1fdbd09d26f5f511a096d",
+        "triangles": 51677
+      }
+    ],
+    "high": [
+      {
+        "path": "cars/hero-high-citiport.glb",
+        "bytes": 426380,
+        "sha256": "75c584564328f7360daf9ac2093243d84d276a09dbe1fdbd09d26f5f511a096d",
+        "triangles": 51677
+      }
+    ]
+  },
+  "size": [11.8, 2.55, 3.05],
+  "source": [
+    {
+      "title": "Isuzu Citiport - Driving School 2016",
+      "author": "Villanueva-Jonatan-32621",
+      "url": "https://sketchfab.com/3d-models/none-cafc1b51f8424126946fec6ea12cd96b",
+      "date": "2026-12-27"
+    }
+  ]
+}

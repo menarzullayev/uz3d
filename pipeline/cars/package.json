@@ -11,5 +11,8 @@
     "@gltf-transform/extensions": "^4.5.1",
     "meshoptimizer": "catalog:",
     "sharp": "^0.35.4"
+  },
+  "devDependencies": {
+    "@uz3d/core": "workspace:*"
   }
 }

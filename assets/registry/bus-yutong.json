@@ -1,0 +1,42 @@
+{
+  "code": "bus-yutong",
+  "kind": "vehicle",
+  "name": {
+    "uz": "Yutong U12 avtobusi"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "cars/hero-low-yutong.glb",
+        "bytes": 302008,
+        "sha256": "0a9c4cf272fbf5e1a62755214b36c0423af23a17ad29e0f40f6a71e17dc579dd",
+        "triangles": 18042
+      }
+    ],
+    "mid": [
+      {
+        "path": "cars/hero-high-yutong.glb",
+        "bytes": 777004,
+        "sha256": "333e0f91f21689d60f06d0a7da914b88eb1d5231017eb54eca6bc091b5aeb9fd",
+        "triangles": 57356
+      }
+    ],
+    "high": [
+      {
+        "path": "cars/hero-high-yutong.glb",
+        "bytes": 777004,
+        "sha256": "333e0f91f21689d60f06d0a7da914b88eb1d5231017eb54eca6bc091b5aeb9fd",
+        "triangles": 57356
+      }
+    ]
+  },
+  "size": [12.87, 2.55, 3.23],
+  "source": [
+    {
+      "title": "Yutong U12sk Brt",
+      "author": "nguyenhung52caudat",
+      "url": "https://sketchfab.com/3d-models/none-18a2cb94bfb24c4ab4eb4a0d5601279b",
+      "date": "2026-12-27"
+    }
+  ]
+}
