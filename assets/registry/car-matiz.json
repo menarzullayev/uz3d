@@ -1,0 +1,42 @@
+{
+  "code": "car-matiz",
+  "kind": "vehicle",
+  "name": {
+    "uz": "Matiz"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "cars/hero-low-matiz.glb",
+        "bytes": 261500,
+        "sha256": "0be5de6c319f95c09dcf7ccda7c55f0d6bdd83bd5381519f7e074787d78c2f63",
+        "triangles": 17997
+      }
+    ],
+    "mid": [
+      {
+        "path": "cars/hero-high-matiz.glb",
+        "bytes": 526792,
+        "sha256": "5bbccd44361a40f5a9eda666915772f967b17936f25438192536df3c5f1dacb1",
+        "triangles": 43079
+      }
+    ],
+    "high": [
+      {
+        "path": "cars/hero-high-matiz.glb",
+        "bytes": 526792,
+        "sha256": "5bbccd44361a40f5a9eda666915772f967b17936f25438192536df3c5f1dacb1",
+        "triangles": 43079
+      }
+    ]
+  },
+  "size": [3.5, 1.5, 1.46],
+  "source": [
+    {
+      "title": "Daewoo Matiz",
+      "author": "nyranarod",
+      "url": "https://sketchfab.com/3d-models/none-4c13f142bf1141a8917f8bcea53068bc",
+      "date": "2026-12-27"
+    }
+  ]
+}

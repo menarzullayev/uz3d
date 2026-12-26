@@ -14,6 +14,8 @@ Originals: `<assets>/source/cars/<key>/<key>.glb`. Result: `<assets>/cars/` (`fl
 
 | Key             | Meaning                                                                                                            |
 | --------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `source`        | title, author, link and download date of the model, copied to the asset registry                                   |
+| `bus`           | registry code starts with `bus-` instead of `car-`                                                                 |
 | `name`          | shown to the player                                                                                                |
 | `size`          | metres: length scales the model, width goes to the manifest, height comes from the model                           |
 | `yaw`           | degrees to turn the model so that its front looks along +z                                                         |

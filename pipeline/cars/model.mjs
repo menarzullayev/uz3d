@@ -1434,7 +1434,7 @@ export async function model(file, spec) {
 }
 /** All levels of one car, computed in its own thread so that several cars use several cores. */
 export async function levels(file, name, spec, want) {
-  const { share, name: label, paintable, plateHeight, ...shape } = spec,
+  const { share, name: label, paintable, plateHeight, source, ...shape } = spec,
     code = createHash('sha256')
       .update(fs.readFileSync(new URL(import.meta.url)))
       .digest('hex'),

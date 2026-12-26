@@ -1,9 +1,13 @@
 import uWS from 'uWebSockets.js';
+import { randomUUID } from 'node:crypto';
 import {
+  createRegistry,
+  inOrder,
   MAX_SEEN,
   PROTOCOL,
   readInput,
   readSlow,
+  type SlowFromClient,
   type SlowFromServer,
   slowFromClient,
   snapshotBytes,
@@ -11,6 +15,7 @@ import {
   writeSlow,
   writeSnapshot,
 } from '@uz3d/core';
+import type { GameCtx, GameFeature, GameServices, Identity, Player } from './feature.ts';
 import { type Body, World } from './world.ts';
 
 export interface Options {
@@ -18,39 +23,215 @@ export interface Options {
   port: number;
   maxPlayers: number;
   city: string;
-  spawn: [number, number, number];
+  /** x, y, z, yaw */
+  spawn: [number, number, number, number];
+  features?: GameFeature[];
+  /** Turns the token of `hello` into a person. `undefined` = the token is not valid. Without it everybody is a guest. */
+  identify?(token: string | undefined): Promise<Identity | undefined>;
+  /** Lines from one address. A school or a cafe shares one address, so this is not one per person. */
+  maxPerAddress?: number;
+  /**
+   * Header that carries the visitor's address when a trusted proxy stands in front, best one the proxy overwrites
+   * (`cf-connecting-ip`). Of a list only the last entry counts: the ones before it are written by the visitor.
+   */
+  addressHeader?: string;
+  /** Milliseconds a line may stay open without a valid hello. */
+  helloWithin?: number;
+  /** Milliseconds a feature may take for one join, leave or stop before the server goes on without it. */
+  hookWithin?: number;
 }
 interface Client {
-  body?: Body;
-  /** Ids this client already knows by name. */
-  known: Set<number>;
-  /** Slow messages left in this second. */
-  budget: number;
+  address: string;
+  opened: number;
+  state: 'new' | 'joining' | 'in' | 'closed';
+  player?: Player;
+  /** Lets the next session of the same account in. */
+  over(): void | Promise<void>;
+  /** Finished when every feature has seen the player come in. */
+  joined: Promise<unknown>;
+  /** Whom this client already knows by name, and in which look. */
+  known: Map<number, { body: Body; look: number }>;
+  /** Left in this second. */
+  slowLeft: number;
+  inputsLeft: number;
 }
 type Socket = uWS.WebSocket<Client>;
 
+const SLOW_PER_SECOND = 10;
+/** A chat line goes to everybody near, so it costs more than other messages. */
+const CHAT_COST = 5;
+const INPUTS_PER_SECOND = TICK * 2;
+/** Answer of uWebSockets.js when the message was thrown away because the client does not read. */
+const DROPPED = 2;
+
+const guest = async (): Promise<Identity> => ({
+  account: `guest:${randomUUID()}`,
+  guest: true,
+  name: '',
+  adult: false,
+});
+
 export async function startServer(o: Options) {
+  const identify = o.identify ?? guest;
+  const maxPerAddress = o.maxPerAddress ?? 40;
+  const helloWithin = o.helloWithin ?? 10_000;
+  const hookWithin = o.hookWithin ?? 5000;
   const world = new World();
   const sockets = new Set<Socket>();
+  const addresses = new Map<string, number>();
+  const players = new Map<number, Socket>();
+  /** Players whose features are still saving. */
+  const leavings = new Set<Promise<void>>();
   const started = performance.now();
   const clock = () => performance.now() - started;
   const out = new DataView(new ArrayBuffer(snapshotBytes(MAX_SEEN)));
   let tickMs = 0;
   let listening: uWS.us_listen_socket | false = false;
 
-  const say = (ws: Socket, m: SlowFromServer) => void ws.send(writeSlow(m), true);
+  /** One team's mistake must not stop the city. The same mistake is printed once, then counted. */
+  const mistakes = new Map<string, number>();
+  const mistake = (name: string, e: unknown) => {
+    const key = `${name}: ${e instanceof Error ? e.message : e}`;
+    const n = (mistakes.get(key) ?? 0) + 1;
+    if (mistakes.size < 1000 || n > 1) mistakes.set(key, n);
+    if (n === 1) console.error(`feature ${name} failed`, e);
+  };
+  const guard = <T>(name: string, f: () => T): T | undefined => {
+    try {
+      const r = f();
+      if (r instanceof Promise) return r.catch((e) => mistake(name, e)) as T;
+      return r;
+    } catch (e) {
+      mistake(name, e);
+      return undefined;
+    }
+  };
+
+  /** A hook that never ends must not hold a player, or the shutdown and with it everybody else's saving. */
+  const hook = async (name: string, f: () => unknown) => {
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<void>((done) => {
+      timer = setTimeout(() => {
+        mistake(name, new Error(`no answer within ${hookWithin} ms`));
+        done();
+      }, hookWithin);
+    });
+    await Promise.race([guard(name, f), late]);
+    clearTimeout(timer);
+  };
+  /**
+   * One account is in the city once. A new session sends the old one away and waits until it has been saved,
+   * otherwise it would load what is about to change.
+   */
+  const sessions = new Map<string, { ws: Socket; client: Client; over: Promise<void> }>();
+  const send = (ws: Socket, m: SlowFromServer) => ws.send(writeSlow(m), true) !== DROPPED;
+  const ctx: GameCtx = {
+    ...createRegistry<GameServices>(),
+    world,
+    now: () => Date.now(),
+    say(id, m) {
+      const ws = players.get(id);
+      if (ws) send(ws, m);
+    },
+  };
+  const features: GameFeature[] = [];
+  for (const f of inOrder(o.features ?? [])) {
+    if (f.after?.some((n) => !features.some((g) => g.name === n))) {
+      mistake(f.name, new Error(`left out: one of ${f.after} did not start`));
+      continue;
+    }
+    try {
+      await f.start?.(ctx);
+      features.push(f);
+    } catch (e) {
+      mistake(f.name, e);
+    }
+  }
+
+  /** Says why and hangs up. */
+  const refuse = (ws: Socket, code: string) => {
+    send(ws, { type: 'error', code });
+    ws.end(1000, code);
+  };
+  const hello = async (ws: Socket, c: Client, m: Extract<SlowFromClient, { type: 'hello' }>) => {
+    if (c.state !== 'new') return void send(ws, { type: 'error', code: 'already-in' });
+    if (m.protocol !== PROTOCOL) return refuse(ws, 'old-client');
+    c.state = 'joining';
+    let who: Identity | undefined;
+    try {
+      who = await identify(m.token);
+    } catch (e) {
+      mistake('identify', e);
+      if ((c.state as Client['state']) !== 'closed') refuse(ws, 'try-later');
+      return;
+    }
+    // The line may have closed while the account was looked up; a closed socket must not be touched.
+    if ((c.state as Client['state']) === 'closed') return;
+    if (!who) return refuse(ws, 'bad-token');
+    const old = sessions.get(who.account);
+    let over = () => {};
+    const mine = { ws, client: c, over: new Promise<void>((done) => (over = done)) };
+    sessions.set(who.account, mine);
+    // A session that is sent away while it still waits is over only when the one before it is.
+    c.over = async () => {
+      await old?.over;
+      if (sessions.get(who.account) === mine) sessions.delete(who.account);
+      over();
+    };
+    if (old) {
+      if (old.client.state !== 'closed') refuse(old.ws, 'elsewhere');
+      await old.over;
+      if ((c.state as Client['state']) === 'closed') return; // `close` has already called over()
+    }
+    if (players.size >= o.maxPlayers) return refuse(ws, 'full');
+    const [x, y, z, yaw] = o.spawn;
+    const body = world.add(x, y, z, clock(), { name: who.name, kind: 'player', model: 'car-cobalt' });
+    body.yaw = yaw;
+    const player: Player = { ...who, body };
+    players.set(body.id, ws);
+    c.player = player;
+    send(ws, { type: 'welcome', id: body.id, city: o.city, spawn: o.spawn });
+    c.joined = (async () => {
+      for (const f of features) await hook(f.name, () => f.join?.(player));
+      if (c.state === 'joining') c.state = 'in';
+    })();
+  };
+
   const app = uWS.App();
   app.get('/health', (res) => {
-    res
-      .writeHeader('Content-Type', 'application/json')
-      .end(JSON.stringify({ ok: true, players: world.bodies.size, tickMs: +tickMs.toFixed(3) }));
+    const failures = [...mistakes.values()].reduce((a, b) => a + b, 0);
+    res.writeHeader('Content-Type', 'application/json').end(
+      JSON.stringify({
+        ok: true,
+        lines: sockets.size,
+        players: players.size,
+        bodies: world.bodies.size,
+        tickMs: +tickMs.toFixed(3),
+        failures,
+      }),
+    );
   });
   app.ws<Client>('/ws', {
     maxPayloadLength: 16 * 1024,
     maxBackpressure: 64 * 1024,
     idleTimeout: 30,
     upgrade(res, req, context) {
-      const data: Client = { known: new Set(), budget: 10 };
+      const told = o.addressHeader ? req.getHeader(o.addressHeader).split(',').at(-1)!.trim() : '';
+      const address = told || Buffer.from(res.getRemoteAddressAsText()).toString();
+      if ((addresses.get(address) ?? 0) >= maxPerAddress || sockets.size >= o.maxPlayers * 2) {
+        res.writeStatus('429 Too Many Requests').end();
+        return;
+      }
+      const data: Client = {
+        address,
+        opened: clock(),
+        state: 'new',
+        over: () => {},
+        joined: Promise.resolve(),
+        known: new Map(),
+        slowLeft: SLOW_PER_SECOND,
+        inputsLeft: INPUTS_PER_SECOND,
+      };
       res.upgrade(
         data,
         req.getHeader('sec-websocket-key'),
@@ -59,34 +240,59 @@ export async function startServer(o: Options) {
         context,
       );
     },
-    open: (ws) => void sockets.add(ws),
+    open(ws) {
+      const { address } = ws.getUserData();
+      addresses.set(address, (addresses.get(address) ?? 0) + 1);
+      sockets.add(ws);
+    },
     message(ws, raw) {
       const c = ws.getUserData();
-      if (c.body) {
+      if (c.player) {
         const input = readInput(raw);
-        if (input) return void world.apply(c.body, input, clock());
+        if (input) {
+          if (c.inputsLeft-- > 0) world.apply(c.player.body, input, clock());
+          return;
+        }
       }
-      if (c.budget-- <= 0) return;
+      if (c.slowLeft <= 0) return;
+      c.slowLeft--;
       const m = readSlow(slowFromClient, raw);
-      if (!m) return say(ws, { type: 'error', code: 'bad-message' });
-      if (m.type === 'hello') {
-        if (c.body) return say(ws, { type: 'error', code: 'already-in' });
-        if (m.protocol !== PROTOCOL) return say(ws, { type: 'error', code: 'old-client' });
-        if (world.bodies.size >= o.maxPlayers) return say(ws, { type: 'error', code: 'full' });
-        c.body = world.add(...o.spawn, clock());
-        return say(ws, { type: 'welcome', id: c.body.id, city: o.city, spawn: o.spawn });
+      if (!m) return void send(ws, { type: 'error', code: 'bad-message' });
+      if (m.type === 'hello') return void hello(ws, c, m);
+      const { player } = c;
+      if (!player) return void send(ws, { type: 'error', code: 'hello-first' });
+      if (m.type === 'ping') return void send(ws, { type: 'pong', at: m.at, server: clock() });
+      if (m.type === 'chat') {
+        c.slowLeft -= CHAT_COST - 1;
+        const packet = writeSlow({ type: 'chat', from: player.body.id, text: m.text });
+        ws.send(packet, true);
+        for (const b of world.near(player.body)) players.get(b.id)?.send(packet, true); // as of the last tick
+        return;
       }
-      if (!c.body) return say(ws, { type: 'error', code: 'hello-first' });
-      if (m.type === 'ping') return say(ws, { type: 'pong', at: m.at, server: clock() });
-      world.index();
-      const heard = new Set(world.near(c.body).map((b) => b.id)).add(c.body.id);
-      const packet = writeSlow({ type: 'chat', from: c.body.id, text: m.text });
-      for (const s of sockets) if (heard.has(s.getUserData().body?.id ?? -1)) s.send(packet, true);
+      if (c.state !== 'in') return void send(ws, { type: 'error', code: 'not-ready' });
+      if (!features.some((f) => guard(f.name, () => f.message?.(player, m)) === true))
+        send(ws, { type: 'error', code: 'nobody-listens' });
     },
     close(ws) {
+      const c = ws.getUserData();
+      c.state = 'closed';
       sockets.delete(ws);
-      const { body } = ws.getUserData();
-      if (body) world.remove(body.id);
+      const left = (addresses.get(c.address) ?? 1) - 1;
+      if (left > 0) addresses.set(c.address, left);
+      else addresses.delete(c.address);
+      const { player } = c;
+      if (!player) return c.over();
+      players.delete(player.body.id);
+      world.remove(player.body.id);
+      const leaving = c.joined
+        .then(async () => {
+          for (const f of features) await hook(f.name, () => f.leave?.(player));
+        })
+        .finally(() => {
+          leavings.delete(leaving);
+          c.over();
+        });
+      leavings.add(leaving);
     },
   });
 
@@ -95,26 +301,31 @@ export async function startServer(o: Options) {
     const t = performance.now();
     const time = clock();
     const fresh = ++ticks % TICK === 0;
+    for (const f of features) guard(f.name, () => f.tick?.(1 / TICK));
     world.index();
-    for (const ws of sockets) {
+    for (const ws of [...sockets]) {
       const c = ws.getUserData();
-      if (fresh) c.budget = 10;
-      if (!c.body) continue;
-      const others = world.near(c.body);
-      const unknown = others.filter((b) => !c.known.has(b.id));
-      if (unknown.length) {
-        say(ws, {
-          type: 'seen',
-          list: unknown.map((b) => ({ id: b.id, name: `Mehmon ${b.id}`, kind: 'player', model: 'car-cobalt' })),
-        });
-        for (const b of unknown) c.known.add(b.id);
+      if (fresh) {
+        c.slowLeft = Math.min(SLOW_PER_SECOND, c.slowLeft + SLOW_PER_SECOND);
+        c.inputsLeft = INPUTS_PER_SECOND;
+        if (c.state === 'new' && time - c.opened > helloWithin) {
+          ws.end(1000, 'no-hello');
+          continue;
+        }
       }
-      const gone = [...c.known].filter((id) => !world.bodies.has(id));
-      if (gone.length) {
-        say(ws, { type: 'gone', ids: gone });
-        for (const id of gone) c.known.delete(id);
-      }
-      const n = writeSnapshot(out, { time, ack: c.body.ack, me: c.body, others });
+      if (!c.player) continue;
+      const me = c.player.body;
+      const others = world.near(me);
+      const news = others.filter((b) => {
+        const k = c.known.get(b.id);
+        return !k || k.body !== b || k.look !== b.lookVersion;
+      });
+      // What a slow reader did not get is not marked as told, so it is sent again.
+      if (news.length && send(ws, { type: 'seen', list: news.map((b) => ({ id: b.id, ...b.look })) }))
+        for (const b of news) c.known.set(b.id, { body: b, look: b.lookVersion });
+      const gone = [...c.known].filter(([id, k]) => world.bodies.get(id) !== k.body).map(([id]) => id);
+      if (gone.length && send(ws, { type: 'gone', ids: gone })) for (const id of gone) c.known.delete(id);
+      const n = writeSnapshot(out, { time, ack: me.ack, me, others });
       ws.send(out.buffer.slice(0, n) as ArrayBuffer, true);
     }
     tickMs += (performance.now() - t - tickMs) * 0.05;
@@ -135,12 +346,17 @@ export async function startServer(o: Options) {
     });
   });
   loop();
+  let stopped: Promise<void> | undefined;
   return {
     world,
     port: uWS.us_socket_local_port(listening as unknown as uWS.us_listen_socket),
-    stop() {
-      clearTimeout(timer);
-      app.close();
-    },
+    /** Hangs up, lets every feature save, then ends. A second call waits for the first. */
+    stop: () =>
+      (stopped ??= (async () => {
+        clearTimeout(timer);
+        app.close();
+        while (leavings.size) await Promise.all(leavings);
+        for (const f of [...features].reverse()) await hook(f.name, () => f.stop?.());
+      })()),
   };
 }

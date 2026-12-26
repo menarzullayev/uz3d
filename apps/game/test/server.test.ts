@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { after, before, test } from 'node:test';
 import {
   PROTOCOL,
@@ -10,16 +13,53 @@ import {
   writeInput,
   writeSlow,
 } from '@uz3d/core';
+import { findFeatures, type GameCtx, type GameFeature } from '../src/feature.ts';
 import { startServer } from '../src/server.ts';
 
 let server: Awaited<ReturnType<typeof startServer>>;
+let game: GameCtx;
+const log: string[] = [];
+let broken = false;
+const jobs: GameFeature = {
+  name: 'jobs',
+  after: ['clockwork'],
+  start: (ctx) => {
+    game = ctx;
+    log.push('start jobs');
+  },
+  async join(p) {
+    await new Promise((r) => setTimeout(r, 30)); // as if a wallet were read from the database
+    log.push(`join ${p.body.id} ${p.guest && p.account.startsWith('guest:')}`);
+  },
+  leave: (p) => void log.push(`leave ${p.body.id}`),
+  stop: () => void log.push('stop jobs'),
+  message(p, m) {
+    if (m.type !== 'play') return false;
+    game.say(p.body.id, { type: 'play', events: [{ type: 'me', balance: 5, xp: 0, level: 1 }] });
+    return true;
+  },
+  tick() {
+    if (broken) throw new Error('a mistake of one team');
+  },
+};
+const clockwork: GameFeature = { name: 'clockwork', start: () => void log.push('start clockwork') };
 before(async () => {
-  server = await startServer({ host: '127.0.0.1', port: 0, maxPlayers: 3, city: 'test', spawn: [10, 0.6, -20] });
+  server = await startServer({
+    host: '127.0.0.1',
+    port: 0,
+    maxPlayers: 3,
+    city: 'test',
+    spawn: [10, 0.6, -20, 1],
+    features: [jobs, clockwork],
+  });
 });
-after(() => server.stop());
+after(async () => {
+  await server.stop();
+  assert.equal(log.at(-1), 'stop jobs');
+});
 
-async function connect() {
-  const ws = new WebSocket(`ws://127.0.0.1:${server.port}/ws`);
+async function connect(port = server.port) {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
   ws.binaryType = 'arraybuffer';
   const slow: SlowFromServer[] = [];
   let last: Snapshot | undefined;
@@ -42,8 +82,8 @@ async function connect() {
       ws.send(writeInput({ seq: ++seq, gas: 1, steer: 0, flags: 1, x, y: 0.6, z, yaw: 0 })),
   };
 }
-async function until<T>(f: () => T | undefined | false, what: string): Promise<T> {
-  for (let i = 0; i < 200; i++) {
+async function until<T>(f: () => T | undefined | false, what: string, tries = 200): Promise<T> {
+  for (let i = 0; i < tries; i++) {
     const v = f();
     if (v) return v;
     await new Promise((r) => setTimeout(r, 10));
@@ -94,13 +134,219 @@ test('strangers and garbage do not get in', async () => {
   const c = await connect();
   c.say({ type: 'chat', text: 'x' });
   await until(() => c.slow.some((m) => m.type === 'error' && m.code === 'hello-first'), 'hello first');
-  c.say({ type: 'hello', protocol: 999 });
-  await until(() => c.slow.some((m) => m.type === 'error' && m.code === 'old-client'), 'old client');
   c.ws.send(new Uint8Array([9, 9, 9]));
   await until(() => c.slow.some((m) => m.type === 'error' && m.code === 'bad-message'), 'bad message');
   c.move(0, 0);
+  c.say({ type: 'hello', protocol: 999 });
+  await until(() => c.ws.readyState === WebSocket.CLOSED, 'an old client is told and hung up');
+  assert.ok(c.slow.some((m) => m.type === 'error' && m.code === 'old-client'));
   assert.equal(server.world.bodies.size, 0);
-  c.ws.close();
   const health = (await (await fetch(`http://127.0.0.1:${server.port}/health`)).json()) as { ok: boolean };
   assert.equal(health.ok, true);
+});
+
+test('features hear joins, messages and leaving; a broken one does not stop the city', async () => {
+  assert.deepEqual(log.slice(0, 2), ['start clockwork', 'start jobs']);
+  const a = await join();
+  a.say({ type: 'play', cmd: { type: 'me' } });
+  await until(
+    () => a.slow.some((m) => m.type === 'error' && m.code === 'not-ready'),
+    'a message before the join is finished',
+  );
+  await until(() => log.includes(`join ${a.id} true`), 'join');
+  a.say({ type: 'play', cmd: { type: 'me' } });
+  await until(() => a.slow.some((m) => m.type === 'play' && m.events[0].type === 'me'), 'the answer of the feature');
+
+  broken = true;
+  const before = (await until(() => a.snapshot(), 'the first snapshot')).time;
+  await until(() => a.snapshot()!.time > before + 300, 'snapshots go on');
+  broken = false;
+  const health = (await (await fetch(`http://127.0.0.1:${server.port}/health`)).json()) as { failures: number };
+  assert.ok(health.failures > 2);
+
+  const tram = game.world.add(12, 0, -20, 0, { name: 'Tramvay', kind: 'traffic', model: 'bus-yutong' });
+  const names = () => a.slow.flatMap((m) => (m.type === 'seen' ? m.list : [])).filter((l) => l.id === tram.id);
+  await until(() => names()[0]?.name === 'Tramvay', 'a body added by a feature is introduced');
+  game.world.dress(tram, { ...tram.look, paint: 255 });
+  await until(() => names()[1]?.paint === 255, 'a new look is told once more');
+  assert.equal(names().length, 2);
+  game.world.remove(tram.id);
+  await until(() => a.slow.some((m) => m.type === 'gone' && m.ids.includes(tram.id)), 'gone');
+  a.ws.close();
+  await until(() => log.includes(`leave ${a.id}`), 'leave');
+});
+
+test('features are found by folder', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uz3d-features-'));
+  const write = (name: string, code: string) => {
+    fs.mkdirSync(path.join(dir, name));
+    fs.writeFileSync(path.join(dir, name, 'index.ts'), code);
+  };
+  write('b', "export default { name: 'b' };");
+  write('a', "export default { name: 'a' };");
+  fs.mkdirSync(path.join(dir, 'empty'));
+  assert.deepEqual(
+    (await findFeatures(dir)).map((f) => f.name),
+    ['a', 'b'],
+  );
+  write('c', 'export const x = 1;');
+  await assert.rejects(findFeatures(dir), /c\/index.ts must default-export/);
+  fs.rmSync(dir, { recursive: true });
+});
+
+const plain = {
+  host: '127.0.0.1',
+  port: 0,
+  maxPlayers: 5,
+  city: 't',
+  spawn: [0, 0, 0, 0] as [number, number, number, number],
+};
+
+test('an async mistake is counted; a feature that cannot start is left out together with those that need it', async () => {
+  const heard: string[] = [];
+  const no = async () => Promise.reject(new Error('no database'));
+  const s = await startServer({
+    ...plain,
+    features: [
+      { name: 'rejects', join: no },
+      { name: 'dead', start: no, join: () => void heard.push('dead') },
+      { name: 'needs-dead', after: ['dead'], join: () => void heard.push('needs-dead') },
+      { name: 'fine', join: () => void heard.push('fine') },
+    ],
+  });
+  const c = await connect(s.port);
+  c.say({ type: 'hello', protocol: PROTOCOL });
+  await until(() => heard.length, 'the healthy feature works');
+  const health = (await (await fetch(`http://127.0.0.1:${s.port}/health`)).json()) as { failures: number };
+  assert.deepEqual([heard, health.failures], [['fine'], 3]);
+  await s.stop();
+});
+
+test('identity: token, rejection, trouble of the account service, leaving while it answers', async () => {
+  const seen: string[] = [];
+  const s = await startServer({
+    ...plain,
+    async identify(token) {
+      await new Promise((r) => setTimeout(r, 40));
+      if (token === 'down') throw new Error('account service is down');
+      return token === 'ali' ? { account: 'a-1', guest: false, name: 'Ali', adult: true } : undefined;
+    },
+    features: [
+      {
+        name: 'f',
+        join: (p) => void seen.push(`${p.account} ${p.name} ${p.adult}`),
+        leave: (p) => void seen.push(`bye ${p.account}`),
+      },
+    ],
+  });
+  const ask = async (token?: string) => {
+    const c = await connect(s.port);
+    c.say({ type: 'hello', protocol: PROTOCOL, token });
+    return c;
+  };
+  const code = async (c: Awaited<ReturnType<typeof ask>>) => {
+    await until(() => c.ws.readyState === WebSocket.CLOSED, 'the server hangs up');
+    return c.slow.find((m) => m.type === 'error')?.code;
+  };
+  assert.equal(await code(await ask('fake')), 'bad-token');
+  assert.equal(await code(await ask('down')), 'try-later');
+  const early = await ask('ali');
+  early.ws.close();
+  const c = await ask('ali');
+  c.say({ type: 'hello', protocol: PROTOCOL, token: 'ali' });
+  await until(() => seen.length === 1, 'join');
+  assert.ok(c.slow.some((m) => m.type === 'error' && m.code === 'already-in'));
+  assert.equal(s.world.bodies.size, 1);
+  await s.stop();
+  assert.deepEqual(seen, ['a-1 Ali true', 'bye a-1']);
+});
+
+test('silent lines are closed, one address cannot take everything, a full city hangs up', async () => {
+  const s = await startServer({ ...plain, maxPlayers: 1, maxPerAddress: 2, helloWithin: 300 });
+  const a = await connect(s.port);
+  a.say({ type: 'hello', protocol: PROTOCOL });
+  await until(() => a.slow.some((m) => m.type === 'welcome'), 'welcome');
+  const silent = await connect(s.port);
+  await assert.rejects(connect(s.port), 'the third line of one address');
+  await until(() => silent.ws.readyState === WebSocket.CLOSED, 'the silent line is closed', 300);
+  const late = await connect(s.port);
+  late.say({ type: 'hello', protocol: PROTOCOL });
+  await until(() => late.ws.readyState === WebSocket.CLOSED, 'hung up');
+  assert.ok(late.slow.some((m) => m.type === 'error' && m.code === 'full'));
+  assert.equal(a.ws.readyState, WebSocket.OPEN);
+  await s.stop();
+});
+
+test('a flood of steps, messages and chat gets nobody farther', async () => {
+  const s = await startServer(plain);
+  const c = await connect(s.port);
+  c.say({ type: 'hello', protocol: PROTOCOL });
+  const { id } = await until(() => c.slow.find((m) => m.type === 'welcome'), 'welcome');
+  for (let i = 1; i <= 5000; i++) c.move(i * 2, 0);
+  for (let i = 0; i < 200; i++) c.say({ type: 'chat', text: `${i}` });
+  await new Promise((r) => setTimeout(r, 500));
+  assert.ok(s.world.bodies.get(id)!.x < 120, `moved ${s.world.bodies.get(id)!.x} m`);
+  assert.ok(c.slow.filter((m) => m.type === 'chat').length <= 2);
+  await s.stop();
+});
+
+test('an account is in the city once: the new session waits until the old one is saved', async () => {
+  const seen: string[] = [];
+  let n = 0;
+  const s = await startServer({
+    ...plain,
+    identify: async () => ({ account: 'a-1', guest: false, name: 'Ali', adult: false }),
+    features: [
+      {
+        name: 'wallet',
+        join: () => void seen.push(`load ${++n}`),
+        async leave() {
+          const k = n;
+          await new Promise((r) => setTimeout(r, 80));
+          seen.push(`saved ${k}`);
+        },
+      },
+    ],
+  });
+  const lines: Awaited<ReturnType<typeof connect>>[] = [];
+  for (let i = 0; i < 3; i++) {
+    const c = await connect(s.port);
+    c.say({ type: 'hello', protocol: PROTOCOL });
+    lines.push(c);
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  await until(() => lines[2].slow.some((m) => m.type === 'welcome'), 'the newest session is in');
+  assert.deepEqual(seen, ['load 1', 'saved 1', 'load 2']);
+  assert.equal(s.world.bodies.size, 1);
+  for (const c of lines.slice(0, 2)) {
+    await until(() => c.ws.readyState === WebSocket.CLOSED, 'the older ones are hung up');
+    assert.ok(c.slow.some((m) => m.type === 'error' && m.code === 'elsewhere'));
+  }
+  await s.stop();
+  assert.deepEqual(seen, ['load 1', 'saved 1', 'load 2', 'saved 2']);
+});
+
+test('a feature that never answers holds neither the player nor the shutdown', async () => {
+  const seen: string[] = [];
+  const never = () => new Promise<void>(() => {});
+  const s = await startServer({
+    ...plain,
+    hookWithin: 60,
+    features: [
+      { name: 'stuck', join: never, leave: never, stop: never },
+      {
+        name: 'fine',
+        join: () => void seen.push('join'),
+        leave: () => void seen.push('leave'),
+        stop: () => void seen.push('stop'),
+      },
+    ],
+  });
+  const c = await connect(s.port);
+  c.say({ type: 'hello', protocol: PROTOCOL });
+  await until(() => seen.includes('join'), 'join of the healthy feature');
+  const t = performance.now();
+  await s.stop();
+  assert.ok(performance.now() - t < 1000);
+  assert.deepEqual(seen, ['join', 'leave', 'stop']);
 });

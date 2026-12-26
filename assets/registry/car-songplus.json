@@ -1,0 +1,42 @@
+{
+  "code": "car-songplus",
+  "kind": "vehicle",
+  "name": {
+    "uz": "BYD Song Plus"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "cars/hero-low-songplus.glb",
+        "bytes": 244912,
+        "sha256": "56780cefe9d387d17f2a6047597e4876bb871f03778dbd129db05428739dceb3",
+        "triangles": 17991
+      }
+    ],
+    "mid": [
+      {
+        "path": "cars/hero-high-songplus.glb",
+        "bytes": 718128,
+        "sha256": "586f0c8caec1739ceaf9d910e95887a5f3cd9dc72142b18739eb908150e74340",
+        "triangles": 59552
+      }
+    ],
+    "high": [
+      {
+        "path": "cars/hero-high-songplus.glb",
+        "bytes": 718128,
+        "sha256": "586f0c8caec1739ceaf9d910e95887a5f3cd9dc72142b18739eb908150e74340",
+        "triangles": 59552
+      }
+    ]
+  },
+  "size": [4.71, 1.89, 1.69],
+  "source": [
+    {
+      "title": "2022 BYD Song Plus EV",
+      "author": "Ddiaz Design",
+      "url": "https://sketchfab.com/3d-models/none-dbc8a20d557042c5be32dd60bf470ae1",
+      "date": "2026-12-27"
+    }
+  ]
+}

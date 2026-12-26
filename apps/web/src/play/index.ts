@@ -7,13 +7,9 @@ import * as THREE from 'three';
 import type { Feature } from '../engine/feature.ts';
 import { ribbon } from './ribbon.ts';
 
-declare module '../engine/feature.ts' {
-  interface Services {
-    /** The connection to the game server, from the net feature. */
-    link: { send(cmd: PlayCommand): void; on(f: (events: PlayEvent[]) => void): () => void };
-    /** Translations, from packages/i18n through the interface team. Without it the keys show. */
-    i18n: { t(key: string, values?: Record<string, string | number>): string };
-  }
+/** From the ui team; looked up by name so that this folder works with or without it. */
+interface Translator {
+  t(key: string, values?: Record<string, string | number>): string;
 }
 
 type Job = Extract<PlayEvent, { type: 'job' }>;
@@ -26,13 +22,21 @@ border-radius:10px;padding:10px 14px}#play p{margin:6px 0 0}#play p:empty{displa
 
 let update: ((dt: number) => void) | undefined;
 
-export const play: Feature = {
+const play: Feature = {
   name: 'play',
+  after: ['net'],
   start(ctx) {
-    const link = ctx.find('link');
-    if (!link) return; // no server, nothing to play with
-    const t = (key: string, values: Record<string, string | number> = {}) =>
-      ctx.find('i18n')?.t(key, values) ?? [key, ...Object.values(values)].join(' ');
+    const link = ctx.use('link');
+    if (link.state === 'off') return; // built without a server, nothing to play with
+    const send = (cmd: PlayCommand) => link.send({ type: 'play', cmd });
+    /** Without the translation of a key the key itself shows. */
+    const t = (key: string, values: Record<string, string | number> = {}) => {
+      const i18n = (ctx as unknown as { find(name: string): Translator | undefined }).find('i18n');
+      try {
+        if (i18n) return i18n.t(key, values);
+      } catch {}
+      return [key, ...Object.values(values)].join(' ');
+    };
 
     const add = <K extends keyof HTMLElementTagNameMap>(tag: K, parent: Element, className = '') => {
       const e = parent.appendChild(document.createElement(tag));
@@ -42,6 +46,8 @@ export const play: Feature = {
     add('style', document.head).textContent = CSS;
     const panel = add('section', document.body);
     panel.id = 'play';
+    panel.hidden = true; // until the server says who we are
+    let known = false;
     const top = add('div', panel);
     const money = add('b', top);
     const level = add('span', top);
@@ -89,30 +95,29 @@ export const play: Feature = {
       cancel.hidden = !on;
       main.hidden = on && job?.state !== 'offered';
       parcel.hidden = on;
-      main.textContent = t(job?.state === 'offered' ? 'play.accept' : 'play.taxi.ask');
+      main.textContent = t(job?.state === 'offered' ? 'play.taxi.accept' : 'play.taxi.ask');
       parcel.textContent = t('play.delivery.ask');
-      cancel.textContent = t('play.cancel');
+      cancel.textContent = t('play.taxi.cancel');
       text.textContent = job ? describe(job) : '';
     };
     const describe = (j: Job) => {
       if (j.state === 'failed' || j.state === 'cancelled') return t(`play.${j.kind}.${j.why ?? 'cancelled'}`);
       const note = j.fragile ? ` ${t('play.condition', { condition: j.condition ?? 100 })}` : '';
       if (j.state !== 'done') return t(`play.${j.kind}.${j.state}`, { fare: j.fare }) + note;
-      const paid = { earned: j.earned ?? 0, tip: j.tip ?? 0 };
-      return j.kind === 'taxi'
-        ? t('play.taxi.done', { ...paid, rating: j.rating ?? 0 })
-        : t('play.delivery.done', { ...paid, condition: j.condition ?? 100 });
+      // Every number is passed: a translation takes the ones its sentence uses.
+      const paid = { fare: j.fare, earned: j.earned ?? 0, tip: j.tip ?? 0 };
+      return t(`play.${j.kind}.done`, { ...paid, rating: j.rating ?? 0, condition: j.condition ?? 100 });
     };
 
     const primary = () => {
-      if (job?.state === 'offered') link.send({ type: 'job', kind: job.kind, do: 'accept' });
-      else if (!live(job)) link.send({ type: 'job', kind: 'taxi', do: 'ask' });
+      if (job?.state === 'offered') send({ type: 'job', kind: job.kind, do: 'accept' });
+      else if (!live(job)) send({ type: 'job', kind: 'taxi', do: 'ask' });
     };
     const deliver = () => {
-      if (!live(job)) link.send({ type: 'job', kind: 'delivery', do: 'ask' });
+      if (!live(job)) send({ type: 'job', kind: 'delivery', do: 'ask' });
     };
     const drop = () => {
-      if (live(job)) link.send({ type: 'job', kind: job!.kind, do: 'cancel' });
+      if (live(job)) send({ type: 'job', kind: job!.kind, do: 'cancel' });
     };
     for (const [button, act] of [
       [main, primary],
@@ -144,8 +149,9 @@ export const play: Feature = {
       draw();
     };
 
-    link.on((events) => {
+    link.on('play', ({ events }) => {
       for (const e of events) {
+        if (e.type === 'me') known = true;
         // The server repeats a running job right after `me`; one it no longer knows disappears here.
         if (e.type === 'me') show(undefined);
         if (e.type === 'refused' && (e.code === 'no-job' || e.code === 'no-offer')) show(undefined);
@@ -160,11 +166,11 @@ export const play: Feature = {
         if (e.type === 'job') show(e);
       }
     });
-    show(undefined);
-    link.send({ type: 'me' });
+    show(undefined); // the server introduces the player when the connection is made, and again after every reconnect
 
     update = () => {
       const now = performance.now();
+      panel.hidden = !known || link.state !== 'in';
       if (toast.textContent && now > toastUntil) toast.textContent = '';
       const player = ctx.find('player');
       if (!live(job) || !player) return;
@@ -180,3 +186,4 @@ export const play: Feature = {
     update?.(dt);
   },
 };
+export default play;
