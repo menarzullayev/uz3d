@@ -6,7 +6,7 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/main.js",
     "types": "tsc -p tsconfig.json --noEmit",
-    "test": "tsc -p tsconfig.json && node ../../db/with-db.mjs node --test --test-force-exit --test-timeout=60000 \"test/**/*.test.mjs\"",
+    "test": "tsc -p tsconfig.json && node ../../db/with-db.mjs node --test --test-force-exit --test-concurrency=1 --test-timeout=60000 \"test/**/*.test.mjs\"",
     "db:types": "node ../../db/with-db.mjs node scripts/types.mjs"
   },
   "dependencies": {
@@ -16,6 +16,7 @@
     "@uz3d/core": "workspace:*",
     "@uz3d/game": "workspace:*",
     "fastify": "^5.12.10",
+    "jose": "^6.3.1",
     "kysely": "^0.29.10",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
