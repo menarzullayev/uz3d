@@ -33,6 +33,7 @@ test('health is ok only when the database has the migrations this code needs', a
 
   const admin = new pg.Client({ connectionString: live });
   await admin.connect();
+  await admin.query('drop database if exists behind with (force)'); // a kept TEST_DATABASE_URL is reused
   await admin.query('create database behind');
   await admin.end();
   const url = new URL(live);
