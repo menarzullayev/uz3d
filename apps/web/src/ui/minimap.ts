@@ -59,7 +59,8 @@ export function startMap(canvas: HTMLCanvasElement, streets: Street[]) {
       const size = canvas.clientWidth;
       if (!size) return;
       const dense = Math.min(devicePixelRatio, 2);
-      if (canvas.width !== size * dense) canvas.width = canvas.height = size * dense;
+      const pixels = Math.round(size * dense);
+      if (canvas.width !== pixels) canvas.width = canvas.height = pixels;
       const zoom = size / ACROSS;
       const at = (px: number, pz: number) => toMap(px - x, pz - z, yaw, zoom);
       g.setTransform(dense, 0, 0, dense, 0, 0);

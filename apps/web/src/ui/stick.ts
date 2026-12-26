@@ -31,6 +31,7 @@ export function bindStick(pad: HTMLElement, ring: HTMLElement, knob: HTMLElement
     ring.style.left = ring.style.top = knob.style.transform = '';
     pad.classList.remove('held');
   };
+  pad.addEventListener('contextmenu', (e) => e.preventDefault()); // a long press must not open a menu
   pad.addEventListener('pointerdown', (e) => {
     if (thumb) return; // a second finger does not move the first one's centre
     thumb = { id: e.pointerId, x: e.clientX, y: e.clientY };

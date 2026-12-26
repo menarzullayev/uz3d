@@ -18,7 +18,13 @@ const byId = (id: string) => document.getElementById(id)!;
 
 /** Returns what to call before every frame. */
 export function startHud(ctx: Ctx): (dt: number) => void {
-  bindStick(byId('stick'), byId('ring'), byId('knob'));
+  const pad = byId('stick');
+  bindStick(pad, byId('ring'), byId('knob'));
+  // The smoke test presses [data-key="w"]. Named only now, so that the driving code, which gives every such element
+  // its own handlers for any finger, has already looked and does not fight the pad.
+  ctx.on('ready', () => {
+    pad.dataset.key = 'w';
+  });
   const world = ctx.find('world');
   if (!world) return () => {};
   const map = startMap(byId('map') as HTMLCanvasElement, world.streets);

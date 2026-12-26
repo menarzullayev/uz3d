@@ -75,8 +75,12 @@ button:focus-visible {
   pointer-events: none;
 }
 
-/* wide screens have room for the map in the corner above */
+/* wide screens have room for the map in the corner above; the buttons keep out of that corner */
 @media (orientation: landscape) {
+  #top {
+    padding: 0 152px;
+  }
+
   #map {
     left: auto;
     right: 12px;
@@ -117,7 +121,7 @@ button:focus-visible {
 #ring {
   position: absolute;
   left: calc(100% - 100px);
-  top: calc(100% - 112px - env(safe-area-inset-bottom));
+  top: max(70px, calc(100% - 112px - env(safe-area-inset-bottom))); /* the pad clips what sticks out */
   width: 136px;
   height: 136px;
   translate: -50% -50%;
@@ -179,6 +183,18 @@ button:focus-visible {
 
 #stick.used #hint {
   display: none;
+}
+
+/* a small phone held sideways: a smaller map keeps clear of the ring */
+@media (orientation: landscape) and (max-height: 340px) {
+  #map {
+    width: 104px;
+    height: 104px;
+  }
+
+  #top {
+    padding: 0 128px;
+  }
 }
 
 /* the pad is low on a phone held sideways: the hint goes beside the ring */
