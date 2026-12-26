@@ -1,0 +1,81 @@
+// The menu: language, picture quality and how to drive. Loaded only when somebody opens it.
+import { type Key, LANG_NAMES, LANGS, type Lang, translate } from '@uz3d/i18n';
+import { createRoot } from 'react-dom/client';
+import { chosenQuery, QUALITY_CHOICES, read, TIER_KEY, write } from './settings.ts';
+import { Sheet } from './sheet.tsx';
+
+interface Choice {
+  legend: string;
+  name: string;
+  value: string;
+  options: readonly (readonly [string, string])[];
+  onChoose(value: string): void;
+}
+
+function Choices({ legend, name, value, options, onChoose }: Choice) {
+  return (
+    <fieldset className="uz-seg">
+      <legend>{legend}</legend>
+      {options.map(([option, label]) => (
+        <label key={option}>
+          <input type="radio" name={name} checked={option === value} onChange={() => onChoose(option)} />
+          {label}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+function Menu({ lang, onClose }: { lang: Lang; onClose(): void }) {
+  const t = (key: Key) => translate(lang, key);
+  // the city, the car and every text are built at start: a new choice is a new start
+  const restart = (name: 'lang' | 'tier', value: string) => {
+    location.search = chosenQuery(location.search, name, value);
+  };
+  const tier = new URLSearchParams(location.search).get('tier') ?? read(TIER_KEY) ?? 'auto';
+  const driving: Key[] = matchMedia('(pointer:coarse)').matches
+    ? ['hud.stick']
+    : ['help.drive', 'help.handbrake', 'help.keys', 'help.menu'];
+  return (
+    <Sheet title={t('menu.title')} closeLabel={t('ui.close')} onClose={onClose}>
+      <Choices
+        legend={t('menu.language')}
+        name="lang"
+        value={lang}
+        options={LANGS.map((l) => [l, LANG_NAMES[l]] as const)}
+        onChoose={(l) => restart('lang', l)}
+      />
+      <Choices
+        legend={t('menu.quality')}
+        name="tier"
+        value={tier}
+        options={QUALITY_CHOICES.map((q) => [q, t(`menu.quality.${q}`)] as const)}
+        onChoose={(q) => {
+          write(TIER_KEY, q);
+          restart('tier', q);
+        }}
+      />
+      <h3>{t('menu.driving')}</h3>
+      {driving.map((key) => (
+        <p key={key}>{t(key).replaceAll('`', '')}</p>
+      ))}
+    </Sheet>
+  );
+}
+
+let close: (() => void) | undefined;
+
+export function openMenu(lang: Lang): void {
+  if (close) return;
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  close = () => {
+    close = undefined;
+    // not while React is still handling the close that brought us here
+    queueMicrotask(() => {
+      root.unmount();
+      host.remove();
+    });
+  };
+  root.render(<Menu lang={lang} onClose={close} />);
+}

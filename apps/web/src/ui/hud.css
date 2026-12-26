@@ -55,6 +55,18 @@ button:focus-visible {
   pointer-events: auto;
 }
 
+/* a narrow phone: four signs in one row */
+@media (max-width: 420px) {
+  #top {
+    gap: 6px;
+  }
+
+  #top .uz-btn {
+    padding-inline: 12px;
+    font-size: 1.1rem;
+  }
+}
+
 #info {
   position: fixed;
   left: 12px;
