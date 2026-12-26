@@ -1,0 +1,116 @@
+// A small town and a driver for the job tests.
+import assert from 'node:assert/strict';
+import {
+  type Car,
+  type Change,
+  createPlay,
+  type JobKind,
+  nearest,
+  type PlayEvent,
+  type Road,
+  roadGraph,
+  wayBetween,
+} from '../../src/rules/index.ts';
+
+/** A town of 2 x 2 km: streets every 100 m, with a point at every crossing. */
+const roads: Road[] = [];
+for (let i = -10; i <= 10; i++) {
+  const along = Array.from({ length: 21 }, (_, k) => (k - 10) * 100);
+  roads.push({ line: along.flatMap((v) => [v, i * 100]) }, { line: along.flatMap((v) => [i * 100, v]) });
+}
+export const graph = roadGraph(roads);
+export const START = Date.UTC(2027, 4, 3, 6);
+
+export function town() {
+  let seed = 5;
+  let ids = 0;
+  const sent: PlayEvent[] = [];
+  const stored: Change[] = [];
+  let now = START;
+  const play = createPlay({
+    roads,
+    send: (_, events) => sent.push(...events),
+    store: (c) => stored.push(c),
+    random: () => (seed = (seed * 48271) % 2147483647) / 2147483647,
+    newId: () => `job-${++ids}`,
+  });
+  const car: Car = { x: 0, z: 0, speed: 0 };
+  assert.equal(play.join(1, 'p', car), true);
+  const wait = (seconds: number) => {
+    for (let i = 0; i < seconds * 10; i++) play.tick((now += 100));
+  };
+  /** Drives the streets to a point like a car, gathering speed and braking at 3 m/s2, then stands still. */
+  const drive = (to: [number, number], metresPerSecond = 12, rest = 0) => {
+    const way = wayBetween(graph, nearest(graph, car.x, car.z), nearest(graph, ...to))!;
+    let left = way.metres + Math.hypot(way.line[0] - car.x, way.line[1] - car.z);
+    let speed = 0;
+    let i = 0;
+    while (i < way.line.length) {
+      // With `rest` the car does not brake: it rolls past at that speed or more.
+      speed = Math.max(0.5, Math.min(metresPerSecond, speed + 0.3, rest ? 99 : Math.sqrt(6 * Math.max(0, left))));
+      let step = speed / 10;
+      while (step > 1e-9 && i < way.line.length) {
+        const dx = way.line[i] - car.x;
+        const dz = way.line[i + 1] - car.z;
+        const far = Math.hypot(dx, dz);
+        const part = Math.min(far, step);
+        if (far > 1e-6) {
+          car.x += (dx / far) * part;
+          car.z += (dz / far) * part;
+        }
+        step -= part;
+        left -= part;
+        if (part >= far) i += 2;
+      }
+      car.speed = speed;
+      play.tick((now += 100));
+    }
+    car.speed = rest;
+    wait(0.2);
+  };
+  const command = (what: 'ask' | 'accept' | 'cancel', kind: JobKind = 'taxi') =>
+    play.command(1, { type: 'job', kind, do: what }, now);
+  const me = () => {
+    play.command(1, { type: 'me' }, now);
+    return sent.at(-1) as Extract<PlayEvent, { type: 'me' }>;
+  };
+  const job = () => sent.findLast((e) => e.type === 'job')!;
+  const refusals = () => sent.flatMap((e) => (e.type === 'refused' ? [e.code] : []));
+  /** Drives in jerks: two seconds at a brisk speed, two seconds stopped dead. */
+  const jerk = (to: [number, number]) => {
+    const way = wayBetween(graph, nearest(graph, car.x, car.z), nearest(graph, ...to))!;
+    let ticks = 0;
+    for (let i = 2; i < way.line.length; ) {
+      const moving = ticks++ % 40 < 20;
+      let step = moving ? 1.8 : 0;
+      while (step > 1e-9 && i < way.line.length) {
+        const dx = way.line[i] - car.x;
+        const dz = way.line[i + 1] - car.z;
+        const left = Math.hypot(dx, dz);
+        const part = Math.min(left, step);
+        if (left > 1e-6) {
+          car.x += (dx / left) * part;
+          car.z += (dz / left) * part;
+        }
+        step -= part;
+        if (part >= left) i += 2;
+      }
+      car.speed = moving ? 18 : 0;
+      play.tick((now += 100));
+    }
+    car.speed = 0;
+    wait(0.2);
+  };
+  const at = () => now;
+  return { play, car, sent, stored, wait, drive, jerk, command, me, job, refusals, at };
+}
+
+/** Ask, accept, pick up and arrive. */
+export function ride(t: ReturnType<typeof town>, speed = 12) {
+  t.wait(5);
+  t.command('ask');
+  t.command('accept');
+  t.drive(t.job().target);
+  assert.equal(t.job().state, 'picked_up');
+  t.drive(t.job().target, speed);
+}

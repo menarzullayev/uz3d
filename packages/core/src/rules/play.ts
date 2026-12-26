@@ -2,12 +2,13 @@
  * The play rules of one server: who has how much, who is on which job. No network and no clock of its own:
  * the game server calls it, gives it the cars it has accepted and the wall time, and sends what comes back.
  */
+
+import { acceptJob, type Car, cancelJob, type Job, jobLive, jobReward, offerJob, stepJob } from './jobs.ts';
 import { type Book, newBook, openWallet, type Row } from './ledger.ts';
 import { newProgress, type Progress } from './level.ts';
 import type { PlayCommand, PlayEvent } from './messages.ts';
 import { me, reward, type XpEntry } from './reward.ts';
 import { nearest, type Road, roadGraph, wayBetween } from './roads.ts';
-import { acceptTaxi, type Car, cancelTaxi, offerTaxi, stepTaxi, type TaxiJob, taxiLive, taxiReward } from './taxi.ts';
 
 /** A new offer comes no sooner than this, so asking cannot be used to shop for the best fare. */
 const BETWEEN_OFFERS = 5000;
@@ -25,7 +26,7 @@ export interface Change {
   /** game.xp_entry */
   xp?: XpEntry;
   /** game.job_order */
-  job: TaxiJob;
+  job: Job;
 }
 export interface PlayOptions {
   roads: Road[];
@@ -42,7 +43,7 @@ interface Seat {
   /** The live object the server keeps up to date. */
   car: Car;
   progress: Progress;
-  job?: TaxiJob;
+  job?: Job;
 }
 
 export function createPlay(o: PlayOptions) {
@@ -52,27 +53,29 @@ export function createPlay(o: PlayOptions) {
   /** By player, so that leaving and coming back does not skip the wait. */
   const nextOffer = new Map<string, number>();
 
-  const report = (seat: Seat, job: TaxiJob, now: number): PlayEvent => {
+  const report = (seat: Seat, job: Job, now: number): PlayEvent => {
     const target = job.state === 'picked_up' || job.state === 'done' ? job.dropoff : job.pickup;
-    const way = taxiLive(job)
+    const way = jobLive(job)
       ? wayBetween(graph, nearest(graph, seat.car.x, seat.car.z), nearest(graph, ...target))
       : undefined;
     return {
       type: 'job',
-      kind: 'taxi',
+      kind: job.kind,
       state: job.state,
       target,
       route: way?.line.map((v) => Math.round(v * 10) / 10) ?? [],
       fare: job.fare,
-      secondsLeft: taxiLive(job) ? Math.max(0, Math.round((job.deadline - now) / 1000)) : 0,
+      secondsLeft: jobLive(job) ? Math.max(0, Math.round((job.deadline - now) / 1000)) : 0,
+      ...(job.kind === 'delivery' ? { fragile: job.fragile, condition: job.condition } : {}),
+      earned: job.earned,
       rating: job.rating,
       tip: job.tip,
       why: job.why,
     };
   };
 
-  const ended = (id: number, seat: Seat, job: TaxiJob, now: number) => {
-    const paid = job.state === 'done' ? reward(book, seat.progress, taxiReward(job, seat.player), now) : undefined;
+  const ended = (id: number, seat: Seat, job: Job, now: number) => {
+    const paid = job.state === 'done' ? reward(book, seat.progress, jobReward(job, seat.player), now) : undefined;
     o.store?.({ player: seat.player, rows: paid?.rows ?? [], xp: paid?.xp, job });
     o.send(id, [report(seat, job, now), ...(paid?.events ?? [])]);
   };
@@ -88,7 +91,7 @@ export function createPlay(o: PlayOptions) {
     leave(id: number) {
       const seat = seats.get(id);
       if (!seat) return;
-      if (seat.job && cancelTaxi(seat.job)) o.store?.({ player: seat.player, rows: [], job: seat.job });
+      if (seat.job && cancelJob(seat.job)) o.store?.({ player: seat.player, rows: [], job: seat.job });
       book.balances.delete(seat.player);
       seats.delete(id);
     },
@@ -99,29 +102,29 @@ export function createPlay(o: PlayOptions) {
       const { job } = seat;
       if (cmd.type === 'me') {
         // A client that (re)connects forgets its job and hears it again here.
-        const running = job && taxiLive(job) ? [report(seat, job, now)] : [];
+        const running = job && jobLive(job) ? [report(seat, job, now)] : [];
         return o.send(id, [me(book, seat.progress, seat.player), ...running]);
       }
       if (cmd.do === 'ask') {
-        if (job && taxiLive(job)) return refuse('busy');
+        if (job && jobLive(job)) return refuse('busy');
         if (now < (nextOffer.get(seat.player) ?? 0)) return refuse('wait');
         nextOffer.set(seat.player, now + BETWEEN_OFFERS);
-        seat.job = offerTaxi(o.newId(), seat.car, graph, o.random, now);
+        seat.job = offerJob(cmd.kind, o.newId(), seat.car, graph, o.random, now);
         return seat.job ? o.send(id, [report(seat, seat.job, now)]) : refuse('no-ride-here');
       }
       if (cmd.do === 'accept') {
-        if (!job || !acceptTaxi(job, seat.car, now)) return refuse('no-offer');
+        if (!job || !acceptJob(job, seat.car, now)) return refuse('no-offer');
         return o.send(id, [report(seat, job, now)]);
       }
-      if (!job || !cancelTaxi(job)) return refuse('no-job');
+      if (!job || !cancelJob(job)) return refuse('no-job');
       ended(id, seat, job, now);
     },
     /** Call every server tick with the wall time in ms. */
     tick(now: number) {
       for (const [id, seat] of seats) {
         const { job } = seat;
-        if (!job || !taxiLive(job) || !stepTaxi(job, seat.car, now)) continue;
-        if (taxiLive(job)) o.send(id, [report(seat, job, now)]);
+        if (!job || !jobLive(job) || !stepJob(job, seat.car, now)) continue;
+        if (jobLive(job)) o.send(id, [report(seat, job, now)]);
         else ended(id, seat, job, now);
       }
     },

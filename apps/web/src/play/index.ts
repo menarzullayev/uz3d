@@ -1,7 +1,8 @@
 // The jobs on screen: money and level, the order panel, the way on the road and the place to go to.
 // It only shows what the server says and sends what the player asks; every rule is decided on the server.
+
+import { JOB } from '@uz3d/core/rules/jobs';
 import type { PlayCommand, PlayEvent } from '@uz3d/core/rules/messages';
-import { TAXI } from '@uz3d/core/rules/taxi';
 import * as THREE from 'three';
 import type { Feature } from '../engine/feature.ts';
 import { ribbon } from './ribbon.ts';
@@ -53,10 +54,11 @@ export const play: Feature = {
     const far = add('span', way);
     const left = add('span', way);
     const main = add('button', panel);
+    const parcel = add('button', panel);
     const cancel = add('button', panel);
     const toast = add('p', panel, 'toast');
     toast.setAttribute('role', 'status');
-    main.type = cancel.type = 'button';
+    main.type = parcel.type = cancel.type = 'button';
 
     let job: Job | undefined;
     let deadline = 0;
@@ -69,7 +71,7 @@ export const play: Feature = {
     const beam = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false, fog: false });
     const road = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.7, depthWrite: false });
     const marker = new THREE.Group();
-    const ring = new THREE.Mesh(new THREE.RingGeometry(TAXI.reach - 1.5, TAXI.reach, 48), beam);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(JOB.reach - 1.5, JOB.reach, 48), beam);
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.35;
     const post = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 60, 12, 1, true), beam);
@@ -86,26 +88,35 @@ export const play: Feature = {
       way.hidden = !on;
       cancel.hidden = !on;
       main.hidden = on && job?.state !== 'offered';
-      main.textContent = t(job?.state === 'offered' ? 'play.taxi.accept' : 'play.taxi.ask');
-      cancel.textContent = t('play.taxi.cancel');
-      text.textContent = !job
-        ? ''
-        : job.state === 'done'
-          ? t('play.taxi.done', { fare: job.fare, tip: job.tip ?? 0, rating: job.rating ?? 0 })
-          : job.state === 'failed' || job.state === 'cancelled'
-            ? t(`play.taxi.${job.why ?? 'cancelled'}`)
-            : t(`play.taxi.${job.state}`, { fare: job.fare });
+      parcel.hidden = on;
+      main.textContent = t(job?.state === 'offered' ? 'play.accept' : 'play.taxi.ask');
+      parcel.textContent = t('play.delivery.ask');
+      cancel.textContent = t('play.cancel');
+      text.textContent = job ? describe(job) : '';
+    };
+    const describe = (j: Job) => {
+      if (j.state === 'failed' || j.state === 'cancelled') return t(`play.${j.kind}.${j.why ?? 'cancelled'}`);
+      const note = j.fragile ? ` ${t('play.condition', { condition: j.condition ?? 100 })}` : '';
+      if (j.state !== 'done') return t(`play.${j.kind}.${j.state}`, { fare: j.fare }) + note;
+      const paid = { earned: j.earned ?? 0, tip: j.tip ?? 0 };
+      return j.kind === 'taxi'
+        ? t('play.taxi.done', { ...paid, rating: j.rating ?? 0 })
+        : t('play.delivery.done', { ...paid, condition: j.condition ?? 100 });
     };
 
     const primary = () => {
-      if (job?.state === 'offered') link.send({ type: 'job', kind: 'taxi', do: 'accept' });
+      if (job?.state === 'offered') link.send({ type: 'job', kind: job.kind, do: 'accept' });
       else if (!live(job)) link.send({ type: 'job', kind: 'taxi', do: 'ask' });
     };
+    const deliver = () => {
+      if (!live(job)) link.send({ type: 'job', kind: 'delivery', do: 'ask' });
+    };
     const drop = () => {
-      if (live(job)) link.send({ type: 'job', kind: 'taxi', do: 'cancel' });
+      if (live(job)) link.send({ type: 'job', kind: job!.kind, do: 'cancel' });
     };
     for (const [button, act] of [
       [main, primary],
+      [parcel, deliver],
       [cancel, drop],
     ] as const) {
       button.onclick = () => {
@@ -114,8 +125,10 @@ export const play: Feature = {
       };
     }
     addEventListener('keydown', (e) => {
-      if (e.code === 'KeyT' && !e.repeat) primary();
-      if (e.code === 'KeyX' && !e.repeat) drop();
+      if (e.repeat) return;
+      if (e.code === 'KeyT') primary();
+      if (e.code === 'KeyY') deliver();
+      if (e.code === 'KeyX') drop();
     });
 
     const show = (next: Job | undefined) => {
