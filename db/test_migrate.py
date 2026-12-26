@@ -87,6 +87,11 @@ def real_migrations():
         "drop index geo.street_search_key_idx",
         "grant select on core.language to public",
         "alter table core.unit alter column quantity drop not null",
+        "alter table core.unit enable row level security",
+        "create policy p on core.unit using (true)",
+        "grant usage on schema core to public",
+        "grant select (code) on core.unit to public",
+        "alter table core.unit set (fillfactor = 70)",
     ):
         seen = sql("model", f"begin; {drift};\n{(HERE / 'fingerprint.sql').read_text(encoding='utf-8')}\nrollback;")
         check(seen != model, f"the fingerprint misses: {drift}")
@@ -99,9 +104,20 @@ def real_migrations():
         ok("uz3d", "up", "--to", v)
         states.append(fingerprint("uz3d"))
         if len(states) == 1:  # data written before the later migrations must survive them
-            sql("uz3d", "insert into core.code_list(code, name) values ('survivor', '{\"uz\":\"x\"}')")
+            sql("uz3d", """
+                insert into core.code_list(code, name) values ('survivor', '{"uz":"x"}');
+                insert into core.language(code, name, script) values ('old', '{"uz":"x"}', 'latin');
+                insert into geo.admin_unit(level, name, soato) values ('city', '{"uz":"x"}', 'survivor');
+                insert into geo.feature(class, centroid) values ('building', 'SRID=4326;POINT(69.24 41.31)');
+                insert into geo.feature_name(feature_id, language_id, kind, value, search_key)
+                  select f.id, l.id, 'official', 'Toşkent Çorsu', 'toşkent çorsu' from geo.feature f, core.language l;
+                insert into geo.street(admin_unit_id, name, kind, search_key)
+                  select id, '{"uz":"Şota"}', 'street', 'şota köçasi' from geo.admin_unit;""")
     same(states[-1], model, "migrations and the model give different schemas")
     check("applied" not in ok("uz3d", "up"), "a second up does nothing")
+    keys = "select (select search_key from geo.feature_name) || '|' || (select search_key from geo.street)"
+    check(sql("uz3d", keys) == "toshkent chorsu|shota kochasi", "stored search keys follow the new alphabet", sql("uz3d", keys))
+    refused("uz3d", "up", "four digit number", "--to", "2")
 
     step("revert every step and apply again")
     for i in range(len(versions) - 1, 0, -1):
@@ -137,7 +153,7 @@ def runner():
         put = lambda name, text: (folder / name).write_text(text, encoding="utf-8")
         put("0001_a.sql", "create table a(x int);")
         put("0001_a.down.sql", "drop table a;")
-        put("0002_b.sql", "create table b(x text default 'Ö Ğ Ş Ç'); select pg_sleep(1);")
+        put("0002_b.sql", "create table b(x text default 'Ö Ğ Ş Ç');\nselect pg_sleep(1);\n")
         tables = lambda db: sql(db, "select coalesce(string_agg(tablename, ',' order by tablename), '') from pg_tables "
                                     "where schemaname = 'public' and tablename <> 'schema_migration'")
         recorded = lambda db: sql(db, "select string_agg(version, ',' order by version) from public.schema_migration")
@@ -152,12 +168,13 @@ def runner():
         step("edited and unknown files")
         put("0001_a.sql", "create table a(x bigint);")
         refused("runner", "up", "0001_a was changed", *args)
-        (folder / "0001_a.sql").write_bytes(b"create table a(x int);")
-        ok("runner", "up", *args)
-        put("0001_a.sql", "create table a(x int);\n")
-        (folder / "0002_b.sql").write_bytes((folder / "0002_b.sql").read_bytes().replace(b"\n", b"\r\n"))
-        refused("runner", "up", "0001_a was changed", *args)  # an added line is a change
         put("0001_a.sql", "create table a(x int);")
+        unix = (folder / "0002_b.sql").read_bytes().replace(b"\r\n", b"\n")
+        (folder / "0002_b.sql").write_bytes(unix.replace(b"\n", b"\r\n"))
+        ok("runner", "up", *args)  # another line ending is not a change
+        (folder / "0002_b.sql").write_bytes(unix + b"\n")
+        refused("runner", "up", "0002_b was changed", *args)  # an added line is
+        (folder / "0002_b.sql").write_bytes(unix)
         (folder / "0002_b.sql").rename(folder / "kept.txt")
         refused("runner", "up", "does not know", *args)
         refused("runner", "down", "does not know", *args)

@@ -2,12 +2,13 @@
 
 -- Search key: one form for every Uzbek alphabet (new, current Latin, Cyrillic), all apostrophe variants removed.
 create function core.search_key(value text) returns text language sql immutable strict parallel safe as $$
-  select trim(regexp_replace(
+  select trim(regexp_replace(replace(replace(
     translate(
       replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(lower(normalize(value)),
         'ш','sh'),'щ','sh'),'ч','ch'),'ю','yu'),'я','ya'),'ё','yo'),'ц','ts'),'ж','j'),'ў','o'),'ғ','g'),'ş','sh'),'ç','ch'),
       'öğабвгдезийклмнопрстуфхыэқҳъь' || 'ʻʼ‘’`´''ʹ',
       'ogabvgdeziyklmnoprstufxieqh'),
+    'ye', 'e'), 'ts', 's'),  -- Cyrillic е and ц are written both ways in Latin
     '\s+', ' ', 'g'))
 $$;
 comment on function core.search_key(text) is 'Qidiruv kaliti: kirill va lotin bir xil ko''rinishga keladi, apostroflar olib tashlanadi';

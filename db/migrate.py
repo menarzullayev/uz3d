@@ -13,7 +13,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-LOCK = "select pg_advisory_lock(hashtextextended('uz3d.migrate', 0)) \\g /dev/null"
+LOCK = "do $lock$ begin perform pg_advisory_lock(hashtextextended('uz3d.migrate', 0)); end $lock$;"
 HEAD = f"""\\set ON_ERROR_STOP on
 set client_min_messages = warning;
 {LOCK}
@@ -39,7 +39,7 @@ def files(folder):
 
 
 def read(path):
-    return path.read_text(encoding="utf-8").replace("\r\n", "\n")
+    return path.read_text(encoding="utf-8")  # universal newlines: a CRLF checkout has the same checksum
 
 
 def refuse_if(condition, message):
@@ -109,6 +109,8 @@ def main(argv):
     found = files(a.dir)
     if not found:
         sys.exit(f"no migrations in {a.dir}")
+    if a.to and a.to not in {v[:4] for v, _, _ in found}:
+        sys.exit(f"--to takes the four digit number of a migration, got {a.to}")
     script = up_script(found, a.to) if a.action == "up" else down_script(found)
     return subprocess.run([*psql, "-X", "-q", "-v", "ON_ERROR_STOP=1"], input=script.encode()).returncode
 
