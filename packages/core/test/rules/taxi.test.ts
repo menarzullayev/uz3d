@@ -20,8 +20,8 @@ test('a ride from the order to the money, played to the end', () => {
   const earned = done.fare + done.tip!;
   const [change] = t.stored;
   assert.deepEqual([change.rows.length, change.rows[0].delta, change.rows[0].reason], [1, earned, 'taxi']);
-  assert.ok(change.job.routeM >= JOB.rideShort && change.job.routeM <= JOB.rideLong);
-  assert.equal(done.fare, fareFor('taxi', change.job.routeM));
+  assert.ok(change.job!.routeM >= JOB.rideShort && change.job!.routeM <= JOB.rideLong);
+  assert.equal(done.fare, fareFor('taxi', change.job!.routeM));
   assert.equal(change.xp!.rule, 'taxi');
   assert.deepEqual([t.me().balance, t.me().xp], [earned, change.xp!.amount]);
   t.wait(60);
@@ -157,7 +157,7 @@ test('asking who I am repeats a running job, so a client that reconnects finds i
   t.play.command(1, { type: 'me' }, t.at());
   assert.deepEqual(
     t.sent.map((e) => e.type),
-    ['me', 'job'],
+    ['me', 'album', 'job'],
   );
 });
 
@@ -168,11 +168,14 @@ test('one player sits once; leaving mid ride pays nothing and frees the wallet',
   t.command('ask');
   t.command('accept');
   t.play.leave(1);
-  assert.equal(t.stored.at(-1)!.job.state, 'cancelled');
+  assert.equal(t.stored.at(-1)!.job!.state, 'cancelled');
   assert.equal(t.stored.at(-1)!.rows.length, 0);
   assert.equal(t.play.join(2, 'p', t.car, { balance: 777, progress: { xp: 120, day: 0, today: {} } }), true);
   t.play.command(2, { type: 'me' }, START);
-  assert.deepEqual(t.sent.at(-1), { type: 'me', balance: 777, xp: 120, level: 2 });
+  assert.deepEqual(
+    t.sent.findLast((e) => e.type === 'me'),
+    { type: 'me', balance: 777, xp: 120, level: 2 },
+  );
 });
 
 test('where there is no street there is no order', () => {

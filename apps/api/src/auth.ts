@@ -1,7 +1,9 @@
-// Accounts and sessions. A session token is `<session id>.<secret>`; only a hash of the secret is stored.
+// Accounts, ways of signing in and sessions. A session token is `<session id>.<secret>`; only a hash of the secret is stored.
 import { createHash, type KeyObject, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import {
+  Body,
   type CanActivate,
+  ConflictException,
   Controller,
   createParamDecorator,
   type ExecutionContext,
@@ -11,6 +13,7 @@ import {
   HttpCode,
   HttpException,
   Injectable,
+  Param,
   Post,
   Req,
   ServiceUnavailableException,
@@ -21,12 +24,16 @@ import { network } from '@uz3d/game/network';
 import { signingKey, signTicket, TICKET_SECONDS } from '@uz3d/game/ticket';
 import type { FastifyRequest } from 'fastify';
 import type { Kysely } from 'kysely';
+import { z } from 'zod';
 import { Db, type Tables } from './db.ts';
 import { Limit } from './limit.ts';
+import { IdTokens, type Provider } from './providers.ts';
 
 /** A session lives this long after its last use. */
 const SESSION_DAYS = 90;
 const DAY = 86_400_000;
+/** How fresh a session must be to add a sign-in to an account that already has one. */
+const RECENT = 600_000;
 const TOKEN = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.([A-Za-z0-9_-]{43})$/;
 const CLOSED = ['suspended', 'deletion_requested', 'deleted'];
 /** Without 0, O, 1, I and L, so a code can be read aloud. */
@@ -54,20 +61,52 @@ export class Auth {
     else console.warn('TICKET_PRIVATE_KEY is not set: login to the game is off');
   }
 
-  /** Account, public profile and player together, or nothing. */
-  async createGuest(): Promise<{ token: string; account: Me }> {
+  /** Account, public profile and player together; call it inside a transaction. */
+  private async create(q: Kysely<Tables>, state: 'guest' | 'active'): Promise<string> {
     const code = Array.from({ length: 10 }, () => LETTERS[randomInt(LETTERS.length)]).join('');
-    const name = `Mehmon ${randomInt(1000, 10_000)}`;
-    return this.db.q.transaction().execute(async (q) => {
-      const { id } = await q
-        .insertInto('iam.account')
-        .values({ public_code: code, state: 'guest' })
-        .returning('id')
-        .executeTakeFirstOrThrow();
-      await q.insertInto('iam.profile').values({ account_id: id, display_name: name }).execute();
-      await q.insertInto('game.player').values({ account_id: id }).execute();
-      const token = await this.open(q, id);
-      return { token, account: { code, name, state: 'guest', age: 'teen' as const } };
+    // never the provider's name of the person: the player chooses what others see
+    const name = `${state === 'guest' ? 'Mehmon' : 'Öyinçi'} ${randomInt(1000, 10_000)}`;
+    const { id } = await q
+      .insertInto('iam.account')
+      .values({ public_code: code, state })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await q.insertInto('iam.profile').values({ account_id: id, display_name: name }).execute();
+    await q.insertInto('game.player').values({ account_id: id }).execute();
+    return id;
+  }
+
+  private async signedIn(q: Kysely<Tables>, account: string): Promise<{ token: string; account: Me }> {
+    const token = await this.open(q, account);
+    return { token, account: this.describe(await this.profile(account, q)) };
+  }
+
+  createGuest(): Promise<{ token: string; account: Me }> {
+    return this.db.q.transaction().execute(async (q) => this.signedIn(q, await this.create(q, 'guest')));
+  }
+
+  /**
+   * Signs in, or up, with what a provider vouched for. With a session the sign-in is added to that account, so a
+   * guest keeps everything; the old token is then replaced.
+   */
+  async login(provider: Provider, subject: string, session?: Session): Promise<{ token: string; account: Me }> {
+    const once = () =>
+      this.db.q.transaction().execute(async (q) => {
+        const account = session
+          ? await this.add(q, provider, subject, session)
+          : await this.enter(q, provider, subject);
+        await q
+          .updateTable('iam.identity')
+          .set({ last_used_at: new Date() })
+          .where('provider', '=', provider)
+          .where('subject', '=', subject)
+          .execute();
+        return this.signedIn(q, account);
+      });
+    // two first sign-ins at the same moment: one of them finds the other's account on the second try
+    return once().catch((e) => {
+      if ((e as { code?: string }).code === '23505') return once();
+      throw e;
     });
   }
 
@@ -114,12 +153,84 @@ export class Auth {
     return { id, account: s.account_id };
   }
 
+  private owner(q: Kysely<Tables>, provider: Provider, subject: string) {
+    return q
+      .selectFrom('iam.identity as i')
+      .innerJoin('iam.account as a', 'a.id', 'i.account_id')
+      .select(['i.account_id', 'a.state'])
+      .where('i.provider', '=', provider)
+      .where('i.subject', '=', subject)
+      .executeTakeFirst();
+  }
+
+  /** The account this sign-in belongs to, made now if there is none. */
+  private async enter(q: Kysely<Tables>, provider: Provider, subject: string): Promise<string> {
+    const known = await this.owner(q, provider, subject);
+    if (known) {
+      if (CLOSED.includes(known.state)) throw new ForbiddenException('account is closed');
+      return known.account_id;
+    }
+    const account = await this.create(q, 'active');
+    await q
+      .insertInto('iam.identity')
+      .values({ account_id: account, provider, subject, verified_at: new Date(), is_primary: true })
+      .execute();
+    return account;
+  }
+
+  /** Adds the sign-in to the account of the session and ends that session. */
+  private async add(q: Kysely<Tables>, provider: Provider, subject: string, session: Session): Promise<string> {
+    // locked first: whatever else adds to this account waits here and then sees what this did
+    const { state } = await q
+      .selectFrom('iam.account')
+      .select('state')
+      .where('id', '=', session.account)
+      .forUpdate()
+      .executeTakeFirstOrThrow();
+    if (CLOSED.includes(state)) throw new ForbiddenException('account is closed');
+    // a token is replaced once: a logout or another addition since it was checked wins
+    const old = await q
+      .updateTable('iam.session')
+      .set({ revoked_at: new Date() })
+      .where('id', '=', session.id)
+      .where('revoked_at', 'is', null)
+      .returning('created_at')
+      .executeTakeFirst();
+    if (!old) throw new UnauthorizedException();
+    const known = await this.owner(q, provider, subject);
+    if (known) {
+      if (known.account_id !== session.account) throw new ConflictException('this sign-in belongs to another account');
+      return session.account;
+    }
+    // a stolen token of an old session must not buy its thief a way in of their own
+    if (state !== 'guest' && old.created_at.getTime() < Date.now() - RECENT)
+      throw new ForbiddenException('sign in again first');
+    const other = await q
+      .selectFrom('iam.identity')
+      .select('id')
+      .where('account_id', '=', session.account)
+      .where('provider', '=', provider)
+      .executeTakeFirst();
+    if (other) throw new ConflictException(`the account already has another ${provider} sign-in`);
+    await q
+      .insertInto('iam.identity')
+      .values({ account_id: session.account, provider, subject, verified_at: new Date() })
+      .execute();
+    await q
+      .updateTable('iam.account')
+      .set({ state: 'active' })
+      .where('id', '=', session.account)
+      .where('state', '=', 'guest')
+      .execute();
+    return session.account;
+  }
+
   async logout(s: Session): Promise<void> {
     await this.db.q.updateTable('iam.session').set({ revoked_at: new Date() }).where('id', '=', s.id).execute();
   }
 
-  private profile(account: string) {
-    return this.db.q
+  private profile(account: string, q: Kysely<Tables> = this.db.q) {
+    return q
       .selectFrom('iam.account as a')
       .innerJoin('iam.profile as p', 'p.account_id', 'a.id')
       .innerJoin('game.player as g', 'g.account_id', 'a.id')
@@ -128,9 +239,12 @@ export class Auth {
       .executeTakeFirstOrThrow();
   }
 
-  async me(s: Session): Promise<Me> {
-    const p = await this.profile(s.account);
+  private describe(p: { public_code: string; display_name: string; state: string; age_mode: string }): Me {
     return { code: p.public_code, name: p.display_name, state: p.state, age: p.age_mode as Me['age'] };
+  }
+
+  async me(s: Session): Promise<Me> {
+    return this.describe(await this.profile(s.account));
   }
 
   /** A short pass for the game server, good for one entry. */
@@ -169,6 +283,11 @@ const Current = createParamDecorator(
 );
 
 const TEN_MINUTES = 600_000;
+const SIGN_IN = z.strictObject({
+  idToken: z.string().min(1).max(8192),
+  /** The client gave the provider the SHA-256 of this as `nonce`: a token seen elsewhere is useless without it. */
+  verifier: z.string().min(32).max(128),
+});
 
 @Controller()
 export class AuthController {
@@ -178,7 +297,25 @@ export class AuthController {
   private readonly wide = new Limit(10 * Number(process.env.API_GUEST_LIMIT ?? 30), TEN_MINUTES);
   /** Against a crowd of addresses filling the database. */
   private readonly all = new Limit(Number(process.env.API_GUEST_LIMIT_ALL ?? 3000), TEN_MINUTES);
-  constructor(private readonly auth: Auth) {}
+  constructor(
+    private readonly auth: Auth,
+    private readonly tokens: IdTokens,
+  ) {}
+
+  /** With `Authorization` the sign-in is added to that account; a dead session is an error, not a new account. */
+  @Post('auth/login/:provider')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  async login(
+    @Param('provider') provider: string,
+    @Body({ schema: SIGN_IN }) body: z.infer<typeof SIGN_IN>,
+    @Req() req: FastifyRequest,
+  ) {
+    const header = req.headers.authorization;
+    const session = header === undefined ? undefined : await this.auth.session(header);
+    const who = await this.tokens.subject(provider, body.idToken, body.verifier);
+    return this.auth.login(who.provider, who.subject, session);
+  }
 
   @Post('auth/guest')
   @Header('Cache-Control', 'no-store')
