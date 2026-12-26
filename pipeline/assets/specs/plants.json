@@ -1,0 +1,429 @@
+{
+  "plant-chinar": {
+    "kind": "plant",
+    "name": {
+      "uz": "Çinor",
+      "ru": "Чинара",
+      "en": "Plane tree"
+    },
+    "make": "tree",
+    "species": "chinar",
+    "budget": [1500, 300, 24],
+    "texture": 1024,
+    "draws": 1,
+    "source": [
+      {
+        "title": "Plane tree (own model, pipeline/assets/make/tree.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "plant-chinar-2": {
+    "kind": "plant",
+    "name": {
+      "uz": "Çinor 2",
+      "ru": "Чинара 2",
+      "en": "Plane tree 2"
+    },
+    "make": "tree",
+    "species": "chinar",
+    "seed": "2",
+    "budget": [1500, 300, 24],
+    "texture": 1024,
+    "draws": 1,
+    "source": [
+      {
+        "title": "Plane tree 2 (own model, pipeline/assets/make/tree.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "plant-chinar-3": {
+    "kind": "plant",
+    "name": {
+      "uz": "Çinor 3",
+      "ru": "Чинара 3",
+      "en": "Plane tree 3"
+    },
+    "make": "tree",
+    "species": "chinar",
+    "seed": "3",
+    "budget": [1500, 300, 24],
+    "texture": 1024,
+    "draws": 1,
+    "source": [
+      {
+        "title": "Plane tree 3 (own model, pipeline/assets/make/tree.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "plant-elm": {
+    "kind": "plant",
+    "name": {
+      "uz": "Qayrağoç",
+      "ru": "Вяз",
+      "en": "Elm"
+    },
+    "make": "tree",
+    "species": "elm",
+    "budget": [1500, 300, 24],
+    "texture": 1024,
+    "draws": 1,
+    "source": [
+      {
+        "title": "Elm (own model, pipeline/assets/make/tree.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "plant-elm-2": {
+    "kind": "plant",
+    "name": {
+      "uz": "Qayrağoç 2",
+      "ru": "Вяз 2",
+      "en": "Elm 2"
+    },
+    "make": "tree",
+    "species": "elm",
+    "seed": "2",
+    "budget": [1500, 300, 24],
+    "texture": 1024,
+    "draws": 1,
+    "source": [
+      {
+        "title": "Elm 2 (own model, pipeline/assets/make/tree.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "plant-poplar": {
+    "kind": "plant",
+    "name": {
+      "uz": "Terak",
+      "ru": "Тополь",
+      "en": "Poplar"
+    },
+    "make": "tree",
+    "species": "poplar",
+    "budget": [1200, 250, 24],
+    "texture": 1024,
+    "draws": 1,
+    "source": [
+      {
+        "title": "Poplar (own model, pipeline/assets/make/tree.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "plant-poplar-2": {
+    "kind": "plant",
+    "name": {
+      "uz": "Terak 2",
+      "ru": "Тополь 2",
+      "en": "Poplar 2"
+    },
+    "make": "tree",
+    "species": "poplar",
+    "seed": "2",
+    "budget": [1200, 250, 24],
+    "texture": 1024,
+    "draws": 1,
+    "source": [
+      {
+        "title": "Poplar 2 (own model, pipeline/assets/make/tree.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "plant-mulberry": {
+    "kind": "plant",
+    "name": {
+      "uz": "Tut",
+      "ru": "Шелковица",
+      "en": "Mulberry"
+    },
+    "make": "tree",
+    "species": "mulberry",
+    "budget": [1500, 300, 24],
+    "texture": 1024,
+    "draws": 1,
+    "source": [
+      {
+        "title": "Mulberry (own model, pipeline/assets/make/tree.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "plant-mulberry-2": {
+    "kind": "plant",
+    "name": {
+      "uz": "Tut 2",
+      "ru": "Шелковица 2",
+      "en": "Mulberry 2"
+    },
+    "make": "tree",
+    "species": "mulberry",
+    "seed": "2",
+    "budget": [1500, 300, 24],
+    "texture": 1024,
+    "draws": 1,
+    "source": [
+      {
+        "title": "Mulberry 2 (own model, pipeline/assets/make/tree.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "plant-chestnut": {
+    "kind": "plant",
+    "name": {
+      "uz": "Kaştan",
+      "ru": "Каштан",
+      "en": "Horse chestnut"
+    },
+    "make": "tree",
+    "species": "chestnut",
+    "budget": [1500, 300, 24],
+    "texture": 1024,
+    "draws": 1,
+    "source": [
+      {
+        "title": "Horse chestnut (own model, pipeline/assets/make/tree.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "plant-chestnut-2": {
+    "kind": "plant",
+    "name": {
+      "uz": "Kaştan 2",
+      "ru": "Каштан 2",
+      "en": "Horse chestnut 2"
+    },
+    "make": "tree",
+    "species": "chestnut",
+    "seed": "2",
+    "budget": [1500, 300, 24],
+    "texture": 1024,
+    "draws": 1,
+    "source": [
+      {
+        "title": "Horse chestnut 2 (own model, pipeline/assets/make/tree.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "plant-spruce": {
+    "kind": "plant",
+    "name": {
+      "uz": "Arça",
+      "ru": "Арча",
+      "en": "Spruce"
+    },
+    "make": "tree",
+    "species": "spruce",
+    "budget": [1200, 250, 24],
+    "texture": 1024,
+    "draws": 1,
+    "source": [
+      {
+        "title": "Spruce (own model, pipeline/assets/make/tree.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "plant-spruce-2": {
+    "kind": "plant",
+    "name": {
+      "uz": "Arça 2",
+      "ru": "Арча 2",
+      "en": "Spruce 2"
+    },
+    "make": "tree",
+    "species": "spruce",
+    "seed": "2",
+    "budget": [1200, 250, 24],
+    "texture": 1024,
+    "draws": 1,
+    "source": [
+      {
+        "title": "Spruce 2 (own model, pipeline/assets/make/tree.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "plant-hedge": {
+    "kind": "plant",
+    "name": {
+      "uz": "Kesilgan jonli devor",
+      "ru": "Живая изгородь",
+      "en": "Clipped hedge"
+    },
+    "make": "shrub",
+    "shrub": "clipped",
+    "budget": [400, 60],
+    "texture": 512,
+    "draws": 1,
+    "source": [
+      {
+        "title": "Clipped hedge (own model, pipeline/assets/make/shrub.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "plant-hedge-2": {
+    "kind": "plant",
+    "name": {
+      "uz": "Dumaloq buta",
+      "ru": "Шаровидный куст",
+      "en": "Round bush"
+    },
+    "make": "shrub",
+    "shrub": "ball",
+    "budget": [400, 60],
+    "texture": 512,
+    "draws": 1,
+    "source": [
+      {
+        "title": "Round bush (own model, pipeline/assets/make/shrub.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "plant-hedge-3": {
+    "kind": "plant",
+    "name": {
+      "uz": "Buta",
+      "ru": "Кустарник",
+      "en": "Shrub"
+    },
+    "make": "shrub",
+    "shrub": "loose",
+    "budget": [400, 60],
+    "texture": 512,
+    "draws": 1,
+    "source": [
+      {
+        "title": "Shrub (own model, pipeline/assets/make/shrub.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "plant-hedge-4": {
+    "kind": "plant",
+    "name": {
+      "uz": "Gulli buta",
+      "ru": "Цветущий куст",
+      "en": "Flowering bush"
+    },
+    "make": "shrub",
+    "shrub": "bloom",
+    "budget": [400, 60],
+    "texture": 512,
+    "draws": 1,
+    "source": [
+      {
+        "title": "Flowering bush (own model, pipeline/assets/make/shrub.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "plant-flowers": {
+    "kind": "plant",
+    "name": {
+      "uz": "Atirgulzor",
+      "ru": "Клумба роз",
+      "en": "Rose bed"
+    },
+    "make": "flowers",
+    "bed": "rose",
+    "budget": [500, 60],
+    "texture": 512,
+    "draws": 1,
+    "source": [
+      {
+        "title": "Rose bed (own model, pipeline/assets/make/flowers.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "plant-flowers-2": {
+    "kind": "plant",
+    "name": {
+      "uz": "Lolazor",
+      "ru": "Клумба тюльпанов",
+      "en": "Tulip bed"
+    },
+    "make": "flowers",
+    "bed": "tulip",
+    "budget": [500, 60],
+    "texture": 512,
+    "draws": 1,
+    "source": [
+      {
+        "title": "Tulip bed (own model, pipeline/assets/make/flowers.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "plant-flowers-3": {
+    "kind": "plant",
+    "name": {
+      "uz": "Petuniyazor",
+      "ru": "Клумба петуний",
+      "en": "Petunia bed"
+    },
+    "make": "flowers",
+    "bed": "petunia",
+    "budget": [500, 60],
+    "texture": 512,
+    "draws": 1,
+    "source": [
+      {
+        "title": "Petunia bed (own model, pipeline/assets/make/flowers.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "plant-flowers-4": {
+    "kind": "plant",
+    "name": {
+      "uz": "Baxmalgulzor",
+      "ru": "Клумба бархатцев",
+      "en": "Marigold bed"
+    },
+    "make": "flowers",
+    "bed": "velvet",
+    "budget": [500, 60],
+    "texture": 512,
+    "draws": 1,
+    "source": [
+      {
+        "title": "Marigold bed (own model, pipeline/assets/make/flowers.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  }
+}

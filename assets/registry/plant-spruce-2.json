@@ -1,0 +1,79 @@
+{
+  "code": "plant-spruce-2",
+  "kind": "plant",
+  "name": {
+    "uz": "Arça 2",
+    "ru": "Арча 2",
+    "en": "Spruce 2"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "plants/plant-spruce-2/low-0.glb",
+        "bytes": 171836,
+        "sha256": "482efb40a44d39c1f483f7249f596f445cbf42ab2cc745fb5f02c00e76a93d54",
+        "triangles": 1195
+      },
+      {
+        "path": "plants/plant-spruce-2/low-1.glb",
+        "bytes": 72024,
+        "sha256": "a791460d2ceccce58d4f09bf72c95d263d5626d08303585ff06657991328ea00",
+        "triangles": 245
+      },
+      {
+        "path": "plants/plant-spruce-2/low-2.glb",
+        "bytes": 26124,
+        "sha256": "a3c8f63a56c3035f9557242189c63786b74716eea79e001df6909780ec5b5b5f",
+        "triangles": 6
+      }
+    ],
+    "mid": [
+      {
+        "path": "plants/plant-spruce-2/mid-0.glb",
+        "bytes": 172492,
+        "sha256": "901140150c0b1542799ccc98d5bc3fd3f5260153ed4cadec6ad56fc02551dcc8",
+        "triangles": 1234
+      },
+      {
+        "path": "plants/plant-spruce-2/mid-1.glb",
+        "bytes": 72544,
+        "sha256": "3497c97c0f2a3036fa54c44a3bf31a28f73d72cf2a9d0cb7e5036679364673d6",
+        "triangles": 276
+      },
+      {
+        "path": "plants/plant-spruce-2/low-2.glb",
+        "bytes": 26124,
+        "sha256": "a3c8f63a56c3035f9557242189c63786b74716eea79e001df6909780ec5b5b5f",
+        "triangles": 6
+      }
+    ],
+    "high": [
+      {
+        "path": "plants/plant-spruce-2/mid-0.glb",
+        "bytes": 172492,
+        "sha256": "901140150c0b1542799ccc98d5bc3fd3f5260153ed4cadec6ad56fc02551dcc8",
+        "triangles": 1234
+      },
+      {
+        "path": "plants/plant-spruce-2/high-1.glb",
+        "bytes": 149508,
+        "sha256": "f4ac58ca014647b545d31fad904853c69dc17854fee7ad5a5c805ec6f2fef55b",
+        "triangles": 276
+      },
+      {
+        "path": "plants/plant-spruce-2/high-2.glb",
+        "bytes": 59948,
+        "sha256": "980c9ee0e2cd8dde6f0212e5eab55fbff8141e47ef8f58b500e7a6a804275ad0",
+        "triangles": 6
+      }
+    ]
+  },
+  "size": [5.629, 5.946, 8.928],
+  "source": [
+    {
+      "title": "Spruce 2 (own model, pipeline/assets/make/tree.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

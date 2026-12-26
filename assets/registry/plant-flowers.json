@@ -1,0 +1,61 @@
+{
+  "code": "plant-flowers",
+  "kind": "plant",
+  "name": {
+    "uz": "Atirgulzor",
+    "ru": "Клумба роз",
+    "en": "Rose bed"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "plants/plant-flowers/low-0.glb",
+        "bytes": 49204,
+        "sha256": "c3b8b51dc6e6a8d47180e572d3aeddb068321da3f9ed9fec88afb7e572af39c5",
+        "triangles": 392
+      },
+      {
+        "path": "plants/plant-flowers/low-1.glb",
+        "bytes": 20764,
+        "sha256": "468174d9005522fa06261f9c93e7c498ed66cf2bfecaaab900d8184926eb0cc8",
+        "triangles": 58
+      }
+    ],
+    "mid": [
+      {
+        "path": "plants/plant-flowers/low-0.glb",
+        "bytes": 49204,
+        "sha256": "c3b8b51dc6e6a8d47180e572d3aeddb068321da3f9ed9fec88afb7e572af39c5",
+        "triangles": 392
+      },
+      {
+        "path": "plants/plant-flowers/low-1.glb",
+        "bytes": 20764,
+        "sha256": "468174d9005522fa06261f9c93e7c498ed66cf2bfecaaab900d8184926eb0cc8",
+        "triangles": 58
+      }
+    ],
+    "high": [
+      {
+        "path": "plants/plant-flowers/high-0.glb",
+        "bytes": 77996,
+        "sha256": "5ccd929b3383d0fe8b9177013d5712b4dd1ed5e5947e0ff4598e9c2bc5b3f0f1",
+        "triangles": 392
+      },
+      {
+        "path": "plants/plant-flowers/high-1.glb",
+        "bytes": 41572,
+        "sha256": "df450314176b0bb8a61ccf91f0467c3d24ee4d5d8411b48e798244c23930f8d0",
+        "triangles": 58
+      }
+    ]
+  },
+  "size": [1.493, 1.493, 0.574],
+  "source": [
+    {
+      "title": "Rose bed (own model, pipeline/assets/make/flowers.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

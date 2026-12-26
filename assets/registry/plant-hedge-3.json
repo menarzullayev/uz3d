@@ -1,0 +1,61 @@
+{
+  "code": "plant-hedge-3",
+  "kind": "plant",
+  "name": {
+    "uz": "Buta",
+    "ru": "Кустарник",
+    "en": "Shrub"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "plants/plant-hedge-3/low-0.glb",
+        "bytes": 53576,
+        "sha256": "cfc600a397b05d952549cf66b70cd21dd05fca7c64b3accb3c6b2fd7eea8798c",
+        "triangles": 330
+      },
+      {
+        "path": "plants/plant-hedge-3/low-1.glb",
+        "bytes": 22364,
+        "sha256": "d8a0a4f69c7c8cb107d1c166c60ad004450ef4fe9083b70b11356dd4ad636d6d",
+        "triangles": 46
+      }
+    ],
+    "mid": [
+      {
+        "path": "plants/plant-hedge-3/low-0.glb",
+        "bytes": 53576,
+        "sha256": "cfc600a397b05d952549cf66b70cd21dd05fca7c64b3accb3c6b2fd7eea8798c",
+        "triangles": 330
+      },
+      {
+        "path": "plants/plant-hedge-3/low-1.glb",
+        "bytes": 22364,
+        "sha256": "d8a0a4f69c7c8cb107d1c166c60ad004450ef4fe9083b70b11356dd4ad636d6d",
+        "triangles": 46
+      }
+    ],
+    "high": [
+      {
+        "path": "plants/plant-hedge-3/high-0.glb",
+        "bytes": 89192,
+        "sha256": "2b8ae1f84c11f23be11cfa338f16b0920c800d04f25656111bce938bc78ad3d2",
+        "triangles": 330
+      },
+      {
+        "path": "plants/plant-hedge-3/high-1.glb",
+        "bytes": 46532,
+        "sha256": "d5df494bb88a893d3cf603cd5c4002627d0fb4c1c584afe3474ca8784debc7b4",
+        "triangles": 46
+      }
+    ]
+  },
+  "size": [1.771, 1.853, 1.504],
+  "source": [
+    {
+      "title": "Shrub (own model, pipeline/assets/make/shrub.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

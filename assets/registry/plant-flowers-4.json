@@ -1,0 +1,61 @@
+{
+  "code": "plant-flowers-4",
+  "kind": "plant",
+  "name": {
+    "uz": "Baxmalgulzor",
+    "ru": "Клумба бархатцев",
+    "en": "Marigold bed"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "plants/plant-flowers-4/low-0.glb",
+        "bytes": 50456,
+        "sha256": "b3146fac6fc28dcede7c8428b05e0ebb10003861ce53800b38633600f130375a",
+        "triangles": 392
+      },
+      {
+        "path": "plants/plant-flowers-4/low-1.glb",
+        "bytes": 20972,
+        "sha256": "3f7405c6d6ec8f577ae7666e63dc531d9c46604eb371bb0f2a3e1659b89166b3",
+        "triangles": 58
+      }
+    ],
+    "mid": [
+      {
+        "path": "plants/plant-flowers-4/low-0.glb",
+        "bytes": 50456,
+        "sha256": "b3146fac6fc28dcede7c8428b05e0ebb10003861ce53800b38633600f130375a",
+        "triangles": 392
+      },
+      {
+        "path": "plants/plant-flowers-4/low-1.glb",
+        "bytes": 20972,
+        "sha256": "3f7405c6d6ec8f577ae7666e63dc531d9c46604eb371bb0f2a3e1659b89166b3",
+        "triangles": 58
+      }
+    ],
+    "high": [
+      {
+        "path": "plants/plant-flowers-4/high-0.glb",
+        "bytes": 81456,
+        "sha256": "a709d43d76ad580be8f7c3fb43eebc4a695942b0a560ec84b486e7750fb14d0d",
+        "triangles": 392
+      },
+      {
+        "path": "plants/plant-flowers-4/high-1.glb",
+        "bytes": 42820,
+        "sha256": "570298880ef1c344c9c41035ee0f7029663bb1ca4ef0f30c709cc13803687156",
+        "triangles": 58
+      }
+    ]
+  },
+  "size": [1.489, 1.488, 0.31],
+  "source": [
+    {
+      "title": "Marigold bed (own model, pipeline/assets/make/flowers.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

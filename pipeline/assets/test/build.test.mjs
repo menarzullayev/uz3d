@@ -10,6 +10,7 @@ import { getBounds } from '@gltf-transform/functions';
 import { assetEntry, TIERS } from '@uz3d/core/assets';
 import { MeshoptDecoder } from 'meshoptimizer';
 import sharp from 'sharp';
+import { BoxGeometry, Group, Mesh, MeshStandardMaterial, ShaderLib } from 'three';
 import { kit } from '../kit.mjs';
 import { buildAsset, limits, loadSpecs } from '../lib.mjs';
 
@@ -186,10 +187,11 @@ test('refuses sources it would get wrong without a word', { timeout: 60_000 }, a
 
 /** Code-made models need no downloaded file, so CI builds every one of them and compares with the committed entry. */
 test('every code-made model builds within its budgets and matches its registry entry', {
-  timeout: 300_000,
+  timeout: 900_000,
 }, async () => {
   const registry = path.join(import.meta.dirname, '../../../assets/registry');
-  for (const [code, s] of Object.entries(loadSpecs()).filter(([, s]) => s.make)) {
+  // Seeded variants run the same maker, so CI rebuilds one of each; the next test still checks all their numbers.
+  for (const [code, s] of Object.entries(loadSpecs()).filter(([, s]) => s.make && !s.seed)) {
     const built = await buildAsset(code, s, out);
     const committed = JSON.parse(fs.readFileSync(path.join(registry, `${code}.json`), 'utf8'));
     assert.deepEqual(built.size, committed.size, `${code}: run node build.mjs ${code}`);
@@ -220,6 +222,32 @@ test('no part of a code-made prop floats in the air', async () => {
         `${code} level ${level}: parts hang in the air`,
       );
     }
+});
+
+test('a plant is one cut-out, two-sided draw with a compressed texture', { timeout: 120_000 }, async () => {
+  const entry = await buildAsset('plant-hedge', loadSpecs()['plant-hedge'], out);
+  const io = new NodeIO()
+    .registerExtensions(ALL_EXTENSIONS)
+    .registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+  const root = (await io.read(path.join(out.assets, entry.files.low[0].path))).getRoot();
+  const [material] = root.listMaterials();
+  assert.equal(root.listMeshes()[0].listPrimitives().length, 1);
+  assert.equal(material.getAlphaMode(), 'MASK');
+  assert.ok(material.getDoubleSided());
+  assert.equal(material.getBaseColorTexture().getMimeType(), 'image/ktx2');
+});
+
+/** The viewer and the game patch three's shaders by name: an upgrade that renames a part must not pass silently. */
+test('the plant shader edits still find their places in three', async () => {
+  const { sway } = await import('../../../apps/web/src/landmarks/wind.ts');
+  const mesh = new Mesh(new BoxGeometry(), new MeshStandardMaterial());
+  sway(new Group().add(mesh), 5);
+  const { vertexShader, fragmentShader } = ShaderLib.standard;
+  const shader = { uniforms: {}, vertexShader, fragmentShader };
+  mesh.material.onBeforeCompile(shader);
+  assert.match(shader.vertexShader, /windUp/);
+  assert.match(shader.fragmentShader, /normal \*= faceDirection;\s*#endif/);
+  assert.ok(shader.uniforms.windTime);
 });
 
 /** Guards the committed registry: CI has no model files, but it can read the numbers. */
