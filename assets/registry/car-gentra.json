@@ -1,0 +1,42 @@
+{
+  "code": "car-gentra",
+  "kind": "vehicle",
+  "name": {
+    "uz": "Gentra"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "cars/hero-low-gentra.glb",
+        "bytes": 240120,
+        "sha256": "8e3f1357c73b133e93b73b9d670855effa5bce1582277cffb76b23465901b672",
+        "triangles": 17970
+      }
+    ],
+    "mid": [
+      {
+        "path": "cars/hero-high-gentra.glb",
+        "bytes": 767856,
+        "sha256": "d8db8ccad03bef1edacc37aad1f55c4fa5edd3c19111d300452df9751079ed19",
+        "triangles": 58356
+      }
+    ],
+    "high": [
+      {
+        "path": "cars/hero-high-gentra.glb",
+        "bytes": 767856,
+        "sha256": "d8db8ccad03bef1edacc37aad1f55c4fa5edd3c19111d300452df9751079ed19",
+        "triangles": 58356
+      }
+    ]
+  },
+  "size": [4.5, 1.73, 1.4],
+  "source": [
+    {
+      "title": "Gentra",
+      "author": "uzb_rx7",
+      "url": "https://sketchfab.com/3d-models/none-99f158337e2741ac9af2848675f9128a",
+      "date": "2026-12-27"
+    }
+  ]
+}

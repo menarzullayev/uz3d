@@ -1,0 +1,42 @@
+{
+  "code": "car-chazor",
+  "kind": "vehicle",
+  "name": {
+    "uz": "BYD Chazor"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "cars/hero-low-chazor.glb",
+        "bytes": 288916,
+        "sha256": "8b40a8655fdbe89ccf3b66039fca4b624cb0506d2d217a65d792a899235e0c7a",
+        "triangles": 17987
+      }
+    ],
+    "mid": [
+      {
+        "path": "cars/hero-high-chazor.glb",
+        "bytes": 832356,
+        "sha256": "b19fe820f03a06de8fe3812f86b2bd99fe229a19e24f3193fb5458d68da71bc7",
+        "triangles": 59985
+      }
+    ],
+    "high": [
+      {
+        "path": "cars/hero-high-chazor.glb",
+        "bytes": 832356,
+        "sha256": "b19fe820f03a06de8fe3812f86b2bd99fe229a19e24f3193fb5458d68da71bc7",
+        "triangles": 59985
+      }
+    ]
+  },
+  "size": [4.78, 1.84, 1.53],
+  "source": [
+    {
+      "title": "2025 BYD Seal 5 DM-i (Chazor)",
+      "author": "Ddiaz Design",
+      "url": "https://sketchfab.com/3d-models/none-c3bdefa332384e95a9fd249d0abb25c3",
+      "date": "2026-12-27"
+    }
+  ]
+}
