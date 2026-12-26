@@ -1,0 +1,223 @@
+// Streams the tiles of the city around the camera and provides what driving needs from the logic files.
+import {
+  type CityManifest,
+  cityManifest,
+  drawPath,
+  type Layer,
+  logicPath,
+  parseTileKey,
+  type TileId,
+  type TileLogic,
+  tileBounds,
+  tileKey,
+} from '@uz3d/core';
+import * as THREE from 'three';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import type { Ctx } from '../engine/feature.ts';
+import type { Instances, Mesh, World } from './prototype.ts';
+import { distance, evict, plan, type View } from './select.ts';
+
+const ASSETS = 'assets/';
+const DRAWN = ['terrain', 'buildings', 'roads'] as const satisfies Layer[];
+/** Per tier: how early tiles are split, and how much graphics memory the city may hold, bytes. */
+const TIERS = { low: [1, 250e6], mid: [1.3, 600e6], high: [1.6, 1500e6] } as const;
+/** A vertex of 24 bytes, two vertices and three indices a triangle. */
+const BYTES_PER_TRIANGLE = 60;
+const AT_ONCE = 6;
+/** A tile that did not arrive is asked for again after this many seconds. */
+const RETRY = 15;
+/** The physics is built once, so its walls cover this far around the start, metres. */
+const SOLID = 1500;
+
+interface Loaded {
+  group: THREE.Group;
+  bytes: number;
+  used: number;
+}
+
+export async function startStreaming(ctx: Ctx) {
+  const { scene, camera, quality } = ctx.stage;
+  const response = await fetch(`${ASSETS}city/manifest.json`);
+  if (!response.ok) throw new Error('no city tiles: pnpm --filter @uz3d/pipeline-city tiles');
+  const manifest: CityManifest = cityManifest.parse(await response.json());
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const materials: Record<(typeof DRAWN)[number], THREE.Material> = {
+    terrain: new THREE.MeshStandardMaterial({ color: 0x8f8a74, roughness: 1 }),
+    buildings: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
+    // Drawn over the ground it lies on.
+    roads: new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.95,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    }),
+  };
+  const [detail, budget] = TIERS[quality.tier];
+  const exists = (t: TileId) => !!manifest.layers.terrain?.[tileKey(t)];
+  const loaded = new Map<string, Loaded>();
+  const coming = new Map<string, Promise<void>>();
+  /** When each tile that failed may be tried again. */
+  const failed = new Map<string, number>();
+  const resting = (key: string) => (failed.get(key) ?? 0) > clock;
+  let wanted: TileId[] = [];
+  let shown = new Set<string>();
+  let clock = 0;
+
+  async function load(t: TileId) {
+    const key = tileKey(t);
+    const { x, z } = tileBounds(t);
+    const group = new THREE.Group();
+    group.position.set(x, 0, z);
+    let bytes = 0;
+    await Promise.all(
+      DRAWN.map(async (layer) => {
+        const row = manifest.layers[layer]?.[key];
+        if (!row) return;
+        const gltf = await loader.loadAsync(ASSETS + drawPath(layer, t, manifest.version));
+        gltf.scene.traverse((o) => {
+          if (!(o instanceof THREE.Mesh)) return;
+          o.material = materials[layer];
+          o.castShadow = layer === 'buildings' && t.level === 0;
+          o.receiveShadow = t.level <= 1;
+        });
+        group.add(gltf.scene);
+        bytes += row[1] * BYTES_PER_TRIANGLE;
+      }),
+    );
+    group.visible = false;
+    group.updateMatrixWorld(true);
+    group.traverse((o) => {
+      o.matrixAutoUpdate = false;
+    });
+    scene.add(group);
+    loaded.set(key, { group, bytes, used: clock });
+  }
+
+  const unload = (key: string) => {
+    const tile = loaded.get(key);
+    if (!tile) return;
+    scene.remove(tile.group);
+    tile.group.traverse((o) => {
+      if (o instanceof THREE.Mesh) o.geometry.dispose();
+    });
+    loaded.delete(key);
+  };
+
+  function pump() {
+    for (const t of wanted) {
+      if (coming.size >= AT_ONCE) return;
+      const key = tileKey(t);
+      if (coming.has(key) || loaded.has(key) || resting(key)) continue;
+      coming.set(
+        key,
+        load(t)
+          .catch((e) => {
+            // Not at once: a broken file would be fetched without a pause.
+            failed.set(key, clock + RETRY);
+            console.error(`tile ${key}`, e);
+          })
+          .finally(() => {
+            coming.delete(key);
+            pump();
+          }),
+      );
+    }
+  }
+
+  const ahead = new THREE.Vector3();
+  function refresh() {
+    camera.getWorldDirection(ahead).setY(0).normalize();
+    const view: View = {
+      x: camera.position.x,
+      z: camera.position.z,
+      dx: ahead.x,
+      dz: ahead.z,
+      far: quality.far,
+      detail,
+    };
+    const next = plan(view, exists, (key) => loaded.has(key));
+    wanted = next.load;
+    shown = new Set(next.show.map(tileKey));
+    for (const [key, tile] of loaded) {
+      tile.group.visible = shown.has(key);
+      if (tile.group.visible) tile.used = clock;
+    }
+    for (const key of evict(
+      [...loaded].map(([key, t]) => [key, t.bytes, t.used]),
+      shown,
+      budget,
+    ))
+      unload(key);
+    pump();
+  }
+
+  const city = await startLogic(manifest);
+  ctx.provide('world', city);
+  // The first picture waits for the ground around the start.
+  camera.position.set(0, 30, 0);
+  refresh();
+  while (wanted.some((t) => distance(t, 0, 0) < 300 && !resting(tileKey(t)))) {
+    await Promise.race(coming.values());
+    refresh();
+  }
+  city.stats.tiles = loaded.size;
+
+  let since = 0;
+  return (dt: number) => {
+    clock += dt;
+    since += dt;
+    if (since < 0.2) return;
+    since = 0;
+    refresh();
+    city.stats.tiles = loaded.size;
+    city.stats.MB = Math.round([...loaded.values()].reduce((sum, t) => sum + t.bytes, 0) / 1e6);
+  };
+}
+
+const nothing = (): Mesh => ({
+  position: new Float32Array(),
+  normal: new Float32Array(),
+  color: new Float32Array(),
+  index: new Uint32Array(),
+});
+const nobody = (): Instances => ({
+  mesh: nothing(),
+  matrices: new Float32Array(),
+  colors: new Float32Array(),
+  count: 0,
+  x: 0,
+  z: 0,
+});
+
+/** Walls, tree trunks and wide streets around the start, in city metres. */
+async function startLogic(manifest: CityManifest): Promise<World> {
+  const city: World = {
+    buildings: [],
+    ground: nothing(),
+    trees: [],
+    cars: nobody(),
+    people: nobody(),
+    animate: () => {},
+    stats: {},
+    outlines: [],
+    trunks: [],
+    streets: [],
+  };
+  const near = manifest.logic.map(parseTileKey).filter((t) => distance(t, 0, 0) < SOLID);
+  const tiles = await Promise.all(
+    near.map(async (t) => {
+      const response = await fetch(ASSETS + logicPath(t, manifest.version));
+      if (!response.ok) throw new Error(`no logic for tile ${tileKey(t)}`);
+      return [tileBounds(t), (await response.json()) as TileLogic] as const;
+    }),
+  );
+  for (const [{ x, z }, logic] of tiles) {
+    const moved = (line: number[]) => line.map((v, i) => v + (i % 2 ? z : x));
+    for (const b of logic.buildings) city.outlines.push(moved(b.outline));
+    for (let i = 0; i < logic.posts.length; i += 3) city.trunks.push(logic.posts[i] + x, logic.posts[i + 1] + z);
+    for (const r of logic.roads) city.streets.push({ p: moved(r.line), width: r.width });
+  }
+  return city;
+}
