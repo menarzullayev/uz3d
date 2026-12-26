@@ -5,6 +5,7 @@
   "scripts": {
     "sources": "node src/fetch.ts",
     "terrain": "node src/terrain.ts",
+    "roads": "node src/roads.ts",
     "types": "tsc --noEmit",
     "test": "node --test \"test/**/*.test.ts\""
   },
