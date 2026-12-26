@@ -34,10 +34,16 @@ export function town() {
     random: () => (seed = (seed * 48271) % 2147483647) / 2147483647,
     newId: () => `job-${++ids}`,
   });
-  const car: Car = { x: 0, z: 0, speed: 0 };
+  const car: Car = { x: 0, z: 0, speed: 0, moved: START };
   assert.equal(play.join(1, 'p', car), true);
+  /** A tenth of a second passes; with a live connection the car's position is accepted again. */
+  const step = (connected = true) => {
+    now += 100;
+    if (connected) car.moved = now;
+    play.tick(now);
+  };
   const wait = (seconds: number) => {
-    for (let i = 0; i < seconds * 10; i++) play.tick((now += 100));
+    for (let i = 0; i < seconds * 10; i++) step();
   };
   /** Drives the streets to a point like a car, gathering speed and braking at 3 m/s2, then stands still. */
   const drive = (to: [number, number], metresPerSecond = 12, rest = 0) => {
@@ -48,25 +54,25 @@ export function town() {
     while (i < way.line.length) {
       // With `rest` the car does not brake: it rolls past at that speed or more.
       speed = Math.max(0.5, Math.min(metresPerSecond, speed + 0.3, rest ? 99 : Math.sqrt(6 * Math.max(0, left))));
-      let step = speed / 10;
-      while (step > 1e-9 && i < way.line.length) {
+      let travel = speed / 10;
+      while (travel > 1e-9 && i < way.line.length) {
         const dx = way.line[i] - car.x;
         const dz = way.line[i + 1] - car.z;
         const far = Math.hypot(dx, dz);
-        const part = Math.min(far, step);
+        const part = Math.min(far, travel);
         if (far > 1e-6) {
           car.x += (dx / far) * part;
           car.z += (dz / far) * part;
         }
-        step -= part;
+        travel -= part;
         left -= part;
         if (part >= far) i += 2;
       }
       car.speed = speed;
-      play.tick((now += 100));
+      step();
     }
     car.speed = rest;
-    wait(0.2);
+    wait(1.2);
   };
   const command = (what: 'ask' | 'accept' | 'cancel', kind: JobKind = 'taxi') =>
     play.command(1, { type: 'job', kind, do: what }, now);
@@ -82,27 +88,27 @@ export function town() {
     let ticks = 0;
     for (let i = 2; i < way.line.length; ) {
       const moving = ticks++ % 40 < 20;
-      let step = moving ? 1.8 : 0;
-      while (step > 1e-9 && i < way.line.length) {
+      let travel = moving ? 1.8 : 0;
+      while (travel > 1e-9 && i < way.line.length) {
         const dx = way.line[i] - car.x;
         const dz = way.line[i + 1] - car.z;
         const left = Math.hypot(dx, dz);
-        const part = Math.min(left, step);
+        const part = Math.min(left, travel);
         if (left > 1e-6) {
           car.x += (dx / left) * part;
           car.z += (dz / left) * part;
         }
-        step -= part;
+        travel -= part;
         if (part >= left) i += 2;
       }
       car.speed = moving ? 18 : 0;
-      play.tick((now += 100));
+      step();
     }
     car.speed = 0;
-    wait(0.2);
+    wait(1.2);
   };
   const at = () => now;
-  return { play, car, sent, stored, wait, drive, jerk, command, me, job, refusals, at };
+  return { play, car, sent, stored, step, wait, drive, jerk, command, me, job, refusals, at };
 }
 
 /** Ask, accept, pick up and arrive. */

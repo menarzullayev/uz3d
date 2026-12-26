@@ -23,8 +23,11 @@ export const JOB = {
   /** m/s: faster than this was not driven. A stalled connection may catch up this many seconds at once. */
   impossible: 45,
   burstSeconds: 3,
-  /** A change of speed harsher than this throws things about, m/s2. */
+  /** A change of speed harsher than this throws things about, m/s2. One jolt counts once in `joltMs`. */
   harsh: 7,
+  joltMs: 2000,
+  /** Standing this long at the point is stopping there, ms. */
+  standMs: 1000,
   offerSeconds: 30,
 } as const;
 /** Soums. */
@@ -42,6 +45,8 @@ export interface Car {
   z: number;
   /** m/s, negative backwards. */
   speed: number;
+  /** ms, when this position was accepted (the server's Body.moved). Only differences matter. */
+  moved: number;
 }
 export interface Job {
   /** game.job_order.id, a uuid. */
@@ -61,8 +66,11 @@ export interface Job {
   pickedAt: number;
   /** Where the car was last seen, and how far it may still jump from there, metres. */
   seen: { x: number; z: number; at: number; room: number };
-  /** The ride as it was seen, one sample a second. */
-  sample: { x: number; z: number; at: number; speed: number };
+  /** Where the car was, four times a second of accepted movement, the last two and a half seconds. */
+  trail: { x: number; z: number; at: number }[];
+  joltAt: number;
+  /** When the car came to stand at the point, 0 while it has not. */
+  stillSince: number;
   fastSeconds: number;
   harshMoments: number;
   /** Set when done: what was paid, with the tip in it. */
@@ -81,8 +89,15 @@ export const tipFor = (fare: number, rating: number) => round500(fare * (rating 
 export const jobLive = (job: Job) => ['offered', 'accepted', 'picked_up'].includes(job.state);
 
 const between = (a: { x: number; z: number }, [x, z]: [number, number]) => Math.hypot(a.x - x, a.z - z);
-const arrived = (car: Car, point: [number, number]) =>
-  Math.abs(car.speed) < JOB.stopped && between(car, point) <= JOB.reach;
+/** True after standing at the point for a moment: a single odd reading of the speed does not count as a stop. */
+function arrived(job: Job, car: Car, point: [number, number], now: number) {
+  if (Math.abs(car.speed) >= JOB.stopped || between(car, point) > JOB.reach) {
+    job.stillSince = 0;
+    return false;
+  }
+  job.stillSince ||= now;
+  return now - job.stillSince >= JOB.standMs;
+}
 
 /** An order somewhere near, or nothing when the streets around offer no fitting way. */
 export function offerJob(
@@ -121,7 +136,9 @@ export function offerJob(
       deadline: now + JOB.offerSeconds * 1000,
       pickedAt: 0,
       seen: { x: car.x, z: car.z, at: now, room: JOB.impossible * JOB.burstSeconds },
-      sample: { x: car.x, z: car.z, at: now, speed: 0 },
+      trail: [],
+      joltAt: Number.NEGATIVE_INFINITY,
+      stillSince: 0,
       fastSeconds: 0,
       harshMoments: 0,
     };
@@ -156,22 +173,38 @@ function ratingOf(job: Job, now: number) {
   return Math.max(1, stars);
 }
 
-function watch(job: Job, car: Car, now: number) {
-  const s = job.sample;
-  const seconds = (now - s.at) / 1000;
-  if (seconds < 1) return false;
-  const speed = Math.hypot(car.x - s.x, car.z - s.z) / seconds;
-  const harsh = Math.abs(speed - s.speed) / seconds > JOB.harsh;
-  const fast = speed > JOB.fast ? seconds : 0;
-  if (harsh) job.harshMoments++;
+/**
+ * Judges the driving from the accepted positions and their own times, so a stalled connection that catches up is seen
+ * as the steady drive it was. The last second is compared with the one before, four times a second.
+ */
+function watch(job: Job, car: Car) {
+  const trail = job.trail;
+  const newest = trail.at(-1);
+  if (newest && car.moved - newest.at < 250) return false;
+  const here = { x: car.x, z: car.z, at: car.moved };
+  trail.push(here);
+  while (trail.length > 2 && here.at - trail[1].at >= 2250) trail.shift();
+  const back = (from: { at: number }) => trail.findLast((p) => from.at - p.at >= 1000);
+  const mid = back(here);
+  if (!mid) return false;
+  const speedBetween = (p: typeof here, q: typeof here) => Math.hypot(q.x - p.x, q.z - p.z) / ((q.at - p.at) / 1000);
+  const speed = speedBetween(mid, here);
+  const fast = speed > JOB.fast && newest ? (here.at - newest.at) / 1000 : 0;
   job.fastSeconds += fast;
-  job.sample = { x: car.x, z: car.z, at: now, speed };
+  const old = back(mid);
+  const harsh =
+    !!old &&
+    here.at - job.joltAt >= JOB.joltMs &&
+    Math.abs(speed - speedBetween(old, mid)) / ((here.at - mid.at) / 1000) > JOB.harsh;
+  if (harsh) {
+    job.joltAt = here.at;
+    job.harshMoments++;
+  }
   if (job.kind !== 'delivery') return false;
-  const lost =
-    (harsh ? (job.fragile ? FRAGILE.harsh : FRAGILE.harshNormal) : 0) +
-    (job.fragile ? Math.round(fast * FRAGILE.fastPerSecond) : 0);
-  job.condition = Math.max(0, job.condition - lost);
-  return lost > 0;
+  const before = job.condition;
+  const wear = job.fragile ? fast * FRAGILE.fastPerSecond : 0;
+  job.condition = Math.max(0, job.condition - wear - (harsh ? (job.fragile ? FRAGILE.harsh : FRAGILE.harshNormal) : 0));
+  return Math.round(job.condition) !== Math.round(before);
 }
 
 /**
@@ -203,7 +236,7 @@ function finish(job: Job, now: number) {
   // A parcel pays for the state it arrives in; on time and nearly whole earns a bonus.
   const onTime = now - job.pickedAt <= (job.routeM / 7 + 45) * 1000;
   job.tip = onTime && job.condition >= 80 ? round500(job.fare * 0.15) : 0;
-  job.earned = round500((job.fare * job.condition) / 100) + job.tip;
+  job.earned = round500((job.fare * Math.round(job.condition)) / 100) + job.tip;
 }
 
 /** Call often with the accepted position. True when the client has news to hear. */
@@ -218,17 +251,17 @@ export function stepJob(job: Job, car: Car, now: number): boolean {
   if (!driven(job, car, now)) return fail(job, 'too-fast');
   if (job.state === 'accepted') {
     if (now >= job.deadline) return fail(job, 'too-late');
-    if (!arrived(car, job.pickup)) return false;
+    if (!arrived(job, car, job.pickup, now)) return false;
     job.state = 'picked_up';
     job.pickedAt = now;
     job.deadline = now + 90_000 + (job.routeM / 4) * 1000;
-    job.sample = { x: car.x, z: car.z, at: now, speed: 0 };
+    job.stillSince = 0;
     return true;
   }
-  const shaken = watch(job, car, now);
+  const shaken = watch(job, car);
   if (job.condition === 0) return fail(job, 'broken');
   if (now >= job.deadline) return fail(job, 'too-late');
-  if (!arrived(car, job.dropoff)) return shaken;
+  if (!arrived(job, car, job.dropoff, now)) return shaken;
   if (now - job.pickedAt < (job.routeM / JOB.impossible) * 1000) return fail(job, 'too-fast');
   finish(job, now);
   return true;

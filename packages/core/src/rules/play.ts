@@ -66,7 +66,7 @@ export function createPlay(o: PlayOptions) {
       route: way?.line.map((v) => Math.round(v * 10) / 10) ?? [],
       fare: job.fare,
       secondsLeft: jobLive(job) ? Math.max(0, Math.round((job.deadline - now) / 1000)) : 0,
-      ...(job.kind === 'delivery' ? { fragile: job.fragile, condition: job.condition } : {}),
+      ...(job.kind === 'delivery' ? { fragile: job.fragile, condition: Math.round(job.condition) } : {}),
       earned: job.earned,
       rating: job.rating,
       tip: job.tip,

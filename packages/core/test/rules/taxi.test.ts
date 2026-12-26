@@ -123,7 +123,9 @@ test('passing the passenger without stopping picks nobody up', () => {
   t.wait(3);
   assert.equal(t.job().state, 'accepted');
   t.car.x -= 0.2;
-  t.wait(0.2);
+  t.wait(JOB.standMs / 1000 - 0.2);
+  assert.equal(t.job().state, 'accepted', 'not yet standing long enough');
+  t.wait(0.4);
   assert.equal(t.job().state, 'picked_up');
 });
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FRAGILE, fareFor, playEvent, TARIFF } from '../../src/rules/index.ts';
+import { FRAGILE, fareFor, playEvent } from '../../src/rules/index.ts';
 import { town } from './town.ts';
 
 /** Orders until one with the wanted cargo comes, accepts it and loads the parcel. */
@@ -51,16 +51,64 @@ test('fragile cargo pays more and loses its worth when thrown about', () => {
     assert.equal(last.tip, 0);
     assert.ok(last.earned! < offered);
   } else assert.equal(last.why, 'broken');
-  assert.ok(offered >= Math.round((TARIFF.delivery.minimum * FRAGILE.pay) / 500) * 500);
+});
+
+test('fragile cargo pays by the multiplier', () => {
+  const t = load(true);
+  const offered = t.job().fare;
+  t.command('cancel', 'delivery');
+  const { routeM } = t.stored.at(-1)!.job!;
+  assert.equal(offered, Math.round((fareFor('delivery', routeM) * FRAGILE.pay) / 500) * 500);
+});
+
+/** Holds 12 m/s along x, ten ticks a second; `connected` false keeps the positions from arriving. */
+function cruise(t: ReturnType<typeof town>, seconds: number, connected: (tick: number) => boolean, speed = 12) {
+  for (let i = 0; i < seconds * 10; i++) {
+    t.car.speed = speed;
+    if (connected(i)) t.car.x = start + ((i + 1) / 10) * speed;
+    t.step(connected(i));
+  }
+}
+let start = 0;
+
+test('a stalled connection that catches up does not shake the parcel', () => {
+  const t = load(true);
+  t.drive([t.car.x, t.car.z]);
+  start = t.car.x;
+  // Gather speed gently, then cruise with two stalls of one and two seconds.
+  for (let speed = 0, x = start; speed < 12; speed += 0.3) {
+    x += speed / 10;
+    t.car.x = x;
+    t.car.speed = speed;
+    t.step();
+    start = x;
+  }
+  cruise(t, 12, (i) => !(i >= 30 && i < 40) && !(i >= 70 && i < 90));
+  assert.deepEqual([t.job().state, t.job().condition], ['picked_up', 100]);
+});
+
+test('a dead stop from speed is punished whenever it happens', () => {
+  for (let offset = 0; offset < 10; offset++) {
+    const t = load(true);
+    start = t.car.x;
+    cruise(t, 3 + offset / 10, () => true);
+    t.car.speed = 0;
+    t.wait(3);
+    assert.ok(t.job().condition! < 100, `stopped ${offset / 10} s into a second: ${t.job().condition}`);
+  }
 });
 
 test('a broken parcel pays nothing', () => {
   const t = load(true);
-  // A dart forward, a dead stop, a dart back: each second throws the parcel about.
-  for (let i = 0; i < 12 && t.job().state === 'picked_up'; i++) {
-    if (i % 2 === 0) t.car.x += i % 4 === 0 ? 12 : -12;
-    t.car.speed = 12;
-    t.wait(1);
+  // Dart for a second and a half, stand dead for as long, again and again: each jolt takes a quarter.
+  for (let i = 0; i < 20 && t.job().state === 'picked_up'; i++) {
+    for (let tick = 0; tick < 15; tick++) {
+      t.car.x += i % 4 < 2 ? 1.2 : -1.2;
+      t.car.speed = 12;
+      t.step();
+    }
+    t.car.speed = 0;
+    t.wait(1.5);
   }
   assert.deepEqual([t.job().state, t.job().why, t.job().condition, t.me().balance], ['failed', 'broken', 0, 0]);
 });
