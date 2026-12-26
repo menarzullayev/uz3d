@@ -12,7 +12,7 @@ export interface Quality {
   treeRange: number;
 }
 export const QUALITY: Record<Tier, Quality> = {
-  low: { tier: 'low', shadow: 1024, shadowRange: 160, far: 1400, pixelRatio: 1.5, treeRange: 600 },
+  low: { tier: 'low', shadow: 1024, shadowRange: 160, far: 1400, pixelRatio: 1.25, treeRange: 600 },
   mid: { tier: 'mid', shadow: 2048, shadowRange: 220, far: 2200, pixelRatio: 2, treeRange: 900 },
   high: { tier: 'high', shadow: 2048, shadowRange: 300, far: 3000, pixelRatio: 2, treeRange: 1200 },
 };
@@ -27,6 +27,23 @@ export function chooseTier(params: URLSearchParams): Tier {
   return ((navigator as { deviceMemory?: number }).deviceMemory ?? 4) >= 6 ? 'mid' : 'low';
 }
 
+export type SurfaceOptions = Pick<
+  THREE.MeshStandardMaterialParameters,
+  | 'color'
+  | 'map'
+  | 'vertexColors'
+  | 'roughness'
+  | 'roughnessMap'
+  | 'normalMap'
+  | 'normalScale'
+  | 'side'
+  | 'transparent'
+  | 'opacity'
+  | 'alphaTest'
+  | 'emissive'
+  | 'emissiveMap'
+  | 'emissiveIntensity'
+>;
 export type Stage = ReturnType<typeof createStage>;
 export function createStage(canvas: HTMLCanvasElement, tier: Tier) {
   const quality = QUALITY[tier];
@@ -50,6 +67,7 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier) {
   scene.add(sky, sun, sun.target);
 
   const ahead = new THREE.Vector3();
+  let sharpness = 1;
   const stage = {
     canvas,
     quality,
@@ -60,8 +78,23 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier) {
     sun,
     /** Where the sun is, unit vector. */
     sunDirection: new THREE.Vector3(...SUN).normalize(),
+    /**
+     * The material for walls, ground, trees and everything else that covers much of the screen. On a cheap phone it uses
+     * the simple light formula without gloss: measured on a Redmi A5 that is 23 against 28 frames a second.
+     * Metal, glass and paint need MeshStandardMaterial and should stay small on that tier.
+     */
+    surface(o: SurfaceOptions): THREE.Material {
+      if (quality.tier !== 'low') return new THREE.MeshStandardMaterial(o);
+      const { roughness: _r, roughnessMap: _rm, normalMap: _n, normalScale: _s, ...rest } = o;
+      return new THREE.MeshLambertMaterial(rest);
+    },
+    /** 0..1 of the full pixel ratio, see pace.ts. */
+    sharpen(scale: number) {
+      sharpness = scale;
+      stage.resize();
+    },
     resize() {
-      renderer.setPixelRatio(Math.min(devicePixelRatio, quality.pixelRatio));
+      renderer.setPixelRatio(Math.min(devicePixelRatio, quality.pixelRatio) * sharpness);
       renderer.setSize(innerWidth, innerHeight, false);
       camera.aspect = innerWidth / innerHeight;
       camera.updateProjectionMatrix();
