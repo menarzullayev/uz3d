@@ -1,0 +1,301 @@
+// One source GLB in; three quality tiers with detail levels, KTX2 textures, meshopt and a registry entry out.
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { Logger, NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS, KHRTextureBasisu } from '@gltf-transform/extensions';
+import {
+  cloneDocument,
+  compactPrimitive,
+  meshopt,
+  metalRough,
+  prune,
+  unpartition,
+  weld,
+} from '@gltf-transform/functions';
+import { assetEntry, TIERS } from '@uz3d/core/assets';
+import { encodeToKTX2 } from 'ktx2-encoder';
+import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
+import sharp from 'sharp';
+import { Matrix3, Matrix4, Vector3 } from 'three';
+
+/** A spec holds the catalogue's budgets, measured for the cheap phone: the other tiers get a multiple of them. */
+const SCALE = {
+  low: { triangles: 1, texture: 1 },
+  mid: { triangles: 2, texture: 1 },
+  high: { triangles: 4, texture: 2 },
+};
+/** Each further detail level halves the texture. */
+export const limits = (spec, tier, level) => ({
+  triangles: spec.budget[level] * SCALE[tier].triangles,
+  texture: Math.max(64, Math.min(2048, spec.texture * SCALE[tier].texture) >> level),
+});
+export const FOLDERS = { prop: 'props', plant: 'plants', material: 'materials', landmark: 'landmarks' };
+
+export function loadSpecs(dir = path.join(import.meta.dirname, 'specs')) {
+  const all = {};
+  for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.json')))
+    for (const [code, spec] of Object.entries(JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')))) {
+      if (all[code]) throw new Error(`${code} is defined twice`);
+      all[code] = spec;
+    }
+  return all;
+}
+
+await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready, MeshoptSimplifier.ready]);
+const io = new NodeIO()
+  .registerExtensions(ALL_EXTENSIONS)
+  .registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder })
+  .setLogger(new Logger(Logger.Verbosity.ERROR));
+const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
+const primitives = (doc) =>
+  doc
+    .getRoot()
+    .listMeshes()
+    .flatMap((m) => m.listPrimitives());
+const count = (doc) => primitives(doc).reduce((a, p) => a + p.getIndices().getCount() / 3, 0);
+
+/**
+ * Rebuilds the model as one mesh, one primitive per material, in metres, standing on y = 0 around the origin.
+ * Materials without a picture become vertex colours of one shared material, so they cost one draw call together.
+ */
+function bake(doc, spec) {
+  const root = doc.getRoot();
+  const scene = root.getDefaultScene() ?? root.listScenes()[0];
+  const turn = new Matrix4().makeRotationY(((spec.yaw ?? 0) * Math.PI) / 180);
+  const parts = new Map();
+  const flat = new Map();
+  const shared = (two) => {
+    if (!flat.has(two))
+      flat.set(
+        two,
+        doc
+          .createMaterial(two ? 'flat-two-sided' : 'flat')
+          .setMetallicFactor(0)
+          .setRoughnessFactor(0.85)
+          .setDoubleSided(two),
+      );
+    return flat.get(two);
+  };
+  const v = new Vector3();
+  scene.traverse((node) => {
+    const mesh = node.getMesh();
+    if (!mesh) return;
+    const M = turn.clone().multiply(new Matrix4().fromArray(node.getWorldMatrix()));
+    const NM = new Matrix3().getNormalMatrix(M);
+    const mirrored = M.determinant() < 0;
+    for (const prim of mesh.listPrimitives()) {
+      if (prim.getMode() !== 4) continue;
+      const [pos, nor, uv, col] = ['POSITION', 'NORMAL', 'TEXCOORD_0', 'COLOR_0'].map((s) => prim.getAttribute(s));
+      const own = prim.getMaterial();
+      const plain =
+        !own ||
+        (!own.getBaseColorTexture() &&
+          !own.getEmissiveTexture() &&
+          own.getAlphaMode() === 'OPAQUE' &&
+          own.getEmissiveFactor().every((c) => c === 0));
+      const material = plain ? shared(!!own?.getDoubleSided()) : own;
+      if (!parts.has(material))
+        parts.set(material, { P: [], N: [], UV: [], C: [], I: [], normals: true, colours: plain });
+      const part = parts.get(material);
+      if (col && !part.colours) {
+        part.colours = true;
+        part.C.push(...new Array(part.P.length).fill(1));
+      }
+      part.normals &&= !!nor;
+      const base = part.P.length / 3;
+      const tint = plain && own ? own.getBaseColorFactor() : [1, 1, 1];
+      const e = [];
+      for (let i = 0; i < pos.getCount(); i++) {
+        v.fromArray(pos.getElement(i, e)).applyMatrix4(M);
+        part.P.push(v.x, v.y, v.z);
+        if (nor) {
+          v.fromArray(nor.getElement(i, e)).applyMatrix3(NM).normalize();
+          part.N.push(v.x, v.y, v.z);
+        }
+        const t = uv ? uv.getElement(i, e) : [0, 0];
+        part.UV.push(t[0], t[1]);
+        if (part.colours) {
+          const c = col ? col.getElement(i, e) : [1, 1, 1];
+          part.C.push(c[0] * tint[0], c[1] * tint[1], c[2] * tint[2]);
+        }
+      }
+      const idx = prim.getIndices();
+      const n = idx ? idx.getCount() : pos.getCount();
+      for (let i = 0; i < n; i += 3) {
+        const [a, b, c] = [0, 1, 2].map((k) => base + (idx ? idx.getScalar(i + k) : i + k));
+        part.I.push(a, mirrored ? c : b, mirrored ? b : c);
+      }
+    }
+  });
+  if (!parts.size) throw new Error('the source has no triangles');
+
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  for (const { P } of parts.values())
+    for (let i = 0; i < P.length; i++) {
+      min[i % 3] = Math.min(min[i % 3], P[i]);
+      max[i % 3] = Math.max(max[i % 3], P[i]);
+    }
+  const [axis, metres] = Object.entries(spec.fit)[0];
+  const k = metres / (max[{ width: 0, height: 1, length: 2 }[axis]] - min[{ width: 0, height: 1, length: 2 }[axis]]);
+  const shift = [(min[0] + max[0]) / 2, min[1], (min[2] + max[2]) / 2];
+
+  for (const extension of root.listExtensionsUsed())
+    if (extension.extensionName === 'KHR_lights_punctual') extension.dispose();
+  for (const list of [root.listAnimations(), root.listSkins(), root.listNodes(), root.listMeshes(), root.listCameras()])
+    for (const item of list) item.dispose();
+  const buffer = root.listBuffers()[0] ?? doc.createBuffer();
+  const accessor = (type, array) => doc.createAccessor().setBuffer(buffer).setType(type).setArray(array);
+  const mesh = doc.createMesh('model');
+  for (const [material, part] of parts) {
+    const prim = doc
+      .createPrimitive()
+      .setMaterial(material)
+      .setAttribute(
+        'POSITION',
+        accessor(
+          'VEC3',
+          Float32Array.from(part.P, (x, i) => (x - shift[i % 3]) * k),
+        ),
+      )
+      .setIndices(accessor('SCALAR', Uint32Array.from(part.I)));
+    if (part.normals) prim.setAttribute('NORMAL', accessor('VEC3', Float32Array.from(part.N)));
+    if (material.getBaseColorTexture() || material.getEmissiveTexture() || material.getNormalTexture())
+      prim.setAttribute('TEXCOORD_0', accessor('VEC2', Float32Array.from(part.UV)));
+    if (part.colours) prim.setAttribute('COLOR_0', accessor('VEC3', Float32Array.from(part.C)));
+    mesh.addPrimitive(prim);
+  }
+  scene.addChild(doc.createNode('model').setMesh(mesh));
+  for (const material of root.listMaterials()) {
+    for (const extension of material.listExtensions()) material.setExtension(extension.extensionName, null);
+    // No environment map in the city: metal would be black. Ambient occlusion and roughness pictures are not worth their memory.
+    if (material.getMetallicRoughnessTexture()) material.setMetallicRoughnessTexture(null).setRoughnessFactor(0.85);
+    material.setMetallicFactor(0).setOcclusionTexture(null);
+  }
+  return [(max[2] - min[2]) * k, (max[0] - min[0]) * k, (max[1] - min[1]) * k].map((x) => +x.toFixed(3));
+}
+
+/** Brings the model to at most `budget` triangles. Only far levels may break the shape to get there. */
+function simplify(doc, budget, sloppy) {
+  let rest = count(doc);
+  if (rest <= budget) return;
+  let left = budget;
+  const parts = primitives(doc).sort((a, b) => a.getIndices().getCount() - b.getIndices().getCount());
+  for (const prim of parts) {
+    const indices = Uint32Array.from(prim.getIndices().getArray());
+    const positions = Float32Array.from(prim.getAttribute('POSITION').getArray());
+    const own = indices.length / 3;
+    // In proportion to its size, but a small part keeps at least the triangles of a box.
+    const target = Math.min(own, left, Math.max(12, Math.floor((left * own) / rest))) * 3;
+    rest -= own;
+    let out = indices;
+    if (target < indices.length) {
+      [out] = MeshoptSimplifier.simplify(indices, positions, 3, target, 1);
+      if (out.length > target) [out] = MeshoptSimplifier.simplify(indices, positions, 3, target, 1, ['Permissive']);
+      if (out.length > target && sloppy)
+        [out] = MeshoptSimplifier.simplifySloppy(indices, positions, 3, null, target, 1);
+    }
+    left = Math.max(0, left - out.length / 3);
+    if (!out.length) prim.dispose();
+    else {
+      prim.getIndices().setArray(out);
+      compactPrimitive(prim);
+    }
+  }
+}
+
+/** Power-of-two KTX2 no larger than `size`. */
+async function ktx2(image, size, normal) {
+  const fit = (n) => Math.max(4, Math.min(size, 2 ** Math.round(Math.log2(n))));
+  const imageDecoder = async (bytes) => {
+    const meta = await sharp(bytes).metadata();
+    const { data, info } = await sharp(bytes)
+      .resize(fit(meta.width), fit(meta.height), { fit: 'fill' })
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    return { data: new Uint8Array(data), width: info.width, height: info.height };
+  };
+  const log = console.log;
+  console.log = () => {}; // the encoder prints every mip level
+  try {
+    return await encodeToKTX2(image, {
+      isUASTC: normal,
+      isNormalMap: normal,
+      isPerceptual: !normal,
+      isSetKTX2SRGBTransferFunc: !normal,
+      generateMipmap: true,
+      qualityLevel: 180,
+      compressionLevel: 2,
+      imageDecoder,
+    });
+  } finally {
+    console.log = log;
+  }
+}
+
+async function variant(base, spec, tier, level, cache) {
+  const limit = limits(spec, tier, level);
+  const doc = cloneDocument(base);
+  if (tier !== 'high' || level > 0) for (const m of doc.getRoot().listMaterials()) m.setNormalTexture(null);
+  simplify(doc, limit.triangles, level > 0);
+  await doc.transform(prune());
+  for (const texture of doc.getRoot().listTextures()) {
+    const image = texture.getImage();
+    const normal = doc
+      .getRoot()
+      .listMaterials()
+      .some((m) => m.getNormalTexture() === texture);
+    const key = `${sha(image)} ${limit.texture} ${normal}`;
+    if (!cache.has(key)) cache.set(key, await ktx2(image, limit.texture, normal));
+    texture.setImage(cache.get(key)).setMimeType('image/ktx2').setURI('');
+  }
+  if (doc.getRoot().listTextures().length) doc.createExtension(KHRTextureBasisu).setRequired(true);
+  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' }), unpartition());
+
+  const triangles = count(doc);
+  const draws = primitives(doc).length;
+  const where = `${tier} level ${level}`;
+  if (!triangles) throw new Error(`${where}: nothing left of the model at ${limit.triangles} triangles`);
+  if (triangles > limit.triangles) throw new Error(`${where}: ${triangles} triangles, over budget ${limit.triangles}`);
+  if (draws > (spec.draws ?? 2)) throw new Error(`${where}: ${draws} draw calls, over budget ${spec.draws ?? 2}`);
+  return { triangles, bytes: await io.writeBinary(doc) };
+}
+
+/** JSON as biome formats it: lists of plain values on one line. */
+const json = (value) =>
+  `${JSON.stringify(value, null, 2).replace(/\[\s+([^[\]{}]*?)\s+\]/g, (_, items) => `[${items.replace(/,\s+/g, ', ')}]`)}\n`;
+
+/** Builds one asset. Nothing is written unless every tier and level fits its budget. */
+export async function buildAsset(code, spec, { assets, registry }) {
+  const base = await io.read(path.join(assets, spec.model));
+  base.setLogger(new Logger(Logger.Verbosity.ERROR));
+  await base.transform(metalRough());
+  const size = bake(base, spec);
+  await base.transform(weld(), prune());
+
+  const folder = `${FOLDERS[spec.kind]}/${code}`;
+  const cache = new Map();
+  const written = new Map(); // sha256 -> [name, bytes]: identical results share one file
+  const files = {};
+  for (const tier of TIERS) {
+    files[tier] = [];
+    for (let level = 0; level < spec.budget.length; level++) {
+      const { bytes, triangles } = await variant(base, spec, tier, level, cache);
+      const hash = sha(bytes);
+      if (!written.has(hash)) written.set(hash, [`${tier}-${level}.glb`, bytes]);
+      files[tier].push({ path: `${folder}/${written.get(hash)[0]}`, bytes: bytes.length, sha256: hash, triangles });
+    }
+  }
+  const entry = { code, kind: spec.kind, name: spec.name, files, size, source: spec.source };
+  assetEntry.parse(entry);
+
+  const out = path.join(assets, folder);
+  fs.mkdirSync(out, { recursive: true });
+  for (const file of fs.readdirSync(out)) if (/^(low|mid|high)-\d\.glb$/.test(file)) fs.rmSync(path.join(out, file));
+  for (const [name, bytes] of written.values()) fs.writeFileSync(path.join(out, name), bytes);
+  fs.mkdirSync(registry, { recursive: true });
+  fs.writeFileSync(path.join(registry, `${code}.json`), json(entry));
+  return entry;
+}

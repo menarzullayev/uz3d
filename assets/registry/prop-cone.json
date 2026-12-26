@@ -1,0 +1,62 @@
+{
+  "code": "prop-cone",
+  "kind": "prop",
+  "name": {
+    "uz": "Yöl konusi",
+    "ru": "Дорожный конус",
+    "en": "Traffic cone"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-cone/low-0.glb",
+        "bytes": 55276,
+        "sha256": "0621920c9714dddd031f4161adf4f3350cd4d75e408ea736f98bd16cc8d6d735",
+        "triangles": 300
+      },
+      {
+        "path": "props/prop-cone/low-1.glb",
+        "bytes": 19260,
+        "sha256": "b300d7972adfad11c3eb40961fdc9ea53bdfc5d7a45ee6995538d7e5ac72ceb5",
+        "triangles": 49
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-cone/mid-0.glb",
+        "bytes": 57888,
+        "sha256": "a28035ee7d8f1410d4964d104ae7fc8abb362e6987e27c5b51abe711e175358d",
+        "triangles": 600
+      },
+      {
+        "path": "props/prop-cone/mid-1.glb",
+        "bytes": 20116,
+        "sha256": "64bdb9766e00fdcef0ad57a2ad49a8ea6baea3d5f4279db3cbfb5fdbc7ee0f39",
+        "triangles": 99
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-cone/high-0.glb",
+        "bytes": 147840,
+        "sha256": "532da1d2f773b83f3fc5f510fc4113e1ffbf65d8da30314982475298032f97d2",
+        "triangles": 700
+      },
+      {
+        "path": "props/prop-cone/high-1.glb",
+        "bytes": 54392,
+        "sha256": "9301f73b1c711a3bf8e517f63b3be6851168594d0489c101d82cdbb9514d389f",
+        "triangles": 200
+      }
+    ]
+  },
+  "size": [0.526, 0.526, 0.75],
+  "source": [
+    {
+      "title": "Traffic Cone Low-poly PBR",
+      "author": "MaX3Dd",
+      "url": "https://sketchfab.com/3d-models/traffic-cone-low-poly-pbr-05d3184730f942a3a94465b72dfc766d",
+      "date": "2026-12-27"
+    }
+  ]
+}
