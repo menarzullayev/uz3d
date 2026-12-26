@@ -25,6 +25,8 @@ const assets: Connect.NextHandleFunction = (req, res, next) => {
   fs.createReadStream(file).pipe(res);
 };
 
+/** Every team works on its own port. */
+const port = Number(process.env.UZ3D_PORT ?? 4400);
 const page = (name: string) => path.join(import.meta.dirname, `${name}.html`);
 export default defineConfig({
   base: './',
@@ -41,6 +43,6 @@ export default defineConfig({
     chunkSizeWarningLimit: 4000,
     rollupOptions: { input: ['index', 'garage', 'bench'].map(page) },
   },
-  server: { host: '127.0.0.1', port: 4400, strictPort: true },
-  preview: { host: '127.0.0.1', port: 4401, strictPort: true },
+  server: { host: '127.0.0.1', port, strictPort: true },
+  preview: { host: '127.0.0.1', port: port + 1, strictPort: true },
 });
