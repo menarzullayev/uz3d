@@ -16,6 +16,7 @@ import os
 import re
 import struct
 import subprocess
+import sys
 from array import array
 from datetime import date
 from pathlib import Path
@@ -24,12 +25,21 @@ import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from poses import Rig, actions, in_step, retarget  # noqa: E402
+
 REPO = Path(__file__).resolve().parents[2]
 # Per body: the mesh comes from the first file, every file gives one clip.
 SOURCES = {
-    'm': {'walk': 'male-basic-walk', 'stroll': 'male-slow-walk', 'phone': 'male-phone-walk'},
-    'f': {'walk': 'female-basic-walk', 'stroll': 'female-slow-walk', 'phone': 'female-phone-walk'},
+    'm': {'walk': 'male-basic-walk', 'stroll': 'male-slow-walk', 'phone': 'male-phone-walk', 'jog': 'male-jog',
+          'run': 'male-run', 'idle': 'male-idle', 'wave': 'male-wave', 'phonestand': 'male-phone-idle'},
+    'f': {'walk': 'female-basic-walk', 'stroll': 'female-slow-walk', 'phone': 'female-phone-walk', 'jog': 'female-jog',
+          'run': 'female-run', 'idle': 'female-idle'},
 }
+# Clips the woman takes over from the man (the same skeleton, so the joint rotations carry over).
+BORROWED = ('wave', 'phonestand')
+# These move over the ground: their speed is measured and their cycles start on the same foot.
+GAITS = ('walk', 'stroll', 'phone', 'jog', 'run')
 BONES = ['_rootJoint', 'bip', 'bip Pelvis', 'bip Spine', 'bip Spine1', 'bip Neck', 'bip Head'] + [
     f'bip {s} {b}' for s in 'LR' for b in ('Clavicle', 'UpperArm', 'Forearm', 'Hand')] + [
     f'bip {s} {b}' for s in 'LR' for b in ('Thigh', 'Calf', 'Foot')]
@@ -94,7 +104,7 @@ def bone_name(name):
 
 
 class Source:
-    """One imported model: bind geometry, skeleton and the walking animation."""
+    """One imported model: bind geometry, skeleton and one animation."""
 
     def __init__(self, body, path):
         bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -107,6 +117,8 @@ class Source:
         missing = [n for n in BONES if n not in self.bones]
         assert not missing, f'{path.name}: bones missing {missing}'
         self.head = {n: self.arm.matrix_world @ self.bones[n].head_local for n in BONES}
+        above = lambda n: self.bones[n].parent and bone_name(self.bones[n].parent.name)
+        self.parent = {n: above(n) if above(n) in INDEX else None for n in BONES}
 
     def palette(self):
         """Face index -> palette colour, read before the mesh is changed."""
@@ -177,7 +189,7 @@ class Source:
 
     # Animation. A bone matrix maps a bind position to the posed position, in output space.
 
-    def walk(self):
+    def sample(self):
         scene = bpy.context.scene
         action = bpy.data.actions[0]
         first, last = (int(round(v)) for v in action.frame_range)
@@ -224,29 +236,6 @@ class Source:
                 moved.append(step)
         return sum(moved) / len(moved) * FPS
 
-    def idle(self, seconds=4):
-        """Standing: arms down, a little breathing and looking around. Rotations are about bind joints."""
-        parent = {n: next((p for p in BONES if self.bones[n].parent and bone_name(self.bones[n].parent.name) == p), None)
-                  for n in BONES}
-        frames = []
-        for f in range(int(seconds * FPS)):
-            a = 2 * math.pi * f / (seconds * FPS)
-            turn = {}
-            for s, sign in (('L', 1), ('R', -1)):
-                turn[f'bip {s} UpperArm'] = Matrix.Rotation(math.radians(-sign * (79 + 1.5 * math.sin(a))), 4, 'Z')
-                turn[f'bip {s} Forearm'] = Matrix.Rotation(math.radians(-sign * 14), 4, 'Y')
-            turn['bip Spine1'] = Matrix.Rotation(math.radians(1.2 * math.sin(2 * a)), 4, 'X')
-            turn['bip Head'] = Matrix.Rotation(math.radians(9 * math.sin(a)), 4, 'Y')
-            done = {}
-            for n in BONES:  # parents come before children in BONES
-                m = done[parent[n]] if parent[n] else Matrix.Identity(4)
-                if n in turn:
-                    h = Matrix.Translation(self.head[n])
-                    m = m @ h @ turn[n] @ h.inverted()
-                done[n] = m
-            frames.append([done[n] for n in BONES])
-        return frames
-
 
 PLAIN, STRIPES, ATLAS = 0, 1, 2
 
@@ -289,25 +278,31 @@ def shell(source, body_soup, bones, offset, pattern=PLAIN, keep=lambda centre, t
 
 
 def skirt(source, segments, top_y, hem_y, hem, pattern):
-    """A loose skirt from the waist down: it follows the pelvis at the top and the two thighs at the hem."""
+    """A loose skirt from the waist down: it follows the pelvis at the top and the legs at the hem."""
     pelvis = source.head['bip Pelvis']
+    knee = source.head['bip L Calf'].y
     waist = (0.17, 0.12)
-    rings = 3
+    # (height, the leg bone that carries the ring, its share). Below the knee a long skirt hangs from the shins,
+    # so that it falls to the floor when its wearer sits.
+    if hem_y < knee - 0.1:
+        rings = [(top_y, 'Thigh', 0.0), (knee, 'Thigh', 0.9), (hem_y, 'Calf', 0.9)]
+    else:
+        rings = [(top_y, 'Thigh', 0.0), ((top_y + hem_y) / 2, 'Thigh', 0.4), (hem_y, 'Thigh', 0.8)]
 
     def point(r, i):
-        t = r / (rings - 1)
+        y, leg, follow = rings[r]
+        t = (top_y - y) / (top_y - hem_y)
         rx = waist[0] + (hem[0] - waist[0]) * t
         rz = waist[1] + (hem[1] - waist[1]) * t
         a = 2 * math.pi * i / segments
         x, z = math.sin(a) * rx, math.cos(a) * rz
         left = max(0.0, min(1.0, 0.5 + x / (2 * rx) * 1.6))
-        follow = t * 0.8
-        w = {'bip Pelvis': 1 - follow, 'bip L Thigh': follow * left, 'bip R Thigh': follow * (1 - left)}
+        w = {'bip Pelvis': 1 - follow, f'bip L {leg}': follow * left, f'bip R {leg}': follow * (1 - left)}
         normal = Vector((math.sin(a) / rx, 1.2, math.cos(a) / rz)).normalized()
-        return Vector((x, top_y + (hem_y - top_y) * t, pelvis.z + z)), w, normal
+        return Vector((x, y, pelvis.z + z)), w, normal
 
     out = []
-    for r in range(rings - 1):
+    for r in range(len(rings) - 1):
         for i in range(segments):
             a, b, c, d = point(r, i), point(r + 1, i), point(r + 1, i + 1), point(r, i + 1)
             # Unwrapped angles, so the stripes do not squeeze at the seam.
@@ -507,13 +502,16 @@ def main():
     out = assets_dir() / 'people'
     out.mkdir(parents=True, exist_ok=True)
     meshes, clips, rows, manba, triangles, size = {}, {}, [], {}, {}, {}
+    man = None  # his rig and clips, for those the woman borrows
     for body, files in SOURCES.items():
         path_of = lambda folder: src / folder / f'{folder}.glb'
-        manba[body] = [json.loads((src / f / 'manba.json').read_text(encoding='utf-8')) for f in files.values()]
+        folders = list(files.values()) + ([SOURCES['m'][n] for n in BORROWED] if body == 'f' else [])
+        manba[body] = [json.loads((src / f / 'manba.json').read_text(encoding='utf-8')) for f in folders]
         base = Source(body, path_of(files['walk']))
         base.prepare()
-        walk = base.walk()
+        walk = base.sample()
         base.check(walk)
+        rig = Rig(BONES, base.parent, base.head)
         for lod, ratio in enumerate(LODS):
             obj = base.lod(ratio)
             soup_ = base.soup(obj)
@@ -526,21 +524,26 @@ def main():
             meshes[f'{body}_body_coat_{lod}' if body == 'm' else f'{body}_body_long_{lod}'] = pack(
                 under(soup_, 0.62, True) if body == 'm' else under(soup_, 0.36, False))
             if lod == 0:
-                triangles[body] = len(soup_)
-                stand = base.idle()
-                xs = [sum(((stand[0][INDEX[b]] @ c[0]) * (w / sum(c[3].values())) for b, w in c[3].items()), Vector())
-                      for t in soup_ for c in t]  # measured standing, not in the T pose
-                size[body] = [round(max(p[i] for p in xs) - min(p[i] for p in xs), 2) for i in (2, 0, 1)]
-        done = {'walk': (walk, base.stride_speed(walk)), 'idle': (base.idle(), 0)}
-        heads = base.head  # loading another file drops the objects of this one
+                finest = soup_
+        done = {}
         for name, folder in files.items():
-            if name == 'walk':
-                continue
-            other = Source(body, path_of(folder))
-            apart = max((other.head[n] - heads[n]).length for n in BONES)
-            assert apart < 0.02, f'{folder}: another skeleton, joints {apart:.3f} m apart'
-            frames = other.walk()
-            done[name] = (frames, other.stride_speed(frames))
+            frames = walk
+            if name != 'walk':  # loading another file drops the objects of the previous one
+                other = Source(body, path_of(folder))
+                apart = max((other.head[n] - base.head[n]).length for n in BONES)
+                assert apart < 0.02, f'{folder}: another skeleton, joints {apart:.3f} m apart'
+                frames = other.sample()
+            done[name] = (in_step(rig, frames), base.stride_speed(frames)) if name in GAITS else (frames, 0)
+        if man:
+            done |= {name: (retarget(man[1][name][0], man[0], rig), 0) for name in BORROWED}
+        else:
+            man = (rig, done)
+        standing = done['idle'][0][0]
+        done |= {name: (frames, 0) for name, frames in actions(rig, standing, FPS).items()}
+        triangles[body] = len(finest)
+        xs = [sum(((standing[INDEX[b]] @ c[0]) * (w / sum(c[3].values())) for b, w in c[3].items()), Vector())
+              for t in finest for c in t]  # measured standing, not in the T pose
+        size[body] = [round(max(p[i] for p in xs) - min(p[i] for p in xs), 2) for i in (2, 0, 1)]
         for name, (frames, v) in done.items():
             clips[f'{body}_{name}'] = dict(start=len(rows), frames=len(frames), speed=round(v, 3))
             rows += frames
@@ -557,6 +560,7 @@ def main():
                 line += [m[r][0], m[r][1], m[r][2], m[r][3]]
         line += [0.0] * (width * 4 - len(line))
         half += struct.pack(f'<{len(line)}e', *line)
+    assert len(rows) <= 4096, f'{len(rows)} animation rows do not fit a texture every phone can read'
     path = out / 'people.glb'
     write_glb(path, meshes, half, dict(version=1, fps=FPS, bones=len(BONES), width=width, rows=len(rows), clips=clips))
     registry(path, manba, triangles, size)

@@ -1,6 +1,8 @@
 // Development page of the people: http://localhost:4400/src/people/preview.html
 //   ?show=lineup   every kind of person, standing, strolling, walking and on the phone
 //   ?show=crowd    ?n=300 people walking in front of the camera (default)
+//   ?show=act      &act=stroll|walk|jog|run|phone|sit|drive|talk|wave|bow|door, &view=side; in the console
+//                  play(seconds) freezes the picture that much later and act(name) changes what they do.
 //   ?show=street   the city's walkers with these bodies, as they will look once main.ts starts `people`
 //   ?tier=low|mid|high, ?people=0 to see what the city costs without them, ?frames=240 to measure.
 import * as THREE from 'three';
@@ -10,6 +12,7 @@ import { world } from '../world/index.ts';
 import type { Person } from './crowd.ts';
 import { people } from './index.ts';
 import { type Kind, lookFor, random } from './looks.ts';
+import { ACTIONS, type Action } from './motion.ts';
 
 const params = new URLSearchParams(location.search);
 const show = params.get('show') ?? 'crowd';
@@ -34,6 +37,26 @@ if (show === 'lineup' && crowd) {
     }
   camera.position.set(0.4, 1.9, 4.4);
   camera.lookAt(0, 0.8, -1.4);
+} else if (show === 'act' && crowd) {
+  const act = params.get('act') ?? 'walk';
+  const kinds: Kind[] = ['man', 'woman', 'elder-man', 'woman-atlas'];
+  const speed = { stroll: 0.6, walk: 1.4, jog: 2.2, run: 3.8 }[act] ?? 0;
+  for (const [i, kind] of kinds.entries()) {
+    const at = new THREE.Vector3((i - 1.5) * 1.4, 0.12, 0);
+    const p = crowd.add(lookFor(i, kind), { position: at, speed, onPhone: act === 'phone' });
+    if (act in ACTIONS) p.action = act as Action;
+    moving.push(p);
+    p.speed = speed;
+    // A seat for those who sit, the driver's side of a car for those who get in.
+    if (act === 'sit' || act === 'drive') {
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.45, 0.4), new THREE.MeshStandardMaterial());
+      seat.position.set(at.x - (act === 'drive' ? 0.75 : 0), 0.12 + 0.225, at.z - (act === 'drive' ? 0.1 : 0.34));
+      stage.scene.add(seat);
+    }
+  }
+  const side = params.get('view') === 'side';
+  camera.position.set(side ? 5.5 : 0.8, 1.6, side ? 2.2 : 4.6);
+  camera.lookAt(0, 0.8, 0);
 } else if (show === 'crowd' && crowd) {
   const n = Number(params.get('n') ?? 300);
   const side = Math.ceil(Math.sqrt(n));
@@ -60,7 +83,7 @@ if (show === 'lineup' && crowd) {
 
 const frame = (dt: number) => {
   const depth = 1.8 * Math.ceil(Math.sqrt(moving.length || 1));
-  for (const p of moving) {
+  for (const p of show === 'crowd' ? moving : []) {
     p.position.z += Math.cos(p.yaw) * p.speed * dt;
     // Those who leave the square come back from the other side.
     if (p.position.z > 2) p.position.z -= depth;
@@ -98,4 +121,12 @@ function measure(frames = 240) {
     screen: `${stage.canvas.width}x${stage.canvas.height}`,
   };
 }
-Object.assign(window, { uz3d: ctx, measure, ready: true });
+function play(seconds: number) {
+  still = true;
+  for (let i = 0; i < Math.round(seconds * 60); i++) frame(1 / 60);
+  stage.render();
+}
+function act(name?: Action) {
+  for (const p of moving) p.action = name;
+}
+Object.assign(window, { uz3d: ctx, measure, play, act, ready: true });

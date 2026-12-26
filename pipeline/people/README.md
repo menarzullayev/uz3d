@@ -1,6 +1,6 @@
 # People
 
-`build.py` turns six rigged source models into `aktivlar/people/people.glb`: a man and a woman on one 21-bone
+`build.py` turns fourteen rigged source models into `aktivlar/people/people.glb`: a man and a woman on one 21-bone
 skeleton, three detail levels, clothing layers (doppi, chapan, romol, atlas dress) and the baked bone animations.
 
 Sources go to `aktivlar/source/people/<folder>` (authors and links end up in `assets/registry/person-*.json`):
@@ -13,11 +13,24 @@ Sources go to `aktivlar/source/people/<folder>` (authors and links end up in `as
 | `female-basic-walk` | `7355f0617d144c018c190175429de1c6` |
 | `female-slow-walk`  | `99da339f27dc4e10985f46b0262b7721` |
 | `female-phone-walk` | `b0dd0afc25f44eadbe6dd8faed5ada36` |
+| `male-idle`         | `4add87eb9b7744c593e6684c5df3551b` |
+| `female-idle`       | `6d11a31d2f864f3ea35f4fd3e0d044b1` |
+| `male-jog`          | `a43e5f5cb96b44f39eaa8083c56dafe6` |
+| `female-jog`        | `677ed671c45c4de199ef3deeaee0bed9` |
+| `male-run`          | `ed3d7a4b8b124e1591be83ccb4c02dcd` |
+| `female-run`        | `a2d122fc447248559dc842a0f2865153` |
+| `male-wave`         | `dd18f016797e484ca2e1e3faddab61be` |
+| `male-phone-idle`   | `e6699dea686146f085fa1f737655b18e` |
 
 ```
 python pipeline/assets/sketchfab.py <uid> aktivlar/source/people/<folder>
 python tools/gpu.py "life: people" -- blender -b --factory-startup --python-exit-code 1 -P pipeline/people/build.py
 ```
+
+The woman takes `wave` and the phone call from the man. Sitting, talking, the ta'zim bow, opening a door, getting
+into a car and driving are made in `poses.py` (hands and feet by inverse kinematics). In the game a person gets them
+through `action` (`motion.ts`). Where the person stands matters: for `sit` the seat (0.45 m) is 0.33 m behind the
+feet; for `drive` the person stands beside the left door facing the car's way and the seat is 0.75 m to their right.
 
 The build checks its own skinning against Blender. `test/` covers the client logic of `apps/web/src/people`.
 Development page: `/src/people/preview.html` on the web dev server.
