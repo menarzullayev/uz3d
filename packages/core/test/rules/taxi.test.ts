@@ -157,7 +157,7 @@ test('asking who I am repeats a running job, so a client that reconnects finds i
   t.play.command(1, { type: 'me' }, t.at());
   assert.deepEqual(
     t.sent.map((e) => e.type),
-    ['me', 'album', 'job'],
+    ['me', 'album', 'estate', 'job'],
   );
 });
 

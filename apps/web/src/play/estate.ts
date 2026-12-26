@@ -1,0 +1,99 @@
+// Owning buildings: E shows the one the car stands by, with its price and rent; it can be bought or sold, and H
+// collects the rent of everything owned. The server decides all of it.
+import type { PlayCommand, PlayEvent } from '@uz3d/core/rules/messages';
+import * as THREE from 'three';
+import type { Ctx } from '../engine/feature.ts';
+import { ribbon } from './ribbon.ts';
+
+type View = Extract<PlayEvent, { type: 'building' }>;
+type Estate = Extract<PlayEvent, { type: 'estate' }>;
+
+export function createEstateCard(
+  ctx: Ctx,
+  panel: HTMLElement,
+  t: (key: string, values?: Record<string, string | number>) => string,
+  send: (cmd: PlayCommand) => void,
+) {
+  const add = <K extends keyof HTMLElementTagNameMap>(tag: K, parent: Element) =>
+    parent.appendChild(document.createElement(tag));
+  const button = (parent: Element, act: () => void) => {
+    const b = add('button', parent);
+    b.type = 'button';
+    b.onclick = () => {
+      b.blur(); // otherwise the space bar presses it again instead of braking
+      act();
+    };
+    return b;
+  };
+  const card = add('div', panel);
+  const info = add('p', card);
+  info.setAttribute('aria-live', 'polite');
+  let view: View | undefined;
+  let estate: Estate | undefined;
+
+  const look = () => send({ type: 'property', do: 'look' });
+  const collect = () => send({ type: 'property', do: 'collect' });
+  const deal = () => {
+    if (view && view.owner !== 'taken') {
+      send({ type: 'property', do: view.owner === 'mine' ? 'sell' : 'buy', building: view.id });
+    }
+  };
+  const looking = button(card, look);
+  const dealing = button(card, deal);
+  const collecting = button(card, collect);
+
+  const mark = new THREE.Mesh(
+    new THREE.BufferGeometry(),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.8, depthWrite: false }),
+  );
+  mark.frustumCulled = false;
+  ctx.stage.scene.add(mark);
+
+  const draw = () => {
+    const due = estate?.owned.reduce((sum, o) => sum + o.due, 0) ?? 0;
+    info.textContent = view
+      ? [
+          t(`play.property.${view.owner}`),
+          t('play.property.price', { price: view.owner === 'mine' ? view.resale : view.price }),
+          t('play.property.rent', { rent: view.rentPerDay }),
+          estate ? t('play.property.count', { count: estate.owned.length, limit: estate.limit }) : '',
+        ].join(' ')
+      : '';
+    looking.textContent = t('play.property.look');
+    dealing.hidden = !view || view.owner === 'taken';
+    dealing.textContent = view ? t(view.owner === 'mine' ? 'play.property.sell' : 'play.property.buy') : '';
+    collecting.hidden = !estate?.owned.length;
+    collecting.textContent = t('play.property.collect', { due });
+    mark.visible = !!view;
+    mark.geometry.dispose();
+    const o = view?.outline ?? [];
+    mark.geometry = ribbon(o.length ? [...o, o[0], o[1]] : [], 1.2, 0.3);
+    mark.material.color.set(view?.owner === 'taken' ? 0xe0655a : view?.owner === 'mine' ? 0x3fd07a : 0x5ab8ff);
+  };
+
+  addEventListener('keydown', (e) => {
+    if (e.repeat) return;
+    if (e.code === 'KeyE') look();
+    if (e.code === 'KeyH') collect();
+  });
+  draw();
+
+  return {
+    hear(e: PlayEvent) {
+      if (e.type === 'me') view = undefined;
+      else if (e.type === 'building') view = e;
+      else if (e.type === 'estate') estate = e;
+      else return;
+      draw();
+    },
+    /** Every frame: the card closes once the car has driven away. */
+    tick() {
+      const player = ctx.find('player');
+      if (!view || !player) return;
+      const [x, z] = view.outline;
+      if (Math.hypot(x - player.position.x, z - player.position.z) < 150) return;
+      view = undefined;
+      draw();
+    },
+  };
+}
