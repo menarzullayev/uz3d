@@ -8,4 +8,6 @@ node build.mjs
 for n in 4096 2048; do
   "$toktx" --t2 --encode etc1s --clevel 2 --qlevel 180 --genmipmap --assign_oetf srgb "$assets/cars/plates-$n.ktx2" "$assets/cars/plates-$n.png" &
 done
-wait
+for job in $(jobs -p); do wait "$job"; done
+node registry.mjs
+pnpm exec biome format --write ../../assets/registry

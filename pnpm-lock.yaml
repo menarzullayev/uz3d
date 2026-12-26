@@ -354,6 +354,10 @@ importers:
       sharp:
         specifier: ^0.35.4
         version: 0.35.6(@types/node@26.6.12)
+    devDependencies:
+      '@uz3d/core':
+        specifier: workspace:*
+        version: link:../../packages/core
 
 packages:
 
