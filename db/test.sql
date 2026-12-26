@@ -55,6 +55,13 @@ select t.fails('STIR 9 raqam', '23514', $$insert into biz.organisation(name, kin
 select t.fails('OSM yozuvi takrorlanmaydi', '23505', $$insert into pipe.source_record(feature_id, dataset_id, external_id) values (t.id(1), t.id(1), 'w1'), (t.id(1), t.id(1), 'w1')$$);
 
 -- 2. Search key
+select t.ok('qidiruv: yangi alifbo = kirill', core.search_key('Toşkent, Çilonzor, Öğuz') = core.search_key('Тошкент, Чилонзор, Ўғуз'), core.search_key('Toşkent, Çilonzor, Öğuz'));
+select t.ok('qidiruv: yangi alifbo = amaldagi lotin', core.search_key('TOŞKENT ÇORSU ÖĞUZ') = core.search_key('Toshkent Chorsu Oʻgʻuz'), core.search_key('TOŞKENT ÇORSU ÖĞUZ'));
+select t.ok('qidiruv: ajratilgan belgi ham bir xil', core.search_key(U&'O\0308g\0306uz') = core.search_key('Öğuz'), core.search_key(U&'O\0308g\0306uz'));
+select t.ok('matn: uz_latn va uz_cyrl qabul qilinadi', ('{"uz":"Şahar","uz_latn":"Shahar","uz_cyrl":"Шаҳар"}'::core.i18n) is not null);
+select t.fails('matn: nomaʼlum til rad etiladi', '23514', $$select '{"uz_latin":"x"}'::core.i18n$$);
+select t.fails('matn: boʻsh obyekt rad etiladi', '23514', $$select '{}'::core.i18n$$);
+select t.ok('qidiruv: е va ц ikki xil yoziladi', core.search_key('Есенин цирк поезд объект') = core.search_key('Yesenin sirk poyezd obyekt') and core.search_key('Конституция лоцман') = core.search_key('Konstitutsiya lotsman'), core.search_key('Есенин цирк поезд объект') || ' / ' || core.search_key('Yesenin sirk poyezd obyekt'));
 select t.ok('qidiruv: kirill = lotin', core.search_key('Ғафур Ғулом') = core.search_key('Gʻafur Gʻulom'), core.search_key('Ғафур Ғулом') || ' / ' || core.search_key('Gʻafur Gʻulom'));
 select t.ok('qidiruv: apostrof turlari', core.search_key('Oʻzbekiston') = core.search_key('O''zbekiston') and core.search_key('O‘zbekiston') = core.search_key('Ўзбекистон'), core.search_key('Ўзбекистон'));
 select t.ok('qidiruv: ш, ч, ю, я', core.search_key('Шарқ Чорсу Юнусобод Янги') = 'sharq chorsu yunusobod yangi', core.search_key('Шарқ Чорсу Юнусобод Янги'));

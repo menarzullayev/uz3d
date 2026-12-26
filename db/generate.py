@@ -157,8 +157,8 @@ def ddl(schemas, tables):
     out = ["-- Yaratilgan fayl: db/generate.py. Qo'lda o'zgartirilmaydi, manba: db/model/*.er",
            "create extension if not exists postgis;", "create extension if not exists pg_trgm;", "create extension if not exists btree_gist;", "create extension if not exists vector;",
            *[f"create schema {s};" for s in schemas],
-           "create domain core.i18n as jsonb check (jsonb_typeof(value) = 'object' and value <> '{}'::jsonb and value - array['uz','uz_cyrl','kaa','ru','en'] = '{}'::jsonb);",
-           "comment on domain core.i18n is 'Ko''p tilli matn: uz, uz_cyrl, kaa, ru, en';"]
+           "create domain core.i18n as jsonb check (jsonb_typeof(value) = 'object' and value <> '{}'::jsonb and value - array['uz','uz_latn','uz_cyrl','kaa','ru','en'] = '{}'::jsonb);",
+           "comment on domain core.i18n is 'Ko''p tilli matn: uz (yangi alifbo, asosiy), uz_latn va uz_cyrl (hosila), kaa, ru, en';"]
     fks, idx, notes = [], [], [f"comment on schema {s} is {quote(t)};" for s, t in schemas.items()]
     for key, t in tables.items():
         lines = []

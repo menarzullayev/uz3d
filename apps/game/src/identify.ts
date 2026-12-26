@@ -1,0 +1,22 @@
+// Who a `hello` token belongs to: a ticket signed by the API, good for one entry.
+import type { KeyObject } from 'node:crypto';
+import type { Identity } from './feature.ts';
+import { readTicket, TICKET_SECONDS } from './ticket.ts';
+
+export function ticketIdentify(key: KeyObject, clock = () => Date.now() / 1000) {
+  /** `used` is empty after a restart, so nothing signed before the start gets in. */
+  const started = Math.floor(clock());
+  const used = new Map<string, number>();
+  let sweep = 0;
+  return async (token: string | undefined): Promise<Identity | undefined> => {
+    const now = clock();
+    const t = token ? readTicket(token, key, now) : undefined;
+    if (!t || t.expires - TICKET_SECONDS < started || used.has(t.id)) return undefined;
+    if (now >= sweep) {
+      sweep = now + 10;
+      for (const [id, expires] of used) if (expires <= now) used.delete(id);
+    }
+    used.set(t.id, t.expires);
+    return { account: t.account, guest: t.guest, name: t.guest ? '' : t.name, adult: t.age === 'adult' };
+  };
+}

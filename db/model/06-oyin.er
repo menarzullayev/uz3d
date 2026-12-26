@@ -62,6 +62,7 @@ table xp_entry | Olingan tajriba yozuvi
   rule_id > game.xp_rule
   amount int!
   reference_id uuid
+  idempotency_key text! uk | Bitta to'lov tajribani bir marta beradi
   -upd
 table coin | O'yin puli turi
   code text! uk
