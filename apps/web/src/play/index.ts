@@ -1,0 +1,162 @@
+// The jobs on screen: money and level, the order panel, the way on the road and the place to go to.
+// It only shows what the server says and sends what the player asks; every rule is decided on the server.
+import type { PlayCommand, PlayEvent } from '@uz3d/core/rules/messages';
+import { TAXI } from '@uz3d/core/rules/taxi';
+import * as THREE from 'three';
+import type { Feature } from '../engine/feature.ts';
+import { ribbon } from './ribbon.ts';
+
+declare module '../engine/feature.ts' {
+  interface Services {
+    /** The connection to the game server, from the net feature. */
+    link: { send(cmd: PlayCommand): void; on(f: (events: PlayEvent[]) => void): () => void };
+    /** Translations, from packages/i18n through the interface team. Without it the keys show. */
+    i18n: { t(key: string, values?: Record<string, string | number>): string };
+  }
+}
+
+type Job = Extract<PlayEvent, { type: 'job' }>;
+const live = (job?: Job) => !!job && ['offered', 'accepted', 'picked_up'].includes(job.state);
+
+const CSS = `#play{position:fixed;left:16px;top:64px;width:min(280px,calc(100vw - 32px));background:rgba(10,30,36,.74);
+border-radius:10px;padding:10px 14px}#play p{margin:6px 0 0}#play p:empty{display:none}#play b{font-size:20px;font-variant-numeric:tabular-nums}
+#play .way span{display:inline-block;margin-right:10px;font-variant-numeric:tabular-nums}#play button{margin:8px 8px 0 0}
+#play .toast{color:#ffd98a}`;
+
+let update: ((dt: number) => void) | undefined;
+
+export const play: Feature = {
+  name: 'play',
+  start(ctx) {
+    const link = ctx.find('link');
+    if (!link) return; // no server, nothing to play with
+    const t = (key: string, values: Record<string, string | number> = {}) =>
+      ctx.find('i18n')?.t(key, values) ?? [key, ...Object.values(values)].join(' ');
+
+    const add = <K extends keyof HTMLElementTagNameMap>(tag: K, parent: Element, className = '') => {
+      const e = parent.appendChild(document.createElement(tag));
+      e.className = className;
+      return e;
+    };
+    add('style', document.head).textContent = CSS;
+    const panel = add('section', document.body);
+    panel.id = 'play';
+    const top = add('div', panel);
+    const money = add('b', top);
+    const level = add('span', top);
+    const text = add('p', panel);
+    text.setAttribute('aria-live', 'polite');
+    const way = add('p', panel, 'way');
+    const arrow = add('span', way);
+    arrow.setAttribute('aria-hidden', 'true');
+    arrow.textContent = '↑';
+    const far = add('span', way);
+    const left = add('span', way);
+    const main = add('button', panel);
+    const cancel = add('button', panel);
+    const toast = add('p', panel, 'toast');
+    toast.setAttribute('role', 'status');
+    main.type = cancel.type = 'button';
+
+    let job: Job | undefined;
+    let deadline = 0;
+    let toastUntil = 0;
+    const say = (message: string) => {
+      toast.textContent = message;
+      toastUntil = performance.now() + 4000;
+    };
+
+    const beam = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false, fog: false });
+    const road = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.7, depthWrite: false });
+    const marker = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.RingGeometry(TAXI.reach - 1.5, TAXI.reach, 48), beam);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.35;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 60, 12, 1, true), beam);
+    post.position.y = 30;
+    marker.add(ring, post);
+    const line = new THREE.Mesh(new THREE.BufferGeometry(), road);
+    line.frustumCulled = false;
+    marker.visible = line.visible = false;
+    ctx.stage.scene.add(marker, line);
+
+    const draw = () => {
+      const on = live(job);
+      marker.visible = line.visible = on;
+      way.hidden = !on;
+      cancel.hidden = !on;
+      main.hidden = on && job?.state !== 'offered';
+      main.textContent = t(job?.state === 'offered' ? 'play.taxi.accept' : 'play.taxi.ask');
+      cancel.textContent = t('play.taxi.cancel');
+      text.textContent = !job
+        ? ''
+        : job.state === 'done'
+          ? t('play.taxi.done', { fare: job.fare, tip: job.tip ?? 0, rating: job.rating ?? 0 })
+          : job.state === 'failed' || job.state === 'cancelled'
+            ? t(`play.taxi.${job.why ?? 'cancelled'}`)
+            : t(`play.taxi.${job.state}`, { fare: job.fare });
+    };
+
+    const primary = () => {
+      if (job?.state === 'offered') link.send({ type: 'job', kind: 'taxi', do: 'accept' });
+      else if (!live(job)) link.send({ type: 'job', kind: 'taxi', do: 'ask' });
+    };
+    const drop = () => {
+      if (live(job)) link.send({ type: 'job', kind: 'taxi', do: 'cancel' });
+    };
+    for (const [button, act] of [
+      [main, primary],
+      [cancel, drop],
+    ] as const) {
+      button.onclick = () => {
+        button.blur(); // otherwise the space bar presses it again instead of braking
+        act();
+      };
+    }
+    addEventListener('keydown', (e) => {
+      if (e.code === 'KeyT' && !e.repeat) primary();
+      if (e.code === 'KeyX' && !e.repeat) drop();
+    });
+
+    link.on((events) => {
+      for (const e of events) {
+        if (e.type === 'me') level.textContent = ` · ${t('play.level', { level: e.level })}`;
+        if (e.type === 'me' || e.type === 'money') money.textContent = t('play.money', { amount: e.balance });
+        if (e.type === 'level') {
+          level.textContent = ` · ${t('play.level', { level: e.level })}`;
+          say(t('play.level_up', { level: e.level }));
+        }
+        if (e.type === 'xp') say(t('play.xp', { gained: e.gained }));
+        if (e.type === 'refused') say(t(`play.refused.${e.code}`));
+        if (e.type === 'job') {
+          job = e;
+          deadline = performance.now() + e.secondsLeft * 1000;
+          marker.position.set(e.target[0], 0, e.target[1]);
+          beam.color.set(e.state === 'picked_up' ? 0x3fd07a : 0xffc53d);
+          road.color.copy(beam.color);
+          line.geometry.dispose();
+          line.geometry = ribbon(e.route, 1.8, 0.3);
+          draw();
+        }
+      }
+    });
+    draw();
+    link.send({ type: 'me' });
+
+    update = () => {
+      const now = performance.now();
+      if (toast.textContent && now > toastUntil) toast.textContent = '';
+      const player = ctx.find('player');
+      if (!live(job) || !player) return;
+      const dx = job!.target[0] - player.position.x;
+      const dz = job!.target[1] - player.position.z;
+      // Positive yaw turns left on screen, positive CSS rotation turns right.
+      arrow.style.transform = `rotate(${player.yaw - Math.atan2(dx, dz)}rad)`;
+      far.textContent = t('play.distance', { metres: Math.round(Math.hypot(dx, dz)) });
+      left.textContent = t('play.seconds', { seconds: Math.max(0, Math.ceil((deadline - now) / 1000)) });
+    };
+  },
+  update(dt) {
+    update?.(dt);
+  },
+};
