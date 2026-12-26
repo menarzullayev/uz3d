@@ -120,6 +120,8 @@
   border: 2.5px solid #000;
   border-radius: 7px;
   box-shadow: var(--uz-lift);
+  flex-wrap: wrap;
+  max-width: 100%;
   font-family: var(--uz-figures);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -131,6 +133,7 @@
   align-items: center;
   justify-content: center;
   padding: 4px 10px;
+  min-width: 0;
 }
 
 .uz-plate > * + * {
@@ -234,7 +237,8 @@
   text-align: start;
 }
 
-button.uz-row {
+button.uz-row,
+label.uz-row {
   cursor: pointer;
 }
 
@@ -331,6 +335,7 @@ button.uz-row:hover {
 .uz-seg label:has(input:focus-visible) {
   outline: 3px solid var(--uz-apricot);
   outline-offset: 2px;
+  box-shadow: 0 0 0 7px var(--uz-ink);
 }
 
 .uz-field {
@@ -357,5 +362,33 @@ button.uz-row:hover {
   .uz-btn,
   .uz-switch::after {
     transition: none;
+  }
+}
+
+/* Forced colours paint over backgrounds: on, off and chosen must stay visible. */
+@media (forced-colors: active) {
+  .uz-switch {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  .uz-switch::after {
+    background: CanvasText;
+  }
+
+  .uz-switch:checked {
+    background: Highlight;
+  }
+
+  .uz-switch:checked::after {
+    background: HighlightText;
+  }
+
+  .uz-seg label:has(input:checked) {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
   }
 }

@@ -58,13 +58,15 @@ function Page() {
             ))}
           </fieldset>
           <ul className="uz-list">
-            <li className="uz-row">
-              <span>
-                {t('hud.paint')}
-                <small>{t('hud.paint.change')}</small>
-              </span>
-              {/* biome-ignore lint/a11y/useAriaPropsForRole: a native checkbox carries its own checked state */}
-              <input type="checkbox" role="switch" className="uz-switch" aria-label={t('hud.paint')} defaultChecked />
+            <li>
+              <label className="uz-row">
+                <span>
+                  {t('hud.paint')}
+                  <small>{t('hud.paint.change')}</small>
+                </span>
+                {/* biome-ignore lint/a11y/useAriaPropsForRole: a native checkbox carries its own checked state */}
+                <input type="checkbox" role="switch" className="uz-switch" defaultChecked />
+              </label>
             </li>
             <li>
               <button type="button" className="uz-row">

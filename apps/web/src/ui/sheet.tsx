@@ -1,5 +1,5 @@
 // A game window: the browser's own dialog, so focus stays inside, Escape closes and the game behind is inert.
-import { type ReactNode, useEffect, useId, useRef } from 'react';
+import { type ReactNode, useId, useLayoutEffect, useRef } from 'react';
 
 interface Props {
   title: string;
@@ -12,16 +12,25 @@ interface Props {
 export function Sheet({ title, closeLabel, onClose, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useId();
-  useEffect(() => {
-    if (!ref.current!.open) ref.current!.showModal();
+  const onBackdrop = useRef(false);
+  // A layout effect closes the window while it is still on the page, so focus goes back where it was.
+  useLayoutEffect(() => {
+    const dialog = ref.current!;
+    if (!dialog.open) dialog.showModal();
+    return () => dialog.close();
   }, []);
   return (
     <dialog
       ref={ref}
       className="uz uz-sheet"
       aria-labelledby={heading}
-      onClose={onClose}
-      onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
+      // the event comes late: if the window is open again (React runs effects twice in development), ignore it
+      onClose={(e) => !e.currentTarget.open && onClose()}
+      // a click counts only if it also began on the backdrop: a text selection dragged out of the window does not
+      onPointerDown={(e) => {
+        onBackdrop.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => onBackdrop.current && e.target === e.currentTarget && e.currentTarget.close()}
       // keys typed in a window must not drive the car behind it
       onKeyDown={(e) => e.stopPropagation()}
     >
