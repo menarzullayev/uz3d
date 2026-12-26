@@ -24,6 +24,8 @@ const PLACES = [
   ['data-i18n-label', (e: HTMLElement, v: string) => e.setAttribute('aria-label', v)],
   ['data-i18n-alt', (e: HTMLElement, v: string) => e.setAttribute('alt', v)],
   ['data-i18n-placeholder', (e: HTMLElement, v: string) => e.setAttribute('placeholder', v)],
+  // what main.ts shows when the game cannot load
+  ['data-i18n-failed', (e: HTMLElement, v: string) => void (e.dataset.failed = v)],
 ] as const;
 
 export function localizePage(root: ParentNode, lang: Lang): void {
@@ -42,7 +44,7 @@ function stored(write?: Lang): string | null {
   }
 }
 
-export const ui: Feature = {
+const ui: Feature = {
   name: 'ui',
   start(ctx) {
     const asked = ctx.params.get('lang');
@@ -53,3 +55,5 @@ export const ui: Feature = {
     localizePage(document, lang);
   },
 };
+
+export default ui;

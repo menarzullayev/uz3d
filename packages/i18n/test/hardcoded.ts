@@ -79,6 +79,7 @@ const HTML_ATTRIBUTES = {
   'aria-label': 'data-i18n-label',
   alt: 'data-i18n-alt',
   placeholder: 'data-i18n-placeholder',
+  'data-failed': 'data-i18n-failed',
 };
 /** The source text of a key as it shows on the page: without the backticks. */
 const shownText = (key: string | undefined) => (uz as Record<string, string>)[key ?? '']?.replaceAll('`', '');
