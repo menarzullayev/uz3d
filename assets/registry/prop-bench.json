@@ -16,8 +16,8 @@
       },
       {
         "path": "props/prop-bench/low-1.glb",
-        "bytes": 9152,
-        "sha256": "1fc372134be5a5bd14b6be3930ee05a39285a963061df66fd9cd0439f0253f66",
+        "bytes": 9464,
+        "sha256": "1f1f82a39047dd3bdae83d61416f0a57192afdb6f2acfd80e42974d84398396a",
         "triangles": 60
       }
     ],
@@ -30,8 +30,8 @@
       },
       {
         "path": "props/prop-bench/mid-1.glb",
-        "bytes": 10748,
-        "sha256": "569cb36321e14d29e5d535ba6d1b236206eb69160997ffc34731f65cabd9ce42",
+        "bytes": 11244,
+        "sha256": "bdaeea02e24ce1ac6f745d44d8473f9f8fbcc64201d71a1bebeb2eac7c8c9a9f",
         "triangles": 120
       }
     ],
@@ -44,8 +44,8 @@
       },
       {
         "path": "props/prop-bench/high-1.glb",
-        "bytes": 26648,
-        "sha256": "c80aeed3ef106183efe8e5c1c89445ee15b1126bc7a528ffca2c22e12bfa324b",
+        "bytes": 26676,
+        "sha256": "70ac30e2736e20f06c68fd2c8a4537d9fe9f62c29dff5705085f7744ac9356d4",
         "triangles": 240
       }
     ]

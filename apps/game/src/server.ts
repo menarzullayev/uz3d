@@ -16,6 +16,7 @@ import {
   writeSnapshot,
 } from '@uz3d/core';
 import type { GameCtx, GameFeature, GameServices, Identity, Player } from './feature.ts';
+import { network } from './network.ts';
 import { type Body, World } from './world.ts';
 
 export interface Options {
@@ -217,7 +218,7 @@ export async function startServer(o: Options) {
     idleTimeout: 30,
     upgrade(res, req, context) {
       const told = o.addressHeader ? req.getHeader(o.addressHeader).split(',').at(-1)!.trim() : '';
-      const address = told || Buffer.from(res.getRemoteAddressAsText()).toString();
+      const address = network(told || Buffer.from(res.getRemoteAddressAsText()).toString());
       if ((addresses.get(address) ?? 0) >= maxPerAddress || sockets.size >= o.maxPlayers * 2) {
         res.writeStatus('429 Too Many Requests').end();
         return;

@@ -10,28 +10,28 @@
     "low": [
       {
         "path": "props/prop-cone/low-0.glb",
-        "bytes": 55276,
-        "sha256": "0621920c9714dddd031f4161adf4f3350cd4d75e408ea736f98bd16cc8d6d735",
+        "bytes": 55480,
+        "sha256": "d756dc7a3e49e887c315e638a07526eb24bbf17e1510f97ff2d4a1bc09479e1b",
         "triangles": 300
       },
       {
         "path": "props/prop-cone/low-1.glb",
-        "bytes": 19260,
-        "sha256": "b300d7972adfad11c3eb40961fdc9ea53bdfc5d7a45ee6995538d7e5ac72ceb5",
-        "triangles": 49
+        "bytes": 19420,
+        "sha256": "9925da762c6891055d80ef533fd58df16d6abc3e449a612059d6c9d77d6cf4a4",
+        "triangles": 50
       }
     ],
     "mid": [
       {
         "path": "props/prop-cone/mid-0.glb",
-        "bytes": 57888,
-        "sha256": "a28035ee7d8f1410d4964d104ae7fc8abb362e6987e27c5b51abe711e175358d",
+        "bytes": 58008,
+        "sha256": "e178ceae0e0872c7de452213ca4c9d074cf4cda3a490e611be66220bae734c19",
         "triangles": 600
       },
       {
         "path": "props/prop-cone/mid-1.glb",
-        "bytes": 20116,
-        "sha256": "64bdb9766e00fdcef0ad57a2ad49a8ea6baea3d5f4279db3cbfb5fdbc7ee0f39",
+        "bytes": 20236,
+        "sha256": "a83cd63b9d30bc0aca309ca816dc4c99e1527c9e133cacc9f1027702c6208ebc",
         "triangles": 99
       }
     ],
@@ -44,8 +44,8 @@
       },
       {
         "path": "props/prop-cone/high-1.glb",
-        "bytes": 54392,
-        "sha256": "9301f73b1c711a3bf8e517f63b3be6851168594d0489c101d82cdbb9514d389f",
+        "bytes": 54496,
+        "sha256": "1a2a4689860e78231859defea05ab114f6417f26451d5667493f2f4bd38e792d",
         "triangles": 200
       }
     ]
