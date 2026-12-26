@@ -12,7 +12,7 @@ export interface Quality {
   treeRange: number;
 }
 export const QUALITY: Record<Tier, Quality> = {
-  low: { tier: 'low', shadow: 1024, shadowRange: 160, far: 1400, pixelRatio: 1.25, treeRange: 600 },
+  low: { tier: 'low', shadow: 1024, shadowRange: 160, far: 1100, pixelRatio: 1.25, treeRange: 400 },
   mid: { tier: 'mid', shadow: 2048, shadowRange: 220, far: 2200, pixelRatio: 2, treeRange: 900 },
   high: { tier: 'high', shadow: 2048, shadowRange: 300, far: 3000, pixelRatio: 2, treeRange: 1200 },
 };
