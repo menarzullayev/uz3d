@@ -298,6 +298,9 @@ importers:
       '@uz3d/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@uz3d/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       earcut:
         specifier: ^3.3.0
         version: 3.3.0
@@ -346,6 +349,18 @@ importers:
         specifier: 'catalog:'
         version: 7.1.2
 
+  packages/i18n:
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vite:
+        specifier: 'catalog:'
+        version: 8.4.6(@types/node@26.6.12)
+
   pipeline/assets:
     dependencies:
       '@gltf-transform/core':
@@ -391,6 +406,19 @@ importers:
       '@uz3d/core':
         specifier: workspace:*
         version: link:../../packages/core
+
+  pipeline/city:
+    dependencies:
+      '@duckdb/node-api':
+        specifier: 2.0.1-r.2
+        version: 2.0.1-r.2
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
 
   tests:
     devDependencies:
@@ -497,6 +525,56 @@ packages:
 
   '@dimforge/rapier3d-deterministic-compat@0.21.0':
     resolution: {integrity: sha512-n7JuU62Obljlgq+OeH2DHhTmRSjRzwuJPl54tS9pFIzVQyvXsO5CH+a5KkIRBtnFWDbg1Zicv9BulG0jfBAopA==}
+
+  '@duckdb/node-api@2.0.1-r.2':
+    resolution: {integrity: sha512-Lb562DaIMbktPRGk0nUpRyG5OxNh4AAx9SHYipWKx8qXE/LwlpQL3KJgwNvRHoLeUnIKm34/ZqWJw4MF0l9psQ==}
+
+  '@duckdb/node-bindings-darwin-arm64@2.0.1-r.2':
+    resolution: {integrity: sha512-vQMSAU2WUKIaKzHzRTki8FQtY/UEMvyd9hPE839OT1kFvGT037qdRPcjK7PY0zI4c9BzSpdrvL6yizp+H067eA==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@duckdb/node-bindings-darwin-x64@2.0.1-r.2':
+    resolution: {integrity: sha512-hKLu8XAlRyCLVlluq+O+92KHnMxaQILtTU1NpjePDXktjzMFQZxeKuJoqgEn8GLuvmKGOYmrIvd5x1sQ2WzctQ==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@duckdb/node-bindings-linux-arm64-musl@2.0.1-r.2':
+    resolution: {integrity: sha512-skw0fULT01R9VYRjKQYB0OEeEtdMQ5C24ifhjjtgvV8ccjvPtu+QbF9arrWmxLKrScD5mCtdc2L56oMAOFnTOg==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@duckdb/node-bindings-linux-arm64@2.0.1-r.2':
+    resolution: {integrity: sha512-yg7S+zEBjvqlo72xgOhpl17zEuGmw30mhXSZ/P1SpUwjoBmy1WEUJINyMCJbgpbU05wwh1MrJQ7uAu7eHmrIzQ==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@duckdb/node-bindings-linux-x64-musl@2.0.1-r.2':
+    resolution: {integrity: sha512-z3A0/+0BNFA3tAp56zKq/yrXv7kQZFyOcynsHr4UJIJH4oSbSZSu0LNsPEnNActuehEOjePsbr2NWIt+A9BzXg==}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@duckdb/node-bindings-linux-x64@2.0.1-r.2':
+    resolution: {integrity: sha512-vbakzlXbmQXNPOuXLnqOX5V4TXHuv5DqsPjE5HNfjyGVNjFBYD1aaoBII05jE7Kg9yOE6IF64Pr4mO95aHG5oA==}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@duckdb/node-bindings-win32-arm64@2.0.1-r.2':
+    resolution: {integrity: sha512-niiGb35MZQAfkowvCw4zdtS+DBQ7+M4j/Xmdo9ptcHKJ1KOX91TIhzSE619CzxmiXuSsTbjjOtpl5upW0PFwOQ==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@duckdb/node-bindings-win32-x64@2.0.1-r.2':
+    resolution: {integrity: sha512-E3QYSYD59h6YHWrUMR9Rw6Dmpv2f6taTJFXFlbQvNbj5GET0u92L9TP2JIuNQhaTN7rg28/b1uMwQCoPRHczrw==}
+    cpu: [x64]
+    os: [win32]
+
+  '@duckdb/node-bindings@2.0.1-r.2':
+    resolution: {integrity: sha512-Fi4wJCGpqsvsDHsTi9iuqTOIyD2zQZY4SX7T/vMwcjF7CHIIxrZIuCjgYN5AW9gtAbtdYyZvIjus5WBuPJar0w==}
 
   '@emnapi/runtime@1.11.3':
     resolution: {integrity: sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==}
@@ -1780,6 +1858,47 @@ snapshots:
   '@dimforge/rapier3d-compat@0.21.0': {}
 
   '@dimforge/rapier3d-deterministic-compat@0.21.0': {}
+
+  '@duckdb/node-api@2.0.1-r.2':
+    dependencies:
+      '@duckdb/node-bindings': 2.0.1-r.2
+
+  '@duckdb/node-bindings-darwin-arm64@2.0.1-r.2':
+    optional: true
+
+  '@duckdb/node-bindings-darwin-x64@2.0.1-r.2':
+    optional: true
+
+  '@duckdb/node-bindings-linux-arm64-musl@2.0.1-r.2':
+    optional: true
+
+  '@duckdb/node-bindings-linux-arm64@2.0.1-r.2':
+    optional: true
+
+  '@duckdb/node-bindings-linux-x64-musl@2.0.1-r.2':
+    optional: true
+
+  '@duckdb/node-bindings-linux-x64@2.0.1-r.2':
+    optional: true
+
+  '@duckdb/node-bindings-win32-arm64@2.0.1-r.2':
+    optional: true
+
+  '@duckdb/node-bindings-win32-x64@2.0.1-r.2':
+    optional: true
+
+  '@duckdb/node-bindings@2.0.1-r.2':
+    dependencies:
+      detect-libc: 2.1.2
+    optionalDependencies:
+      '@duckdb/node-bindings-darwin-arm64': 2.0.1-r.2
+      '@duckdb/node-bindings-darwin-x64': 2.0.1-r.2
+      '@duckdb/node-bindings-linux-arm64': 2.0.1-r.2
+      '@duckdb/node-bindings-linux-arm64-musl': 2.0.1-r.2
+      '@duckdb/node-bindings-linux-x64': 2.0.1-r.2
+      '@duckdb/node-bindings-linux-x64-musl': 2.0.1-r.2
+      '@duckdb/node-bindings-win32-arm64': 2.0.1-r.2
+      '@duckdb/node-bindings-win32-x64': 2.0.1-r.2
 
   '@emnapi/runtime@1.11.3':
     dependencies:
