@@ -11,6 +11,7 @@ import {
   FADE,
   lodFor,
   motion,
+  nearRadius,
   RANGES,
   rows,
 } from '../../../apps/web/src/people/motion.ts';
@@ -56,6 +57,8 @@ test('the clip follows the speed without flapping at the border', () => {
   assert.equal(clipFor(1.0, false, 'walk'), 'walk');
   assert.equal(clipFor(1.0, false, 'stroll'), 'stroll');
   assert.equal(clipFor(0.8, true, 'walk'), 'phone');
+  assert.equal(clipFor(1.3, true, 'walk'), 'walk');
+  assert.equal(clipFor(1.3, true, 'phone'), 'phone');
   assert.equal(clipFor(1.6, true, 'walk'), 'walk');
 });
 
@@ -86,12 +89,19 @@ test('rows never leave their clip and the pace is limited', () => {
   }
 });
 
-test('detail falls with distance and the finest level is capped', () => {
+test('detail falls with distance and the finest level goes to the nearest', () => {
   const r = RANGES.low;
-  assert.equal(lodFor(1, r, 0), 0);
-  assert.equal(lodFor(1, r, r.nearCap), 1);
-  assert.equal(lodFor(r.mid + 1, r, 0), 2);
-  assert.equal(lodFor(r.far, r, 0), -1);
+  assert.equal(lodFor(1, r), 0);
+  assert.equal(lodFor(r.near, r), 1);
+  assert.equal(lodFor(r.mid + 1, r), 2);
+  assert.equal(lodFor(r.far, r), -1);
+  assert.equal(nearRadius([1, 2], r), r.near);
+  // People listed first must not take the places of nearer ones listed later.
+  const distances = [...Array.from({ length: 20 }, (_, i) => 11 - i * 0.1), 0.5];
+  const finest = nearRadius(distances, r);
+  assert.equal(distances.filter((d) => lodFor(d, r, finest) === 0).length, r.nearCap);
+  assert.equal(lodFor(0.5, r, finest), 0);
+  assert.equal(lodFor(11, r, finest), 1);
 });
 
 /** A model with one triangle per mesh is enough to see what the crowd does with its instances. */
@@ -130,6 +140,52 @@ test('three hundred people are one mesh, each with its own place and level', () 
   assert.equal(crowd.mesh.instanceCount, 0);
   crowd.add(lookFor(1));
   assert.equal(crowd.stats.people, 300); // the numbers are those of the last frame
+});
+
+test('each person gets its place, meshes, pose and colours', () => {
+  const m = model();
+  const names = [...m.geometries.keys()];
+  const crowd = createCrowd(m, 10, 'high');
+  const elder = lookFor(0, 'elder-man');
+  const near = crowd.add(elder, { position: new THREE.Vector3(3, 0, -4), yaw: Math.PI / 2, speed: 1.4 });
+  crowd.add(lookFor(1, 'woman'), { position: new THREE.Vector3(100, 0, 0) });
+  crowd.update(1 / 60, new THREE.Vector3(0, 0, 0));
+
+  const mesh = crowd.mesh;
+  const meshOf = (id: number) => names[mesh.getGeometryIdAt(id)];
+  assert.deepEqual([0, 1, 2].map(meshOf), ['m_body_coat_0', 'm_doppi_0', 'm_chapan_0']);
+  assert.equal(meshOf(3), 'f_body_2');
+  assert.ok([0, 1, 2, 3].every((id) => mesh.getVisibleAt(id)));
+  const at = new THREE.Vector3().setFromMatrixPosition(mesh.getMatrixAt(2, new THREE.Matrix4()));
+  assert.deepEqual(at.toArray(), [3, 0, -4]);
+  const ahead = new THREE.Vector3(0, 0, 1).applyMatrix4(mesh.getMatrixAt(0, new THREE.Matrix4())).sub(at);
+  assert.ok(ahead.x > 0.9 * elder.scale && Math.abs(ahead.z) < 1e-6, 'the person looks along the yaw');
+
+  // The textures the shader reads, taken the way the renderer takes them.
+  const shader = { uniforms: {} as Record<string, THREE.IUniform>, vertexShader: '', fragmentShader: '' };
+  (mesh.material as THREE.Material).onBeforeCompile(shader as never, undefined as never);
+  const pose = shader.uniforms.uPose.value.image.data as Float32Array;
+  assert.ok(pose[0] >= CLIPS.m_walk.start && pose[0] < CLIPS.m_walk.start + CLIPS.m_walk.frames, `${pose[0]}`);
+  assert.deepEqual([pose[4], pose[8]], [pose[0], pose[0]], 'every layer moves with the body');
+  const colours = shader.uniforms.uColours.value.image.data as Float32Array;
+  const coat = new THREE.Color().setHex(elder.layers[1].colour);
+  assert.ok(Math.abs(colours[2 * 5 * 4] - coat.r) < 1e-6, 'the chapan has its own colour');
+  crowd.remove(near);
+  assert.equal(mesh.instanceCount, 1);
+});
+
+test('the shader patches find their places in three.js', () => {
+  const mesh = createCrowd(model(), 1, 'low').mesh;
+  const skin = ['skinAt( int( pose.x ) )', 'transformed = ( skin * vec4( transformed, 1. ) ).xyz;'];
+  for (const [material, lib, marks] of [
+    [mesh.material, THREE.ShaderLib.standard, [...skin, 'objectNormal = mat3( skin ) * objectNormal;']],
+    [mesh.customDepthMaterial, THREE.ShaderLib.depth, skin],
+  ] as const) {
+    const shader = { uniforms: {}, vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader };
+    (material as THREE.Material).onBeforeCompile(shader as never, undefined as never);
+    for (const mark of marks) assert.ok(shader.vertexShader.includes(mark), mark);
+    assert.equal(shader.fragmentShader.includes('diffuseColor.rgb *= cloth( vTint );'), material === mesh.material);
+  }
 });
 
 test('under a long garment the trimmed body is used', () => {

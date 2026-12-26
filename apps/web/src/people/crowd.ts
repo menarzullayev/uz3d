@@ -4,7 +4,7 @@ import type { Tier } from '@uz3d/core';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { type Look, REGIONS } from './looks.ts';
-import { advance, type Clips, lodFor, type Motion, motion, RANGES, rows } from './motion.ts';
+import { advance, type Clips, lodFor, type Motion, motion, nearRadius, RANGES, rows } from './motion.ts';
 
 /** Instances per row of the per-person textures. */
 const ROW = 64;
@@ -26,6 +26,8 @@ interface Slot extends Person {
   /** Instance ids, the body first, and the mesh name of each without the detail level. */
   parts: { id: number; mesh: string }[];
   lod: number;
+  /** Metres from the camera in the last frame. */
+  distance: number;
 }
 
 const HEAD = /* glsl */ `
@@ -227,6 +229,7 @@ export function createCrowd(model: Model, capacity: number, tier: Tier) {
         onPhone: at.onPhone ?? false,
         motion: motion('idle', (people.size * 37) % 120), // so that neighbours do not breathe in step
         lod: -1,
+        distance: 0,
         parts: [
           part(
             `${look.body}_body${under}`,
@@ -252,8 +255,13 @@ export function createCrowd(model: Model, capacity: number, tier: Tier) {
       const out = pose.image.data as Float32Array;
       let drawn = 0;
       let near = 0;
+      for (const p of people) p.distance = eye.distanceTo(p.position);
+      const finest = nearRadius(
+        Array.from(people, (p) => p.distance),
+        ranges,
+      );
       for (const p of people) {
-        const lod = lodFor(eye.distanceTo(p.position), ranges, near);
+        const lod = lodFor(p.distance, ranges, finest);
         if (lod === 0) near++;
         if (lod !== p.lod) {
           for (const { id, mesh: name } of p.parts) {

@@ -281,7 +281,8 @@ def shell(source, body_soup, bones, offset, pattern=PLAIN, keep=lambda centre, t
         centre = sum((c[0] for c in tri), Vector()) / 3
         if sum(o in bones for o in owners) >= 2 and keep(centre, tri):
             # Stripes run down the trunk and along the sleeves (the arms of the bind pose lie along x).
-            across = (lambda p: p.x) if abs(centre.x) < 0.2 else (lambda p: p.y)
+            shoulder = source.head['bip L UpperArm'].y
+            across = (lambda p: p.x) if abs(centre.x) < 0.2 else (lambda p: p.y - shoulder)
             out.append([(c[0] + out_of[key(c[0])].normalized() * offset, c[1], fabric(1.0, across(c[0]), pattern),
                          c[3]) for c in tri])
     return out
@@ -402,14 +403,13 @@ def dress(source, body_soup, lod):
 
 def under(body_soup, hem, open_front):
     """The body below a long garment: what the cloth hides is left out, so no knee comes through it."""
-    legs = {f'bip {s} {b}' for s in 'LR' for b in ('Thigh', 'Calf')} | {'bip Pelvis'}
+    hidden = TRUNK | {f'bip {s} {b}' for s in 'LR' for b in ('Thigh', 'Calf')}
     out = []
     for tri in body_soup:
-        owners = [max(c[3], key=c[3].get) for c in tri]
         centre = sum((c[0] for c in tri), Vector()) / 3
-        in_front = open_front and centre.z > 0 and abs(centre.x) < 0.06
-        covered = all(o in TRUNK for o in owners) and not in_front
-        if not covered and not (all(o in legs for o in owners) and all(c[0].y > hem for c in tri)):
+        in_front = open_front and centre.y > 1.0 and centre.z > 0 and abs(centre.x) < 0.06  # the shirt in the slit
+        covered = all(max(c[3], key=c[3].get) in hidden and c[0].y > hem for c in tri)
+        if in_front or not covered:
             out.append(tri)
     return out
 
@@ -497,7 +497,9 @@ def registry(path, manba, triangles, size):
                      source=[dict(title=m['nomi'], author=m['muallif'], url=m['havola'], date=day) for m in manba[body]])
         out = REPO / 'assets' / 'registry' / f'{code}.json'
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(entry, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline='\n')
+        text = json.dumps(entry, ensure_ascii=False, indent=2)
+        text = re.sub(r'\[\s+([-\d.,\s]+?)\s+\]', lambda m: f"[{' '.join(m[1].split())}]", text)  # as biome writes it
+        out.write_text(text + '\n', encoding='utf-8', newline='\n')
 
 
 def main():

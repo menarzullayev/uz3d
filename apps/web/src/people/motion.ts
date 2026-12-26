@@ -30,7 +30,7 @@ const STILL = 0.12;
 /** The clip for a ground speed. The margins keep a person at a border speed from switching every frame. */
 export function clipFor(speed: number, onPhone: boolean, now: Clip): Clip {
   if (speed < (now === 'idle' ? STILL + 0.08 : STILL)) return 'idle';
-  if (onPhone && speed < BRISK + 0.3) return 'phone';
+  if (onPhone && speed < BRISK + (now === 'phone' ? 0.4 : 0.2)) return 'phone';
   return speed < (now === 'walk' ? BRISK - 0.1 : BRISK + 0.1) ? 'stroll' : 'walk';
 }
 
@@ -83,9 +83,15 @@ export const RANGES: Record<'low' | 'mid' | 'high', Ranges> = {
   high: { near: 22, mid: 60, far: 500, nearCap: 40 },
 };
 
-/** 0, 1, 2 = detail level; -1 = not drawn. `used` counts the people already drawn in the finest mesh. */
-export function lodFor(distance: number, r: Ranges, used: number): number {
+/** The radius of the finest mesh: `near`, or less when more than `nearCap` people stand inside it. */
+export function nearRadius(distances: number[], r: Ranges): number {
+  const close = distances.filter((d) => d < r.near);
+  return close.length > r.nearCap ? close.sort((a, b) => a - b)[r.nearCap] : r.near;
+}
+
+/** 0, 1, 2 = detail level; -1 = not drawn. */
+export function lodFor(distance: number, r: Ranges, finest = r.near): number {
   if (distance >= r.far) return -1;
-  if (distance < r.near && used < r.nearCap) return 0;
+  if (distance < finest) return 0;
   return distance < r.mid ? 1 : 2;
 }
