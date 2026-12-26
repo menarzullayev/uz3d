@@ -1,0 +1,56 @@
+{
+  "code": "person-woman",
+  "kind": "person",
+  "name": {
+    "uz": "Ayol",
+    "ru": "Женщина",
+    "en": "Woman"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "people/people.glb",
+        "bytes": 723160,
+        "sha256": "fb871be5cdcdcbf6fe46846472bf45b80955b028243a5f3a29002fb2da70d6ab",
+        "triangles": 1622
+      }
+    ],
+    "mid": [
+      {
+        "path": "people/people.glb",
+        "bytes": 723160,
+        "sha256": "fb871be5cdcdcbf6fe46846472bf45b80955b028243a5f3a29002fb2da70d6ab",
+        "triangles": 1622
+      }
+    ],
+    "high": [
+      {
+        "path": "people/people.glb",
+        "bytes": 723160,
+        "sha256": "fb871be5cdcdcbf6fe46846472bf45b80955b028243a5f3a29002fb2da70d6ab",
+        "triangles": 1622
+      }
+    ]
+  },
+  "size": [0.27, 0.56, 1.72],
+  "source": [
+    {
+      "title": "Basic Walk Free Animation (30 frames loop)",
+      "author": "Denys Almaral",
+      "url": "https://sketchfab.com/3d-models/basic-walk-free-animation-30-frames-loop-7355f0617d144c018c190175429de1c6",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Female Slow Walk (40 frames loop)",
+      "author": "Denys Almaral",
+      "url": "https://sketchfab.com/3d-models/female-slow-walk-40-frames-loop-99da339f27dc4e10985f46b0262b7721",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Female Phone-Walking Free Animation (40f loop)",
+      "author": "Denys Almaral",
+      "url": "https://sketchfab.com/3d-models/female-phone-walking-free-animation-40f-loop-b0dd0afc25f44eadbe6dd8faed5ada36",
+      "date": "2026-12-27"
+    }
+  ]
+}
