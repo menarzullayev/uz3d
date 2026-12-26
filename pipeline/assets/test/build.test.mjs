@@ -129,6 +129,60 @@ test('refuses a model that cannot meet the near budget, and writes nothing', { t
   assert.ok(!fs.existsSync(path.join(out.assets, 'props', 'prop-tiny')));
 });
 
+/** A level that fails after others have passed must leave nothing behind either. */
+test('writes nothing when a later level is over budget', { timeout: 60_000 }, async () => {
+  await assert.rejects(buildAsset('prop-half', { ...spec, budget: [600, 0] }, out), /level 1/);
+  assert.ok(!fs.existsSync(path.join(out.registry, 'prop-half.json')));
+  assert.ok(!fs.existsSync(path.join(out.assets, 'props', 'prop-half')));
+});
+
+/** One triangle pair without normals, changed by `tweak`, saved as a source model. */
+async function quad(name, tweak) {
+  const doc = new Document();
+  const buffer = doc.createBuffer();
+  const accessor = (type, array) => doc.createAccessor().setBuffer(buffer).setType(type).setArray(array);
+  const prim = doc
+    .createPrimitive()
+    .setMaterial(doc.createMaterial('m'))
+    .setAttribute('POSITION', accessor('VEC3', new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, -9, 0])))
+    .setIndices(accessor('SCALAR', new Uint16Array([0, 1, 2, 0, 2, 3])));
+  const node = doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim));
+  doc.createScene().addChild(node);
+  await tweak?.(doc, prim, node);
+  await new NodeIO().registerExtensions(ALL_EXTENSIONS).write(path.join(out.assets, 'source', `${name}.glb`), doc);
+  return { ...spec, model: `source/${name}.glb`, fit: { height: 1 }, budget: [100] };
+}
+
+test('computes missing normals and ignores vertices no triangle uses', { timeout: 60_000 }, async () => {
+  const entry = await buildAsset('prop-quad', await quad('quad'), out);
+  assert.deepEqual(entry.size, [0, 1, 1]);
+  await MeshoptDecoder.ready;
+  const io = new NodeIO()
+    .registerExtensions(ALL_EXTENSIONS)
+    .registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+  const doc = await io.read(path.join(out.assets, entry.files.low[0].path));
+  assert.ok(doc.getRoot().listMeshes()[0].listPrimitives()[0].getAttribute('NORMAL'));
+});
+
+test('refuses sources it would get wrong without a word', { timeout: 60_000 }, async () => {
+  const pixel = await sharp({ create: { width: 4, height: 4, channels: 3, background: '#fff' } })
+    .png()
+    .toBuffer();
+  for (const [name, tweak, message] of [
+    ['strip', (_, prim) => prim.setMode(5), /strips/],
+    ['skin', (doc, _, node) => node.setSkin(doc.createSkin().addJoint(node)), /skinned/],
+    [
+      'second-uv',
+      (doc, prim) => {
+        const texture = doc.createTexture('t').setImage(pixel).setMimeType('image/png');
+        prim.getMaterial().setBaseColorTexture(texture).getBaseColorTextureInfo().setTexCoord(1);
+      },
+      /first UV set/,
+    ],
+  ])
+    await assert.rejects(buildAsset(`prop-${name}`, await quad(name, tweak), out), message);
+});
+
 /** Guards the committed registry: CI has no model files, but it can read the numbers. */
 test('every spec has a registry entry that keeps its budgets', () => {
   const registry = path.join(import.meta.dirname, '../../../assets/registry');

@@ -78,16 +78,25 @@ function bake(doc, spec) {
     return flat.get(two);
   };
   const v = new Vector3();
+  const e = [];
   scene.traverse((node) => {
     const mesh = node.getMesh();
     if (!mesh) return;
+    // Both would come out wrong without a word: a skin ignores the node transform, instancing keeps one copy.
+    if (node.getSkin() || node.getExtension('EXT_mesh_gpu_instancing'))
+      throw new Error(`${node.getName()}: skinned and instanced meshes are not supported`);
     const M = turn.clone().multiply(new Matrix4().fromArray(node.getWorldMatrix()));
     const NM = new Matrix3().getNormalMatrix(M);
     const mirrored = M.determinant() < 0;
     for (const prim of mesh.listPrimitives()) {
-      if (prim.getMode() !== 4) continue;
+      const mode = prim.getMode();
+      if (mode === 5 || mode === 6) throw new Error('triangle strips and fans are not supported');
+      if (mode !== 4) continue; // points and lines
       const [pos, nor, uv, col] = ['POSITION', 'NORMAL', 'TEXCOORD_0', 'COLOR_0'].map((s) => prim.getAttribute(s));
       const own = prim.getMaterial();
+      const pictures = own && [own.getBaseColorTextureInfo(), own.getEmissiveTextureInfo(), own.getNormalTextureInfo()];
+      if (pictures?.some((t) => t?.getTexCoord()))
+        throw new Error(`${own.getName()}: only the first UV set is supported`);
       const plain =
         !own ||
         (!own.getBaseColorTexture() &&
@@ -95,36 +104,32 @@ function bake(doc, spec) {
           own.getAlphaMode() === 'OPAQUE' &&
           own.getEmissiveFactor().every((c) => c === 0));
       const material = plain ? shared(!!own?.getDoubleSided()) : own;
-      if (!parts.has(material))
-        parts.set(material, { P: [], N: [], UV: [], C: [], I: [], normals: true, colours: plain });
+      if (!parts.has(material)) parts.set(material, { P: [], N: [], UV: [], C: [], colours: plain });
       const part = parts.get(material);
       if (col && !part.colours) {
         part.colours = true;
-        part.C.push(...new Array(part.P.length).fill(1));
+        for (let i = 0; i < part.P.length; i++) part.C.push(1);
       }
-      part.normals &&= !!nor;
-      const base = part.P.length / 3;
       const tint = plain && own ? own.getBaseColorFactor() : [1, 1, 1];
-      const e = [];
-      for (let i = 0; i < pos.getCount(); i++) {
-        v.fromArray(pos.getElement(i, e)).applyMatrix4(M);
-        part.P.push(v.x, v.y, v.z);
-        if (nor) {
-          v.fromArray(nor.getElement(i, e)).applyMatrix3(NM).normalize();
-          part.N.push(v.x, v.y, v.z);
-        }
-        const t = uv ? uv.getElement(i, e) : [0, 0];
-        part.UV.push(t[0], t[1]);
-        if (part.colours) {
-          const c = col ? col.getElement(i, e) : [1, 1, 1];
-          part.C.push(c[0] * tint[0], c[1] * tint[1], c[2] * tint[2]);
-        }
-      }
       const idx = prim.getIndices();
       const n = idx ? idx.getCount() : pos.getCount();
-      for (let i = 0; i < n; i += 3) {
-        const [a, b, c] = [0, 1, 2].map((k) => base + (idx ? idx.getScalar(i + k) : i + k));
-        part.I.push(a, mirrored ? c : b, mirrored ? b : c);
+      // One vertex per corner: unused vertices do not count for the size, and weld() merges the equal ones later.
+      for (let i = 0; i + 2 < n; i += 3) {
+        const corners = [0, 1, 2].map((k) => (idx ? idx.getScalar(i + k) : i + k));
+        if (mirrored) corners.reverse();
+        const [a, b, c] = corners.map((q) => new Vector3().fromArray(pos.getElement(q, e)).applyMatrix4(M));
+        const face = nor ? null : b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+        for (const [k, point] of [a, b, c].entries()) {
+          part.P.push(point.x, point.y, point.z);
+          const normal = face ?? v.fromArray(nor.getElement(corners[k], e)).applyMatrix3(NM).normalize();
+          part.N.push(normal.x, normal.y, normal.z);
+          const t = uv ? uv.getElement(corners[k], e) : [0, 0];
+          part.UV.push(t[0], t[1]);
+          if (part.colours) {
+            const rgb = col ? col.getElement(corners[k], e) : [1, 1, 1];
+            part.C.push(rgb[0] * tint[0], rgb[1] * tint[1], rgb[2] * tint[2]);
+          }
+        }
       }
     }
   });
@@ -159,8 +164,13 @@ function bake(doc, spec) {
           Float32Array.from(part.P, (x, i) => (x - shift[i % 3]) * k),
         ),
       )
-      .setIndices(accessor('SCALAR', Uint32Array.from(part.I)));
-    if (part.normals) prim.setAttribute('NORMAL', accessor('VEC3', Float32Array.from(part.N)));
+      .setAttribute('NORMAL', accessor('VEC3', Float32Array.from(part.N)))
+      .setIndices(
+        accessor(
+          'SCALAR',
+          Uint32Array.from({ length: part.P.length / 3 }, (_, i) => i),
+        ),
+      );
     if (material.getBaseColorTexture() || material.getEmissiveTexture() || material.getNormalTexture())
       prim.setAttribute('TEXCOORD_0', accessor('VEC2', Float32Array.from(part.UV)));
     if (part.colours) prim.setAttribute('COLOR_0', accessor('VEC3', Float32Array.from(part.C)));
@@ -293,9 +303,19 @@ export async function buildAsset(code, spec, { assets, registry }) {
 
   const out = path.join(assets, folder);
   fs.mkdirSync(out, { recursive: true });
-  for (const file of fs.readdirSync(out)) if (/^(low|mid|high)-\d\.glb$/.test(file)) fs.rmSync(path.join(out, file));
-  for (const [name, bytes] of written.values()) fs.writeFileSync(path.join(out, name), bytes);
   fs.mkdirSync(registry, { recursive: true });
-  fs.writeFileSync(path.join(registry, `${code}.json`), json(entry));
+  // New files first, then the entry that names them, then the stale ones: a failure half way loses nothing.
+  const put = (file, data) => {
+    fs.writeFileSync(`${file}.tmp`, data);
+    fs.renameSync(`${file}.tmp`, file);
+  };
+  const names = new Set();
+  for (const [name, bytes] of written.values()) {
+    put(path.join(out, name), bytes);
+    names.add(name);
+  }
+  put(path.join(registry, `${code}.json`), json(entry));
+  for (const file of fs.readdirSync(out))
+    if (/^(low|mid|high)-\d\.glb$/.test(file) && !names.has(file)) fs.rmSync(path.join(out, file));
   return entry;
 }
