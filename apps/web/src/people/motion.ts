@@ -29,6 +29,14 @@ export const ACTIONS: Record<Action, { enter?: Clip; hold?: Clip; leave?: Clip }
   bow: { enter: 'bow' },
   door: { enter: 'door' },
 };
+/** Every clip the game asks people.glb for. */
+export const CLIP_NAMES: Clip[] = [
+  ...GAITS,
+  'idle',
+  'phone',
+  'phonestand',
+  ...Object.values(ACTIONS).flatMap((a) => [a.enter, a.hold, a.leave].filter((c) => c !== undefined)),
+];
 /** Clips that stop at their last frame. */
 const ONCE = new Set<Clip>(['bow', 'door', 'sitdown', 'standup', 'getin', 'getout']);
 /** One clip of the baked animation texture: its rows and the ground speed at which the feet do not slide. */
@@ -71,18 +79,21 @@ export function clipFor(speed: number, onPhone: boolean, now: Clip, action?: Act
     if (onPhone && speed < LIMITS[0] + (now === 'phone' ? 0.4 : 0.2)) return 'phone';
     return gait(speed, now);
   }
-  if (action) {
-    const { enter, hold } = ACTIONS[action];
-    if (now === hold) return now;
-    if (!enter) return hold!;
-    return now === enter && done && hold ? hold : enter;
-  }
-  // Get up from a seat before doing anything else.
+  const want = action && ACTIONS[action];
+  // Getting up from a seat comes before anything else; asking for the same seat again turns back.
   const seat = Object.values(ACTIONS).find((a) => a.leave && (a.hold === now || a.enter === now));
-  if (seat) return seat.leave!;
-  if ((now === 'standup' || now === 'getout') && !done) return now;
-  return onPhone ? 'phonestand' : 'idle';
+  if (seat && seat !== want) return seat.leave!;
+  if ((now === 'standup' || now === 'getout') && !done && want?.leave !== now) return now;
+  if (!want) return onPhone ? 'phonestand' : 'idle';
+  const { enter, hold } = want;
+  if (now === hold) return now;
+  if (!enter) return hold!;
+  return now === enter && done && hold ? hold : enter;
 }
+
+/** Sitting down and getting up (also into and out of the car) are the same movement, one played backwards. */
+const reverses = (a: Clip, b: Clip) =>
+  Object.values(ACTIONS).some((x) => x.leave && ((x.enter === a && x.leave === b) || (x.enter === b && x.leave === a)));
 
 /** Moves a person on by `dt` seconds. True when an action that happens once is over. */
 export function advance(
@@ -101,12 +112,15 @@ export function advance(
   if (next !== m.clip) {
     m.from = m.clip;
     m.fromTime = m.time;
-    // Gaits start with the same foot forward, so the step goes on at the same point of the cycle.
     const was = clips[`${body}_${m.clip}`];
     const is = clips[`${body}_${next}`];
-    m.time = was.speed && is.speed ? ((m.time % was.frames) / was.frames) * is.frames : 0;
+    const back = reverses(m.clip, next);
+    // Turning back half way goes on from the same pose. Gaits start with the same foot forward, so the step goes on
+    // at the same point of the cycle.
+    if (back) m.time = Math.max(0, is.frames - 1 - m.time);
+    else m.time = was.speed && is.speed ? ((m.time % was.frames) / was.frames) * is.frames : 0;
     m.clip = next;
-    m.fade = 1;
+    m.fade = back ? 0 : 1;
   }
   const step = (clip: Clip) => {
     const span = clips[`${body}_${clip}`];

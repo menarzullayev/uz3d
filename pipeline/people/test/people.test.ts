@@ -112,6 +112,37 @@ test('a bow happens once, stops at its last frame and then is over', () => {
   assert.equal(play(m, 1).seen.at(-1), 'idle');
 });
 
+test('letting go half way down turns back from the same pose', () => {
+  for (const [action, enter, leave] of [
+    ['sit', 'sitdown', 'standup'],
+    ['drive', 'getin', 'getout'],
+  ] as const) {
+    const m = motion();
+    play(m, 0.2, action);
+    assert.equal(m.clip, enter);
+    const reached = rows(m, CLIPS, 'm')[0] - CLIPS[`m_${enter}`].start;
+    advance(m, CLIPS, 'm', 0, false, 30, 0);
+    assert.equal(m.clip, leave);
+    const left = rows(m, CLIPS, 'm')[0] - CLIPS[`m_${leave}`].start;
+    assert.ok(Math.abs(left - (CLIPS[`m_${leave}`].frames - 1 - reached)) <= 1, `${left} after ${reached}`);
+    assert.equal(m.fade, 0);
+    advance(m, CLIPS, 'm', 0, false, 30, 0, action);
+    assert.equal(m.clip, enter, 'and back again');
+  }
+});
+
+test('a seated person gets up before doing something else', () => {
+  for (const [first, then, clips] of [
+    ['sit', 'talk', ['sit', 'standup', 'talk']],
+    ['sit', 'drive', ['sit', 'standup', 'getin', 'drive']],
+    ['drive', 'bow', ['drive', 'getout', 'bow']],
+  ] as const) {
+    const m = motion();
+    play(m, 3, first);
+    assert.deepEqual(play(m, 2.5, then).seen.slice(0, clips.length), clips);
+  }
+});
+
 test('walking off goes before whatever was asked', () => {
   const m = motion('sit');
   assert.deepEqual(play(m, 0.1, 'sit', 1.4).seen, ['sit', 'walk']);
@@ -251,12 +282,21 @@ test('under a long garment the trimmed body is used', () => {
 });
 
 test('the crowd starts seated people seated and takes back a finished bow', () => {
-  const crowd = createCrowd(model(), 2, 'high');
+  const crowd = createCrowd(model(), 3, 'high');
   const sitter = crowd.add(lookFor(0, 'man'), { action: 'sit' });
   const bower = crowd.add(lookFor(1, 'man'), { action: 'bow' });
+  const unseen = crowd.add(lookFor(2, 'man'), { action: 'bow', position: new THREE.Vector3(1000, 0, 0) });
   for (let i = 0; i < 120; i++) crowd.update(1 / 60, new THREE.Vector3());
   assert.equal(sitter.action, 'sit');
   assert.equal(bower.action, undefined);
+  assert.equal(unseen.action, undefined);
+  assert.equal(crowd.stats.drawn, 2);
+});
+
+test('an old people.glb without the new clips is refused', () => {
+  const m = model();
+  const { m_bow: _, ...rest } = m.clips;
+  assert.throws(() => createCrowd({ ...m, clips: rest as Clips }, 1, 'low'), /m_bow/);
 });
 
 test('a missing mesh is named', () => {

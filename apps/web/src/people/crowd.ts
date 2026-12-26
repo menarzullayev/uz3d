@@ -8,6 +8,7 @@ import {
   ACTIONS,
   type Action,
   advance,
+  CLIP_NAMES,
   type Clips,
   lodFor,
   type Motion,
@@ -166,6 +167,9 @@ export async function loadModel(url = 'assets/people/people.glb'): Promise<Model
 /** `capacity` = the most people alive at once. */
 export function createCrowd(model: Model, capacity: number, tier: Tier) {
   const { geometries, clips, fps } = model;
+  for (const body of ['m', 'f'] as const)
+    for (const c of CLIP_NAMES)
+      if (!clips[`${body}_${c}`]) throw new Error(`people.glb has no clip ${body}_${c}: build it again`);
   const bones = new THREE.DataTexture(
     new Uint16Array(model.anim),
     model.width,
@@ -285,9 +289,10 @@ export function createCrowd(model: Model, capacity: number, tier: Tier) {
           }
           p.lod = lod;
         }
+        // Also those out of sight move on, so that an action ends whether anyone watches or not.
+        if (advance(p.motion, clips, p.look.body, p.speed, p.onPhone, fps, dt, p.action)) p.action = undefined;
         if (lod < 0) continue;
         drawn++;
-        if (advance(p.motion, clips, p.look.body, p.speed, p.onPhone, fps, dt, p.action)) p.action = undefined;
         const frame = rows(p.motion, clips, p.look.body);
         M.compose(p.position, Q.setFromAxisAngle(UP, p.yaw), S.setScalar(p.look.scale));
         for (const { id } of p.parts) {
