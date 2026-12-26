@@ -8,6 +8,7 @@ import pg from 'pg';
 import { ticketIdentify } from '../../game/src/identify.ts';
 import { startServer } from '../../game/src/server.ts';
 import { connect } from '../../game/test/client.ts';
+import { accounts } from '../../web/src/net/ticket.ts';
 import { createApp } from '../dist/app.js';
 
 const live = process.env.TEST_DATABASE_URL;
@@ -138,6 +139,47 @@ test('a ticket from the API opens the game server, once', async () => {
     await c.error('bad-token');
   }
   first.ws.close();
+});
+
+test("the browser client's account: kept between visits, renewed when ended, nothing when closed", async () => {
+  const saved = new Map();
+  const storage = {
+    getItem: (k) => saved.get(k) ?? null,
+    setItem: (k, v) => saved.set(k, v),
+    removeItem: (k) => saved.delete(k),
+  };
+  const ip = '198.51.100.99';
+  const browser = (u, init) =>
+    fetch(u, { ...init, headers: { ...init.headers, origin: 'http://game.test', 'x-forwarded-for': ip } });
+  const visit = () => accounts(url, () => storage, browser)();
+  const enter = async (ticket) => {
+    const c = await connect(game.port);
+    c.hello(ticket);
+    await c.welcome();
+    c.ws.close();
+  };
+  await enter(await visit());
+  const first = saved.get('uz3d.session');
+  await enter(await visit());
+  assert.equal(saved.get('uz3d.session'), first, 'the same account on the next visit');
+
+  await db.query('update iam.session set revoked_at = now() where id = $1', [sessionId(first)]);
+  await enter(await visit());
+  const second = saved.get('uz3d.session');
+  assert.notEqual(second, first);
+
+  await db.query(
+    "update iam.account set state = 'suspended' where id = (select account_id from iam.session where id = $1)",
+    [sessionId(second)],
+  );
+  assert.equal(await visit(), null);
+  assert.equal(saved.get('uz3d.session'), second, 'no new account instead of a closed one');
+
+  const refused = () => {
+    throw new Error('storage is off');
+  };
+  await enter(await accounts(url, refused, browser)());
+  assert.equal(await accounts('http://127.0.0.1:1', () => storage)(), undefined, 'no service');
 });
 
 test('a session outlives a restart of the API', async () => {

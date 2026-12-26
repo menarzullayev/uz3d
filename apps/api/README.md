@@ -22,6 +22,11 @@ qabul qilinadi (sahifa va API bitta manzilda bölsa ham u röyxatda turişi kera
 
 Ma'lum kamçilik: seansdan çiqiş öyindagi ulanişni uzmaydi va oldin olingan çipta 60 soniya amal qiladi.
 
+## Brauzer mijozi
+
+Sahifa `VITE_API_URL` bilan qurilsa, mijoz birinçi kirişda mehmon akkaunti oçadi (seans `localStorage` da), har
+ulanişdan oldin çipta oladi. Manzil berilmasa nomsiz mehmon bölib ulanadi; kalitli öyin serveri uni kiritmaydi.
+
 ## Sozlamalar
 
 | Özgaruvçi              | Qayerda | Nima                                                |
