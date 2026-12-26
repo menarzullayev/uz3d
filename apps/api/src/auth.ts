@@ -1,7 +1,9 @@
-// Accounts and sessions. A session token is `<session id>.<secret>`; only a hash of the secret is stored.
+// Accounts, ways of signing in and sessions. A session token is `<session id>.<secret>`; only a hash of the secret is stored.
 import { createHash, type KeyObject, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import {
+  Body,
   type CanActivate,
+  ConflictException,
   Controller,
   createParamDecorator,
   type ExecutionContext,
@@ -11,6 +13,7 @@ import {
   HttpCode,
   HttpException,
   Injectable,
+  Param,
   Post,
   Req,
   ServiceUnavailableException,
@@ -21,8 +24,10 @@ import { network } from '@uz3d/game/network';
 import { signingKey, signTicket, TICKET_SECONDS } from '@uz3d/game/ticket';
 import type { FastifyRequest } from 'fastify';
 import type { Kysely } from 'kysely';
+import { z } from 'zod';
 import { Db, type Tables } from './db.ts';
 import { Limit } from './limit.ts';
+import { IdTokens, type Provider } from './providers.ts';
 
 /** A session lives this long after its last use. */
 const SESSION_DAYS = 90;
@@ -54,20 +59,92 @@ export class Auth {
     else console.warn('TICKET_PRIVATE_KEY is not set: login to the game is off');
   }
 
-  /** Account, public profile and player together, or nothing. */
-  async createGuest(): Promise<{ token: string; account: Me }> {
+  /** Account, public profile and player together; call it inside a transaction. */
+  private async create(q: Kysely<Tables>, state: 'guest' | 'active'): Promise<string> {
     const code = Array.from({ length: 10 }, () => LETTERS[randomInt(LETTERS.length)]).join('');
-    const name = `Mehmon ${randomInt(1000, 10_000)}`;
-    return this.db.q.transaction().execute(async (q) => {
-      const { id } = await q
-        .insertInto('iam.account')
-        .values({ public_code: code, state: 'guest' })
-        .returning('id')
-        .executeTakeFirstOrThrow();
-      await q.insertInto('iam.profile').values({ account_id: id, display_name: name }).execute();
-      await q.insertInto('game.player').values({ account_id: id }).execute();
-      const token = await this.open(q, id);
-      return { token, account: { code, name, state: 'guest', age: 'teen' as const } };
+    // never the provider's name of the person: the player chooses what others see
+    const name = `${state === 'guest' ? 'Mehmon' : 'Öyinçi'} ${randomInt(1000, 10_000)}`;
+    const { id } = await q
+      .insertInto('iam.account')
+      .values({ public_code: code, state })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await q.insertInto('iam.profile').values({ account_id: id, display_name: name }).execute();
+    await q.insertInto('game.player').values({ account_id: id }).execute();
+    return id;
+  }
+
+  private async signedIn(q: Kysely<Tables>, account: string): Promise<{ token: string; account: Me }> {
+    const token = await this.open(q, account);
+    return { token, account: this.describe(await this.profile(account, q)) };
+  }
+
+  createGuest(): Promise<{ token: string; account: Me }> {
+    return this.db.q.transaction().execute(async (q) => this.signedIn(q, await this.create(q, 'guest')));
+  }
+
+  /**
+   * Signs in, or up, with what a provider vouched for. With a session the sign-in is added to that account, so a
+   * guest keeps everything; the old token is then replaced.
+   */
+  async login(provider: Provider, subject: string, session?: Session): Promise<{ token: string; account: Me }> {
+    const once = () =>
+      this.db.q.transaction().execute(async (q) => {
+        const known = await q
+          .selectFrom('iam.identity as i')
+          .innerJoin('iam.account as a', 'a.id', 'i.account_id')
+          .select(['i.account_id', 'a.state'])
+          .where('i.provider', '=', provider)
+          .where('i.subject', '=', subject)
+          .executeTakeFirst();
+        const identity = { provider, subject, verified_at: new Date() };
+        let account = session?.account ?? known?.account_id;
+        if (session) {
+          if (known && known.account_id !== session.account)
+            throw new ConflictException('this sign-in belongs to another account');
+          if (!known) {
+            // the lock makes two additions at once wait for each other
+            await q.selectFrom('iam.account').select('id').where('id', '=', session.account).forUpdate().execute();
+            const other = await q
+              .selectFrom('iam.identity')
+              .select('id')
+              .where('account_id', '=', session.account)
+              .where('provider', '=', provider)
+              .executeTakeFirst();
+            if (other) throw new ConflictException(`the account already has another ${provider} sign-in`);
+            await q
+              .insertInto('iam.identity')
+              .values({ ...identity, account_id: session.account })
+              .execute();
+            await q
+              .updateTable('iam.account')
+              .set({ state: 'active' })
+              .where('id', '=', session.account)
+              .where('state', '=', 'guest')
+              .execute();
+          }
+          await q.updateTable('iam.session').set({ revoked_at: new Date() }).where('id', '=', session.id).execute();
+        } else if (known) {
+          if (CLOSED.includes(known.state)) throw new ForbiddenException('account is closed');
+        } else {
+          account = await this.create(q, 'active');
+          await q
+            .insertInto('iam.identity')
+            .values({ ...identity, account_id: account, is_primary: true })
+            .execute();
+        }
+        await q
+          .updateTable('iam.identity')
+          .set({ last_used_at: new Date() })
+          .where('provider', '=', provider)
+          .where('subject', '=', subject)
+          .execute();
+        return this.signedIn(q, account!);
+      });
+    // two first sign-ins at the same moment: one of them finds the other's account on the second try
+    return once().catch((e) => {
+      if ((e as { code?: string }).code === '23505') return once();
+      throw e;
     });
   }
 
@@ -118,8 +195,8 @@ export class Auth {
     await this.db.q.updateTable('iam.session').set({ revoked_at: new Date() }).where('id', '=', s.id).execute();
   }
 
-  private profile(account: string) {
-    return this.db.q
+  private profile(account: string, q: Kysely<Tables> = this.db.q) {
+    return q
       .selectFrom('iam.account as a')
       .innerJoin('iam.profile as p', 'p.account_id', 'a.id')
       .innerJoin('game.player as g', 'g.account_id', 'a.id')
@@ -128,9 +205,12 @@ export class Auth {
       .executeTakeFirstOrThrow();
   }
 
-  async me(s: Session): Promise<Me> {
-    const p = await this.profile(s.account);
+  private describe(p: { public_code: string; display_name: string; state: string; age_mode: string }): Me {
     return { code: p.public_code, name: p.display_name, state: p.state, age: p.age_mode as Me['age'] };
+  }
+
+  async me(s: Session): Promise<Me> {
+    return this.describe(await this.profile(s.account));
   }
 
   /** A short pass for the game server, good for one entry. */
@@ -169,6 +249,7 @@ const Current = createParamDecorator(
 );
 
 const TEN_MINUTES = 600_000;
+const SIGN_IN = z.strictObject({ idToken: z.string().min(1).max(8192) });
 
 @Controller()
 export class AuthController {
@@ -178,7 +259,25 @@ export class AuthController {
   private readonly wide = new Limit(10 * Number(process.env.API_GUEST_LIMIT ?? 30), TEN_MINUTES);
   /** Against a crowd of addresses filling the database. */
   private readonly all = new Limit(Number(process.env.API_GUEST_LIMIT_ALL ?? 3000), TEN_MINUTES);
-  constructor(private readonly auth: Auth) {}
+  constructor(
+    private readonly auth: Auth,
+    private readonly tokens: IdTokens,
+  ) {}
+
+  /** With `Authorization` the sign-in is added to that account; a dead session is an error, not a new account. */
+  @Post('auth/login/:provider')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  async login(
+    @Param('provider') provider: string,
+    @Body({ schema: SIGN_IN }) body: z.infer<typeof SIGN_IN>,
+    @Req() req: FastifyRequest,
+  ) {
+    const header = req.headers.authorization;
+    const session = header === undefined ? undefined : await this.auth.session(header);
+    const who = await this.tokens.subject(provider, body.idToken);
+    return this.auth.login(who.provider, who.subject, session);
+  }
 
   @Post('auth/guest')
   @Header('Cache-Control', 'no-store')
