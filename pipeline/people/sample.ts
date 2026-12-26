@@ -2,7 +2,7 @@
 // per mesh, bones that stand still.
 const MESHES = ['m_body', 'm_body_coat', 'm_doppi', 'm_chapan', 'f_body', 'f_body_long', 'f_romol', 'f_koylak'];
 const CLIPS =
-  'idle walk stroll phone jog run phonestand wave talk bow door sitdown sit standup getin drive getout'.split(' ');
+  'idle walk stroll phone jog run phonestand wave talk bow door sitdown sit standup getin drive getout jump'.split(' ');
 const WIDTH = 64;
 const BONES = 21;
 

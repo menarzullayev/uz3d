@@ -9,6 +9,7 @@ import {
   type Action,
   advance,
   CLIP_NAMES,
+  type Clip,
   type Clips,
   lodFor,
   type Motion,
@@ -34,6 +35,8 @@ export interface Person {
   onPhone: boolean;
   /** Done while standing still; movement comes first. */
   action?: Action;
+  /** In the middle of a jump. */
+  airborne?: boolean;
 }
 interface Slot extends Person {
   motion: Motion;
@@ -228,6 +231,8 @@ export function createCrowd(model: Model, capacity: number, tier: Tier) {
   return {
     mesh,
     clips,
+    /** How long a clip takes at its own pace. */
+    seconds: (body: Look['body'], clip: Clip) => clips[`${body}_${clip}`].frames / fps,
     /** Numbers of the last frame, for measuring. */
     stats: { people: 0, drawn: 0, near: 0 },
     add(look: Look, at: Partial<Person> = {}): Person {
@@ -293,7 +298,8 @@ export function createCrowd(model: Model, capacity: number, tier: Tier) {
           p.lod = lod;
         }
         // Also those out of sight move on, so that an action ends whether anyone watches or not.
-        if (advance(p.motion, clips, p.look.body, p.speed, p.onPhone, fps, dt, p.action)) p.action = undefined;
+        if (advance(p.motion, clips, p.look.body, p.speed, p.onPhone, fps, dt, p.action, p.airborne))
+          p.action = undefined;
         if (lod < 0) continue;
         drawn++;
         const frame = rows(p.motion, clips, p.look.body);

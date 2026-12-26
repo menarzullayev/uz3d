@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Feature } from '../engine/feature.ts';
 import { type Crowd, createCrowd, loadModel } from './crowd.ts';
 import { lookFor, random } from './looks.ts';
+import { startOnFoot } from './onfoot.ts';
 import { followWalkers } from './walkers.ts';
 
 declare module '../engine/feature.ts' {
@@ -14,15 +15,18 @@ declare module '../engine/feature.ts' {
 /** Room for everyone on the street and the players around. */
 const CAPACITY = 800;
 let walk: ((dt: number) => void) | undefined;
+let onFoot: ((dt: number) => void) | undefined;
 
 export const people: Feature = {
   name: 'people',
-  after: ['world'],
+  // After the car, so that on foot the camera and `player` are the person's.
+  after: ['world', 'vehicles'],
   async start(ctx) {
     const { scene, quality } = ctx.stage;
     const crowd = createCrowd(await loadModel(), CAPACITY, quality.tier);
     scene.add(crowd.mesh);
     ctx.provide('people', crowd);
+    if (ctx.find('player') && ctx.find('fleet')) onFoot = startOnFoot(ctx, crowd);
     // Until the city sends its own pedestrians, the walkers of the prototype city get real bodies.
     const walkers = ctx.find('world')?.people;
     if (!walkers) return;
@@ -35,6 +39,7 @@ export const people: Feature = {
   },
   update(dt, ctx) {
     walk?.(dt);
+    onFoot?.(dt);
     ctx.use('people').update(dt, ctx.stage.camera.position);
   },
 };
