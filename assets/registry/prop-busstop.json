@@ -1,0 +1,80 @@
+{
+  "code": "prop-busstop",
+  "kind": "prop",
+  "name": {
+    "uz": "Bekat",
+    "ru": "Остановка",
+    "en": "Bus stop"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-busstop/low-0.glb",
+        "bytes": 72608,
+        "sha256": "e84c8f9c36806db017bc42f3e5f4661b655167aaf2443d77af3e9322233973d1",
+        "triangles": 376
+      },
+      {
+        "path": "props/prop-busstop/low-1.glb",
+        "bytes": 33512,
+        "sha256": "0723d3d2824250a078f29912323ba8230bf6a660bd38f0905f671c9536dbf6ae",
+        "triangles": 376
+      },
+      {
+        "path": "props/prop-busstop/low-2.glb",
+        "bytes": 15060,
+        "sha256": "02c8227548c5be2b211b8431fb216294ac3a078dff402e14d181847574610c02",
+        "triangles": 80
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-busstop/low-0.glb",
+        "bytes": 72608,
+        "sha256": "e84c8f9c36806db017bc42f3e5f4661b655167aaf2443d77af3e9322233973d1",
+        "triangles": 376
+      },
+      {
+        "path": "props/prop-busstop/low-1.glb",
+        "bytes": 33512,
+        "sha256": "0723d3d2824250a078f29912323ba8230bf6a660bd38f0905f671c9536dbf6ae",
+        "triangles": 376
+      },
+      {
+        "path": "props/prop-busstop/mid-2.glb",
+        "bytes": 17036,
+        "sha256": "c5e82591734090a6ec87cb4b762c853c5a4d16cadebc0035f4bd2f535eeba27b",
+        "triangles": 160
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-busstop/low-0.glb",
+        "bytes": 72608,
+        "sha256": "e84c8f9c36806db017bc42f3e5f4661b655167aaf2443d77af3e9322233973d1",
+        "triangles": 376
+      },
+      {
+        "path": "props/prop-busstop/low-0.glb",
+        "bytes": 72608,
+        "sha256": "e84c8f9c36806db017bc42f3e5f4661b655167aaf2443d77af3e9322233973d1",
+        "triangles": 376
+      },
+      {
+        "path": "props/prop-busstop/high-2.glb",
+        "bytes": 32796,
+        "sha256": "466439f014b904ba00a6fd892bb9d458db05478232f9cecbac7f1bbba3ccd6e6",
+        "triangles": 320
+      }
+    ]
+  },
+  "size": [3.508, 5, 3.36],
+  "source": [
+    {
+      "title": "Simple Bus Stop",
+      "author": "Vagabondare",
+      "url": "https://sketchfab.com/3d-models/simple-bus-stop-ac13a4bade94409fa688f1c4185f126d",
+      "date": "2026-12-27"
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "code": "prop-kiosk",
+  "kind": "prop",
+  "name": {
+    "uz": "Dökonça",
+    "ru": "Киоск",
+    "en": "Kiosk"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-kiosk/low-0.glb",
+        "bytes": 7908,
+        "sha256": "a71cf5f543d389779c397a8815bbf76379e7b5132a4c050087467552efb61702",
+        "triangles": 480
+      },
+      {
+        "path": "props/prop-kiosk/low-1.glb",
+        "bytes": 4572,
+        "sha256": "dbbafee8ec36d5384803e19a01550c7fdb469fcb1dc8fc96c90e2a4007757a47",
+        "triangles": 204
+      },
+      {
+        "path": "props/prop-kiosk/low-2.glb",
+        "bytes": 2728,
+        "sha256": "578c93d5d7d4cb9b837fe9064cc66aa8f6d82e6b6a5467b973c6da0d9dbbd3f9",
+        "triangles": 36
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-kiosk/low-0.glb",
+        "bytes": 7908,
+        "sha256": "a71cf5f543d389779c397a8815bbf76379e7b5132a4c050087467552efb61702",
+        "triangles": 480
+      },
+      {
+        "path": "props/prop-kiosk/low-1.glb",
+        "bytes": 4572,
+        "sha256": "dbbafee8ec36d5384803e19a01550c7fdb469fcb1dc8fc96c90e2a4007757a47",
+        "triangles": 204
+      },
+      {
+        "path": "props/prop-kiosk/low-2.glb",
+        "bytes": 2728,
+        "sha256": "578c93d5d7d4cb9b837fe9064cc66aa8f6d82e6b6a5467b973c6da0d9dbbd3f9",
+        "triangles": 36
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-kiosk/low-0.glb",
+        "bytes": 7908,
+        "sha256": "a71cf5f543d389779c397a8815bbf76379e7b5132a4c050087467552efb61702",
+        "triangles": 480
+      },
+      {
+        "path": "props/prop-kiosk/low-1.glb",
+        "bytes": 4572,
+        "sha256": "dbbafee8ec36d5384803e19a01550c7fdb469fcb1dc8fc96c90e2a4007757a47",
+        "triangles": 204
+      },
+      {
+        "path": "props/prop-kiosk/low-2.glb",
+        "bytes": 2728,
+        "sha256": "578c93d5d7d4cb9b837fe9064cc66aa8f6d82e6b6a5467b973c6da0d9dbbd3f9",
+        "triangles": 36
+      }
+    ]
+  },
+  "size": [2.957, 3.3, 2.76],
+  "source": [
+    {
+      "title": "Kiosk (own model, pipeline/assets/make/kiosk.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

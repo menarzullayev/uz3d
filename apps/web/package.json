@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@uz3d/core": "workspace:*",
+    "@uz3d/i18n": "workspace:*",
     "earcut": "^3.3.0",
     "react": "catalog:",
     "react-dom": "catalog:",
@@ -20,6 +21,7 @@
     "@types/earcut": "^3.0.0",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
+    "@types/react-dom": "^19.3.0",
     "@types/three": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"

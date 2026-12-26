@@ -1,0 +1,62 @@
+{
+  "code": "prop-bollard",
+  "kind": "prop",
+  "name": {
+    "uz": "Ustunça",
+    "ru": "Столбик",
+    "en": "Bollard"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-bollard/low-0.glb",
+        "bytes": 22404,
+        "sha256": "61433aa51134621d48ba25d5a7b7373ab105c3b52d116196d85986e8cd685367",
+        "triangles": 150
+      },
+      {
+        "path": "props/prop-bollard/low-1.glb",
+        "bytes": 8516,
+        "sha256": "b174c2e63f3106ea9c844b536e5383252b915c882537708710aed8e28da43575",
+        "triangles": 29
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-bollard/mid-0.glb",
+        "bytes": 23744,
+        "sha256": "0b783b87149f92c8bf9a85ebf5edbfbc326033011b473af86073735665d39840",
+        "triangles": 286
+      },
+      {
+        "path": "props/prop-bollard/mid-1.glb",
+        "bytes": 8900,
+        "sha256": "1922d681dd5fed7cdb45daf6bfc75e8524a8e08047d2bc1828e1025b9121f6ff",
+        "triangles": 60
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-bollard/high-0.glb",
+        "bytes": 331896,
+        "sha256": "3b3cdd96fc09021d74748d1b33934996dc4c6c4cb0262add5b6f91a906ade084",
+        "triangles": 286
+      },
+      {
+        "path": "props/prop-bollard/high-1.glb",
+        "bytes": 22164,
+        "sha256": "af8fe5f573ceaad165c7e127f49480fe793719f93a5ab7ec9d15e8633f875b96",
+        "triangles": 119
+      }
+    ]
+  },
+  "size": [0.281, 0.281, 0.8],
+  "source": [
+    {
+      "title": "Concrete Bollard - game Ready",
+      "author": "-Arthur-",
+      "url": "https://sketchfab.com/3d-models/concrete-bollard-game-ready-abc76e3e703449d9aed780ce7d40b6a3",
+      "date": "2026-12-27"
+    }
+  ]
+}

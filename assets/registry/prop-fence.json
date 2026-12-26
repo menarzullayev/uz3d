@@ -1,0 +1,79 @@
+{
+  "code": "prop-fence",
+  "kind": "prop",
+  "name": {
+    "uz": "Panjara",
+    "ru": "Забор",
+    "en": "Fence"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-fence/low-0.glb",
+        "bytes": 4488,
+        "sha256": "ec3a579746fe9d9f956b8ab9357060a1a3edceb39215f69745b76df6dca9df23",
+        "triangles": 180
+      },
+      {
+        "path": "props/prop-fence/low-1.glb",
+        "bytes": 2644,
+        "sha256": "30b18eb7f113782fafb3d3177a2a966aa988618702f06e8bd997f017861d8796",
+        "triangles": 40
+      },
+      {
+        "path": "props/prop-fence/low-2.glb",
+        "bytes": 2248,
+        "sha256": "8394e333818af41970200d59a93b7ff908557e0be1275af94b6339394767f59a",
+        "triangles": 8
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-fence/low-0.glb",
+        "bytes": 4488,
+        "sha256": "ec3a579746fe9d9f956b8ab9357060a1a3edceb39215f69745b76df6dca9df23",
+        "triangles": 180
+      },
+      {
+        "path": "props/prop-fence/low-1.glb",
+        "bytes": 2644,
+        "sha256": "30b18eb7f113782fafb3d3177a2a966aa988618702f06e8bd997f017861d8796",
+        "triangles": 40
+      },
+      {
+        "path": "props/prop-fence/low-2.glb",
+        "bytes": 2248,
+        "sha256": "8394e333818af41970200d59a93b7ff908557e0be1275af94b6339394767f59a",
+        "triangles": 8
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-fence/low-0.glb",
+        "bytes": 4488,
+        "sha256": "ec3a579746fe9d9f956b8ab9357060a1a3edceb39215f69745b76df6dca9df23",
+        "triangles": 180
+      },
+      {
+        "path": "props/prop-fence/low-1.glb",
+        "bytes": 2644,
+        "sha256": "30b18eb7f113782fafb3d3177a2a966aa988618702f06e8bd997f017861d8796",
+        "triangles": 40
+      },
+      {
+        "path": "props/prop-fence/low-2.glb",
+        "bytes": 2248,
+        "sha256": "8394e333818af41970200d59a93b7ff908557e0be1275af94b6339394767f59a",
+        "triangles": 8
+      }
+    ]
+  },
+  "size": [0.08, 2.04, 1.15],
+  "source": [
+    {
+      "title": "Fence (own model, pipeline/assets/make/fence.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "code": "prop-camera",
+  "kind": "prop",
+  "name": {
+    "uz": "Tezlik kamerasi",
+    "ru": "Камера скорости",
+    "en": "Speed camera"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-camera/low-0.glb",
+        "bytes": 5264,
+        "sha256": "54b48f08a2ee781b65f22eeecf987ba1b600822058308adc1349453ca1f09b90",
+        "triangles": 300
+      },
+      {
+        "path": "props/prop-camera/low-1.glb",
+        "bytes": 3112,
+        "sha256": "311499cba015c87ec9556fbf42ed32e4eaa048eec0eb0596bd1e95e29d621c09",
+        "triangles": 68
+      },
+      {
+        "path": "props/prop-camera/low-2.glb",
+        "bytes": 2388,
+        "sha256": "f665c191424fc2bc68dfecd62537fac213015e4704cf5e42cea54250d530fbc8",
+        "triangles": 16
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-camera/low-0.glb",
+        "bytes": 5264,
+        "sha256": "54b48f08a2ee781b65f22eeecf987ba1b600822058308adc1349453ca1f09b90",
+        "triangles": 300
+      },
+      {
+        "path": "props/prop-camera/low-1.glb",
+        "bytes": 3112,
+        "sha256": "311499cba015c87ec9556fbf42ed32e4eaa048eec0eb0596bd1e95e29d621c09",
+        "triangles": 68
+      },
+      {
+        "path": "props/prop-camera/low-2.glb",
+        "bytes": 2388,
+        "sha256": "f665c191424fc2bc68dfecd62537fac213015e4704cf5e42cea54250d530fbc8",
+        "triangles": 16
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-camera/low-0.glb",
+        "bytes": 5264,
+        "sha256": "54b48f08a2ee781b65f22eeecf987ba1b600822058308adc1349453ca1f09b90",
+        "triangles": 300
+      },
+      {
+        "path": "props/prop-camera/low-1.glb",
+        "bytes": 3112,
+        "sha256": "311499cba015c87ec9556fbf42ed32e4eaa048eec0eb0596bd1e95e29d621c09",
+        "triangles": 68
+      },
+      {
+        "path": "props/prop-camera/low-2.glb",
+        "bytes": 2388,
+        "sha256": "f665c191424fc2bc68dfecd62537fac213015e4704cf5e42cea54250d530fbc8",
+        "triangles": 16
+      }
+    ]
+  },
+  "size": [0.71, 1.18, 4.92],
+  "source": [
+    {
+      "title": "Speed camera (own model, pipeline/assets/make/camera.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}
