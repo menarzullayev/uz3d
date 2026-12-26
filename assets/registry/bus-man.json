@@ -1,0 +1,42 @@
+{
+  "code": "bus-man",
+  "kind": "vehicle",
+  "name": {
+    "uz": "MAN avtobusi"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "cars/hero-low-man.glb",
+        "bytes": 277192,
+        "sha256": "419cf010076d7998ad11b1a966aaf61f0a42ccd69c43f84586b7d97217ddd48d",
+        "triangles": 18001
+      }
+    ],
+    "mid": [
+      {
+        "path": "cars/hero-high-man.glb",
+        "bytes": 561604,
+        "sha256": "fa793371660d4863a020416b95ccdc7dd8d7ab916271ffbf040ae40d91241381",
+        "triangles": 41429
+      }
+    ],
+    "high": [
+      {
+        "path": "cars/hero-high-man.glb",
+        "bytes": 561604,
+        "sha256": "fa793371660d4863a020416b95ccdc7dd8d7ab916271ffbf040ae40d91241381",
+        "triangles": 41429
+      }
+    ]
+  },
+  "size": [12, 2.55, 3.23],
+  "source": [
+    {
+      "title": "MAN Lion's City 12G (EfficiencyHybrid)",
+      "author": "KarpWorkz",
+      "url": "https://sketchfab.com/3d-models/none-f4910577387c491bb37832d4abb1b01e",
+      "date": "2026-12-27"
+    }
+  ]
+}
