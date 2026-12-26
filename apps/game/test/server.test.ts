@@ -14,7 +14,10 @@ import { startServer } from '../src/server.ts';
 
 let server: Awaited<ReturnType<typeof startServer>>;
 before(async () => {
-  server = await startServer({ host: '127.0.0.1', port: 0, maxPlayers: 3, city: 'test', spawn: [10, 0.6, -20] });
+  server = await startServer({
+    ...{ host: '127.0.0.1', port: 0, maxPlayers: 3, city: 'test', spawn: [10, 0.6, -20] },
+    anonymous: true,
+  });
 });
 after(() => server.stop());
 

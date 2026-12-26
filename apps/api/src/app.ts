@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { Controller, Get, Module, ServiceUnavailableException, StandardSchemaValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+import { Auth, AuthController, SessionGuard } from './auth.ts';
 import { Db } from './db.ts';
 
 @Controller()
@@ -14,19 +15,23 @@ class HealthController {
   }
 }
 
-@Module({ controllers: [HealthController], providers: [Db] })
+@Module({ controllers: [HealthController, AuthController], providers: [Db, Auth, SessionGuard] })
 class AppModule {}
 
 export async function createApp(): Promise<NestFastifyApplication> {
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
-    new FastifyAdapter({ bodyLimit: 256 * 1024 }),
+    // the client address comes from the tunnel's X-Forwarded-For, and only the tunnel on this machine is believed
+    new FastifyAdapter({ bodyLimit: 256 * 1024, trustProxy: 'loopback' }),
     {
       logger: ['error', 'warn'],
       abortOnError: false,
     },
   );
   app.useGlobalPipes(new StandardSchemaValidationPipe());
+  // the game page is served from another origin; no cookies are used, so no credentials are allowed across
+  const origins = process.env.API_CORS_ORIGINS?.split(',').filter(Boolean);
+  if (origins?.length) app.enableCors({ origin: origins, methods: ['GET', 'POST'] });
   app.enableShutdownHooks();
   return app;
 }
