@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { createCrowd, type Model } from '../../../apps/web/src/people/crowd.ts';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createCrowd, type Model, readModel } from '../../../apps/web/src/people/crowd.ts';
 import { type Kind, lookFor, PALETTE } from '../../../apps/web/src/people/looks.ts';
 import {
   type Action,
@@ -17,6 +18,7 @@ import {
   rows,
 } from '../../../apps/web/src/people/motion.ts';
 import { followWalkers } from '../../../apps/web/src/people/walkers.ts';
+import { peopleSample } from '../sample.ts';
 
 const span = (start: number, frames: number, speed: number) => ({ start, frames, speed });
 const CLIPS = {
@@ -303,6 +305,15 @@ test('a missing mesh is named', () => {
   const m = model();
   m.geometries.delete('m_doppi_2');
   assert.throws(() => createCrowd(m, 5, 'high').add(lookFor(0, 'man-doppi')), /m_doppi_2/);
+});
+
+test('the stand-in file is read and worn like the real one', async () => {
+  const bytes = peopleSample();
+  const file = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  const crowd = createCrowd(await readModel(await new GLTFLoader().parseAsync(file, '')), 40, 'low');
+  for (let i = 0; i < 40; i++) crowd.add(lookFor(i), { speed: i % 3 });
+  crowd.update(1 / 60, new THREE.Vector3());
+  assert.equal(crowd.stats.drawn, 40);
 });
 
 test('walkers give position, heading and speed, and a jump is not a sprint', () => {
