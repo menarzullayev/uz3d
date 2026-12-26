@@ -1,11 +1,27 @@
 <!DOCTYPE html>
-<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title data-i18n="app.title">Toşkent</title>
-<style>html,body{margin:0;height:100%;overflow:hidden;background:#dfe9ef;color:#fff;font:15px/1.4 system-ui,sans-serif;user-select:none;-webkit-user-select:none}canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
-#top{position:fixed;left:0;right:0;top:max(12px,env(safe-area-inset-top));display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:0 12px;pointer-events:none}#top button{pointer-events:auto}button{font:600 14px system-ui;color:#fff;background:rgba(10,30,36,.74);border:2px solid transparent;border-radius:8px;padding:9px 14px;cursor:pointer}button:focus-visible{outline:3px solid #ffd98a}
-#info{position:fixed;left:16px;bottom:max(16px,env(safe-area-inset-bottom));background:rgba(10,30,36,.74);border-radius:10px;padding:10px 16px;pointer-events:none}#speed{font-size:40px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}#speed small{font-size:14px;font-weight:500}
-#help{position:fixed;right:16px;bottom:16px;background:rgba(10,30,36,.74);border-radius:10px;padding:10px 14px;font-size:13px;pointer-events:none}#touch{display:none}.pad{position:fixed;bottom:max(110px,env(safe-area-inset-bottom));display:flex;gap:12px}.pad button{width:76px;height:76px;font-size:24px;padding:0;touch-action:none}#left{left:16px}#right{right:16px}
-@media (pointer:coarse){#touch{display:block}#help{display:none}}#wait{position:fixed;inset:0;display:grid;place-items:center;background:#0f5e6b;font-size:20px}#wait[hidden]{display:none}</style></head>
-<body><canvas id="view"></canvas><div id="top"><button type="button" id="car" title="Maşinani almaştiriş" data-i18n-title="hud.car.change" data-i18n="hud.car">Maşina</button><button type="button" id="paint" title="Rangni almaştiriş" data-i18n-title="hud.paint.change" data-i18n="hud.paint">Rang</button><button type="button" id="reset" data-i18n="hud.reset">Boşidan</button></div>
-<div id="info"><div id="speed"><span id="kmh">0</span> <small data-i18n="unit.kmh">km/soat</small></div></div><div id="help"><span data-i18n="help.drive">W A S D yoki strelkalar: haydaş</span><br><span data-i18n="help.handbrake">Probel: qöl tormozi</span><br><span data-i18n="help.keys">C: kamera, R: boşidan</span></div>
-<div id="touch"><div class="pad" id="left"><button type="button" data-key="a" aria-label="Çapga" data-i18n-label="touch.left">◀</button><button type="button" data-key="d" aria-label="Öngga" data-i18n-label="touch.right">▶</button></div><div class="pad" id="right"><button type="button" data-key="s" aria-label="Tormoz" data-i18n-label="touch.brake">▼</button><button type="button" data-key="w" aria-label="Gaz" data-i18n-label="touch.gas">▲</button></div></div>
-<div id="wait" data-i18n="load.wait" data-i18n-failed="load.failed" data-failed="Yuklab bölmadi. Internetni tekşirib, sahifani yangilang.">Toşkent yuklanmoqda</div><script type="module" src="/src/main.ts"></script></body></html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <title data-i18n="app.title">Toşkent</title>
+  <link rel="stylesheet" href="/src/ui/theme.css">
+  <link rel="stylesheet" href="/src/ui/hud.css">
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div id="top">
+    <button type="button" class="uz-btn" id="car" title="Maşinani almaştiriş" data-i18n-title="hud.car.change" data-i18n="hud.car">Maşina</button>
+    <button type="button" class="uz-btn" id="paint" title="Rangni almaştiriş" data-i18n-title="hud.paint.change" data-i18n="hud.paint">Rang</button>
+    <button type="button" class="uz-btn" id="reset" data-i18n="hud.reset">Boşidan</button>
+  </div>
+  <div id="help"><span data-i18n="help.drive">W A S D yoki strelkalar: haydaş</span><br><span data-i18n="help.handbrake">Probel: qöl tormozi</span><br><span data-i18n="help.keys">C: kamera, R: boşidan</span></div>
+  <button type="button" id="stick" aria-label="Haydaş: bosib turing — gaz, çapga yoki öngga suring — buriş, pastga torting — tormoz" data-i18n-label="hud.stick">
+    <span id="ring" aria-hidden="true"><b>▲</b><b>◀</b><b>▶</b><b>▼</b><span id="knob"></span></span>
+    <span id="hint" aria-hidden="true" data-i18n="hud.stick.hint">Uşlab turing va suring</span>
+  </button>
+  <div id="info"><p class="uz-plate" id="speed"><b id="kmh">0</b><small data-i18n="unit.kmh">km/soat</small></p></div>
+  <canvas id="map" aria-hidden="true"></canvas>
+  <div id="wait" data-i18n="load.wait" data-i18n-failed="load.failed" data-failed="Yuklab bölmadi. Internetni tekşirib, sahifani yangilang.">Toşkent yuklanmoqda</div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
