@@ -31,8 +31,10 @@ if (process.argv[2] === '--self-test') {
       'apps/web/garage.html',
       'apps/web/src/garage.ts',
       'apps/web/src/main.ts',
+      'apps/game/test/traffic/a.test.ts',
+      'apps/game/test/server.test.ts',
     ].map(ownerOf),
-    ['srv', 'car', 'core', 'core', 'car', 'qa', 'car', 'car', 'car', 'core'],
+    ['srv', 'car', 'core', 'core', 'car', 'qa', 'car', 'car', 'car', 'core', 'car', 'srv'],
   );
   same(foreign('map', ['pipeline/city/a.py', 'pnpm-lock.yaml', 'db/x.sql', 'README.md']), ['db/x.sql', 'README.md']);
   same(foreign('core', ['db/x.sql']), []);
