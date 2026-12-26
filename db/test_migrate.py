@@ -112,12 +112,17 @@ def real_migrations():
                 insert into geo.feature_name(feature_id, language_id, kind, value, search_key)
                   select f.id, l.id, 'official', 'Toşkent Çorsu', 'toşkent çorsu' from geo.feature f, core.language l;
                 insert into geo.street(admin_unit_id, name, kind, search_key)
-                  select id, '{"uz":"Şota"}', 'street', 'şota köçasi' from geo.admin_unit;""")
+                  select id, '{"uz":"Şota"}', 'street', 'şota köçasi' from geo.admin_unit;
+                insert into iam.account(public_code) values ('survivor');
+                insert into game.player(account_id) select id from iam.account;
+                insert into game.xp_rule(code, name, amount) values ('survivor', '{"uz":"x"}', 1);
+                insert into game.xp_entry(player_id, rule_id, amount) select p.id, r.id, 1 from game.player p, game.xp_rule r;""")
     same(states[-1], model, "migrations and the model give different schemas")
     check("applied" not in ok("uz3d", "up"), "a second up does nothing")
     keys = "select (select search_key from geo.feature_name) || '|' || (select search_key from geo.street)"
     check(sql("uz3d", keys) == "toshkent chorsu|shota kochasi", "stored search keys follow the new alphabet", sql("uz3d", keys))
     refused("uz3d", "up", "four digit number", "--to", "2")
+    check(sql("uz3d", "select idempotency_key = id::text from game.xp_entry") == "t", "old experience rows got a key")
 
     step("revert every step and apply again")
     for i in range(len(versions) - 1, 0, -1):
@@ -128,11 +133,21 @@ def real_migrations():
     same(fingerprint("uz3d"), model, "up after down")
     check(sql("uz3d", "select name->>'uz' from core.code_list where code = 'survivor'") == "x", "data survived")
 
-    step("a revert that would lose text is refused")
+    step("a revert that would lose data is refused")
+    def refused_at(version, why):
+        """Reverts down to `version`, which must then refuse and change nothing."""
+        later = [v for v in versions if v > version]
+        for _ in later:
+            ok("uz3d", "down")
+        refused("uz3d", "down", why)
+        same(fingerprint("uz3d"), states[versions.index(version)], f"a refused down of {version} changes nothing")
+        ok("uz3d", "up")
+
+    sql("uz3d", "update game.xp_entry set idempotency_key = 'taxi:1'")
+    refused_at("0003", "payout keys")
+    sql("uz3d", "update game.xp_entry set idempotency_key = id::text")
     sql("uz3d", "insert into core.code_list(code, name) values ('latn', '{\"uz_latn\":\"o''zbek\"}')")
-    refused("uz3d", "down", "violate the new constraint")
-    same(fingerprint("uz3d"), model, "a refused down changes nothing")
-    check(sql("uz3d", "select count(*) from public.schema_migration") == str(len(versions)), "still recorded")
+    refused_at("0002", "violate the new constraint")
 
     step("restore from a backup")  # the way back when a step cannot be reverted
     inside = lambda *a: subprocess.run(["docker", "exec", NAME, *a], capture_output=True)

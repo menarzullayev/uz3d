@@ -7,13 +7,15 @@ PostgreSQL 18 + PostGIS + pgvector (`db/Dockerfile`).
 | `model/*.er`, `logic.sql` | baza qanday bölişi kerak; `schema.sql` modeldan yasaladi (`python db/generate.py`) |
 | `migrations/`             | bazani oldingi holatdan yangisiga olib boradigan qadamlar, tartib bilan            |
 | `migrate.py`              | qadamlarni qöllaydi va qaytaradi, har qanday `psql` orqali                         |
+| `with-db.mjs`             | buyruqni migratsiyalardan qurilgan vaqtinçalik bazada yurgizadi (sinovlar)         |
 | `test.sh`                 | hammasini toza konteynerda tekşiradi                                               |
 
 ## Özgariş kiritiş
 
 1. `model/*.er` yoki `logic.sql` ni özgartir, `python db/generate.py`.
 2. `migrations/NNNN_nomi.sql` va `NNNN_nomi.down.sql` yoz. Qöllanib bölgan fayl özgartirilmaydi.
-3. `test.sql` ga tekşiruv qoş, `bash db/test.sh`. U migratsiyalar bilan model bir xil baza berişini,
+3. `pnpm --filter @uz3d/api db:types`: API turlari yangi bazadan qayta yasaladi.
+4. `test.sql` ga tekşiruv qoş, `bash db/test.sh`. U migratsiyalar bilan model bir xil baza berişini,
    har qadam ortga qaytişini va zaxiradan tiklanişni tekşiradi.
 
 ## Serverda qöllaş
