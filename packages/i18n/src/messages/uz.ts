@@ -3,6 +3,7 @@ export default {
   'app.title': 'Toşkent',
   'load.wait': 'Toşkent yuklanmoqda',
   'load.failed': 'Yuklab bölmadi. Internetni tekşirib, sahifani yangilang.',
+  'ui.close': 'Yopiş',
   'hud.car': 'Maşina',
   'hud.car.change': 'Maşinani almaştiriş',
   'hud.paint': 'Rang',
