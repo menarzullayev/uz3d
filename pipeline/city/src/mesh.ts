@@ -1,5 +1,5 @@
 /** Triangles collected for one tile file, and the shapes of the city made of them. x east, y up, z south. */
-import { type TileId, tileBounds } from '@uz3d/core';
+import { TILE, type TileId, tileBounds } from '@uz3d/core';
 import earcut from 'earcut';
 import { type Grid, sample } from './grid.ts';
 import type { Building } from './merge.ts';
@@ -203,7 +203,7 @@ const CELLS = 16;
 
 /** The height of the terrain mesh of a level, which is coarser than the grid the farther it is seen from. */
 export function meshHeight(grid: Grid, level: number, x: number, z: number): number {
-  const step = (16 * 2 ** level * 16) / CELLS;
+  const step = (TILE * 2 ** level) / CELLS;
   const i = Math.floor(x / step);
   const j = Math.floor(z / step);
   const u = x / step - i;
