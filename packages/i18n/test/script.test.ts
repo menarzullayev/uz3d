@@ -28,3 +28,19 @@ test('Cyrillic: loanwords that spelling rules cannot derive', () => {
   // "ts" is not ц in native words
   assert.equal(toCyrillic('ketsa'), 'кетса');
 });
+
+test('Cyrillic: borrowed words with their endings', () => {
+  const pairs = `Kuryer Курьер premyeraga премьерага subyekt субъект parol пароль parolingiz паролингиз
+    rulda рулда profilim профилим film фильм festivallar фестиваллар pitsa пицца litsey лицей
+    dotsent доцент informatsiya информация kvitansiyalar квитанциялар rayonda районда mayor майор
+    reestr реестр stansiyamiz станциямиз aksiyasi акцияси
+    sirka сирка modelyer модельер rolik ролик rulet рулет`
+    .trim()
+    .split(/\s+/);
+  for (let i = 0; i < pairs.length; i += 2) assert.equal(toCyrillic(pairs[i]), pairs[i + 1], pairs[i]);
+});
+
+test('Cyrillic: names with C or W stay, a typed apostrophe is the tutuq belgisi', () => {
+  assert.equal(toCyrillic('Click va WiFi, Cobalt'), 'Click ва WiFi, Cobalt');
+  assert.equal(toCyrillic("aʼzo e’lon a'lo"), 'аъзо эълон аъло');
+});

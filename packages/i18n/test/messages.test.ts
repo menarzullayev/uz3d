@@ -32,7 +32,7 @@ test('plurals carry every form their language needs', () => {
 test('the Uzbek source is written in the 2026 alphabet', () => {
   for (const [key, text] of Object.entries(uz)) {
     const visible = text.replace(/`[^`]*`|\{\w+/g, '');
-    assert.doesNotMatch(visible, /[OoGg]['‘’ʻ]|[Ss]h|[Cc]h/, key);
+    assert.doesNotMatch(visible, /['‘’ʻ]|[Ss]h|[Cc]h/, key);
   }
 });
 

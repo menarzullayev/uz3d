@@ -1,4 +1,4 @@
-// The page in the player's language. Elements name their keys: data-i18n (text), data-i18n-title, data-i18n-label.
+// The page in the player's language. Elements name their keys: data-i18n (text), data-i18n-title, -label, -alt, -placeholder.
 // The relative path holds until apps/web/package.json lists @uz3d/i18n.
 import {
   detectLang,
@@ -22,6 +22,8 @@ const PLACES = [
   ['data-i18n', (e: HTMLElement, v: string) => void (e.textContent = v)],
   ['data-i18n-title', (e: HTMLElement, v: string) => void (e.title = v)],
   ['data-i18n-label', (e: HTMLElement, v: string) => e.setAttribute('aria-label', v)],
+  ['data-i18n-alt', (e: HTMLElement, v: string) => e.setAttribute('alt', v)],
+  ['data-i18n-placeholder', (e: HTMLElement, v: string) => e.setAttribute('placeholder', v)],
 ] as const;
 
 export function localizePage(root: ParentNode, lang: Lang): void {

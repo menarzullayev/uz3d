@@ -24,34 +24,32 @@ const LETTERS: Record<string, string> = Object.fromEntries(
     .map((p) => [p[0], p.slice(1)]),
 );
 const AFTER_Y: Record<string, string> = { a: 'я', o: 'ё', u: 'ю', e: 'е' };
-// Borrowed words whose Cyrillic spelling (ь, ъ, ц) cannot be derived. Add a word when a text first needs it.
-const LOANS: [string, string][] = Object.entries({
-  yanvar: 'январь',
-  fevral: 'февраль',
-  aprel: 'апрель',
-  iyun: 'июнь',
-  iyul: 'июль',
-  sentyabr: 'сентябрь',
-  oktyabr: 'октябрь',
-  noyabr: 'ноябрь',
-  dekabr: 'декабрь',
-  avtomobil: 'автомобиль',
-  panel: 'панель',
-  model: 'модель',
-  kompyuter: 'компьютер',
-  obyekt: 'объект',
-  sirk: 'цирк',
-  militsiya: 'милиция',
-  stansiya: 'станция',
-  aksiya: 'акция',
-  konsert: 'концерт',
-});
+// Borrowed words whose Cyrillic spelling (ь, ъ, ц, йо) cannot be derived. Add a word when a text first needs it.
+const LOANS = `
+  yanvar:январь fevral:февраль aprel:апрель iyun:июнь iyul:июль sentyabr:сентябрь oktyabr:октябрь noyabr:ноябрь
+  dekabr:декабрь avtomobil:автомобиль panel:панель model:модель modelyer:модельер parol:пароль profil:профиль
+  rol:роль rul:руль pedal:педаль detal:деталь mebel:мебель bulvar:бульвар asfalt:асфальт film:фильм
+  festival:фестиваль albom:альбом kalkulyator:калькулятор kompyuter:компьютер kuryer:курьер premyera:премьера
+  interyer:интерьер karyera:карьера vyetnam:вьетнам konyak:коньяк medalyon:медальон batalyon:батальон
+  bulyon:бульон budjet:бюджет obyekt:объект obyektiv:объектив subyekt:субъект sirk:цирк sement:цемент sex:цех
+  sentner:центнер dotsent:доцент litsey:лицей pitsa:пицца militsiya:милиция stansiya:станция aksiya:акция
+  konsert:концерт rayon:район mikrorayon:микрорайон mayor:майор reestr:реестр kvitansiya:квитанция
+  konferensiya:конференция funksiya:функция seksiya:секция litsenziya:лицензия
+`
+  .trim()
+  .split(/\s+/)
+  .map((pair) => pair.split(':') as [string, string]);
+// Endings a borrowed word may carry. Anything else after the stem means another word: sirk (цирк), sirka (сирка).
+const ENDINGS =
+  /^(?:lar|ni|ning|ga|da|dan|dagi|gaça|day|dek|ça|çi|lik|li|siz|si|i|im|ing|imiz|ingiz|m|ng|miz|ngiz|mi)*$/;
 
 function word(latin: string): string {
+  // Uzbek has neither C nor W: a word with one is a name such as "Click" or "WiFi"
+  if (/[cw]/i.test(latin)) return latin;
   const lower = latin.toLowerCase();
   let out = '';
   let from = 0;
-  const loan = LOANS.find(([stem]) => lower.startsWith(stem));
+  const loan = LOANS.find(([stem]) => lower.startsWith(stem) && ENDINGS.test(lower.slice(stem.length)));
   if (loan) {
     const [stem, cyrillic] = loan;
     from = stem.length;
@@ -67,7 +65,11 @@ function word(latin: string): string {
     const c = latin[i];
     const low = lower[i];
     let to = LETTERS[low];
-    if (low === 'y' && AFTER_Y[lower[i + 1]]) {
+    // "tsiya" is always ция: информация, квитанция
+    if (lower.startsWith('tsiya', i)) {
+      to = 'ц';
+      i++;
+    } else if (low === 'y' && AFTER_Y[lower[i + 1]]) {
       to = AFTER_Y[lower[i + 1]];
       i++;
     } else if (low === 'e') to = i === 0 || 'aeiouö'.includes(lower[i - 1]) ? 'э' : 'е';
@@ -77,5 +79,6 @@ function word(latin: string): string {
 }
 
 export function toCyrillic(text: string): string {
-  return text.replace(/[\p{L}ʼ]+/gu, word);
+  // an apostrophe typed between letters is the tutuq belgisi
+  return text.replace(/(?<=\p{L})['‘’](?=\p{L})/gu, 'ʼ').replace(/[\p{L}ʼ]+/gu, word);
 }

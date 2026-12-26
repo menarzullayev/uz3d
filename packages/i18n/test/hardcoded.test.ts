@@ -31,19 +31,38 @@ test('no new player-facing text is written into code', () => {
   assert.deepEqual(found, [], 'use a key from packages/i18n (translate) instead of the text');
 });
 
-test('the finder sees what it should and nothing else', () => {
+test('the finder sees text on every way to the screen', () => {
+  const see = (code: string) => inCode(code);
+  assert.deepEqual(see("e.textContent = ok ? 'Start' : 'Stop'"), ['Start', 'Stop']);
+  assert.deepEqual(see("e.title += name ?? 'Guest'"), ['Guest']);
+  assert.deepEqual(see('e.textContent = `${n} cars`'), ['cars']);
+  assert.deepEqual(see("e.setAttribute('aria-label', 'Close')"), ['Close']);
+  assert.deepEqual(see("ctx.fillText('Game over', 0, 0); el.append('Buy now'); alert('Start game')"), [
+    'Game over',
+    'Buy now',
+    'Start game',
+  ]);
+  assert.deepEqual(see("const item = { label: 'Buy car', id: 'buy' }"), ['Buy car']);
+  assert.deepEqual(see('const a = <b title="Close">Hello {who}</b>'), ['Close', 'Hello']);
+  assert.deepEqual(see("const q = /'/.test(x) ? '' : 'Salom'; e.textContent = q ? 'Salom' : ''"), ['Salom']);
+  assert.deepEqual(see("const a: string = 'Toşkent'"), ['Toşkent']);
+});
+
+test('the finder leaves developer text and keys alone', () => {
   const code = `
     // Boşidan in a comment is fine
-    e.textContent = 'Start';
-    e.title = \`\${n} cars\`;
-    e.setAttribute('aria-label', "Close");
-    const a = 'Toşkent';
-    const id = 'car:changed', url = 'https://x.y/z';
+    const id = 'car:changed', url = 'https://x.y/z', feature = { name: 'ui' };
+    e.textContent = t('hud.car');
     e.textContent = String(n);
-    const jsx = <b>Hello there</b>;
-    const generic: Array<string> = [];`;
-  assert.deepEqual(inCode(code), ['Start', ' cars', 'Close', 'Toşkent', 'Hello there']);
+    e.innerHTML = '<div class="box"></div>';
+    console.warn('Toşkent tile missing');
+    throw new Error('Toşkent data missing');`;
+  assert.deepEqual(inCode(code), []);
+});
+
+test('the finder reads pages', () => {
   const html = `<style>a{content:"Ha yoq"}</style><button title="Rang" data-i18n="hud.paint">Rang</button>
-    <button data-i18n="hud.car">Boshqa</button><i data-i18n="hud.paint">Rang</i><p>Salom</p>◀`;
-  assert.deepEqual(inHtml(html), ['Rang', 'Boshqa', 'Salom']);
+    <button data-i18n="hud.car">Boshqa</button><div data-i18n="help.drive">W A S D yoki strelkalar: haydaş</div>
+    <input placeholder='Ism'><input type="button" value="Start"><p>Salom</p>◀`;
+  assert.deepEqual(inHtml(html), ['Rang', 'Boshqa', 'Ism', 'Start', 'Salom']);
 });

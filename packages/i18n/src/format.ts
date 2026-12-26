@@ -6,6 +6,7 @@ const TOKEN = /`([^`]*)`|\{(\w+)(?:\s*,\s*plural\s*,((?:\s*(?:=\d+|\w+)\s*\{(?:[
 const BRANCH = /(=\d+|\w+)\s*\{((?:[^{}]|\{\w+\})*)\}/g;
 
 /**
+ * Numbers are grouped by thousands: pass a year or a code as a string.
  * @param convert applied to the text of the template only: never to parameters or `literals`.
  * @param count the number that "#" stands for inside a plural branch.
  */
