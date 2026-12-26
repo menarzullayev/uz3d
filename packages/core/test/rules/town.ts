@@ -6,6 +6,8 @@ import {
   createPlay,
   type JobKind,
   nearest,
+  newProgress,
+  PLACES,
   type PlayEvent,
   type Road,
   roadGraph,
@@ -21,7 +23,8 @@ for (let i = -10; i <= 10; i++) {
 export const graph = roadGraph(roads);
 export const START = Date.UTC(2027, 4, 3, 6);
 
-export function town() {
+/** By default every place is already known, so that only jobs pay; the explore tests start with an empty album. */
+export function town(album = { found: PLACES.map((p) => p.code), photos: [] as string[] }) {
   let seed = 5;
   let ids = 0;
   const sent: PlayEvent[] = [];
@@ -34,8 +37,8 @@ export function town() {
     random: () => (seed = (seed * 48271) % 2147483647) / 2147483647,
     newId: () => `job-${++ids}`,
   });
-  const car: Car = { x: 0, z: 0, speed: 0, moved: START };
-  assert.equal(play.join(1, 'p', car), true);
+  const car: Car = { x: 0, z: 0, speed: 0, yaw: 0, moved: START };
+  assert.equal(play.join(1, 'p', car, { balance: 0, progress: newProgress(), album }), true);
   /** A tenth of a second passes; with a live connection the car's position is accepted again. */
   const step = (connected = true) => {
     now += 100;
@@ -78,7 +81,7 @@ export function town() {
     play.command(1, { type: 'job', kind, do: what }, now);
   const me = () => {
     play.command(1, { type: 'me' }, now);
-    return sent.at(-1) as Extract<PlayEvent, { type: 'me' }>;
+    return sent.findLast((e) => e.type === 'me') as Extract<PlayEvent, { type: 'me' }>;
   };
   const job = () => sent.findLast((e) => e.type === 'job')!;
   const refusals = () => sent.flatMap((e) => (e.type === 'refused' ? [e.code] : []));
