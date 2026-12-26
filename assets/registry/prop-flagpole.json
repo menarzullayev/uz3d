@@ -1,0 +1,61 @@
+{
+  "code": "prop-flagpole",
+  "kind": "prop",
+  "name": {
+    "uz": "Bayroq ustuni",
+    "ru": "Флагшток",
+    "en": "Flagpole"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-flagpole/low-0.glb",
+        "bytes": 4852,
+        "sha256": "39f3621bdd12b0dee479887117973f5f56d3998b7c776d0dde066fb923d9d5f9",
+        "triangles": 384
+      },
+      {
+        "path": "props/prop-flagpole/low-1.glb",
+        "bytes": 2584,
+        "sha256": "53a1d0e77a214eed669b8400453a1012b3ff8c35facfd2d0ddfef87640229fe1",
+        "triangles": 40
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-flagpole/low-0.glb",
+        "bytes": 4852,
+        "sha256": "39f3621bdd12b0dee479887117973f5f56d3998b7c776d0dde066fb923d9d5f9",
+        "triangles": 384
+      },
+      {
+        "path": "props/prop-flagpole/low-1.glb",
+        "bytes": 2584,
+        "sha256": "53a1d0e77a214eed669b8400453a1012b3ff8c35facfd2d0ddfef87640229fe1",
+        "triangles": 40
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-flagpole/low-0.glb",
+        "bytes": 4852,
+        "sha256": "39f3621bdd12b0dee479887117973f5f56d3998b7c776d0dde066fb923d9d5f9",
+        "triangles": 384
+      },
+      {
+        "path": "props/prop-flagpole/low-1.glb",
+        "bytes": 2584,
+        "sha256": "53a1d0e77a214eed669b8400453a1012b3ff8c35facfd2d0ddfef87640229fe1",
+        "triangles": 40
+      }
+    ]
+  },
+  "size": [0.68, 3.383, 9.21],
+  "source": [
+    {
+      "title": "Flagpole (own model, pipeline/assets/make/flagpole.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

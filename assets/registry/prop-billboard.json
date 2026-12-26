@@ -1,0 +1,79 @@
+{
+  "code": "prop-billboard",
+  "kind": "prop",
+  "name": {
+    "uz": "Reklama lavhasi",
+    "ru": "Билборд",
+    "en": "Billboard"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-billboard/low-0.glb",
+        "bytes": 6456,
+        "sha256": "05b90391fe4fb501066bfacf843fdc2a3adbb9308c5d835586e1e93736583e39",
+        "triangles": 484
+      },
+      {
+        "path": "props/prop-billboard/low-1.glb",
+        "bytes": 3272,
+        "sha256": "2d0f1d3f1d70a6c37434b989d75c67e9cd81610a01d11cec80b4eb84512e3f31",
+        "triangles": 80
+      },
+      {
+        "path": "props/prop-billboard/low-2.glb",
+        "bytes": 2160,
+        "sha256": "00531f7143bda9322e4dda9d45ce8fffee74c159da410d16183a252ae6bfdfcf",
+        "triangles": 8
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-billboard/low-0.glb",
+        "bytes": 6456,
+        "sha256": "05b90391fe4fb501066bfacf843fdc2a3adbb9308c5d835586e1e93736583e39",
+        "triangles": 484
+      },
+      {
+        "path": "props/prop-billboard/low-1.glb",
+        "bytes": 3272,
+        "sha256": "2d0f1d3f1d70a6c37434b989d75c67e9cd81610a01d11cec80b4eb84512e3f31",
+        "triangles": 80
+      },
+      {
+        "path": "props/prop-billboard/low-2.glb",
+        "bytes": 2160,
+        "sha256": "00531f7143bda9322e4dda9d45ce8fffee74c159da410d16183a252ae6bfdfcf",
+        "triangles": 8
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-billboard/low-0.glb",
+        "bytes": 6456,
+        "sha256": "05b90391fe4fb501066bfacf843fdc2a3adbb9308c5d835586e1e93736583e39",
+        "triangles": 484
+      },
+      {
+        "path": "props/prop-billboard/low-1.glb",
+        "bytes": 3272,
+        "sha256": "2d0f1d3f1d70a6c37434b989d75c67e9cd81610a01d11cec80b4eb84512e3f31",
+        "triangles": 80
+      },
+      {
+        "path": "props/prop-billboard/low-2.glb",
+        "bytes": 2160,
+        "sha256": "00531f7143bda9322e4dda9d45ce8fffee74c159da410d16183a252ae6bfdfcf",
+        "triangles": 8
+      }
+    ]
+  },
+  "size": [0.4, 6.16, 6.08],
+  "source": [
+    {
+      "title": "Billboard (own model, pipeline/assets/make/billboard.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}
