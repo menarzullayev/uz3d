@@ -12,6 +12,7 @@ let drive: Awaited<ReturnType<typeof startDriving>> | undefined;
 
 export const vehicles: Feature = {
   name: 'vehicles',
+  after: ['world'],
   async start(ctx) {
     const { renderer, scene, quality } = ctx.stage;
     const world = ctx.use('world');
@@ -25,3 +26,4 @@ export const vehicles: Feature = {
     ctx.use('fleet').update(ctx.use('world').cars.matrices, ctx.stage.camera.position, ctx.stage.quality.far);
   },
 };
+export default vehicles;

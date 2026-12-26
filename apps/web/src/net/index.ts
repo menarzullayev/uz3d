@@ -1,0 +1,151 @@
+/** The line to the game server. Without a server the city still works alone, and the line keeps trying. */
+import {
+  type Appearance,
+  PROTOCOL,
+  readSlow,
+  readSnapshot,
+  type Seen,
+  type SlowFromClient,
+  type SlowFromServer,
+  slowFromServer,
+  TICK,
+  writeInput,
+  writeSlow,
+} from '@uz3d/core';
+import type { Ctx, Feature } from '../engine/feature.ts';
+import { Claims, Smoother } from './smooth.ts';
+
+export interface Remote extends Seen {
+  look: Appearance;
+}
+export interface Link {
+  /** off: built without a server address. */
+  readonly state: 'off' | 'connecting' | 'in' | 'refused';
+  /** Own id on the server while `in`. */
+  readonly id: number | undefined;
+  /** False when there is no line at the moment; nothing is kept for later. */
+  send(m: SlowFromClient): boolean;
+  on<T extends SlowFromServer['type']>(type: T, f: (m: Extract<SlowFromServer, { type: T }>) => void): () => void;
+  /** Everybody else in sight, at the place to draw them in this frame. */
+  others(): readonly Remote[];
+}
+declare module '../engine/feature.ts' {
+  interface Services {
+    link: Link;
+  }
+  interface Events {
+    /** The server decides where the player is: at the start, and when a movement was not accepted. */
+    'net:place': { x: number; y: number; z: number; yaw: number };
+  }
+}
+
+/** Set at build time, never from the page address: a link must not be able to send players to a foreign server. */
+const ADDRESS: string | undefined =
+  import.meta.env.VITE_GAME_URL || (import.meta.env.DEV ? 'ws://127.0.0.1:4500/ws' : undefined);
+/** Smaller differences are rounding and the way between two messages. */
+const TOLERANCE = 3;
+
+let frame: ((dt: number) => void) | undefined;
+
+function start(ctx: Ctx) {
+  const heard = new Map<string, Set<(m: never) => void>>();
+  const looks = new Map<number, Appearance>();
+  const smooth = new Smoother();
+  const claims = new Claims();
+  let state: Link['state'] = ADDRESS ? 'connecting' : 'off';
+  let id: number | undefined;
+  let ws: WebSocket | undefined;
+  let pause = 1000;
+  let seq = 0;
+  let due = 0;
+  let quietUntil = 0;
+  let remotes: Remote[] = [];
+
+  const leave = () => {
+    id = undefined;
+    looks.clear();
+    smooth.clear();
+    claims.clear();
+    remotes = [];
+  };
+  const slow = (m: SlowFromServer) => {
+    if (m.type === 'welcome') {
+      state = 'in';
+      id = m.id;
+      seq = 0;
+      pause = 1000;
+      const [x, y, z, yaw] = m.spawn;
+      ctx.emit('net:place', { x, y, z, yaw });
+    } else if (m.type === 'seen') for (const l of m.list) looks.set(l.id, l);
+    else if (m.type === 'gone') for (const i of m.ids) looks.delete(i);
+    else if (m.type === 'error' && id === undefined && (m.code === 'old-client' || m.code === 'full'))
+      state = 'refused';
+    for (const f of heard.get(m.type) ?? []) f(m as never);
+  };
+  const connect = () => {
+    if (state !== 'refused') state = 'connecting';
+    const socket = new WebSocket(ADDRESS!);
+    ws = socket;
+    socket.binaryType = 'arraybuffer';
+    socket.onopen = () => socket.send(writeSlow({ type: 'hello', protocol: PROTOCOL }));
+    socket.onmessage = (e) => {
+      const s = readSnapshot(e.data);
+      if (!s) {
+        const m = readSlow(slowFromServer, e.data, 1 << 20);
+        if (m) slow(m);
+        return;
+      }
+      const now = performance.now();
+      smooth.push(s, now);
+      if (now > quietUntil && claims.error(s.ack, s.me.x, s.me.z) > TOLERANCE) {
+        quietUntil = now + 1000; // answers to inputs already on their way are about the old place
+        claims.clear();
+        ctx.emit('net:place', s.me);
+      }
+    };
+    socket.onclose = () => {
+      leave();
+      // Everybody loses the line at once when a server restarts; the random part keeps them from returning at once.
+      setTimeout(connect, pause * (0.5 + Math.random()));
+      pause = Math.min(pause * 2, 30_000);
+    };
+  };
+  if (ADDRESS) connect();
+
+  frame = (dt) => {
+    remotes = smooth.sample(performance.now()).flatMap((s) => {
+      const look = looks.get(s.id);
+      return look ? [{ ...s, look }] : [];
+    });
+    const player = ctx.find('player');
+    due -= dt;
+    if (id === undefined || !player || due > 0 || ws?.readyState !== WebSocket.OPEN) return;
+    due = Math.max(due + 1 / TICK, 0);
+    const { x, y, z } = player.position;
+    claims.add(++seq, x, z);
+    ws.send(writeInput({ seq, gas: 0, steer: 0, flags: 0, x, y, z, yaw: player.yaw }));
+  };
+
+  ctx.provide('link', {
+    get state() {
+      return state;
+    },
+    get id() {
+      return id;
+    },
+    send(m) {
+      if (id === undefined || ws?.readyState !== WebSocket.OPEN) return false;
+      ws.send(writeSlow(m));
+      return true;
+    },
+    on(type, f) {
+      const set = heard.get(type) ?? new Set();
+      heard.set(type, set.add(f as never));
+      return () => void set.delete(f as never);
+    },
+    others: () => remotes,
+  });
+}
+
+const net: Feature = { name: 'net', after: ['vehicles'], start, update: (dt) => frame?.(dt) };
+export default net;

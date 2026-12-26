@@ -1,6 +1,7 @@
 /**
  * How the teams' code meets without touching each other's files.
- * Every folder in src/ exports one Feature. A feature shares objects through `provide` / `use` and tells news through `emit` / `on`.
+ * Every folder in src/ with an index.ts default-exports one Feature; it is found and started by itself, nobody has to add it
+ * to a list. A feature shares objects through `provide` / `use` and tells news through `emit` / `on`.
  * A folder adds its own entries by declaration merging:
  *   declare module '../engine/feature.ts' { interface Services { fleet: Fleet } interface Events { 'car:changed': string } }
  */
@@ -28,7 +29,8 @@ export interface Ctx {
 
 export interface Feature {
   name: string;
-  /** Features start one after another in the order of the list in main.ts. */
+  /** Names of features that must start earlier. */
+  after?: string[];
   start(ctx: Ctx): Promise<void> | void;
   /** Before every frame. dt in seconds, at most 0.1. */
   update?(dt: number, ctx: Ctx): void;

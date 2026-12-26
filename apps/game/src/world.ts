@@ -1,12 +1,18 @@
 // Where everybody is, and who sees whom. No network code here, so it can be tested and measured alone.
-import { type InputMsg, MAX_SEEN, type Seen, SIGHT } from '@uz3d/core';
+import { type Appearance, type InputMsg, MAX_SEEN, type Seen, SIGHT } from '@uz3d/core';
 
 /** Faster than any vehicle in the game, m/s. */
 const TOP_SPEED = 75;
 /** The city plus a margin, metres from the origin. */
 const EDGE = 26_000;
 
+export type Look = Omit<Appearance, 'id'>;
+export const STRANGER: Look = { name: '', kind: 'player', model: 'car-cobalt' };
+
 export interface Body extends Seen {
+  look: Look;
+  /** Grows when the look changes, so that everybody who has seen the old one is told. */
+  lookVersion: number;
   ack: number;
   /** Time of the last accepted movement, ms. */
   moved: number;
@@ -20,13 +26,31 @@ export class World {
   private readonly found: Body[] = [];
   private readonly distance = new Float64Array(MAX_SEEN);
 
-  add(x: number, y: number, z: number, now: number): Body {
+  /** Players, traffic and walkers alike. Who moves a body by hand sets x, y, z, yaw, speed and flags directly. */
+  add(x: number, y: number, z: number, now: number, look: Look = STRANGER): Body {
     if (this.bodies.size >= 65_536) throw new Error('the world is full');
     while (this.bodies.has(this.nextId)) this.nextId = (this.nextId + 1) & 0xffff;
-    const b: Body = { id: this.nextId, x, y, z, yaw: 0, speed: 0, flags: 0, ack: 0, moved: now, refused: 0 };
+    const b: Body = {
+      id: this.nextId,
+      x,
+      y,
+      z,
+      yaw: 0,
+      speed: 0,
+      flags: 0,
+      ack: 0,
+      moved: now,
+      refused: 0,
+      look,
+      lookVersion: 0,
+    };
     this.nextId = (this.nextId + 1) & 0xffff;
     this.bodies.set(b.id, b);
     return b;
+  }
+  dress(b: Body, look: Look) {
+    b.look = look;
+    b.lookVersion++;
   }
   remove(id: number) {
     this.bodies.delete(id);

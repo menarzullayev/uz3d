@@ -18,7 +18,7 @@
     ],
     "life": ["pipeline/people/", "apps/web/src/people/", "apps/game/src/life/", "assets/registry/person-"],
     "play": ["packages/core/src/rules/", "packages/core/test/rules/", "apps/game/src/play/", "apps/web/src/play/"],
-    "srv": ["apps/game/", "apps/api/", "db/"],
+    "srv": ["apps/game/", "apps/web/src/net/", "apps/web/test/net/", "apps/api/", "db/"],
     "ui": [
       "apps/web/src/ui/",
       "apps/web/src/audio/",

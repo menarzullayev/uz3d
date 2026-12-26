@@ -1,10 +1,8 @@
+import { inOrder } from '@uz3d/core';
 import { createCtx, type Feature } from './engine/feature.ts';
 import { chooseTier, createStage } from './engine/stage.ts';
-import { vehicles } from './vehicles/index.ts';
-import { world } from './world/index.ts';
 
-/** Start order matters: a feature may use only what an earlier one provides. */
-const features: Feature[] = [world, vehicles];
+const features = inOrder(Object.values(import.meta.glob<Feature>('./*/index.ts', { eager: true, import: 'default' })));
 
 const params = new URLSearchParams(location.search);
 const wait = document.getElementById('wait')!;

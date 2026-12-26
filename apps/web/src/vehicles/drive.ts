@@ -79,6 +79,7 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
   let view = 0;
   let look = start.yaw;
   let rest = 0;
+  let placed = false;
   const reset = () => {
     physics.reset();
     look = start.yaw;
@@ -99,6 +100,11 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
     choose();
   });
   button('reset', reset);
+  ctx.on('net:place', (p) => {
+    Object.assign(level.start, { x: p.x, z: p.z, yaw: p.yaw });
+    reset();
+    placed = false;
+  });
 
   const keys = new Set<string>();
   addEventListener('keydown', (e) => {
@@ -128,7 +134,6 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
   const eye = new THREE.Vector3();
   const want = new THREE.Vector3();
   const aim = new THREE.Vector3();
-  let placed = false;
 
   return (dt: number) => {
     input.gas = +keys.has('w');
