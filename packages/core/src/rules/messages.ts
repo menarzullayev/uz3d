@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { REASONS } from './ledger.ts';
 
 const whole = z.number().int();
-const job = z.enum(['taxi']);
+const job = z.enum(['taxi', 'delivery']);
 
 export const playCommand = z.discriminatedUnion('type', [
   z.object({ type: z.literal('me') }),
@@ -29,9 +29,13 @@ export const playEvent = z.discriminatedUnion('type', [
     route: z.array(z.number()),
     fare: whole,
     secondsLeft: whole,
+    /** Parcels only: fragile ones pay more and break sooner. `condition` is percent. */
+    fragile: z.boolean().optional(),
+    condition: whole.optional(),
+    earned: whole.optional(),
     rating: whole.optional(),
     tip: whole.optional(),
-    why: z.enum(['expired', 'too-late', 'too-fast']).optional(),
+    why: z.enum(['expired', 'too-late', 'too-fast', 'broken']).optional(),
   }),
   z.object({ type: z.literal('refused'), code: z.string().max(40) }),
 ]);
