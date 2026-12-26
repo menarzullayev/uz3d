@@ -48,7 +48,12 @@ export interface Where {
 }
 
 /** Opens a page and collects everything that goes wrong on it. Console errors matching `expected` do not count. */
-export async function open(at: Where, url: string, options: BrowserContextOptions = {}, expected?: RegExp) {
+export async function open(
+  at: Where,
+  url: string,
+  options: BrowserContextOptions = {},
+  expected?: Pick<RegExp, 'test'>,
+) {
   const context = await at.browser.newContext({ viewport: { width: 640, height: 360 }, ...options });
   const page = await context.newPage();
   const errors: string[] = [];

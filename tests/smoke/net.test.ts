@@ -14,22 +14,33 @@ const assets = useAssets();
 const out = shots('net');
 const build = fs.mkdtempSync(path.join(os.tmpdir(), 'uz3d-net-'));
 let game: ChildProcess;
-let port = 0; // chosen by the system on the first start, the same one afterwards
+// Fixed: on Linux a server cannot take back a port the system chose for its killed predecessor.
+const port = Number(process.env.UZ3D_GAME_PORT ?? 4580);
 let web: Awaited<ReturnType<typeof serve>>;
 let browser: Browser;
+let said = ''; // everything the server wrote to its error stream, over both its lives
+let outage = false;
+process.on('exit', () => game?.kill('SIGKILL'));
 
 /** The server as it is shipped, with every feature it finds. Resolves when it listens. */
 function startGame() {
   game = spawn(process.execPath, [main], { env: { ...process.env, GAME_PORT: String(port) } });
   return new Promise<void>((ok, fail) => {
-    let said = '';
+    const give = (why: string) => fail(new Error(`the game server ${why}: ${said}`));
+    const timer = setTimeout(() => give('did not say it listens within 30 s'), 30_000);
     game.stderr!.on('data', (d) => (said += d));
-    game.once('exit', (code) => fail(new Error(`the game server ended with ${code}: ${said}`)));
+    game.once('exit', (code) => give(`ended with ${code}`));
     createInterface(game.stdout!).on('line', (line) => {
-      const at = /game server on port (\d+)/.exec(line);
-      if (at) ok(void (port = Number(at[1])));
+      if (!line.includes(`game server on port ${port}`)) return;
+      clearTimeout(timer);
+      ok();
     });
   });
+}
+/** A feature that throws does not stop the server, so nothing else would show it. */
+async function healthy() {
+  const { failures } = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
+  assert.equal(failures, 0, `the game server reported mistakes: ${said}`);
 }
 async function stopGame() {
   if (!game || game.exitCode !== null || game.signalCode) return;
@@ -40,6 +51,8 @@ async function stopGame() {
 
 before(async () => {
   await assets.ready;
+  // Linux lets two servers share a port, and each page would then talk to a different one.
+  await assert.rejects(fetch(`http://127.0.0.1:${port}/health`), `a server is already running on port ${port}`);
   await startGame();
   // The address is fixed when the client is built, so this build is not the one the other tests play.
   process.env.VITE_GAME_URL = `ws://127.0.0.1:${port}/ws`;
@@ -47,9 +60,9 @@ before(async () => {
   browser = await launch();
 });
 after(async () => {
+  await stopGame(); // first: a running child would keep the runner alive if a later step failed
   await browser?.close();
   await web?.close();
-  await stopGame();
   assets.remove();
   fs.rmSync(build, { recursive: true, force: true });
 });
@@ -64,7 +77,7 @@ const link = (page: Page) =>
 async function meet(a: Page, b: Page) {
   for (const page of [a, b])
     await page.waitForFunction(() => (window as unknown as Game).uz3d.use('link').state === 'in', undefined, {
-      timeout: 45_000,
+      timeout: 60_000, // after an outage the client waits up to 45 s before it tries again
     });
   const [first, second] = [await link(a), await link(b)];
   for (const [page, other] of [
@@ -113,10 +126,10 @@ async function followed(a: Page, b: Page, id: number) {
 
 describe('network', () => {
   test('two players see each other; the pages live on without the server and return to it', {
-    timeout: 150_000,
+    timeout: 300_000,
   }, async () => {
-    // Once the server is dead the browser complains about every attempt to reach it, as it should.
-    const unreachable = /WebSocket connection to .* failed/;
+    // While the server is dead the browser complains about every attempt to reach it, as it should.
+    const unreachable = { test: (text: string) => outage && /WebSocket connection to .* failed/.test(text) };
     const pages: Awaited<ReturnType<typeof open>>[] = [];
     for (const name of ['first', 'second'])
       pages.push(await open({ browser, base: web.base, shot: out(name) }, '?tier=low&debug', {}, unreachable));
@@ -127,6 +140,8 @@ describe('network', () => {
         await started(b.page);
         await followed(a.page, b.page, await meet(a.page, b.page));
 
+        await healthy();
+        outage = true;
         await stopGame();
         for (const { page } of pages)
           await page.waitForFunction(() => {
@@ -140,7 +155,10 @@ describe('network', () => {
         );
 
         await startGame();
-        await followed(a.page, b.page, await meet(a.page, b.page));
+        const again = await meet(a.page, b.page);
+        outage = false;
+        await followed(a.page, b.page, again);
+        await healthy();
       }),
     );
     for (const p of pages) await p.close();
