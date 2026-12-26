@@ -2,7 +2,7 @@
 // The graphics card moves the bones: each frame of each clip is a row of a texture, each person only names a row.
 import type { Tier } from '@uz3d/core';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { type GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { type Look, REGIONS } from './looks.ts';
 import { advance, type Clips, lodFor, type Motion, motion, nearRadius, RANGES, rows } from './motion.ts';
 
@@ -135,7 +135,10 @@ export interface Model {
 
 /** Reads people.glb as pipeline/people/build.py writes it. */
 export async function loadModel(url = 'assets/people/people.glb'): Promise<Model> {
-  const gltf = await new GLTFLoader().loadAsync(url);
+  return readModel(await new GLTFLoader().loadAsync(url));
+}
+
+export async function readModel(gltf: GLTF): Promise<Model> {
   const extras = gltf.parser.json.extras as Model & { version: number; animView: number };
   if (extras.version !== 1) throw new Error(`people.glb has version ${extras.version}, expected 1`);
   const anim = (await gltf.parser.getDependency('bufferView', extras.animView)) as ArrayBuffer;
