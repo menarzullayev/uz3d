@@ -6,21 +6,20 @@ import { Sheet } from './sheet.tsx';
 
 interface Choice {
   legend: string;
-  name: string;
   value: string;
   options: readonly (readonly [string, string])[];
   onChoose(value: string): void;
 }
 
-function Choices({ legend, name, value, options, onChoose }: Choice) {
+// Buttons, not radios: an arrow key in a radio group chooses at once, and choosing here reloads the page.
+function Choices({ legend, value, options, onChoose }: Choice) {
   return (
     <fieldset className="uz-seg">
       <legend>{legend}</legend>
       {options.map(([option, label]) => (
-        <label key={option}>
-          <input type="radio" name={name} checked={option === value} onChange={() => onChoose(option)} />
+        <button key={option} type="button" aria-pressed={option === value} onClick={() => onChoose(option)}>
           {label}
-        </label>
+        </button>
       ))}
     </fieldset>
   );
@@ -40,14 +39,12 @@ function Menu({ lang, onClose }: { lang: Lang; onClose(): void }) {
     <Sheet title={t('menu.title')} closeLabel={t('ui.close')} onClose={onClose}>
       <Choices
         legend={t('menu.language')}
-        name="lang"
         value={lang}
         options={LANGS.map((l) => [l, LANG_NAMES[l]] as const)}
         onChoose={(l) => restart('lang', l)}
       />
       <Choices
         legend={t('menu.quality')}
-        name="tier"
         value={tier}
         options={QUALITY_CHOICES.map((q) => [q, t(`menu.quality.${q}`)] as const)}
         onChoose={(q) => {
