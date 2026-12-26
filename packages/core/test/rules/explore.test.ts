@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { EXPLORE, PLACES, type PlayEvent, playEvent } from '../../src/rules/index.ts';
+import { EXPLORE, JOB, PLACES, type PlayEvent, playEvent } from '../../src/rules/index.ts';
 import { town } from './town.ts';
 
 const place = (code: string) => PLACES.find((p) => p.code === code)!;
@@ -11,11 +11,13 @@ const sights = PLACES.filter((p) => p.kind === 'sight');
 function fresh(found: string[] = []) {
   const t = town({ found, photos: [] });
   Object.assign(t.car, { x: 9000, z: 9000 });
-  /** Stands the car somewhere, lets a tick pass and returns what was said. */
+  t.step();
+  /** Puts the car somewhere, lets the time to drive there pass and returns what was said. */
   const go = (x: number, z: number, yaw = 0) => {
     const from = t.sent.length;
+    const seconds = Math.ceil(Math.hypot(x - t.car.x, z - t.car.z) / JOB.impossible) + 1;
     Object.assign(t.car, { x, z, yaw, speed: 0 });
-    t.step();
+    t.wait(seconds);
     return t.sent.slice(from);
   };
   const photo = () => {
@@ -54,6 +56,43 @@ test('reaching a place opens it once and pays once', () => {
   t.go(9000, 9000);
   assert.deepEqual(of(t.go(p.x, p.z), 'found'), []);
   assert.equal(t.stored.length, stored);
+});
+
+test('a place jumped to counts only after the time it takes to drive there', () => {
+  const t = fresh();
+  const p = place('courage-monument');
+  t.go(p.x + 1000, p.z);
+  Object.assign(t.car, { x: p.x, z: p.z });
+  t.step();
+  t.wait(10);
+  assert.deepEqual(t.paid(), []);
+  t.wait(15);
+  assert.equal(t.paid()[0].delta, EXPLORE.sight.money);
+});
+
+test('hopping faster than a car drives finds nothing', () => {
+  const t = fresh();
+  const p = place('courage-monument');
+  Object.assign(t.car, { x: p.x - 600, z: p.z });
+  t.wait(400);
+  for (let x = p.x - 600; x < p.x + 600; x += 7.5) {
+    t.car.x = x;
+    t.step();
+  }
+  assert.deepEqual(t.paid(), []);
+});
+
+test('a place not yet photographed comes before a nearer one that already is', () => {
+  const [a, b] = [place('romanov-palace'), place('art-gallery')];
+  const t = fresh([a.code, b.code]);
+  // Between the two, nearer to the palace, looking towards the gallery.
+  const x = a.x + (b.x - a.x) * 0.3;
+  const z = a.z + (b.z - a.z) * 0.3;
+  t.go(x, z, Math.atan2(b.x - a.x, b.z - a.z));
+  Object.assign(t.car, { yaw: Math.atan2(a.x - x, a.z - z) });
+  assert.equal(of(t.photo(), 'photo')[0].code, a.code);
+  t.go(a.x - (b.x - a.x) * 0.1, a.z - (b.z - a.z) * 0.1, Math.atan2(b.x - a.x, b.z - a.z));
+  assert.equal(of(t.photo(), 'photo')[0].code, b.code);
 });
 
 test('a place brought back from the database is not paid again', () => {

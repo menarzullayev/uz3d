@@ -115,7 +115,7 @@ export function warmth(album: Album, car: { x: number; z: number }): 0 | 1 | 2 {
   return best;
 }
 
-/** What the camera shows: the nearest found sight or gate in front of the car. */
+/** What the camera shows: a found sight or gate in front of the car, one not yet photographed first, then the nearest. */
 export function inView(album: Album, car: Looker): Place | undefined {
   return PLACES.filter((p) => {
     const d = away(car, p);
@@ -123,7 +123,9 @@ export function inView(album: Album, car: Looker): Place | undefined {
     if (d <= EXPLORE.close) return true;
     const turn = Math.atan2(p.x - car.x, p.z - car.z) - car.yaw;
     return Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) <= EXPLORE.photoView;
-  }).sort((a, b) => away(car, a) - away(car, b))[0];
+  }).sort(
+    (a, b) => Number(album.photos.has(a.code)) - Number(album.photos.has(b.code)) || away(car, a) - away(car, b),
+  )[0];
 }
 
 export const foundReward = (p: Place, player: string): Reward => ({

@@ -14,7 +14,19 @@ import {
   photoReward,
   warmth,
 } from './explore.ts';
-import { acceptJob, type Car, cancelJob, type Job, jobLive, jobReward, offerJob, stepJob } from './jobs.ts';
+import {
+  acceptJob,
+  type Car,
+  cancelJob,
+  driven,
+  type Job,
+  jobLive,
+  jobReward,
+  offerJob,
+  type Sighting,
+  sighting,
+  stepJob,
+} from './jobs.ts';
 import { type Book, newBook, openWallet, type Row } from './ledger.ts';
 import { newProgress, type Progress } from './level.ts';
 import type { PlayCommand, PlayEvent } from './messages.ts';
@@ -62,6 +74,8 @@ interface Seat {
   progress: Progress;
   album: Album;
   warm: number;
+  /** Finding places counts only for a car that really drives there. */
+  seen?: Sighting;
   job?: Job;
 }
 
@@ -112,7 +126,13 @@ export function createPlay(o: PlayOptions) {
     return paid.events;
   };
 
+  const droveHere = (seat: Seat, now: number) => {
+    seat.seen ??= sighting(seat.car, now);
+    return driven(seat.seen, seat.car, now);
+  };
+
   const explore = (id: number, seat: Seat, now: number) => {
+    if (!droveHere(seat, now)) return;
     const events: PlayEvent[] = [];
     for (const place of discover(seat.album, seat.car)) {
       events.push({ type: 'found', code: place.code, x: Math.round(place.x), z: Math.round(place.z) });
@@ -130,12 +150,13 @@ export function createPlay(o: PlayOptions) {
   };
 
   const photograph = (id: number, seat: Seat, now: number) => {
-    const place = inView(seat.album, seat.car);
+    const place = droveHere(seat, now) ? inView(seat.album, seat.car) : undefined;
     if (!place) return o.send(id, [{ type: 'refused', code: 'nothing-to-shoot' }]);
     const first = !seat.album.photos.has(place.code);
     seat.album.photos.add(place.code);
     const paid = first ? pay(seat, photoReward(place, seat.player), now, { photo: place.code }) : [];
-    o.send(id, [{ type: 'photo', code: place.code, first }, ...paid, ...(first ? [albumOf(seat)] : [])]);
+    // The picture's own message comes after the pay, so it is what stays on the screen.
+    o.send(id, [...paid, { type: 'photo', code: place.code, first }, ...(first ? [albumOf(seat)] : [])]);
   };
 
   const ended = (id: number, seat: Seat, job: Job, now: number) => {

@@ -50,6 +50,30 @@ export interface Car {
   /** Radians; forward is (sin yaw, cos yaw). */
   yaw: number;
 }
+/** Where a car was last seen, and how far it may still jump from there, metres. */
+export interface Sighting {
+  x: number;
+  z: number;
+  at: number;
+  room: number;
+}
+export const sighting = (car: { x: number; z: number }, now: number): Sighting => ({
+  x: car.x,
+  z: car.z,
+  at: now,
+  room: JOB.impossible * JOB.burstSeconds,
+});
+/**
+ * False when the car got here faster than anything drives. The server's own position check allows a jump of
+ * 150 m after a pause, so the rules keep their own account: room to move fills with time and never piles up.
+ */
+export function driven(seen: Sighting, car: { x: number; z: number }, now: number) {
+  const refill = (Math.max(0, now - seen.at) / 1000) * JOB.impossible;
+  const room =
+    Math.min(JOB.impossible * JOB.burstSeconds, seen.room + refill) - Math.hypot(car.x - seen.x, car.z - seen.z);
+  Object.assign(seen, { x: car.x, z: car.z, at: now, room });
+  return room >= 0;
+}
 export interface Job {
   /** game.job_order.id, a uuid. */
   id: string;
@@ -66,8 +90,7 @@ export interface Job {
   /** ms: when the present stage runs out. */
   deadline: number;
   pickedAt: number;
-  /** Where the car was last seen, and how far it may still jump from there, metres. */
-  seen: { x: number; z: number; at: number; room: number };
+  seen: Sighting;
   /** Where the car was, four times a second of accepted movement, the last two and a half seconds. */
   trail: { x: number; z: number; at: number }[];
   joltAt: number;
@@ -137,7 +160,7 @@ export function offerJob(
       condition: 100,
       deadline: now + JOB.offerSeconds * 1000,
       pickedAt: 0,
-      seen: { x: car.x, z: car.z, at: now, room: JOB.impossible * JOB.burstSeconds },
+      seen: sighting(car, now),
       trail: [],
       joltAt: Number.NEGATIVE_INFINITY,
       stillSince: 0,
@@ -151,7 +174,7 @@ export function offerJob(
 export function acceptJob(job: Job, car: Car, now: number): boolean {
   if (job.state !== 'offered' || now >= job.deadline) return false;
   job.state = 'accepted';
-  job.seen = { x: car.x, z: car.z, at: now, room: JOB.impossible * JOB.burstSeconds };
+  job.seen = sighting(car, now);
   // A minute to get going and the straight distance at 14 km/h: generous, streets are never straight.
   job.deadline = now + 60_000 + (between(car, job.pickup) / 4) * 1000;
   return true;
@@ -209,18 +232,6 @@ function watch(job: Job, car: Car) {
   return Math.round(job.condition) !== Math.round(before);
 }
 
-/**
- * False when the car got here faster than anything drives. The server's own position check allows a jump of
- * 150 m after a pause, so the job keeps its own account: room to move fills with time and never piles up.
- */
-function driven(job: Job, car: Car, now: number) {
-  const s = job.seen;
-  const refill = (Math.max(0, now - s.at) / 1000) * JOB.impossible;
-  const room = Math.min(JOB.impossible * JOB.burstSeconds, s.room + refill) - Math.hypot(car.x - s.x, car.z - s.z);
-  job.seen = { x: car.x, z: car.z, at: now, room };
-  return room >= 0;
-}
-
 const fail = (job: Job, why: JobFailure) => {
   job.state = 'failed';
   job.why = why;
@@ -250,7 +261,7 @@ export function stepJob(job: Job, car: Car, now: number): boolean {
     return true;
   }
   if (!jobLive(job)) return false;
-  if (!driven(job, car, now)) return fail(job, 'too-fast');
+  if (!driven(job.seen, car, now)) return fail(job, 'too-fast');
   if (job.state === 'accepted') {
     if (now >= job.deadline) return fail(job, 'too-late');
     if (!arrived(job, car, job.pickup, now)) return false;

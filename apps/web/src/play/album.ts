@@ -46,6 +46,23 @@ export function createAlbum(
 
   let album: Album | undefined;
   let storyUntil = 0;
+  let measured = 0;
+  /** The rows of places still to be found, for their distances. */
+  let waiting: { row: HTMLElement; far: HTMLElement; x: number; z: number }[] = [];
+
+  const away = (p: { x: number; z: number }) => {
+    const player = ctx.find('player');
+    return player ? Math.round(Math.hypot(p.x - player.position.x, p.z - player.position.z)) : 0;
+  };
+  /** Distances change as one drives; what is still to be found stays on top, the nearest first. */
+  const measure = () => {
+    for (const w of waiting) w.far.textContent = t('play.distance', { metres: away(w) });
+    const order = [...waiting].sort((a, b) => away(a) - away(b));
+    if (order.every((w, i) => w === waiting[i])) return;
+    waiting = order;
+    const first = order[0].row.parentElement!;
+    first.prepend(...order.map((w) => w.row));
+  };
 
   const draw = () => {
     if (list.hidden || !album) return;
@@ -53,21 +70,20 @@ export function createAlbum(
     add('h2', list, t('play.album.title'));
     add('p', list, t('play.album.gates', { found: album.gates, total: album.gatesTotal }));
     const rows = add('ul', list);
-    const player = ctx.find('player');
-    const away = (p: { x: number; z: number }) =>
-      player ? Math.round(Math.hypot(p.x - player.position.x, p.z - player.position.z)) : 0;
-    // What is still to be found comes first, the nearest on top.
+    waiting = [];
     for (const p of [...album.places].sort((a, b) => Number(a.found) - Number(b.found) || away(a) - away(b))) {
       const row = add('li', rows);
       const name = t(`place.${p.code}`);
       add('span', row, name);
-      add('small', row, p.found ? '✓' : t('play.distance', { metres: away(p) }));
+      const far = add('small', row, p.found ? '✓' : '');
+      if (!p.found) waiting.push({ row, far, x: p.x, z: p.z });
       let picture: string | null = null;
       try {
         if (p.photo) picture = localStorage.getItem(PHOTO + p.code);
       } catch {} // storage closed in some private windows
       if (picture) Object.assign(add('img', row), { src: picture, alt: name });
     }
+    measure();
   };
 
   const shoot = () => send({ type: 'photo' });
@@ -116,6 +132,10 @@ export function createAlbum(
     tick(now: number, online: boolean) {
       if (story.textContent && now > storyUntil) story.textContent = '';
       if (!online) list.hidden = true;
+      if (!list.hidden && now - measured > 1000) {
+        measured = now;
+        measure();
+      }
     },
   };
 }
