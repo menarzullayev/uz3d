@@ -17,6 +17,7 @@ TUR = ['kod', 'sinov', 'model3d', 'malumot', 'matn', 'tovush', 'olchov', 'server
 NATIJA = ['PASSED', 'FAILED', 'SKIPPED', 'BLOCKED']
 FIELDS = ['kod', 'nom', 'yonalish', 'tur', 'model', 'boshlandi', 'tugadi', 'baho_daq', 'faol_daq', 'egasini_kutgan_daq', 'uzilish_daq', 'token_kirish', 'token_chiqish', 'token_kesh', 'urinish', 'natija', 'qayta_sabab', 'commit', 'izoh']
 BREAK = timedelta(minutes=15)  # silence with nothing running: limit, network or power
+ASKS = {'AskUserQuestion', 'mcp__ccd_session__start_session', 'mcp__ccd_directory__request_directory'}  # these wait for a person's click
 
 
 def home():
@@ -65,7 +66,7 @@ def waits(rows, start, end):
         if asked or (ended and d['type'] == 'user' and (d.get('origin') or {}).get('kind') == 'human'): owner += gap
         elif gap > BREAK and not running and not ended: lost += gap
         blocks = content if isinstance(content, list) else []; uses = [b for b in blocks if isinstance(b, dict) and b.get('type') == 'tool_use']
-        if d['type'] == 'assistant': asked = any(b.get('name') == 'AskUserQuestion' for b in uses); running = bool(uses); ended = m.get('stop_reason') == 'end_turn'
+        if d['type'] == 'assistant': asked = any(b.get('name') in ASKS for b in uses); running = bool(uses); ended = m.get('stop_reason') == 'end_turn'
         else: asked = running = ended = False
         prev = t
     if asked or ended: owner += end - prev
@@ -160,7 +161,7 @@ def check():
         base, root = Path(tmp) / 'uy', Path(tmp) / 'j'; base.mkdir(); (root / 'p' / 's1' / 'subagents').mkdir(parents=True); log = Log(base); t0 = datetime.now(timezone.utc) - timedelta(minutes=100)
         at = lambda m: (t0 + timedelta(minutes=m)).isoformat().replace('+00:00', 'Z'); use = lambda o: dict(input_tokens=1, cache_creation_input_tokens=9, cache_read_input_tokens=100, output_tokens=o)
         a = lambda m, i, o, stop='tool_use', tool='Bash', model='claude-haiku-5-5': dict(type='assistant', timestamp=at(m), message=dict(id=i, model=model, stop_reason=stop, usage=use(o), content=[dict(type='tool_use', name=tool)] if tool else [])); u = lambda m, kind=None: dict(type='user', timestamp=at(m), origin=dict(kind=kind) if kind else None, message=dict(content=[]))
-        J = [u(0, 'human'), a(1, 'a', 5), a(1, 'a', 7), u(21), a(22, 'b', 10, tool='AskUserQuestion'), u(32), a(33, 'c', 3, 'end_turn', None), u(53, 'human'), a(54, 'd', 1, None, None), u(84), a(85, 'e', 4, 'end_turn', None), u(90, 'task')]
+        J = [u(0, 'human'), a(1, 'a', 5), a(1, 'a', 7), u(21), a(22, 'b', 10, tool='mcp__ccd_session__start_session'), u(32), a(33, 'c', 3, 'end_turn', None), u(53, 'human'), a(54, 'd', 1, None, None), u(84), a(85, 'e', 4, 'end_turn', None), u(90, 'task')]
         (root / 'p' / 's1.jsonl').write_text('\n'.join(map(json.dumps, J)) + '\n{"timestamp" "assistant" buzuq', encoding='utf-8'); (root / 'p' / 's1' / 'subagents' / 'agent-x1.jsonl').write_text(json.dumps(a(5, 'z', 50, model='claude-sonnet-5-6')), encoding='utf-8')
         A = lambda **k: argparse.Namespace(**{**dict(agentga=False, agent=None, izoh='', commit='', natija='PASSED', yonalish='q', tur='kod', nom='n'), **k})
         def fails(f):
