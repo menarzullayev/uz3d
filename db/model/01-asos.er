@@ -1,7 +1,7 @@
 schema core | Umumiy ma'lumotnomalar
 
-table language | Tizim tillari: o'zbek lotin, o'zbek kirill, qoraqalpoq, rus, ingliz
-  code text! uk | uz, uz_cyrl, kaa, ru, en
+table language | Tizim tillari: o'zbek (yangi alifbo, amaldagi lotin, kirill), qoraqalpoq, rus, ingliz
+  code text! uk | uz, uz_latn, uz_cyrl, kaa, ru, en
   name i18n!
   script enum(latin,cyrillic)!
   is_default bool! =false
