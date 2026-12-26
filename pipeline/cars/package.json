@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:fleet": "bash build.sh"
+    "build:fleet": "bash build.sh",
+    "test": "node --test"
   },
   "dependencies": {
     "@gltf-transform/core": "^4.5.1",

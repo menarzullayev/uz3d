@@ -10,6 +10,8 @@
       "packages/core/src/physics/",
       "packages/core/test/physics",
       "apps/web/src/vehicles/",
+      "apps/web/src/garage.ts",
+      "apps/web/garage.html",
       "apps/game/src/traffic/",
       "assets/registry/car-",
       "assets/registry/bus-"
