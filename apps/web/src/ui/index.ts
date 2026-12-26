@@ -1,0 +1,53 @@
+// The page in the player's language. Elements name their keys: data-i18n (text), data-i18n-title, data-i18n-label.
+// The relative path holds until apps/web/package.json lists @uz3d/i18n.
+import {
+  detectLang,
+  HTML_LANG,
+  isLang,
+  type Key,
+  type Lang,
+  type Params,
+  translate,
+} from '../../../../packages/i18n/src/index.ts';
+import type { Feature } from '../engine/feature.ts';
+
+declare module '../engine/feature.ts' {
+  interface Services {
+    i18n: { lang: Lang; t(key: Key, params?: Params): string };
+  }
+}
+
+const STORED = 'uz3d.lang';
+const PLACES = [
+  ['data-i18n', (e: HTMLElement, v: string) => void (e.textContent = v)],
+  ['data-i18n-title', (e: HTMLElement, v: string) => void (e.title = v)],
+  ['data-i18n-label', (e: HTMLElement, v: string) => e.setAttribute('aria-label', v)],
+] as const;
+
+export function localizePage(root: ParentNode, lang: Lang): void {
+  for (const [attribute, set] of PLACES)
+    for (const e of root.querySelectorAll<HTMLElement>(`[${attribute}]`))
+      set(e, translate(lang, e.getAttribute(attribute) as Key));
+}
+
+/** Storage is closed in some private windows: the game then forgets the choice, nothing else. */
+function stored(write?: Lang): string | null {
+  try {
+    if (write) localStorage.setItem(STORED, write);
+    return localStorage.getItem(STORED);
+  } catch {
+    return null;
+  }
+}
+
+export const ui: Feature = {
+  name: 'ui',
+  start(ctx) {
+    const asked = ctx.params.get('lang');
+    const lang = detectLang(asked, stored(isLang(asked) ? asked : undefined), navigator.languages);
+    ctx.provide('i18n', { lang, t: (key, params) => translate(lang, key, params) });
+    document.documentElement.lang = HTML_LANG[lang];
+    document.title = translate(lang, 'app.title');
+    localizePage(document, lang);
+  },
+};

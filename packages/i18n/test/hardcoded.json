@@ -1,0 +1,20 @@
+{
+  "apps/web/index.html": [
+    "Toşkent",
+    "Maşina",
+    "Maşinani almaştiriş",
+    "Rang",
+    "Rangni almaştiriş",
+    "Boşidan",
+    "km/soat",
+    "W A S D yoki strelkalar: haydash",
+    "Probel: qöl tormozi",
+    "C: kamera, R: boşidan",
+    "Chapga",
+    "Öngga",
+    "Tormoz",
+    "Gaz",
+    "Toşkent yuklanmoqda"
+  ],
+  "apps/web/src/main.ts": ["Yuklab bo‘lmadi. Internetni tekshirib, sahifani yangilang."]
+}
