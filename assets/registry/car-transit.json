@@ -1,0 +1,42 @@
+{
+  "code": "car-transit",
+  "kind": "vehicle",
+  "name": {
+    "uz": "Ford Transit"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "cars/hero-low-transit.glb",
+        "bytes": 236052,
+        "sha256": "5d36fdeff4ea89dc126ad256d4b969cccc4ee0d775c2ebf80a5276a9ce7059f0",
+        "triangles": 17988
+      }
+    ],
+    "mid": [
+      {
+        "path": "cars/hero-high-transit.glb",
+        "bytes": 703484,
+        "sha256": "85e77fbf4254560b9617815aff67f7330cd14a6afbbb87b1234e171cad1c9fec",
+        "triangles": 59995
+      }
+    ],
+    "high": [
+      {
+        "path": "cars/hero-high-transit.glb",
+        "bytes": 703484,
+        "sha256": "85e77fbf4254560b9617815aff67f7330cd14a6afbbb87b1234e171cad1c9fec",
+        "triangles": 59995
+      }
+    ]
+  },
+  "size": [5.53, 2.06, 2.76],
+  "source": [
+    {
+      "title": "Ford Transit L2H2",
+      "author": "geyges",
+      "url": "https://sketchfab.com/3d-models/none-7ba3c31431f34104902c5efcc112d4af",
+      "date": "2026-12-27"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "code": "car-tracker",
+  "kind": "vehicle",
+  "name": {
+    "uz": "Tracker"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "cars/hero-low-tracker.glb",
+        "bytes": 247088,
+        "sha256": "4225d16ba7fdc479f51aaeb3bded1f619ce70e17026fe51be15539f22d1acd23",
+        "triangles": 17983
+      }
+    ],
+    "mid": [
+      {
+        "path": "cars/hero-high-tracker.glb",
+        "bytes": 618064,
+        "sha256": "b82d9fde26bd8017c103d600ec2170f68854943d9fd57bc2367213ac10d097fd",
+        "triangles": 59993
+      }
+    ],
+    "high": [
+      {
+        "path": "cars/hero-high-tracker.glb",
+        "bytes": 618064,
+        "sha256": "b82d9fde26bd8017c103d600ec2170f68854943d9fd57bc2367213ac10d097fd",
+        "triangles": 59993
+      }
+    ]
+  },
+  "size": [4.27, 1.79, 1.6],
+  "source": [
+    {
+      "title": "2022 Chevrolet Tracker RS 335T",
+      "author": "Ddiaz Design",
+      "url": "https://sketchfab.com/3d-models/none-43e7378889b34e9cabf23e6f386d4b87",
+      "date": "2026-12-27"
+    }
+  ]
+}
