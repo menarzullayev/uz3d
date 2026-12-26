@@ -1,0 +1,42 @@
+{
+  "code": "car-taksi",
+  "kind": "vehicle",
+  "name": {
+    "uz": "Taksi (Cobalt)"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "cars/hero-low-taksi.glb",
+        "bytes": 208532,
+        "sha256": "84f1dca65dbf4b5f2041be36460389e03899b3e98269e22437443f17487394a4",
+        "triangles": 17992
+      }
+    ],
+    "mid": [
+      {
+        "path": "cars/hero-high-taksi.glb",
+        "bytes": 617676,
+        "sha256": "935586992ae8486dd0e16bba7143ecccf4c8e38f3582b9da346531b629a6e04a",
+        "triangles": 59963
+      }
+    ],
+    "high": [
+      {
+        "path": "cars/hero-high-taksi.glb",
+        "bytes": 617676,
+        "sha256": "935586992ae8486dd0e16bba7143ecccf4c8e38f3582b9da346531b629a6e04a",
+        "triangles": 59963
+      }
+    ]
+  },
+  "size": [4.48, 1.74, 1.54],
+  "source": [
+    {
+      "title": "Chevrolet Cobalt LTZ 2014",
+      "author": "Q.SARDOR",
+      "url": "https://sketchfab.com/3d-models/none-f91cbef731444f939e263041400216ca",
+      "date": "2026-12-27"
+    }
+  ]
+}

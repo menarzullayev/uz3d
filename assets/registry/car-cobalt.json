@@ -1,0 +1,42 @@
+{
+  "code": "car-cobalt",
+  "kind": "vehicle",
+  "name": {
+    "uz": "Cobalt"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "cars/hero-low-cobalt.glb",
+        "bytes": 208720,
+        "sha256": "3f3ce55ad2128822ec844badf63e87604be34246c051b2b14373d9c9d4e4f6ac",
+        "triangles": 17988
+      }
+    ],
+    "mid": [
+      {
+        "path": "cars/hero-high-cobalt.glb",
+        "bytes": 617876,
+        "sha256": "dc091894348a54f6325b8c76ecaf062d91794b88f229ec862a53a565d3e10efe",
+        "triangles": 59955
+      }
+    ],
+    "high": [
+      {
+        "path": "cars/hero-high-cobalt.glb",
+        "bytes": 617876,
+        "sha256": "dc091894348a54f6325b8c76ecaf062d91794b88f229ec862a53a565d3e10efe",
+        "triangles": 59955
+      }
+    ]
+  },
+  "size": [4.48, 1.74, 1.54],
+  "source": [
+    {
+      "title": "Chevrolet Cobalt LTZ 2014",
+      "author": "Q.SARDOR",
+      "url": "https://sketchfab.com/3d-models/none-f91cbef731444f939e263041400216ca",
+      "date": "2026-12-27"
+    }
+  ]
+}

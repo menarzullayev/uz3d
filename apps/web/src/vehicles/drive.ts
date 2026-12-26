@@ -53,7 +53,7 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
   const props: Prop[] = [];
   const level: Level = {
     world,
-    start,
+    start: { ...start },
     ramp: { x: 1e5, z: 1e5, yaw: 0, w: 5, l: 9, h: 1.5 },
     props,
     traffic: world.cars.matrices,
@@ -69,7 +69,7 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
   ctx.provide('player', player);
   const choose = () => {
     void fleet.player(kind, PAINT[paint]);
-    byId('car').textContent = fleet.info[kind].nomi;
+    byId('car').textContent = fleet.info[kind].name;
     player.car = kind;
     ctx.emit('car:changed', kind);
   };
@@ -79,9 +79,18 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
   let view = 0;
   let look = start.yaw;
   let rest = 0;
-  const reset = () => {
+  let placed = false;
+  /** Puts the car upright on its wheels at the given place. */
+  const place = (p: { x: number; y?: number; z: number; yaw: number }) => {
+    Object.assign(level.start, { x: p.x, y: p.y, z: p.z, yaw: p.yaw });
     physics.reset();
-    look = start.yaw;
+    look = p.yaw;
+    placed = false;
+  };
+  /** Alone: back to the start. With others in the city: upright where it stands, because only the server moves players. */
+  const reset = () => {
+    const { x, z } = player.position;
+    place(ctx.find('link')?.state === 'in' ? { x, z, yaw: player.yaw } : start);
   };
   const button = (id: string, f: () => void) => {
     const e = byId(id);
@@ -99,6 +108,7 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
     choose();
   });
   button('reset', reset);
+  ctx.on('net:place', place);
 
   const keys = new Set<string>();
   addEventListener('keydown', (e) => {
@@ -128,7 +138,6 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
   const eye = new THREE.Vector3();
   const want = new THREE.Vector3();
   const aim = new THREE.Vector3();
-  let placed = false;
 
   return (dt: number) => {
     input.gas = +keys.has('w');
@@ -146,12 +155,13 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
 
     look += Math.atan2(Math.sin(player.yaw - look), Math.cos(player.yaw - look)) * (1 - Math.exp(-dt * 4.5));
     // Buses and vans push the camera back and up.
-    const { L, H } = fleet.info[kind];
-    const long = Math.max(0, L - 4.7);
-    const tall = Math.max(0, H - 1.6);
+    const { length, height } = fleet.info[kind];
+    const long = Math.max(0, length - 4.7);
+    const tall = Math.max(0, height - 1.6);
     const inside = view === 2;
     const back =
-      [6.2 + long * 0.9, 9.5 + long * 0.9, long ? -L / 2 : 0.1][view] + (inside ? 0 : Math.abs(pose.speed) * 0.045);
+      [6.2 + long * 0.9, 9.5 + long * 0.9, long ? -length / 2 : 0.1][view] +
+      (inside ? 0 : Math.abs(pose.speed) * 0.045);
     const up = [2.3 + tall * 1.3, 4.2 + tall * 1.3, 0.75 + tall * 0.5][view];
     want.set(x - Math.sin(look) * back, Math.max(1, y + up), z - Math.cos(look) * back);
     if (!placed || inside) eye.copy(want);

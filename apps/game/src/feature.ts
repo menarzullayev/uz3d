@@ -1,0 +1,65 @@
+/**
+ * How the teams' server code meets. Every folder in apps/game/src with an index.ts default-exports one GameFeature;
+ * it is found and started by itself, nobody has to add it to a list.
+ * A folder shares objects with others through `provide` / `use`, typed by declaration merging:
+ *   declare module '../feature.ts' { interface GameServices { roads: RoadGraph } }
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import type { Registry, SlowFromClient, SlowFromServer } from '@uz3d/core';
+import type { Body, World } from './world.ts';
+
+// biome-ignore lint/suspicious/noEmptyInterface: filled by declaration merging
+export interface GameServices {}
+
+/** Who somebody is, as told by the account service. */
+export interface Identity {
+  /** Key of the account in the database, or `guest:<random>`. */
+  account: string;
+  guest: boolean;
+  /** Empty for a guest: the client writes its own word. */
+  name: string;
+  /** Said to be 18 or older. Boxes and the 18+ groups are closed for everybody else. */
+  adult: boolean;
+}
+export interface Player extends Identity {
+  body: Body;
+}
+export interface GameCtx extends Registry<GameServices> {
+  world: World;
+  /** Unix time in ms. Rules take time from here, never from the clock. */
+  now(): number;
+  /** To one player, by body id. Silently nothing when the player has left. */
+  say(id: number, m: SlowFromServer): void;
+}
+/**
+ * Every hook may be async. An exception or a rejection is printed and counted, it never stops the server.
+ * For one player the order is always join (finished), then messages, then leave, once.
+ */
+export interface GameFeature {
+  name: string;
+  /** Names of features that must start earlier. If one of them fails to start, this one is left out as well. */
+  after?: string[];
+  start?(ctx: GameCtx): void | Promise<void>;
+  join?(p: Player): void | Promise<void>;
+  leave?(p: Player): void | Promise<void>;
+  /** A validated slow message the server itself does not handle. Return true, at once, if it is yours. */
+  message?(p: Player, m: SlowFromClient): boolean;
+  /** 15 times a second, dt in seconds. Not awaited. */
+  tick?(dt: number): void;
+  /** The server is going down: save what must not be lost. Everybody has left before. */
+  stop?(): void | Promise<void>;
+}
+
+export async function findFeatures(dir = import.meta.dirname): Promise<GameFeature[]> {
+  const out: GameFeature[] = [];
+  for (const d of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+    const file = path.join(dir, d.name, 'index.ts');
+    if (!d.isDirectory() || !fs.existsSync(file)) continue;
+    const feature = (await import(pathToFileURL(file).href)).default as GameFeature | undefined;
+    if (!feature?.name) throw new Error(`${d.name}/index.ts must default-export a GameFeature`);
+    out.push(feature);
+  }
+  return out;
+}
