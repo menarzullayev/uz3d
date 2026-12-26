@@ -132,7 +132,7 @@ export async function startServer(o: Options) {
     now: () => Date.now(),
     say(id, m) {
       const ws = players.get(id);
-      if (ws) send(ws, m);
+      return ws !== undefined && send(ws, m);
     },
   };
   const features: GameFeature[] = [];

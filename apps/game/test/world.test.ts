@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MAX_SEEN, SIGHT } from '@uz3d/core';
+import { Flag, MAX_SEEN, SIGHT } from '@uz3d/core';
 import { World } from '../src/world.ts';
 
 test('near returns exactly the closest visible bodies', () => {
@@ -55,4 +55,43 @@ test('many small steps get no farther than one big one', () => {
   go(100_000, 2);
   assert.ok(b.x <= 230, `a long silence saves up two seconds only: ${b.x}`);
   assert.ok(Math.abs(b.speed) <= 75);
+});
+
+test('on foot: the car stays behind for everybody, walking is slow, getting in works only beside the car', () => {
+  const w = new World();
+  const b = w.add(0, 0, 0, 0, { name: 'A', kind: 'player', model: 'car-damas', paint: 3, plate: '01A' });
+  let seq = 0;
+  const go = (now: number, x: number, flags: number = Flag.OnFoot) =>
+    w.apply(b, { seq: ++seq, x, y: 0, z: 0, yaw: 1, gas: 0, steer: 0, flags }, now);
+  go(1000, 4, 0);
+  assert.equal(w.bodies.size, 1);
+
+  assert.ok(go(2000, 5, Flag.OnFoot | Flag.Horn));
+  const car = b.car!;
+  assert.deepEqual(car.look, {
+    name: '',
+    kind: 'parked',
+    model: 'car-damas',
+    paint: 3,
+    plate: '01A',
+    owner: b.id,
+  });
+  assert.deepEqual([car.x, car.yaw, b.flags], [4, 1, Flag.OnFoot | Flag.Horn]);
+
+  assert.ok(!go(3000, 60), 'no car speed on foot, and nothing saved up from the drive');
+  assert.ok(go(4000, 12));
+  assert.ok(b.speed <= 9);
+  go(5000, 12, 0);
+  assert.ok(b.car && b.flags & Flag.OnFoot, 'the car is 8 m away: still on foot, whatever the client says');
+  assert.ok(!go(6000, 90, 0), 'and still slow');
+
+  assert.ok(go(7000, 9));
+  assert.ok(go(7100, 4, 0));
+  assert.deepEqual([w.bodies.size, b.car, b.flags], [1, undefined, 0]);
+  go(7200, 4);
+  assert.equal(b.car, undefined, 'the door is not a drum');
+  go(8200, 4);
+  assert.equal(w.bodies.size, 2);
+  w.remove(b.id);
+  assert.equal(w.bodies.size, 0, 'the car leaves with its owner');
 });
