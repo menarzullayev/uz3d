@@ -104,6 +104,16 @@ const seesAll = (ring: number[], x: number, z: number) => {
   return true;
 };
 
+/** Turns left at every corner: a ridge between two of its sides stays inside. */
+const convex = (ring: number[]) => {
+  const n = ring.length;
+  for (let i = 0; i < n; i += 2) {
+    const [ax, az, bx, bz, cx, cz] = [0, 1, 2, 3, 4, 5].map((k) => ring[(i + k) % n]);
+    if ((bx - ax) * (cz - bz) - (bz - az) * (cx - bx) < 0) return false;
+  }
+  return true;
+};
+
 /**
  * One building into the mesh of the tile whose corner is (ox, oz). Far levels get less: 0 has pitched roofs, 1 a
  * simpler outline, 2 and up a box. `shift` moves it to the ground of the level's coarser terrain.
@@ -160,7 +170,7 @@ export function addBuilding(mesh: Mesh, b: Building, level: number, ox: number, 
   const ridge = eave + rise;
   const n = outline.length / 2;
   if (!level && rise && rings.length === 1) {
-    if (n === 4 && (b.roof === 'gabled' || b.roof === 'round')) {
+    if (n === 4 && convex(outline) && (b.roof === 'gabled' || b.roof === 'round')) {
       const p = [0, 1, 2, 3].map((i) => [outline[i * 2], eave, outline[i * 2 + 1]] as Point);
       const length = (i: number) => Math.hypot(p[(i + 1) % 4][0] - p[i][0], p[(i + 1) % 4][2] - p[i][2]);
       // The ridge joins the middles of the two shorter sides.
@@ -259,17 +269,26 @@ export function terrainMesh(grid: Grid, t: TileId): Mesh {
 export const ROAD = rgb('3a3b3d');
 export const PATH = rgb('a59c8f');
 
-/** The left and right edge of a road at each of its points. */
+/** The left and right edge of a road at each of its points, as wide at a bend as on the straight. */
 export function sides(points: Point[], width: number): [Point, Point][] {
+  /** The unit vector across the road for the segment that starts at point i. */
+  const across = (i: number): [number, number] | undefined => {
+    const [a, b] = [points[i], points[i + 1]];
+    if (!a || !b) return;
+    const length = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    return length ? [-(b[2] - a[2]) / length, (b[0] - a[0]) / length] : undefined;
+  };
   return points.map((p, i) => {
-    const a = points[Math.max(0, i - 1)];
-    const b = points[Math.min(points.length - 1, i + 1)];
-    const length = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1;
-    const x = (-(b[2] - a[2]) / length) * (width / 2);
-    const z = ((b[0] - a[0]) / length) * (width / 2);
+    const before = across(i - 1) ?? across(i) ?? [0, 0];
+    const after = across(i) ?? before;
+    const [mx, mz] = [before[0] + after[0], before[1] + after[1]];
+    const length = Math.hypot(mx, mz);
+    const [ux, uz] = length > 1e-6 ? [mx / length, mz / length] : before;
+    // The mitre: longer the sharper the bend, at most twice, so that a hairpin grows no spike.
+    const half = width / 2 / Math.max(0.5, ux * before[0] + uz * before[1]);
     return [
-      [p[0] - x, p[1], p[2] - z],
-      [p[0] + x, p[1], p[2] + z],
+      [p[0] - ux * half, p[1], p[2] - uz * half],
+      [p[0] + ux * half, p[1], p[2] + uz * half],
     ];
   });
 }

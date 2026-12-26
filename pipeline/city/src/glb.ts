@@ -24,6 +24,7 @@ export async function glb(mesh: Mesh): Promise<Uint8Array> {
     primitive.setAttribute('COLOR_0', data('VEC3', new Uint8Array(mesh.color)).setNormalized(true));
   if (mesh.uv.length) primitive.setAttribute('TEXCOORD_0', data('VEC2', new Float32Array(mesh.uv)));
   doc.createScene().addChild(doc.createNode().setMesh(doc.createMesh().addPrimitive(primitive)));
-  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+  // 14 bits would be 25 cm on the largest tiles, more than a road lies above its ground.
+  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 16 }));
   return io.writeBinary(doc);
 }

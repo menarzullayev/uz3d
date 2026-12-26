@@ -65,7 +65,7 @@ export function pieces(road: Road) {
 }
 
 /** The roads of one level as meshes by tile and layer. */
-function roadMeshes(grid: Grid, roads: Road[], level: number) {
+export function roadMeshes(grid: Grid, roads: Road[], level: number) {
   const meshes = new Map<string, Mesh>();
   for (const road of roads) {
     if (!showsRoad(level, road.kind, road.drive)) continue;
@@ -75,7 +75,16 @@ function roadMeshes(grid: Grid, roads: Road[], level: number) {
       const [x, z] = [road.line[i * 2], road.line[i * 2 + 1]];
       return [x, y - sample(grid, x, z) + meshHeight(grid, level, x, z) + (road.drive ? 0.2 : 0.12), z];
     });
-    const edge = sides(points, road.width);
+    let edge = sides(points, road.width);
+    // On a cross slope each edge follows its own ground, or the hill would cover half the road.
+    if (!road.bridge && !road.tunnel)
+      edge = edge.map(
+        (pair, i) =>
+          pair.map(([x, , z]): Point => {
+            const [cx, cy, cz] = points[i];
+            return [x, cy + meshHeight(grid, level, x, z) - meshHeight(grid, level, cx, cz), z];
+          }) as [Point, Point],
+      );
     for (let k = 0; k + 1 < points.length; k++) {
       const t = tileAt((points[k][0] + points[k + 1][0]) / 2, (points[k][2] + points[k + 1][2]) / 2, level);
       const name = `${layer} ${tileKey(t)}`;
@@ -85,7 +94,10 @@ function roadMeshes(grid: Grid, roads: Road[], level: number) {
       const corners = [edge[k][0], edge[k + 1][0], edge[k + 1][1], edge[k][1]].map(
         (p): Point => [p[0] - x, p[1], p[2] - z],
       );
-      mesh.face(corners, [0, 1, 0], road.drive ? ROAD : PATH);
+      // Two triangles turned up one by one: at a sharp bend the four corners can cross.
+      const color = road.drive ? ROAD : PATH;
+      mesh.face([corners[0], corners[1], corners[2]], [0, 1, 0], color);
+      mesh.face([corners[0], corners[2], corners[3]], [0, 1, 0], color);
     }
   }
   return meshes;
@@ -153,8 +165,9 @@ async function main() {
   // The number at the end changes when the format of the files does; new data brings a new date.
   const version = `tas-${day}-1`;
   const city = path.join(assets, 'city');
-  // Only what this script wrote before under the same name.
-  fs.rmSync(path.join(city, version), { recursive: true, force: true });
+  // Built aside and swapped in at the end, so that a run that fails leaves the version in use as it was.
+  const aside = `${version}.tmp`;
+  fs.rmSync(path.join(city, aside), { recursive: true, force: true });
   const write = (file: string, data: Uint8Array | string) => {
     const target = path.join(assets, file);
     fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -196,7 +209,7 @@ async function main() {
       for (const [layer, mesh] of meshes) {
         if (!mesh?.triangles) continue;
         const bytes = await glb(mesh);
-        write(drawPath(layer, t, version), bytes);
+        write(drawPath(layer, t, aside), bytes);
         let [low, high] = [Infinity, -Infinity];
         for (let i = 1; i < mesh.position.length; i += 3) {
           low = Math.min(low, mesh.position[i]);
@@ -226,7 +239,7 @@ async function main() {
       roads: own?.roads ?? [],
       heights: tileHeights(grid, t).map(round),
     });
-    write(logicPath(t, version), JSON.stringify(tile));
+    write(logicPath(t, aside), JSON.stringify(tile));
     keys.push(tileKey(t));
   }
 
@@ -238,6 +251,9 @@ async function main() {
     layers,
     logic: keys,
   });
+  // Only what this script wrote before under the same name.
+  fs.rmSync(path.join(city, version), { recursive: true, force: true });
+  fs.renameSync(path.join(city, aside), path.join(city, version));
   write('city/manifest.json', JSON.stringify(manifest));
 
   const stats: Record<string, object> = {};

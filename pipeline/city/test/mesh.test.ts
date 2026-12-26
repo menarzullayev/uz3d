@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'meshoptimizer';
 import { glb } from '../src/glb.ts';
 import type { Grid } from '../src/grid.ts';
 import type { Building } from '../src/merge.ts';
-import { addBuilding, Mesh, meshHeight, type Point, terrainMesh } from '../src/mesh.ts';
+import { addBuilding, Mesh, meshHeight, type Point, sides, terrainMesh } from '../src/mesh.ts';
 import { area, minRect, simplify } from '../src/shapes.ts';
 
 /** Every triangle of the mesh: its corners and which way its front faces. */
@@ -131,4 +131,60 @@ test('a file holds what was drawn', async () => {
   const [primitive] = doc.getRoot().listMeshes()[0].listPrimitives();
   assert.equal(primitive.getIndices()?.getCount(), mesh.index.length);
   assert.ok(primitive.getAttribute('COLOR_0') && primitive.getAttribute('TEXCOORD_0'));
+});
+
+test('a road keeps its width at a bend', () => {
+  const edge = sides(
+    [
+      [0, 0, 0],
+      [8, 0, 0],
+      [8, 0, 8],
+    ],
+    10,
+  );
+  const [left, right] = edge[1];
+  // Half the width away from both straights.
+  assert.deepEqual(
+    [left, right].map((p) => [Math.round(p[0] * 1e6) / 1e6, Math.round(p[2] * 1e6) / 1e6]),
+    [
+      [13, -5],
+      [3, 5],
+    ],
+  );
+});
+
+test('a roof with a ridge is only put on a convex outline', () => {
+  const mesh = new Mesh();
+  const dart = [0, 0, 10, 0, 3, 3, 0, 10];
+  addBuilding(mesh, block([dart]), 0, 0, 0, 0);
+  // Nothing rises over ground outside the outline, as the ridge of a gable across the notch would.
+  for (const t of triangles(mesh)) if (t.front[1] > 0) assert.ok(t.middle[0] + t.middle[2] <= 13);
+});
+
+test('a file keeps heights to a few centimetres on the largest tile', async () => {
+  const mesh = new Mesh();
+  mesh.face(
+    [
+      [0, 0.2, 0],
+      [4096, 100, 0],
+      [4096, 37.3, 4096],
+    ],
+    [0, 1, 0],
+    [1, 1, 1],
+  );
+  await MeshoptDecoder.ready;
+  const io = new NodeIO()
+    .registerExtensions(ALL_EXTENSIONS)
+    .registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+  const doc = await io.readBinary(await glb(mesh));
+  const node = doc.getRoot().listNodes()[0];
+  const position = node.getMesh()?.listPrimitives()[0].getAttribute('POSITION');
+  const [scale, move] = [node.getScale(), node.getTranslation()];
+  for (let i = 0; i < 3; i++) {
+    const at = position?.getElement(i, []).map((v, k) => v * scale[k] + move[k]) ?? [];
+    const exact = [0, 1, 2].map((k) => mesh.position[i * 3 + k]);
+    // The order of the corners may change in the file.
+    const nearest = [0, 1, 2].map((c) => Math.hypot(...at.map((v, k) => v - mesh.position[c * 3 + k])));
+    assert.ok(Math.min(...nearest) < 0.1, `corner ${exact} moved by ${Math.min(...nearest)}`);
+  }
 });
