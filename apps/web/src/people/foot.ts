@@ -97,10 +97,19 @@ function substep(w: Walker, keys: Keys, solids: Solids, dt: number) {
 }
 
 /** Where one stands to get in: beside the driver's (left) door, facing the way the car does. */
-export function doorSpot(x: number, z: number, yaw: number) {
-  // The getting-in clip ends 0.75 m to the right of here: 0.38 m left of the middle of the car.
-  const side = 1.13;
+export function doorSpot(x: number, z: number, yaw: number, halfWidth = 0) {
+  // The getting-in clip ends 0.75 m to the right of here; beside a wide van one has to stand farther out.
+  const side = Math.max(1.13, halfWidth + FOOT.radius + 0.01);
   return { x: x + Math.cos(yaw) * side, z: z - Math.sin(yaw) * side, yaw };
+}
+
+/** No wall or trunk between the middle of the car and the spot beside it. */
+export function reachable(walls: Solids, x: number, z: number, spot: { x: number; z: number }) {
+  return [0.25, 0.5, 0.75, 1].every((t) => {
+    const [px, pz] = [x + (spot.x - x) * t, z + (spot.z - z) * t];
+    const [qx, qz] = walls.push(px, pz, FOOT.radius);
+    return Math.hypot(qx - px, qz - pz) < 0.01;
+  });
 }
 
 export interface Box {

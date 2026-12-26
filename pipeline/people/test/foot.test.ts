@@ -7,6 +7,7 @@ import {
   doorSpot,
   FOOT,
   type Keys,
+  reachable,
   type Solids,
   walk,
   walker,
@@ -95,5 +96,15 @@ test('the door spot is beside the left door for every heading', () => {
     assert.ok(Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw)) < 1e-9, 'level with the middle of the car');
     assert.ok(dx * Math.cos(yaw) - dz * Math.sin(yaw) > 1, 'on the left');
     assert.equal(s.yaw, yaw);
+  }
+  assert.ok(doorSpot(0, 0, 0, 1.3).x > 1.3 + FOOT.radius, 'clear of a wide van');
+});
+
+test('a wall between the car and the spot keeps the door shut, also a thin one', () => {
+  const spot = doorSpot(0, 0, 0);
+  assert.equal(reachable(open, 0, 0, spot), true);
+  for (const at of [0.4, 0.87, 1.2]) {
+    const fence = city([[at, -5, at, 5]], [], () => {}, 0);
+    assert.equal(reachable(fence, 0, 0, spot), false, `${at}`);
   }
 });
