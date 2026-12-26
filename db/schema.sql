@@ -20,8 +20,8 @@ create schema game;
 create schema social;
 create schema ops;
 create schema ai;
-create domain core.i18n as jsonb check (jsonb_typeof(value) = 'object' and value <> '{}'::jsonb and value - array['uz','uz_cyrl','kaa','ru','en'] = '{}'::jsonb);
-comment on domain core.i18n is 'Ko''p tilli matn: uz, uz_cyrl, kaa, ru, en';
+create domain core.i18n as jsonb check (jsonb_typeof(value) = 'object' and value <> '{}'::jsonb and value - array['uz','uz_latn','uz_cyrl','kaa','ru','en'] = '{}'::jsonb);
+comment on domain core.i18n is 'Ko''p tilli matn: uz (yangi alifbo, asosiy), uz_latn va uz_cyrl (hosila), kaa, ru, en';
 create table core.language (
   id uuid default uuidv7() not null,
   code text not null,
@@ -9660,8 +9660,8 @@ comment on schema game is 'O''yin: dunyo, transport, iqtisod, topshiriq va ko''p
 comment on schema social is 'Do''stlar, matn va ovozli muloqot, nazorat';
 comment on schema ops is 'Tizimni boshqarish, kuzatish va yordam';
 comment on schema ai is 'Sun''iy intellekt: modellar, xarajat, tarjima va ma''no bo''yicha qidiruv';
-comment on column core.language.code is 'uz, uz_cyrl, kaa, ru, en';
-comment on table core.language is 'Tizim tillari: o''zbek lotin, o''zbek kirill, qoraqalpoq, rus, ingliz';
+comment on column core.language.code is 'uz, uz_latn, uz_cyrl, kaa, ru, en';
+comment on table core.language is 'Tizim tillari: o''zbek (yangi alifbo, amaldagi lotin, kirill), qoraqalpoq, rus, ingliz';
 comment on table core.ui_text is 'Interfeys matnlari kaliti';
 comment on table core.unit is 'O''lchov birligi';
 comment on column core.currency.code is 'ISO 4217, masalan UZS';

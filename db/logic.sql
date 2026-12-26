@@ -1,13 +1,13 @@
 -- Rules that plain constraints cannot express. Applied after schema.sql.
 
--- Search key: one form for Latin/Cyrillic Uzbek, all apostrophe variants removed.
+-- Search key: one form for every Uzbek alphabet (new, current Latin, Cyrillic), all apostrophe variants removed.
 create function core.search_key(value text) returns text language sql immutable strict parallel safe as $$
   select trim(regexp_replace(
     translate(
-      replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(lower(value),
-        'ш','sh'),'щ','sh'),'ч','ch'),'ю','yu'),'я','ya'),'ё','yo'),'ц','ts'),'ж','j'),'ў','o'),'ғ','g'),
-      'абвгдезийклмнопрстуфхыэқҳъь' || 'ʻʼ‘’`´''ʹ',
-      'abvgdeziyklmnoprstufxieqh'),
+      replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(lower(normalize(value)),
+        'ш','sh'),'щ','sh'),'ч','ch'),'ю','yu'),'я','ya'),'ё','yo'),'ц','ts'),'ж','j'),'ў','o'),'ғ','g'),'ş','sh'),'ç','ch'),
+      'öğабвгдезийклмнопрстуфхыэқҳъь' || 'ʻʼ‘’`´''ʹ',
+      'ogabvgdeziyklmnoprstufxieqh'),
     '\s+', ' ', 'g'))
 $$;
 comment on function core.search_key(text) is 'Qidiruv kaliti: kirill va lotin bir xil ko''rinishga keladi, apostroflar olib tashlanadi';
