@@ -158,15 +158,30 @@ test("the browser client's account: kept between visits, renewed when ended, not
     await c.welcome();
     c.ws.close();
   };
+  const accountsBefore = (await rows('select count(*)::int as n from iam.account'))[0].n;
+  // two windows opened at once on the first visit, taking turns as a browser's locks make them
+  let turn = Promise.resolve();
+  const locks = {
+    request: (_, f) => {
+      const run = turn.then(f);
+      turn = run.catch(() => {});
+      return run;
+    },
+  };
+  const windows = [accounts(url, () => storage, browser, locks), accounts(url, () => storage, browser, locks)];
+  await Promise.all(windows.map((w) => w()));
+  assert.equal((await rows('select count(*)::int as n from iam.account'))[0].n, accountsBefore + 1);
   await enter(await visit());
   const first = saved.get('uz3d.session');
   await enter(await visit());
   assert.equal(saved.get('uz3d.session'), first, 'the same account on the next visit');
 
   await db.query('update iam.session set revoked_at = now() where id = $1', [sessionId(first)]);
-  await enter(await visit());
+  await enter(await windows[0]());
   const second = saved.get('uz3d.session');
   assert.notEqual(second, first);
+  await enter(await windows[1]());
+  assert.equal(saved.get('uz3d.session'), second, 'the other window takes the new session, not one of its own');
 
   await db.query(
     "update iam.account set state = 'suspended' where id = (select account_id from iam.session where id = $1)",
