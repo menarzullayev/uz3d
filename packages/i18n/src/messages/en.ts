@@ -4,6 +4,7 @@ export default {
   'app.title': 'Tashkent',
   'load.wait': 'Loading Tashkent',
   'load.failed': 'Could not load. Check your internet connection and reload the page.',
+  'ui.close': 'Close',
   'hud.car': 'Car',
   'hud.car.change': 'Change car',
   'hud.paint': 'Colour',
