@@ -28,5 +28,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: python3 tools/vaqt.py --sinov && python3 tools/gpu.py --sinov && node tools/owners.mjs --self-test
+      - run: node --test tools/phone/history.test.mjs
       - run: python3 db/generate.py --check
       - run: bash db/test.sh
