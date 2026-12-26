@@ -36,6 +36,8 @@ export interface GameCtx extends Registry<GameServices> {
 /**
  * Every hook may be async. An exception or a rejection is printed and counted, it never stops the server.
  * For one player the order is always join (finished), then messages, then leave, once.
+ * A join, leave or stop that takes more than five seconds is not waited for any longer, but it is not stopped either: it may
+ * still finish while the next session of the same account has begun. Saving must stand that, for example by a version number.
  */
 export interface GameFeature {
   name: string;
