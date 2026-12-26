@@ -15,7 +15,7 @@ Originals: `<assets>/source/cars/<key>/<key>.glb`. Result: `<assets>/cars/` (`fl
 | Key             | Meaning                                                                                                            |
 | --------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `name`          | shown to the player                                                                                                |
-| `size`          | length, width, height in metres                                                                                    |
+| `size`          | metres: length scales the model, width goes to the manifest, height comes from the model                           |
 | `yaw`           | degrees to turn the model so that its front looks along +z                                                         |
 | `share`         | how often it appears in the street                                                                                 |
 | `paintable`     | the body takes any colour                                                                                          |
