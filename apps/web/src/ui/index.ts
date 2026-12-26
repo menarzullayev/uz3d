@@ -51,7 +51,7 @@ const ui: Feature = {
     ctx.provide('lang', lang);
     ctx.provide('i18n', { t: (key, values) => (isKey(key) ? translate(lang, key, values) : key) });
     hud = startHud(ctx);
-    const menu = () => void import('./menu.tsx').then((m) => m.openMenu(lang));
+    const menu = () => void import('./menu.tsx').then((m) => m.openMenu(lang, ctx.find('sound')));
     const button = document.getElementById('menu')!;
     button.onclick = () => {
       button.blur(); // as the other buttons: otherwise the space bar presses it again instead of braking

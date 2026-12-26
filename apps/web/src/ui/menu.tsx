@@ -1,8 +1,12 @@
 // The menu: language, picture quality and how to drive. Loaded only when somebody opens it.
 import { type Key, LANG_NAMES, LANGS, type Lang, translate } from '@uz3d/i18n';
 import { createRoot } from 'react-dom/client';
+import type { Services } from '../engine/feature.ts';
 import { chosenQuery, QUALITY_CHOICES, read, TIER_KEY, write } from './settings.ts';
 import { Sheet } from './sheet.tsx';
+
+/** Nothing when the game runs without sound. */
+type Sound = Services['sound'] | undefined;
 
 interface Choice {
   legend: string;
@@ -25,7 +29,7 @@ function Choices({ legend, value, options, onChoose }: Choice) {
   );
 }
 
-function Menu({ lang, onClose }: { lang: Lang; onClose(): void }) {
+function Menu({ lang, sound, onClose }: { lang: Lang; sound: Sound; onClose(): void }) {
   const t = (key: Key) => translate(lang, key);
   // the city, the car and every text are built at start: a new choice is a new start
   const restart = (name: 'lang' | 'tier', value: string) => {
@@ -52,6 +56,21 @@ function Menu({ lang, onClose }: { lang: Lang; onClose(): void }) {
           restart('tier', q);
         }}
       />
+      {sound && (
+        <label className="uz-field">
+          {t('menu.volume')}
+          <input
+            type="range"
+            className="uz-range"
+            max={100}
+            step={10}
+            defaultValue={Math.round(sound.volume * 100)}
+            onChange={(e) => {
+              sound.volume = Number(e.target.value) / 100;
+            }}
+          />
+        </label>
+      )}
       <h3>{t('menu.driving')}</h3>
       {driving.map((key) => (
         <p key={key}>{t(key).replaceAll('`', '')}</p>
@@ -62,7 +81,7 @@ function Menu({ lang, onClose }: { lang: Lang; onClose(): void }) {
 
 let close: (() => void) | undefined;
 
-export function openMenu(lang: Lang): void {
+export function openMenu(lang: Lang, sound: Sound): void {
   if (close) return;
   const host = document.body.appendChild(document.createElement('div'));
   const root = createRoot(host);
@@ -74,5 +93,5 @@ export function openMenu(lang: Lang): void {
       host.remove();
     });
   };
-  root.render(<Menu lang={lang} onClose={close} />);
+  root.render(<Menu lang={lang} sound={sound} onClose={close} />);
 }

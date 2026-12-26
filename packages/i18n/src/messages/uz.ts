@@ -13,6 +13,7 @@ export default {
   'menu.quality.low': 'Past',
   'menu.quality.mid': 'Örta',
   'menu.quality.high': 'Yuqori',
+  'menu.volume': 'Tovuş balandligi',
   'menu.driving': 'Boşqaruv',
   'help.menu': '`Esc`: menyu',
   'hud.car': 'Maşina',
