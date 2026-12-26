@@ -14,9 +14,11 @@ const LEAST = 0.6;
 const WINDOW = 45;
 /** Longer frames are loading, a hidden tab or a dialog, not the cost of drawing. */
 const HITCH = 250;
-/** Windows (about a second each) until the next attempt; doubles with every attempt that failed. */
+/** Windows (about a second each) until the next attempt; grows with every attempt that failed. */
 const FIRST = 4;
-const LONGEST = 1024;
+/** A phone that stays slow should not wait long for the next attempt, one that is only less sharp may. */
+const LONGEST_SLOW = 128;
+const LONGEST_BLURRED = 1024;
 
 export function createPace(): Pace {
   let times: number[] = [];
@@ -24,30 +26,28 @@ export function createPace(): Pace {
   let rest = 0;
   let upWait = FIRST;
   let downWait = FIRST;
-  /** The change being judged: where it came from and what a frame took there. */
-  let trial: { from: number; ms: number } | undefined;
+  /** The change being judged: where it came from, what a frame took there, and whether it already looked wrong once. */
+  let trial: { from: number; ms: number; doubt: boolean } | undefined;
 
   const go = (to: number, ms: number) => {
-    trial = { from: scale, ms };
+    trial = { from: scale, ms, doubt: false };
     scale = to;
     return scale;
   };
-  const judge = (ms: number): number | undefined => {
-    const { from, ms: before } = trial!;
-    trial = undefined;
+  const worked = ({ from, ms: before }: { from: number; ms: number }, ms: number) =>
+    scale < from
+      ? before - ms >= (before * (1 - (scale / from) ** 2)) / 4 // a quarter of the time the smaller picture should save
+      : ms <= SLOW;
+  const takeBack = (from: number) => {
     if (scale < from) {
-      // Of the time the smaller picture should have saved, at least a quarter must be there.
-      const hoped = before * (1 - (scale / from) ** 2);
-      if (before - ms >= hoped / 4) return undefined;
       rest = downWait;
-      downWait = Math.min(LONGEST, downWait * 4);
+      downWait = Math.min(LONGEST_SLOW, downWait * 4);
       scale = 1; // it was not the pixels: then the sharp picture costs nothing
-      return scale;
+    } else {
+      rest = upWait;
+      upWait = Math.min(LONGEST_BLURRED, upWait * 2);
+      scale = from;
     }
-    if (ms <= SLOW) return undefined;
-    rest = upWait;
-    upWait = Math.min(LONGEST, upWait * 2);
-    scale = from;
     return scale;
   };
   return {
@@ -60,8 +60,17 @@ export function createPace(): Pace {
       times = [];
       const typical = kept.reduce((a, b) => a + b, 0) / kept.length;
       if (trial) {
-        const back = judge(typical);
-        if (back !== undefined) return back;
+        const { from, doubt } = trial;
+        if (worked(trial, typical)) {
+          if (scale < from) downWait = FIRST;
+        } else if (doubt) {
+          trial = undefined;
+          return takeBack(from);
+        } else {
+          trial.doubt = true; // a heavy moment looks the same, so the next window decides
+          return undefined;
+        }
+        trial = undefined;
       }
       if (rest > 0) rest--;
       if (typical > SLOW) {
