@@ -10,7 +10,7 @@ const known: Record<string, string[]> = JSON.parse(
   fs.readFileSync(path.join(import.meta.dirname, 'hardcoded.json'), 'utf8'),
 );
 /** Pages for the developers, not for players. */
-const INTERNAL = /[\\/](bench|garage)\.(ts|html)$/;
+const INTERNAL = /[\\/](bench|garage|preview)\.(ts|html)$/;
 
 function files(): string[] {
   const out = ['apps/web/index.html'];

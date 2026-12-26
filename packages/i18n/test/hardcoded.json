@@ -14,7 +14,10 @@
     "Öngga",
     "Tormoz",
     "Gaz",
-    "Toşkent yuklanmoqda"
+    "Toşkent yuklanmoqda",
+    "Çapga",
+    "W A S D yoki strelkalar: haydaş",
+    "Yuklab bölmadi. Internetni tekşirib, sahifani yangilang."
   ],
   "apps/web/src/main.ts": ["Yuklab bo‘lmadi. Internetni tekshirib, sahifani yangilang."]
 }
