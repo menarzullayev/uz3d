@@ -6,7 +6,7 @@
     "dev": "node --watch src/main.ts --anonymous",
     "start": "node src/main.ts",
     "types": "tsc --noEmit",
-    "test": "node --test \"test/**/*.test.ts\""
+    "test": "node --test --test-force-exit --test-timeout=60000 \"test/**/*.test.ts\""
   },
   "dependencies": {
     "@uz3d/core": "workspace:*",

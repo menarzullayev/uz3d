@@ -289,3 +289,64 @@ test('a flood of steps, messages and chat gets nobody farther', async () => {
   assert.ok(c.slow.filter((m) => m.type === 'chat').length <= 2);
   await s.stop();
 });
+
+test('an account is in the city once: the new session waits until the old one is saved', async () => {
+  const seen: string[] = [];
+  let n = 0;
+  const s = await startServer({
+    ...plain,
+    identify: async () => ({ account: 'a-1', guest: false, name: 'Ali', adult: false }),
+    features: [
+      {
+        name: 'wallet',
+        join: () => void seen.push(`load ${++n}`),
+        async leave() {
+          const k = n;
+          await new Promise((r) => setTimeout(r, 80));
+          seen.push(`saved ${k}`);
+        },
+      },
+    ],
+  });
+  const lines: Awaited<ReturnType<typeof connect>>[] = [];
+  for (let i = 0; i < 3; i++) {
+    const c = await connect(s.port);
+    c.say({ type: 'hello', protocol: PROTOCOL });
+    lines.push(c);
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  await until(() => lines[2].slow.some((m) => m.type === 'welcome'), 'the newest session is in');
+  assert.deepEqual(seen, ['load 1', 'saved 1', 'load 2']);
+  assert.equal(s.world.bodies.size, 1);
+  for (const c of lines.slice(0, 2)) {
+    await until(() => c.ws.readyState === WebSocket.CLOSED, 'the older ones are hung up');
+    assert.ok(c.slow.some((m) => m.type === 'error' && m.code === 'elsewhere'));
+  }
+  await s.stop();
+  assert.deepEqual(seen, ['load 1', 'saved 1', 'load 2', 'saved 2']);
+});
+
+test('a feature that never answers holds neither the player nor the shutdown', async () => {
+  const seen: string[] = [];
+  const never = () => new Promise<void>(() => {});
+  const s = await startServer({
+    ...plain,
+    hookWithin: 60,
+    features: [
+      { name: 'stuck', join: never, leave: never, stop: never },
+      {
+        name: 'fine',
+        join: () => void seen.push('join'),
+        leave: () => void seen.push('leave'),
+        stop: () => void seen.push('stop'),
+      },
+    ],
+  });
+  const c = await connect(s.port);
+  c.say({ type: 'hello', protocol: PROTOCOL });
+  await until(() => seen.includes('join'), 'join of the healthy feature');
+  const t = performance.now();
+  await s.stop();
+  assert.ok(performance.now() - t < 1000);
+  assert.deepEqual(seen, ['join', 'leave', 'stop']);
+});
