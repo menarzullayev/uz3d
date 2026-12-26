@@ -1,17 +1,14 @@
-// A real WebSocket client for the server tests.
+// A real WebSocket client for the login tests.
 import { PROTOCOL, readSlow, type SlowFromServer, slowFromServer, writeSlow } from '@uz3d/core';
 
-export async function connect(port: number) {
-  const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+export async function connect(port: number, headers?: Record<string, string>) {
+  // Node's WebSocket takes headers as a second argument, which browser types do not know.
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers } as unknown as string[]);
   ws.binaryType = 'arraybuffer';
   const slow: SlowFromServer[] = [];
-  let closed = 0;
   ws.addEventListener('message', (e) => {
     const m = readSlow(slowFromServer, e.data);
     if (m) slow.push(m);
-  });
-  ws.addEventListener('close', (e) => {
-    closed = e.code;
   });
   await new Promise((ok, no) => {
     ws.onopen = ok;
@@ -23,7 +20,6 @@ export async function connect(port: number) {
     slow,
     say,
     hello: (token?: string) => say({ type: 'hello', protocol: PROTOCOL, token }),
-    closed: () => closed,
     welcome: () => until(() => slow.find((m) => m.type === 'welcome'), 'welcome'),
     error: (code: string) => until(() => slow.find((m) => m.type === 'error' && m.code === code), `error ${code}`),
   };

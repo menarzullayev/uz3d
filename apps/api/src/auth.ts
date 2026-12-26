@@ -17,11 +17,12 @@ import {
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
+import { network } from '@uz3d/game/network';
 import { signingKey, signTicket, TICKET_SECONDS } from '@uz3d/game/ticket';
 import type { FastifyRequest } from 'fastify';
 import type { Kysely } from 'kysely';
 import { Db, type Tables } from './db.ts';
-import { Limit, network } from './limit.ts';
+import { Limit } from './limit.ts';
 
 /** A session lives this long after its last use. */
 const SESSION_DAYS = 90;
@@ -141,6 +142,7 @@ export class Auth {
         account: s.account,
         player: p.player,
         name: p.display_name.slice(0, 40),
+        guest: p.state === 'guest',
         age: p.age_mode as Me['age'],
         id: randomUUID(),
         expires: Math.floor(Date.now() / 1000) + TICKET_SECONDS,
@@ -172,6 +174,8 @@ const TEN_MINUTES = 600_000;
 export class AuthController {
   /** Per network, generous because mobile operators put many phones behind one address. */
   private readonly guests = new Limit(Number(process.env.API_GUEST_LIMIT ?? 30), TEN_MINUTES);
+  /** One subscriber can hold a whole IPv6 /48 of 65536 networks, so that is limited too. IPv4 never reaches it. */
+  private readonly wide = new Limit(10 * Number(process.env.API_GUEST_LIMIT ?? 30), TEN_MINUTES);
   /** Against a crowd of addresses filling the database. */
   private readonly all = new Limit(Number(process.env.API_GUEST_LIMIT_ALL ?? 3000), TEN_MINUTES);
   constructor(private readonly auth: Auth) {}
@@ -179,7 +183,12 @@ export class AuthController {
   @Post('auth/guest')
   @Header('Cache-Control', 'no-store')
   guest(@Req() req: FastifyRequest) {
-    if (!this.guests.take(network(req.ip)) || !this.all.take('')) throw new HttpException('too many new guests', 429);
+    // A browser names the page that sends a POST. Another site must not spend its visitors' allowance.
+    const { origin } = req.headers;
+    if (origin !== undefined && !process.env.API_CORS_ORIGINS?.split(',').includes(origin))
+      throw new ForbiddenException('unknown origin');
+    if (!this.guests.take(network(req.ip)) || !this.wide.take(network(req.ip, 48)) || !this.all.take(''))
+      throw new HttpException('too many new guests', 429);
     return this.auth.createGuest();
   }
 

@@ -8,6 +8,8 @@ export interface Ticket {
   /** game.player id. */
   player: string;
   name: string;
+  /** Not logged in with any provider yet. */
+  guest: boolean;
   age: 'teen' | 'adult';
   /** Unique per ticket: each one gets in once. */
   id: string;
@@ -15,6 +17,8 @@ export interface Ticket {
   expires: number;
 }
 export const TICKET_SECONDS = 60;
+/** A genuine ticket is about 450 characters; anything longer is not worth a signature check. */
+const LONGEST = 1024;
 
 function ed25519(key: KeyObject): KeyObject {
   if (key.asymmetricKeyType !== 'ed25519') throw new Error('the ticket key must be Ed25519');
@@ -33,6 +37,7 @@ export function signTicket(ticket: Ticket, key: KeyObject): string {
 
 /** Undefined for anything that is not a genuine, current ticket: the sender is untrusted. */
 export function readTicket(text: string, key: KeyObject, now = Date.now() / 1000): Ticket | undefined {
+  if (text.length > LONGEST) return undefined;
   const [body, signature, rest] = text.split('.');
   if (!signature || rest !== undefined) return undefined;
   if (!verify(null, Buffer.from(body), key, Buffer.from(signature, 'base64url'))) return undefined;

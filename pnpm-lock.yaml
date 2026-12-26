@@ -242,6 +242,9 @@ importers:
       '@uz3d/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@uz3d/game':
+        specifier: workspace:*
+        version: link:../game
       fastify:
         specifier: ^5.12.10
         version: 5.12.10

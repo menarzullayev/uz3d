@@ -5,10 +5,10 @@ import { createHash, generateKeyPairSync } from 'node:crypto';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import pg from 'pg';
+import { ticketIdentify } from '../../game/src/identify.ts';
 import { startServer } from '../../game/src/server.ts';
 import { connect } from '../../game/test/client.ts';
 import { createApp } from '../dist/app.js';
-import { network } from '../dist/limit.js';
 
 const live = process.env.TEST_DATABASE_URL;
 assert.ok(live, 'run through `pnpm test`, which starts the database');
@@ -35,13 +35,12 @@ before(async () => {
   await db.connect();
   await start();
   game = await startServer({
-    ...{ host: '127.0.0.1', port: 0, maxPlayers: 10, city: 'test', spawn: [0, 0.6, 0] },
-    ticketKey: publicKey,
-    anonymous: false,
+    ...{ host: '127.0.0.1', port: 0, maxPlayers: 10, city: 'test', spawn: [0, 0.6, 0, 0] },
+    identify: ticketIdentify(publicKey),
   });
 });
 after(async () => {
-  game.stop();
+  await game.stop();
   await app.close();
   await db.end();
 });
@@ -133,13 +132,12 @@ test('a ticket from the API opens the game server, once', async () => {
   const first = await connect(game.port);
   first.hello(r.body.ticket);
   await first.welcome();
-  const again = await connect(game.port);
-  again.hello(r.body.ticket);
-  await again.error('bad-ticket');
-  again.hello(me.token); // the session token itself is not a ticket
-  await again.error('bad-ticket');
+  for (const token of [r.body.ticket, me.token]) {
+    const c = await connect(game.port); // used already, and the session token itself is not a ticket
+    c.hello(token);
+    await c.error('bad-token');
+  }
   first.ws.close();
-  again.ws.close();
 });
 
 test('a session outlives a restart of the API', async () => {
@@ -173,9 +171,38 @@ test('new guests are limited by network', async () => {
   assert.equal(await from('192.0.2.1, 198.51.100.7'), 429, 'a made up first hop does not help');
   for (let i = 0; i < 8; i++) assert.equal(await from(`2001:db8:1:2::${i + 1}`), 201);
   assert.equal(await from('2001:db8:1:2:ffff:ffff:ffff:ffff'), 429, 'the same /64');
-  assert.equal(network('2001:DB8::1'), '2001:db8:0:0::/64');
-  assert.equal(network('::1'), '0:0:0:0::/64');
-  assert.equal(network('::ffff:192.0.2.1'), '::ffff:192.0.2.1');
+});
+
+test('a whole IPv6 /48 has a limit of its own', async () => {
+  const from = async (ip) => (await call('POST', '/auth/guest', { ip })).status;
+  for (let net = 1; net <= 10; net++)
+    for (let i = 1; i <= 8; i++) assert.equal(await from(`2001:db8:aaaa:${net}::${i}`), 201);
+  assert.equal(await from('2001:db8:aaaa:99::1'), 429);
+  assert.equal(await from('2001:db8:bbbb:99::1'), 201);
+});
+
+test('another site cannot make guests through its visitors', async () => {
+  const from = async (origin) => (await call('POST', '/auth/guest', { headers: { origin } })).status;
+  assert.equal(await from('http://evil.test'), 403);
+  assert.equal(await from('null'), 403);
+  assert.equal(await from('http://game.test'), 201);
+});
+
+test('one address cannot flood the API', async () => {
+  process.env.API_REQUEST_LIMIT = '5';
+  await app.close();
+  await start();
+  try {
+    const ip = '192.0.2.77';
+    for (let i = 0; i < 5; i++) assert.equal((await call('GET', '/health', { ip })).status, 200);
+    assert.equal((await call('GET', '/health', { ip })).status, 429);
+    assert.equal((await call('GET', '/me', { ip })).status, 429, 'every route');
+    assert.equal((await call('GET', '/health')).status, 200, 'others go on');
+  } finally {
+    delete process.env.API_REQUEST_LIMIT;
+    await app.close();
+    await start();
+  }
 });
 
 test('only listed origins may read answers from a browser', async () => {
