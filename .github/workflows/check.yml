@@ -22,6 +22,20 @@ jobs:
       - run: pnpm types
       - run: pnpm test
       - run: pnpm build
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @uz3d/tests exec playwright install --with-deps --only-shell chromium
+      - run: pnpm --filter @uz3d/tests smoke
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with: { name: smoke-screenshots, path: tests/out, if-no-files-found: ignore }
   tools:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
