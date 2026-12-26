@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "sources": "node src/fetch.ts",
+    "terrain": "node src/terrain.ts",
     "types": "tsc --noEmit",
     "test": "node --test \"test/**/*.test.ts\""
   },
@@ -12,6 +13,7 @@
     "typescript": "catalog:"
   },
   "dependencies": {
-    "@duckdb/node-api": "2.0.1-r.2"
+    "@duckdb/node-api": "2.0.1-r.2",
+    "@uz3d/core": "workspace:*"
   }
 }
