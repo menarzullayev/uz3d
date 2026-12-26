@@ -1,0 +1,42 @@
+{
+  "code": "car-spark",
+  "kind": "vehicle",
+  "name": {
+    "uz": "Spark"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "cars/hero-low-spark.glb",
+        "bytes": 225944,
+        "sha256": "3067c02ae317f7f6f5dcec47733d59bfd966af774e8ce2b57b5e3b42edf14de5",
+        "triangles": 17994
+      }
+    ],
+    "mid": [
+      {
+        "path": "cars/hero-high-spark.glb",
+        "bytes": 715152,
+        "sha256": "a56f22c022086b5abc82937b6bb49a1886a84b055bb8be1f8b77b154a6825ae9",
+        "triangles": 59986
+      }
+    ],
+    "high": [
+      {
+        "path": "cars/hero-high-spark.glb",
+        "bytes": 715152,
+        "sha256": "a56f22c022086b5abc82937b6bb49a1886a84b055bb8be1f8b77b154a6825ae9",
+        "triangles": 59986
+      }
+    ]
+  },
+  "size": [3.64, 1.6, 1.51],
+  "source": [
+    {
+      "title": "Chevrolet Spark",
+      "author": "Q.SARDOR",
+      "url": "https://sketchfab.com/3d-models/none-3833436502494906a2ea9c3975f4de94",
+      "date": "2026-12-27"
+    }
+  ]
+}

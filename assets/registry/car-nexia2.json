@@ -1,0 +1,42 @@
+{
+  "code": "car-nexia2",
+  "kind": "vehicle",
+  "name": {
+    "uz": "Nexia 2"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "cars/hero-low-nexia2.glb",
+        "bytes": 240340,
+        "sha256": "a229d03f274f2ea961613838f8ef93731b2dd701a1b5759d1afa56b04c769294",
+        "triangles": 18002
+      }
+    ],
+    "mid": [
+      {
+        "path": "cars/hero-high-nexia2.glb",
+        "bytes": 953232,
+        "sha256": "847ef0f005371be1b5024cc393587e4216f878fb9f4e2d5ec3345c105af2a73c",
+        "triangles": 59992
+      }
+    ],
+    "high": [
+      {
+        "path": "cars/hero-high-nexia2.glb",
+        "bytes": 953232,
+        "sha256": "847ef0f005371be1b5024cc393587e4216f878fb9f4e2d5ec3345c105af2a73c",
+        "triangles": 59992
+      }
+    ]
+  },
+  "size": [4.52, 1.66, 1.45],
+  "source": [
+    {
+      "title": "Daewoo Nexia 2",
+      "author": "Q.SARDOR",
+      "url": "https://sketchfab.com/3d-models/none-046bb8f994c3472393551ac7f729a477",
+      "date": "2026-12-27"
+    }
+  ]
+}

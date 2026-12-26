@@ -1,6 +1,12 @@
 {
   "gentra": {
     "name": "Gentra",
+    "source": {
+      "title": "Gentra",
+      "author": "uzb_rx7",
+      "url": "https://sketchfab.com/3d-models/none-99f158337e2741ac9af2848675f9128a",
+      "date": "2026-12-27"
+    },
     "size": [4.5, 1.73, 1.45],
     "yaw": 180,
     "share": 52,
@@ -24,6 +30,12 @@
   },
   "cobalt": {
     "name": "Cobalt",
+    "source": {
+      "title": "Chevrolet Cobalt LTZ 2014",
+      "author": "Q.SARDOR",
+      "url": "https://sketchfab.com/3d-models/none-f91cbef731444f939e263041400216ca",
+      "date": "2026-12-27"
+    },
     "size": [4.48, 1.74, 1.51],
     "yaw": 180,
     "share": 54,
@@ -32,6 +44,12 @@
   },
   "nexia2": {
     "name": "Nexia 2",
+    "source": {
+      "title": "Daewoo Nexia 2",
+      "author": "Q.SARDOR",
+      "url": "https://sketchfab.com/3d-models/none-046bb8f994c3472393551ac7f729a477",
+      "date": "2026-12-27"
+    },
     "size": [4.52, 1.66, 1.39],
     "yaw": 0,
     "share": 32,
@@ -40,6 +58,12 @@
   },
   "damas": {
     "name": "Damas",
+    "source": {
+      "title": "Chevrolet Damas",
+      "author": "own.guest",
+      "url": "https://sketchfab.com/3d-models/none-70f8556e4b3840e7b975f0e000b54757",
+      "date": "2026-12-27"
+    },
     "size": [3.49, 1.4, 1.9],
     "yaw": 90,
     "share": 25,
@@ -80,6 +104,12 @@
   },
   "spark": {
     "name": "Spark",
+    "source": {
+      "title": "Chevrolet Spark",
+      "author": "Q.SARDOR",
+      "url": "https://sketchfab.com/3d-models/none-3833436502494906a2ea9c3975f4de94",
+      "date": "2026-12-27"
+    },
     "size": [3.64, 1.6, 1.52],
     "share": 25,
     "paintable": true,
@@ -94,6 +124,12 @@
   },
   "matiz": {
     "name": "Matiz",
+    "source": {
+      "title": "Daewoo Matiz",
+      "author": "nyranarod",
+      "url": "https://sketchfab.com/3d-models/none-4c13f142bf1141a8917f8bcea53068bc",
+      "date": "2026-12-27"
+    },
     "size": [3.5, 1.5, 1.49],
     "share": 13,
     "paintable": true,
@@ -117,6 +153,12 @@
   },
   "tracker": {
     "name": "Tracker",
+    "source": {
+      "title": "2022 Chevrolet Tracker RS 335T",
+      "author": "Ddiaz Design",
+      "url": "https://sketchfab.com/3d-models/none-43e7378889b34e9cabf23e6f386d4b87",
+      "date": "2026-12-27"
+    },
     "size": [4.27, 1.79, 1.6],
     "yaw": 0,
     "share": 18,
@@ -135,6 +177,12 @@
   },
   "onix": {
     "name": "Onix",
+    "source": {
+      "title": "chevrolet onix",
+      "author": "uzb_rx7",
+      "url": "https://sketchfab.com/3d-models/none-bfd798c2695847b28ab681d42abc7056",
+      "date": "2026-12-27"
+    },
     "size": [4.47, 1.73, 1.47],
     "yaw": 180,
     "share": 12,
@@ -154,6 +202,12 @@
   },
   "songplus": {
     "name": "BYD Song Plus",
+    "source": {
+      "title": "2022 BYD Song Plus EV",
+      "author": "Ddiaz Design",
+      "url": "https://sketchfab.com/3d-models/none-dbc8a20d557042c5be32dd60bf470ae1",
+      "date": "2026-12-27"
+    },
     "size": [4.71, 1.89, 1.68],
     "yaw": 0,
     "share": 8,
@@ -173,6 +227,12 @@
   },
   "chazor": {
     "name": "BYD Chazor",
+    "source": {
+      "title": "2025 BYD Seal 5 DM-i (Chazor)",
+      "author": "Ddiaz Design",
+      "url": "https://sketchfab.com/3d-models/none-c3bdefa332384e95a9fd249d0abb25c3",
+      "date": "2026-12-27"
+    },
     "size": [4.78, 1.84, 1.5],
     "yaw": 0,
     "share": 8,
@@ -190,6 +250,12 @@
   },
   "nexia3": {
     "name": "Nexia 3",
+    "source": {
+      "title": "Chevrolet Aveo Sedan LS 2006",
+      "author": "ItsDiyor",
+      "url": "https://sketchfab.com/3d-models/none-5630fb1987b1411d82bdaa073414cab6",
+      "date": "2026-12-27"
+    },
     "size": [4.33, 1.69, 1.5],
     "yaw": 0,
     "share": 20,
@@ -210,6 +276,12 @@
   },
   "malibu": {
     "name": "Malibu",
+    "source": {
+      "title": "Chevrolet Malibu 2021",
+      "author": "ItsDiyor",
+      "url": "https://sketchfab.com/3d-models/none-cd2db315d2284c7e9cf1bc07dde42eb1",
+      "date": "2026-12-27"
+    },
     "size": [4.93, 1.85, 1.46],
     "yaw": 0,
     "share": 8,
@@ -218,6 +290,12 @@
   },
   "transit": {
     "name": "Ford Transit",
+    "source": {
+      "title": "Ford Transit L2H2",
+      "author": "geyges",
+      "url": "https://sketchfab.com/3d-models/none-7ba3c31431f34104902c5efcc112d4af",
+      "date": "2026-12-27"
+    },
     "size": [5.53, 2.06, 2.5],
     "yaw": 0,
     "share": 8,
@@ -237,7 +315,13 @@
     }
   },
   "isuzu": {
-    "name": "Isuzu yuk mashinasi",
+    "name": "Isuzu yuk maşinasi",
+    "source": {
+      "title": "Isuzu Elf series",
+      "author": "Romanov_13",
+      "url": "https://sketchfab.com/3d-models/none-070bc8b65a224ca89a03bb6d67e22edc",
+      "date": "2026-12-27"
+    },
     "size": [7.2, 2.2, 3.1],
     "yaw": 0,
     "share": 8,
@@ -246,6 +330,13 @@
   },
   "yutong": {
     "name": "Yutong U12 avtobusi",
+    "bus": true,
+    "source": {
+      "title": "Yutong U12sk Brt",
+      "author": "nguyenhung52caudat",
+      "url": "https://sketchfab.com/3d-models/none-18a2cb94bfb24c4ab4eb4a0d5601279b",
+      "date": "2026-12-27"
+    },
     "size": [12.87, 2.55, 3.3],
     "yaw": 180,
     "share": 10,
@@ -270,6 +361,13 @@
   },
   "man": {
     "name": "MAN avtobusi",
+    "bus": true,
+    "source": {
+      "title": "MAN Lion's City 12G (EfficiencyHybrid)",
+      "author": "KarpWorkz",
+      "url": "https://sketchfab.com/3d-models/none-f4910577387c491bb37832d4abb1b01e",
+      "date": "2026-12-27"
+    },
     "size": [12.0, 2.55, 3.05],
     "yaw": 0,
     "share": 4,
@@ -279,6 +377,13 @@
   },
   "citiport": {
     "name": "Isuzu Citiport avtobusi",
+    "bus": true,
+    "source": {
+      "title": "Isuzu Citiport - Driving School 2016",
+      "author": "Villanueva-Jonatan-32621",
+      "url": "https://sketchfab.com/3d-models/none-cafc1b51f8424126946fec6ea12cd96b",
+      "date": "2026-12-27"
+    },
     "size": [11.8, 2.55, 3.2],
     "yaw": 0,
     "share": 2,
