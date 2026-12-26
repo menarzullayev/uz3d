@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { assetEntry, cityManifest, parentTile, parseTileKey, TILE, tileAt, tileBounds, tileKey } from '../src/index.ts';
+import {
+  assetEntry,
+  cityManifest,
+  parentTile,
+  parseTileKey,
+  TILE,
+  tileAt,
+  tileBounds,
+  tileKey,
+  tileLogic,
+} from '../src/index.ts';
 
 test('tiles cover negative coordinates without a gap', () => {
   assert.deepEqual(tileAt(-0.01, 0), { level: 0, ix: -1, iz: 0 });
@@ -48,4 +58,28 @@ test('an asset needs all three quality tiers, a source and a path inside the ass
   assert.ok(!assetEntry.safeParse({ ...good, files: { low: f, high: f } }).success);
   assert.ok(!assetEntry.safeParse({ ...good, source: [] }).success);
   assert.ok(!assetEntry.safeParse({ ...good, files: { low: [{ ...f[0], path: '/etc/x' }], mid: f, high: f } }).success);
+});
+
+test('road points need heights, turning rules know only two words', () => {
+  const road = {
+    id: 'r1',
+    nodes: ['a', 'b'],
+    line: [0, 0, 10, 0],
+    y: [0, 5.5],
+    width: 7,
+    lanes: [1, 1],
+    kind: 'primary',
+    speed: 60,
+  };
+  const good = {
+    buildings: [],
+    posts: [],
+    roads: [road],
+    turns: [['r1', 'b', 'r2', 'no']],
+    signals: ['b'],
+    heights: Array(289).fill(0),
+  };
+  assert.ok(tileLogic.safeParse(good).success);
+  assert.ok(!tileLogic.safeParse({ ...good, roads: [{ ...road, y: [0] }] }).success);
+  assert.ok(!tileLogic.safeParse({ ...good, turns: [['r1', 'b', 'r2', 'maybe']] }).success);
 });

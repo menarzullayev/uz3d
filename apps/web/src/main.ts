@@ -2,7 +2,13 @@ import { inOrder } from '@uz3d/core';
 import { createCtx, type Feature } from './engine/feature.ts';
 import { chooseTier, createStage } from './engine/stage.ts';
 
-const features = inOrder(Object.values(import.meta.glob<Feature>('./*/index.ts', { eager: true, import: 'default' })));
+const found = Object.entries(import.meta.glob<Feature | undefined>('./*/index.ts', { eager: true, import: 'default' }));
+const features = inOrder(
+  found.map(([file, feature]) => {
+    if (!feature?.name) throw new Error(`${file} must default-export a Feature`);
+    return feature;
+  }),
+);
 
 const params = new URLSearchParams(location.search);
 const wait = document.getElementById('wait')!;

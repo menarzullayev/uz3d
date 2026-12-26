@@ -38,26 +38,37 @@ export const logicPath = (t: TileId, version: string) => `city/${version}/logic/
 
 const flat = z.array(z.number());
 /** Metres relative to the tile corner. */
-export const tileLogic = z.object({
-  /** Closed building outlines [x, z, x, z, ...] with the OSM id, so that a building can be bought or replaced. */
-  buildings: z.array(z.object({ id: z.string(), outline: flat, height: z.number(), base: z.number() })),
-  /** Tree trunks and poles: x, z, radius triples. */
-  posts: flat,
-  /** Road centre lines; `node` ids join pieces across tiles. */
-  roads: z.array(
-    z.object({
-      id: z.string(),
-      nodes: z.tuple([z.string(), z.string()]),
-      line: flat,
-      width: z.number(),
-      lanes: z.tuple([z.number().int(), z.number().int()]),
-      kind: z.string(),
-      speed: z.number(),
-    }),
-  ),
-  /** Ground heights on a 17 x 17 grid, row by row from the north-west corner. */
-  heights: z.array(z.number()).length(289),
-});
+export const tileLogic = z
+  .object({
+    /** Closed building outlines [x, z, x, z, ...] with the OSM id, so that a building can be bought or replaced. */
+    buildings: z.array(z.object({ id: z.string(), outline: flat, height: z.number(), base: z.number() })),
+    /** Tree trunks and poles: x, z, radius triples. */
+    posts: flat,
+    /** Road centre lines; `node` ids join pieces across tiles. */
+    roads: z.array(
+      z.object({
+        id: z.string(),
+        nodes: z.tuple([z.string(), z.string()]),
+        line: flat,
+        /** Height of every point of `line`, metres: bridges and tunnels leave the ground here. */
+        y: flat,
+        width: z.number(),
+        lanes: z.tuple([z.number().int(), z.number().int()]),
+        kind: z.string(),
+        speed: z.number(),
+      }),
+    ),
+    /** Turning rules: from this road, at this node, into that road is forbidden, or is the only way. */
+    turns: z.array(z.tuple([z.string(), z.string(), z.string(), z.enum(['no', 'only'])])),
+    /** Nodes with traffic lights. */
+    signals: z.array(z.string()),
+    /** Ground heights on a 17 x 17 grid, row by row from the north-west corner. */
+    heights: z.array(z.number()).length(289),
+  })
+  .refine(
+    (t) => t.roads.every((r) => r.line.length === r.y.length * 2 && r.y.length >= 2),
+    'every road point needs a height',
+  );
 export type TileLogic = z.infer<typeof tileLogic>;
 
 export const cityManifest = z.object({
