@@ -10,9 +10,9 @@
     "low": [
       {
         "path": "props/prop-fountain/low-0.glb",
-        "bytes": 14432,
-        "sha256": "89b06b241a313db6e0c6b7d9abdc6c61d3e1224dd80d58dd3ef8dc10fa60c0e5",
-        "triangles": 1248
+        "bytes": 13184,
+        "sha256": "9f40f22233f25893ce90816c646db1790912afd07783cd28176315dae98fda33",
+        "triangles": 1152
       },
       {
         "path": "props/prop-fountain/low-1.glb",
@@ -30,9 +30,9 @@
     "mid": [
       {
         "path": "props/prop-fountain/low-0.glb",
-        "bytes": 14432,
-        "sha256": "89b06b241a313db6e0c6b7d9abdc6c61d3e1224dd80d58dd3ef8dc10fa60c0e5",
-        "triangles": 1248
+        "bytes": 13184,
+        "sha256": "9f40f22233f25893ce90816c646db1790912afd07783cd28176315dae98fda33",
+        "triangles": 1152
       },
       {
         "path": "props/prop-fountain/low-1.glb",
@@ -50,9 +50,9 @@
     "high": [
       {
         "path": "props/prop-fountain/low-0.glb",
-        "bytes": 14432,
-        "sha256": "89b06b241a313db6e0c6b7d9abdc6c61d3e1224dd80d58dd3ef8dc10fa60c0e5",
-        "triangles": 1248
+        "bytes": 13184,
+        "sha256": "9f40f22233f25893ce90816c646db1790912afd07783cd28176315dae98fda33",
+        "triangles": 1152
       },
       {
         "path": "props/prop-fountain/low-1.glb",

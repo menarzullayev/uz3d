@@ -10,47 +10,47 @@
     "low": [
       {
         "path": "props/prop-boom/low-0.glb",
-        "bytes": 4948,
-        "sha256": "c0b0215dedecd8ea6e831c23064bf62e11ccf304a8ca8062a7ee1d080358a6c2",
+        "bytes": 4928,
+        "sha256": "85dfc8fabd13be2a2f94c8ac5fb6c148d0f92f26ce32fa7ff455b0fa41e837aa",
         "triangles": 212
       },
       {
         "path": "props/prop-boom/low-1.glb",
-        "bytes": 3076,
-        "sha256": "d226c91fa2efdd3314da5d44aea491b08ca190d68f31c6356866389a48748b98",
+        "bytes": 3080,
+        "sha256": "ca67e422e7c835795b71277cd573db4b26d0c89cc68a65ce2913dffe7d557976",
         "triangles": 60
       }
     ],
     "mid": [
       {
         "path": "props/prop-boom/low-0.glb",
-        "bytes": 4948,
-        "sha256": "c0b0215dedecd8ea6e831c23064bf62e11ccf304a8ca8062a7ee1d080358a6c2",
+        "bytes": 4928,
+        "sha256": "85dfc8fabd13be2a2f94c8ac5fb6c148d0f92f26ce32fa7ff455b0fa41e837aa",
         "triangles": 212
       },
       {
         "path": "props/prop-boom/mid-1.glb",
         "bytes": 3204,
-        "sha256": "86e276430f1b97b5a30d92626cfd73932ad23e5b43f46ae84175808e36d30b0c",
+        "sha256": "c01546160ce16d4a7b828afe30433e34e909d5a5f5307ccac20cae0d7cb5f47d",
         "triangles": 72
       }
     ],
     "high": [
       {
         "path": "props/prop-boom/low-0.glb",
-        "bytes": 4948,
-        "sha256": "c0b0215dedecd8ea6e831c23064bf62e11ccf304a8ca8062a7ee1d080358a6c2",
+        "bytes": 4928,
+        "sha256": "85dfc8fabd13be2a2f94c8ac5fb6c148d0f92f26ce32fa7ff455b0fa41e837aa",
         "triangles": 212
       },
       {
         "path": "props/prop-boom/mid-1.glb",
         "bytes": 3204,
-        "sha256": "86e276430f1b97b5a30d92626cfd73932ad23e5b43f46ae84175808e36d30b0c",
+        "sha256": "c01546160ce16d4a7b828afe30433e34e909d5a5f5307ccac20cae0d7cb5f47d",
         "triangles": 72
       }
     ]
   },
-  "size": [0.465, 4.65, 1.22],
+  "size": [0.48, 4.61, 1.22],
   "source": [
     {
       "title": "Boom barrier (own model, pipeline/assets/make/boom.mjs)",

@@ -11,7 +11,9 @@ const BREAD = '#c98a3b';
 export default function kiosk(k, level) {
   const w = 3;
   const d = 2.2;
-  k.box(w, 2.45, d, BODY, [0, 0.15, 0]);
+  // Far away there is no plinth, so the booth itself reaches the ground.
+  const floor = level > 1 ? 0 : 0.15;
+  k.box(w, 2.6 - floor, d, BODY, [0, floor, 0]);
   k.box(w + 0.3, 0.16, d + 0.5, ROOF, [0, 2.6, 0.1]);
   if (level > 1) {
     k.box(2.6, 1, 0.04, GLASS, [0, 1.15, d / 2]);

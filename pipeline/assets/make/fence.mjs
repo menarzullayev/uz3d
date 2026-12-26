@@ -4,7 +4,9 @@ const IRON = '#274239';
 export default function fence(k, level) {
   const rails = [0.18, 0.92];
   if (level > 1) {
-    for (const y of rails) k.panel(2, 0.07, IRON, [0, y, 0]);
+    // 8 triangles: the top rail and the post that holds it.
+    k.panel(2, 0.07, IRON, [0, rails[1], 0]);
+    k.panel(0.09, 1.15, IRON, [-1, 0, 0]);
     return;
   }
   for (const y of rails) k.box(2, 0.05, 0.035, IRON, [0, y, 0]);

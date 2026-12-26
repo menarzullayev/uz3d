@@ -14,8 +14,8 @@ export default function gate(k, level) {
     }
   }
   if (level > 0) {
-    k.box(3.0, 2.3, 0.08, PAINT);
-    k.box(3.95, 0.14, 0.7, TIN, [0, 2.66, 0]);
+    k.box(3.0, 2.55, 0.08, PAINT);
+    k.box(3.95, 0.14, 0.7, TIN, [0, 2.55, 0]);
     return;
   }
   for (const side of [-1, 1]) {
@@ -43,7 +43,7 @@ export default function gate(k, level) {
     k.box(0.06, 0.16, 0.06, CAP, [side * 0.1, 1.02, 0.07]);
   }
   // Roof: two slopes over the leaves.
-  k.box(3.95, 0.09, 0.42, TIN, [0, 2.7, 0.17], [0.38, 0, 0]);
-  k.box(3.95, 0.09, 0.42, TIN, [0, 2.7, -0.17], [-0.38, 0, 0]);
-  k.box(3.02, 0.22, 0.16, PAINT, [0, 2.28, 0]);
+  k.box(3.95, 0.09, 0.42, TIN, [0, 2.68, 0.17], [0.38, 0, 0]);
+  k.box(3.95, 0.09, 0.42, TIN, [0, 2.68, -0.17], [-0.38, 0, 0]);
+  k.box(3.02, 0.45, 0.16, PAINT, [0, 2.28, 0]);
 }

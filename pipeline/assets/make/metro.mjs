@@ -35,6 +35,8 @@ export default function metro(k, level) {
   k.box(0.9, 0.9, 0.16, EDGE, [wide / 2 + 0.55, 3.4, deep / 2]);
   if (level > 1) {
     k.box(wide - 0.35, 0.04, deep - 0.35, STEPS[4], [0, 0, 0]);
+    for (const x of [-wide / 2, wide / 2])
+      for (const z of [-deep / 2 + 0.2, deep / 2 - 0.2]) k.panel(0.22, 2.05, COLUMN, [x, 1.05, z]);
     return;
   }
   for (const face of [1, -1])
@@ -53,5 +55,5 @@ export default function metro(k, level) {
     k.box(0.06, 0.06, deep - 0.6, GRANITE_DARK, [x, 0.62, 0], [-0.08, 0, 0]);
     for (const z of [-2.4, -1.2, 0, 1.2, 2.4]) k.box(0.05, 0.62 + z * 0.08, 0.05, GRANITE_DARK, [x, 0, z]);
   }
-  for (const x of [-1.5, -0.5, 0.5, 1.5]) k.box(0.5, 0.03, 4.6, WHITE, [x, 3.07, 0]);
+  for (const x of [-1.5, -0.5, 0.5, 1.5]) k.box(0.5, 0.03, 4.6, WHITE, [x, 2.99, 0]);
 }

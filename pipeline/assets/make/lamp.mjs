@@ -6,7 +6,7 @@ const LIGHT = '#fff2c4';
 export default function lamp(k, level) {
   if (level > 1) {
     k.box(0.18, 8, 0.18, STEEL);
-    k.panel(0.3, 0.16, LIGHT, [0, 7.95, 0.2]);
+    k.panel(0.3, 0.16, LIGHT, [0, 7.95, 0.1]);
     return;
   }
   k.cylinder(0.07, 0.13, 7.4, level ? 5 : 12, STEEL);

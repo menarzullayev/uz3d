@@ -10,8 +10,8 @@
     "low": [
       {
         "path": "props/prop-signal/low-0.glb",
-        "bytes": 4944,
-        "sha256": "71bb1efcde93c1fe4c6995297dafca9e1c5eb75cbddbda2414ba3101d8645255",
+        "bytes": 4952,
+        "sha256": "55b77d7582ca41f7194411d476baea8c12b96b5aa6982bc60efc42a82e9f9e15",
         "triangles": 272
       },
       {
@@ -22,16 +22,16 @@
       },
       {
         "path": "props/prop-signal/low-2.glb",
-        "bytes": 2576,
-        "sha256": "44ea3e5047e1d94d6e13f6ff6b5e64acbac31b35b5580d3552435454aa3a3963",
+        "bytes": 2556,
+        "sha256": "1504ffa4725232ff13ed9df52781c6ffc93ca146dadc0bc02351eaebfb414868",
         "triangles": 28
       }
     ],
     "mid": [
       {
         "path": "props/prop-signal/low-0.glb",
-        "bytes": 4944,
-        "sha256": "71bb1efcde93c1fe4c6995297dafca9e1c5eb75cbddbda2414ba3101d8645255",
+        "bytes": 4952,
+        "sha256": "55b77d7582ca41f7194411d476baea8c12b96b5aa6982bc60efc42a82e9f9e15",
         "triangles": 272
       },
       {
@@ -42,16 +42,16 @@
       },
       {
         "path": "props/prop-signal/low-2.glb",
-        "bytes": 2576,
-        "sha256": "44ea3e5047e1d94d6e13f6ff6b5e64acbac31b35b5580d3552435454aa3a3963",
+        "bytes": 2556,
+        "sha256": "1504ffa4725232ff13ed9df52781c6ffc93ca146dadc0bc02351eaebfb414868",
         "triangles": 28
       }
     ],
     "high": [
       {
         "path": "props/prop-signal/low-0.glb",
-        "bytes": 4944,
-        "sha256": "71bb1efcde93c1fe4c6995297dafca9e1c5eb75cbddbda2414ba3101d8645255",
+        "bytes": 4952,
+        "sha256": "55b77d7582ca41f7194411d476baea8c12b96b5aa6982bc60efc42a82e9f9e15",
         "triangles": 272
       },
       {
@@ -62,8 +62,8 @@
       },
       {
         "path": "props/prop-signal/low-2.glb",
-        "bytes": 2576,
-        "sha256": "44ea3e5047e1d94d6e13f6ff6b5e64acbac31b35b5580d3552435454aa3a3963",
+        "bytes": 2556,
+        "sha256": "1504ffa4725232ff13ed9df52781c6ffc93ca146dadc0bc02351eaebfb414868",
         "triangles": 28
       }
     ]

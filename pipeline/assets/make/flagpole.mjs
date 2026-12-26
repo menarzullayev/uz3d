@@ -25,13 +25,7 @@ export default function flagpole(k, level) {
     );
   }
   const x = 1.56;
-  const stripe = (y, h, colour) => k.box(3, h, 0.02, colour, [x, y, 0]);
-  if (level > 1) {
-    stripe(7.9, 0.5, GREEN);
-    stripe(8.4, 0.5, WHITE);
-    stripe(8.9, 0.5, BLUE);
-    return;
-  }
+  const stripe = (y, h, colour) => k.panel(3, h, colour, [x, y, 0]);
   stripe(7.45, 0.48, GREEN);
   stripe(7.93, 0.03, RED);
   stripe(7.96, 0.48, WHITE);
@@ -48,17 +42,19 @@ export default function flagpole(k, level) {
     ...arc(0, 0, 0.16, Math.PI * 0.3, Math.PI * 1.7),
     ...arc(0.06, 0, 0.14, Math.PI * 1.62, Math.PI * 0.38),
   ];
+  const star = Array.from({ length: 10 }, (_, i) => {
+    const a = Math.PI / 2 + (i * Math.PI) / 5;
+    const r = i % 2 ? 0.019 : 0.045;
+    return [r * Math.cos(a), r * Math.sin(a)];
+  });
   const rows = [3, 4, 5];
   for (const face of [1, -1]) {
-    const z = face > 0 ? 0.012 : -0.022;
-    k.slab(crescent, 0.01, WHITE, [0.5, 8.72, z]);
+    // Flat one-sided shapes: solid stars cost so much that the phone tier lost them when simplified.
+    const z = face * 0.006;
+    k.sheet(crescent, WHITE, [0.5, 8.72, z], face < 0);
     rows.forEach((count, row) => {
       for (let i = 0; i < count; i++)
-        k.slab(arc(0, 0, 0.035, 0, Math.PI * 2).slice(0, 8), 0.01, WHITE, [
-          1.22 - count * 0.06 + i * 0.12,
-          8.84 - row * 0.12,
-          z,
-        ]);
+        k.sheet(star, WHITE, [1.22 - count * 0.06 + i * 0.12, 8.84 - row * 0.12, z], face < 0);
     });
   }
 }

@@ -11,13 +11,13 @@
       {
         "path": "props/prop-gate/low-0.glb",
         "bytes": 7188,
-        "sha256": "2a7afa89a337c15d66117d6a9704e6928c261f9e695031fb44b1a4f2b1aff066",
+        "sha256": "bc2841edcdc42b9aa031b39d8bf2a9f71232748eadc5a5b0911270aab62e2495",
         "triangles": 372
       },
       {
         "path": "props/prop-gate/low-1.glb",
         "bytes": 2852,
-        "sha256": "70c3a329186a42839af1b4105868172e8c100b0961f47f94a9a17a4bf559d9cd",
+        "sha256": "ae018da861b034edf50eb0d7713fe308d3ad70e9f8d02ce4f387a1400b2be537",
         "triangles": 48
       }
     ],
@@ -25,13 +25,13 @@
       {
         "path": "props/prop-gate/low-0.glb",
         "bytes": 7188,
-        "sha256": "2a7afa89a337c15d66117d6a9704e6928c261f9e695031fb44b1a4f2b1aff066",
+        "sha256": "bc2841edcdc42b9aa031b39d8bf2a9f71232748eadc5a5b0911270aab62e2495",
         "triangles": 372
       },
       {
         "path": "props/prop-gate/low-1.glb",
         "bytes": 2852,
-        "sha256": "70c3a329186a42839af1b4105868172e8c100b0961f47f94a9a17a4bf559d9cd",
+        "sha256": "ae018da861b034edf50eb0d7713fe308d3ad70e9f8d02ce4f387a1400b2be537",
         "triangles": 48
       }
     ],
@@ -39,18 +39,18 @@
       {
         "path": "props/prop-gate/low-0.glb",
         "bytes": 7188,
-        "sha256": "2a7afa89a337c15d66117d6a9704e6928c261f9e695031fb44b1a4f2b1aff066",
+        "sha256": "bc2841edcdc42b9aa031b39d8bf2a9f71232748eadc5a5b0911270aab62e2495",
         "triangles": 372
       },
       {
         "path": "props/prop-gate/low-1.glb",
         "bytes": 2852,
-        "sha256": "70c3a329186a42839af1b4105868172e8c100b0961f47f94a9a17a4bf559d9cd",
+        "sha256": "ae018da861b034edf50eb0d7713fe308d3ad70e9f8d02ce4f387a1400b2be537",
         "triangles": 48
       }
     ]
   },
-  "size": [0.797, 3.96, 2.861],
+  "size": [0.797, 3.96, 2.841],
   "source": [
     {
       "title": "Gate (own model, pipeline/assets/make/gate.mjs)",

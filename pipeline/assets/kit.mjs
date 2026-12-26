@@ -6,6 +6,7 @@ import { LETTERS } from './letters.mjs';
 
 export function kit() {
   const solids = new Map(); // colour -> geometries
+  const parts = []; // bounding box of every solid, for the tests
   const add = (geometry, colour, at = [0, 0, 0], turn = [0, 0, 0]) => {
     geometry.applyMatrix4(
       new THREE.Matrix4().compose(
@@ -14,12 +15,15 @@ export function kit() {
         new THREE.Vector3(1, 1, 1),
       ),
     );
+    geometry.computeBoundingBox();
+    parts.push(geometry.boundingBox);
     if (!solids.has(colour)) solids.set(colour, []);
     solids.get(colour).push(geometry);
   };
   const flat = (points) => new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
   return {
     add,
+    parts,
     /** A box standing on `at`. */
     box: (w, h, d, colour, at, turn) => add(new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), colour, at, turn),
     /** A flat rectangle seen from both sides (4 triangles), standing on `at`: far levels of bars and boards. */
@@ -43,6 +47,11 @@ export function kit() {
     /** A flat outline of [x, y] points pushed `depth` towards +z: letters, arches, gables. */
     slab: (points, depth, colour, at, turn) =>
       add(new THREE.ExtrudeGeometry(flat(points), { depth, bevelEnabled: false }), colour, at, turn),
+    /** A one-sided flat outline of [x, y] points, seen from +z, or from -z with `back`. */
+    sheet(points, colour, at, back) {
+      const shape = flat(back ? points.map(([x, y]) => [-x, y]) : points);
+      add(new THREE.ShapeGeometry(shape).rotateY(back ? Math.PI : 0), colour, at);
+    },
     /** Flat signboard letters `size` metres high, centred on `at`, facing +z (turn them for other sides). */
     text(words, size, colour, at, turn) {
       const unit = size / 6;

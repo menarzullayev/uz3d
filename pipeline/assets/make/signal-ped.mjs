@@ -1,4 +1,4 @@
-// Pedestrian light: red above green, facing +z. Lens centres: y = 2.66 / 2.38, z = 0.12.
+// Pedestrian light: red above green, facing +z. Lens centres: y = 2.66 / 2.38, z = 0.11.
 import * as THREE from 'three';
 
 const POLE = '#7d848a';

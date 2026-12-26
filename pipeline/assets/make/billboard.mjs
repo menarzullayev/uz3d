@@ -7,7 +7,8 @@ const GOLD = '#f2c14e';
 
 export default function billboard(k, level) {
   if (level > 1) {
-    k.box(6, 3, 0.2, SKY_BLUE, [0, 3, 0]);
+    k.panel(6, 3, SKY_BLUE, [0, 3, 0]);
+    k.panel(0.36, 3, STEEL);
     return;
   }
   k.cylinder(0.16, 0.2, 3, level ? 5 : 10, STEEL);

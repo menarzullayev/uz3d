@@ -53,11 +53,14 @@ export default function fountain(k, level) {
   if (level > 0) return;
   k.cylinder(0.52, 0.52, 0.03, sides, WATER, [0, 2.82, 0]);
   k.cylinder(0.015, 0.09, 0.7, 8, SPRAY, [0, 3.05, 0]);
-  for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4;
-    for (let step = 0; step < 4; step++) {
-      const r = 1.22 + step * 0.17;
-      k.box(0.05, 0.2, 0.05, SPRAY, [Math.cos(a) * r, 1.72 - step * step * 0.11, Math.sin(a) * r]);
-    }
-  }
+  // Eight streams from the lower bowl into the basin: thin arcs, each in its own vertical plane.
+  const arc = [
+    [1.18, 1.96],
+    [1.45, 1.86],
+    [1.65, 1.55],
+    [1.8, 1.05],
+    [1.9, 0.48],
+  ];
+  const stream = [...arc.map(([r, y]) => [r, y + 0.03]), ...arc.map(([r, y]) => [r - 0.03, y - 0.02]).reverse()];
+  for (let i = 0; i < 8; i++) k.slab(stream, 0.04, SPRAY, [0, 0, 0], [0, (-i * Math.PI) / 4, 0]);
 }

@@ -10,6 +10,7 @@ import { getBounds } from '@gltf-transform/functions';
 import { assetEntry, TIERS } from '@uz3d/core/assets';
 import { MeshoptDecoder } from 'meshoptimizer';
 import sharp from 'sharp';
+import { kit } from '../kit.mjs';
 import { buildAsset, limits, loadSpecs } from '../lib.mjs';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uz3d-assets-'));
@@ -199,6 +200,26 @@ test('every code-made model builds within its budgets and matches its registry e
         `${code} ${tier}: run node build.mjs ${code}`,
       );
   }
+});
+
+/** Every part of a model must touch the ground, or a part that does (bounding boxes, 2 cm of slack). */
+test('no part of a code-made prop floats in the air', async () => {
+  const touches = (a, b) => ['x', 'y', 'z'].every((i) => a.min[i] <= b.max[i] + 0.02 && b.min[i] <= a.max[i] + 0.02);
+  for (const [code, s] of Object.entries(loadSpecs()).filter(([, s]) => s.make && s.kind === 'prop'))
+    for (let level = 0; level < s.budget.length; level++) {
+      const solids = kit();
+      (await import(`../make/${s.make}.mjs`)).default(solids, level);
+      const held = solids.parts.filter((part) => part.min.y <= 0.02);
+      const loose = solids.parts.filter((part) => part.min.y > 0.02);
+      // `held` grows while it is walked, so the support spreads from part to part.
+      for (const part of held)
+        for (const other of loose.filter((o) => touches(part, o))) held.push(...loose.splice(loose.indexOf(other), 1));
+      assert.deepEqual(
+        loose.map((p) => p.min.toArray()),
+        [],
+        `${code} level ${level}: parts hang in the air`,
+      );
+    }
 });
 
 /** Guards the committed registry: CI has no model files, but it can read the numbers. */

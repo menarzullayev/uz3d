@@ -11,7 +11,7 @@
       {
         "path": "props/prop-metro/low-0.glb",
         "bytes": 11500,
-        "sha256": "6a0b88cf87041931c16b289986e13a36f8a2d1016adcb5964025782aa846f212",
+        "sha256": "f5cebca6ce9b554a44e4a0d28d055f7634f617464c01b280ab25016756850139",
         "triangles": 812
       },
       {
@@ -22,16 +22,16 @@
       },
       {
         "path": "props/prop-metro/low-2.glb",
-        "bytes": 3392,
-        "sha256": "e930c6e2b24b9fdb3d2580eae4020e37680ae8f98499f7cfb3617e131528cee6",
-        "triangles": 88
+        "bytes": 3584,
+        "sha256": "c93316a0a28023942c48c73672ff9030a8cda2937fc6d0f550881d0f06725191",
+        "triangles": 104
       }
     ],
     "mid": [
       {
         "path": "props/prop-metro/low-0.glb",
         "bytes": 11500,
-        "sha256": "6a0b88cf87041931c16b289986e13a36f8a2d1016adcb5964025782aa846f212",
+        "sha256": "f5cebca6ce9b554a44e4a0d28d055f7634f617464c01b280ab25016756850139",
         "triangles": 812
       },
       {
@@ -42,16 +42,16 @@
       },
       {
         "path": "props/prop-metro/low-2.glb",
-        "bytes": 3392,
-        "sha256": "e930c6e2b24b9fdb3d2580eae4020e37680ae8f98499f7cfb3617e131528cee6",
-        "triangles": 88
+        "bytes": 3584,
+        "sha256": "c93316a0a28023942c48c73672ff9030a8cda2937fc6d0f550881d0f06725191",
+        "triangles": 104
       }
     ],
     "high": [
       {
         "path": "props/prop-metro/low-0.glb",
         "bytes": 11500,
-        "sha256": "6a0b88cf87041931c16b289986e13a36f8a2d1016adcb5964025782aa846f212",
+        "sha256": "f5cebca6ce9b554a44e4a0d28d055f7634f617464c01b280ab25016756850139",
         "triangles": 812
       },
       {
@@ -62,9 +62,9 @@
       },
       {
         "path": "props/prop-metro/low-2.glb",
-        "bytes": 3392,
-        "sha256": "e930c6e2b24b9fdb3d2580eae4020e37680ae8f98499f7cfb3617e131528cee6",
-        "triangles": 88
+        "bytes": 3584,
+        "sha256": "c93316a0a28023942c48c73672ff9030a8cda2937fc6d0f550881d0f06725191",
+        "triangles": 104
       }
     ]
   },

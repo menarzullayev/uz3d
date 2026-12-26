@@ -35,7 +35,7 @@ export default function parklamp(k, level) {
       0.43,
       0.02,
       IRON,
-      [Math.cos(a) * 0.19, 3.2, Math.sin(a) * 0.19],
+      [Math.cos(a) * 0.14, 3.2, Math.sin(a) * 0.14],
       [Math.sin(a) * 0.23, 0, -Math.cos(a) * 0.23],
     );
   }
