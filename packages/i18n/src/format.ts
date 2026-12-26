@@ -17,7 +17,8 @@ export function format(
   convert: (s: string) => string = (s) => s,
   count?: number,
 ): string {
-  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  // Chrome formats 'uz' like English. Russian writes numbers exactly as Uzbek does.
+  const number = new Intl.NumberFormat(locale === 'uz' ? 'ru' : locale, { maximumFractionDigits: 2 });
   const text = (s: string) => (count === undefined ? convert(s) : s.split('#').map(convert).join(number.format(count)));
   let out = '';
   let end = 0;

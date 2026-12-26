@@ -36,3 +36,15 @@ test('missing parameter and missing other are errors', () => {
   assert.throws(() => format('{who}', {}, 'uz'), /who/);
   assert.throws(() => format('{n, plural, one {a}}', { n: 2 }, 'en'), /other/);
 });
+
+test('Uzbek numbers do not depend on the browser knowing Uzbek', (t) => {
+  const Real = Intl.NumberFormat;
+  // what Chrome does: an 'uz' formatter that writes numbers the English way
+  class Chrome extends Real {
+    constructor(locale: string, options?: Intl.NumberFormatOptions) {
+      super(locale.startsWith('uz') ? 'en' : locale, options);
+    }
+  }
+  t.mock.method(Intl, 'NumberFormat', Chrome);
+  assert.equal(format('{n}', { n: 1254000.5 }, 'uz'), '1\u00a0254\u00a0000,5');
+});
