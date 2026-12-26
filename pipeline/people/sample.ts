@@ -1,12 +1,13 @@
 // A stand-in people.glb for runs without the real models (the browser test): the file format of build.py, one triangle
 // per mesh, bones that stand still.
+import { CLIP_NAMES } from '../../apps/web/src/people/motion.ts';
+
 const MESHES = ['m_body', 'm_body_coat', 'm_doppi', 'm_chapan', 'f_body', 'f_body_long', 'f_romol', 'f_koylak'];
-const CLIPS = ['idle', 'walk', 'stroll', 'phone'];
 const WIDTH = 64;
 const BONES = 21;
 
 export function peopleSample(): Buffer {
-  const clips = ['m', 'f'].flatMap((body) => CLIPS.map((clip) => `${body}_${clip}`));
+  const clips = ['m', 'f'].flatMap((body) => CLIP_NAMES.map((clip) => `${body}_${clip}`));
   const anim = new Uint16Array(clips.length * WIDTH * 4);
   const one = 0x3c00; // 1.0 as a half float
   for (let row = 0; row < clips.length; row++)
