@@ -1,0 +1,75 @@
+[
+  {
+    "name": "osm",
+    "date": "2026-12-25",
+    "url": "https://download.geofabrik.de/asia/uzbekistan/uzbekistan-261225.osm.pbf",
+    "file": "uzbekistan-261225.osm.pbf",
+    "bytes": 126738538,
+    "sha256": "df0d8a263f26837020ca45800fa13b843e47dc54f984b6286942006712a02b8c"
+  },
+  {
+    "name": "osm-city",
+    "date": "2026-12-25",
+    "url": "https://download.geofabrik.de/asia/uzbekistan/uzbekistan-261225.osm.pbf",
+    "file": "tashkent-261225.osm.pbf",
+    "from": "osm",
+    "bytes": 20605784,
+    "sha256": "96fed25ca44ba4ab6ff2eb24df1353fcbdd59ea505e8e5e62470251d023a95df"
+  },
+  {
+    "name": "copernicus-glo30",
+    "date": "2022-05-09",
+    "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N41_00_E069_00_DEM/Copernicus_DSM_COG_10_N41_00_E069_00_DEM.tif",
+    "file": "copernicus-glo30-N41E069.tif",
+    "bytes": 41475165,
+    "sha256": "0f272688f6528e9d4e8fbb51c4d4f081225696944c04dc7d570360170111fbe2"
+  },
+  {
+    "name": "worldcover",
+    "date": "2021",
+    "url": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N39E069_Map.tif",
+    "file": "worldcover-2021-v200-N39E069.tif",
+    "bytes": 101433611,
+    "sha256": "bb0b988dcdae07d760a46ea4ef71de8f6013774b5ed798b6dbaa5aa3d93088de"
+  },
+  {
+    "name": "overture-building",
+    "date": "2026-12-16",
+    "url": "https://stac.overturemaps.org/2026-12-16.0/collections.parquet",
+    "file": "overture-2026-12-16.0-building.parquet",
+    "overture": "building",
+    "rows": 612859,
+    "bytes": 66417094,
+    "sha256": "89baf22260df84437b5b12ac2defc71f0c58c7514b54a6baf3bba34b77a2e3a9"
+  },
+  {
+    "name": "overture-building-part",
+    "date": "2026-12-16",
+    "url": "https://stac.overturemaps.org/2026-12-16.0/collections.parquet",
+    "file": "overture-2026-12-16.0-building_part.parquet",
+    "overture": "building_part",
+    "rows": 2560,
+    "bytes": 458519,
+    "sha256": "30fe5198af725afc7c089c7857af87c44666b44488050226acc1a3ccbe789475"
+  },
+  {
+    "name": "overture-segment",
+    "date": "2026-12-16",
+    "url": "https://stac.overturemaps.org/2026-12-16.0/collections.parquet",
+    "file": "overture-2026-12-16.0-segment.parquet",
+    "overture": "segment",
+    "rows": 109511,
+    "bytes": 20346160,
+    "sha256": "f8dc5a110a4d98f09f35776bbd003f98f5e996026facfd66b3019644a9a0f540"
+  },
+  {
+    "name": "overture-connector",
+    "date": "2026-12-16",
+    "url": "https://stac.overturemaps.org/2026-12-16.0/collections.parquet",
+    "file": "overture-2026-12-16.0-connector.parquet",
+    "overture": "connector",
+    "rows": 143372,
+    "bytes": 7851138,
+    "sha256": "bf342a4b6bdd6e29b5cfffcc532c0324cb253bdff4c0efb37d57ad1775cab45f"
+  }
+]

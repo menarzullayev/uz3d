@@ -1,0 +1,17 @@
+{
+  "name": "@uz3d/pipeline-city",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "sources": "node src/fetch.ts",
+    "types": "tsc --noEmit",
+    "test": "node --test \"test/**/*.test.ts\""
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  },
+  "dependencies": {
+    "@duckdb/node-api": "2.0.1-r.2"
+  }
+}
