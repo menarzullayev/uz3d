@@ -32,8 +32,8 @@ export const world: Feature = {
     windows.wrapS = windows.wrapT = THREE.RepeatWrapping;
     windows.colorSpace = THREE.SRGBColorSpace;
     windows.anisotropy = 4;
-    const plain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
-    const wall = new THREE.MeshStandardMaterial({ vertexColors: true, map: windows, roughness: 0.85 });
+    const plain = ctx.stage.surface({ vertexColors: true, roughness: 0.9 });
+    const wall = ctx.stage.surface({ vertexColors: true, map: windows, roughness: 0.85 });
     const still = (m: Mesh, material: THREE.Material, cast: boolean) => {
       const o = new THREE.Mesh(geometry(m), material);
       o.castShadow = cast;
