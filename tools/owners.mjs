@@ -28,8 +28,11 @@ if (process.argv[2] === '--self-test') {
       'packages/core/src/physics.ts',
       'tools/phone/run.mjs',
       'assets/registry/bus-man.json',
+      'apps/web/garage.html',
+      'apps/web/src/garage.ts',
+      'apps/web/src/main.ts',
     ].map(ownerOf),
-    ['srv', 'car', 'core', 'core', 'car', 'qa', 'car'],
+    ['srv', 'car', 'core', 'core', 'car', 'qa', 'car', 'car', 'car', 'core'],
   );
   same(foreign('map', ['pipeline/city/a.py', 'pnpm-lock.yaml', 'db/x.sql', 'README.md']), ['db/x.sql', 'README.md']);
   same(foreign('core', ['db/x.sql']), []);

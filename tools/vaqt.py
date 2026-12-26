@@ -17,6 +17,7 @@ TUR = ['kod', 'sinov', 'model3d', 'malumot', 'matn', 'tovush', 'olchov', 'server
 NATIJA = ['PASSED', 'FAILED', 'SKIPPED', 'BLOCKED']
 FIELDS = ['kod', 'nom', 'yonalish', 'tur', 'model', 'boshlandi', 'tugadi', 'baho_daq', 'faol_daq', 'egasini_kutgan_daq', 'uzilish_daq', 'token_kirish', 'token_chiqish', 'token_kesh', 'urinish', 'natija', 'qayta_sabab', 'commit', 'izoh']
 BREAK = timedelta(minutes=15)  # silence with nothing running: limit, network or power
+ASKS = {'AskUserQuestion', 'mcp__ccd_session__start_session', 'mcp__ccd_directory__request_directory'}  # these wait for a person's click
 
 
 def home():
@@ -59,16 +60,21 @@ def tokens(rows):
 
 def waits(rows, start, end):
     """Minutes spent waiting for the owner, and minutes lost to breaks."""
-    owner = lost = timedelta(); prev, asked, ended, running = start, False, False, False
+    owner = lost = timedelta(); prev, ended, pending = start, False, {}  # pending: tool call id -> it waits for a person
     for d in sorted(rows, key=lambda r: r['timestamp']):
         t, m = when(d['timestamp']), d.get('message') or {}; gap = t - prev; content = m.get('content')
+        asked = bool(pending) and all(pending.values())  # another tool still running beside the question is work
         if asked or (ended and d['type'] == 'user' and (d.get('origin') or {}).get('kind') == 'human'): owner += gap
-        elif gap > BREAK and not running and not ended: lost += gap
-        blocks = content if isinstance(content, list) else []; uses = [b for b in blocks if isinstance(b, dict) and b.get('type') == 'tool_use']
-        if d['type'] == 'assistant': asked = any(b.get('name') == 'AskUserQuestion' for b in uses); running = bool(uses); ended = m.get('stop_reason') == 'end_turn'
-        else: asked = running = ended = False
+        elif gap > BREAK and not pending and not ended: lost += gap
+        for b in content if isinstance(content, list) else []:  # one message is written in several lines, so calls are followed by their id
+            if isinstance(b, dict) and b.get('type') == 'tool_use': pending[b.get('id')] = b.get('name') in ASKS
+            elif isinstance(b, dict) and b.get('type') == 'tool_result': pending.pop(b.get('tool_use_id'), None)
+        if d['type'] == 'assistant': ended = m.get('stop_reason') == 'end_turn'
+        else:
+            ended = False
+            if (d.get('origin') or {}).get('kind') == 'human': pending.clear()  # an interrupted call never gets a result
         prev = t
-    if asked or ended: owner += end - prev
+    if ended or (pending and all(pending.values())): owner += end - prev
     return owner.total_seconds() / 60, lost.total_seconds() / 60
 
 
@@ -159,9 +165,12 @@ def check():
     with tempfile.TemporaryDirectory() as tmp:
         base, root = Path(tmp) / 'uy', Path(tmp) / 'j'; base.mkdir(); (root / 'p' / 's1' / 'subagents').mkdir(parents=True); log = Log(base); t0 = datetime.now(timezone.utc) - timedelta(minutes=100)
         at = lambda m: (t0 + timedelta(minutes=m)).isoformat().replace('+00:00', 'Z'); use = lambda o: dict(input_tokens=1, cache_creation_input_tokens=9, cache_read_input_tokens=100, output_tokens=o)
-        a = lambda m, i, o, stop='tool_use', tool='Bash', model='claude-haiku-5-5': dict(type='assistant', timestamp=at(m), message=dict(id=i, model=model, stop_reason=stop, usage=use(o), content=[dict(type='tool_use', name=tool)] if tool else [])); u = lambda m, kind=None: dict(type='user', timestamp=at(m), origin=dict(kind=kind) if kind else None, message=dict(content=[]))
-        J = [u(0, 'human'), a(1, 'a', 5), a(1, 'a', 7), u(21), a(22, 'b', 10, tool='AskUserQuestion'), u(32), a(33, 'c', 3, 'end_turn', None), u(53, 'human'), a(54, 'd', 1, None, None), u(84), a(85, 'e', 4, 'end_turn', None), u(90, 'task')]
+        a = lambda m, i, o, stop='tool_use', tool='Bash', model='claude-haiku-5-5': dict(type='assistant', timestamp=at(m), message=dict(id=i, model=model, stop_reason=stop, usage=use(o), content=[dict(type='tool_use', name=tool, id=f'{tool}{m}')] if tool else [])); u = lambda m, kind=None, done=(): dict(type='user', timestamp=at(m), origin=dict(kind=kind) if kind else None, message=dict(content=[dict(type='tool_result', tool_use_id=i) for i in done]))
+        J = [u(0, 'human'), a(1, 'a', 5), a(1, 'a', 7), u(21, done=['Bash1']), a(22, 'b', 10, tool='mcp__ccd_session__start_session'), u(32, done=['mcp__ccd_session__start_session22']), a(33, 'c', 3, 'end_turn', None), u(53, 'human'), a(54, 'd', 1, None, None), u(84), a(85, 'e', 4, 'end_turn', None), u(90, 'task')]
         (root / 'p' / 's1.jsonl').write_text('\n'.join(map(json.dumps, J)) + '\n{"timestamp" "assistant" buzuq', encoding='utf-8'); (root / 'p' / 's1' / 'subagents' / 'agent-x1.jsonl').write_text(json.dumps(a(5, 'z', 50, model='claude-sonnet-5-6')), encoding='utf-8')
+        m = lambda *J: tuple(round(v) for v in waits(list(J), t0, t0 + timedelta(minutes=60)))
+        assert m(a(0, 'a', 1, tool='AskUserQuestion'), a(0, 'a', 1), u(20, done=['Bash0']), u(50, done=['AskUserQuestion0']), a(51, 'b', 1, None, None)) == (30, 0)  # work beside a question counts as work until it is done
+        assert m(a(0, 'a', 1, tool='AskUserQuestion'), u(40, 'human'), a(59, 'b', 1, None, None)) == (40, 19)  # an interrupted question does not hang for ever
         A = lambda **k: argparse.Namespace(**{**dict(agentga=False, agent=None, izoh='', commit='', natija='PASSED', yonalish='q', tur='kod', nom='n'), **k})
         def fails(f):
             try: f()

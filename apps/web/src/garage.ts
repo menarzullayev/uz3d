@@ -37,13 +37,13 @@ fleet.mesh.setInstanceCount(fleet.kinds.length * 7 + 220);
 let x = 0;
 fleet.kinds.forEach((k, n) => {
   const i = fleet.info[k],
-    gap = i.L > 5.3 ? 7 : 1.1;
-  x += i.W / 2 + (gap - 1.1);
+    gap = i.length > 5.3 ? 7 : 1.1;
+  x += i.width / 2 + (gap - 1.1);
   const [car] = [0, 1, 2].map((lod) =>
     fleet.still(k, lod, new THREE.Matrix4().makeTranslation(x, 0, -lod * 15), paint[n % paint.length]),
   );
-  places[k] = { x, L: i.L, car };
-  x += i.W / 2 + gap;
+  places[k] = { x, L: i.length, car };
+  x += i.width / 2 + gap;
 });
 scene.add(fleet.mesh);
 sun.position.x += x / 2;
@@ -56,20 +56,20 @@ const show = (k: string) => {
   last?.plain();
   last = p.car;
   p.car?.fine();
-  orbit.target.set(p.x, all ? 1 : i.H * 0.45, all ? -10 : 0);
-  const d = all ? x * 1.05 : i.L * 1.75;
+  orbit.target.set(p.x, all ? 1 : i.height * 0.45, all ? -10 : 0);
+  const d = all ? x * 1.05 : i.length * 1.75;
   camera.position.set(p.x + d * (all ? 0 : 0.62), all ? d * 0.42 : d * 0.3, d * 0.78);
   document
     .querySelectorAll('#panel button')
     .forEach((b) => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.k === k)));
   $('info').textContent = all
     ? "Oldinda to'liq, o'rtada o'rtacha, orqada uzoqdagi daraja"
-    : `${i.nomi}: ${i.L} x ${i.W} x ${i.H} m. Uchburchak: yaqinda ${i.uchburchak[0] + Object.values(i.wheel).reduce((a, w) => a + w.tri, 0)}, o'rtada ${i.uchburchak[1]}, uzoqda ${i.uchburchak[2]}`;
+    : `${i.name}: ${i.length} x ${i.width} x ${i.height} m. Uchburchak: yaqinda ${i.triangles[0] + Object.values(i.wheels).reduce((a, w) => a + w.triangles, 0)}, o'rtada ${i.triangles[1]}, uzoqda ${i.triangles[2]}`;
 };
 for (const k of ['', ...fleet.kinds]) {
   const b = document.createElement('button');
   b.dataset.k = k;
-  b.textContent = k ? fleet.info[k].nomi : 'Hammasi';
+  b.textContent = k ? fleet.info[k].name : 'Hammasi';
   b.onclick = () => show(k);
   $('panel').append(b);
 }
