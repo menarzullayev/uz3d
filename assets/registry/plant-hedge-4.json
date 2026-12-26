@@ -1,0 +1,61 @@
+{
+  "code": "plant-hedge-4",
+  "kind": "plant",
+  "name": {
+    "uz": "Gulli buta",
+    "ru": "Цветущий куст",
+    "en": "Flowering bush"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "plants/plant-hedge-4/low-0.glb",
+        "bytes": 58716,
+        "sha256": "94cf433332f65e7e34c5bc4dfb8f2de20165581153423fb12f546fb50d45424e",
+        "triangles": 336
+      },
+      {
+        "path": "plants/plant-hedge-4/low-1.glb",
+        "bytes": 24220,
+        "sha256": "4775596d0c35bead40aa6adacb1fb48cddda05e8695fc85ff1e7a597ebb927ac",
+        "triangles": 46
+      }
+    ],
+    "mid": [
+      {
+        "path": "plants/plant-hedge-4/low-0.glb",
+        "bytes": 58716,
+        "sha256": "94cf433332f65e7e34c5bc4dfb8f2de20165581153423fb12f546fb50d45424e",
+        "triangles": 336
+      },
+      {
+        "path": "plants/plant-hedge-4/low-1.glb",
+        "bytes": 24220,
+        "sha256": "4775596d0c35bead40aa6adacb1fb48cddda05e8695fc85ff1e7a597ebb927ac",
+        "triangles": 46
+      }
+    ],
+    "high": [
+      {
+        "path": "plants/plant-hedge-4/high-0.glb",
+        "bytes": 99580,
+        "sha256": "cf971d5b0d415bbe569709eb7ed8156aeac1e84603e170dada8d73c4a4a3ef1f",
+        "triangles": 336
+      },
+      {
+        "path": "plants/plant-hedge-4/high-1.glb",
+        "bytes": 51596,
+        "sha256": "67104d4feda93e3819f1938b54f4eb671b0a6ba4b717cded0b59e6b92da1ddeb",
+        "triangles": 46
+      }
+    ]
+  },
+  "size": [1.408, 1.365, 1.126],
+  "source": [
+    {
+      "title": "Flowering bush (own model, pipeline/assets/make/shrub.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

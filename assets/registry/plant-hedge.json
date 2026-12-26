@@ -1,0 +1,61 @@
+{
+  "code": "plant-hedge",
+  "kind": "plant",
+  "name": {
+    "uz": "Kesilgan jonli devor",
+    "ru": "Живая изгородь",
+    "en": "Clipped hedge"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "plants/plant-hedge/low-0.glb",
+        "bytes": 65064,
+        "sha256": "e324bc60ec39ea88241a93acb8d0c5218781fd645465798961f6e52b736776b4",
+        "triangles": 340
+      },
+      {
+        "path": "plants/plant-hedge/low-1.glb",
+        "bytes": 26864,
+        "sha256": "6369c831449a58ec89197ab92076059e54de28fd370c66d25fb4be0164262f81",
+        "triangles": 50
+      }
+    ],
+    "mid": [
+      {
+        "path": "plants/plant-hedge/low-0.glb",
+        "bytes": 65064,
+        "sha256": "e324bc60ec39ea88241a93acb8d0c5218781fd645465798961f6e52b736776b4",
+        "triangles": 340
+      },
+      {
+        "path": "plants/plant-hedge/low-1.glb",
+        "bytes": 26864,
+        "sha256": "6369c831449a58ec89197ab92076059e54de28fd370c66d25fb4be0164262f81",
+        "triangles": 50
+      }
+    ],
+    "high": [
+      {
+        "path": "plants/plant-hedge/high-0.glb",
+        "bytes": 112076,
+        "sha256": "114c27c2a9d8a04efc7013f2535d95fba7212b43d03f8802438bae1a00ac4f18",
+        "triangles": 340
+      },
+      {
+        "path": "plants/plant-hedge/high-1.glb",
+        "bytes": 58600,
+        "sha256": "410b6ae602052b90dffcd231c15963337f429f5c4bee275fd0ac4a5d8b94e35d",
+        "triangles": 50
+      }
+    ]
+  },
+  "size": [0.978, 2.344, 1.002],
+  "source": [
+    {
+      "title": "Clipped hedge (own model, pipeline/assets/make/shrub.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}
