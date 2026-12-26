@@ -1,5 +1,6 @@
-// The player's car: keys and touch, the chase camera, and the mixed physics of @uz3d/core.
-import { type Input, type Level, type Prop, rapierPhysics } from '@uz3d/core/physics';
+// The player's car: keys and touch, the chase camera, and the driving physics of @uz3d/core.
+import { drivingPhysics, type Input, type Level, type Prop } from '@uz3d/core/physics';
+import type { VehicleKey } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
 import type { World } from '../world/prototype.ts';
@@ -60,10 +61,9 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
     trafficCount: world.cars.count,
     trafficSize: fleet.size,
   };
-  const physics = await rapierPhysics(level, true);
-
   const asked = ctx.params.get('car') ?? '';
-  let kind = fleet.info[asked] ? asked : 'cobalt';
+  let kind = (fleet.info[asked] ? asked : 'cobalt') as VehicleKey;
+  const physics = await drivingPhysics(level, kind);
   let paint = 0;
   const player = { position: new THREE.Vector3(), yaw: start.yaw, speed: 0, car: kind };
   ctx.provide('player', player);
@@ -100,8 +100,13 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
     };
   };
   button('car', () => {
-    kind = fleet.kinds[(fleet.kinds.indexOf(kind) + 1) % fleet.kinds.length];
-    choose();
+    // The next vehicle that fits here: with a car's nose to a wall there is no room for a bus.
+    for (let n = 1; n < fleet.kinds.length; n++) {
+      const next = fleet.kinds[(fleet.kinds.indexOf(kind) + n) % fleet.kinds.length] as VehicleKey;
+      if (!physics.use(next)) continue;
+      kind = next;
+      return choose();
+    }
   });
   button('paint', () => {
     paint = (paint + 1) % PAINT.length;
@@ -148,7 +153,7 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
     const pose = physics.pose();
     const [x, y, z] = pose.p;
     const q = pose.q;
-    fleet.drive(pose, 0.62);
+    fleet.drive(pose, physics.ride);
     player.position.set(x, y, z);
     player.speed = pose.speed;
     player.yaw = Math.atan2(2 * (q[0] * q[2] + q[3] * q[1]), 1 - 2 * (q[0] ** 2 + q[1] ** 2));
