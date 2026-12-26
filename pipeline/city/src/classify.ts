@@ -70,6 +70,8 @@ const number = (v: string | undefined, min: number, max: number) => {
 };
 export const levelsOf = (tags: Tags) => number(tags['building:levels'], 1, 100);
 export const heightOf = (tags: Tags) => number(tags.height, 2, 400);
+/** Where a part starts above the ground, in metres. */
+export const startOf = (tags: Tags) => number(tags.min_height, 0, 400);
 
 const isFlats = (tags: Tags) =>
   ['apartments', 'residential', 'dormitory'].includes(tags.building ?? tags['building:part']);

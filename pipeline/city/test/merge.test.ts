@@ -48,7 +48,7 @@ test('other footprints only where the map has none, parts instead of their outli
   const osm = [
     house('w1', 0, 0, 20),
     house('w2', 100, 0, 30),
-    { ...house('w3', 100, 0, 10), tags: { 'building:part': 'yes', height: '30', min_height: '3' } },
+    { ...house('w3', 100, 0, 25), tags: { 'building:part': 'yes', height: '30', min_height: '3' } },
   ];
   const others = [house('o1', 2, 2, 20), house('o2', 200, 0, 10), house('o3', -5, -5, 40)];
   const result = merge(osm, others, (x) => x / 100);
@@ -83,4 +83,70 @@ test('member ways that are no buildings and outlines drawn twice are left out', 
   assert.deepEqual(fromOsmium(line), []);
   const twice = [house('r1', 0, 0, 20), house('w1', 0, 0, 20)];
   assert.equal(merge(twice, [], () => 0).buildings.length, 1);
+});
+
+const shape = (id: string, rings: number[][], tags: Record<string, string> = {}): Footprint => ({
+  id,
+  tags: { building: 'yes', ...tags },
+  rings,
+});
+const ids = (osm: Footprint[], others: Footprint[] = []) =>
+  merge(osm, others, () => 0)
+    .buildings.map((b) => b.id)
+    .sort();
+
+test('overlap is measured by area, also where the middle lies outside the shape', () => {
+  const corner = [0, 0, 40, 0, 40, 8, 8, 8, 8, 40, 0, 40];
+  assert.deepEqual(ids([shape('w1', [corner])], [shape('o1', [corner])]), ['w1']);
+  assert.deepEqual(ids([house('w1', 0, 0, 20)], [house('o1', 11, 0, 20)]), ['w1']);
+  assert.deepEqual(ids([house('w1', 0, 0, 20)], [house('o1', 19, 0, 20)]), ['o1', 'w1']);
+});
+
+test('a small part does not remove the building, and of twin outlines the courtyard stays', () => {
+  const stair = shape('w2', [square(1, 1, 5)], { 'building:part': 'yes' });
+  assert.deepEqual(ids([house('w1', 0, 0, 40), stair]), ['w1', 'w2']);
+  const block = [square(0, 0, 40), square(10, 10, 20)];
+  assert.deepEqual(ids([shape('w1', [block[0]]), shape('r1', block)]), ['r1']);
+});
+
+test('floors are not borrowed across unlike uses', () => {
+  const flats = { 'building:levels': '9' };
+  const osm = [
+    house('w1', 0, 0, 30, flats),
+    house('w2', 50, 0, 30, flats),
+    house('w3', 100, 0, 30, { building: 'industrial' }),
+  ];
+  const by = Object.fromEntries(merge(osm, [], () => 0).buildings.map((b) => [b.id, b]));
+  assert.equal(by.w3.source, 'default');
+});
+
+test('a part that starts higher keeps its start, in the floor height of its kind', () => {
+  const part = (id: string, x: number, tags: Record<string, string>) =>
+    shape(id, [square(x, 0, 20)], { building: 'office', ...tags });
+  const osm = [
+    part('w1', 0, { 'building:min_level': '10', 'building:levels': '12' }),
+    part('w2', 100, { 'building:min_level': '10' }),
+    part('w3', 200, { min_height: '3,5', height: '20' }),
+    part('w4', 300, { min_height: '-2' }),
+  ];
+  const by = Object.fromEntries(merge(osm, [], () => 0).buildings.map((b) => [b.id, b]));
+  assert.deepEqual([by.w1.from, by.w1.height], [36, 43.2]);
+  assert.deepEqual([by.w2.from, by.w2.height, by.w2.levels], [36, 46.8, 13]);
+  assert.equal(by.w3.from, 3.5);
+  assert.equal(by.w4.from, 0);
+});
+
+test('a part tag saying no is no part', () => {
+  const ring = [
+    [69.2797, 41.3113],
+    [69.2798, 41.3113],
+    [69.2798, 41.3114],
+    [69.2797, 41.3113],
+  ];
+  const line = JSON.stringify({
+    id: 'a2',
+    properties: { 'building:part': 'no' },
+    geometry: { type: 'Polygon', coordinates: [ring] },
+  });
+  assert.deepEqual(fromOsmium(line), []);
 });

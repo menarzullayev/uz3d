@@ -54,6 +54,31 @@ export function boxiness(ring: number[]): number {
   return best ? Math.min(1, Math.abs(area(ring)) / best) : 0;
 }
 
+/** Points spread over the inside of a polygon, x, z pairs: for measuring how much of it something else covers. */
+export function fill(rings: number[][], n = 6): number[] {
+  const [x0, z0, x1, z1] = bounds(rings[0]);
+  const out: number[] = [];
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < n; j++) {
+      const x = x0 + ((x1 - x0) * (i + 0.5)) / n;
+      const z = z0 + ((z1 - z0) * (j + 0.5)) / n;
+      if (contains(rings, x, z)) out.push(x, z);
+    }
+  // A shape thinner than the steps: finer ones, down to its first corner.
+  if (out.length) return out;
+  return n < 48 ? fill(rings, n * 2) : [rings[0][0], rings[0][1]];
+}
+
+/** Which part of the points lies inside any of the polygons, 0..1. */
+export function covered(points: number[], polygons: Iterable<number[][]>): number {
+  const left = new Set(Array.from({ length: points.length / 2 }, (_, i) => i * 2));
+  for (const rings of polygons) {
+    for (const i of left) if (contains(rings, points[i], points[i + 1])) left.delete(i);
+    if (!left.size) break;
+  }
+  return 1 - (left.size * 2) / points.length;
+}
+
 /** Items by the grid cells their bounding box touches. */
 export class Buckets<T> {
   private readonly cells = new Map<string, T[]>();
