@@ -5,10 +5,10 @@ import fs from 'node:fs';
 const FLOOR = 30;
 const DROP = 0.1;
 const COLUMNS =
-  'date,commit,device,tier,screen,frames,fps,p95ms,calls,triangles,loadSeconds,downloadMB,tempBefore,tempAfter,ok'.split(
+  'date,commit,device,tier,screen,frames,fps,p95ms,calls,triangles,loadSeconds,downloadMB,tempBefore,tempAfter,query,accepted'.split(
     ',',
   );
-const TEXT = new Set(['date', 'commit', 'device', 'tier', 'screen']);
+const TEXT = new Set(['date', 'commit', 'device', 'tier', 'screen', 'query']);
 
 export function read(file) {
   if (!fs.existsSync(file)) return [];
@@ -31,18 +31,27 @@ const median = (v) => {
 const same = (a, b) => ['device', 'tier', 'frames', 'screen'].every((k) => a[k] === b[k]);
 
 /**
- * Why this run is bad news (`warnings`, empty when it is fine) and whether it counts for what is usual (`ok`).
- * A run is compared with the last five good runs of the same kind. A run below the floor still counts,
- * or a slow phone would never notice that it became slower.
+ * Why this run is bad news (`warnings`, empty when it is fine) and whether it is slower than it used to be.
+ * "Used to be" is the best median of five runs in a row of the same kind, so that many small losses add up;
+ * it starts again at the last run that was accepted as the new normal.
  */
 export function judge(history, run) {
   const warnings = [];
   if (run.fps < FLOOR) warnings.push(`below ${FLOOR} frames a second: ${run.fps}`);
-  const before = history.filter((r) => r.ok && same(r, run)).slice(-5);
-  const usual = before.length && median(before.map((r) => r.fps));
-  const slower = usual && run.fps < usual * (1 - DROP);
+  const kin = history.filter((r) => same(r, run) && !r.commit.endsWith('+'));
+  const fps = kin
+    .slice(
+      Math.max(
+        0,
+        kin.findLastIndex((r) => r.accepted),
+      ),
+    )
+    .map((r) => r.fps);
+  const full = Math.min(5, fps.length);
+  const usual = full ? Math.max(...fps.slice(full - 1).map((_, i) => median(fps.slice(i, i + full)))) : 0;
+  const slower = run.fps < usual * (1 - DROP);
   if (slower) warnings.push(`${Math.round((1 - run.fps / usual) * 100)}% slower than usual (${usual} frames a second)`);
-  return { warnings, ok: slower ? 0 : 1 };
+  return { warnings, slower };
 }
 
 /** ISO week, "2026-W53": the week belongs to the year of its Thursday. */
@@ -53,11 +62,11 @@ export function week(date) {
   return `${year}-W${String(1 + Math.floor((d - Date.UTC(year, 0, 1)) / 604_800_000)).padStart(2, '0')}`;
 }
 
-/** One line per week, device and quality: the median frames a second and the change against the week before. */
+/** One line per week and kind of run: the median frames a second and the change against the week before. */
 export function weekly(history) {
   const groups = new Map();
   for (const r of history) {
-    const key = `${r.device} ${r.tier}`;
+    const key = `${r.device} ${r.tier} ${r.screen} n=${r.frames}`;
     const weeks = groups.get(key) ?? groups.set(key, new Map()).get(key);
     const list = weeks.get(week(r.date)) ?? weeks.set(week(r.date), []).get(week(r.date));
     list.push(r.fps);
