@@ -39,3 +39,20 @@ test('movement: speed limit, city edge, old and wrapped sequence numbers', () =>
   b.x = 0;
   assert.ok(w.apply(b, m(0, 1), 4000), 'counter wrapped');
 });
+
+test('many small steps get no farther than one big one', () => {
+  const w = new World();
+  const b = w.add(0, 0, 0, 0);
+  const go = (now: number, step: number) => {
+    const from = b.ack;
+    for (let i = 1; i <= 2000; i++)
+      w.apply(b, { seq: from + i, x: b.x + step, y: b.y, z: 0, yaw: Math.PI / 2, gas: 1, steer: 0, flags: 0 }, now);
+  };
+  go(0, 2);
+  assert.ok(b.x <= 5, `at once ${b.x}`);
+  go(1000, 2);
+  assert.ok(b.x > 60 && b.x <= 80, `after a second ${b.x}`);
+  go(100_000, 2);
+  assert.ok(b.x <= 230, `a long silence saves up two seconds only: ${b.x}`);
+  assert.ok(Math.abs(b.speed) <= 75);
+});
