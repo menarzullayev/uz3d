@@ -10,42 +10,42 @@
     "low": [
       {
         "path": "plants/plant-flowers-4/low-0.glb",
-        "bytes": 50456,
-        "sha256": "b3146fac6fc28dcede7c8428b05e0ebb10003861ce53800b38633600f130375a",
+        "bytes": 50216,
+        "sha256": "0c71562ed225dfc600d850bd33c177afc14983225bdb335fc5c5614e6cacc91d",
         "triangles": 392
       },
       {
         "path": "plants/plant-flowers-4/low-1.glb",
-        "bytes": 20972,
-        "sha256": "3f7405c6d6ec8f577ae7666e63dc531d9c46604eb371bb0f2a3e1659b89166b3",
+        "bytes": 20956,
+        "sha256": "383131bffdf164a6d79a7591d82016b618ac79286f2c2b27a41a55f85e9578f7",
         "triangles": 58
       }
     ],
     "mid": [
       {
         "path": "plants/plant-flowers-4/low-0.glb",
-        "bytes": 50456,
-        "sha256": "b3146fac6fc28dcede7c8428b05e0ebb10003861ce53800b38633600f130375a",
+        "bytes": 50216,
+        "sha256": "0c71562ed225dfc600d850bd33c177afc14983225bdb335fc5c5614e6cacc91d",
         "triangles": 392
       },
       {
         "path": "plants/plant-flowers-4/low-1.glb",
-        "bytes": 20972,
-        "sha256": "3f7405c6d6ec8f577ae7666e63dc531d9c46604eb371bb0f2a3e1659b89166b3",
+        "bytes": 20956,
+        "sha256": "383131bffdf164a6d79a7591d82016b618ac79286f2c2b27a41a55f85e9578f7",
         "triangles": 58
       }
     ],
     "high": [
       {
         "path": "plants/plant-flowers-4/high-0.glb",
-        "bytes": 81456,
-        "sha256": "a709d43d76ad580be8f7c3fb43eebc4a695942b0a560ec84b486e7750fb14d0d",
+        "bytes": 81296,
+        "sha256": "03f23f228281e826b4eab46a8c4f640e10e9e3fdc2080927157c3ad56ba0dd5d",
         "triangles": 392
       },
       {
         "path": "plants/plant-flowers-4/high-1.glb",
-        "bytes": 42820,
-        "sha256": "570298880ef1c344c9c41035ee0f7029663bb1ca4ef0f30c709cc13803687156",
+        "bytes": 42580,
+        "sha256": "a927f1caff522924880c2906b0763e9ad89fc8168ae95a8242ad47745e536269",
         "triangles": 58
       }
     ]

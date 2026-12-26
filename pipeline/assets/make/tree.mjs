@@ -82,7 +82,7 @@ const DETAIL = [
 const UP = new Vector3(0, 1, 0);
 
 /** Trunk, branch segments and leaf card places of one tree. */
-function grow(name, level, seed) {
+function grow(name, level, seed, budget = Infinity) {
   const tree = SPECIES[name];
   const detail = DETAIL[level];
   const rnd = random(`${name}${seed}${level}`);
@@ -124,7 +124,10 @@ function grow(name, level, seed) {
   }
   const leaves = [];
   const half = tree.card * detail.size * 0.5;
-  for (let i = 0; i < detail.cards; i++) {
+  // A card is two triangles, a branch two per side: the cards take what the budget leaves.
+  const wood = limbs.reduce((sum, _, i) => sum + 2 * (i < 2 ? detail.sides : detail.twigSides), 0);
+  const cards = Math.min(detail.cards, Math.floor((budget - wood) / 2));
+  for (let i = 0; i < cards; i++) {
     // Half of the cards gather around branch ends, the rest fill the crown near its surface.
     let at;
     if (i % 2) at = tips[i % tips.length].clone().add(new Vector3(rnd(-1, 1), rnd(-0.7, 0.7), rnd(-1, 1)));
@@ -184,7 +187,7 @@ async function picture(name, wide, high, seed) {
     .toBuffer();
 }
 
-export default async function make(_, level, { species, seed = '' }) {
+export default async function make(_, level, { species, seed = '', budget }) {
   const tree = SPECIES[species];
   if (!tree) throw new Error(`no tree species "${species}"`);
   const mesh = builder();
@@ -205,7 +208,7 @@ export default async function make(_, level, { species, seed = '' }) {
     }
     return mesh.document(await picture(species, wide, high, seed));
   }
-  const { limbs, leaves } = grow(species, level, seed);
+  const { limbs, leaves } = grow(species, level, seed, budget[level]);
   const detail = DETAIL[level];
   limbs.forEach(([a, b, r0, r1], i) => mesh.tube(a, b, r0, r1, i < 2 ? detail.sides : detail.twigSides));
   for (const leaf of leaves) mesh.card(leaf.at, leaf.right, leaf.up, leaf.normal);

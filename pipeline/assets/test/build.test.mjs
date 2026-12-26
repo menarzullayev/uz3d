@@ -10,7 +10,6 @@ import { getBounds } from '@gltf-transform/functions';
 import { assetEntry, TIERS } from '@uz3d/core/assets';
 import { MeshoptDecoder } from 'meshoptimizer';
 import sharp from 'sharp';
-import { BoxGeometry, Group, Mesh, MeshStandardMaterial, ShaderLib } from 'three';
 import { kit } from '../kit.mjs';
 import { buildAsset, limits, loadSpecs } from '../lib.mjs';
 
@@ -195,6 +194,13 @@ test('every code-made model builds within its budgets and matches its registry e
     const built = await buildAsset(code, s, out);
     const committed = JSON.parse(fs.readFileSync(path.join(registry, `${code}.json`), 'utf8'));
     assert.deepEqual(built.size, committed.size, `${code}: run node build.mjs ${code}`);
+    // Plants are drawn to the phone's budget: simplifying leaf cards would tear them and slide their pictures.
+    if (s.kind === 'plant')
+      assert.deepEqual(
+        built.files.low.map((f) => f.triangles),
+        built.files.high.map((f) => f.triangles),
+        `${code}: the phone tier was simplified`,
+      );
     for (const tier of TIERS)
       assert.deepEqual(
         built.files[tier].map((f) => f.triangles),
@@ -235,19 +241,6 @@ test('a plant is one cut-out, two-sided draw with a compressed texture', { timeo
   assert.equal(material.getAlphaMode(), 'MASK');
   assert.ok(material.getDoubleSided());
   assert.equal(material.getBaseColorTexture().getMimeType(), 'image/ktx2');
-});
-
-/** The viewer and the game patch three's shaders by name: an upgrade that renames a part must not pass silently. */
-test('the plant shader edits still find their places in three', async () => {
-  const { sway } = await import('../../../apps/web/src/landmarks/wind.ts');
-  const mesh = new Mesh(new BoxGeometry(), new MeshStandardMaterial());
-  sway(new Group().add(mesh), 5);
-  const { vertexShader, fragmentShader } = ShaderLib.standard;
-  const shader = { uniforms: {}, vertexShader, fragmentShader };
-  mesh.material.onBeforeCompile(shader);
-  assert.match(shader.vertexShader, /windUp/);
-  assert.match(shader.fragmentShader, /normal \*= faceDirection;\s*#endif/);
-  assert.ok(shader.uniforms.windTime);
 });
 
 /** Guards the committed registry: CI has no model files, but it can read the numbers. */

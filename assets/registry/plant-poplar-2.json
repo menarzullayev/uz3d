@@ -10,14 +10,14 @@
     "low": [
       {
         "path": "plants/plant-poplar-2/low-0.glb",
-        "bytes": 118952,
-        "sha256": "43b08203eef99bf9619976db91362686b547c7ed645b492eb84a620169b0afdf",
-        "triangles": 1193
+        "bytes": 118776,
+        "sha256": "df27d249f25bf5a8801e95eb12269c6c70b81c7d37daa122c0d75e3c52ead15f",
+        "triangles": 1200
       },
       {
         "path": "plants/plant-poplar-2/low-1.glb",
-        "bytes": 57160,
-        "sha256": "bda616732fce8390b483c209ad7de80d302033ba4f8323c40c9b6153fd2bbe94",
+        "bytes": 56896,
+        "sha256": "f1b3e87961e58f3c476ef31fea61354dd52c7236320546c5817e1b8bf37223ad",
         "triangles": 250
       },
       {
@@ -29,16 +29,16 @@
     ],
     "mid": [
       {
-        "path": "plants/plant-poplar-2/mid-0.glb",
-        "bytes": 119576,
-        "sha256": "6be9903a7af06b1b7bc93e04c873b93fb3bc34ed6e88670fff3b579c3880adc4",
-        "triangles": 1234
+        "path": "plants/plant-poplar-2/low-0.glb",
+        "bytes": 118776,
+        "sha256": "df27d249f25bf5a8801e95eb12269c6c70b81c7d37daa122c0d75e3c52ead15f",
+        "triangles": 1200
       },
       {
-        "path": "plants/plant-poplar-2/mid-1.glb",
-        "bytes": 57536,
-        "sha256": "8e93d0d89e775449dd2ae7d7b3130767969c585b4a3d0a8c39bc2c4a90074b32",
-        "triangles": 276
+        "path": "plants/plant-poplar-2/low-1.glb",
+        "bytes": 56896,
+        "sha256": "f1b3e87961e58f3c476ef31fea61354dd52c7236320546c5817e1b8bf37223ad",
+        "triangles": 250
       },
       {
         "path": "plants/plant-poplar-2/low-2.glb",
@@ -49,16 +49,16 @@
     ],
     "high": [
       {
-        "path": "plants/plant-poplar-2/mid-0.glb",
-        "bytes": 119576,
-        "sha256": "6be9903a7af06b1b7bc93e04c873b93fb3bc34ed6e88670fff3b579c3880adc4",
-        "triangles": 1234
+        "path": "plants/plant-poplar-2/low-0.glb",
+        "bytes": 118776,
+        "sha256": "df27d249f25bf5a8801e95eb12269c6c70b81c7d37daa122c0d75e3c52ead15f",
+        "triangles": 1200
       },
       {
         "path": "plants/plant-poplar-2/high-1.glb",
-        "bytes": 97040,
-        "sha256": "85ca8646552a4a295e213f9d503bdc4b27ddf948e4697959b846597055a39049",
-        "triangles": 276
+        "bytes": 96400,
+        "sha256": "f3ffcc6ec1017107b0c995dd6cd2f626ca8bee0a0dbf37a31b4fe4c32c692405",
+        "triangles": 250
       },
       {
         "path": "plants/plant-poplar-2/high-2.glb",

@@ -11,13 +11,13 @@
       {
         "path": "plants/plant-hedge-4/low-0.glb",
         "bytes": 58716,
-        "sha256": "250d48273a2f2ab6b9b9f83075ac5e0cb8ac87a4d593a856896f1852ba426245",
+        "sha256": "94cf433332f65e7e34c5bc4dfb8f2de20165581153423fb12f546fb50d45424e",
         "triangles": 336
       },
       {
         "path": "plants/plant-hedge-4/low-1.glb",
         "bytes": 24220,
-        "sha256": "17a685218f1fe964f30965c5872ebd87ba5f87914ba4a021723ba8776010cf73",
+        "sha256": "4775596d0c35bead40aa6adacb1fb48cddda05e8695fc85ff1e7a597ebb927ac",
         "triangles": 46
       }
     ],
@@ -25,13 +25,13 @@
       {
         "path": "plants/plant-hedge-4/low-0.glb",
         "bytes": 58716,
-        "sha256": "250d48273a2f2ab6b9b9f83075ac5e0cb8ac87a4d593a856896f1852ba426245",
+        "sha256": "94cf433332f65e7e34c5bc4dfb8f2de20165581153423fb12f546fb50d45424e",
         "triangles": 336
       },
       {
         "path": "plants/plant-hedge-4/low-1.glb",
         "bytes": 24220,
-        "sha256": "17a685218f1fe964f30965c5872ebd87ba5f87914ba4a021723ba8776010cf73",
+        "sha256": "4775596d0c35bead40aa6adacb1fb48cddda05e8695fc85ff1e7a597ebb927ac",
         "triangles": 46
       }
     ],
@@ -39,18 +39,18 @@
       {
         "path": "plants/plant-hedge-4/high-0.glb",
         "bytes": 99580,
-        "sha256": "828cc0e67a74a31bd0a29ca31d9a843ec1bb2f0efc51534cde255d4100862a75",
+        "sha256": "cf971d5b0d415bbe569709eb7ed8156aeac1e84603e170dada8d73c4a4a3ef1f",
         "triangles": 336
       },
       {
         "path": "plants/plant-hedge-4/high-1.glb",
         "bytes": 51596,
-        "sha256": "a2359a4e41df51aa405f0d637b0569e7dfac806ce4377d0528632edeb518cb2e",
+        "sha256": "67104d4feda93e3819f1938b54f4eb671b0a6ba4b717cded0b59e6b92da1ddeb",
         "triangles": 46
       }
     ]
   },
-  "size": [1.408, 1.365, 1.195],
+  "size": [1.408, 1.365, 1.126],
   "source": [
     {
       "title": "Flowering bush (own model, pipeline/assets/make/shrub.mjs)",

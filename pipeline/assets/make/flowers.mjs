@@ -23,9 +23,10 @@ const head = ({ bloom, heart, petals }, x, y, r) => {
 
 async function picture(kind, rnd) {
   const parts = [];
+  const apart = Math.min(95, 188 / (kind.heads - 1)); // the side view is 384 px wide
   // Stems with leaves, then the blooms on top of them: the tallest in the middle.
   for (let i = 0; i < kind.heads; i++) {
-    const x = 192 + (i - (kind.heads - 1) / 2) * 95 + rnd(-20, 20);
+    const x = 192 + (i - (kind.heads - 1) / 2) * apart + rnd(-20, 20);
     const y = i === Math.floor(kind.heads / 2) ? 105 : rnd(150, 300);
     parts.push(`<path d="M192,768 Q${x},560 ${x},${y}" stroke="#3f6b2a" stroke-width="16" fill="none"/>`);
     parts.push(head(kind, x, y, kind.heads === 1 ? 110 : 78));

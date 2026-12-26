@@ -387,7 +387,14 @@ export async function buildAsset(code, spec, { assets, registry }) {
   // New files first, then the entry that names them, then the stale ones: a failure half way loses nothing.
   const put = (file, data) => {
     fs.writeFileSync(`${file}.tmp`, data);
-    fs.renameSync(`${file}.tmp`, file);
+    // Windows will not replace a file that a running viewer is reading at that moment: try again for two seconds.
+    for (let left = 20; ; left--)
+      try {
+        return fs.renameSync(`${file}.tmp`, file);
+      } catch (e) {
+        if (e.code !== 'EPERM' || !left) throw e;
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+      }
   };
   const names = new Set();
   for (const [name, bytes] of written.values()) {

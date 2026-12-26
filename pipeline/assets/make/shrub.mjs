@@ -73,8 +73,6 @@ export default async function make(_, level, { shrub }) {
       const r = rnd(0.75, 0.95) * (kind.ragged ? rnd(0.75, 1.3) : 1);
       at = new Vector3(out.x * x * r, y + out.y * y * r, out.z * z * r);
     }
-    // Leaves never go under the ground.
-    at.y = Math.max(at.y, half * 0.8);
     const face = out
       .clone()
       .add(new Vector3(rnd(-0.5, 0.5), rnd(-0.5, 0.5), rnd(-0.5, 0.5)))
@@ -83,6 +81,8 @@ export default async function make(_, level, { shrub }) {
     if (right.lengthSq() < 0.01) right.set(1, 0, 0);
     right.normalize().applyAxisAngle(face, rnd(-0.8, 0.8));
     const up = face.clone().cross(right);
+    // Leaves never go under the ground: the lowest corner of the tilted card stays above it.
+    at.y = Math.max(at.y, half * (Math.abs(right.y) + Math.abs(up.y)));
     mesh.card(at, right.multiplyScalar(half), up.multiplyScalar(half), out.addScaledVector(UP, 0.5).normalize());
   }
   return mesh.document(await atlas({ shape: 'oval', ...kind.leaf }, '#5b4a3c', random(shrub)));

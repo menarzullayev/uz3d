@@ -10,15 +10,15 @@
     "low": [
       {
         "path": "plants/plant-spruce-2/low-0.glb",
-        "bytes": 171836,
-        "sha256": "482efb40a44d39c1f483f7249f596f445cbf42ab2cc745fb5f02c00e76a93d54",
-        "triangles": 1195
+        "bytes": 171684,
+        "sha256": "80f5876ce0d444b66f534b4e828f1ce5bc07d6657bcfeb7d0531fd368c63676f",
+        "triangles": 1200
       },
       {
         "path": "plants/plant-spruce-2/low-1.glb",
-        "bytes": 72024,
-        "sha256": "a791460d2ceccce58d4f09bf72c95d263d5626d08303585ff06657991328ea00",
-        "triangles": 245
+        "bytes": 71908,
+        "sha256": "2ffc90f768a80d33909fa33fc1802393595f4097bdb40bb10c34863fdb51fe4b",
+        "triangles": 250
       },
       {
         "path": "plants/plant-spruce-2/low-2.glb",
@@ -29,16 +29,16 @@
     ],
     "mid": [
       {
-        "path": "plants/plant-spruce-2/mid-0.glb",
-        "bytes": 172492,
-        "sha256": "901140150c0b1542799ccc98d5bc3fd3f5260153ed4cadec6ad56fc02551dcc8",
-        "triangles": 1234
+        "path": "plants/plant-spruce-2/low-0.glb",
+        "bytes": 171684,
+        "sha256": "80f5876ce0d444b66f534b4e828f1ce5bc07d6657bcfeb7d0531fd368c63676f",
+        "triangles": 1200
       },
       {
-        "path": "plants/plant-spruce-2/mid-1.glb",
-        "bytes": 72544,
-        "sha256": "3497c97c0f2a3036fa54c44a3bf31a28f73d72cf2a9d0cb7e5036679364673d6",
-        "triangles": 276
+        "path": "plants/plant-spruce-2/low-1.glb",
+        "bytes": 71908,
+        "sha256": "2ffc90f768a80d33909fa33fc1802393595f4097bdb40bb10c34863fdb51fe4b",
+        "triangles": 250
       },
       {
         "path": "plants/plant-spruce-2/low-2.glb",
@@ -49,16 +49,16 @@
     ],
     "high": [
       {
-        "path": "plants/plant-spruce-2/mid-0.glb",
-        "bytes": 172492,
-        "sha256": "901140150c0b1542799ccc98d5bc3fd3f5260153ed4cadec6ad56fc02551dcc8",
-        "triangles": 1234
+        "path": "plants/plant-spruce-2/low-0.glb",
+        "bytes": 171684,
+        "sha256": "80f5876ce0d444b66f534b4e828f1ce5bc07d6657bcfeb7d0531fd368c63676f",
+        "triangles": 1200
       },
       {
         "path": "plants/plant-spruce-2/high-1.glb",
-        "bytes": 149508,
-        "sha256": "f4ac58ca014647b545d31fad904853c69dc17854fee7ad5a5c805ec6f2fef55b",
-        "triangles": 276
+        "bytes": 148872,
+        "sha256": "115afdef00403bf57484a02637b2e41b9879af32b211061cc6c1ceab891ca5a7",
+        "triangles": 250
       },
       {
         "path": "plants/plant-spruce-2/high-2.glb",
