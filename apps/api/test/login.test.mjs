@@ -1,5 +1,6 @@
 // Signing in with Google and Telegram, against a stand-in provider that signs like they do.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { after, before, test } from 'node:test';
 import { exportJWK, exportSPKI, generateKeyPair, SignJWT } from 'jose';
@@ -45,6 +46,8 @@ after(async () => {
 });
 
 let n = 0;
+const VERIFIER = 'v'.repeat(43);
+const NONCE = createHash('sha256').update(VERIFIER).digest('base64url');
 const now = () => Math.floor(Date.now() / 1000);
 /** A token as the provider would make it; `over` replaces claims, `key` and `header` forge it. */
 const idToken = (sub, over = {}, key = mine.privateKey, header = { alg: 'RS256', kid: 'k1' }) =>
@@ -55,6 +58,7 @@ const idToken = (sub, over = {}, key = mine.privateKey, header = { alg: 'RS256',
     iat: now(),
     exp: now() + 3600,
     jti: `${++n}`,
+    nonce: NONCE,
     name: 'Real Name',
     email: 'someone@example.com',
     ...over,
@@ -77,7 +81,7 @@ async function call(route, { body, token, method = 'POST' } = {}) {
   return { status: r.status, body: text ? JSON.parse(text) : undefined };
 }
 const signIn = async (idTokenPromise, { provider: p = 'google', token } = {}) =>
-  call(`/auth/login/${p}`, { body: { idToken: await idTokenPromise }, token });
+  call(`/auth/login/${p}`, { body: { idToken: await idTokenPromise, verifier: VERIFIER }, token });
 const guest = async () => (await call('/auth/guest')).body;
 const accounts = async () => (await rows('select count(*)::int as n from iam.account'))[0].n;
 const identities = (code) =>
@@ -129,12 +133,39 @@ test('a sign-in is never moved between accounts, and there is one per provider',
   assert.equal((await identities(owner.body.account.code)).length, 1);
 
   const [x, y] = await Promise.all(['g-4', 'g-5'].map((s) => signIn(idToken(s), { token: g.token })));
-  assert.deepEqual([x.status, y.status].sort(), [200, 409], 'two additions at once');
+  assert.deepEqual([x.status, y.status].sort(), [200, 401], 'two additions at once: the token is replaced once');
   assert.equal((await identities(g.account.code)).length, 1);
+  const h = await guest();
+  const two = await Promise.all([
+    signIn(idToken('g-11'), { token: h.token }),
+    signIn(telegram('t-11'), { provider: 'telegram', token: h.token }),
+  ]);
+  assert.deepEqual(two.map((r) => r.status).sort(), [200, 401], 'two providers at once');
+  assert.equal((await identities(h.account.code)).length, 1);
 
   const before = await accounts();
   assert.equal((await signIn(idToken('g-6'), { token: `${g.token}x` })).status, 401);
   assert.equal(await accounts(), before, 'a dead session does not quietly make a new account');
+});
+
+test('an old session cannot add a way in to an account that already has one', async () => {
+  const a = await signIn(idToken('g-12'));
+  const age = (token) =>
+    db.query("update iam.session set created_at = now() - interval '11 minutes' where id = $1", [token.split('.')[0]]);
+  await age(a.body.token);
+  const thief = await signIn(telegram('t-thief'), { provider: 'telegram', token: a.body.token });
+  assert.equal(thief.status, 403);
+  assert.equal(thief.body.message, 'sign in again first');
+  assert.equal((await identities(a.body.account.code)).length, 1);
+  assert.equal((await call('/me', { method: 'GET', token: a.body.token })).status, 200, 'the session goes on');
+  assert.equal((await signIn(idToken('g-12'), { token: a.body.token })).status, 200, 'nothing is added');
+  const fresh = await signIn(idToken('g-12'));
+  const added = await signIn(telegram('t-12'), { provider: 'telegram', token: fresh.body.token });
+  assert.equal(added.status, 200);
+
+  const g = await guest();
+  await age(g.token);
+  assert.equal((await signIn(idToken('g-13'), { token: g.token })).status, 200, 'an old guest has no other way');
 });
 
 test('two first sign-ins at once make one account', async () => {
@@ -175,6 +206,8 @@ test('forged, foreign, old and repeated tokens are refused and make nothing', as
     'public key as a secret': await idToken('x', {}, hmac, { alg: 'HS256', kid: 'k1' }),
     unsigned: `${none}.${body}.`,
     'changed claims': `${head}.${Buffer.from('{"sub":"admin"}').toString('base64url')}.${signature}`,
+    'no nonce': await idToken('x', { nonce: undefined }),
+    "another client's nonce": await idToken('x', { nonce: 'n'.repeat(43) }),
     'no subject': await idToken(undefined),
     'empty subject': await idToken(''),
     'number subject': await idToken(7),
@@ -182,7 +215,19 @@ test('forged, foreign, old and repeated tokens are refused and make nothing', as
     garbage: 'not.a.token',
   };
   for (const [what, token] of Object.entries(bad)) assert.equal((await signIn(token)).status, 401, what);
-  for (const body of [undefined, {}, { idToken: 5 }, { idToken: 'x'.repeat(8193) }, { idToken: 'x', admin: true }])
+  const stolen = await idToken('x');
+  const wrong = await call('/auth/login/google', { body: { idToken: stolen, verifier: 'w'.repeat(43) } });
+  assert.equal(wrong.status, 401, 'the token alone is not enough');
+  const v = VERIFIER;
+  for (const body of [
+    undefined,
+    {},
+    { idToken: 'x' },
+    { idToken: 5, verifier: v },
+    { idToken: 'x'.repeat(8193), verifier: v },
+    { idToken: 'x', verifier: 'short' },
+    { idToken: 'x', verifier: v, admin: true },
+  ])
     assert.equal((await call('/auth/login/google', { body })).status, 400, JSON.stringify(body)?.slice(0, 40));
   for (const p of ['oneid', 'toString', '__proto__'])
     assert.equal((await signIn(idToken('x'), { provider: p })).status, 404, p);
@@ -192,12 +237,17 @@ test('forged, foreign, old and repeated tokens are refused and make nothing', as
 test('a token too old for a sign-in is refused', async () => {
   let time = now();
   const tokens = new IdTokens(issuers(), () => time);
+  const use = (token) => tokens.subject('google', token, VERIFIER);
   time += 1000;
-  await assert.rejects(tokens.subject('google', await idToken('x', { iat: time - 320 })), { status: 401 });
-  assert.deepEqual(await tokens.subject('google', await idToken('x', { iat: time - 200 })), {
-    provider: 'google',
-    subject: 'x',
-  });
+  await assert.rejects(use(await idToken('x', { iat: time - 320 })), { status: 401 });
+  assert.deepEqual(await use(await idToken('x', { iat: time - 200 })), { provider: 'google', subject: 'x' });
+
+  const iat = time;
+  const last = await idToken('y', { iat });
+  await use(last);
+  time = iat + 310.5; // the last moment the age check lets it through
+  await use(await idToken('z', { iat: Math.floor(time) })); // another sign-in clears out what has run out
+  await assert.rejects(use(last), { status: 401 });
 });
 
 test('a closed account does not sign in', async () => {

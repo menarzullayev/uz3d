@@ -25,9 +25,11 @@ Ma'lum kamçilik: seansdan çiqiş öyindagi ulanişni uzmaydi va oldin olingan 
 
 ## Google va Telegram
 
-Mijoz provayder tugmasidan ID token (OpenID Connect) oladi va `{idToken}` qilib yuboradi. `Authorization`
-bölmasa — şu kirişga bog'langan akkaunt oçiladi, bölmasa yangisi yaratiladi. `Authorization` bilan — kiriş şu
-akkauntga qöşiladi (mehmon hamma narsasi bilan `active` böladi) va eski token örniga yangisi beriladi.
+Mijoz tasodifiy `verifier` (kamida 32 belgi) yasaydi, uning SHA-256 qiymatini (base64url) provayderga `nonce`
+qilib beradi, qaytgan ID tokenni `{idToken, verifier}` qilib yuboradi. `Authorization` bölmasa — şu kirişga
+bog'langan akkaunt oçiladi, bölmasa yangisi yaratiladi. `Authorization` bilan — kiriş şu akkauntga qöşiladi
+(mehmon hamma narsasi bilan `active` böladi) va eski token örniga yangisi beriladi. Kiriş usuli bor akkauntga
+yana bittasini qöşiş uçun seans 10 daqiqadan yangi bölişi kerak (`403 sign in again first`).
 
 - `409` — bu kiriş boşqa akkauntniki yoki akkauntda şu provayderdan boşqasi bor. `401` — token yaroqsiz.
   `503` — client id berilmagan yoki provayder kalitlari olinmadi.

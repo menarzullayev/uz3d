@@ -32,6 +32,8 @@ import { IdTokens, type Provider } from './providers.ts';
 /** A session lives this long after its last use. */
 const SESSION_DAYS = 90;
 const DAY = 86_400_000;
+/** How fresh a session must be to add a sign-in to an account that already has one. */
+const RECENT = 600_000;
 const TOKEN = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.([A-Za-z0-9_-]{43})$/;
 const CLOSED = ['suspended', 'deletion_requested', 'deleted'];
 /** Without 0, O, 1, I and L, so a code can be read aloud. */
@@ -90,56 +92,16 @@ export class Auth {
   async login(provider: Provider, subject: string, session?: Session): Promise<{ token: string; account: Me }> {
     const once = () =>
       this.db.q.transaction().execute(async (q) => {
-        const known = await q
-          .selectFrom('iam.identity as i')
-          .innerJoin('iam.account as a', 'a.id', 'i.account_id')
-          .select(['i.account_id', 'a.state'])
-          .where('i.provider', '=', provider)
-          .where('i.subject', '=', subject)
-          .executeTakeFirst();
-        const identity = { provider, subject, verified_at: new Date() };
-        let account = session?.account ?? known?.account_id;
-        if (session) {
-          if (known && known.account_id !== session.account)
-            throw new ConflictException('this sign-in belongs to another account');
-          if (!known) {
-            // the lock makes two additions at once wait for each other
-            await q.selectFrom('iam.account').select('id').where('id', '=', session.account).forUpdate().execute();
-            const other = await q
-              .selectFrom('iam.identity')
-              .select('id')
-              .where('account_id', '=', session.account)
-              .where('provider', '=', provider)
-              .executeTakeFirst();
-            if (other) throw new ConflictException(`the account already has another ${provider} sign-in`);
-            await q
-              .insertInto('iam.identity')
-              .values({ ...identity, account_id: session.account })
-              .execute();
-            await q
-              .updateTable('iam.account')
-              .set({ state: 'active' })
-              .where('id', '=', session.account)
-              .where('state', '=', 'guest')
-              .execute();
-          }
-          await q.updateTable('iam.session').set({ revoked_at: new Date() }).where('id', '=', session.id).execute();
-        } else if (known) {
-          if (CLOSED.includes(known.state)) throw new ForbiddenException('account is closed');
-        } else {
-          account = await this.create(q, 'active');
-          await q
-            .insertInto('iam.identity')
-            .values({ ...identity, account_id: account, is_primary: true })
-            .execute();
-        }
+        const account = session
+          ? await this.add(q, provider, subject, session)
+          : await this.enter(q, provider, subject);
         await q
           .updateTable('iam.identity')
           .set({ last_used_at: new Date() })
           .where('provider', '=', provider)
           .where('subject', '=', subject)
           .execute();
-        return this.signedIn(q, account!);
+        return this.signedIn(q, account);
       });
     // two first sign-ins at the same moment: one of them finds the other's account on the second try
     return once().catch((e) => {
@@ -189,6 +151,78 @@ export class Auth {
         .execute();
     }
     return { id, account: s.account_id };
+  }
+
+  private owner(q: Kysely<Tables>, provider: Provider, subject: string) {
+    return q
+      .selectFrom('iam.identity as i')
+      .innerJoin('iam.account as a', 'a.id', 'i.account_id')
+      .select(['i.account_id', 'a.state'])
+      .where('i.provider', '=', provider)
+      .where('i.subject', '=', subject)
+      .executeTakeFirst();
+  }
+
+  /** The account this sign-in belongs to, made now if there is none. */
+  private async enter(q: Kysely<Tables>, provider: Provider, subject: string): Promise<string> {
+    const known = await this.owner(q, provider, subject);
+    if (known) {
+      if (CLOSED.includes(known.state)) throw new ForbiddenException('account is closed');
+      return known.account_id;
+    }
+    const account = await this.create(q, 'active');
+    await q
+      .insertInto('iam.identity')
+      .values({ account_id: account, provider, subject, verified_at: new Date(), is_primary: true })
+      .execute();
+    return account;
+  }
+
+  /** Adds the sign-in to the account of the session and ends that session. */
+  private async add(q: Kysely<Tables>, provider: Provider, subject: string, session: Session): Promise<string> {
+    // locked first: whatever else adds to this account waits here and then sees what this did
+    const { state } = await q
+      .selectFrom('iam.account')
+      .select('state')
+      .where('id', '=', session.account)
+      .forUpdate()
+      .executeTakeFirstOrThrow();
+    if (CLOSED.includes(state)) throw new ForbiddenException('account is closed');
+    // a token is replaced once: a logout or another addition since it was checked wins
+    const old = await q
+      .updateTable('iam.session')
+      .set({ revoked_at: new Date() })
+      .where('id', '=', session.id)
+      .where('revoked_at', 'is', null)
+      .returning('created_at')
+      .executeTakeFirst();
+    if (!old) throw new UnauthorizedException();
+    const known = await this.owner(q, provider, subject);
+    if (known) {
+      if (known.account_id !== session.account) throw new ConflictException('this sign-in belongs to another account');
+      return session.account;
+    }
+    // a stolen token of an old session must not buy its thief a way in of their own
+    if (state !== 'guest' && old.created_at.getTime() < Date.now() - RECENT)
+      throw new ForbiddenException('sign in again first');
+    const other = await q
+      .selectFrom('iam.identity')
+      .select('id')
+      .where('account_id', '=', session.account)
+      .where('provider', '=', provider)
+      .executeTakeFirst();
+    if (other) throw new ConflictException(`the account already has another ${provider} sign-in`);
+    await q
+      .insertInto('iam.identity')
+      .values({ account_id: session.account, provider, subject, verified_at: new Date() })
+      .execute();
+    await q
+      .updateTable('iam.account')
+      .set({ state: 'active' })
+      .where('id', '=', session.account)
+      .where('state', '=', 'guest')
+      .execute();
+    return session.account;
   }
 
   async logout(s: Session): Promise<void> {
@@ -249,7 +283,11 @@ const Current = createParamDecorator(
 );
 
 const TEN_MINUTES = 600_000;
-const SIGN_IN = z.strictObject({ idToken: z.string().min(1).max(8192) });
+const SIGN_IN = z.strictObject({
+  idToken: z.string().min(1).max(8192),
+  /** The client gave the provider the SHA-256 of this as `nonce`: a token seen elsewhere is useless without it. */
+  verifier: z.string().min(32).max(128),
+});
 
 @Controller()
 export class AuthController {
@@ -275,7 +313,7 @@ export class AuthController {
   ) {
     const header = req.headers.authorization;
     const session = header === undefined ? undefined : await this.auth.session(header);
-    const who = await this.tokens.subject(provider, body.idToken);
+    const who = await this.tokens.subject(provider, body.idToken, body.verifier);
     return this.auth.login(who.provider, who.subject, session);
   }
 

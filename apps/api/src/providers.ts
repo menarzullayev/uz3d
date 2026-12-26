@@ -1,5 +1,6 @@
 // Who vouches for a person. Google and Telegram both hand the browser a signed ID token (OpenID Connect), so one
 // check serves both. Only public values are configured: no provider secret is needed to check a signature.
+import { createHash } from 'node:crypto';
 import { NotFoundException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { createRemoteJWKSet, errors, type JWTPayload, type JWTVerifyGetKey, jwtVerify } from 'jose';
 
@@ -52,8 +53,11 @@ export class IdTokens {
     this.started = Math.floor(clock());
   }
 
-  /** The provider's permanent number of the person. Each token is accepted once. */
-  async subject(provider: string, token: string): Promise<{ provider: Provider; subject: string }> {
+  /**
+   * The provider's permanent number of the person. Each token is accepted once, and only together with the
+   * `verifier` whose hash the client put into it as `nonce`.
+   */
+  async subject(provider: string, token: string, verifier: string): Promise<{ provider: Provider; subject: string }> {
     const name = PROVIDERS.find((p) => p === provider);
     if (!name) throw new NotFoundException();
     const from = this.issuers[name];
@@ -81,13 +85,21 @@ export class IdTokens {
     const { sub, iat } = claims;
     // the signature itself can be written in more than one way, what it signs cannot
     const signed = token.slice(0, token.lastIndexOf('.'));
-    if (typeof sub !== 'string' || !sub || sub.length > 255 || iat! < this.started || this.used.has(signed))
+    if (
+      typeof sub !== 'string' ||
+      !sub ||
+      sub.length > 255 ||
+      claims.nonce !== createHash('sha256').update(verifier).digest('base64url') ||
+      iat! < this.started ||
+      this.used.has(signed)
+    )
       throw new UnauthorizedException('the sign-in is not valid');
     if (now >= this.sweep) {
       this.sweep = now + 60;
       for (const [key, until] of this.used) if (until <= now) this.used.delete(key);
     }
-    this.used.set(signed, iat! + FRESH + 10);
+    // kept well past the last moment the check above could still let it through
+    this.used.set(signed, iat! + FRESH + 60);
     return { provider: name, subject: sub };
   }
 }
