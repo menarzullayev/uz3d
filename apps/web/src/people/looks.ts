@@ -1,11 +1,17 @@
 // Who a person of the street is: body, clothing layers and colours. Pure and repeatable from a number.
 
-export type Body = 'm' | 'f';
+/** A grown body, or a child's of about seven or eleven: pipeline/people/children.py builds those. */
+export type Body = 'm' | 'f' | `${Child}${7 | 11}`;
+export const BODIES: Body[] = ['m', 'f', 'boy7', 'boy11', 'girl7', 'girl11'];
 /** kurtka: padded jacket, telpak: fur or knit hat, nimcha: reflective work vest, xalat: white coat. */
-export type Layer = 'doppi' | 'chapan' | 'romol' | 'koylak' | 'kurtka' | 'telpak' | 'nimcha' | 'xalat';
+export type Layer = 'doppi' | 'chapan' | 'romol' | 'koylak' | 'kurtka' | 'telpak' | 'nimcha' | 'xalat' | Pinafore;
+/** A girl's knee-long skirt, and the front a school pinafore has over the blouse. */
+type Pinafore = 'skirt' | 'bib';
 /** The parts of a body mesh that take the person's own colour, in the order of the build script. */
-export const REGIONS = ['skin', 'hair', 'top', 'bottom', 'shoes'] as const;
-export type Colours = Record<(typeof REGIONS)[number], number>;
+export const REGIONS = ['skin', 'hair', 'top', 'bottom', 'shoes', 'thigh', 'shin'] as const;
+/** The last two are only on children, whose shorts and bare legs are painted on them. */
+type Limbs = 'thigh' | 'shin';
+export type Colours = Record<Exclude<(typeof REGIONS)[number], Limbs>, number> & Partial<Record<Limbs, number>>;
 
 export interface Look {
   body: Body;
@@ -13,7 +19,7 @@ export interface Look {
   layers: { name: Layer; colour: number }[];
   colours: Colours;
   scale: number;
-  /** A child: the same body, smaller, with a bigger head for its size. */
+  /** A child: short legs, so for its speed it steps faster. */
   child?: boolean;
 }
 
@@ -32,6 +38,10 @@ export const PALETTE = {
   telpak: [0x1a1714, 0x4a3524, 0x8c857c],
   nimcha: [0xff7a00, 0xd8e000],
   xalat: [0xf4f5f4],
+  // Children's: T-shirts and summer dresses, the dark cloth of a school pinafore, trainers.
+  tshirt: [0xd93f3f, 0x2f6fc4, 0x2f9e6a, 0xf2c230, 0xf1f0ea, 0xef7f36, 0x4fa6c9, 0xe9687f],
+  uniform: [0x1b2436, 0x23252a, 0x3a1f2b],
+  trainers: [0x9aa3b0, 0x1f3050, 0xc23b3b, 0x17171a],
 };
 
 /** Share of each kind of person on the street, per hundred. Each table sums to 100. */
@@ -130,23 +140,48 @@ export function kindFor(r: number, winter = false, dress: Dress = 'usual'): Kind
   return 'man';
 }
 
+/** What a child of Tashkent wears: the clothes are the colours of its body, plus a skirt or a jacket. */
 function childLook(rnd: () => number, kind: Child, winter: boolean): Look {
   const pick = (list: number[]) => list[Math.floor(rnd() * list.length)];
-  const colours: Colours = {
-    skin: pick(PALETTE.skin),
+  const age = rnd() < 0.5 ? 7 : 11;
+  const skin = pick(PALETTE.skin);
+  // A T-shirt and shorts to the knee, unless something below says otherwise.
+  const colours = {
+    skin,
     hair: pick(PALETTE.hair),
-    top: pick(PALETTE.blouse),
+    top: pick(PALETTE.tshirt),
     bottom: pick(PALETTE.trousers),
-    shoes: pick(PALETTE.shoes),
+    shoes: pick(PALETTE.trainers),
+    thigh: 0,
+    shin: skin,
   };
+  colours.thigh = colours.bottom;
   const layers: Look['layers'] = [];
-  const add = (name: Layer, list: number[]) => layers.push({ name, colour: pick(list) });
+  const add = (name: Layer, colour: number) => layers.push({ name, colour });
   if (winter) {
-    add('kurtka', PALETTE.atlas);
-    if (rnd() < 0.7) add('telpak', PALETTE.telpak);
-  } else if (kind === 'girl' && rnd() < 0.7) add('koylak', PALETTE.atlas);
-  else if (kind === 'boy' && rnd() < 0.5) add('doppi', [0xffffff]);
-  return { body: kind === 'boy' ? 'm' : 'f', layers, colours, scale: 0.62 + rnd() * 0.08, child: true };
+    add('kurtka', pick(PALETTE.atlas));
+    if (rnd() < 0.7) add('telpak', pick(PALETTE.telpak));
+    colours.shin = colours.bottom;
+  } else if (kind === 'boy') {
+    if (rnd() < 0.5) colours.shin = colours.bottom;
+    if (rnd() < 0.5) add('doppi', 0xffffff);
+  } else {
+    const wears = rnd();
+    if (wears < 0.4) {
+      // A plain summer dress to the knee, cut like a T-shirt.
+      colours.bottom = colours.thigh = colours.top;
+      add('skirt', colours.top);
+    } else if (wears < 0.75) {
+      // The school pinafore over a white blouse.
+      colours.top = 0xf1f0ea;
+      colours.bottom = colours.thigh = pick(PALETTE.uniform);
+      add('skirt', colours.bottom);
+      add('bib', colours.bottom);
+    } else colours.shin = colours.bottom;
+  }
+  // The body of the seven-year-old is 1.22 m tall; at eleven about 1.42 m.
+  const scale = (age === 7 ? 1 : 1.18) * (0.97 + rnd() * 0.06);
+  return { body: `${kind}${age}`, layers, colours, scale, child: true };
 }
 
 export function lookFor(seed: number, kind?: Kind | Child, winter = false, dress: Dress = 'usual'): Look {
