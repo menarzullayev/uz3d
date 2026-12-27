@@ -1,6 +1,7 @@
 // The page in the player's language. Elements name their keys: data-i18n (text), data-i18n-title, -label, -alt, -placeholder.
 import { detectLang, HTML_LANG, isKey, isLang, type Key, type Lang, type Params, translate } from '@uz3d/i18n';
 import type { Feature } from '../engine/feature.ts';
+import type { Account } from '../net/account.ts';
 import { startHud } from './hud.ts';
 import { memory, type Neighbour, nearby } from './near.ts';
 import { openOnce } from './open.ts';
@@ -57,8 +58,9 @@ globalThis.addEventListener?.(
 );
 
 let openSignIn: (() => void) | undefined;
+let signedIn: (() => Account | undefined) | undefined;
 const stopped = notices(
-  (why) => void import('./notice.tsx').then((m) => m.openNotice(lang, why, openSignIn)),
+  (why) => void import('./notice.tsx').then((m) => m.openNotice(lang, why, openSignIn, signedIn?.())),
   // the way in has opened while the player was still reading why it was shut
   () => document.querySelector('[data-passing]')?.closest('dialog')?.close(),
 );
@@ -90,6 +92,7 @@ const ui: Feature = {
         );
     };
     openSignIn = account;
+    signedIn = () => ctx.find('account');
     // the link may not be there yet; the first place the server gives comes before anything it has to tell
     let subscribed = false;
     ctx.on('net:place', () => {
