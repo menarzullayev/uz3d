@@ -20,14 +20,16 @@ import { openSaves } from '../../src/save/saves.ts';
 import { signTicket } from '../../src/ticket.ts';
 import { connect, until } from '../client.ts';
 
-const url = process.env.TEST_DATABASE_URL!;
-assert.ok(url, 'run through `pnpm test`, which starts the database');
+// the features as the game server's own role, the test's own hands as the superuser
+const admin = process.env.TEST_DATABASE_URL!;
+const url = process.env.TEST_GAME_DATABASE_URL ?? admin;
+assert.ok(admin, 'run through `pnpm test`, which starts the database');
 const dead = 'postgres://127.0.0.1:1/uz3d';
 const data = path.join(import.meta.dirname, '../../data');
 mkdirSync(data, { recursive: true });
 const dir = mkdtempSync(path.join(data, 'test-'));
 const file = (name: string) => path.join(dir, `${name}.jsonl`);
-const db = new pg.Client({ connectionString: url });
+const db = new pg.Client({ connectionString: admin });
 const rows = async (sql: string, values?: unknown[]) => (await db.query(sql, values)).rows;
 const children: ChildProcess[] = [];
 before(() => db.connect());
@@ -478,7 +480,7 @@ test('what the server of before left, during a deploy and before weights, is sho
   await saves.close();
 
   // and a table recorded before weights were kept
-  const before = new pg.Client({ connectionString: url });
+  const before = new pg.Client({ connectionString: admin });
   await before.connect();
   await before.query('set session_replication_role = replica');
   await before.query(

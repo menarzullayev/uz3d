@@ -44,8 +44,19 @@ try {
     { encoding: 'utf8' },
   );
   if (migrate.status !== 0) throw new Error(`migrations failed:\n${migrate.stdout}${migrate.stderr}`);
+  // the servers' own roles (migration 0014): the tests run each server as its role, as a deployment does
+  const logins = `alter role uz3d_api login password '${password}'; alter role uz3d_game login password '${password}';`;
+  execFileSync('docker', ['exec', '-i', name, 'psql', '-qv', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'uz3d'], {
+    input: logins,
+  });
   const port = docker('port', name, '5432/tcp').split('\n')[0].split(':').pop();
-  code = run({ ...process.env, TEST_DATABASE_URL: `postgres://postgres:${password}@127.0.0.1:${port}/uz3d` });
+  const as = (user) => `postgres://${user}:${password}@127.0.0.1:${port}/uz3d`;
+  code = run({
+    ...process.env,
+    TEST_DATABASE_URL: as('postgres'),
+    TEST_API_DATABASE_URL: as('uz3d_api'),
+    TEST_GAME_DATABASE_URL: as('uz3d_game'),
+  });
 } finally {
   spawnSync('docker', ['rm', '-f', '-v', name], { stdio: 'ignore' });
 }

@@ -8,7 +8,8 @@ import pg from 'pg';
 import { createApp } from '../dist/app.js';
 import { guestCodes, SEALED } from '../dist/guest-code.js';
 
-process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
+// the server as its own role, the test's own hands as the superuser
+process.env.DATABASE_URL = process.env.TEST_API_DATABASE_URL ?? process.env.TEST_DATABASE_URL;
 assert.ok(process.env.DATABASE_URL, 'run through `pnpm test`, which starts the database');
 process.env.TICKET_PRIVATE_KEY = generateKeyPairSync('ed25519')
   .privateKey.export({ format: 'der', type: 'pkcs8' })
@@ -16,7 +17,7 @@ process.env.TICKET_PRIVATE_KEY = generateKeyPairSync('ed25519')
 
 let app;
 let url;
-const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
 const rows = async (sql, values) => (await db.query(sql, values)).rows;
 before(async () => {
   await db.connect();
@@ -770,7 +771,7 @@ test('going back a version leaves no case waiting for an appeal that is gone', a
 
 test('a report is told to the game server, and the moderator sees what that wrote with it', async () => {
   const [a, c] = [await guest(), await guest()];
-  const listener = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  const listener = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
   await listener.connect();
   const told = [];
   listener.on('notification', (n) => told.push(n.payload));

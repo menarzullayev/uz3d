@@ -10,7 +10,8 @@ import { createApp } from '../dist/app.js';
 import { tiyin } from '../dist/click.js';
 import { configuredShop } from '../dist/pay.js';
 
-process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
+// the server as its own role, the test's own hands as the superuser
+process.env.DATABASE_URL = process.env.TEST_API_DATABASE_URL ?? process.env.TEST_DATABASE_URL;
 assert.ok(process.env.DATABASE_URL, 'run through `pnpm test`, which starts the database');
 const secret = () => randomBytes(18).toString('hex');
 const KEYS = {
@@ -26,7 +27,7 @@ Object.assign(process.env, KEYS);
 
 let app;
 let url;
-const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
 const rows = async (sql, values) => (await db.query(sql, values)).rows;
 const one = async (sql, values) => (await rows(sql, values))[0];
 
@@ -577,7 +578,7 @@ test('a process killed while taking the money leaves nothing half done', async (
 
   const first = process_();
   const base = await first.ready;
-  const lock = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  const lock = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
   await lock.connect();
   try {
     // the books cannot be written: the call stops half way, payment and order already changed, nothing committed

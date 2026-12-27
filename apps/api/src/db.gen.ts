@@ -3180,4 +3180,4 @@ export interface DB {
 }
 
 /** The migration these types were made from. */
-export const SCHEMA = '0012_box_weights';
+export const SCHEMA = '0014_db_roles';
