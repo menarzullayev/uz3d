@@ -147,7 +147,8 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet, solid: 
   };
 
   // `?view=2` starts behind the wheel: for pictures and measurements.
-  let view = Number(ctx.params.get('view')) % 3 || 0;
+  const wanted = Number(ctx.params.get('view'));
+  let view = wanted === 1 || wanted === 2 ? wanted : 0;
   const cockpit = createCockpit(scene, ctx.stage.renderer, ctx.stage.quality.tier === 'low'),
     seat = new THREE.Matrix4();
   let look = start.yaw;
@@ -261,6 +262,11 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet, solid: 
       cockpit.hide();
       fleet.cut();
       camera.up.set(0, 1, 0);
+      // The wider view of the driver's seat, or of speed, is left in the car.
+      if (camera.fov !== 60) {
+        camera.fov = 60;
+        camera.updateProjectionMatrix();
+      }
       // Nothing may push the car: for the server it stands where it was left, and only there one gets in again.
       // The flags of somebody on foot are written by `people`.
       player.gas = player.steer = 0;
