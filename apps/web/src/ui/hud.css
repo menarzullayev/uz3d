@@ -97,7 +97,7 @@ body > #play .toast {
 @media (orientation: portrait) and (pointer: coarse) {
   body > #play,
   body > #album {
-    max-height: calc(100dvh - var(--uz-under-top, 64px) - 245px - env(safe-area-inset-bottom));
+    max-height: calc(100dvh - var(--uz-under-top, 64px) - 265px - env(safe-area-inset-bottom));
   }
 }
 
