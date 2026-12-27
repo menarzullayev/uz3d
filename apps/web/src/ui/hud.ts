@@ -47,14 +47,16 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
   const waypoint = createWaypoint(world.streets, map.mark);
   // the places the player has been to, as the game server tells: only there can one be taken for a fare
   let found: ReadonlySet<string> = new Set();
-  ctx.on('ready', () => {
-    const link = ctx.find('link');
-    link?.on('play', ({ events }) => {
+  // Listened to from the moment the server places the player, which comes before the album. This starts before the line
+  // does (`net` waits for the cars), so the greeting cannot go by unheard.
+  let listening = false;
+  ctx.on('net:place', () => {
+    if (listening) return;
+    listening = true;
+    ctx.find('link')?.on('play', ({ events }) => {
       for (const e of events)
         if (e.type === 'album') found = new Set(e.places.filter((p) => p.found).map((p) => p.code));
     });
-    // the greeting with the album may have gone by while the city was loading: ask again
-    if (link?.state === 'in') link.send({ type: 'play', cmd: { type: 'me' } });
   });
   const open = () => {
     const player = ctx.find('player');

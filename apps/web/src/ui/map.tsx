@@ -64,7 +64,8 @@ function CityMap({ lang, city, car, waypoint, travel, onClose }: Props) {
 
   // chosen from the list on a phone, the buttons for it are above, out of sight
   useEffect(() => {
-    choice.current?.scrollIntoView({ block: 'nearest' }); // braces: a browser may return a promise here
+    // touch only: a keyboard's focus stays in the list. Braces: a browser may return a promise here
+    if (matchMedia('(pointer:coarse)').matches) choice.current?.scrollIntoView({ block: 'nearest' });
   }, [target]);
 
   useEffect(() => {
@@ -173,10 +174,17 @@ function CityMap({ lang, city, car, waypoint, travel, onClose }: Props) {
                 {t('map.travel', { fare })}
               </button>
             )}
-            {fare && !travel!.found.has(sight!.code) && <p>{t('play.refused.not-found')}</p>}
           </div>
         )}
-        <p role="status">{here ? t('map.here') : places.length ? '' : t('map.nothing')}</p>
+        <p role="status">
+          {here
+            ? t('map.here')
+            : fare && !travel!.found.has(sight!.code)
+              ? t('play.refused.not-found')
+              : places.length
+                ? ''
+                : t('map.nothing')}
+        </p>
         <ul>
           {places.map((p) => (
             <li key={p.code}>
