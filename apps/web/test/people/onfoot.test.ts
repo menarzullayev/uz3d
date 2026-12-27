@@ -2,11 +2,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
+import { createGround, type Ground } from '../../src/people/ground.ts';
 import type { Look } from '../../src/people/looks.ts';
 import { startOnFoot } from '../../src/people/onfoot.ts';
 
 /** The player out of the car, with just enough of a page round them. */
-function onFoot(params: string, children: () => boolean) {
+function onFoot(params: string, children: () => boolean, ground?: Ground) {
   const keys: Record<string, (e: object) => void> = {};
   const element = () => ({ style: {}, setAttribute() {}, toggleAttribute() {}, append() {}, blur() {} });
   Object.assign(globalThis, {
@@ -45,8 +46,9 @@ function onFoot(params: string, children: () => boolean) {
     remove() {},
     seconds: () => 1,
   };
-  const frame = startOnFoot(ctx as never, crowd as never, undefined, undefined, [], children);
-  on['net:place']({ x: 0, y: 0, z: 0, yaw: 0, onFoot: true });
+  const frame = startOnFoot(ctx as never, crowd as never, ground, undefined, [], children);
+  // With ground of its own the player stays in the car.
+  if (!ground) on['net:place']({ x: 0, y: 0, z: 0, yaw: 0, onFoot: true });
   const press = (code: string) => keys.keydown({ code, repeat: false, target: null, preventDefault() {} });
   return { me, player, frame, press };
 }
@@ -74,5 +76,19 @@ test('nobody is a child: not by the address, not by the clothes button', () => {
       press('KeyK');
       assert.ok(!me.look.child);
     }
+  }
+});
+
+test('nobody gets out of a car into a river, but onto dry ground', () => {
+  for (const [from, out] of [
+    [0.9, false],
+    [5, true],
+  ] as const) {
+    const ground = createGround();
+    const river = [from, -50, from + 10, -50, from + 10, 50, from, 50];
+    ground.add('t', 0, 0, { heights: new Array(289).fill(0), buildings: [], posts: [], roads: [], water: [river] });
+    const { me, press } = onFoot('', () => false, ground);
+    press('KeyG');
+    assert.equal(me.look !== undefined, out, `${from}`);
   }
 });

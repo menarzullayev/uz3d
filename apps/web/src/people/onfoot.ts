@@ -90,6 +90,7 @@ export function startOnFoot(
       atWall: streets.atWall,
       shutIn: streets.shutIn,
       sight: streets.sight,
+      water: streets.water,
     };
   };
   /** Without the cars: for the door and the camera. */
@@ -408,6 +409,7 @@ export function startOnFoot(
       if (shut > 0 || Math.abs(player.speed) > 0.5) return; // nobody gets out of a moving car
       const spot = doorSpot(player.position.x, player.position.z, player.yaw, halfWidth());
       if (!reachable(walls, player.position.x, player.position.z, spot)) return; // a wall or a tree at the door
+      if (walls.water?.(spot.x, spot.z, player.position.y) === 'deep') return; // or a river there
       leave();
       w = walker(spot.x, solids.floor(spot.x, spot.z, player.position.y), spot.z, spot.yaw);
       // Added seated, then told to get up.

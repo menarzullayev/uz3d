@@ -4,11 +4,13 @@ import { type TileLogic, tileAt, tileKey } from '@uz3d/core';
 import { type Junction, junctions, walk as signal } from '@uz3d/core/physics/signals';
 import { bilinear, decks, inside, LIFT, type PhysicsTile, type Sunk, surface } from '@uz3d/core/physics/terrain';
 import { type Block, blocks, type Street } from '../../../game/src/life/walkers.ts';
-import { type Box, city, FOOT, type Solids } from './foot.ts';
+import { type Box, city, FOOT, type Solids, within } from './foot.ts';
 
 const CELL = 16;
 /** What a wall of a tile is when it is a gate: people pass it. */
 const GATE = 2;
+/** A water course no wider than this, metres, is waded: a ditch or a drain is drawn 1.5 m wide. */
+const ARIQ = 2.5;
 /** Metres a road's points may be above or below the ground for people to walk beside it. */
 const BRIDGE = 0.5;
 
@@ -26,6 +28,9 @@ interface Held {
   /** Road pieces (x0, z0, x1, z1, half width) and deck triangles (nine numbers), by cell of the city. */
   roads: Map<string, number[][]>;
   decks: Map<string, number[][]>;
+  /** The pieces of road and footway that lead over water at the height of the ground; and the outlines of water. */
+  over: Map<string, number[][]>;
+  water: Map<string, number[][]>;
 }
 
 /** Files a shape under every cell its bounding box touches. */
@@ -39,6 +44,13 @@ function file(grid: Map<string, number[][]>, shape: number[], xs: number[], zs: 
 }
 
 const drivable = (road: PhysicsTile['roads'][number]) => road.lanes[0] > 0 || road.lanes[1] > 0;
+
+/** Whether a place is on a road piece. */
+function on([x0, z0, x1, z1, half]: number[], x: number, z: number) {
+  const [dx, dz] = [x1 - x0, z1 - z0];
+  const t = Math.min(1, Math.max(0, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(x - x0 - dx * t, z - z0 - dz * t) <= half;
+}
 
 /** Whether a road of a held tile, where it is in the city, stays on the ground, not on a bridge or in a cutting. */
 const grounded = ({ x, z, t }: Held, r: PhysicsTile['roads'][number]) =>
@@ -205,6 +217,17 @@ export function createGround(shut?: (x: number, z: number) => boolean) {
   const tiles = new Map<string, Held>();
   let version = 0;
 
+  /** The height of the highest deck under a place that one at height `y` can stand on. */
+  function deckAt(x: number, z: number, y: number) {
+    let deck: number | undefined;
+    for (const h of tiles.values())
+      for (const triangle of h.decks.get(cellOf(x, z)) ?? []) {
+        const top = under(triangle, x, z);
+        if (top !== undefined && top <= y + FOOT.step && (deck === undefined || top > deck)) deck = top;
+      }
+    return deck;
+  }
+
   /** The height one stands at; `y` is where the feet are now: a deck above the head is walked under. Without it,
    * the ground itself. */
   function floor(x: number, z: number, y = Number.NEGATIVE_INFINITY) {
@@ -214,21 +237,63 @@ export function createGround(shut?: (x: number, z: number) => boolean) {
     const top = surface(held.t.heights, x - held.x, z - held.z).y;
     // A road or a deck of the next tile may reach across the border: every tile held is asked.
     const all = [...tiles.values()];
-    const onRoad = all
-      .flatMap((h) => h.roads.get(cell) ?? [])
-      .some(([x0, z0, x1, z1, half]) => {
-        const [dx, dz] = [x1 - x0, z1 - z0];
-        const t = Math.min(1, Math.max(0, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1)));
-        return Math.hypot(x - x0 - dx * t, z - z0 - dz * t) <= half;
-      });
-    let deck: number | undefined;
-    for (const triangle of all.flatMap((h) => h.decks.get(cell) ?? [])) {
-      const h = under(triangle, x, z);
-      if (h !== undefined && h <= y + FOOT.step && (deck === undefined || h > deck)) deck = h;
-    }
+    const onRoad = all.flatMap((h) => h.roads.get(cell) ?? []).some((piece) => on(piece, x, z));
+    const deck = deckAt(x, z, y);
     // In a cutting or a tunnel the ground above is not what one stands on.
     if (deck !== undefined && all.some((h) => inside(h.sunk, x, y, z, top))) return deck;
     return Math.max(top + (onRoad ? LIFT : 0), deck ?? Number.NEGATIVE_INFINITY);
+  }
+
+  const cellOf = (x: number, z: number) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
+  /** Asked many times over for one answer about water: nothing is made anew for it. */
+  function wet(x: number, z: number) {
+    const cell = cellOf(x, z);
+    for (const h of tiles.values()) for (const ring of h.water.get(cell) ?? []) if (within(x, z, ring)) return true;
+    return false;
+  }
+
+  /** What water one at this height would stand in: none on a road, a footpath or a deck that leads over it. */
+  function water(x: number, z: number, y = Number.NEGATIVE_INFINITY) {
+    if (!wet(x, z)) return undefined;
+    const cell = cellOf(x, z);
+    const over = [...tiles.values()].some((h) => h.over.get(cell)?.some((piece) => on(piece, x, z)));
+    // A deck above the water, not a tunnel's far under it.
+    const deck = deckAt(x, z, y);
+    if (over || (deck !== undefined && deck > floor(x, z) - 0.2)) return undefined;
+    // Narrow across one of four ways: an ariq.
+    for (let a = 0; a < 4; a++) {
+      const [dx, dz] = [Math.cos((a * Math.PI) / 4), Math.sin((a * Math.PI) / 4)];
+      const bank = (way: number) => {
+        for (let d = 0.25; d <= ARIQ; d += 0.25) if (!wet(x + way * dx * d, z + way * dz * d)) return d;
+        return Number.POSITIVE_INFINITY;
+      };
+      const one = bank(1);
+      if (one <= ARIQ && one + bank(-1) <= ARIQ + 0.25) return 'shallow' as const;
+    }
+    return 'deep' as const;
+  }
+
+  /** The banks near a place beyond which the water is deep. */
+  function banks(rings: number[][], x: number, z: number) {
+    const out: number[][] = [];
+    for (const ring of rings)
+      for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+        const [ax, az, bx, bz] = [ring[j], ring[j + 1], ring[i], ring[i + 1]];
+        if (Math.min(ax, bx) > x + 100 || Math.max(ax, bx) < x - 100) continue;
+        if (Math.min(az, bz) > z + 100 || Math.max(az, bz) < z - 100) continue;
+        const l = Math.hypot(bx - ax, bz - az) || 1;
+        const [nx, nz] = [(-(bz - az) / l) * 0.3, ((bx - ax) / l) * 0.3];
+        // A side of a water course is long, and a bridge may cross it anywhere: piece by piece, each asked just off its
+        // middle, on either side of it.
+        const pieces = Math.ceil(l / 2);
+        for (let k = 0; k < pieces; k++) {
+          const [px, pz] = [ax + ((bx - ax) * k) / pieces, az + ((bz - az) * k) / pieces];
+          const [qx, qz] = [px + (bx - ax) / pieces, pz + (bz - az) / pieces];
+          const [mx, mz] = [(px + qx) / 2, (pz + qz) / 2];
+          if (water(mx + nx, mz + nz) === 'deep' || water(mx - nx, mz - nz) === 'deep') out.push([px, pz, qx, qz]);
+        }
+      }
+    return out;
   }
 
   /** The walls, waters and tree trunks of the tiles held, where they are in the city. */
@@ -264,12 +329,42 @@ export function createGround(shut?: (x: number, z: number) => boolean) {
     add(key: string, x: number, z: number, t: Held['t']) {
       const { deck, sunk } = decks(x, z, t);
       const world = t.roads.map((r) => ({ ...r, line: r.line.map((v, i) => v + (i % 2 ? z : x)) }));
-      const held: Held = { x, z, t, world, sunk, roads: new Map(), decks: new Map() };
-      for (const road of t.roads.filter(drivable))
+      const held: Held = {
+        x,
+        z,
+        t,
+        world,
+        sunk,
+        roads: new Map(),
+        decks: new Map(),
+        over: new Map(),
+        water: new Map(),
+      };
+      for (const ring of t.water ?? []) {
+        const at = ring.map((v, i) => v + (i % 2 ? z : x));
+        file(
+          held.water,
+          at,
+          at.filter((_, i) => i % 2 === 0),
+          at.filter((_, i) => i % 2 === 1),
+          0,
+        );
+      }
+      // Two numbers a point.
+      for (const road of t.roads)
         for (let i = 0; i + 3 < road.line.length; i += 2) {
           const [ax, az, bx, bz] = road.line.slice(i, i + 4);
           const piece = [x + ax, z + az, x + bx, z + bz, road.width / 2];
-          file(held.roads, piece, [x + ax, x + bx], [z + az, z + bz], road.width / 2);
+          const [xs, zs] = [
+            [x + ax, x + bx],
+            [z + az, z + bz],
+          ];
+          if (drivable(road)) file(held.roads, piece, xs, zs, road.width / 2);
+          // Not a tunnel under the water; not a high bridge either, whose deck says for itself who is on it. A raised
+          // footway has no deck.
+          const above = [road.y[i / 2] - bilinear(t.heights, ax, az), road.y[i / 2 + 1] - bilinear(t.heights, bx, bz)];
+          if (Math.min(...above) > -BRIDGE && (!drivable(road) || Math.max(...above) < BRIDGE))
+            file(held.over, piece, xs, zs, road.width / 2);
         }
       for (let i = 0; i < deck.indices.length; i += 3) {
         const triangle = deck.indices.slice(i, i + 3).flatMap((v) => deck.vertices.slice(3 * v, 3 * v + 3));
@@ -285,11 +380,13 @@ export function createGround(shut?: (x: number, z: number) => boolean) {
     solids(boxes: Boxes): Solids {
       let built = -1;
       let walls: Solids;
+      let rings: number[][] = [];
       const now = () => {
         if (built !== version) {
           built = version;
-          const { outlines, trunks, yards } = standing();
+          const { outlines, trunks, yards, water } = standing();
           walls = city(outlines, trunks, boxes, undefined, yards);
+          rings = water;
         }
         return walls;
       };
@@ -297,7 +394,11 @@ export function createGround(shut?: (x: number, z: number) => boolean) {
         floor,
         push: (x, z, radius, through) => now().push(x, z, radius, through),
         atWall: (x, z, radius) => now().atWall!(x, z, radius),
-        shutIn: (x, z) => now().shutIn!(x, z),
+        shutIn: (x, z) => {
+          const solid = now();
+          return solid.shutIn!(x, z, banks(rings, x, z));
+        },
+        water,
         sight: (x, z, tx, tz) => now().sight!(x, z, tx, tz),
       };
     },

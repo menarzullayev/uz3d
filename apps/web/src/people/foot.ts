@@ -3,6 +3,8 @@ export const FOOT = {
   /** m/s */
   walk: 1.5,
   run: 4.5,
+  /** Through the water of an ariq. */
+  wade: 0.8,
   jump: 4.2,
   gravity: 9.8,
   /** Metres: the highest edge a person steps onto. */
@@ -34,6 +36,8 @@ export interface Walker {
   through: boolean;
   /** Where one was last found not to be shut in: not asked again nearby. */
   open: [number, number];
+  /** The height one last stood at. */
+  level: number;
 }
 export interface Keys {
   forward: boolean;
@@ -50,8 +54,10 @@ export interface Solids {
   push(x: number, z: number, radius: number, through?: boolean): [number, number];
   /** Whether a yard wall is within `radius`. */
   atWall?(x: number, z: number, radius: number): boolean;
-  /** Whether walls and houses close the place in all round. */
-  shutIn?(x: number, z: number): boolean;
+  /** Whether walls and houses close the place in all round; `banks`: stretches beyond which one cannot go either. */
+  shutIn?(x: number, z: number, banks?: number[][]): boolean;
+  /** The water one would stand in: deep is not walked into, shallow is waded. */
+  water?(x: number, z: number, y: number): 'deep' | 'shallow' | undefined;
   /** How far one sees from x, z towards tx, tz before a yard wall: a place on that way. */
   sight?(x: number, z: number, tx: number, tz: number): [number, number];
 }
@@ -69,7 +75,19 @@ export const walker = (x: number, y: number, z: number, yaw: number): Walker => 
   held: 0,
   through: false,
   open: [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY],
+  level: y,
 });
+
+export function within(x: number, z: number, ring: number[]) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2)
+    if (
+      ring[i + 1] > z !== ring[j + 1] > z &&
+      x < ((ring[j] - ring[i]) * (z - ring[i + 1])) / (ring[j + 1] - ring[i + 1]) + ring[i]
+    )
+      inside = !inside;
+  return inside;
+}
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -84,11 +102,18 @@ function substep(w: Walker, keys: Keys, solids: Solids, dt: number) {
   const moving = keys.forward !== keys.back;
   const want = moving ? (keys.run ? FOOT.run : FOOT.walk) : 0;
   w.speed += clamp(want - w.speed, -14 * dt, 9 * dt);
+  // An ariq is waded at a slow walk; jumping, one is over it.
+  if (w.grounded && solids.water?.(w.x, w.z, w.y) === 'shallow') w.speed = Math.min(w.speed, FOOT.wade);
   // Back means: turn round and come towards the camera.
   if (moving) w.yaw += turnTo(w.yaw, w.look + (keys.back ? Math.PI : 0)) * Math.min(1, dt * 14);
 
   const [wantX, wantZ] = [w.x + Math.sin(w.yaw) * w.speed * dt, w.z + Math.cos(w.yaw) * w.speed * dt];
   let [x, z] = solids.push(wantX, wantZ, FOOT.radius, w.through);
+  // Deep water stops one as a wall does, sliding along the bank. Who is in it already walks out. It is asked from
+  // where one last stood: a jump gets under no low deck.
+  if (w.grounded) w.level = w.y;
+  const deep = (px: number, pz: number) => solids.water?.(px, pz, w.level) === 'deep';
+  if (deep(x, z) && !deep(w.x, w.z)) [x, z] = !deep(x, w.z) ? [x, w.z] : !deep(w.x, z) ? [w.x, z] : [w.x, w.z];
   let floor = solids.floor(x, z, w.y);
   if (floor - w.y > FOOT.step) {
     [x, z] = [w.x, w.z];
@@ -286,7 +311,7 @@ export function city(
       far = Math.max(0, far);
       return [x + rx * far, z + rz * far];
     },
-    shutIn(x, z) {
+    shutIn(x, z, banks = []) {
       // Everything that stands: houses, yard walls and tree trunks, as near as each lets a person come.
       const near: number[][] = [];
       const add = (ax: number, az: number, bx: number, bz: number, keep: number) => {
@@ -304,6 +329,7 @@ export function city(
           add(line[i - 2], line[i - 1], line[i], line[i + 1], FOOT.radius + WALL);
       for (let i = 0; i < trunks.length; i += 2)
         add(trunks[i], trunks[i + 1], trunks[i], trunks[i + 1], FOOT.radius + 0.18);
+      for (const [ax, az, bx, bz] of banks) add(ax, az, bx, bz, FOOT.radius);
       return enclosed(near, x, z);
     },
     push(x, z, radius, through) {
