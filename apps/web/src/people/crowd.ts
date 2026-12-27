@@ -21,6 +21,8 @@ import {
 
 /** Instances per row of the per-person textures. */
 const ROW = 64;
+/** Garments that both bodies have. */
+const EITHER = ['kurtka', 'telpak', 'nimcha', 'xalat'] as const;
 /** A body and two layers of clothing. */
 const PARTS = 3;
 
@@ -78,12 +80,20 @@ const TINT = /* glsl */ `
       * pow( tint.r * 2., 2.2 );
   vCloth = vec3( tint.g * 2. - 1., region == 0 ? 0. : floor( tint.b * 255. + .5 ), position.y );
 `;
-// Stripes of the chapan (pattern 1) and the soft-edged bands of atlas silk (pattern 2).
+// Stripes of the chapan (pattern 1), the soft-edged bands of atlas silk (2), the quilting of a winter jacket (3) and
+// the reflecting bands of a work vest (4).
 const CLOTH = /* glsl */ `
 varying vec3 vTint;
 varying vec3 vCloth;
 vec3 cloth( vec3 base ) {
   if ( vCloth.y < .5 ) return base;
+  if ( vCloth.y > 2.5 ) {
+    bool quilt = vCloth.y < 3.5;
+    float h = vCloth.z / ( quilt ? .085 : .17 );
+    float far = smoothstep( .3, .8, fwidth( h ) );
+    if ( quilt ) return base * mix( mix( .6, 1.05, smoothstep( 0., .16, fract( h ) ) ), 1., far );
+    return mix( fract( h ) < .24 ? vec3( .75 ) : base, base * .76 + vec3( .18 ), far );
+  }
   bool atlas = vCloth.y > 1.5;
   float w = vCloth.x / ( atlas ? .085 : .055 )
     + ( atlas ? .18 * sin( vCloth.z * 61. ) + .09 * sin( vCloth.z * 143. ) : 0. );
@@ -179,9 +189,13 @@ export function createCrowd(
   material: THREE.Material = new THREE.MeshStandardMaterial({ roughness: 0.85 }),
 ) {
   const { geometries, clips, fps } = model;
-  for (const body of ['m', 'f'] as const)
+  for (const body of ['m', 'f'] as const) {
     for (const c of CLIP_NAMES)
       if (!clips[`${body}_${c}`]) throw new Error(`people.glb has no clip ${body}_${c}: build it again`);
+    // A garment that is missing would only be noticed when somebody puts it on, in the middle of a frame.
+    for (const layer of EITHER)
+      if (!geometries.has(`${body}_${layer}_0`)) throw new Error(`people.glb has no ${body}_${layer}: build it again`);
+  }
   const bones = new THREE.DataTexture(
     new Uint16Array(model.anim),
     model.width,
@@ -252,7 +266,7 @@ export function createCrowd(
       };
       // Under a long garment the body is left out, so it cannot come through the cloth.
       const worn = new Set(look.layers.map((l) => l.name));
-      const under = worn.has('chapan') ? '_coat' : worn.has('koylak') ? '_long' : '';
+      const under = worn.has('chapan') || worn.has('xalat') ? '_coat' : worn.has('koylak') ? '_long' : '';
       const slot: Slot = {
         look,
         position: at.position?.clone() ?? new THREE.Vector3(),

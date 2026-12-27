@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { Feature } from '../engine/feature.ts';
 import { type Crowd, createCrowd, loadModel } from './crowd.ts';
+import { winterAt } from './looks.ts';
 import { startOnFoot } from './onfoot.ts';
 import { AROUND, startPedestrians } from './pedestrians.ts';
 
@@ -48,6 +49,7 @@ export const people: Feature = {
         radius,
         most: Math.min(asked, CAPACITY - 100),
         hour: hour === null ? undefined : Number(hour),
+        winter: winterAt(ctx.params.get('season'), Date.now()),
       });
   },
   update(dt, ctx) {

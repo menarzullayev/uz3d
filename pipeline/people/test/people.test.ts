@@ -47,13 +47,15 @@ test('a look is repeatable and dressed for its body', () => {
     const look = lookFor(i);
     assert.deepEqual(look, lookFor(i));
     for (const l of look.layers) {
-      assert.ok((look.body === 'm' ? ['doppi', 'chapan'] : ['romol', 'koylak']).includes(l.name), l.name);
+      const own = look.body === 'm' ? ['doppi', 'chapan'] : ['romol', 'koylak'];
+      assert.ok([...own, 'nimcha', 'xalat', 'telpak'].includes(l.name), l.name);
       seen.set(l.name, (seen.get(l.name) ?? 0) + 1);
     }
     assert.ok(look.scale > 0.9 && look.scale < 1.05);
     assert.ok((look.body === 'm' ? PALETTE.shirt : PALETTE.blouse).includes(look.colours.top));
   }
-  assert.deepEqual([...seen.keys()].sort(), ['chapan', 'doppi', 'koylak', 'romol']);
+  // In the warm months: no winter jacket, and a fur hat for nobody.
+  assert.deepEqual([...seen.keys()].sort(), ['chapan', 'doppi', 'koylak', 'nimcha', 'romol', 'xalat']);
   const elder = lookFor(3, 'elder-man' as Kind);
   assert.deepEqual(
     elder.layers.map((l) => l.name),
@@ -195,7 +197,19 @@ test('detail falls with distance and the finest level goes to the nearest', () =
 /** A model with one triangle per mesh is enough to see what the crowd does with its instances. */
 function model(): Model {
   const geometries = new Map<string, THREE.BufferGeometry>();
-  for (const name of ['m_body', 'm_body_coat', 'm_doppi', 'm_chapan', 'f_body', 'f_body_long', 'f_romol', 'f_koylak'])
+  const garments = ['kurtka', 'telpak', 'nimcha', 'xalat'].flatMap((layer) => [`m_${layer}`, `f_${layer}`]);
+  for (const name of [
+    'm_body',
+    'm_body_coat',
+    'm_doppi',
+    'm_chapan',
+    'f_body',
+    'f_body_long',
+    'f_body_coat',
+    'f_romol',
+    'f_koylak',
+    ...garments,
+  ])
     for (const lod of [0, 1, 2]) {
       const g = new THREE.BufferGeometry();
       for (const [attribute, size] of [
