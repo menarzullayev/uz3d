@@ -1,4 +1,5 @@
 // The player's car: keys and touch, the chase camera, and the driving physics of @uz3d/core.
+import { Flag } from '@uz3d/core';
 import { drivingPhysics, type Input, type Level, type Prop } from '@uz3d/core/physics';
 import type { VehicleKey } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
@@ -8,7 +9,18 @@ import type { Fleet } from './fleet.ts';
 
 declare module '../engine/feature.ts' {
   interface Services {
-    player: { position: THREE.Vector3; yaw: number; speed: number; car: string };
+    player: {
+      position: THREE.Vector3;
+      yaw: number;
+      speed: number;
+      car: string;
+      /** What the others are told besides the place: pedal and wheel -1..1, and `Flag` bits. */
+      gas: number;
+      steer: number;
+      flags: number;
+      /** Out of the car: then `people` moves `position`, `yaw`, `speed` and the camera, and the car stands still. */
+      onFoot: boolean;
+    };
   }
   interface Events {
     'car:changed': string;
@@ -65,7 +77,16 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
   let kind = (fleet.info[asked] ? asked : 'cobalt') as VehicleKey;
   const physics = await drivingPhysics(level, kind);
   let paint = 0;
-  const player = { position: new THREE.Vector3(), yaw: start.yaw, speed: 0, car: kind };
+  const player = {
+    position: new THREE.Vector3(),
+    yaw: start.yaw,
+    speed: 0,
+    car: kind,
+    gas: 0,
+    steer: 0,
+    flags: 0,
+    onFoot: false,
+  };
   ctx.provide('player', player);
   const choose = () => {
     void fleet.player(kind, PAINT[paint]);
@@ -89,6 +110,7 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
   };
   /** Alone: back to the start. With others in the city: upright where it stands, because only the server moves players. */
   const reset = () => {
+    if (player.onFoot) return;
     const { x, z } = player.position;
     place(ctx.find('link')?.state === 'in' ? { x, z, yaw: player.yaw } : start);
   };
@@ -100,6 +122,9 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
     };
   };
   button('car', () => {
+    // On foot the car is parked in the street: a bus must not appear where the person stands.
+    // Nor is the vehicle swapped while driving: the new one would stand dead.
+    if (player.onFoot || Math.abs(player.speed) > 1) return;
     // The next vehicle that fits here: with a car's nose to a wall there is no room for a bus.
     for (let n = 1; n < fleet.kinds.length; n++) {
       const next = fleet.kinds[(fleet.kinds.indexOf(kind) + n) % fleet.kinds.length] as VehicleKey;
@@ -109,11 +134,14 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
     }
   });
   button('paint', () => {
+    if (player.onFoot) return;
     paint = (paint + 1) % PAINT.length;
     choose();
   });
   button('reset', reset);
-  ctx.on('net:place', place);
+  ctx.on('net:place', (p) => {
+    if (!p.onFoot) place(p); // otherwise the car stays where it was left
+  });
 
   const keys = new Set<string>();
   addEventListener('keydown', (e) => {
@@ -145,6 +173,11 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
   const aim = new THREE.Vector3();
 
   return (dt: number) => {
+    if (player.onFoot) {
+      // Nothing may push the car: for the server it stands where it was left, and only there one gets in again.
+      player.gas = player.steer = player.flags = 0;
+      return;
+    }
     input.gas = +keys.has('w');
     input.brake = +keys.has('s');
     input.steer = +keys.has('a') - +keys.has('d');
@@ -154,6 +187,9 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
     const [x, y, z] = pose.p;
     const q = pose.q;
     fleet.drive(pose, physics.ride);
+    player.gas = input.gas - input.brake;
+    player.steer = input.steer;
+    player.flags = input.brake && pose.speed > 0.5 ? Flag.Brake : 0;
     player.position.set(x, y, z);
     player.speed = pose.speed;
     player.yaw = Math.atan2(2 * (q[0] * q[2] + q[3] * q[1]), 1 - 2 * (q[0] ** 2 + q[1] ** 2));

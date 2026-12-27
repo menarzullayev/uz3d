@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import {
+  Flag,
   PROTOCOL,
   readSlow,
   readSnapshot,
@@ -78,8 +79,8 @@ async function connect(port = server.port) {
     slow,
     snapshot: () => last,
     say: (m: Parameters<typeof writeSlow>[0]) => ws.send(writeSlow(m)),
-    move: (x: number, z: number) =>
-      ws.send(writeInput({ seq: ++seq, gas: 1, steer: 0, flags: 1, x, y: 0.6, z, yaw: 0 })),
+    move: (x: number, z: number, flags = 1) =>
+      ws.send(writeInput({ seq: ++seq, gas: 1, steer: 0, flags, x, y: 0.6, z, yaw: 0 })),
   };
 }
 async function until<T>(f: () => T | undefined | false, what: string, tries = 200): Promise<T> {
@@ -126,6 +127,26 @@ test('two players see each other move, a teleport is refused, leaving is announc
   c.ws.close();
   b.ws.close();
   await until(() => a.slow.some((m) => m.type === 'gone' && m.ids.includes(b.id)), 'a hears that b left');
+  a.ws.close();
+  await until(() => server.world.bodies.size === 0, 'empty world');
+});
+
+test('somebody gets out: the others see a person and a parked car, the person is told when it is still on foot', async () => {
+  const a = await join();
+  const b = await join();
+  const flags = () => b.snapshot()!.me.flags & Flag.OnFoot;
+  b.move(11, -20, Flag.OnFoot);
+  const parked = () => a.slow.flatMap((m) => (m.type === 'seen' ? m.list : [])).find((l) => l.kind === 'parked');
+  const car = await until(parked, 'a sees the car');
+  await until(() => a.snapshot()!.others.some((o) => o.id === b.id && o.flags & Flag.OnFoot), 'a sees a person');
+  assert.ok(!b.snapshot()!.others.some((o) => o.id === car.id), 'the own car is not in the list');
+  const place = server.world.bodies.get(b.id)!;
+  place.x += 30; // carried away, so that the test need not walk
+  b.move(41, -20, 0);
+  await until(() => b.snapshot()!.ack === 2, 'the attempt to get in is answered');
+  assert.ok(flags(), 'too far from the car');
+  b.ws.close();
+  await until(() => a.slow.some((m) => m.type === 'gone' && m.ids.includes(car.id)), 'the car leaves with its owner');
   a.ws.close();
   await until(() => server.world.bodies.size === 0, 'empty world');
 });
@@ -288,4 +309,65 @@ test('a flood of steps, messages and chat gets nobody farther', async () => {
   assert.ok(s.world.bodies.get(id)!.x < 120, `moved ${s.world.bodies.get(id)!.x} m`);
   assert.ok(c.slow.filter((m) => m.type === 'chat').length <= 2);
   await s.stop();
+});
+
+test('an account is in the city once: the new session waits until the old one is saved', async () => {
+  const seen: string[] = [];
+  let n = 0;
+  const s = await startServer({
+    ...plain,
+    identify: async () => ({ account: 'a-1', guest: false, name: 'Ali', adult: false }),
+    features: [
+      {
+        name: 'wallet',
+        join: () => void seen.push(`load ${++n}`),
+        async leave() {
+          const k = n;
+          await new Promise((r) => setTimeout(r, 80));
+          seen.push(`saved ${k}`);
+        },
+      },
+    ],
+  });
+  const lines: Awaited<ReturnType<typeof connect>>[] = [];
+  for (let i = 0; i < 3; i++) {
+    const c = await connect(s.port);
+    c.say({ type: 'hello', protocol: PROTOCOL });
+    lines.push(c);
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  await until(() => lines[2].slow.some((m) => m.type === 'welcome'), 'the newest session is in');
+  assert.deepEqual(seen, ['load 1', 'saved 1', 'load 2']);
+  assert.equal(s.world.bodies.size, 1);
+  for (const c of lines.slice(0, 2)) {
+    await until(() => c.ws.readyState === WebSocket.CLOSED, 'the older ones are hung up');
+    assert.ok(c.slow.some((m) => m.type === 'error' && m.code === 'elsewhere'));
+  }
+  await s.stop();
+  assert.deepEqual(seen, ['load 1', 'saved 1', 'load 2', 'saved 2']);
+});
+
+test('a feature that never answers holds neither the player nor the shutdown', async () => {
+  const seen: string[] = [];
+  const never = () => new Promise<void>(() => {});
+  const s = await startServer({
+    ...plain,
+    hookWithin: 60,
+    features: [
+      { name: 'stuck', join: never, leave: never, stop: never },
+      {
+        name: 'fine',
+        join: () => void seen.push('join'),
+        leave: () => void seen.push('leave'),
+        stop: () => void seen.push('stop'),
+      },
+    ],
+  });
+  const c = await connect(s.port);
+  c.say({ type: 'hello', protocol: PROTOCOL });
+  await until(() => seen.includes('join'), 'join of the healthy feature');
+  const t = performance.now();
+  await s.stop();
+  assert.ok(performance.now() - t < 1000);
+  assert.deepEqual(seen, ['join', 'leave', 'stop']);
 });

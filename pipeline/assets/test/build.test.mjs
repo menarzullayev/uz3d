@@ -10,6 +10,7 @@ import { getBounds } from '@gltf-transform/functions';
 import { assetEntry, TIERS } from '@uz3d/core/assets';
 import { MeshoptDecoder } from 'meshoptimizer';
 import sharp from 'sharp';
+import { kit } from '../kit.mjs';
 import { buildAsset, limits, loadSpecs } from '../lib.mjs';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uz3d-assets-'));
@@ -181,6 +182,65 @@ test('refuses sources it would get wrong without a word', { timeout: 60_000 }, a
     ],
   ])
     await assert.rejects(buildAsset(`prop-${name}`, await quad(name, tweak), out), message);
+});
+
+/** Code-made models need no downloaded file, so CI builds every one of them and compares with the committed entry. */
+test('every code-made model builds within its budgets and matches its registry entry', {
+  timeout: 900_000,
+}, async () => {
+  const registry = path.join(import.meta.dirname, '../../../assets/registry');
+  // Seeded variants run the same maker, so CI rebuilds one of each; the next test still checks all their numbers.
+  for (const [code, s] of Object.entries(loadSpecs()).filter(([, s]) => s.make && !s.seed)) {
+    const built = await buildAsset(code, s, out);
+    const committed = JSON.parse(fs.readFileSync(path.join(registry, `${code}.json`), 'utf8'));
+    assert.deepEqual(built.size, committed.size, `${code}: run node build.mjs ${code}`);
+    // Plants are drawn to the phone's budget: simplifying leaf cards would tear them and slide their pictures.
+    if (s.kind === 'plant')
+      assert.deepEqual(
+        built.files.low.map((f) => f.triangles),
+        built.files.high.map((f) => f.triangles),
+        `${code}: the phone tier was simplified`,
+      );
+    for (const tier of TIERS)
+      assert.deepEqual(
+        built.files[tier].map((f) => f.triangles),
+        committed.files[tier].map((f) => f.triangles),
+        `${code} ${tier}: run node build.mjs ${code}`,
+      );
+  }
+});
+
+/** Every part of a model must touch the ground, or a part that does (bounding boxes, 2 cm of slack). */
+test('no part of a code-made prop floats in the air', async () => {
+  const touches = (a, b) => ['x', 'y', 'z'].every((i) => a.min[i] <= b.max[i] + 0.02 && b.min[i] <= a.max[i] + 0.02);
+  for (const [code, s] of Object.entries(loadSpecs()).filter(([, s]) => s.make && s.kind === 'prop'))
+    for (let level = 0; level < s.budget.length; level++) {
+      const solids = kit();
+      (await import(`../make/${s.make}.mjs`)).default(solids, level);
+      const held = solids.parts.filter((part) => part.min.y <= 0.02);
+      const loose = solids.parts.filter((part) => part.min.y > 0.02);
+      // `held` grows while it is walked, so the support spreads from part to part.
+      for (const part of held)
+        for (const other of loose.filter((o) => touches(part, o))) held.push(...loose.splice(loose.indexOf(other), 1));
+      assert.deepEqual(
+        loose.map((p) => p.min.toArray()),
+        [],
+        `${code} level ${level}: parts hang in the air`,
+      );
+    }
+});
+
+test('a plant is one cut-out, two-sided draw with a compressed texture', { timeout: 120_000 }, async () => {
+  const entry = await buildAsset('plant-hedge', loadSpecs()['plant-hedge'], out);
+  const io = new NodeIO()
+    .registerExtensions(ALL_EXTENSIONS)
+    .registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+  const root = (await io.read(path.join(out.assets, entry.files.low[0].path))).getRoot();
+  const [material] = root.listMaterials();
+  assert.equal(root.listMeshes()[0].listPrimitives().length, 1);
+  assert.equal(material.getAlphaMode(), 'MASK');
+  assert.ok(material.getDoubleSided());
+  assert.equal(material.getBaseColorTexture().getMimeType(), 'image/ktx2');
 });
 
 /** Guards the committed registry: CI has no model files, but it can read the numbers. */

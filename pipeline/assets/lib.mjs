@@ -17,7 +17,8 @@ import { assetEntry, TIERS } from '@uz3d/core/assets';
 import { encodeToKTX2 } from 'ktx2-encoder';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
-import { Matrix3, Matrix4, Vector3 } from 'three';
+import { Color, Matrix3, Matrix4, SRGBColorSpace, Vector3 } from 'three';
+import { kit } from './kit.mjs';
 
 /** A spec holds the catalogue's budgets, measured for the cheap phone: the other tiers get a multiple of them. */
 const SCALE = {
@@ -79,6 +80,7 @@ function bake(doc, spec) {
   };
   const v = new Vector3();
   const e = [];
+  const dropped = new Set();
   scene.traverse((node) => {
     const mesh = node.getMesh();
     if (!mesh) return;
@@ -94,6 +96,11 @@ function bake(doc, spec) {
       if (mode !== 4) continue; // points and lines
       const [pos, nor, uv, col] = ['POSITION', 'NORMAL', 'TEXCOORD_0', 'COLOR_0'].map((s) => prim.getAttribute(s));
       const own = prim.getMaterial();
+      const drop = spec.drop?.find((d) => node.getName().startsWith(d) || own?.getName().startsWith(d));
+      if (drop) {
+        dropped.add(drop);
+        continue;
+      }
       const pictures = own && [own.getBaseColorTextureInfo(), own.getEmissiveTextureInfo(), own.getNormalTextureInfo()];
       if (pictures?.some((t) => t?.getTexCoord()))
         throw new Error(`${own.getName()}: only the first UV set is supported`);
@@ -134,6 +141,8 @@ function bake(doc, spec) {
     }
   });
   if (!parts.size) throw new Error('the source has no triangles');
+  const unused = spec.drop?.filter((d) => !dropped.has(d));
+  if (unused?.length) throw new Error(`nothing to drop called ${unused.join(', ')}`);
 
   const min = [Infinity, Infinity, Infinity];
   const max = [-Infinity, -Infinity, -Infinity];
@@ -142,9 +151,15 @@ function bake(doc, spec) {
       min[i % 3] = Math.min(min[i % 3], P[i]);
       max[i % 3] = Math.max(max[i % 3], P[i]);
     }
-  const [axis, metres] = Object.entries(spec.fit)[0];
-  const k = metres / (max[{ width: 0, height: 1, length: 2 }[axis]] - min[{ width: 0, height: 1, length: 2 }[axis]]);
-  const shift = [(min[0] + max[0]) / 2, min[1], (min[2] + max[2]) / 2];
+  // Downloaded models are sized and centred; code-made ones already are in metres around their own origin.
+  let k = 1;
+  let shift = [0, 0, 0];
+  if (!spec.make) {
+    const [axis, metres] = Object.entries(spec.fit)[0];
+    const a = { width: 0, height: 1, length: 2 }[axis];
+    k = metres / (max[a] - min[a]);
+    shift = [(min[0] + max[0]) / 2, min[1], (min[2] + max[2]) / 2];
+  }
 
   for (const extension of root.listExtensionsUsed())
     if (extension.extensionName === 'KHR_lights_punctual') extension.dispose();
@@ -186,6 +201,35 @@ function bake(doc, spec) {
   return [(max[2] - min[2]) * k, (max[0] - min[0]) * k, (max[1] - min[1]) * k].map((x) => +x.toFixed(3));
 }
 
+/** The source document, either downloaded or made by code for one detail level, baked into its final shape. */
+async function prepare(spec, assets, level) {
+  let doc;
+  if (spec.make) {
+    const { default: make } = await import(`./make/${spec.make}.mjs`);
+    const solids = kit();
+    // A maker either draws with the kit or returns a finished document of its own (textured plants).
+    doc = (await make(solids, level, spec)) ?? solids.document();
+  } else doc = await io.read(path.join(assets, spec.model));
+  doc.setLogger(new Logger(Logger.Verbosity.ERROR));
+  await doc.transform(metalRough());
+  for (const material of doc.getRoot().listMaterials()) {
+    if (spec.opaque) material.setAlphaMode('OPAQUE');
+    // Photographs on small or repeated surfaces are not worth a draw call each: keep their average colour.
+    const picture = spec.paint === 'average' && material.getBaseColorTexture();
+    if (!picture) continue;
+    const { channels } = await sharp(picture.getImage()).stats();
+    const mean = new Color().setRGB(...channels.slice(0, 3).map((c) => c.mean / 255), SRGBColorSpace);
+    const [r, g, b, a] = material.getBaseColorFactor();
+    material
+      .setBaseColorFactor([r * mean.r, g * mean.g, b * mean.b, a])
+      .setBaseColorTexture(null)
+      .setNormalTexture(null);
+  }
+  const size = bake(doc, spec);
+  await doc.transform(weld(), prune());
+  return { doc, size };
+}
+
 /** Brings the model to at most `budget` triangles. Only far levels may break the shape to get there. */
 function simplify(doc, budget, sloppy) {
   let rest = count(doc);
@@ -201,8 +245,29 @@ function simplify(doc, budget, sloppy) {
     rest -= own;
     let out = indices;
     if (target < indices.length) {
-      [out] = MeshoptSimplifier.simplify(indices, positions, 3, target, 1);
-      if (out.length > target) [out] = MeshoptSimplifier.simplify(indices, positions, 3, target, 1, ['Permissive']);
+      // Normals and texture coordinates weigh in, so that pictures are not smeared across their seams.
+      const [normals, uv] = ['NORMAL', 'TEXCOORD_0'].map((name) => prim.getAttribute(name)?.getArray());
+      const n = positions.length / 3;
+      const attributes = new Float32Array(n * 5);
+      for (let i = 0; i < n; i++) {
+        if (normals) attributes.set(normals.subarray(i * 3, i * 3 + 3), i * 5);
+        if (uv) attributes.set(uv.subarray(i * 2, i * 2 + 2), i * 5 + 3);
+      }
+      const reduce = (flags) =>
+        MeshoptSimplifier.simplifyWithAttributes(
+          indices,
+          positions,
+          3,
+          attributes,
+          5,
+          [0.3, 0.3, 0.3, 2, 2],
+          null,
+          target,
+          1,
+          flags,
+        )[0];
+      out = reduce([]);
+      if (out.length > target) out = reduce(['Permissive']);
       if (out.length > target && sloppy)
         [out] = MeshoptSimplifier.simplifySloppy(indices, positions, 3, null, target, 1);
     }
@@ -215,6 +280,20 @@ function simplify(doc, budget, sloppy) {
   }
 }
 
+/** Gives fully transparent pixels the picture's average colour, so that smaller mip levels get no dark rim. */
+function bleed(rgba) {
+  const sum = [0, 0, 0];
+  let solid = 0;
+  for (let i = 0; i < rgba.length; i += 4)
+    if (rgba[i + 3] > 200) {
+      for (let c = 0; c < 3; c++) sum[c] += rgba[i + c];
+      solid++;
+    }
+  if (!solid) return;
+  const mean = sum.map((x) => x / solid);
+  for (let i = 0; i < rgba.length; i += 4) if (rgba[i + 3] === 0) rgba.set(mean, i);
+}
+
 /** Power-of-two KTX2 no larger than `size`. */
 async function ktx2(image, size, normal) {
   const fit = (n) => Math.max(4, Math.min(size, 2 ** Math.round(Math.log2(n))));
@@ -225,6 +304,7 @@ async function ktx2(image, size, normal) {
       .ensureAlpha()
       .raw()
       .toBuffer({ resolveWithObject: true });
+    bleed(data);
     return { data: new Uint8Array(data), width: info.width, height: info.height };
   };
   const log = console.log;
@@ -245,7 +325,9 @@ async function ktx2(image, size, normal) {
   }
 }
 
-async function variant(base, spec, tier, level, cache) {
+const encoded = new Map(); // picture, size and kind -> KTX2 bytes
+
+async function variant(base, spec, tier, level) {
   const limit = limits(spec, tier, level);
   const doc = cloneDocument(base);
   if (tier !== 'high' || level > 0) for (const m of doc.getRoot().listMaterials()) m.setNormalTexture(null);
@@ -257,9 +339,11 @@ async function variant(base, spec, tier, level, cache) {
       .getRoot()
       .listMaterials()
       .some((m) => m.getNormalTexture() === texture);
-    const key = `${sha(image)} ${limit.texture} ${normal}`;
-    if (!cache.has(key)) cache.set(key, await ktx2(image, limit.texture, normal));
-    texture.setImage(cache.get(key)).setMimeType('image/ktx2').setURI('');
+    const { width, height } = await sharp(image).metadata();
+    const size = Math.min(limit.texture, 2 ** Math.ceil(Math.log2(Math.max(width, height))));
+    const key = `${sha(image)} ${size} ${normal}`;
+    if (!encoded.has(key)) encoded.set(key, await ktx2(image, size, normal));
+    texture.setImage(encoded.get(key)).setMimeType('image/ktx2').setURI('');
   }
   if (doc.getRoot().listTextures().length) doc.createExtension(KHRTextureBasisu).setRequired(true);
   await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' }), unpartition());
@@ -279,26 +363,22 @@ const json = (value) =>
 
 /** Builds one asset. Nothing is written unless every tier and level fits its budget. */
 export async function buildAsset(code, spec, { assets, registry }) {
-  const base = await io.read(path.join(assets, spec.model));
-  base.setLogger(new Logger(Logger.Verbosity.ERROR));
-  await base.transform(metalRough());
-  const size = bake(base, spec);
-  await base.transform(weld(), prune());
-
+  const bases = [];
+  for (let level = 0; level < (spec.make ? spec.budget.length : 1); level++)
+    bases.push(await prepare(spec, assets, level));
   const folder = `${FOLDERS[spec.kind]}/${code}`;
-  const cache = new Map();
   const written = new Map(); // sha256 -> [name, bytes]: identical results share one file
   const files = {};
   for (const tier of TIERS) {
     files[tier] = [];
     for (let level = 0; level < spec.budget.length; level++) {
-      const { bytes, triangles } = await variant(base, spec, tier, level, cache);
+      const { bytes, triangles } = await variant(bases[spec.make ? level : 0].doc, spec, tier, level);
       const hash = sha(bytes);
       if (!written.has(hash)) written.set(hash, [`${tier}-${level}.glb`, bytes]);
       files[tier].push({ path: `${folder}/${written.get(hash)[0]}`, bytes: bytes.length, sha256: hash, triangles });
     }
   }
-  const entry = { code, kind: spec.kind, name: spec.name, files, size, source: spec.source };
+  const entry = { code, kind: spec.kind, name: spec.name, files, size: bases[0].size, source: spec.source };
   assetEntry.parse(entry);
 
   const out = path.join(assets, folder);
@@ -307,7 +387,14 @@ export async function buildAsset(code, spec, { assets, registry }) {
   // New files first, then the entry that names them, then the stale ones: a failure half way loses nothing.
   const put = (file, data) => {
     fs.writeFileSync(`${file}.tmp`, data);
-    fs.renameSync(`${file}.tmp`, file);
+    // Windows will not replace a file that a running viewer is reading at that moment: try again for two seconds.
+    for (let left = 20; ; left--)
+      try {
+        return fs.renameSync(`${file}.tmp`, file);
+      } catch (e) {
+        if (e.code !== 'EPERM' || !left) throw e;
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+      }
   };
   const names = new Set();
   for (const [name, bytes] of written.values()) {

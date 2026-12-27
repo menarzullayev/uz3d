@@ -16,6 +16,7 @@ import {
   writeSnapshot,
 } from '@uz3d/core';
 import type { GameCtx, GameFeature, GameServices, Identity, Player } from './feature.ts';
+import { network } from './network.ts';
 import { type Body, World } from './world.ts';
 
 export interface Options {
@@ -28,18 +29,27 @@ export interface Options {
   features?: GameFeature[];
   /** Turns the token of `hello` into a person. `undefined` = the token is not valid. Without it everybody is a guest. */
   identify?(token: string | undefined): Promise<Identity | undefined>;
+  /** The 18+ group: only people said to be adults come in. */
+  adultsOnly?: boolean;
   /** Lines from one address. A school or a cafe shares one address, so this is not one per person. */
   maxPerAddress?: number;
-  /** Header that carries the visitor's address when a trusted proxy stands in front. Never set it without the proxy. */
+  /**
+   * Header that carries the visitor's address when a trusted proxy stands in front, best one the proxy overwrites
+   * (`cf-connecting-ip`). Of a list only the last entry counts: the ones before it are written by the visitor.
+   */
   addressHeader?: string;
   /** Milliseconds a line may stay open without a valid hello. */
   helloWithin?: number;
+  /** Milliseconds a feature may take for one join, leave or stop before the server goes on without it. */
+  hookWithin?: number;
 }
 interface Client {
   address: string;
   opened: number;
   state: 'new' | 'joining' | 'in' | 'closed';
   player?: Player;
+  /** Lets the next session of the same account in. */
+  over(): void | Promise<void>;
   /** Finished when every feature has seen the player come in. */
   joined: Promise<unknown>;
   /** Whom this client already knows by name, and in which look. */
@@ -68,6 +78,7 @@ export async function startServer(o: Options) {
   const identify = o.identify ?? guest;
   const maxPerAddress = o.maxPerAddress ?? 40;
   const helloWithin = o.helloWithin ?? 10_000;
+  const hookWithin = o.hookWithin ?? 5000;
   const world = new World();
   const sockets = new Set<Socket>();
   const addresses = new Map<string, number>();
@@ -99,6 +110,23 @@ export async function startServer(o: Options) {
     }
   };
 
+  /** A hook that never ends must not hold a player, or the shutdown and with it everybody else's saving. */
+  const hook = async (name: string, f: () => unknown) => {
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<void>((done) => {
+      timer = setTimeout(() => {
+        mistake(name, new Error(`no answer within ${hookWithin} ms`));
+        done();
+      }, hookWithin);
+    });
+    await Promise.race([guard(name, f), late]);
+    clearTimeout(timer);
+  };
+  /**
+   * One account is in the city once. A new session sends the old one away and waits until it has been saved,
+   * otherwise it would load what is about to change.
+   */
+  const sessions = new Map<string, { ws: Socket; client: Client; over: Promise<void> }>();
   const send = (ws: Socket, m: SlowFromServer) => ws.send(writeSlow(m), true) !== DROPPED;
   const ctx: GameCtx = {
     ...createRegistry<GameServices>(),
@@ -106,7 +134,7 @@ export async function startServer(o: Options) {
     now: () => Date.now(),
     say(id, m) {
       const ws = players.get(id);
-      if (ws) send(ws, m);
+      return ws !== undefined && send(ws, m);
     },
   };
   const features: GameFeature[] = [];
@@ -143,6 +171,22 @@ export async function startServer(o: Options) {
     // The line may have closed while the account was looked up; a closed socket must not be touched.
     if ((c.state as Client['state']) === 'closed') return;
     if (!who) return refuse(ws, 'bad-token');
+    if (o.adultsOnly && !who.adult) return refuse(ws, 'adults-only');
+    const old = sessions.get(who.account);
+    let over = () => {};
+    const mine = { ws, client: c, over: new Promise<void>((done) => (over = done)) };
+    sessions.set(who.account, mine);
+    // A session that is sent away while it still waits is over only when the one before it is.
+    c.over = async () => {
+      await old?.over;
+      if (sessions.get(who.account) === mine) sessions.delete(who.account);
+      over();
+    };
+    if (old) {
+      if (old.client.state !== 'closed') refuse(old.ws, 'elsewhere');
+      await old.over;
+      if ((c.state as Client['state']) === 'closed') return; // `close` has already called over()
+    }
     if (players.size >= o.maxPlayers) return refuse(ws, 'full');
     const [x, y, z, yaw] = o.spawn;
     const body = world.add(x, y, z, clock(), { name: who.name, kind: 'player', model: 'car-cobalt' });
@@ -152,7 +196,7 @@ export async function startServer(o: Options) {
     c.player = player;
     send(ws, { type: 'welcome', id: body.id, city: o.city, spawn: o.spawn });
     c.joined = (async () => {
-      for (const f of features) await guard(f.name, () => f.join?.(player));
+      for (const f of features) await hook(f.name, () => f.join?.(player));
       if (c.state === 'joining') c.state = 'in';
     })();
   };
@@ -176,8 +220,8 @@ export async function startServer(o: Options) {
     maxBackpressure: 64 * 1024,
     idleTimeout: 30,
     upgrade(res, req, context) {
-      const told = o.addressHeader ? req.getHeader(o.addressHeader) : '';
-      const address = told || Buffer.from(res.getRemoteAddressAsText()).toString();
+      const told = o.addressHeader ? req.getHeader(o.addressHeader).split(',').at(-1)!.trim() : '';
+      const address = network(told || Buffer.from(res.getRemoteAddressAsText()).toString());
       if ((addresses.get(address) ?? 0) >= maxPerAddress || sockets.size >= o.maxPlayers * 2) {
         res.writeStatus('429 Too Many Requests').end();
         return;
@@ -186,6 +230,7 @@ export async function startServer(o: Options) {
         address,
         opened: clock(),
         state: 'new',
+        over: () => {},
         joined: Promise.resolve(),
         known: new Map(),
         slowLeft: SLOW_PER_SECOND,
@@ -240,14 +285,17 @@ export async function startServer(o: Options) {
       if (left > 0) addresses.set(c.address, left);
       else addresses.delete(c.address);
       const { player } = c;
-      if (!player) return;
+      if (!player) return c.over();
       players.delete(player.body.id);
       world.remove(player.body.id);
       const leaving = c.joined
         .then(async () => {
-          for (const f of features) await guard(f.name, () => f.leave?.(player));
+          for (const f of features) await hook(f.name, () => f.leave?.(player));
         })
-        .finally(() => leavings.delete(leaving));
+        .finally(() => {
+          leavings.delete(leaving);
+          c.over();
+        });
       leavings.add(leaving);
     },
   });
@@ -312,7 +360,7 @@ export async function startServer(o: Options) {
         clearTimeout(timer);
         app.close();
         while (leavings.size) await Promise.all(leavings);
-        for (const f of [...features].reverse()) await guard(f.name, () => f.stop?.());
+        for (const f of [...features].reverse()) await hook(f.name, () => f.stop?.());
       })()),
   };
 }

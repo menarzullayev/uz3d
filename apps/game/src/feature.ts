@@ -30,12 +30,14 @@ export interface GameCtx extends Registry<GameServices> {
   world: World;
   /** Unix time in ms. Rules take time from here, never from the clock. */
   now(): number;
-  /** To one player, by body id. Silently nothing when the player has left. */
-  say(id: number, m: SlowFromServer): void;
+  /** To one player, by body id. False when it was not sent: the player has left, or reads too slowly just now. */
+  say(id: number, m: SlowFromServer): boolean;
 }
 /**
  * Every hook may be async. An exception or a rejection is printed and counted, it never stops the server.
  * For one player the order is always join (finished), then messages, then leave, once.
+ * A join, leave or stop that takes more than five seconds is not waited for any longer, but it is not stopped either: it may
+ * still finish while the next session of the same account has begun. Saving must stand that, for example by a version number.
  */
 export interface GameFeature {
   name: string;

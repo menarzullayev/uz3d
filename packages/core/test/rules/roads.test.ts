@@ -1,0 +1,160 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { cityRoads, type Point, type Road, type Streets, streetsOf } from '../../src/rules/index.ts';
+
+const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
+
+test('the way follows the streets, takes the shorter one and snaps to them', () => {
+  // A square block with one long way round and a diagonal; and a street that touches nothing.
+  const s = streetsOf([
+    { line: [0, 0, 100, 0, 100, 100] },
+    { line: [0, 0, 0, 100, 100, 100] },
+    { line: [0, 0, 100, 100] },
+    { line: [500, 500, 600, 500] },
+  ]);
+  const way = s.way([-3, 1], [99, 98])!;
+  close(way.metres, Math.hypot(100, 100));
+  assert.deepEqual(way.line, [0, 0, 100, 100]);
+  // Places come from the biggest part only.
+  assert.equal(places(s, 0, 0, 0, 5000).length, 4);
+  assert.deepEqual(s.way([0, 0], [550, 500])!.line.slice(-2), [100, 100]);
+});
+
+/** Every stopping place there is, by asking many times. */
+function places(s: Streets, x: number, z: number, near: number, far: number): Point[] {
+  let seed = 3;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const found = new Map<string, Point>();
+  for (let i = 0; i < 3000; i++) {
+    const p = s.pick(x, z, near, far, random);
+    if (p) found.set(`${p}`, p);
+  }
+  return [...found.values()];
+}
+
+test('places are picked from the ring asked for, also when hardly anything is in it', () => {
+  const s = streetsOf([{ line: [0, 0, 100, 0, 200, 0, 300, 0] }]);
+  assert.deepEqual(
+    places(s, 0, 0, 100, 200)
+      .map(([x]) => x)
+      .sort((a, b) => a - b),
+    [100, 200],
+  );
+  // One place of thousands: random tries miss it, so the ring is listed.
+  const line = Array.from({ length: 4000 }, (_, i) => (i % 2 ? 0 : i / 100));
+  assert.deepEqual(
+    streetsOf([{ line: [...line, 500, 0] }]).pick(0, 0, 400, 600, () => 0),
+    [500, 0],
+  );
+  assert.equal(
+    s.pick(0, 0, 400, 600, () => 0),
+    undefined,
+  );
+});
+
+test('a one-way street is driven one way, and nobody is sent into a dead end', () => {
+  // A ring driven anticlockwise, and a one-way spur that leads out of it and ends.
+  const ring: Road[] = [
+    { line: [0, 0, 100, 0], oneWay: true },
+    { line: [100, 0, 100, 100], oneWay: true },
+    { line: [100, 100, 0, 100], oneWay: true },
+    { line: [0, 100, 0, 0], oneWay: true },
+  ];
+  const s = streetsOf([...ring, { line: [100, 0, 300, 0], oneWay: true }]);
+  close(s.way([0, 0], [100, 0])!.metres, 100);
+  close(s.way([100, 0], [0, 0])!.metres, 300);
+  assert.ok(!places(s, 0, 0, 0, 1000).some(([x]) => x === 300));
+});
+
+test('the way is the shortest one on a grid with holes and one-way streets, checked against brute force', () => {
+  let seed = 7;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const roads: Road[] = [];
+  const N = 8;
+  // Uneven spacing, so that shortest ways differ.
+  const at = (k: number) => k * 100 + (k % 3) * 17;
+  for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j++) {
+      const oneWay = () => random() < 0.3;
+      if (i + 1 < N && random() < 0.85) roads.push({ line: [at(i), at(j), at(i + 1), at(j)], oneWay: oneWay() });
+      if (j + 1 < N && random() < 0.85) roads.push({ line: [at(i), at(j), at(i), at(j + 1)], oneWay: oneWay() });
+    }
+  }
+  const s = streetsOf(roads);
+  const all = places(s, 0, 0, 0, 10_000);
+  assert.ok(all.length > 20);
+  const key = (p: Point) => `${p}`;
+  const edges = roads.flatMap(({ line: [ax, az, bx, bz], oneWay }) => {
+    const [a, b]: Point[] = [
+      [ax, az],
+      [bx, bz],
+    ];
+    const m = Math.hypot(bx - ax, bz - az);
+    return oneWay
+      ? [{ a, b, m }]
+      : [
+          { a, b, m },
+          { a: b, b: a, m },
+        ];
+  });
+  for (const [from, to] of [
+    [all[0], all.at(-1)!],
+    [all.at(-1)!, all[0]],
+    [all[5], all[17]],
+  ]) {
+    const best = new Map([[key(from), 0]]);
+    for (let round = 0; round < N * N; round++) {
+      for (const e of edges) {
+        const d = (best.get(key(e.a)) ?? Number.POSITIVE_INFINITY) + e.m;
+        if (d < (best.get(key(e.b)) ?? Number.POSITIVE_INFINITY)) best.set(key(e.b), d);
+      }
+    }
+    close(s.way(from, to)!.metres, best.get(key(to))!);
+  }
+});
+
+test('no streets, no places', () => {
+  const s = streetsOf([]);
+  assert.equal(s.pick(0, 0, 0, 1000, Math.random), undefined);
+  assert.equal(s.way([0, 0], [10, 10]), undefined);
+  // Far from the last street there is none either.
+  assert.equal(streetsOf([{ line: [0, 0, 100, 0] }]).way([0, 0], [1_000_000, 0]), undefined);
+});
+
+test('a car joins the street it is on, not the carriageway across, and only forwards on a one-way one', () => {
+  // Two one-way carriageways 12 m apart with their points out of step, closed into a ring at both ends.
+  const s = streetsOf([
+    { line: [0, 0, 30, 0, 60, 0], oneWay: true },
+    { line: [60, 0, 60, 12], oneWay: true },
+    { line: [60, 12, 45, 12, 15, 12, 0, 12], oneWay: true },
+    { line: [0, 12, 0, 0], oneWay: true },
+  ]);
+  const way = s.way([15, 0.3], [60, 0])!;
+  close(way.metres, 45);
+  assert.deepEqual(way.line, [15, 0, 30, 0, 60, 0]);
+  // Just past the goal: all the way round, not backwards.
+  close(s.way([45, 0], [30, 0])!.metres, 15 + 12 + 60 + 12 + 30);
+  // A two-way street is taken either way from the middle of it.
+  const two = streetsOf([{ line: [0, 0, 100, 0] }]);
+  close(two.way([30, 2], [0, 0])!.metres, 30);
+  close(two.way([30, 2], [100, 0])!.metres, 70);
+});
+
+test('the city file: only drivable roads, lanes give the direction, junctions survive thinning', () => {
+  const road = (drive: boolean, lanes: [number, number], line: number[]) => ({ drive, lanes, line });
+  const roads = cityRoads(
+    JSON.stringify({
+      roads: [
+        road(true, [1, 0], [0, 0, 10, 0, 40, 0, 50, 0, 100, 0]), // forwards
+        road(true, [0, 2], [0, 0, 100, 0]), // drawn 0 to 100, driven back
+        road(true, [1, 1], [0, 0, 0, 5]), // two-way, shorter than the thinning step
+        road(false, [0, 0], [0, 5, 100, 0]),
+      ],
+    }),
+  );
+  assert.deepEqual(roads, [
+    { line: [0, 0, 40, 0, 100, 0], oneWay: true },
+    { line: [100, 0, 0, 0], oneWay: true },
+    { line: [0, 0, 0, 5] },
+  ]);
+});

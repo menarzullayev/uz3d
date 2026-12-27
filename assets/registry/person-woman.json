@@ -1,0 +1,86 @@
+{
+  "code": "person-woman",
+  "kind": "person",
+  "name": {
+    "uz": "Ayol",
+    "ru": "Женщина",
+    "en": "Woman"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "people/people.glb",
+        "bytes": 1862644,
+        "sha256": "f736938f628d67c266d108944feacce8a40bd086d093cde7c957d9ab472a72a9",
+        "triangles": 1622
+      }
+    ],
+    "mid": [
+      {
+        "path": "people/people.glb",
+        "bytes": 1862644,
+        "sha256": "f736938f628d67c266d108944feacce8a40bd086d093cde7c957d9ab472a72a9",
+        "triangles": 1622
+      }
+    ],
+    "high": [
+      {
+        "path": "people/people.glb",
+        "bytes": 1862644,
+        "sha256": "f736938f628d67c266d108944feacce8a40bd086d093cde7c957d9ab472a72a9",
+        "triangles": 1622
+      }
+    ]
+  },
+  "size": [0.33, 0.44, 1.71],
+  "source": [
+    {
+      "title": "Basic Walk Free Animation (30 frames loop)",
+      "author": "Denys Almaral",
+      "url": "https://sketchfab.com/3d-models/basic-walk-free-animation-30-frames-loop-7355f0617d144c018c190175429de1c6",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Female Slow Walk (40 frames loop)",
+      "author": "Denys Almaral",
+      "url": "https://sketchfab.com/3d-models/female-slow-walk-40-frames-loop-99da339f27dc4e10985f46b0262b7721",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Female Phone-Walking Free Animation (40f loop)",
+      "author": "Denys Almaral",
+      "url": "https://sketchfab.com/3d-models/female-phone-walking-free-animation-40f-loop-b0dd0afc25f44eadbe6dd8faed5ada36",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Female Jogging Free Animation (30 frames loop)",
+      "author": "Denys Almaral",
+      "url": "https://sketchfab.com/3d-models/female-jogging-free-animation-30-frames-loop-677ed671c45c4de199ef3deeaee0bed9",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Female Running Free Animation (20 frames loop)",
+      "author": "Denys Almaral",
+      "url": "https://sketchfab.com/3d-models/female-running-free-animation-20-frames-loop-a2d122fc447248559dc842a0f2865153",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Female Idle 1 Free Animation (150 frames loop)",
+      "author": "Denys Almaral",
+      "url": "https://sketchfab.com/3d-models/female-idle-1-free-animation-150-frames-loop-6d11a31d2f864f3ea35f4fd3e0d044b1",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Greeting Waving (110 frames loop)",
+      "author": "Denys Almaral",
+      "url": "https://sketchfab.com/3d-models/greeting-waving-110-frames-loop-dd18f016797e484ca2e1e3faddab61be",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Idle Talking By Phone Free Animation (180f loop)",
+      "author": "Denys Almaral",
+      "url": "https://sketchfab.com/3d-models/idle-talking-by-phone-free-animation-180f-loop-e6699dea686146f085fa1f737655b18e",
+      "date": "2026-12-27"
+    }
+  ]
+}

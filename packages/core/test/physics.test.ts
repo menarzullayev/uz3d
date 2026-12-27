@@ -135,7 +135,7 @@ for (const [kind, spec] of Object.entries(VEHICLES) as [VehicleKey, (typeof VEHI
     run(p, 90, go, () => {
       top = Math.max(top, p.pose().speed * 3.6);
     });
-    within(top, spec.top * 0.85, spec.top * 1.02, 'top speed, km/h');
+    within(top, spec.top * 0.94, spec.top * 1.02, 'top speed, km/h');
 
     const wall = await ready(kind, level([box(-60, 300, 60, 320)]));
     let nose = 0;
@@ -146,6 +146,14 @@ for (const [kind, spec] of Object.entries(VEHICLES) as [VehicleKey, (typeof VEHI
     within(Math.abs(wall.pose().speed), 0, 6, 'speed after the wall, m/s');
   });
 }
+
+test('a loaded bus or truck pulls away gently', async () => {
+  for (const kind of ['yutong', 'man', 'citiport', 'isuzu'] as const) {
+    const p = await ready(kind);
+    run(p, 1, go);
+    within(p.pose().speed, 0.8, 1.5, `${kind} after one second, m/s`);
+  }
+});
 
 test('a tree stops the car, a ramp throws it, the hand brake makes it slide', async () => {
   const tree = await ready('cobalt', level([], [0, 120]));

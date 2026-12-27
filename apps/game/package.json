@@ -6,7 +6,7 @@
     "dev": "node --watch src/main.ts",
     "start": "node src/main.ts",
     "types": "tsc --noEmit",
-    "test": "node --test \"test/**/*.test.ts\""
+    "test": "node --test --test-force-exit --test-timeout=60000 \"test/**/*.test.ts\""
   },
   "dependencies": {
     "@uz3d/core": "workspace:*",
@@ -15,5 +15,9 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "typescript": "catalog:"
+  },
+  "exports": {
+    "./network": "./src/network.ts",
+    "./ticket": "./src/ticket.ts"
   }
 }

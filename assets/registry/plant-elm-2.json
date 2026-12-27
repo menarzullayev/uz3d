@@ -1,0 +1,79 @@
+{
+  "code": "plant-elm-2",
+  "kind": "plant",
+  "name": {
+    "uz": "Qayrağoç 2",
+    "ru": "Вяз 2",
+    "en": "Elm 2"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "plants/plant-elm-2/low-0.glb",
+        "bytes": 125772,
+        "sha256": "788f391ca13b72662f01f3a3e53f5d9cdda5b5f8d2232be94ec87f9213644ece",
+        "triangles": 1234
+      },
+      {
+        "path": "plants/plant-elm-2/low-1.glb",
+        "bytes": 61348,
+        "sha256": "ea26f30f86a540cc551f3ce08400b862eb835538ba16cce6624c74534f047a78",
+        "triangles": 276
+      },
+      {
+        "path": "plants/plant-elm-2/low-2.glb",
+        "bytes": 30052,
+        "sha256": "bf753aa79447cbce576be71bb5bca37797c46f8103aae159df50f7a22bcf5a06",
+        "triangles": 6
+      }
+    ],
+    "mid": [
+      {
+        "path": "plants/plant-elm-2/low-0.glb",
+        "bytes": 125772,
+        "sha256": "788f391ca13b72662f01f3a3e53f5d9cdda5b5f8d2232be94ec87f9213644ece",
+        "triangles": 1234
+      },
+      {
+        "path": "plants/plant-elm-2/low-1.glb",
+        "bytes": 61348,
+        "sha256": "ea26f30f86a540cc551f3ce08400b862eb835538ba16cce6624c74534f047a78",
+        "triangles": 276
+      },
+      {
+        "path": "plants/plant-elm-2/low-2.glb",
+        "bytes": 30052,
+        "sha256": "bf753aa79447cbce576be71bb5bca37797c46f8103aae159df50f7a22bcf5a06",
+        "triangles": 6
+      }
+    ],
+    "high": [
+      {
+        "path": "plants/plant-elm-2/low-0.glb",
+        "bytes": 125772,
+        "sha256": "788f391ca13b72662f01f3a3e53f5d9cdda5b5f8d2232be94ec87f9213644ece",
+        "triangles": 1234
+      },
+      {
+        "path": "plants/plant-elm-2/high-1.glb",
+        "bytes": 102740,
+        "sha256": "c5206982d11df15a32fef49bef99a9cbf661bca306242a78187cf89bf3d0b49c",
+        "triangles": 276
+      },
+      {
+        "path": "plants/plant-elm-2/high-2.glb",
+        "bytes": 68828,
+        "sha256": "75bf19fe80441c469e1854980cecb539d648adf27cbff5a294d05648a0d7b1c7",
+        "triangles": 6
+      }
+    ]
+  },
+  "size": [8.656, 8.856, 10.198],
+  "source": [
+    {
+      "title": "Elm 2 (own model, pipeline/assets/make/tree.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

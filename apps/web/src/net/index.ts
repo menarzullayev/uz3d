@@ -1,6 +1,7 @@
 /** The line to the game server. Without a server the city still works alone, and the line keeps trying. */
 import {
   type Appearance,
+  Flag,
   PROTOCOL,
   readSlow,
   readSnapshot,
@@ -14,13 +15,17 @@ import {
 } from '@uz3d/core';
 import type { Ctx, Feature } from '../engine/feature.ts';
 import { Claims, Smoother } from './smooth.ts';
+import { accounts } from './ticket.ts';
 
 export interface Remote extends Seen {
   look: Appearance;
 }
 export interface Link {
-  /** off: built without a server address. full: tried again later. old: only reloading the page helps. */
-  readonly state: 'off' | 'connecting' | 'in' | 'full' | 'old';
+  /**
+   * off: built without a server address. full: tried again later. old: only reloading the page helps.
+   * elsewhere: the account came in from another window or device. closed: the account may not play.
+   */
+  readonly state: 'off' | 'connecting' | 'in' | 'full' | 'old' | 'elsewhere' | 'closed';
   /** Own id on the server while `in`. */
   readonly id: number | undefined;
   /** False when there is no line at the moment; nothing is kept for later. */
@@ -29,19 +34,29 @@ export interface Link {
   /** Everybody else in sight, at the place to draw them in this frame. */
   others(): readonly Remote[];
 }
+export interface Place {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  /** The place is the person's, whatever this client believes: the server refuses getting in away from the car. */
+  onFoot: boolean;
+}
 declare module '../engine/feature.ts' {
   interface Services {
     link: Link;
   }
   interface Events {
     /** The server decides where the player is: at the start, and when a movement was not accepted. */
-    'net:place': { x: number; y: number; z: number; yaw: number };
+    'net:place': Place;
   }
 }
 
 /** Set at build time, never from the page address: a link must not be able to send players to a foreign server. */
 const ADDRESS: string | undefined =
   import.meta.env.VITE_GAME_URL || (import.meta.env.DEV ? 'ws://127.0.0.1:4500/ws' : undefined);
+/** The account service. Without one the player is a nameless guest, which a server with a ticket key refuses. */
+const API: string | undefined = import.meta.env.VITE_API_URL;
 /** Smaller differences are rounding and the way between two messages. */
 const TOLERANCE = 3;
 
@@ -75,19 +90,27 @@ function start(ctx: Ctx) {
       seq = 0;
       pause = 1000;
       const [x, y, z, yaw] = m.spawn;
-      ctx.emit('net:place', { x, y, z, yaw });
+      ctx.emit('net:place', { x, y, z, yaw, onFoot: false });
     } else if (m.type === 'seen') for (const l of m.list) looks.set(l.id, l);
     else if (m.type === 'gone') for (const i of m.ids) looks.delete(i);
     else if (m.type === 'error' && m.code === 'old-client') state = 'old';
     else if (m.type === 'error' && m.code === 'full') state = 'full';
+    else if (m.type === 'error' && m.code === 'elsewhere') state = 'elsewhere';
     for (const f of heard.get(m.type) ?? []) f(m as never);
   };
-  const connect = () => {
+  const ticket = API ? accounts(API, () => localStorage) : undefined;
+  const connect = async () => {
     if (state === 'in') state = 'connecting';
+    // asked right before the line is opened: a ticket lives for a minute and works once
+    const token = await ticket?.();
+    if (token === null) {
+      state = 'closed';
+      return;
+    }
     const socket = new WebSocket(ADDRESS!);
     ws = socket;
     socket.binaryType = 'arraybuffer';
-    socket.onopen = () => socket.send(writeSlow({ type: 'hello', protocol: PROTOCOL }));
+    socket.onopen = () => socket.send(writeSlow({ type: 'hello', protocol: PROTOCOL, token }));
     socket.onmessage = (e) => {
       const s = readSnapshot(e.data);
       if (!s) {
@@ -100,18 +123,19 @@ function start(ctx: Ctx) {
       if (now > quietUntil && claims.error(s.ack, s.me.x, s.me.z) > TOLERANCE) {
         quietUntil = now + 1000; // answers to inputs already on their way are about the old place
         claims.clear();
-        ctx.emit('net:place', s.me);
+        ctx.emit('net:place', { ...s.me, onFoot: (s.me.flags & Flag.OnFoot) !== 0 });
       }
     };
     socket.onclose = () => {
       leave();
-      if (state === 'old') return;
+      // two windows of one account would otherwise keep throwing each other out
+      if (state === 'old' || state === 'elsewhere') return;
       // Everybody loses the line at once when a server restarts; the random part keeps them from returning at once.
       setTimeout(connect, pause * (0.5 + Math.random()));
       pause = Math.min(pause * 2, 30_000);
     };
   };
-  if (ADDRESS) connect();
+  if (ADDRESS) void connect();
 
   frame = (dt) => {
     remotes = smooth.sample(performance.now()).flatMap((s) => {
@@ -124,7 +148,9 @@ function start(ctx: Ctx) {
     due = Math.max(due + 1 / TICK, 0);
     const { x, y, z } = player.position;
     claims.add(++seq, x, z);
-    ws.send(writeInput({ seq, gas: 0, steer: 0, flags: 0, x, y, z, yaw: player.yaw }));
+    const { gas, steer, yaw, onFoot } = player;
+    const flags = player.flags | (onFoot ? Flag.OnFoot : 0);
+    ws.send(writeInput({ seq, gas, steer, flags, x, y, z, yaw }));
   };
 
   ctx.provide('link', {

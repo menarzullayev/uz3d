@@ -1,0 +1,79 @@
+{
+  "code": "prop-signal",
+  "kind": "prop",
+  "name": {
+    "uz": "Svetofor",
+    "ru": "Светофор",
+    "en": "Traffic light"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-signal/low-0.glb",
+        "bytes": 4952,
+        "sha256": "55b77d7582ca41f7194411d476baea8c12b96b5aa6982bc60efc42a82e9f9e15",
+        "triangles": 272
+      },
+      {
+        "path": "props/prop-signal/low-1.glb",
+        "bytes": 3080,
+        "sha256": "e98a31f721e44643e138de81494c7e05274e5e4fa30de717e43c19127dedddf2",
+        "triangles": 68
+      },
+      {
+        "path": "props/prop-signal/low-2.glb",
+        "bytes": 2556,
+        "sha256": "1504ffa4725232ff13ed9df52781c6ffc93ca146dadc0bc02351eaebfb414868",
+        "triangles": 28
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-signal/low-0.glb",
+        "bytes": 4952,
+        "sha256": "55b77d7582ca41f7194411d476baea8c12b96b5aa6982bc60efc42a82e9f9e15",
+        "triangles": 272
+      },
+      {
+        "path": "props/prop-signal/low-1.glb",
+        "bytes": 3080,
+        "sha256": "e98a31f721e44643e138de81494c7e05274e5e4fa30de717e43c19127dedddf2",
+        "triangles": 68
+      },
+      {
+        "path": "props/prop-signal/low-2.glb",
+        "bytes": 2556,
+        "sha256": "1504ffa4725232ff13ed9df52781c6ffc93ca146dadc0bc02351eaebfb414868",
+        "triangles": 28
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-signal/low-0.glb",
+        "bytes": 4952,
+        "sha256": "55b77d7582ca41f7194411d476baea8c12b96b5aa6982bc60efc42a82e9f9e15",
+        "triangles": 272
+      },
+      {
+        "path": "props/prop-signal/low-1.glb",
+        "bytes": 3080,
+        "sha256": "e98a31f721e44643e138de81494c7e05274e5e4fa30de717e43c19127dedddf2",
+        "triangles": 68
+      },
+      {
+        "path": "props/prop-signal/low-2.glb",
+        "bytes": 2556,
+        "sha256": "1504ffa4725232ff13ed9df52781c6ffc93ca146dadc0bc02351eaebfb414868",
+        "triangles": 28
+      }
+    ]
+  },
+  "size": [0.5, 3.989, 6.19],
+  "source": [
+    {
+      "title": "Traffic light (own model, pipeline/assets/make/signal.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}
