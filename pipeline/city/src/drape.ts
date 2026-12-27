@@ -102,6 +102,8 @@ export function drape(rings: number[][], level: number, height: (x: number, z: n
  * two centimetres apart so that they do not flicker where they overlap.
  */
 const LOOK: Record<AreaKind, [Color, number]> = {
+  // The lowest of all: a lawn or a pool inside a square lies over its stones.
+  paved: [rgb('b0ab9e'), 0.015],
   grass: [rgb('6f8a4a'), 0.03],
   wood: [rgb('4f6b38'), 0.05],
   pitch: [rgb('8c5f4a'), 0.07],

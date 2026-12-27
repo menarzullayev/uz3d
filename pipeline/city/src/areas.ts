@@ -1,5 +1,5 @@
 /**
- * Water, green ground, parking and mapped trees of the city.
+ * Water, green ground, parking, paved squares and mapped trees of the city.
  *   pnpm --filter @uz3d/pipeline-city areas
  * Reads the frozen OSM clip, writes <assets>/build/city/areas.json. Needs Docker.
  */
@@ -10,7 +10,7 @@ import { toWorld } from '@uz3d/core';
 import { assets, docker, sourceFile } from './env.ts';
 import { sides } from './mesh.ts';
 
-export type AreaKind = 'water' | 'grass' | 'wood' | 'parking' | 'pitch';
+export type AreaKind = 'water' | 'grass' | 'wood' | 'parking' | 'pitch' | 'paved';
 export interface Area {
   kind: AreaKind;
   /** The outline, then the holes; [x, z, ...] in city metres. */
@@ -38,6 +38,10 @@ const kindOf = (t: Record<string, string>): AreaKind | undefined => {
   if (t.natural === 'wood' || t.landuse === 'forest' || t.landuse === 'orchard') return 'wood';
   if (/^(park|garden)$/.test(t.leisure ?? '') || /^(grass|meadow|cemetery)$/.test(t.landuse ?? '')) return 'grass';
   if (/^(grassland|scrub)$/.test(t.natural ?? '')) return 'grass';
+  // Squares, walking streets, markets and the ground of shops and offices are stone or asphalt, not earth.
+  if (t.place === 'square' || t.amenity === 'marketplace' || /^(commercial|retail)$/.test(t.landuse ?? ''))
+    return 'paved';
+  if (t['area:highway'] || (t.highway === 'pedestrian' && t.area === 'yes')) return 'paved';
   return undefined;
 };
 
@@ -105,7 +109,11 @@ async function main() {
     'nwr/natural=water,wood,grassland,scrub,tree,tree_row',
     'wr/landuse=reservoir,basin,grass,meadow,cemetery,forest,orchard',
     'wr/leisure=park,garden,pitch',
-    'wr/amenity=parking',
+    'wr/amenity=parking,marketplace',
+    'wr/landuse=commercial,retail',
+    'wr/place=square',
+    'wr/highway=pedestrian',
+    'wr/area:highway',
     'w/waterway=riverbank,river,canal,stream,ditch,drain',
   ];
   docker(work, [

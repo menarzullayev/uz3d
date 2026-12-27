@@ -36,3 +36,22 @@ test('a canal becomes a strip of its width, one quad a segment, and a buried one
   const zs = out.areas[0].rings[0].filter((_, i) => i % 2).map(Math.round);
   assert.deepEqual([Math.min(...zs), Math.max(...zs)], [-5, 5]);
 });
+
+test('squares, markets, shop land and walking streets with an area are paved; a walking line is not', () => {
+  const out = empty();
+  const ring = [at(0, 0), at(50, 0), at(50, 50), at(0, 50), at(0, 0)];
+  for (const tags of [
+    { place: 'square' },
+    { amenity: 'marketplace' },
+    { landuse: 'retail' },
+    { highway: 'pedestrian', area: 'yes' },
+    { highway: 'pedestrian' },
+    { landuse: 'residential' },
+  ] as Record<string, string>[])
+    read(feature('Polygon', [ring], tags), out);
+  read(feature('LineString', ring, { highway: 'pedestrian' }), out);
+  assert.deepEqual(
+    out.areas.map((a) => a.kind),
+    ['paved', 'paved', 'paved', 'paved'],
+  );
+});
