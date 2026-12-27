@@ -1,0 +1,91 @@
+{
+  "code": "lm-humo",
+  "kind": "landmark",
+  "name": {
+    "uz": "Humo Arena",
+    "ru": "Humo Арена",
+    "en": "Humo Arena"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-humo/low-0.glb",
+        "bytes": 20372,
+        "sha256": "55dbee197214db8af9ac92e3a634f548d1860e7b401280b96f7ccbdab5a7fe90",
+        "triangles": 1960
+      },
+      {
+        "path": "landmarks/lm-humo/low-1.glb",
+        "bytes": 15236,
+        "sha256": "ad8bbf3cfc17bbb8f71b398953fad6e2639c00858ad650aa5c7228b877b8fc0c",
+        "triangles": 1272
+      },
+      {
+        "path": "landmarks/lm-humo/low-2.glb",
+        "bytes": 8736,
+        "sha256": "090ef31f8266d98738a0184da00e32ef7df11b08d3c874add2e05fd7a76a6fa4",
+        "triangles": 500
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-humo/low-0.glb",
+        "bytes": 20372,
+        "sha256": "55dbee197214db8af9ac92e3a634f548d1860e7b401280b96f7ccbdab5a7fe90",
+        "triangles": 1960
+      },
+      {
+        "path": "landmarks/lm-humo/low-1.glb",
+        "bytes": 15236,
+        "sha256": "ad8bbf3cfc17bbb8f71b398953fad6e2639c00858ad650aa5c7228b877b8fc0c",
+        "triangles": 1272
+      },
+      {
+        "path": "landmarks/lm-humo/mid-2.glb",
+        "bytes": 11584,
+        "sha256": "6d1002dd2fb9852bac8f56fbeeb2130598bd8322bd01eddf0237381a6623d863",
+        "triangles": 840
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-humo/low-0.glb",
+        "bytes": 20372,
+        "sha256": "55dbee197214db8af9ac92e3a634f548d1860e7b401280b96f7ccbdab5a7fe90",
+        "triangles": 1960
+      },
+      {
+        "path": "landmarks/lm-humo/low-1.glb",
+        "bytes": 15236,
+        "sha256": "ad8bbf3cfc17bbb8f71b398953fad6e2639c00858ad650aa5c7228b877b8fc0c",
+        "triangles": 1272
+      },
+      {
+        "path": "landmarks/lm-humo/mid-2.glb",
+        "bytes": 11584,
+        "sha256": "6d1002dd2fb9852bac8f56fbeeb2130598bd8322bd01eddf0237381a6623d863",
+        "triangles": 840
+      }
+    ]
+  },
+  "size": [192.137, 160.746, 30.6],
+  "place": {
+    "lon": 69.25196851965458,
+    "lat": 41.30794981809156,
+    "yaw": 0,
+    "replaces": ["w636288920"]
+  },
+  "source": [
+    {
+      "title": "Humo Arena (own model, pipeline/assets/make/humo.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    }
+  ]
+}

@@ -7,6 +7,8 @@ const TOP_SPEED = 75;
 const TOP_WALK = 9;
 /** How far from its car a person can still get in, metres. */
 const REACH = 6;
+/** Farther above or below than this the car is on another deck: a bridge over one's head is not beside one. */
+const DECK = 3;
 /** Getting in or out again takes at least this long, ms: every change is told to everybody around. */
 const DOOR = 1000;
 /** How long a client may say it sits in a car that is out of reach, before it is sat in it. */
@@ -14,6 +16,11 @@ const INSIST = 1500;
 /** Farther than a stall explains, nobody is carried back to their car: it would be a way to skip the walk. */
 const FETCH = 100;
 const MOST = 65_536;
+/** Places of `near` kept for the nearest players, of MAX_SEEN. */
+export const PLAYERS = 40;
+/** Side of a cell of the neighbour grid, metres. */
+const CELL = 80;
+const RINGS = Math.ceil(SIGHT / CELL);
 /** Falling or climbing, m/s. */
 const TOP_CLIMB = 40;
 /** Seconds of movement that may be saved up while messages are late. */
@@ -46,10 +53,13 @@ export interface Body extends Seen {
 
 export class World {
   readonly bodies = new Map<number, Body>();
-  private readonly grid = new Map<number, Body[]>();
+  /** Players and everything else apart: each is searched only as far as its own places need. */
+  private readonly people = new Grid();
+  private readonly things = new Grid();
   private nextId = 0;
   private readonly found: Body[] = [];
-  private readonly distance = new Float64Array(MAX_SEEN);
+  private readonly players: Nearest = { list: [], distance: [] };
+  private readonly others: Nearest = { list: [], distance: [] };
 
   /** Players, traffic and walkers alike. Who moves a body by hand sets x, y, z, yaw, speed and flags directly. */
   add(x: number, y: number, z: number, now: number, look: Look = STRANGER): Body {
@@ -83,8 +93,23 @@ export class World {
   }
   remove(id: number) {
     const car = this.bodies.get(id)?.car;
-    if (car) this.bodies.delete(car.id);
+    if (car) this.drop(car.id);
+    this.drop(id);
+  }
+
+  /** The bodies taken out since this was last asked: whoever knew them is to be told. */
+  takeLeft(): Body[] {
+    const { left } = this;
+    this.left = [];
+    return left;
+  }
+
+  private left: Body[] = [];
+  private drop(id: number) {
+    const b = this.bodies.get(id);
+    if (!b) return;
     this.bodies.delete(id);
+    this.left.push(b);
   }
 
   /** Getting out leaves the car standing there for everybody. Getting in works only beside it, until then one stays on foot. */
@@ -95,6 +120,7 @@ export class World {
     }
     if (now - b.door < DOOR) return;
     if (b.car) {
+      if (Math.abs(b.car.y - b.y) > DECK) return;
       const away = Math.hypot(b.car.x - b.x, b.car.z - b.z);
       if (away > REACH) {
         // The client already sits: the places agree, so nothing would correct it and everybody would go on seeing a
@@ -150,42 +176,97 @@ export class World {
     return true;
   }
 
-  private static cell = (x: number, z: number) => Math.floor(x / SIGHT + 512) * 1024 + Math.floor(z / SIGHT + 512);
   /** Call once per tick before `near`. */
   index() {
-    this.grid.clear();
-    for (const b of this.bodies.values()) {
-      const k = World.cell(b.x, b.z);
-      const c = this.grid.get(k);
-      if (c) c.push(b);
-      else this.grid.set(k, [b]);
-    }
+    this.people.clear();
+    this.things.clear();
+    for (const b of this.bodies.values()) (b.look.kind === 'player' ? this.people : this.things).add(b);
   }
-  /** The closest visible bodies, nearest first. The array is reused by the next call. */
+
+  /**
+   * The visible bodies, nearest first: the nearest PLAYERS players, then the nearest of everything else, so that the
+   * traffic around does not push people out of sight. The array is reused by the next call.
+   */
   near(me: Body): Body[] {
-    const { found, distance } = this;
-    found.length = 0;
-    for (let i = -1; i <= 1; i++) {
-      for (let j = -1; j <= 1; j++) {
-        for (const b of this.grid.get(World.cell(me.x + i * SIGHT, me.z + j * SIGHT)) ?? []) {
-          const d = (b.x - me.x) ** 2 + (b.z - me.z) ** 2;
-          if (
-            b === me ||
-            b === me.car ||
-            d > SIGHT * SIGHT ||
-            (found.length === MAX_SEEN && d >= distance[MAX_SEEN - 1])
-          )
-            continue;
-          let k = found.length < MAX_SEEN ? found.length : MAX_SEEN - 1;
-          for (; k > 0 && distance[k - 1] > d; k--) {
-            distance[k] = distance[k - 1];
-            found[k] = found[k - 1];
-          }
-          distance[k] = d;
-          found[k] = b;
-        }
-      }
+    const { found, players: p, others: o } = this;
+    World.collect(this.people, me, p, MAX_SEEN);
+    let n = Math.min(PLAYERS, p.list.length);
+    World.collect(this.things, me, o, MAX_SEEN - n);
+    // the places left go to whoever is nearer: a player beyond the kept ones, or anything else
+    let m = 0;
+    while (n + m < MAX_SEEN && (n < p.list.length || m < o.list.length)) {
+      if (m >= o.list.length || (n < p.list.length && p.distance[n] <= o.distance[m])) n++;
+      else m++;
     }
+    found.length = 0;
+    for (let i = 0, j = 0; i < n || j < m; )
+      found.push(j >= m || (i < n && p.distance[i] <= o.distance[j]) ? p.list[i++] : o.list[j++]);
     return found;
   }
+
+  /** The nearest of `grid` within sight, at most `most`: rings of cells outwards until nothing farther can count. */
+  private static collect(grid: Grid, me: Body, into: Nearest, most: number): void {
+    const { list, distance } = into;
+    list.length = 0;
+    const cx = Math.floor(me.x / CELL);
+    const cz = Math.floor(me.z / CELL);
+    for (let r = 0; r <= RINGS; r++) {
+      for (let i = -r; i <= r; i++) {
+        // the ring only: its outer columns whole, and the two ends of those between
+        for (let j = -r; j <= r; j += i === -r || i === r ? 1 : 2 * r) {
+          for (let n = grid.first[cellKey(cx + i, cz + j)]; n; n = grid.next[n - 1]) {
+            const b = grid.bodies[n - 1];
+            const d = (b.x - me.x) ** 2 + (b.z - me.z) ** 2;
+            if (b !== me && b !== me.car && d <= SIGHT * SIGHT) keep(into, most, b, d);
+          }
+        }
+      }
+      // whatever is left lies at least r cells away
+      if (list.length === most && distance[most - 1] <= (r * CELL) ** 2) return;
+    }
+  }
+}
+
+/** Cells of the neighbour grid along a side: enough for 40 km each way from the middle of the city. */
+const SIDE = 1024;
+const cellKey = (cx: number, cz: number) => (cx + SIDE / 2) * SIDE + cz + SIDE / 2;
+
+/** Bodies by the cell they are in, as linked lists in flat arrays: a search looks at many cells, mostly empty. */
+class Grid {
+  /** One more than the index of the first body of each cell; 0: nobody there. */
+  readonly first = new Int32Array(SIDE * SIDE);
+  /** The same, for the body after each in its cell. */
+  readonly next: number[] = [];
+  readonly bodies: Body[] = [];
+  private readonly used: number[] = [];
+
+  clear() {
+    for (const k of this.used) this.first[k] = 0;
+    this.used.length = this.next.length = this.bodies.length = 0;
+  }
+
+  add(b: Body) {
+    const k = cellKey(Math.floor(b.x / CELL), Math.floor(b.z / CELL));
+    if (!this.first[k]) this.used.push(k);
+    this.next.push(this.first[k]);
+    this.first[k] = this.bodies.push(b);
+  }
+}
+
+interface Nearest {
+  list: Body[];
+  /** Squared, in the order of `list`. */
+  distance: number[];
+}
+
+/** Puts `b` into a list sorted by distance and at most `most` long. */
+function keep({ list, distance }: Nearest, most: number, b: Body, d: number): void {
+  let k = list.length;
+  if (k === most && d >= distance[--k]) return;
+  for (; k > 0 && distance[k - 1] > d; k--) {
+    distance[k] = distance[k - 1];
+    list[k] = list[k - 1];
+  }
+  distance[k] = d;
+  list[k] = b;
 }
