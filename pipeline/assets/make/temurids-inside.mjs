@@ -122,7 +122,7 @@ export default function temuridsInside(k) {
   // The gallery on marble columns with gilded capitals, cases along its wall, and the stairs.
   hall.drawGallery(k, { floor: STONE, under: CREAM, edge: GOLD, rail: BRONZE, column: '#f4f1e8' }, 0.32);
   for (let i = 0; i < SIDES; i += 2) {
-    const [x, z] = out(middle(i), GALLERY.inner + 0.45);
+    const [x, z] = out(hall.column(i), GALLERY.inner + 0.45);
     k.cylinder(0.55, 0.34, 0.45, 8, GOLD, [x, GALLERY.y - 0.8, z]);
     k.cylinder(0.42, 0.5, 0.3, 8, STONE, [x, FLOOR, z]);
   }
