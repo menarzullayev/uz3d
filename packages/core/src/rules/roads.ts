@@ -25,8 +25,11 @@ export interface Way {
 export interface Streets {
   /** A random place a car may stop, between `near` and `far` metres from (x, z). */
   pick(x: number, z: number, near: number, far: number, random: () => number): Point | undefined;
-  /** The way by road between the stopping places nearest to two points; undefined when there is none. */
-  way(from: Point, to: Point): Way | undefined;
+  /**
+   * The way by road between the stopping places nearest to two points; undefined when there is none, or none as short
+   * as `most` metres. Saying how long is too long makes the answer "no" much cheaper.
+   */
+  way(from: Point, to: Point, most?: number): Way | undefined;
   /** Height of the street at the stopping place nearest to a point; undefined where the streets carry none. */
   height?(at: Point): number | undefined;
 }
@@ -166,13 +169,47 @@ function mainPart(g: Graph, back: Adjacency): number[] {
   return best;
 }
 
+/**
+ * The points of `part` sorted into squares, column by column: the squares of one column that a wider square covers lie
+ * side by side in `held`, so a square kilometres wide is some tens of runs and not thousands of lookups.
+ */
+function squares(g: Graph, part: number[]) {
+  const column = (n: number) => Math.floor(g.x[n] / CELL);
+  const row = (n: number) => Math.floor(g.z[n] / CELL);
+  let [left, top, right, bottom] = part.length ? [Infinity, Infinity, -Infinity, -Infinity] : [0, 0, -1, -1];
+  for (const n of part) {
+    left = Math.min(left, column(n));
+    right = Math.max(right, column(n));
+    top = Math.min(top, row(n));
+    bottom = Math.max(bottom, row(n));
+  }
+  const [wide, high] = [right - left + 1, bottom - top + 1];
+  const at = (n: number) => (column(n) - left) * high + row(n) - top;
+  const head = new Int32Array(wide * high + 1);
+  for (const n of part) head[at(n) + 1]++;
+  for (let i = 0; i < wide * high; i++) head[i + 1] += head[i];
+  const next = head.slice();
+  const held = new Int32Array(part.length);
+  for (const n of part) held[next[at(n)]++] = n;
+  /** Each run of `held` lying in the square that reaches `reach` metres from (x, z), west to east. */
+  const spans = (x: number, z: number, reach: number, see: (from: number, to: number) => void) => {
+    const low = Math.max(Math.floor((z - reach) / CELL) - top, 0);
+    const up = Math.min(Math.floor((z + reach) / CELL) - top, high - 1);
+    if (low > up) return;
+    const last = Math.min(Math.floor((x + reach) / CELL) - left, wide - 1);
+    for (let i = Math.max(Math.floor((x - reach) / CELL) - left, 0); i <= last; i++) {
+      see(head[i * high + low], head[i * high + up + 1]);
+    }
+  };
+  return { held, spans };
+}
+
 /** `Streets` made of lines. shortcut: turn restrictions are not kept; add them when a job route must obey signs. */
 export function streetsOf(roads: Road[], prepare = false): Streets {
   const g = build(roads);
   const sources = new Int32Array(g.to.length);
   for (let i = 0; i < g.x.length; i++) sources.fill(i, g.head[i], g.head[i + 1]);
   const back = edges(g.x.length, g.to, sources);
-  const cells = new Map<string, number[]>();
   const part = mainPart(g, back);
   const shortest = router(g, back, prepare);
   const inMain = new Uint8Array(g.x.length);
@@ -184,18 +221,11 @@ export function streetsOf(roads: Road[], prepare = false): Streets {
       if (inMain[g.to[e]] && g.metres[e] > longest) longest = g.metres[e];
     }
   }
-  for (const i of part) {
-    const key = `${Math.floor(g.x[i] / CELL)}:${Math.floor(g.z[i] / CELL)}`;
-    const cell = cells.get(key);
-    if (cell) cell.push(i);
-    else cells.set(key, [i]);
-  }
+  const { held, spans } = squares(g, part);
   const each = (x: number, z: number, reach: number, f: (node: number, metres: number) => void) => {
-    for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) {
-      for (let j = Math.floor((z - reach) / CELL); j <= Math.floor((z + reach) / CELL); j++) {
-        for (const n of cells.get(`${i}:${j}`) ?? []) f(n, Math.hypot(g.x[n] - x, g.z[n] - z));
-      }
-    }
+    spans(x, z, reach, (from, to) => {
+      for (let k = from; k < to; k++) f(held[k], Math.hypot(g.x[held[k]] - x, g.z[held[k]] - z));
+    });
   };
   const nearest = ([x, z]: Point) => {
     let best = -1;
@@ -240,14 +270,12 @@ export function streetsOf(roads: Road[], prepare = false): Streets {
   return {
     pick(x, z, near, far, random) {
       // By squares first: a ride picks its end among a few hundred thousand places, too many to list each time.
-      const found: number[][] = [];
+      const runs: [number, number][] = [];
       let total = 0;
-      for (let i = Math.floor((x - far) / CELL); i <= Math.floor((x + far) / CELL); i++) {
-        for (let j = Math.floor((z - far) / CELL); j <= Math.floor((z + far) / CELL); j++) {
-          const cell = cells.get(`${i}:${j}`);
-          if (cell) total += found[found.push(cell) - 1].length;
-        }
-      }
+      spans(x, z, far, (from, to) => {
+        runs.push([from, to]);
+        total += to - from;
+      });
       const inRing = (n: number) => {
         const metres = Math.hypot(g.x[n] - x, g.z[n] - z);
         return metres >= near && metres <= far;
@@ -255,23 +283,24 @@ export function streetsOf(roads: Road[], prepare = false): Streets {
       // Any place of those squares, again and again until one lies in the ring: each place there is equally likely.
       for (let attempt = 0; attempt < 40 && total; attempt++) {
         let k = Math.floor(random() * total);
-        for (const cell of found) {
-          if (k < cell.length) {
-            if (inRing(cell[k])) return [g.x[cell[k]], g.z[cell[k]]];
+        for (const [from, to] of runs) {
+          if (k < to - from) {
+            const n = held[from + k];
+            if (inRing(n)) return [g.x[n], g.z[n]];
             break;
           }
-          k -= cell.length;
+          k -= to - from;
         }
       }
       // A ring with hardly anything in it: then list what there is.
-      const all = found.flat().filter(inRing);
+      const all = runs.flatMap(([from, to]) => Array.from(held.subarray(from, to))).filter(inRing);
       const n = all[Math.floor(random() * all.length)];
       return n === undefined ? undefined : [g.x[n], g.z[n]];
     },
-    way(from, to) {
+    way(from, to, most) {
       const starts = join(from);
       const goal = nearest(to);
-      return !starts.length || goal < 0 ? undefined : shortest(starts, goal);
+      return !starts.length || goal < 0 ? undefined : shortest(starts, goal, most);
     },
     height(at) {
       const n = nearest(at);
