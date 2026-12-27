@@ -21,11 +21,11 @@ import type { Instances, Mesh, World } from './prototype.ts';
 import { distance, evict, plan, type View } from './select.ts';
 
 const ASSETS = 'assets/';
-const DRAWN = ['terrain', 'buildings', 'roads'] as const satisfies Layer[];
+const DRAWN = ['terrain', 'water', 'buildings', 'roads'] as const satisfies Layer[];
 /** Per tier: how early tiles are split, and how much graphics memory the city may hold, bytes. */
 const TIERS = { low: [1, 250e6], mid: [1.3, 600e6], high: [1.6, 1500e6] } as const;
 /** Two vertices and three indices a triangle; a wall's and a road's vertex also says what is drawn there. */
-const BYTES_PER_TRIANGLE = { terrain: 60, roads: 76, buildings: 76 };
+const BYTES_PER_TRIANGLE = { terrain: 60, water: 60, roads: 76, buildings: 76 };
 const AT_ONCE = 6;
 /** A tile that did not arrive is asked for again after this many seconds. */
 const RETRY = 15;
@@ -57,10 +57,13 @@ export async function startStreaming(ctx: Ctx) {
     buildings: facadeMaterial(ctx.stage.surface({ vertexColors: true, roughness: 0.9 }), {
       value: ctx.params.has('night') ? 1 : 0,
     }),
+    // Every flat area of pipeline/city comes in this layer: water, green ground, parking.
+    water: ctx.stage.surface({ vertexColors: true, roughness: 0.9 }),
     roads: roadMaterial(ctx.stage.surface({ vertexColors: true, roughness: 0.95 })),
   };
   // Drawn over the ground it lies on.
   Object.assign(materials.roads, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  Object.assign(materials.water, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const [detail, budget] = TIERS[quality.tier];
   const exists = (t: TileId) => !!manifest.layers.terrain?.[tileKey(t)];
   const loaded = new Map<string, Loaded>();
