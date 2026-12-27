@@ -13,12 +13,12 @@ import { vehicles } from '../vehicles/index.ts';
 import { world } from '../world/index.ts';
 import type { Person } from './crowd.ts';
 import { people } from './index.ts';
-import { type Kind, lookFor, random } from './looks.ts';
+import { type Kind, lookFor, random, WARDROBE } from './looks.ts';
 import { ACTIONS, type Action } from './motion.ts';
 
 const params = new URLSearchParams(location.search);
 const show = params.get('show') ?? 'crowd';
-if (show !== 'street') params.set('walkers', '0');
+if (show !== 'street' && show !== 'game') params.set('walkers', '0');
 if (show !== 'game') params.set('still', '');
 const stage = createStage(document.getElementById('view') as HTMLCanvasElement, chooseTier(params));
 const ctx = createCtx(stage, params);
@@ -32,13 +32,12 @@ const moving: Person[] = [];
 const centre = new THREE.Vector3(0, 0.12, 0);
 const rnd = random(11);
 if (show === 'lineup' && crowd) {
-  const kinds: Kind[] = ['man', 'man-doppi', 'elder-man', 'woman', 'woman-atlas', 'elder-woman'];
   for (const [row, speed] of [0, 0.6, 1.4].entries())
-    for (const [i, kind] of kinds.entries()) {
-      const at = new THREE.Vector3((i - 2.5) * 0.9, 0.12, -row * 1.6);
+    for (const [i, kind] of WARDROBE.entries()) {
+      const at = new THREE.Vector3((i - 4.5) * 0.75, 0.12, -row * 1.6);
       crowd.add(lookFor(i + row * 7, kind), { position: at, speed, onPhone: row === 1 && i % 3 === 0 });
     }
-  camera.position.set(0.4, 1.9, 4.4);
+  camera.position.set(0.4, 1.9, 5.6);
   camera.lookAt(0, 0.8, -1.4);
 } else if (show === 'act' && crowd) {
   const act = params.get('act') ?? 'walk';

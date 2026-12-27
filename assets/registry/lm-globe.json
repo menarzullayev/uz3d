@@ -1,0 +1,91 @@
+{
+  "code": "lm-globe",
+  "kind": "landmark",
+  "name": {
+    "uz": "Özbekiston globusi va Baxtiyor ona",
+    "ru": "Глобус Узбекистана и Счастливая мать",
+    "en": "Independence monument"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-globe/low-0.glb",
+        "bytes": 35712,
+        "sha256": "b17692635d2eb1f0132e0a6338b97b8bed5ebeff9fd4410000f0e0bf4a072da7",
+        "triangles": 4824
+      },
+      {
+        "path": "landmarks/lm-globe/low-1.glb",
+        "bytes": 8128,
+        "sha256": "1d81b484cfea79098cb45ed5bf734b8b2614b592287b69d6bafa7a5cdcc862df",
+        "triangles": 690
+      },
+      {
+        "path": "landmarks/lm-globe/low-2.glb",
+        "bytes": 5352,
+        "sha256": "e8d96d803f1fdf67ad1d3bf9f17083f5afc04e8793a24d1dcc2f2672a53baa66",
+        "triangles": 340
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-globe/low-0.glb",
+        "bytes": 35712,
+        "sha256": "b17692635d2eb1f0132e0a6338b97b8bed5ebeff9fd4410000f0e0bf4a072da7",
+        "triangles": 4824
+      },
+      {
+        "path": "landmarks/lm-globe/low-1.glb",
+        "bytes": 8128,
+        "sha256": "1d81b484cfea79098cb45ed5bf734b8b2614b592287b69d6bafa7a5cdcc862df",
+        "triangles": 690
+      },
+      {
+        "path": "landmarks/lm-globe/low-2.glb",
+        "bytes": 5352,
+        "sha256": "e8d96d803f1fdf67ad1d3bf9f17083f5afc04e8793a24d1dcc2f2672a53baa66",
+        "triangles": 340
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-globe/low-0.glb",
+        "bytes": 35712,
+        "sha256": "b17692635d2eb1f0132e0a6338b97b8bed5ebeff9fd4410000f0e0bf4a072da7",
+        "triangles": 4824
+      },
+      {
+        "path": "landmarks/lm-globe/low-1.glb",
+        "bytes": 8128,
+        "sha256": "1d81b484cfea79098cb45ed5bf734b8b2614b592287b69d6bafa7a5cdcc862df",
+        "triangles": 690
+      },
+      {
+        "path": "landmarks/lm-globe/low-2.glb",
+        "bytes": 5352,
+        "sha256": "e8d96d803f1fdf67ad1d3bf9f17083f5afc04e8793a24d1dcc2f2672a53baa66",
+        "triangles": 340
+      }
+    ]
+  },
+  "size": [9, 9, 16.925],
+  "place": {
+    "lon": 69.2667586398053,
+    "lat": 41.316417228822374,
+    "yaw": 71,
+    "replaces": ["o7762959f-dc44-48bf-ad51-34ec02c97d90"]
+  },
+  "source": [
+    {
+      "title": "Independence monument (own model, pipeline/assets/make/globe.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    }
+  ]
+}

@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Ctx } from '../engine/feature.ts';
+import { facadeMaterial } from './facades.ts';
 import type { Instances, Mesh, World } from './prototype.ts';
 import { distance, evict, plan, type View } from './select.ts';
 
@@ -22,8 +23,8 @@ const ASSETS = 'assets/';
 const DRAWN = ['terrain', 'buildings', 'roads'] as const satisfies Layer[];
 /** Per tier: how early tiles are split, and how much graphics memory the city may hold, bytes. */
 const TIERS = { low: [1, 250e6], mid: [1.3, 600e6], high: [1.6, 1500e6] } as const;
-/** A vertex of 24 bytes, two vertices and three indices a triangle. */
-const BYTES_PER_TRIANGLE = 60;
+/** Two vertices and three indices a triangle; a building's vertex also carries its place on the facade. */
+const BYTES_PER_TRIANGLE = { terrain: 60, roads: 60, buildings: 76 };
 const AT_ONCE = 6;
 /** A tile that did not arrive is asked for again after this many seconds. */
 const RETRY = 15;
@@ -51,7 +52,10 @@ export async function startStreaming(ctx: Ctx) {
   };
   const materials: Record<(typeof DRAWN)[number], THREE.Material> = {
     terrain: ctx.stage.surface({ color: 0x8f8a74, roughness: 1 }),
-    buildings: ctx.stage.surface({ vertexColors: true, roughness: 0.9 }),
+    // `?night` shows the lit windows until the game has a time of day.
+    buildings: facadeMaterial(ctx.stage.surface({ vertexColors: true, roughness: 0.9 }), {
+      value: ctx.params.has('night') ? 1 : 0,
+    }),
     roads: ctx.stage.surface({ vertexColors: true, roughness: 0.95 }),
   };
   // Drawn over the ground it lies on.
@@ -86,7 +90,7 @@ export async function startStreaming(ctx: Ctx) {
           o.receiveShadow = t.level <= 1;
         });
         group.add(gltf.scene);
-        bytes += row[1] * BYTES_PER_TRIANGLE;
+        bytes += row[1] * BYTES_PER_TRIANGLE[layer];
       }),
     );
     group.visible = false;

@@ -194,6 +194,13 @@ export async function writeSample(dir: string) {
     const hero = glb([body(`${kind}_h`), ...['fl', 'fr', 'rl', 'rr'].map((k) => wheel(`${kind}_h${k}`))]);
     for (const size of ['low', 'high']) write(`cars/hero-${size}-${kind}.glb`, hero);
   }
+  // Landmarks: a box under every model name of the registry; CI has no built models.
+  const registry = path.join(import.meta.dirname, '../../assets/registry');
+  for (const name of fs.readdirSync(registry).filter((f) => f.startsWith('lm-'))) {
+    const { files } = JSON.parse(fs.readFileSync(path.join(registry, name), 'utf8'));
+    for (const file of Object.values(files).flat() as { path: string }[])
+      write(file.path, glb([box('model', [-1, 0, -1], [1, 2, 1], [0.7, 0.7, 0.7])]));
+  }
   write('people/people.glb', peopleSample());
   write('cars/vehicles.json', JSON.stringify(info));
   write('cars/fleet.glb', glb(fleet));

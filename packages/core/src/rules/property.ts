@@ -29,7 +29,7 @@ export const PROPERTY = {
   floorHeight: 3.2,
   cheapest: 200_000,
   /** Of the price, each day. It gathers for `keepDays` and then waits to be collected. */
-  rentPerDay: 0.02,
+  rentPerDay: 0.005,
   keepDays: 7,
   /** Rent may be collected this often, ms. */
   collectEvery: 3_600_000,

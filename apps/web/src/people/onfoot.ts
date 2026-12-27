@@ -3,12 +3,13 @@ import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
 // The services and events used here are declared by these.
 import type {} from '../net/index.ts';
+import { read, write } from '../ui/settings.ts';
 import type {} from '../vehicles/drive.ts';
 import type {} from '../vehicles/index.ts';
 import type {} from '../world/index.ts';
 import type { Crowd, Person } from './crowd.ts';
 import { type Box, city, doorSpot, type Keys, reachable, walk, walker } from './foot.ts';
-import { type Kind, lookFor } from './looks.ts';
+import { type Kind, lookFor, WARDROBE, winterAt } from './looks.ts';
 
 const KEYS: Record<string, keyof Keys> = {
   KeyW: 'forward',
@@ -26,12 +27,18 @@ const KEYS: Record<string, keyof Keys> = {
 /** The touch buttons of the car, by their data-key. */
 const PADS: Record<string, keyof Keys> = { w: 'forward', s: 'back', a: 'left', d: 'right', ' ': 'jump' };
 
+const LOOK_KEY = 'uz3d.look';
+
 export function startOnFoot(ctx: Ctx, crowd: Crowd) {
   const { camera } = ctx.stage;
   const player = ctx.use('player');
   const world = ctx.use('world');
   const fleet = ctx.use('fleet');
-  const look = lookFor(1, (ctx.params.get('me') as Kind | null) ?? 'man');
+  const winter = winterAt(ctx.params.get('season'), Date.now());
+  // What was worn last time, or what suits the season. ?me=worker wins over both.
+  const asked = (ctx.params.get('me') ?? read(LOOK_KEY)) as Kind | null;
+  let kind: Kind = asked && WARDROBE.includes(asked) ? asked : winter ? 'man-winter' : 'man';
+  let look = lookFor(1, kind, winter);
 
   /**
    * The player's car where it stands now. The `player` service stays the car also while its driver walks:
@@ -69,10 +76,29 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd) {
   button.type = 'button';
   button.textContent = '🚶';
   document.getElementById('top')?.append(button);
+  // shortcut: pictures only, the button gets a name for screen readers when `packages/i18n` has a key for it.
+  const clothes = document.createElement('button');
+  clothes.type = 'button';
+  clothes.textContent = '👕';
+  clothes.hidden = true;
+  document.getElementById('top')?.append(clothes);
+  function change() {
+    if (state !== 'foot' || !me) return;
+    kind = WARDROBE[(WARDROBE.indexOf(kind) + 1) % WARDROBE.length];
+    write(LOOK_KEY, kind);
+    look = lookFor(1, kind, winter);
+    crowd.remove(me);
+    me = crowd.add(look, { position: me.position, yaw: me.yaw, speed: me.speed });
+  }
+  clothes.onclick = () => {
+    change();
+    clothes.blur();
+  };
 
   /** The buttons that would move or change the car are off while nobody is in it. */
   function show() {
     button.textContent = state === 'car' || state === 'entering' ? '🚶' : '🚗';
+    clothes.hidden = state === 'car';
     for (const id of ['car', 'reset']) document.getElementById(id)?.toggleAttribute('disabled', state !== 'car');
   }
   /** The driving feature hears these as if the keys had been pressed. */
@@ -127,6 +153,7 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd) {
     'keydown',
     (e) => {
       if (e.code === 'KeyF' && !e.repeat) toggle();
+      if (e.code === 'KeyK' && !e.repeat) change();
       if (state === 'car' || !(e.code in KEYS || e.code === 'KeyR')) return;
       if (e.code in KEYS) held.add(KEYS[e.code]);
       e.preventDefault();

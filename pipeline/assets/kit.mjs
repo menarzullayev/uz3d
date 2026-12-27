@@ -47,6 +47,66 @@ export function kit() {
     /** A flat outline of [x, y] points pushed `depth` towards +z: letters, arches, gables. */
     slab: (points, depth, colour, at, turn) =>
       add(new THREE.ExtrudeGeometry(flat(points), { depth, bevelEnabled: false }), colour, at, turn),
+    /** A flat one-sided outline of [x, y] points facing +z, then turned: windows and dials laid on walls. */
+    face: (points, colour, at, turn) => add(new THREE.ShapeGeometry(flat(points)), colour, at, turn),
+    /** A footprint of [x, z] points raised from height `y` by `h`: walls, floors and roofs of any plan. */
+    prism: (points, y, h, colour) =>
+      add(
+        new THREE.ExtrudeGeometry(flat(points.map(([x, z]) => [x, -z])), { depth: h, bevelEnabled: false })
+          .rotateX(-Math.PI / 2)
+          .translate(0, y, 0),
+        colour,
+      ),
+    /**
+     * A closed tube through [x, y, z] points, `radii` one per point: a number, or [sideways, upward] for an oval.
+     * Shaded smooth: limbs, bodies, tails, ribs of a dome.
+     */
+    tube(points, radii, sides, colour) {
+      const path = points.map((p) => new THREE.Vector3(...p));
+      const P = [];
+      const I = [];
+      let side = null;
+      for (const [i, at] of path.entries()) {
+        const along = path[Math.min(i + 1, path.length - 1)]
+          .clone()
+          .sub(path[Math.max(i - 1, 0)])
+          .normalize();
+        // The frame is carried along the path, so that the tube does not twist.
+        side ??= Math.abs(along.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0).cross(along);
+        side = side.clone().addScaledVector(along, -side.dot(along)).normalize();
+        const up = along.clone().cross(side);
+        const [rx, ry] = [radii[i]].flat().length > 1 ? radii[i] : [radii[i], radii[i]];
+        for (let j = 0; j < sides; j++) {
+          const a = (j / sides) * Math.PI * 2;
+          const v = at
+            .clone()
+            .addScaledVector(side, Math.cos(a) * rx)
+            .addScaledVector(up, Math.sin(a) * ry);
+          P.push(v.x, v.y, v.z);
+        }
+      }
+      for (let i = 0; i + 1 < path.length; i++)
+        for (let j = 0; j < sides; j++) {
+          const [a, b] = [i * sides + j, i * sides + ((j + 1) % sides)];
+          I.push(a, b, a + sides, b, b + sides, a + sides);
+        }
+      // Both ends are closed with a fan around the path point.
+      for (const [ring, centre, flip] of [
+        [0, path[0], true],
+        [path.length - 1, path.at(-1), false],
+      ]) {
+        const c = P.length / 3;
+        P.push(centre.x, centre.y, centre.z);
+        for (let j = 0; j < sides; j++) {
+          const [a, b] = [ring * sides + j, ring * sides + ((j + 1) % sides)];
+          I.push(c, ...(flip ? [b, a] : [a, b]));
+        }
+      }
+      const geometry = new THREE.BufferGeometry().setIndex(I);
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+      geometry.computeVertexNormals();
+      add(geometry, colour);
+    },
     /** A one-sided flat outline of [x, y] points, seen from +z, or from -z with `back`. */
     sheet(points, colour, at, back) {
       const shape = flat(back ? points.map(([x, y]) => [-x, y]) : points);

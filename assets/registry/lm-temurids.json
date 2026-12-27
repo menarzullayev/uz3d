@@ -1,0 +1,91 @@
+{
+  "code": "lm-temurids",
+  "kind": "landmark",
+  "name": {
+    "uz": "Temuriylar tarixi muzeyi",
+    "ru": "Музей истории Темуридов",
+    "en": "Museum of the Temurids"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-temurids/low-0.glb",
+        "bytes": 68896,
+        "sha256": "67b688ec99ccd7b19aaaed9e38990156906671e89dd9dbb77fa9f0a62f29ce04",
+        "triangles": 7857
+      },
+      {
+        "path": "landmarks/lm-temurids/low-1.glb",
+        "bytes": 21592,
+        "sha256": "3de89a86b6192fddd592fac15f485f6763abb1c7651f865e600ea290b71ff8e0",
+        "triangles": 2428
+      },
+      {
+        "path": "landmarks/lm-temurids/low-2.glb",
+        "bytes": 7572,
+        "sha256": "6bf24a8b2803d7d196c31c0168a154870cc5bcee2c49e67771e3a1dcc177408c",
+        "triangles": 524
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-temurids/low-0.glb",
+        "bytes": 68896,
+        "sha256": "67b688ec99ccd7b19aaaed9e38990156906671e89dd9dbb77fa9f0a62f29ce04",
+        "triangles": 7857
+      },
+      {
+        "path": "landmarks/lm-temurids/low-1.glb",
+        "bytes": 21592,
+        "sha256": "3de89a86b6192fddd592fac15f485f6763abb1c7651f865e600ea290b71ff8e0",
+        "triangles": 2428
+      },
+      {
+        "path": "landmarks/lm-temurids/low-2.glb",
+        "bytes": 7572,
+        "sha256": "6bf24a8b2803d7d196c31c0168a154870cc5bcee2c49e67771e3a1dcc177408c",
+        "triangles": 524
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-temurids/low-0.glb",
+        "bytes": 68896,
+        "sha256": "67b688ec99ccd7b19aaaed9e38990156906671e89dd9dbb77fa9f0a62f29ce04",
+        "triangles": 7857
+      },
+      {
+        "path": "landmarks/lm-temurids/low-1.glb",
+        "bytes": 21592,
+        "sha256": "3de89a86b6192fddd592fac15f485f6763abb1c7651f865e600ea290b71ff8e0",
+        "triangles": 2428
+      },
+      {
+        "path": "landmarks/lm-temurids/low-2.glb",
+        "bytes": 7572,
+        "sha256": "6bf24a8b2803d7d196c31c0168a154870cc5bcee2c49e67771e3a1dcc177408c",
+        "triangles": 524
+      }
+    ]
+  },
+  "size": [72, 72, 40.95],
+  "place": {
+    "lon": 69.27898703680862,
+    "lat": 41.313682495851694,
+    "yaw": 0,
+    "replaces": ["w1348266537", "w1348266536"]
+  },
+  "source": [
+    {
+      "title": "Museum of the Temurids (own model, pipeline/assets/make/temurids.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    }
+  ]
+}
