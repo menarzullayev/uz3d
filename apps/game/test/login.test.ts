@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { test } from 'node:test';
+import { PROTOCOL } from '@uz3d/core';
 import { ticketIdentify } from '../src/identify.ts';
 import { network } from '../src/network.ts';
 import { startServer } from '../src/server.ts';
@@ -118,8 +119,12 @@ test('address limits count an IPv6 network, not one of its addresses', async () 
 
   const s = await startServer({ ...plain, maxPerAddress: 2, addressHeader: 'x-real-ip' });
   const from = (ip: string) => connect(s.port, { 'x-real-ip': ip });
-  await from('2001:db8:1:2::1');
-  await from('2001:db8:1:2::2');
+  // only lines that have said hello count
+  for (const ip of ['2001:db8:1:2::1', '2001:db8:1:2::2']) {
+    const line = await from(ip);
+    line.say({ type: 'hello', protocol: PROTOCOL });
+    await until(() => line.slow.find((m) => m.type === 'welcome'), 'welcome');
+  }
   await assert.rejects(from('2001:db8:1:2::3'), 'the third line of one /64');
   await from('2001:db8:1:3::1');
   await s.stop();

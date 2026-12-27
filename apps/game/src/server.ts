@@ -34,8 +34,13 @@ export interface Options {
   identify?(token: string | undefined): Promise<Identity | undefined>;
   /** The 18+ group: only people said to be adults come in. */
   adultsOnly?: boolean;
-  /** Lines from one address. A school or a cafe shares one address, so this is not one per person. */
+  /** Lines from one address that have said hello. A school, or a whole provider, shares one, so not one per person. */
   maxPerAddress?: number;
+  /**
+   * Lines that have not said hello yet, from one address, one network (/24, IPv6 /48) and everybody. Over a share the
+   * oldest of them is dropped and the newcomer stays: a real client says hello at once.
+   */
+  silent?: { address?: number; network?: number; all?: number };
   /**
    * Header that carries the visitor's address when a trusted proxy stands in front, best one the proxy overwrites
    * (`cf-connecting-ip`). Of a list only the last entry counts: the ones before it are written by the visitor.
@@ -48,6 +53,7 @@ export interface Options {
 }
 interface Client {
   address: string;
+  block: string;
   opened: number;
   state: 'new' | 'joining' | 'in' | 'closed';
   player?: Player;
@@ -86,10 +92,14 @@ const guest = async (): Promise<Identity> => ({
 export async function startServer(o: Options) {
   const identify = o.identify ?? guest;
   const maxPerAddress = o.maxPerAddress ?? 40;
+  const share = { address: 10, network: 60, all: 300, ...o.silent };
   const helloWithin = o.helloWithin ?? 10_000;
   const hookWithin = o.hookWithin ?? 5000;
   const world = new World();
   const sockets = new Set<Socket>();
+  /** Lines that have not said hello, oldest first. Counted apart: they cannot take a player's place. */
+  const silent = new Set<Socket>();
+  /** Lines that have said hello, by address. */
   const addresses = new Map<string, number>();
   const players = new Map<number, Socket>();
   /** Players whose features are still saving. */
@@ -169,10 +179,24 @@ export async function startServer(o: Options) {
     send(ws, { type: 'error', code });
     ws.end(1000, code);
   };
+  const crowded = (most: number, same: (c: Client) => boolean) => {
+    let n = 0;
+    let oldest: Socket | undefined;
+    for (const ws of silent)
+      if (same(ws.getUserData())) {
+        n++;
+        oldest ??= ws;
+      }
+    if (n > most) oldest!.close();
+  };
   const hello = async (ws: Socket, c: Client, m: Extract<SlowFromClient, { type: 'hello' }>) => {
     if (c.state !== 'new') return void send(ws, { type: 'error', code: 'already-in' });
     if (m.protocol !== PROTOCOL) return refuse(ws, 'old-client');
     c.state = 'joining';
+    silent.delete(ws);
+    const held = (addresses.get(c.address) ?? 0) + 1;
+    addresses.set(c.address, held);
+    if (held > maxPerAddress) return refuse(ws, 'full');
     let who: Identity | undefined;
     try {
       who = await identify(m.token);
@@ -251,13 +275,16 @@ export async function startServer(o: Options) {
     idleTimeout: 30,
     upgrade(res, req, context) {
       const told = o.addressHeader ? req.getHeader(o.addressHeader).split(',').at(-1)!.trim() : '';
-      const address = network(told || Buffer.from(res.getRemoteAddressAsText()).toString());
-      if ((addresses.get(address) ?? 0) >= maxPerAddress || sockets.size >= o.maxPlayers * 2) {
+      const ip = told || Buffer.from(res.getRemoteAddressAsText()).toString();
+      const address = network(ip);
+      if ((addresses.get(address) ?? 0) >= maxPerAddress) {
         res.writeStatus('429 Too Many Requests').end();
         return;
       }
+      const wide = network(ip, 48);
       const data: Client = {
         address,
+        block: wide.includes('.') ? wide.slice(0, wide.lastIndexOf('.')) : wide,
         opened: clock(),
         state: 'new',
         over: () => {},
@@ -276,9 +303,12 @@ export async function startServer(o: Options) {
       );
     },
     open(ws) {
-      const { address } = ws.getUserData();
-      addresses.set(address, (addresses.get(address) ?? 0) + 1);
+      const { address, block } = ws.getUserData();
       sockets.add(ws);
+      silent.add(ws);
+      crowded(share.address, (c) => c.address === address);
+      crowded(share.network, (c) => c.block === block);
+      crowded(share.all, () => true);
     },
     message(ws, raw) {
       const c = ws.getUserData();
@@ -327,9 +357,11 @@ export async function startServer(o: Options) {
       const c = ws.getUserData();
       c.state = 'closed';
       sockets.delete(ws);
-      const left = (addresses.get(c.address) ?? 1) - 1;
-      if (left > 0) addresses.set(c.address, left);
-      else addresses.delete(c.address);
+      if (!silent.delete(ws)) {
+        const left = (addresses.get(c.address) ?? 1) - 1;
+        if (left > 0) addresses.set(c.address, left);
+        else addresses.delete(c.address);
+      }
       const { player } = c;
       if (!player) return c.over();
       players.delete(player.body.id);
