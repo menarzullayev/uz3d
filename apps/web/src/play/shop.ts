@@ -43,6 +43,7 @@ export function createShopCard(
   };
   const card = add('div', panel);
   const opening = button(more, toggle);
+  opening.dataset.folds = ''; // what it unfolds is further down the panel
   const inside = add('div', card);
 
   const paint = (code: string) => t(`play.paint.${code}`);

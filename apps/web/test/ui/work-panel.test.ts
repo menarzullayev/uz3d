@@ -9,4 +9,6 @@ test('the camera is offered only where a picture can be taken', () => {
   assert.ok(atPhotoSpot(places, p.reach + EXPLORE.photoExtra, 0));
   assert.ok(!atPhotoSpot(places, p.reach + EXPLORE.photoExtra + 1, 0));
   assert.ok(!atPhotoSpot([], 0, 0));
+  // the server photographs only a place that has been reached
+  assert.ok(!atPhotoSpot([{ ...places[0], found: false }], 0, 0));
 });
