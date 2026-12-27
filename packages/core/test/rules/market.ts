@@ -22,7 +22,12 @@ export const house = (id: string, x: number, side = 10, z = 0): Building => ({
 export const houses = [house('a', 0), house('b', 100), house('c', 200), house('d', 300), house('e', 8000)];
 
 /** Players 1 and 2, each with `balance`, standing at house a. */
-export function market(balance = 100_000_000, deeds: Change['deed'][] = [], keepsBusiness = false) {
+export function market(
+  balance = 100_000_000,
+  deeds: Change['deed'][] = [],
+  keepsBusiness = false,
+  keepsRenovation = true,
+) {
   const sent: Record<number, PlayEvent[]> = { 1: [], 2: [] };
   const stored: Change[] = [];
   let now = START;
@@ -35,6 +40,7 @@ export function market(balance = 100_000_000, deeds: Change['deed'][] = [], keep
     buildings: houses,
     deeds: deeds.map((d) => d!),
     keepsBusiness,
+    keepsRenovation,
   });
   const cars = [1, 2].map((id) => {
     const car = { x: -5, z: 5, speed: 0, yaw: 0, moved: START };

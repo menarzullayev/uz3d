@@ -21,6 +21,8 @@ export interface Deed {
   collectedAt: number;
   /** What runs in the building, if anything. */
   business?: Business;
+  /** Times renovated. */
+  level?: number;
 }
 
 const DAY = 86_400_000;
@@ -44,6 +46,11 @@ export const PROPERTY = {
   base: 2,
   perLevels: 3,
   most: 20,
+  /** Renovation: something to spend on when there is no room for more buildings. Each costs this share of the
+   * price paid and raises the rent by `renovationGain`, so it pays itself back slowly. */
+  renovation: 0.3,
+  renovationGain: 0.1,
+  renovations: 3,
 } as const;
 
 const points = (o: number[]) => Array.from({ length: o.length / 2 }, (_, i) => [o[2 * i], o[2 * i + 1]] as const);
@@ -84,10 +91,14 @@ export function priceOf(b: Building): number {
   const place = 1 + PROPERTY.centreBoost * Math.max(0, 1 - Math.hypot(x, z) / PROPERTY.centreRadius);
   return Math.max(PROPERTY.cheapest, Math.round((area * floors * PROPERTY.perM2 * place) / 1000) * 1000);
 }
-export const rentPerDay = (price: number) => Math.floor(price * PROPERTY.rentPerDay);
+export const rentPerDay = (price: number, level = 0) =>
+  Math.floor(price * PROPERTY.rentPerDay * (1 + PROPERTY.renovationGain * level));
+export const renovationCost = (price: number) => Math.floor(price * PROPERTY.renovation);
 /** Gathered and not yet collected. */
 export const rentDue = (deed: Deed, now: number) =>
-  Math.floor(rentPerDay(deed.price) * Math.max(0, Math.min(PROPERTY.keepDays, (now - deed.collectedAt) / DAY)));
+  Math.floor(
+    rentPerDay(deed.price, deed.level) * Math.max(0, Math.min(PROPERTY.keepDays, (now - deed.collectedAt) / DAY)),
+  );
 export const resaleOf = (price: number) => Math.floor(price * PROPERTY.resale);
 export const deedLimit = (level: number) =>
   Math.min(PROPERTY.most, PROPERTY.base + Math.floor(level / PROPERTY.perLevels));
@@ -131,7 +142,7 @@ export function buildingIndex(buildings: readonly Building[]) {
 }
 
 export type DeedRefusal =
-  'no-building' | 'taken' | 'too-many' | 'not-enough' | 'not-yours' | 'too-soon' | 'nothing-due';
+  'no-building' | 'taken' | 'too-many' | 'not-enough' | 'not-yours' | 'too-soon' | 'nothing-due' | 'renovated';
 export type Dealt = { ok: true; rows: Row[]; amount: number; deed: Deed } | { ok: false; why: DeedRefusal };
 
 const paid = (posted: Posted, amount: number, deed: Deed): Dealt => {
@@ -198,6 +209,23 @@ export function createEstate(book: Book, saved: readonly Deed[] = []) {
       const key = `rent:${building}:${player}:${deed.collectedAt}`;
       const next = { ...deed, collectedAt: now };
       const result = paid(transfer(book, key, 'property', world, player, amount), amount, next);
+      if (result.ok) keep(next);
+      return result;
+    },
+    /** Raises the rent for good. What has already gathered stays as it was. */
+    renovate(player: string, building: string, now: number): Dealt {
+      const deed = deeds.get(building);
+      if (deed?.owner !== player) return { ok: false, why: 'not-yours' };
+      const level = deed.level ?? 0;
+      if (level >= PROPERTY.renovations) return { ok: false, why: 'renovated' };
+      const cost = renovationCost(deed.price);
+      // The time waited shrinks as the rent grows, so what is due does not.
+      const waited = Math.max(0, Math.min(PROPERTY.keepDays * DAY, now - deed.collectedAt));
+      const share = rentPerDay(deed.price, level) / rentPerDay(deed.price, level + 1);
+      const next = { ...deed, level: level + 1, collectedAt: Math.ceil(now - waited * share) };
+      // The time is in the key: a renovation the store lost can be paid for again.
+      const key = `renovate:${building}:${player}:${now}`;
+      const result = paid(transfer(book, key, 'repair', player, worldAccount('repair'), cost), cost, next);
       if (result.ok) keep(next);
       return result;
     },
