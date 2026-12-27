@@ -40,7 +40,8 @@ export interface Account {
   /**
    * Any other call of the service as the player the menu shows: reports, blocks, sanctions, sign-ins, export, removal
    * (apps/api/README.md). `data` is the JSON answer, its `message` on a refusal. status 401: nobody is signed in any
-   * more. After a call that ends the session (removal, logout-all) call `logout`.
+   * more. Ask `me` first: otherwise 'switched'. After a call that ends the session (removal, logout-all) call
+   * `logout`. Encode codes put into `path`; signing in does not go through here.
    */
   request(
     method: 'GET' | 'POST' | 'DELETE',
@@ -238,6 +239,8 @@ export function account(o: {
         if (switched()) return 'switched';
         const token = kept.get();
         if (!token) return { status: 401, data: undefined };
+        // only on the account `me` last gave: asked again after 'switched', it still is not that one
+        if (token !== shown) return 'switched';
         try {
           const r = await call(path, token, body, method);
           return { status: r.status, data: await r.json().catch(() => undefined) };

@@ -379,6 +379,7 @@ test("the menus' account service: sign in keeps the guest, sign out, the other a
   kept.drop(kept.get());
   await tickets(url, kept, fetch, locks)();
   assert.equal(await menu.request('GET', '/me/consents'), 'switched', 'nor is anything else asked about it');
+  assert.equal(await menu.request('GET', '/me/consents'), 'switched', 'not on the second try either');
   await menu.me();
   assert.deepEqual(await menu.request('GET', '/me/consents'), { status: 200, data: [] });
   const refused = await menu.request('POST', '/reports', {});
