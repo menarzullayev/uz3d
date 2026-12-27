@@ -207,8 +207,8 @@ async function prepare(spec, assets, level) {
   if (spec.make) {
     const { default: make } = await import(`./make/${spec.make}.mjs`);
     const solids = kit();
-    make(solids, level);
-    doc = solids.document();
+    // A maker either draws with the kit or returns a finished document of its own (textured plants).
+    doc = (await make(solids, level, spec)) ?? solids.document();
   } else doc = await io.read(path.join(assets, spec.model));
   doc.setLogger(new Logger(Logger.Verbosity.ERROR));
   await doc.transform(metalRough());
@@ -280,6 +280,20 @@ function simplify(doc, budget, sloppy) {
   }
 }
 
+/** Gives fully transparent pixels the picture's average colour, so that smaller mip levels get no dark rim. */
+function bleed(rgba) {
+  const sum = [0, 0, 0];
+  let solid = 0;
+  for (let i = 0; i < rgba.length; i += 4)
+    if (rgba[i + 3] > 200) {
+      for (let c = 0; c < 3; c++) sum[c] += rgba[i + c];
+      solid++;
+    }
+  if (!solid) return;
+  const mean = sum.map((x) => x / solid);
+  for (let i = 0; i < rgba.length; i += 4) if (rgba[i + 3] === 0) rgba.set(mean, i);
+}
+
 /** Power-of-two KTX2 no larger than `size`. */
 async function ktx2(image, size, normal) {
   const fit = (n) => Math.max(4, Math.min(size, 2 ** Math.round(Math.log2(n))));
@@ -290,6 +304,7 @@ async function ktx2(image, size, normal) {
       .ensureAlpha()
       .raw()
       .toBuffer({ resolveWithObject: true });
+    bleed(data);
     return { data: new Uint8Array(data), width: info.width, height: info.height };
   };
   const log = console.log;
@@ -310,7 +325,9 @@ async function ktx2(image, size, normal) {
   }
 }
 
-async function variant(base, spec, tier, level, cache) {
+const encoded = new Map(); // picture, size and kind -> KTX2 bytes
+
+async function variant(base, spec, tier, level) {
   const limit = limits(spec, tier, level);
   const doc = cloneDocument(base);
   if (tier !== 'high' || level > 0) for (const m of doc.getRoot().listMaterials()) m.setNormalTexture(null);
@@ -322,9 +339,11 @@ async function variant(base, spec, tier, level, cache) {
       .getRoot()
       .listMaterials()
       .some((m) => m.getNormalTexture() === texture);
-    const key = `${sha(image)} ${limit.texture} ${normal}`;
-    if (!cache.has(key)) cache.set(key, await ktx2(image, limit.texture, normal));
-    texture.setImage(cache.get(key)).setMimeType('image/ktx2').setURI('');
+    const { width, height } = await sharp(image).metadata();
+    const size = Math.min(limit.texture, 2 ** Math.ceil(Math.log2(Math.max(width, height))));
+    const key = `${sha(image)} ${size} ${normal}`;
+    if (!encoded.has(key)) encoded.set(key, await ktx2(image, size, normal));
+    texture.setImage(encoded.get(key)).setMimeType('image/ktx2').setURI('');
   }
   if (doc.getRoot().listTextures().length) doc.createExtension(KHRTextureBasisu).setRequired(true);
   await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' }), unpartition());
@@ -348,13 +367,12 @@ export async function buildAsset(code, spec, { assets, registry }) {
   for (let level = 0; level < (spec.make ? spec.budget.length : 1); level++)
     bases.push(await prepare(spec, assets, level));
   const folder = `${FOLDERS[spec.kind]}/${code}`;
-  const cache = new Map();
   const written = new Map(); // sha256 -> [name, bytes]: identical results share one file
   const files = {};
   for (const tier of TIERS) {
     files[tier] = [];
     for (let level = 0; level < spec.budget.length; level++) {
-      const { bytes, triangles } = await variant(bases[spec.make ? level : 0].doc, spec, tier, level, cache);
+      const { bytes, triangles } = await variant(bases[spec.make ? level : 0].doc, spec, tier, level);
       const hash = sha(bytes);
       if (!written.has(hash)) written.set(hash, [`${tier}-${level}.glb`, bytes]);
       files[tier].push({ path: `${folder}/${written.get(hash)[0]}`, bytes: bytes.length, sha256: hash, triangles });
@@ -369,7 +387,14 @@ export async function buildAsset(code, spec, { assets, registry }) {
   // New files first, then the entry that names them, then the stale ones: a failure half way loses nothing.
   const put = (file, data) => {
     fs.writeFileSync(`${file}.tmp`, data);
-    fs.renameSync(`${file}.tmp`, file);
+    // Windows will not replace a file that a running viewer is reading at that moment: try again for two seconds.
+    for (let left = 20; ; left--)
+      try {
+        return fs.renameSync(`${file}.tmp`, file);
+      } catch (e) {
+        if (e.code !== 'EPERM' || !left) throw e;
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+      }
   };
   const names = new Set();
   for (const [name, bytes] of written.values()) {

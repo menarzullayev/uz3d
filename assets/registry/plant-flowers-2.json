@@ -1,0 +1,61 @@
+{
+  "code": "plant-flowers-2",
+  "kind": "plant",
+  "name": {
+    "uz": "Lolazor",
+    "ru": "Клумба тюльпанов",
+    "en": "Tulip bed"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "plants/plant-flowers-2/low-0.glb",
+        "bytes": 44516,
+        "sha256": "8bb0393848b863db2142fe7ab551682a23fca76bdff59fdfe6598f3e06c38b6d",
+        "triangles": 392
+      },
+      {
+        "path": "plants/plant-flowers-2/low-1.glb",
+        "bytes": 19348,
+        "sha256": "da55b28e87f8417e3141387fe7b9dfc5796a28313ef61695972ffdf0e4ab051a",
+        "triangles": 58
+      }
+    ],
+    "mid": [
+      {
+        "path": "plants/plant-flowers-2/low-0.glb",
+        "bytes": 44516,
+        "sha256": "8bb0393848b863db2142fe7ab551682a23fca76bdff59fdfe6598f3e06c38b6d",
+        "triangles": 392
+      },
+      {
+        "path": "plants/plant-flowers-2/low-1.glb",
+        "bytes": 19348,
+        "sha256": "da55b28e87f8417e3141387fe7b9dfc5796a28313ef61695972ffdf0e4ab051a",
+        "triangles": 58
+      }
+    ],
+    "high": [
+      {
+        "path": "plants/plant-flowers-2/high-0.glb",
+        "bytes": 67676,
+        "sha256": "1de2447fde67dd21a6fd415b52a4692894a4bf620dbdae7e64c3040a44d9d6eb",
+        "triangles": 392
+      },
+      {
+        "path": "plants/plant-flowers-2/high-1.glb",
+        "bytes": 36892,
+        "sha256": "f794526fb91206f335db822033348b5bdaf1783f3d0b8a030fbb6a405a4cfd32",
+        "triangles": 58
+      }
+    ]
+  },
+  "size": [1.472, 1.472, 0.411],
+  "source": [
+    {
+      "title": "Tulip bed (own model, pipeline/assets/make/flowers.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

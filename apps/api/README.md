@@ -46,6 +46,11 @@ kiritadi (`adults-only`). Pulli quti özi aytgan yoş bilan oçilmaydi (baza qoi
 Özi aytilgan yoş akkauntga yoziladi, odamga emas: yangi akkaunt oçgan kişi boşqa javob bera oladi. Xato
 yozilgan sanani faqat qöllab-quvvatlaş tuzata oladi (panel keyin).
 
+## Brauzer mijozi
+
+Sahifa `VITE_API_URL` bilan qurilsa, mijoz birinçi kirişda mehmon akkaunti oçadi (seans `localStorage` da), har
+ulanişdan oldin çipta oladi. Manzil berilmasa nomsiz mehmon bölib ulanadi; kalitli öyin serveri uni kiritmaydi.
+
 ## Sozlamalar
 
 | Özgaruvçi              | Qayerda | Nima                                                |
