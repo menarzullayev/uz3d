@@ -195,8 +195,8 @@ class Space {
       entry.at.push(s.at[i], s.at[i + 1], s.at[i + 2]);
     }
   }
-  /** Somebody else whose circles touch this one. */
-  hit(x: number, y: number, z: number, radius: number, self: Car): Car | undefined {
+  /** Somebody else whose circles touch this one; `past` names those that do not count. */
+  hit(x: number, y: number, z: number, radius: number, self: Car, past?: (other: Car) => boolean): Car | undefined {
     const reach = radius + this.widest,
       k1 = Math.floor((z - reach) / CELL),
       k2 = Math.floor((z + reach) / CELL);
@@ -205,7 +205,7 @@ class Space {
         const cell = this.cells[Space.key(i, k)];
         for (let e = 0; e < cell.length; e++) {
           const { car, at } = cell[e];
-          if (car === self) continue;
+          if (car === self || past?.(car)) continue;
           const touch = (radius + cell[e].radius) * (radius + cell[e].radius);
           for (let c = 0; c < at.length; c += 3) {
             const dx = at[c] - x,
@@ -216,6 +216,18 @@ class Space {
       }
     return undefined;
   }
+}
+
+/**
+ * Whether `other`, a car of the traffic going much the same way, has its middle behind that of `car` at `at`: it is
+ * beside or behind, and nothing this one drives into.
+ */
+function behind(other: Car, car: Car, at: number[]) {
+  if (!other.model || Math.cos(other.yaw - car.yaw) < 0.7) return false;
+  const theirs = other.body.at,
+    x = theirs[0] + theirs[theirs.length - 3] - at[0] - at[at.length - 3],
+    z = theirs[2] + theirs[theirs.length - 1] - at[2] - at[at.length - 1];
+  return x * Math.sin(car.yaw) + z * Math.cos(car.yaw) < 0;
 }
 
 export class Traffic {
@@ -674,8 +686,9 @@ export class Traffic {
     car.body.at.length = 0;
   }
 
-  private clear(car: Car, at: number[], radius: number) {
-    for (let i = 0; i < at.length; i += 3) if (this.bodies.hit(at[i], at[i + 1], at[i + 2], radius, car)) return false;
+  private clear(car: Car, at: number[], radius: number, past?: (other: Car) => boolean) {
+    for (let i = 0; i < at.length; i += 3)
+      if (this.bodies.hit(at[i], at[i + 1], at[i + 2], radius, car, past)) return false;
     return true;
   }
 
@@ -889,7 +902,8 @@ export class Traffic {
       if (move > 0.001) {
         const body: number[] = [];
         const radius = this.cover(car, car.odo + move, body);
-        if (this.clear(car, body, radius)) {
+        // Two side by side whose lanes run together would each wait for the other: the one farther along goes.
+        if (this.clear(car, body, radius, (other) => behind(other, car, body))) {
           this.bodies.remove(car);
           car.body.at = body;
           car.body.radius = radius;

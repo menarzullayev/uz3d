@@ -657,3 +657,30 @@ test('cars of two roads that join at a shallow angle stop clear of each other', 
   for (let tick = 0; tick < 15 * 900; tick++) t.step(1 / 15);
   assert.equal(t.stuck, 0);
 });
+
+test('of two cars side by side, each about to touch the other, the one farther along goes', () => {
+  // Two one-way roads drawn 1.6 m apart: nearer than two bodies can pass.
+  const at = { a: [0, 0], b: [400, 0], c: [0, 1.6], d: [400, 1.6] };
+  const roads = new Roads([road('a', 'b', at, [1, 0], 'primary'), road('c', 'd', at, [1, 0], 'primary')]);
+  const way = (c: Traffic['cars'][number]) => c.legs[0]?.way.from;
+  let t!: Traffic;
+  for (let seed = 1; !t || way(t.cars[0]) === way(t.cars[1]); seed++)
+    t = new Traffic({ roads, models: fleet(), count: 2, seed });
+  const [back, front] = t.cars,
+    inner = t as unknown as {
+      bodies: { add(c: typeof back): void; remove(c: typeof back): void };
+      cover(c: typeof back, odo: number, into: number[]): number;
+    };
+  for (const [car, odo] of [
+    [back, 100],
+    [front, 101],
+  ] as const) {
+    inner.bodies.remove(car);
+    car.odo = odo;
+    car.body.radius = inner.cover(car, odo, car.body.at);
+    inner.bodies.add(car);
+  }
+  for (let tick = 0; tick < 15 * 5; tick++) t.step(1 / 15);
+  assert.ok(front.odo > 110, `${front.odo}`);
+  assert.equal(t.stuck, 0);
+});
