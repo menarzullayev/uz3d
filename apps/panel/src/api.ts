@@ -125,3 +125,35 @@ export function client(api: string, session: () => string | null, ask: typeof fe
     }
   };
 }
+
+/** What the game server says about itself to anybody. */
+export interface GameHealth {
+  lines: number;
+  players: number;
+  tickMs: number;
+  /** Mistakes caught since it started. */
+  failures: number;
+}
+export interface Health {
+  accounts: boolean;
+  /** Missing when the game server does not answer. */
+  game?: GameHealth;
+}
+
+/** Both services answer this without a sign-in, so looking leaves nothing in the audit log. */
+export async function health(api: string, game: string, ask: typeof fetch = fetch): Promise<Health> {
+  const look = async (url: string): Promise<unknown> => {
+    try {
+      const r = await ask(url, { signal: AbortSignal.timeout(8000) });
+      // a web server with no such route answers with a page: not JSON, so not an answer
+      return r.ok ? await r.json() : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const [accounts, told] = await Promise.all([look(`${api}/health`), look(game)]);
+  return {
+    accounts: (accounts as { ok?: boolean } | undefined)?.ok === true,
+    game: typeof (told as GameHealth | undefined)?.players === 'number' ? (told as GameHealth) : undefined,
+  };
+}
