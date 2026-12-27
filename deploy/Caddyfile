@@ -32,6 +32,11 @@
 	handle @heavy {
 		root * /heavy
 		header Cache-Control no-cache
+		# The city's list of tiles shrinks to a third, but is of a type that is not packed unless named.
+		@list path *.bin
+		encode @list zstd gzip {
+			match header Content-Type application/octet-stream
+		}
 		file_server
 	}
 	handle {

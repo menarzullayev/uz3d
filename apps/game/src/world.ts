@@ -137,9 +137,10 @@ export class World {
       b.car = undefined;
     } else {
       if (this.bodies.size >= MOST) return;
-      const { model, paint, plate } = b.look;
+      const { model, paint, plate, damage } = b.look;
       // The number stays with the car: without one, it is the one the others saw on it while it was driven.
-      b.car = this.add(b.x, b.y, b.z, now, { name: '', kind: 'parked', model, paint, plate: plate ?? plateFor(b.id) });
+      const look = { model, paint, plate: plate ?? plateFor(b.id), ...(damage && { damage }) };
+      b.car = this.add(b.x, b.y, b.z, now, { name: '', kind: 'parked', ...look });
       b.car.owner = b;
       b.car.yaw = b.yaw;
     }

@@ -151,6 +151,25 @@ export async function openSaves(url: string, file: string) {
       if (!owned.rowCount) throw Object.assign(new Error(`${c.deed.building} has another owner`), { code: '23000' });
     }
     if (c.sold) await db.query('delete from game.deed where building_code = $1 and player_id = $2', [c.sold, player]);
+    if (c.item) {
+      const code = `paint:${c.item}`;
+      await db.query(
+        `insert into game.item (code, name, kind) values ($1, jsonb_build_object('uz', $2::text), 'paint')
+         on conflict (code) do nothing`,
+        [code, c.item],
+      );
+      // once per colour: one bought again after it was lost gives nothing more
+      await db.query(
+        `with got as (
+           insert into game.inventory (player_id, item_id, origin, created_at)
+           select $1::uuid, i.id, $3::text, to_timestamp($4::bigint / 1000.0) from game.item i
+           where i.code = $2 and not exists (select from game.inventory v where v.player_id = $1::uuid and v.item_id = i.id)
+           returning item_id)
+         insert into game.inventory_log (player_id, item_id, delta_quantity, reason, created_at)
+         select $1::uuid, item_id, 1, $3::text, to_timestamp($4::bigint / 1000.0) from got`,
+        [player, code, c.opening ? 'loot_box' : 'bought_coin', at],
+      );
+    }
     if (c.unfriend && isAccount(c.unfriend))
       await db.query(
         'delete from social.friendship where (requester_id, addressee_id) in (($1::uuid, $2::uuid), ($2::uuid, $1::uuid))',
@@ -169,7 +188,7 @@ export async function openSaves(url: string, file: string) {
          select $1::uuid, $2::uuid, 'accepted', to_timestamp($3::bigint / 1000.0)
          where (select count(*) from iam.account where id in ($1::uuid, $2::uuid) and state in ('active', 'suspended')) = 2
            and not exists (select from iam.block
-             where guest_code = '' and (account_id, blocked_id) in (($1::uuid, $2::uuid), ($2::uuid, $1::uuid)))
+             where (account_id, blocked_id) in (($1::uuid, $2::uuid), ($2::uuid, $1::uuid)))
            and not exists (select from social.friendship
              where (requester_id, addressee_id) in (($1::uuid, $2::uuid), ($2::uuid, $1::uuid)))`,
         [c.player, c.friend, at],
@@ -259,7 +278,21 @@ export async function openSaves(url: string, file: string) {
            where b.guest_code = '' and (b.account_id, b.blocked_id) in (($1, a.id), (a.id, $1)))`,
       [account],
     );
+    const items = await pool.query(
+      `select substr(i.code, 7) as code from game.inventory v join game.item i on i.id = v.item_id
+       where v.player_id = $1 and i.code like 'paint:%' order by v.created_at`,
+      [p.id],
+    );
+    // A box is paid for with what it gives, so the wallet is the record of what went on boxes; 32 days cover a month.
+    const boxes = await pool.query(
+      `select e.created_at, e.delta from game.wallet_entry e join game.wallet w on w.id = e.wallet_id
+       where w.player_id = $1 and e.reason = 'loot_box' and e.created_at > now() - interval '32 days'
+       order by e.created_at`,
+      [p.id],
+    );
     return {
+      items: items.rows.map((r) => r.code),
+      openings: boxes.rows.map((r) => ({ at: r.created_at.getTime(), price: -Number(r.delta) })),
       friends: friends.rows.map((r) => r.id),
       balance: Number(wallet?.balance ?? 0),
       progress: {

@@ -365,7 +365,7 @@ export async function startServer(o: Options) {
       if (m.type === 'chat') {
         c.slowLeft -= CHAT_COST - 1;
         const hears = (to: Player) =>
-          !to.undeclared && features.every((f) => !f.hears || guard(f.name, () => f.hears!(to, player)) === true);
+          !to.undeclared && features.every((f) => guard(f.name, () => f.hears?.(to, player)) !== false);
         if (!hears(player)) return void send(ws, { type: 'error', code: 'muted' });
         const packet = writeSlow({ type: 'chat', from: player.body.id, text: m.text });
         ws.send(packet, true);
@@ -378,12 +378,25 @@ export async function startServer(o: Options) {
         return;
       }
       if (m.type === 'car') {
-        const { body } = player;
-        const key = /^(?:car|bus)-(.+)$/.exec(m.model)?.[1] ?? '';
-        // On foot the car stands parked with the look it had.
-        if (body.car || !Object.hasOwn(VEHICLES, key)) return void send(ws, { type: 'error', code: 'no-such-car' });
-        if (body.look.model === m.model && body.look.paint === m.paint) return;
-        return world.dress(body, { ...body.look, model: m.model, paint: m.paint });
+        const change = () => {
+          if ((c.state as Client['state']) === 'closed') return;
+          const { body } = player;
+          const key = /^(?:car|bus)-(.+)$/.exec(m.model)?.[1] ?? '';
+          // On foot the car stands parked with the look it had.
+          if (body.car || !Object.hasOwn(VEHICLES, key)) return void send(ws, { type: 'error', code: 'no-such-car' });
+          const { look } = body;
+          const { model, paint, damage = 0 } = m;
+          if (look.model === model && look.paint === paint && (look.damage ?? 0) === damage) return;
+          // a colour of the shop is for who has it; a check that fails refuses
+          if (
+            paint !== undefined &&
+            features.some((f) => f.mayPaint && guard(f.name, () => f.mayPaint!(player, paint)) !== true)
+          )
+            return void send(ws, { type: 'error', code: 'no-such-paint' });
+          world.dress(body, { ...look, model, paint, damage: damage || undefined });
+        };
+        // asked for right after the welcome, it waits for what the features load: which colours are theirs
+        return c.state === 'joining' ? void c.joined.then(change) : change();
       }
       if (c.state !== 'in') return void send(ws, { type: 'error', code: 'not-ready' });
       if (!features.some((f) => guard(f.name, () => f.message?.(player, m)) === true))

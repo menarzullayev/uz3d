@@ -2,7 +2,7 @@
  * Cuts the city into the tiles of packages/core/src/tile.ts.
  *   pnpm --filter @uz3d/pipeline-city tiles
  * Reads terrain.*, buildings.ndjson, roads.json and areas.json of <assets>/build/city, writes <assets>/city/<version>/ (drawn GLB
- * files of five levels, logic JSON of level 0), <assets>/city/manifest.json and <assets>/build/city/tiles.stats.json.
+ * files of five levels, logic JSON of level 0), <assets>/city/manifest.json, <assets>/city/<version>/index.bin and <assets>/build/city/tiles.stats.json.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,9 +12,11 @@ import { fileURLToPath } from 'node:url';
 import {
   cityManifest,
   drawPath,
+  indexPath,
   type Layer,
   LEVELS,
   logicPath,
+  packIndex,
   parseTileKey,
   TILE,
   type TileId,
@@ -422,7 +424,7 @@ async function main() {
     ?.date.replaceAll('-', '')
     .slice(2);
   // The number at the end changes when the format of the files does; new data brings a new date.
-  const version = `tas-${day}-11`;
+  const version = `tas-${day}-12`;
   const city = path.join(assets, 'city');
   // Built aside and swapped in at the end, so that a run that fails leaves the version in use as it was.
   const aside = `${version}.tmp`;
@@ -597,7 +599,6 @@ async function main() {
   );
 
   const logic = logicTiles(roads, buildings, graph);
-  const keys: string[] = [];
   const all: [TileId, TileLogic][] = [];
   for (const t of tilesOver(grid, 0)) {
     const own = logic.get(tileKey(t));
@@ -616,18 +617,26 @@ async function main() {
       heights: tileHeights(grid, t).map(round),
     });
     write(logicPath(t, aside), JSON.stringify(tile));
-    keys.push(tileKey(t));
     all.push([t, tile]);
   }
   write(`city/${aside}/start.json`, JSON.stringify(startArea(all)));
+  // Which tiles there are and how heavy: the triangles of each, in steps, instead of a list of names.
+  const counts = Object.fromEntries(
+    Object.entries(layers).map(([layer, rows]) => [
+      layer,
+      Object.fromEntries(Object.entries(rows).map(([key, row]) => [key, row[1]])),
+    ]),
+  );
+  const { grid: span, layers: levels, bytes: index } = packIndex(counts);
+  write(indexPath(aside), index);
 
   const manifest = cityManifest.parse({
-    format: 1,
+    format: 2,
     version,
     created: new Date().toISOString(),
     sources: list.map(({ name, date, url }) => ({ name, date, url })),
-    layers,
-    logic: keys,
+    grid: span,
+    layers: levels,
   });
   // Only what this script wrote before under the same name.
   fs.rmSync(path.join(city, version), { recursive: true, force: true });

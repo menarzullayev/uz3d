@@ -106,8 +106,8 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       ])
       .where('a.id', '=', me)
       .executeTakeFirstOrThrow();
-    const [identities, sessions, money, experience, places, buildings, reports, sanctions, appeals] = await Promise.all(
-      [
+    const [identities, sessions, money, experience, places, buildings, items, reports, sanctions, appeals] =
+      await Promise.all([
         q
           .selectFrom('iam.identity')
           .select(['provider', 'subject', 'verified_at as verifiedAt', 'last_used_at as lastUsedAt'])
@@ -147,6 +147,12 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
           .where('player_id', '=', player)
           .execute(),
         q
+          .selectFrom('game.inventory as v')
+          .innerJoin('game.item as i', 'i.id', 'v.item_id')
+          .select(['i.code', 'v.origin', 'v.created_at as since'])
+          .where('v.player_id', '=', player)
+          .execute(),
+        q
           .selectFrom('social.report as r')
           .leftJoin('iam.account as t', 't.id', 'r.target_account_id')
           .select(['r.subject', 'r.category', 'r.body', 'r.created_at as at'])
@@ -169,8 +175,7 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
           .select(['a.body', 'a.state', 'a.created_at as at'])
           .where('s.account_id', '=', me)
           .execute(),
-      ],
-    );
+      ]);
     const [friends, blocks, consents, settings, requests, ageChecks] = await Promise.all([
       q
         .selectFrom('social.friendship as f')
@@ -218,6 +223,7 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       experience,
       places,
       buildings,
+      items,
       reports,
       sanctions,
       appeals,
@@ -464,6 +470,8 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       .execute();
     await q.deleteFrom('game.player_place').where('player_id', '=', player).execute();
     await q.deleteFrom('game.deed').where('player_id', '=', player).execute();
+    await q.deleteFrom('game.inventory').where('player_id', '=', player).execute();
+    await q.deleteFrom('game.inventory_log').where('player_id', '=', player).execute();
     await q
       .updateTable('game.player')
       .set({ last_position: null, last_heading_deg: null, title_code: null })

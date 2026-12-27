@@ -8,6 +8,7 @@ import { defineConfig } from 'vite';
 import { assetsDir } from '../../tools/home.mjs';
 
 const TYPES: Record<string, string> = {
+  '.bin': 'application/octet-stream',
   '.glb': 'model/gltf-binary',
   '.json': 'application/json',
   '.ktx2': 'image/ktx2',
@@ -26,7 +27,7 @@ const assets: Connect.NextHandleFunction = (req, res, next) => {
   res.setHeader('Content-Type', type);
   res.setHeader('Cache-Control', 'no-cache');
   // The city's lists are long and shrink to a quarter; models and pictures are compressed already.
-  if (path.extname(file) === '.json' && `${req.headers['accept-encoding']}`.includes('gzip')) {
+  if (['.bin', '.json'].includes(path.extname(file)) && `${req.headers['accept-encoding']}`.includes('gzip')) {
     res.setHeader('Content-Encoding', 'gzip');
     pipeline(fs.createReadStream(file), createGzip(), res, () => {});
   } else pipeline(fs.createReadStream(file), res, () => {}); // closes the file when the browser gives up half way

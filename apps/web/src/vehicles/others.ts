@@ -5,6 +5,7 @@ import { rideOf, VEHICLES, type VehicleKey } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
 import type { Fleet } from './fleet.ts';
+import type { Behind } from './mirror.ts';
 import { createBeams, DUSK, PATCHES } from './night.ts';
 import type { Solid, solidCars } from './solid.ts';
 
@@ -76,7 +77,27 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
     }
   };
 
-  return (dt: number) => {
+  /** The server's cars of the last frame, as the mirror wants them. */
+  let around: Behind[] = [];
+  /** Matrices for the painted cars near the eye, used again every frame. */
+  const pool: THREE.Matrix4[] = [];
+  /** The cars a driver may see behind: the server's, or the painted ones near the eye when alone. */
+  const cars = (): readonly Behind[] => {
+    if (ctx.find('link')?.state === 'in') return around;
+    const { matrices, count } = ctx.use('world').cars,
+      e = ctx.stage.camera.position,
+      night = ctx.stage.day.dark.value > DUSK,
+      near: Behind[] = [];
+    for (let n = 0; n < count; n++) {
+      if (Math.hypot(matrices[n * 16 + 12] - e.x, matrices[n * 16 + 14] - e.z) > 80) continue;
+      const { width, height } = fleet.info[fleet.kindOf(n)];
+      const at = (pool[near.length] ??= new THREE.Matrix4()).fromArray(matrices, n * 16);
+      near.push({ at, width, height, lamps: night });
+    }
+    return near;
+  };
+
+  const update = (dt: number) => {
     lamps.count = 0;
     lit.length = 0;
     const dark = ctx.stage.day.dark.value,
@@ -96,7 +117,8 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
       plated = link.id;
       fleet.plate(told ?? plateFor(plated));
     }
-    const list: Parameters<Fleet['guests']>[0][number][] = [];
+    const list: (Parameters<Fleet['guests']>[0][number] & Behind)[] = [];
+    around = list;
     const seen = new Set<number>(),
       hard: Solid[] = [];
     for (const r of link?.others() ?? []) {
@@ -131,9 +153,12 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
       const plate = r.look.plate && isPlate(r.look.plate) ? r.look.plate : plateFor(r.id);
       const { width, height, length } = fleet.info[kind];
       hard.push({ id: r.id, at: car.elements, half: [width / 2, height, length / 2], speed: r.speed });
-      list.push({ kind, at: car, paint: r.look.paint, plate, spin: wheels.spin, steer: wheels.steer });
       // The server's traffic has no hand to switch its lamps: they are on by night.
       const flags = r.flags | (night && r.look.kind === 'traffic' ? Flag.Lights : 0);
+      const lamped = !!(flags & Flag.Lights) && r.look.kind !== 'parked';
+      const { paint } = r.look,
+        { spin, steer: turn } = wheels;
+      list.push({ kind, at: car, paint, plate, spin, steer: turn, width, height, lamps: lamped });
       if (flags) light(kind, car, flags);
       if (night && flags & Flag.Lights && r.look.kind !== 'parked') lit.push({ kind, at: car, away: away(car) });
     }
@@ -165,4 +190,5 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
     lamps.instanceMatrix.needsUpdate = true;
     if (lamps.instanceColor) lamps.instanceColor.needsUpdate = true;
   };
+  return Object.assign(update, { cars });
 }

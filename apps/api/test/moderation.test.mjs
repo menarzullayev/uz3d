@@ -135,24 +135,6 @@ test('a block ends a friendship, whichever of the two asked for it', async () =>
   );
 });
 
-test('the game server is told at once who changed their blocks', async () => {
-  const [a, b] = [await guest(), await guest()];
-  const told = [];
-  const hear = (n) => told.push(n.payload);
-  db.on('notification', hear);
-  await db.query('listen moderation');
-  const heard = async (times) => {
-    for (let i = 0; i < 100 && told.length < times; i++) await db.query('select 1');
-    assert.deepEqual(told, Array(times).fill(a.id));
-  };
-  await post(`/blocks/${b.code}`, a.token);
-  await heard(1);
-  await call(`/blocks/${b.code}`, a.token, undefined, 'DELETE');
-  await heard(2);
-  await db.query('unlisten moderation');
-  db.off('notification', hear);
-});
-
 test('the decisions are listed newest first, each with when it was made', async () => {
   const [a, one, two, mod] = [await guest(), await guest(), await guest(), await moderator()];
   for (const about of [one, two]) await report(a, about, 'insult');
@@ -170,6 +152,24 @@ test('the decisions are listed newest first, each with when it was made', async 
   assert.ok(done.every((c, i) => c.at && (i === 0 || c.at <= done[i - 1].at)));
   assert.deepEqual((await call('/mod/cases?state=done&page=1000', mod.token)).body, []);
   assert.equal((await call('/mod/cases?state=open', mod.token)).body.at(0)?.at, undefined);
+});
+
+test('the game server is told at once who changed their blocks', async () => {
+  const [a, b] = [await guest(), await guest()];
+  const told = [];
+  const hear = (n) => told.push(n.payload);
+  db.on('notification', hear);
+  await db.query('listen moderation');
+  const heard = async (times) => {
+    for (let i = 0; i < 100 && told.length < times; i++) await db.query('select 1');
+    assert.deepEqual(told, Array(times).fill(a.id));
+  };
+  await post(`/blocks/${b.code}`, a.token);
+  await heard(1);
+  await call(`/blocks/${b.code}`, a.token, undefined, 'DELETE');
+  await heard(2);
+  await db.query('unlisten moderation');
+  db.off('notification', hear);
 });
 
 test('blocks: kept, listed and taken back', async () => {
