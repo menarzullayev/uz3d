@@ -6052,10 +6052,13 @@ create table game.deed (
   constraint deed_price_ck check (price >= 0),
   bought_at timestamptz not null,
   collected_at timestamptz not null,
+  business jsonb,
+  renovations smallint default 0 not null,
   created_at timestamptz default now() not null,
   updated_at timestamptz default now() not null,
   primary key (id),
-  unique (building_code)
+  unique (building_code),
+  check (renovations >= 0)
 );
 create table game.outfit (
   id uuid default uuidv7() not null,
@@ -10277,6 +10280,8 @@ comment on table game.live_event_entry is 'Tadbirda qatnashish';
 comment on table game.collectible is 'Yashirilgan yig''iladigan narsa';
 comment on table game.discovery is 'O''yinchi topgan joy yoki narsa';
 comment on table game.player_place is 'Topilgan va suratga olingan shahar joyi, o''yin qoidalaridagi kod bo''yicha';
+comment on column game.deed.business is 'Binoda ishlayotgan biznes: turi, xodimlari, ta''minoti, kassasi (packages/core rules/business.ts)';
+comment on column game.deed.renovations is 'Necha marta ta''mirlangan; ijara shunga qarab o''sadi';
 comment on table game.deed is 'Sotib olingan binoning egasi; bld.building to''lguncha bino kod bilan nomlanadi';
 comment on table game.outfit is 'Tashqi ko''rinish: kiyim, milliy libos, soch';
 comment on table game.outfit_item is 'Kiyimdagi buyumlar';

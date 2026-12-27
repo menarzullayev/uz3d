@@ -131,11 +131,21 @@ export async function openSaves(url: string, file: string) {
     }
     if (c.deed) {
       const owned = await db.query(
-        `insert into game.deed as d (building_code, player_id, price, bought_at, collected_at)
-         values ($1, $2, $3, to_timestamp($4::bigint / 1000.0), to_timestamp($5::bigint / 1000.0))
+        `insert into game.deed as d
+           (building_code, player_id, price, bought_at, collected_at, business, renovations)
+         values ($1, $2, $3, to_timestamp($4::bigint / 1000.0), to_timestamp($5::bigint / 1000.0), $6, $7)
          on conflict (building_code) do update set price = excluded.price, bought_at = excluded.bought_at,
-           collected_at = excluded.collected_at where d.player_id = excluded.player_id`,
-        [c.deed.building, player, c.deed.price, Math.round(c.deed.boughtAt), Math.round(c.deed.collectedAt)],
+           collected_at = excluded.collected_at, business = excluded.business, renovations = excluded.renovations
+           where d.player_id = excluded.player_id`,
+        [
+          c.deed.building,
+          player,
+          c.deed.price,
+          Math.round(c.deed.boughtAt),
+          Math.round(c.deed.collectedAt),
+          c.deed.business ?? null,
+          c.deed.level ?? 0,
+        ],
       );
       // somebody else's: the whole change is refused, so that the money for it is not taken
       if (!owned.rowCount) throw Object.assign(new Error(`${c.deed.building} has another owner`), { code: '23000' });
@@ -261,7 +271,7 @@ export async function openSaves(url: string, file: string) {
     async deeds(): Promise<Deed[]> {
       await journal.settled(3000);
       const r = await pool.query(
-        `select d.building_code, p.account_id, d.price, d.bought_at, d.collected_at
+        `select d.building_code, p.account_id, d.price, d.bought_at, d.collected_at, d.business, d.renovations
          from game.deed d join game.player p on p.id = d.player_id`,
       );
       return r.rows.map((d) => ({
@@ -270,6 +280,9 @@ export async function openSaves(url: string, file: string) {
         price: Number(d.price),
         boughtAt: d.bought_at.getTime(),
         collectedAt: d.collected_at.getTime(),
+        // absent rather than empty: the rules ask whether there is one
+        ...(d.business ? { business: d.business } : {}),
+        ...(d.renovations ? { level: d.renovations } : {}),
       }));
     },
     /** Within the five seconds the server waits; unsaved changes stay in the file. */
