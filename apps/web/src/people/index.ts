@@ -15,6 +15,7 @@ import { startNard } from './nard-window.ts';
 import { startOnFoot } from './onfoot.ts';
 import { startOthers } from './others.ts';
 import { AROUND, startPedestrians } from './pedestrians.ts';
+import { startPhoto } from './photo.ts';
 import { type Place, porchesOf } from './places.ts';
 import { startPlov } from './plov-window.ts';
 import { type Game, startTalk } from './talk.ts';
@@ -111,14 +112,18 @@ export const people: Feature = {
     if (ground) guides = startGuides(crowd, places, ctx.stage.camera, ground.floor, winter);
     if (ground) {
       const t = (key: Key) => ctx.find('i18n')?.t(key) ?? key;
-      const games: Partial<Record<Game, () => void>> = {};
+      const games: Partial<Record<Exclude<Game, 'photo'>, () => void>> = {};
+      let photo: ReturnType<typeof startPhoto> | undefined;
       talk = startTalk(
         () => ctx.find('player'),
         () => [...(mahalla?.speakers() ?? []), ...guides!.speakers()],
         t,
         () => ctx.find('sound')?.volume ?? 0.7,
         // A window is made when its game is first asked for.
-        (game) => (games[game] ??= game === 'nard' ? startNard(t) : startPlov(t))(),
+        (game, other) => {
+          if (game === 'photo') (photo ??= startPhoto(ctx, t, () => onFoot?.body()))(other);
+          else (games[game] ??= game === 'nard' ? startNard(t) : startPlov(t))();
+        },
       );
     }
     if (asked > 0)
