@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { isKey } from '../../../../packages/i18n/src/index.ts';
 import type { Person } from '../../src/people/crowd.ts';
+import { GUIDES } from '../../src/people/guides.ts';
 import { company, type Spot } from '../../src/people/mahalla.ts';
 import { LEAVE, REACH, type Role, said, speakerNear, startTalk, TALKS, voiceFile } from '../../src/people/talk.ts';
 
@@ -44,6 +45,10 @@ test('one grown-up of each place can be spoken to, and nobody where children pla
         }
       }
     }
+  for (const { role, kind } of GUIDES) {
+    assert.ok(['man', 'elder-man', 'woman'].includes(kind), kind);
+    roles.add(role);
+  }
   assert.deepEqual([...roles].sort(), Object.keys(TALKS).sort());
 });
 
@@ -63,8 +68,9 @@ const someone = (x: number, z: number) => ({ position: { x, y: 0, z }, yaw: 1, a
 test('the nearest one within reach is the one spoken to', () => {
   const near = { role: 'baker' as const, person: someone(1, 0) };
   const speakers = [{ role: 'keeper' as const, person: someone(2, 0) }, near];
-  assert.equal(speakerNear(speakers, 0, 0), near);
-  assert.equal(speakerNear(speakers, 0, REACH + 2.1), undefined);
+  assert.equal(speakerNear(speakers, { x: 0, z: 0 }), near);
+  assert.equal(speakerNear(speakers, { x: 0, z: REACH + 2.1 }), undefined);
+  assert.equal(speakerNear(speakers, { x: 0, y: 9, z: 0 }), undefined, 'on the street over a hall');
 });
 
 test('talking turns the person round, and going away gives them back their own business', () => {

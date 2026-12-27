@@ -3,8 +3,10 @@
 import type { Key } from '@uz3d/i18n';
 import type { Person } from './crowd.ts';
 
-/** The choyxona keeper, the baker at the tandoor, a guest standing at a wedding. */
-export type Role = 'keeper' | 'baker' | 'guest';
+/** Those whose lines have a voice: the choyxona keeper, the baker at the tandoor, a guest standing at a wedding. */
+export const VOICED = ['keeper', 'baker', 'guest'] as const;
+/** And the guides (guides.ts), in words only for now. */
+export type Role = (typeof VOICED)[number] | 'seller' | 'attendant' | 'gateman';
 export interface Speaker {
   role: Role;
   person: Person;
@@ -13,6 +15,19 @@ export interface Speaker {
 export interface Line {
   say: Key;
   answers: readonly (readonly [text: Key, to: number | 'end'])[];
+}
+
+/** A guide greets, tells about the place, and where an old gate stood. */
+function guide(role: 'seller' | 'attendant' | 'gateman', about: Key): Line[] {
+  const gate = ['talk.ask.gate', 2] as const;
+  return [
+    {
+      say: `talk.${role}.hello`,
+      answers: [[about, 1], gate, ['talk.bye', 'end']],
+    },
+    { say: `talk.${role}.about`, answers: [gate, ['talk.thanks', 'end']] },
+    { say: `talk.${role}.gate`, answers: [['talk.thanks', 'end']] },
+  ];
 }
 
 export const TALKS: Record<Role, readonly Line[]> = {
@@ -85,10 +100,13 @@ export const TALKS: Record<Role, readonly Line[]> = {
     },
     { say: 'talk.guest.help', answers: [['talk.thanks', 'end']] },
   ],
+  seller: guide('seller', 'talk.seller.ask.what'),
+  attendant: guide('attendant', 'talk.attendant.ask.station'),
+  gateman: guide('gateman', 'talk.gateman.ask.place'),
 };
 
 /** Everything said to the player: what has a voice (pipeline/people/voices.ts). */
-export const said = () => Object.values(TALKS).flatMap((lines) => lines.map((line) => line.say));
+export const said = () => VOICED.flatMap((role) => TALKS[role].map((line) => line.say));
 /** Where its voice lies under `assets/`. */
 export const voiceFile = (key: Key) => `people/voice/${key.slice('talk.'.length)}.mp3`;
 
@@ -96,13 +114,18 @@ export const voiceFile = (key: Key) => `people/voice/${key.slice('talk.'.length)
 export const REACH = 2.4;
 export const LEAVE = 4;
 
-export function speakerNear(speakers: readonly Speaker[], x: number, z: number): Speaker | undefined {
-  const away = (s: Speaker) => Math.hypot(s.person.position.x - x, s.person.position.z - z);
-  return speakers.filter((s) => away(s) <= REACH).sort((a, b) => away(a) - away(b))[0];
+/** Metres between them; one on the street over a metro hall is as far as the hall is deep. */
+const apart = (person: Person, { x, y, z }: Walking['position']) =>
+  Math.hypot(person.position.x - x, y === undefined ? 0 : person.position.y - y, person.position.z - z);
+
+export function speakerNear(speakers: readonly Speaker[], at: Walking['position']): Speaker | undefined {
+  return speakers
+    .filter((s) => apart(s.person, at) <= REACH)
+    .sort((a, b) => apart(a.person, at) - apart(b.person, at))[0];
 }
 
 export interface Walking {
-  position: { x: number; z: number };
+  position: { x: number; y?: number; z: number };
   onFoot?: boolean;
 }
 
@@ -166,10 +189,12 @@ export function startTalk(
   }
   function show(line: Line) {
     words.textContent = t(line.say);
-    voice.src = `assets/${voiceFile(line.say)}`;
-    voice.volume = volume();
-    // With no sound the words are still there to read.
-    voice.play().catch(() => {});
+    if ((VOICED as readonly Role[]).includes(talking!.role)) {
+      voice.src = `assets/${voiceFile(line.say)}`;
+      voice.volume = volume();
+      // With no sound the words are still there to read.
+      voice.play().catch(() => {});
+    }
     const buttons = line.answers.map(([text, to]) =>
       press(t(text), () => (to === 'end' ? close() : show(TALKS[talking!.role][to]))),
     );
@@ -211,13 +236,11 @@ export function startTalk(
     const all = me?.onFoot ? speakers() : [];
     if (talking) {
       const { person } = talking;
-      const gone =
-        !all.some((s) => s.person === person) ||
-        Math.hypot(person.position.x - me!.position.x, person.position.z - me!.position.z) > LEAVE;
+      const gone = !all.some((s) => s.person === person) || apart(person, me!.position) > LEAVE;
       if (gone) close();
       return;
     }
-    near = me?.onFoot ? speakerNear(all, me.position.x, me.position.z) : undefined;
+    near = me?.onFoot ? speakerNear(all, me.position) : undefined;
     offer.hidden = key.hidden = !near;
     if (!near) return;
     offer.textContent = `💬 ${t('talk.start')}`;
