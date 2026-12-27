@@ -86,3 +86,40 @@ export function weekly(history) {
   }
   return out.join('\n');
 }
+
+/**
+ * Waits until the phone is cool enough to be measured, at most `limit` ms: a hot phone draws slower, by 3 pictures a
+ * second at 39 °C. Returns the temperature the run starts at.
+ */
+export async function cooled(read, sleep, say, { hot = 35, limit = 300_000, step = 15_000 } = {}) {
+  let now = read();
+  for (let waited = 0; now > hot && waited < limit; waited += step) {
+    if (!waited) say(`the phone is at ${now} °C: waiting up to ${limit / 60_000} minutes for ${hot} °C`);
+    await sleep(step);
+    now = read();
+  }
+  if (now > hot) say(`WARNING: still ${now} °C: measured hot, the numbers may be low`);
+  return now;
+}
+
+/**
+ * Old, new, old, new: each side is measured next to the other, so that a phone that warms or cools between runs does
+ * not pass for a change. `measure(side)` gives {fps, p95ms}.
+ */
+export function paired(measure) {
+  const runs = ['old', 'new', 'old', 'new'].map((side) => ({ side, ...measure(side) }));
+  const of = (side, key) => runs.filter((r) => r.side === side).map((r) => r[key]);
+  const mean = (list) => (list[0] + list[1]) / 2;
+  // more pictures are better, more milliseconds are worse: the sign alone would not say which
+  const line = (key, unit, more) => {
+    const [was, is] = [mean(of('old', key)), mean(of('new', key))];
+    const apart = (side) => Math.abs(of(side, key)[0] - of(side, key)[1]);
+    const gain = is - was;
+    // two runs of one side that differ by more than the sides do say nothing
+    const unsure = Math.max(apart('old'), apart('new')) >= Math.abs(gain) ? ' (within the spread of the runs)' : '';
+    const percent = `${gain < 0 ? '' : '+'}${((100 * gain) / was).toFixed(1)}%`;
+    const said = gain === 0 ? percent : `${percent}, ${gain > 0 === more ? 'better' : 'worse'}`;
+    return `${unit}: old ${of('old', key).join(' and ')}, new ${of('new', key).join(' and ')}: ${said}${unsure}`;
+  };
+  return [line('fps', 'fps', true), line('p95ms', '95% of frames, ms', false)].join('\n');
+}

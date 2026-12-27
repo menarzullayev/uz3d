@@ -2,7 +2,7 @@
 // logic tiles near the player (the small map) and one overview file of its main roads (the big one).
 import type { TileLogic } from '@uz3d/core';
 
-export type Street = { p: number[]; width: number };
+export type Street = { p: number[]; width: number; name?: string };
 export interface Bounds {
   minX: number;
   minZ: number;
@@ -26,7 +26,12 @@ export function boundsOf(streets: readonly Street[]): Bounds {
 export const tileStreets = (x: number, z: number, tile: TileLogic): Street[] =>
   tile.roads
     .filter((r) => r.lanes[0] > 0 || r.lanes[1] > 0)
-    .map((r) => ({ width: r.width, p: r.line.map((v, i) => v + (i % 2 ? z : x)) }));
+    // `name` is in the tiles of newer cities only
+    .map((r: TileLogic['roads'][number] & { name?: string }) => ({
+      width: r.width,
+      p: r.line.map((v, i) => v + (i % 2 ? z : x)),
+      ...(r.name && { name: r.name }),
+    }));
 
 /**
  * `city/overview.json`, asked of the map team. A road is [class, x, z, dx, dz, ...]: class 0 main, 1 secondary, 2

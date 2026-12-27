@@ -4941,9 +4941,11 @@ create table game.loot_drop (
   coin_amount bigint,
   constraint loot_drop_coin_amount_ck check (coin_amount >= 0),
   probability numeric(9,8) not null,
+  weight integer,
   created_at timestamptz default now() not null,
   updated_at timestamptz default now() not null,
   primary key (id),
+  check (weight > 0),
   check (probability > 0 and probability <= 1),
   check (num_nonnulls(item_id, coin_id) = 1)
 );
@@ -4956,8 +4958,10 @@ create table game.loot_opening (
   server_seed_hash text default '' not null,
   roll numeric(12,11) not null,
   pool text[],
+  wallet_entry_id uuid,
   created_at timestamptz default now() not null,
-  primary key (id)
+  primary key (id),
+  unique (wallet_entry_id)
 );
 create table game.vehicle_model (
   id uuid default uuidv7() not null,
@@ -8340,6 +8344,7 @@ alter table game.loot_opening add constraint loot_opening_player_id_fk foreign k
 alter table game.loot_opening add constraint loot_opening_box_version_id_fk foreign key (box_version_id) references game.loot_box_version (id);
 alter table game.loot_opening add constraint loot_opening_drop_id_fk foreign key (drop_id) references game.loot_drop (id);
 alter table game.loot_opening add constraint loot_opening_order_item_id_fk foreign key (order_item_id) references pay.order_item (id);
+alter table game.loot_opening add constraint loot_opening_wallet_entry_id_fk foreign key (wallet_entry_id) references game.wallet_entry (id);
 alter table game.vehicle_model add constraint vehicle_model_asset_id_fk foreign key (asset_id) references asset.asset (id);
 alter table game.vehicle_spec add constraint vehicle_spec_model_id_fk foreign key (model_id) references game.vehicle_model (id);
 alter table game.vehicle_attachment add constraint vehicle_attachment_model_id_fk foreign key (model_id) references game.vehicle_model (id);
@@ -10207,9 +10212,11 @@ comment on table game.loot_box is 'Tasodifiy quti';
 comment on column game.loot_box_version.guarantee_after is 'Necha ochishda noyob buyum kafolatlanadi';
 comment on column game.loot_box_version.table_hash is 'Ehtimollar jadvalining xeshi: shu jadval bo''yicha ochilishlar shu versiyaga yoziladi';
 comment on table game.loot_box_version is 'Ehtimollar jadvalining versiyasi: e''lon qilingandan keyin o''zgarmaydi';
+comment on column game.loot_drop.weight is 'Jadvaldagi butun og''irlik: o''yin shu bilan tortadi, ehtimol shundan hisoblanadi';
 comment on table game.loot_drop is 'Qutidan chiqishi mumkin bo''lgan narsa va ehtimoli';
 comment on column game.loot_opening.server_seed_hash is 'Server urug''i oldindan e''lon qilinmaguncha bo''sh';
 comment on column game.loot_opening.pool is 'Shu ochilishda chiqishi mumkin bo''lganlar: egasida yo''q ranglar';
+comment on column game.loot_opening.wallet_entry_id is 'Shu ochilishning to''lovi';
 comment on table game.loot_opening is 'Quti ochilishi: natija serverda tanlanadi va isbotlanadi';
 comment on table game.vehicle_model is 'Transport modeli: mashina, mototsikl, avtobus, vertolyot';
 comment on table game.vehicle_spec is 'Haydash xususiyatlari';

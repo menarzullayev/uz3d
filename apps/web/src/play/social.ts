@@ -3,6 +3,7 @@
 import type { PlayCommand, PlayEvent } from '@uz3d/core/rules/messages';
 import { SOCIAL } from '@uz3d/core/rules/social';
 import type { Ctx } from '../engine/feature.ts';
+import { createSure } from './ask.ts';
 
 type Friends = Extract<PlayEvent, { type: 'friends' }>;
 const GIFTS = [1000, 10_000];
@@ -30,6 +31,8 @@ export function createFriendsCard(
   const asking = button(card, () => send({ type: 'social', do: 'friend' }));
   const list = add('div', more);
   let state: Friends | undefined;
+  let level = 1;
+  const sure = createSure();
   /** By friend: kept while they stay, so that a button is not replaced under the finger. */
   const rows = new Map<number, ReturnType<typeof row>>();
 
@@ -41,16 +44,24 @@ export function createFriendsCard(
       b.textContent = t('play.social.give', { amount });
       return b;
     });
-    button(line, () => send({ type: 'social', do: 'unfriend', id })).textContent = t('play.social.remove');
-    return { line, text, giving, x: 0, z: 0 };
+    const removing = button(line, () => {
+      if (sure.press(id, performance.now())) send({ type: 'social', do: 'unfriend', id });
+      distances();
+    });
+    return { line, text, giving, removing, x: 0, z: 0 };
   };
   const distances = () => {
     const player = ctx.find('player');
-    for (const r of rows.values()) {
+    const young = level < SOCIAL.giftLevel;
+    for (const [id, r] of rows) {
       const metres = player ? Math.hypot(r.x - player.position.x, r.z - player.position.z) : 0;
-      const text = t('play.social.away', { metres: Math.round(metres) });
+      const away = t('play.social.away', { metres: Math.round(metres) });
+      // a button that would only be refused is not offered; why is said instead
+      const text = young && metres <= SOCIAL.near ? `${away} ${t('play.refused.level')}` : away;
       if (r.text.textContent !== text) r.text.textContent = text;
-      for (const b of r.giving) b.hidden = metres > SOCIAL.near;
+      for (const b of r.giving) b.hidden = young || metres > SOCIAL.near;
+      const remove = t(sure.armed(id, performance.now()) ? 'play.sure' : 'play.social.remove');
+      if (r.removing.textContent !== remove) r.removing.textContent = remove;
     }
   };
   const draw = () => {
@@ -76,6 +87,7 @@ export function createFriendsCard(
 
   return {
     hear(e: PlayEvent) {
+      if (e.type === 'me' || e.type === 'level') level = e.level;
       if (e.type === 'me') state = undefined;
       else if (e.type === 'friends') state = e;
       else if (e.type === 'friend') return say(t(`play.social.${e.state}`));

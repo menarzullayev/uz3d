@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { append, judge, read, week, weekly } from './history.mjs';
+import { append, cooled, judge, paired, read, week, weekly } from './history.mjs';
 
 const run = (fps, extra = {}) => ({
   date: '2026-12-28T10:00:00Z',
@@ -69,4 +69,40 @@ test('weeks follow the calendar over the new year', () => {
     table,
     '2026-W53  A5 low 360x730@2 n=240  45.0 fps, 2 runs\n2027-W01  A5 low 360x730@2 n=240  48.0 fps (+3.0), 1 runs',
   );
+});
+
+test('a hot phone is waited for, and measured with a warning when it stays hot', async () => {
+  const phone = async (temperatures, limit) => {
+    const said = [];
+    let slept = 0;
+    const read = () => temperatures[Math.min(slept, temperatures.length - 1)];
+    const sleep = async () => slept++;
+    const at = await cooled(read, sleep, (line) => said.push(line), { limit, step: 1000 });
+    return { at, slept, said: said.join('\n') };
+  };
+  assert.deepEqual(await phone([34.9], 5000), { at: 34.9, slept: 0, said: '' });
+  const cools = await phone([39, 36, 35], 5000);
+  assert.deepEqual([cools.at, cools.slept], [35, 2]);
+  assert.doesNotMatch(cools.said, /WARNING/);
+  const stays = await phone([39], 3000);
+  assert.deepEqual([stays.at, stays.slept], [39, 3]);
+  assert.match(stays.said, /WARNING: still 39 °C/);
+});
+
+test('old and new are measured in turn, and a difference inside the spread is said to be one', () => {
+  const measure = (frames, times = []) => {
+    const order = [];
+    const text = paired((side) => {
+      order.push(side);
+      const fps = frames.shift();
+      return { fps, p95ms: times.shift() ?? 20 };
+    });
+    return { order: order.join(), text };
+  };
+  const clear = measure([50, 60, 51, 61]);
+  assert.equal(clear.order, 'old,new,old,new');
+  assert.match(clear.text, /^fps: old 50 and 51, new 60 and 61: \+19\.8%, better$/m);
+  // milliseconds that rose are worse, though the sign is a plus
+  assert.match(measure([50, 40, 50, 40], [20, 25, 20, 25]).text, /ms: old 20 and 20, new 25 and 25: \+25\.0%, worse$/m);
+  assert.match(measure([50, 51, 56, 57]).text, /^fps: .*within the spread of the runs\)$/m);
 });

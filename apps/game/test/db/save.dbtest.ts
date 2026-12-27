@@ -1,9 +1,11 @@
 // Saving against a real database and real sockets, with the process killed in the middle.
+
 import assert from 'node:assert/strict';
 import { type ChildProcess, spawn } from 'node:child_process';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { Flag, writeInput } from '@uz3d/core';
@@ -12,6 +14,7 @@ import { newBook, openWallet } from '@uz3d/core/rules/ledger';
 import { newProgress, tashkentDay } from '@uz3d/core/rules/level';
 import type { Change } from '@uz3d/core/rules/play';
 import { reward } from '@uz3d/core/rules/reward';
+import { BOX_TABLE, PAINT_CODES, PAINTS } from '@uz3d/core/rules/shop';
 import pg from 'pg';
 import { openSaves } from '../../src/save/saves.ts';
 import { signTicket } from '../../src/ticket.ts';
@@ -331,24 +334,185 @@ test('a box opening is written with what it was drawn from, once, under the publ
     saves.store(change);
     return change;
   };
-  const drawn = { table: 'aaaa0001', roll: 0.25, pool: ['anor', 'tun'], code: 'anor' };
+  const drawn = { table: BOX_TABLE, roll: 0.25, pool: ['anor', 'tun'], code: 'anor' };
   const first = open(a, 'anor', drawn);
   saves.store(first);
   open(b, 'tun', { ...drawn, roll: 0.99999999999, code: 'tun' });
   const got = (await saves.load(a))!.openings!;
-  assert.deepEqual(got, [{ at: got[0].at, price: 150, ...drawn }]);
+  assert.deepEqual(got, [{ at: first.opening.at, price: 150, ...drawn }]);
   assert.equal((await saves.load(b))!.openings![0].price, 150);
   const [odds] = await rows(
-    `select count(distinct v.id)::int as versions, sum(d.probability)::text as total, bool_and(v.published_at is not null) as out,
-            (select count(*)::int from game.loot_opening o join game.loot_box_version w on w.id = o.box_version_id
-             where w.table_hash = 'aaaa0001') as openings
-     from game.loot_box_version v join game.loot_drop d on d.box_version_id = v.id where v.table_hash = 'aaaa0001'`,
-    [],
+    `select count(distinct v.id)::int as versions, sum(d.probability)::text as total, bool_and(v.published_at is not null) as out
+     from game.loot_box_version v join game.loot_drop d on d.box_version_id = v.id where v.table_hash = $1`,
+    [BOX_TABLE],
   );
-  assert.deepEqual(odds, { versions: 1, total: '1.00000000', out: true, openings: 2 });
-  // as the rules of today hand it over, without the draw: the money and the colour are kept, no opening is made up
+  assert.deepEqual(odds, { versions: 1, total: '1.00000000', out: true });
+  // the whole table as the rules have it, in the weights a box is drawn by
+  const table = await rows(
+    `select substr(i.code, 7) as code, d.weight, d.probability::float8 as p from game.loot_drop d
+     join game.item i on i.id = d.item_id join game.loot_box_version v on v.id = d.box_version_id where v.table_hash = $1`,
+    [BOX_TABLE],
+  );
+  const all = PAINT_CODES.reduce((sum, c) => sum + PAINTS[c].weight, 0);
+  assert.deepEqual(
+    table.map((r) => `${r.code}:${r.weight}`).sort(),
+    PAINT_CODES.map((c) => `${c}:${PAINTS[c].weight}`).sort(),
+  );
+  for (const r of table) assert.ok(Math.abs(r.p - r.weight / all) < 1e-7, `${r.code} ${r.p}`);
+  // two paid for in one millisecond are two, not four
+  open(a, 'tun', { ...drawn, code: 'tun', at: first.opening.at });
+  assert.deepEqual(
+    (await saves.load(a))!.openings!.map((o) => o.price),
+    [150, 150],
+  );
+  // as the rules of before hand it over, without the draw, or by a table nobody wrote: the money and the colour are kept,
+  // no opening is made up
   open(a, 'tun', {});
+  open(a, 'tun', { ...drawn, table: 'aaaa0001', code: 'tun' });
   const after = (await saves.load(a))!;
-  assert.deepEqual([after.items!.toSorted(), after.openings!.length], [['anor', 'tun'], 2]);
+  assert.deepEqual([after.items!.toSorted(), after.openings!.length], [['anor', 'tun'], 4]);
+  const [written] = await rows(
+    `select count(*)::int as n, (select count(*)::int from game.loot_box_version where table_hash = 'aaaa0001') as made
+     from game.loot_opening o join game.player p on p.id = o.player_id where p.account_id = $1`,
+    [a],
+  );
+  assert.deepEqual(written, { n: 2, made: 0 });
   await saves.close();
+});
+
+test('a box counts for the month by the time it was drawn; other weights under the same name stop the sale', async () => {
+  const a = await account();
+  const saves = await openSaves(url, file('month'));
+  const day = 86_400_000;
+  const drawnAt = [33, 31, 0].map((ago) => Date.now() - ago * day - 1000);
+  for (const at of drawnAt)
+    saves.store({
+      player: a,
+      rows: [
+        { account: a, delta: 150, balance: 150, reason: 'reward', key: `k${at}:in` },
+        { account: a, delta: -150, balance: 0, reason: 'loot_box', key: `k${at}` },
+      ],
+      item: 'anor',
+      opening: { at, price: 150 },
+    });
+  assert.deepEqual(
+    (await saves.load(a))!.openings!.map((o) => o.at),
+    drawnAt.slice(1),
+  );
+  await saves.close();
+
+  // Today's table differs under the same name. Changed in this process only: other test files sell from the database.
+  const anor = PAINTS.anor as { weight: number };
+  anor.weight += 1;
+  try {
+    const other = await openSaves(url, file('skewed'));
+    assert.equal(other.keepsOpenings, false);
+    await other.close();
+
+    // the database cannot be reached at the start: the table is compared before the rules are made
+    const to = new URL(url);
+    let up = false;
+    const way = net.createServer((near) => {
+      if (!up) return void near.destroy();
+      const far = net.connect(Number(to.port), to.hostname);
+      near.on('error', () => far.destroy());
+      far.on('error', () => near.destroy());
+      near.pipe(far).pipe(near);
+    });
+    await new Promise<void>((ok) => way.listen(0, '127.0.0.1', ok));
+    const through = new URL(url);
+    through.port = String((way.address() as net.AddressInfo).port);
+    const late = await openSaves(through.href, file('late'));
+    await assert.rejects(late.deeds());
+    up = true;
+    await late.deeds();
+    assert.equal(late.keepsOpenings, false);
+    await late.close();
+    way.close();
+  } finally {
+    anor.weight -= 1;
+  }
+});
+
+test('what the server of before left, during a deploy and before weights, is shown and then put right', async () => {
+  const [a, b] = [await account(), await account()];
+  const saves = await openSaves(url, file('before'));
+  const at = Date.now() - 5000;
+  for (const player of [a, b])
+    saves.store({
+      player,
+      rows: [
+        { account: player, delta: 150, balance: 150, reason: 'reward', key: `${player}:in` },
+        { account: player, delta: -150, balance: 0, reason: 'loot_box', key: `${player}:box` },
+      ],
+      item: 'anor',
+      opening: { at, price: 150 },
+    });
+  // a colour won, not paid for
+  saves.store({ player: a, rows: [], item: 'tun' });
+  await saves.load(a);
+  const of = 'select id from game.player where account_id = $1';
+  assert.deepEqual(
+    (await rows(`select origin from game.inventory where player_id = (${of}) order by created_at`, [a])).map(
+      (r) => r.origin,
+    ),
+    ['loot_box', 'earned'],
+  );
+  // the opening as written before 0012: no payment named
+  await db.query(
+    `insert into game.loot_opening (player_id, box_version_id, drop_id, roll, pool, created_at)
+     select (${of}), v.id, d.id, 0.25, '{anor}', to_timestamp($3::bigint / 1000.0)
+     from game.loot_box_version v join game.loot_drop d on d.box_version_id = v.id join game.item i on i.id = d.item_id
+     where v.table_hash = $2 and i.code = 'paint:anor'`,
+    [a, BOX_TABLE, at],
+  );
+  const shown = async (from: Awaited<ReturnType<typeof openSaves>>) =>
+    (await from.load(a))!.openings!.map((o) => [o.price, o.roll]);
+  assert.deepEqual(await shown(saves), [[150, 0.25]], 'found by its time');
+  await saves.close();
+
+  // and a table recorded before weights were kept
+  const before = new pg.Client({ connectionString: url });
+  await before.connect();
+  await before.query('set session_replication_role = replica');
+  await before.query(
+    `update game.loot_drop set weight = null where box_version_id in
+       (select id from game.loot_box_version where table_hash = $1)`,
+    [BOX_TABLE],
+  );
+  await before.end();
+  const next = await openSaves(url, file('after'));
+  assert.equal(next.keepsOpenings, true);
+  assert.deepEqual(await shown(next), [[150, 0.25]]);
+  const [tied] = await rows(
+    `select count(*)::int as n from game.loot_opening where player_id = (${of}) and wallet_entry_id is not null`,
+    [a],
+  );
+  const [bare] = await rows(
+    `select count(*)::int as n from game.loot_drop d join game.loot_box_version v on v.id = d.box_version_id
+     where v.table_hash = $1 and d.weight is null`,
+    [BOX_TABLE],
+  );
+  assert.deepEqual([tied.n, bare.n], [1, 0]);
+  await next.close();
+
+  // nothing else is written later, and nobody else's payment is taken
+  const refused = (what: string, code: string, values: unknown[] = []) =>
+    assert.rejects(db.query(what, values), { code }, what);
+  const mine = `player_id = (select id from game.player where account_id = '${a}')`;
+  await refused(`update game.loot_opening set roll = 0.5 where ${mine}`, '23000');
+  await refused(`update game.loot_opening set wallet_entry_id = null where ${mine}`, '23000');
+  await refused(
+    `insert into game.loot_opening (player_id, box_version_id, drop_id, roll, wallet_entry_id)
+     select o.player_id, o.box_version_id, o.drop_id, 0.1, e.id from game.loot_opening o, game.wallet_entry e
+     where o.${mine} and e.idempotency_key = $1`,
+    '23514',
+    [`${b}:box`],
+  );
+  await refused(
+    `update game.loot_drop set weight = weight + 1 where box_version_id in
+       (select id from game.loot_box_version where table_hash = $1)`,
+    '23000',
+    [BOX_TABLE],
+  );
 });

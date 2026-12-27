@@ -54,7 +54,7 @@ import { covered, plant, SPECIES, type Tree, treeless } from './plant.ts';
 import { area, centroid } from './shapes.ts';
 import { hang } from './signs.ts';
 import type { Source } from './sources.ts';
-import { deck, type Face, junctions, kerbs, trim, type Zebra, zebra } from './street.ts';
+import { deck, type Face, type Free, junctions, kerbs, pillars, trim, type Zebra, zebra } from './street.ts';
 import { clearWay, entranceRings, hull, type Ring } from './ways.ts';
 
 /** Which buildings a level still shows: footprint in square metres, height in metres. */
@@ -99,20 +99,17 @@ const KERBED = /^((motorway|trunk|primary|secondary|tertiary)(_link)?|unclassifi
 /** Old streets keep their irrigation ditches. */
 const DITCHED = /^(tertiary|residential|living_street)$/;
 
-/** Whether a place is off every carriageway that runs on or under the ground. */
+/** Whether a place is off every carriageway that runs on or under the ground, and off every bridge lower than `under`. */
 export function clear(roads: Road[]) {
-  const cells = new Map<string, [number, number, number, number, number][]>();
+  type Segment = [ax: number, az: number, bx: number, bz: number, half: number, ay?: number, by?: number];
+  const cells = new Map<string, Segment[]>();
   const cell = (x: number, z: number) => `${Math.floor(x / 64)},${Math.floor(z / 64)}`;
-  for (const { bridge, drive, line, width } of roads)
-    if (drive && !bridge)
+  for (const { bridge, drive, line, y, width } of roads)
+    if (drive)
       for (let i = 2; i < line.length; i += 2) {
-        const segment: [number, number, number, number, number] = [
-          line[i - 2],
-          line[i - 1],
-          line[i],
-          line[i + 1],
-          width / 2,
-        ];
+        const segment: Segment = [line[i - 2], line[i - 1], line[i], line[i + 1], width / 2];
+        // Only a bridge has heights to be asked about: everything else is in the way at any height.
+        if (bridge) segment.push(y[i / 2 - 1], y[i / 2]);
         // Pieces are at most a few metres long: the cells of its ends and their neighbours cover it.
         for (const key of new Set([cell(line[i - 2], line[i - 1]), cell(line[i], line[i + 1])])) {
           const list = cells.get(key);
@@ -120,12 +117,13 @@ export function clear(roads: Road[]) {
           else cells.set(key, [segment]);
         }
       }
-  return (x: number, z: number) => {
+  return (x: number, z: number, under = Number.NEGATIVE_INFINITY) => {
     for (let dx = -64; dx <= 64; dx += 64)
       for (let dz = -64; dz <= 64; dz += 64)
-        for (const [ax, az, bx, bz, half] of cells.get(cell(x + dx, z + dz)) ?? []) {
+        for (const [ax, az, bx, bz, half, ay, by] of cells.get(cell(x + dx, z + dz)) ?? []) {
           const [vx, vz] = [bx - ax, bz - az];
           const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1)));
+          if (ay !== undefined && !(ay + ((by as number) - ay) * t < under)) continue;
           if (Math.hypot(x - ax - vx * t, z - az - vz * t) < half + 0.8) return false;
         }
     return true;
@@ -156,6 +154,39 @@ export function straightened(points: Point[], flat: number, rise: number): Point
   return out;
 }
 
+/** A road's points on the ground of a level: as high above it as above the real ground, paths just under the streets. */
+const laid = (grid: Grid, road: Road, ground: (x: number, z: number) => number): Point[] =>
+  road.y.map((y, i) => {
+    const [x, z] = [road.line[i * 2], road.line[i * 2 + 1]];
+    return [x, y - sample(grid, x, z) + ground(x, z) + (road.drive ? 0.2 : 0.12), z];
+  });
+
+/**
+ * Where a pillar may stand under a deck of a level. A road of the same bridge lies above `head` by the deck's thickness;
+ * a bridge lower than that would have the pillar come up through it.
+ */
+function beneath(grid: Grid, roads: Road[], ground: (x: number, z: number) => number): Free {
+  const open = clear(roads);
+  return (x, z, head) => open(x, z, head - ground(x, z) + sample(grid, x, z));
+}
+
+/** Where the pillars of the bridges stand, by level 0 tile: nothing drives or walks through them. */
+export function piers(grid: Grid, roads: Road[]) {
+  const out = new Map<string, { x: number; z: number }[]>();
+  const ground = (x: number, z: number) => meshHeight(grid, 0, x, z);
+  const free = beneath(grid, roads, ground);
+  for (const road of roads) {
+    if (!road.bridge || road.tunnel) continue;
+    for (const pillar of pillars(laid(grid, road, ground), ground, free)) {
+      const key = tileKey(tileAt(pillar.x, pillar.z));
+      const list = out.get(key);
+      if (list) list.push(pillar);
+      else out.set(key, [pillar]);
+    }
+  }
+  return out;
+}
+
 /** The roads of one level as meshes by tile and layer. */
 export function roadMeshes(grid: Grid, roads: Road[], level: number, zebras: Zebra[] = []) {
   const meshes = new Map<string, Mesh>();
@@ -180,16 +211,12 @@ export function roadMeshes(grid: Grid, roads: Road[], level: number, zebras: Zeb
   };
   const stops = level === 0 ? junctions(roads) : new Map<string, number>();
   // Where a pillar may stand; only bridges ask, so the roads are sorted when the first one does.
-  let free: ReturnType<typeof clear> | undefined;
+  let free: Free | undefined;
 
   for (const road of roads) {
     if (!showsRoad(level, road.kind, road.drive)) continue;
     const layer: Layer = road.tunnel ? 'underground' : 'roads';
-    // Kept as high above the ground of this level as it is above the real ground; paths just under the streets.
-    const all = road.y.map((y, i): Point => {
-      const [x, z] = [road.line[i * 2], road.line[i * 2 + 1]];
-      return [x, y - sample(grid, x, z) + ground(x, z) + (road.drive ? 0.2 : 0.12), z];
-    });
+    const all = laid(grid, road, ground);
     // Half the height a street lies above its ground, at most: a run that replaced the points must stay above it.
     const points = level ? straightened(all, 2 ** level / 4, Math.min(0.05 * level, 0.1)) : all;
     let edge = sides(points, road.width);
@@ -236,7 +263,7 @@ export function roadMeshes(grid: Grid, roads: Road[], level: number, zebras: Zeb
     if (road.tunnel) continue;
     if (road.bridge) {
       if (level <= 1) {
-        free ??= clear(roads);
+        free ??= beneath(grid, roads, ground);
         put(layer, deck(points, road.width, ground, free));
       }
     } else if (level === 0 && road.drive && KERBED.test(road.kind)) {
@@ -657,16 +684,18 @@ async function main() {
   write(`city/${aside}/signs.json`, JSON.stringify({ signs }));
 
   const logic = logicTiles(roads, buildings, graph);
+  const stood = piers(grid, roads);
   const all: [TileId, TileLogic][] = [];
   for (const t of tilesOver(grid, 0)) {
     const own = logic.get(tileKey(t));
     const { x, z } = tileBounds(t);
     const tile = tileLogic.parse({
       buildings: own?.buildings ?? [],
-      // Trunks and lamp posts, so that nothing drives or walks through them.
+      // Trunks, lamp posts and bridge pillars, so that nothing drives or walks through them.
       posts: [
         ...(planted.get(tileKey(t)) ?? []).flatMap((p) => [round(p.x - x), round(p.z - z), 0.3]),
         ...(lit.get(tileKey(t)) ?? []).flatMap((p) => [round(p.x - x), round(p.z - z), 0.15]),
+        ...(stood.get(tileKey(t)) ?? []).flatMap((p) => [round(p.x - x), round(p.z - z), 0.7]),
       ],
       roads: own?.roads ?? [],
       turns: own?.turns ?? [],
