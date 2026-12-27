@@ -9,6 +9,10 @@ port=${UZ3D_PUBLISH_PORT:-8480}
 # The address of this computer on its own network: the page is published there and nowhere else.
 ip=$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')
 url="http://$ip:$port"
+# An empty address would publish on every interface there is.
+case "${1:-}" in
+up | back | rollback) [ -n "$ip" ] || { echo "this computer has no network address" >&2; exit 1; } ;;
+esac
 mkdir -p "$base/dumps" "$base/aktivlar"
 cd "$base"
 
@@ -41,8 +45,9 @@ environment() {
 }
 
 networks() {
-  # Inside: no way out to anything. Front: the published port comes in, but nothing is masqueraded going out, so the
-  # containers cannot talk to the other devices of the house.
+  # Inside: no way out to anything. Front: the published port comes in, but nothing is masqueraded going out, so no
+  # reply from another device can find its way back to the web container. Its packets can still leave: stopping them
+  # would take a firewall rule of the computer itself.
   docker network inspect uz3d-int >/dev/null 2>&1 || docker network create --internal uz3d-int >/dev/null
   docker network inspect uz3d-front >/dev/null 2>&1 ||
     docker network create --opt com.docker.network.bridge.enable_ip_masquerade=false uz3d-front >/dev/null
@@ -51,7 +56,8 @@ networks() {
 database() {
   docker image inspect uz3d-pg:18 >/dev/null 2>&1 || docker build -q -t uz3d-pg:18 "src/$1/db"
   . "$base/secrets"
-  docker inspect uz3d-db >/dev/null 2>&1 ||
+  # `container`: the volume has the same name
+  docker container inspect uz3d-db >/dev/null 2>&1 ||
     docker run -d --name uz3d-db --restart unless-stopped --network uz3d-int --memory 2g \
       --env "POSTGRES_PASSWORD=$password" --env POSTGRES_DB=uz3d --volume uz3d-db:/var/lib/postgresql uz3d-pg:18 >/dev/null
   docker start uz3d-db >/dev/null
@@ -64,19 +70,22 @@ database() {
   done
 }
 
+remove() { docker rm -f uz3d-web uz3d-api uz3d-game >/dev/null 2>&1 || true; }
+
 # Containers of one version. They hold nothing: what must last is in the volumes.
+# Chained with &&: where it is called in a condition, `set -e` is off.
 start() {
-  environment
-  docker rm -f uz3d-web uz3d-api uz3d-game >/dev/null 2>&1 || true
-  docker run -d --name uz3d-game --restart unless-stopped --network uz3d-int --memory 2g \
-    --security-opt no-new-privileges --env-file game.env --volume "$base/aktivlar:/aktivlar:ro" \
-    --volume uz3d-saves:/saves "uz3d-app:$1" node apps/game/src/main.ts >/dev/null
-  docker run -d --name uz3d-api --restart unless-stopped --network uz3d-int --memory 1g \
-    --security-opt no-new-privileges --env-file api.env "uz3d-app:$1" node apps/api/dist/main.js >/dev/null
-  docker create --name uz3d-web --restart unless-stopped --network uz3d-front --memory 512m \
-    --publish "$ip:$port:80" --volume "$base/aktivlar:/heavy/assets:ro" "uz3d-web:$1" >/dev/null
-  docker network connect uz3d-int uz3d-web
-  docker start uz3d-web >/dev/null
+  environment &&
+    remove &&
+    docker run -d --name uz3d-game --restart unless-stopped --network uz3d-int --memory 2g \
+      --security-opt no-new-privileges --env-file game.env --volume "$base/aktivlar:/aktivlar:ro" \
+      --volume uz3d-saves:/saves "uz3d-app:$1" node apps/game/src/main.ts >/dev/null &&
+    docker run -d --name uz3d-api --restart unless-stopped --network uz3d-int --memory 1g \
+      --security-opt no-new-privileges --env-file api.env "uz3d-app:$1" node apps/api/dist/main.js >/dev/null &&
+    docker create --name uz3d-web --restart unless-stopped --network uz3d-front --memory 512m \
+      --publish "$ip:$port:80" --volume "$base/aktivlar:/heavy/assets:ro" "uz3d-web:$1" >/dev/null &&
+    docker network connect uz3d-int uz3d-web &&
+    docker start uz3d-web >/dev/null
 }
 
 healthy() {
@@ -114,10 +123,13 @@ up)
   secrets "$tag"
   networks
   database "$tag"
-  docker exec uz3d-db pg_dump -U postgres -Fc uz3d > "dumps/$(date +%Y%m%d-%H%M%S)-$tag.dump"
+  dump="dumps/$(date +%Y%m%d-%H%M%S)-$tag.dump"
+  # under another name until it is whole: half a dump must not push a good one out
+  docker exec uz3d-db pg_dump -U postgres -Fc uz3d > "$dump.part" || { rm -f "$dump.part"; exit 1; }
+  mv "$dump.part" "$dump"
   python3 "src/$tag/db/migrate.py" up -- docker exec -i uz3d-db psql -U postgres -d uz3d
-  start "$tag"
-  if ! healthy; then
+  # inside a condition `set -e` is off, so a container that cannot be made still ends in the way back
+  if ! { start "$tag" && healthy; }; then
     echo "version $tag does not answer:" >&2
     for c in uz3d-game uz3d-api uz3d-web; do echo "--- $c" >&2; docker logs --tail 20 "$c" >&2 || true; done
     if [ -n "$current" ]; then
@@ -125,25 +137,31 @@ up)
       if sh "$base/server.sh" back "$current"; then echo "back on $current" >&2; else
         echo "and $current does not answer either" >&2
       fi
+    else
+      remove # nothing worked before, so nothing half working stays published
     fi
+    tidy
     exit 1
   fi
   [ "$current" = "$tag" ] || echo "$current" > previous
   echo "$tag" > current
-  cp "src/$tag/deploy/server.sh" server.sh 2>/dev/null || true
+  cp "src/$tag/deploy/server.sh" server.sh
   tidy
   echo "running $tag at $url"
   ;;
 back) # used by a failing update only
-  start "$2"
-  healthy
+  start "$2" && healthy
   ;;
 rollback)
   current=$(read_tag current)
   previous=$(read_tag previous)
   [ -n "$previous" ] || { echo "there is nothing to go back to" >&2; exit 1; }
-  start "$previous"
-  healthy || { echo "$previous does not answer" >&2; exit 1; }
+  database "$previous" # `down`, or a restart of the computer after it, leaves it stopped
+  if ! { start "$previous" && healthy; }; then
+    echo "$previous does not answer, going back to $current" >&2
+    start "$current" && healthy || echo "and $current does not answer either" >&2
+    exit 1
+  fi
   echo "$previous" > current
   echo "$current" > previous
   echo "running $previous at $url"
