@@ -147,6 +147,7 @@ export default {
   'foot.leave': 'Get out of the car',
   'foot.enter': 'Get into the car',
   'foot.clothes': 'Change clothes',
+  'foot.gesture': 'Gesture: wave, bow, sit, dance (keys 1 to 4)',
   'foot.goIn': 'Go in',
   'foot.goOut': 'Go out',
   'hud.car': 'Car',

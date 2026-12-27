@@ -147,6 +147,7 @@ export default {
   'foot.leave': 'Выйти из машины',
   'foot.enter': 'Сесть в машину',
   'foot.clothes': 'Сменить одежду',
+  'foot.gesture': 'Жест: помахать, поклон, сесть, танец (клавиши 1–4)',
   'foot.goIn': 'Войти',
   'foot.goOut': 'Выйти',
   'hud.car': 'Машина',

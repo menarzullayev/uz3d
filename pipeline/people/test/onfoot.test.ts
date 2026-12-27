@@ -222,7 +222,7 @@ test('N goes in at a door and out again; inside there is no car to get into', ()
     walls: [{ y: [-9, -5], outline: [-5, -5, 5, -5, 5, 5, -5, 5] }],
   };
   const g = game([], [room]);
-  const button = g.made[2] as { hidden?: boolean; textContent?: string };
+  const button = g.made[3] as { hidden?: boolean; textContent?: string };
   g.press('KeyG');
   g.play(2);
   assert.equal(button.hidden, false);
@@ -273,5 +273,35 @@ test("on foot the flags are the person's: none of the car's lamps, and the air w
   assert.equal(g.player.flags, 64);
   g.press('Space', 'keyup');
   g.play(2);
+  assert.equal(g.player.flags, 0);
+});
+
+test('keys 1 to 4 make gestures, which others are told of; walking off or getting in ends them', () => {
+  const g = game();
+  const [me] = [() => [...g.people][0] as unknown as { action?: string }];
+  g.press('KeyG');
+  g.play(2);
+  g.press('Digit4');
+  assert.deepEqual([me().action, g.player.flags], ['dance', 4]);
+  g.press('Digit4');
+  assert.deepEqual([me().action, g.player.flags], [undefined, 0]);
+  g.press('Digit3');
+  g.press('KeyA');
+  g.play(0.5);
+  g.press('KeyA', 'keyup');
+  assert.deepEqual([me().action, g.player.flags], ['rest', 3], 'turning round is not walking off');
+  g.press('KeyW');
+  g.play(0.2);
+  g.press('KeyW', 'keyup');
+  assert.deepEqual([me().action, g.player.flags], [undefined, 0]);
+  g.play(2);
+  // The crowd takes the action back when the bow is done.
+  g.press('Digit2');
+  me().action = undefined;
+  g.play(0.1);
+  assert.equal(g.player.flags, 0);
+  g.press('Digit1');
+  g.press('KeyG');
+  g.play(0.1);
   assert.equal(g.player.flags, 0);
 });

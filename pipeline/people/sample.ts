@@ -5,7 +5,9 @@ const MESHES = [
   ...['m', 'f'].flatMap((body) => ['kurtka', 'telpak', 'nimcha', 'xalat'].map((layer) => `${body}_${layer}`)),
 ];
 const CLIPS =
-  'idle walk stroll phone jog run phonestand wave talk bow door sitdown sit standup getin drive getout jump'.split(' ');
+  'idle walk stroll phone jog run phonestand wave talk bow door sitdown sit standup getin drive getout jump dance sitground onground riseground'.split(
+    ' ',
+  );
 const WIDTH = 64;
 const BONES = 21;
 
