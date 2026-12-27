@@ -48,12 +48,16 @@ function fingerprint(message: string, stack: string): string {
 @Controller('faults')
 export class FaultsController {
   private readonly from = new Limit(Number(process.env.API_FAULT_LIMIT ?? 20), 600_000);
+  /** One IPv6 /48 takes at most a third of an hour's share. */
+  private readonly wide = new Limit(200, 3_600_000);
   private readonly all = new Limit(600, 3_600_000);
   constructor(private readonly db: Db) {}
 
   /** Each kind has its own share of the hour: a flood of one does not shut out the others. */
   private allow(req: FastifyRequest, kind: string) {
-    if (!this.from.take(network(req.ip)) || !this.all.take(kind)) throw new HttpException('too many reports', 429);
+    const taken =
+      this.from.take(network(req.ip)) && this.wide.take(`${kind} ${network(req.ip, 48)}`) && this.all.take(kind);
+    if (!taken) throw new HttpException('too many reports', 429);
   }
 
   @Post()
