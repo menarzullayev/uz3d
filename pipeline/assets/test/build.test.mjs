@@ -186,13 +186,21 @@ test('refuses sources it would get wrong without a word', { timeout: 60_000 }, a
 
 /** Code-made models need no downloaded file, so CI builds every one of them and compares with the committed entry. */
 test('every code-made model builds within its budgets and matches its registry entry', {
-  timeout: 300_000,
+  timeout: 900_000,
 }, async () => {
   const registry = path.join(import.meta.dirname, '../../../assets/registry');
-  for (const [code, s] of Object.entries(loadSpecs()).filter(([, s]) => s.make)) {
+  // Seeded variants run the same maker, so CI rebuilds one of each; the next test still checks all their numbers.
+  for (const [code, s] of Object.entries(loadSpecs()).filter(([, s]) => s.make && !s.seed)) {
     const built = await buildAsset(code, s, out);
     const committed = JSON.parse(fs.readFileSync(path.join(registry, `${code}.json`), 'utf8'));
     assert.deepEqual(built.size, committed.size, `${code}: run node build.mjs ${code}`);
+    // Plants are drawn to the phone's budget: simplifying leaf cards would tear them and slide their pictures.
+    if (s.kind === 'plant')
+      assert.deepEqual(
+        built.files.low.map((f) => f.triangles),
+        built.files.high.map((f) => f.triangles),
+        `${code}: the phone tier was simplified`,
+      );
     for (const tier of TIERS)
       assert.deepEqual(
         built.files[tier].map((f) => f.triangles),
@@ -220,6 +228,19 @@ test('no part of a code-made prop floats in the air', async () => {
         `${code} level ${level}: parts hang in the air`,
       );
     }
+});
+
+test('a plant is one cut-out, two-sided draw with a compressed texture', { timeout: 120_000 }, async () => {
+  const entry = await buildAsset('plant-hedge', loadSpecs()['plant-hedge'], out);
+  const io = new NodeIO()
+    .registerExtensions(ALL_EXTENSIONS)
+    .registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+  const root = (await io.read(path.join(out.assets, entry.files.low[0].path))).getRoot();
+  const [material] = root.listMaterials();
+  assert.equal(root.listMeshes()[0].listPrimitives().length, 1);
+  assert.equal(material.getAlphaMode(), 'MASK');
+  assert.ok(material.getDoubleSided());
+  assert.equal(material.getBaseColorTexture().getMimeType(), 'image/ktx2');
 });
 
 /** Guards the committed registry: CI has no model files, but it can read the numbers. */

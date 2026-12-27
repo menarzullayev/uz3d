@@ -1,0 +1,79 @@
+{
+  "code": "plant-chestnut-2",
+  "kind": "plant",
+  "name": {
+    "uz": "Kaştan 2",
+    "ru": "Каштан 2",
+    "en": "Horse chestnut 2"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "plants/plant-chestnut-2/low-0.glb",
+        "bytes": 96800,
+        "sha256": "0944f027ba768cff575dcbbdad911cf4cd67fc70e247488b93624da9c90868e3",
+        "triangles": 1234
+      },
+      {
+        "path": "plants/plant-chestnut-2/low-1.glb",
+        "bytes": 44316,
+        "sha256": "9d68ffa918a64bc34f3d94728380da67bdb87721687bdb7c30519cbb9275bbf0",
+        "triangles": 276
+      },
+      {
+        "path": "plants/plant-chestnut-2/low-2.glb",
+        "bytes": 24508,
+        "sha256": "0dd9f497019f96a6de4e702651b350721e11e4dbf8d1dbd6697434bd1ba4cb55",
+        "triangles": 6
+      }
+    ],
+    "mid": [
+      {
+        "path": "plants/plant-chestnut-2/low-0.glb",
+        "bytes": 96800,
+        "sha256": "0944f027ba768cff575dcbbdad911cf4cd67fc70e247488b93624da9c90868e3",
+        "triangles": 1234
+      },
+      {
+        "path": "plants/plant-chestnut-2/low-1.glb",
+        "bytes": 44316,
+        "sha256": "9d68ffa918a64bc34f3d94728380da67bdb87721687bdb7c30519cbb9275bbf0",
+        "triangles": 276
+      },
+      {
+        "path": "plants/plant-chestnut-2/low-2.glb",
+        "bytes": 24508,
+        "sha256": "0dd9f497019f96a6de4e702651b350721e11e4dbf8d1dbd6697434bd1ba4cb55",
+        "triangles": 6
+      }
+    ],
+    "high": [
+      {
+        "path": "plants/plant-chestnut-2/low-0.glb",
+        "bytes": 96800,
+        "sha256": "0944f027ba768cff575dcbbdad911cf4cd67fc70e247488b93624da9c90868e3",
+        "triangles": 1234
+      },
+      {
+        "path": "plants/plant-chestnut-2/high-1.glb",
+        "bytes": 73796,
+        "sha256": "e36e2ade91c65a2f590a360a5093da6e4c47a3ae433edc5f063b52e3075520ec",
+        "triangles": 276
+      },
+      {
+        "path": "plants/plant-chestnut-2/high-2.glb",
+        "bytes": 55924,
+        "sha256": "c69e65652b77aee74bb2087ccc3e0c016600a2618dbeaa44c237e5f5f7ec3409",
+        "triangles": 6
+      }
+    ]
+  },
+  "size": [7.586, 7.728, 9.106],
+  "source": [
+    {
+      "title": "Horse chestnut 2 (own model, pipeline/assets/make/tree.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}
