@@ -7,9 +7,11 @@ import { NOON } from '../engine/day.ts';
 import type { Ctx } from '../engine/feature.ts';
 // For the type of the `wardrobe` service only.
 import type {} from '../play/shop.ts';
+import { read } from '../ui/settings.ts';
 import type { World } from '../world/prototype.ts';
 import { cowlOf, createCockpit } from './cockpit.ts';
 import type { Fleet } from './fleet.ts';
+import type { Behind } from './mirror.ts';
 import { DUSK } from './night.ts';
 import { drawSignals } from './signals.ts';
 import type { solidCars } from './solid.ts';
@@ -51,6 +53,8 @@ const KEYS: Record<string, string> = {
   KeyD: 'd',
   Space: ' ',
 };
+/** '1': the driver's head takes none of the car's pitch. Set by the menu (team ui). */
+const STEADY_KEY = 'uz3d.steady';
 const byId = (id: string) => document.getElementById(id)!;
 
 /** The straightest wide street near the centre. */
@@ -71,7 +75,14 @@ function startPlace(world: World) {
   return best;
 }
 
-export async function startDriving(ctx: Ctx, world: World, fleet: Fleet, solid: ReturnType<typeof solidCars>) {
+export async function startDriving(
+  ctx: Ctx,
+  world: World,
+  fleet: Fleet,
+  solid: ReturnType<typeof solidCars>,
+  /** Who the driver may see in the mirror. */
+  behind: () => readonly Behind[],
+) {
   const { camera, scene, canvas } = ctx.stage;
   const start = startPlace(world);
   const props: Prop[] = [];
@@ -148,7 +159,10 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet, solid: 
 
   // `?view=2` starts behind the wheel: for pictures and measurements.
   const wanted = Number(ctx.params.get('view'));
-  let view = wanted === 1 || wanted === 2 ? wanted : 0;
+  let view = wanted === 1 ? 1 : 0;
+  /** The driver's view is offered once its shaders are there, so that switching to it never stops the game. */
+  let offered = false,
+    age = 0;
   const cockpit = createCockpit(scene, ctx.stage.renderer, ctx.stage.quality.tier === 'low'),
     seat = new THREE.Matrix4();
   let look = start.yaw;
@@ -212,9 +226,17 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet, solid: 
     if (lamp === 'left') lamps = (lamps & ~Flag.Right) ^ Flag.Left;
     if (lamp === 'right') lamps = (lamps & ~Flag.Left) ^ Flag.Right;
   };
+  const nextView = () => {
+    view = (view + 1) % (offered ? 3 : 2);
+  };
   // Delegated: the buttons of a touch screen are the interface's, and may come later.
   addEventListener('click', (e) => {
-    if (e.target instanceof Element) flick(e.target.closest<HTMLElement>('[data-lamp]')?.dataset.lamp);
+    if (!(e.target instanceof Element)) return;
+    flick(e.target.closest<HTMLElement>('[data-lamp]')?.dataset.lamp);
+    const camera = e.target.closest<HTMLElement>('[data-camera]');
+    if (!camera) return;
+    camera.blur(); // otherwise the space bar presses it again instead of braking
+    nextView();
   });
   addEventListener('keydown', (e) => {
     const k = KEYS[e.code];
@@ -225,7 +247,7 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet, solid: 
       e.preventDefault();
     }
     if (e.code === 'KeyR') reset();
-    if (e.code === 'KeyC') view = (view + 1) % 3;
+    if (e.code === 'KeyC') nextView();
     if (!e.repeat) flick(LAMP_KEYS[e.code]);
   });
   addEventListener('keyup', (e) => keys.delete(KEYS[e.code]));
@@ -259,14 +281,8 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet, solid: 
       // The bits of the lamps mean a gesture on foot. Only once: from then on `people` writes them.
       if (!outside) player.flags = 0;
       outside = true;
-      cockpit.hide();
+      cockpit.leave(camera);
       fleet.cut();
-      camera.up.set(0, 1, 0);
-      // The wider view of the driver's seat, or of speed, is left in the car.
-      if (camera.fov !== 60) {
-        camera.fov = 60;
-        camera.updateProjectionMatrix();
-      }
       // Nothing may push the car: for the server it stands where it was left, and only there one gets in again.
       // The flags of somebody on foot are written by `people`.
       player.gas = player.steer = 0;
@@ -299,8 +315,26 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet, solid: 
     const long = Math.max(0, length - 4.7);
     const tall = Math.max(0, height - 1.6);
     let fov = 60 + Math.min(Math.abs(pose.speed), 45) * 0.28;
+    // Once, when the city around is there: the car is drawn whole and without its roof, both are compiled.
+    if (age >= 0 && (age += dt) > 2) {
+      age = -1;
+      fleet.cut(1);
+      const ready = cockpit.prepare(camera, fleet.mesh);
+      fleet.cut();
+      void ready.catch(console.error).finally(() => {
+        offered = true;
+        if (wanted === 2) view = 2;
+      });
+    }
     if (view === 2 && fleet.own(seat)) {
-      cockpit.drive(seat, fleet.info[kind], pose.steer, pose.speed, camera);
+      cockpit.drive(seat, fleet.info[kind], camera, {
+        steer: pose.steer,
+        speed: pose.speed,
+        dt,
+        steady: read(STEADY_KEY) === '1',
+        night: ctx.stage.day.dark.value > DUSK,
+        behind,
+      });
       // The side mirrors stay, a hand above the windscreen's foot.
       fleet.cut(cowlOf(fleet.info[kind]).y + 0.08);
       fov += 8;
@@ -308,7 +342,6 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet, solid: 
     } else {
       cockpit.hide();
       fleet.cut();
-      camera.up.set(0, 1, 0);
       const back = [6.2 + long * 0.9, 9.5 + long * 0.9][view % 2] + Math.abs(pose.speed) * 0.045;
       const up = [2.3 + tall * 1.3, 4.2 + tall * 1.3][view % 2];
       want.set(x - Math.sin(look) * back, y + up, z - Math.cos(look) * back);

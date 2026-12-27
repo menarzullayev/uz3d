@@ -1,6 +1,7 @@
 // The driver's view: where the eyes are in each vehicle, and the cabin round them — dashboard, steering wheel,
-// speedometer and a rear-view mirror that shows what is behind. The car's own body stays: its bonnet is seen ahead.
+// speedometer and the rear-view mirror (mirror.ts). The car's own body stays: its bonnet is seen ahead.
 import * as THREE from 'three';
+import { type Behind, createMirror } from './mirror.ts';
 
 export interface Size {
   length: number;
@@ -32,6 +33,24 @@ export function headerOf(size: Size) {
 
 /** How far the steering wheel turns for a radian of the front wheels. */
 const RATIO = 14;
+/** The share of the car's pitch the head takes; none of its roll. */
+const NOD = 1 / 3;
+/** The picture looks this far down from level, on a plane a metre ahead. */
+const DOWN = 0.13;
+
+export interface Ride {
+  /** The angle of the front wheels, rad. */
+  steer: number;
+  /** m/s. */
+  speed: number;
+  dt: number;
+  /** The player's choice: the head takes none of the car's pitch either. */
+  steady: boolean;
+  /** Whether it is dark enough for lamps. */
+  night: boolean;
+  /** The cars the dark mirror of a weak phone shows. */
+  behind: () => readonly Behind[];
+}
 
 export function createCockpit(scene: THREE.Scene, renderer: THREE.WebGLRenderer, low: boolean) {
   const group = new THREE.Group();
@@ -101,29 +120,19 @@ export function createCockpit(scene: THREE.Scene, renderer: THREE.WebGLRenderer,
   column.add(wheel);
   group.add(column);
 
-  // The mirror: a second camera looks back from the tail, a few times a second is enough for so small a picture.
-  const target = new THREE.WebGLRenderTarget(low ? 160 : 320, low ? 48 : 96);
-  // left and right change places in a mirror
-  target.texture.repeat.x = -1;
-  target.texture.offset.x = 1;
   const holder = new THREE.Group(),
     rim = box(black, holder);
   holder.name = 'mirror';
   rim.scale.set(0.27, 0.092, 0.02);
-  const glass = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.25, 0.075).rotateY(Math.PI),
-    new THREE.MeshBasicMaterial({ map: target.texture, fog: false }),
-  );
-  glass.position.z = -0.012;
-  holder.add(glass);
   group.add(holder);
-  const rear = new THREE.PerspectiveCamera(20, 0.25 / 0.075, 0.5, low ? 90 : 160),
-    EVERY = low ? 4 : 2;
-  let frame = 0;
+  const mirror = createMirror(scene, renderer, low, holder, group);
 
   const eye = new THREE.Vector3(),
     M = new THREE.Matrix4(),
-    ahead = new THREE.Vector3();
+    ahead = new THREE.Vector3(),
+    forward = new THREE.Vector3();
+  /** The pitch of the head, rad; unset while nobody sits. */
+  let level: number | undefined;
   let fitted = '';
   const fit = (size: Size) => {
     const key = `${size.length} ${size.width} ${size.height}`;
@@ -169,45 +178,53 @@ export function createCockpit(scene: THREE.Scene, renderer: THREE.WebGLRenderer,
     holder.position.set(0, up - 0.05, reach - 0.05); // hung under the header
   };
 
+  const hide = () => {
+    group.visible = false;
+    level = undefined;
+  };
   return {
     group,
-    hide() {
-      group.visible = false;
+    hide,
+    /** Getting out: the cabin goes, and the wider view of the driver's seat, or of speed, is left in the car. */
+    leave(camera: THREE.PerspectiveCamera) {
+      hide();
+      if (camera.fov === 60) return;
+      camera.fov = 60;
+      camera.updateProjectionMatrix();
     },
     /**
-     * Shows the cabin of the car standing at `car` and puts the camera at the driver's eyes. `steer` is the angle of
-     * the front wheels, `speed` in m/s.
+     * Compiles everything this view adds, before it is offered: the cabin, `car` as it is drawn right now, and the
+     * city for the mirror. Never at the moment of switching.
      */
-    drive(car: THREE.Matrix4, size: Size, steer: number, speed: number, camera: THREE.PerspectiveCamera) {
+    prepare(camera: THREE.Camera, car: THREE.Object3D) {
+      return Promise.all([
+        renderer.compileAsync(group, camera, scene),
+        renderer.compileAsync(car, camera, scene),
+        mirror.prepare(),
+      ]);
+    },
+    /** Shows the cabin of the car standing at `car` and puts the camera at the driver's eyes. */
+    drive(car: THREE.Matrix4, size: Size, camera: THREE.PerspectiveCamera, ride: Ride) {
       fit(size);
       group.visible = true;
       group.matrix.copy(car).multiply(M.makeTranslation(eye.x, eye.y, eye.z));
       group.matrixWorldNeedsUpdate = true;
-      wheel.rotation.z = -steer * RATIO;
+      wheel.rotation.z = -ride.steer * RATIO;
       // The mirror is as near the middle of the car as the screen is wide, turned to the driver: a phone held
       // upright sees little to the side.
       const room = holder.position.z * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect - 0.14;
       holder.position.x = -Math.max(0, Math.min(eye.x, 0.2, room));
       holder.rotation.y = Math.atan2(holder.position.x, holder.position.z);
-      needle.rotation.z = angle(Math.abs(speed) * 3.6);
-      // The eyes are the car's: they pitch and roll with it.
+      needle.rotation.z = angle(Math.abs(ride.speed) * 3.6);
+      // The eyes sit where the car has them, but a head stays level: it turns with the car, nods a little with it
+      // and does not roll. The cabin does all three, as it does before a real driver.
+      forward.setFromMatrixColumn(car, 2).normalize();
+      const nod = ride.steady ? 0 : Math.asin(THREE.MathUtils.clamp(forward.y, -1, 1)) * NOD;
+      level = level === undefined || ride.steady ? nod : level + (nod - level) * (1 - Math.exp(-ride.dt * 5));
+      const yaw = Math.atan2(forward.x, forward.z);
       camera.position.copy(eye).applyMatrix4(car);
-      camera.up.setFromMatrixColumn(car, 1).normalize();
-      camera.lookAt(ahead.set(eye.x, eye.y - 0.13, eye.z + 1).applyMatrix4(car));
-      if (frame++ % EVERY) return;
-      const back = -size.length / 2 - 0.3;
-      rear.position.set(0, eye.y + 0.1, back).applyMatrix4(car);
-      rear.up.copy(camera.up);
-      rear.lookAt(ahead.set(0, eye.y - 0.3, back - 20).applyMatrix4(car));
-      // The shadows drawn for this frame serve here too; drawn again they would cost as much as the picture.
-      const auto = renderer.shadowMap.autoUpdate;
-      renderer.shadowMap.autoUpdate = false;
-      group.visible = false;
-      renderer.setRenderTarget(target);
-      renderer.render(scene, rear);
-      renderer.setRenderTarget(null);
-      renderer.shadowMap.autoUpdate = auto;
-      group.visible = true;
+      camera.lookAt(ahead.set(Math.sin(yaw), Math.tan(level) - DOWN, Math.cos(yaw)).add(camera.position));
+      mirror.update(car, size.length, eye.y, ride.night, ride.behind);
     },
   };
 }

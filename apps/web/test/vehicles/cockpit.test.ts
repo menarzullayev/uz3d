@@ -1,11 +1,47 @@
-// The driver's view: eyes inside every vehicle, and a cabin that shows what the car does.
+// The driver's view: eyes inside every vehicle, a level head, a cabin that shows what the car does, and the mirror.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { VEHICLES } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
-import { cowlOf, createCockpit, eyeOf, headerOf } from '../../src/vehicles/cockpit.ts';
+import { cowlOf, createCockpit, eyeOf, headerOf, type Ride } from '../../src/vehicles/cockpit.ts';
+import type { Behind } from '../../src/vehicles/mirror.ts';
 
 const sizeOf = ([length, width, height]: readonly number[]) => ({ length, width, height });
+const cobalt = sizeOf(VEHICLES.cobalt.size);
+const ride = (changes: Partial<Ride> = {}): Ride => ({
+  steer: 0,
+  speed: 0,
+  dt: 1 / 60,
+  steady: false,
+  night: false,
+  behind: () => [],
+  ...changes,
+});
+
+/** A renderer that only notes what it is asked. */
+function renderer() {
+  const pictures: { from: number | undefined; shadows: boolean; cabin: boolean }[] = [],
+    compiled: { what: THREE.Object3D; offScreen: boolean }[] = [];
+  let target: THREE.WebGLRenderTarget | null = null;
+  const fake = {
+    shadowMap: { autoUpdate: true },
+    setRenderTarget(t: THREE.WebGLRenderTarget | null) {
+      target = t;
+    },
+    render(scene: THREE.Scene) {
+      pictures.push({
+        from: target?.viewport.x,
+        shadows: fake.shadowMap.autoUpdate,
+        cabin: scene.getObjectByName('cockpit')?.visible ?? true,
+      });
+    },
+    compileAsync(what: THREE.Object3D) {
+      compiled.push({ what, offScreen: target !== null });
+      return Promise.resolve(what);
+    },
+  };
+  return { fake, webgl: fake as unknown as THREE.WebGLRenderer, pictures, compiled };
+}
 
 test('the eyes of every vehicle are inside it, high enough to see over the bonnet, on the left', () => {
   for (const [kind, { size }] of Object.entries(VEHICLES)) {
@@ -24,28 +60,13 @@ test('the eyes of every vehicle are inside it, high enough to see over the bonne
   }
 });
 
-test('the cabin follows the car, the wheel and the dial follow the driving, the mirror is drawn now and then', () => {
-  const scene = new THREE.Scene(),
+test('the cabin follows the car, the steering wheel follows the driving', () => {
+  const cockpit = createCockpit(new THREE.Scene(), renderer().webgl, true),
     camera = new THREE.PerspectiveCamera();
-  let pictures = 0,
-    shadows: boolean | undefined;
-  const renderer = {
-    shadowMap: { autoUpdate: true },
-    setRenderTarget() {},
-    render() {
-      pictures++;
-      shadows = renderer.shadowMap.autoUpdate;
-    },
-  };
-  const cockpit = createCockpit(scene, renderer as unknown as THREE.WebGLRenderer, true);
   assert.equal(cockpit.group.visible, false);
-  const cobalt = sizeOf(VEHICLES.cobalt.size),
-    // ten metres along x, heading along +x
-    car = new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(10, 0, 0);
-  for (let i = 0; i < 8; i++) cockpit.drive(car, cobalt, 0.2, 20, camera);
-  assert.equal(pictures, 2, 'every fourth frame on a low tier');
-  assert.equal(shadows, false);
-  assert.equal(renderer.shadowMap.autoUpdate, true);
+  // ten metres along x, heading along +x
+  const car = new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(10, 0, 0);
+  cockpit.drive(car, cobalt, camera, ride({ steer: 0.2, speed: 20 }));
   assert.equal(cockpit.group.visible, true);
   const eye = eyeOf(cobalt);
   assert.ok(camera.position.distanceTo(new THREE.Vector3(10 + eye.z, eye.y, -eye.x)) < 1e-6);
@@ -55,19 +76,112 @@ test('the cabin follows the car, the wheel and the dial follow the driving, the 
     if (Math.abs(o.rotation.z + 0.2 * 14) < 1e-9) turned.push(o.id);
   });
   assert.equal(turned.length, 1, 'the steering wheel');
-  cockpit.hide();
+});
+
+test('the head takes a third of the pitch, smoothly, and no roll; a steady view takes none', () => {
+  const cockpit = createCockpit(new THREE.Scene(), renderer().webgl, true),
+    camera = new THREE.PerspectiveCamera(),
+    // nose up by 0.3 rad and leaning by 0.2
+    tilted = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-0.3, 0, 0.2, 'YXZ')),
+    flat = new THREE.Matrix4();
+  /** How much the look climbs a metre ahead, and how much the picture leans. */
+  const seen = () => {
+    const to = camera.getWorldDirection(new THREE.Vector3());
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+    return { climb: to.y / Math.hypot(to.x, to.z), lean: right.y };
+  };
+  cockpit.drive(tilted, cobalt, camera, ride());
+  assert.ok(Math.abs(seen().climb - (Math.tan(0.1) - 0.13)) < 1e-6, `${seen().climb}`);
+  assert.ok(Math.abs(seen().lean) < 1e-9);
+  // the road levels out: the head follows in a while, not at once
+  cockpit.drive(flat, cobalt, camera, ride({ dt: 0.1 }));
+  const climb = seen().climb;
+  assert.ok(climb < Math.tan(0.1) - 0.13 - 0.02 && climb > -0.13 + 0.02, `${climb}`);
+  cockpit.drive(tilted, cobalt, camera, ride({ steady: true }));
+  assert.ok(Math.abs(seen().climb + 0.13) < 1e-6, `${seen().climb}`);
+});
+
+test('getting out leaves the cabin and the wide view behind', () => {
+  const cockpit = createCockpit(new THREE.Scene(), renderer().webgl, true),
+    camera = new THREE.PerspectiveCamera(68);
+  cockpit.drive(new THREE.Matrix4(), cobalt, camera, ride());
+  cockpit.leave(camera);
   assert.equal(cockpit.group.visible, false);
+  assert.equal(camera.fov, 60);
+  const wide = camera.projectionMatrix.elements[5];
+  assert.ok(Math.abs(wide - 1 / Math.tan(Math.PI / 6)) < 1e-6, 'the projection is updated too');
+});
+
+test('a weak phone draws nothing twice: dark glass with the cars behind and their lamps', () => {
+  const scene = new THREE.Scene(),
+    { webgl, pictures } = renderer(),
+    cockpit = createCockpit(scene, webgl, true),
+    camera = new THREE.PerspectiveCamera();
+  const car = (x: number, z: number, lamps: boolean): Behind => ({
+    at: new THREE.Matrix4().makeTranslation(x, 0, z),
+    width: 1.7,
+    height: 1.5,
+    lamps,
+  });
+  // on the left near, on the right farther, one ahead and one too far to matter
+  const cars = [car(2, -12, true), car(-3, -22, false), car(0, 10, true), car(0, -90, true)];
+  cockpit.drive(new THREE.Matrix4(), cobalt, camera, ride({ night: true, behind: () => cars }));
+  assert.equal(pictures.length, 0);
+  const shapes = cockpit.group.getObjectByName('mirror')?.children.find((o) => o instanceof THREE.InstancedMesh);
+  assert.ok(shapes instanceof THREE.InstancedMesh);
+  assert.equal(shapes.count, 1 + 2 * 3, 'the road, then a body and two lamps a car');
+  const M = new THREE.Matrix4(),
+    colour = new THREE.Color();
+  const shape = (i: number) => {
+    shapes.getMatrixAt(i, M);
+    shapes.getColorAt(i, colour);
+    return { x: M.elements[12], width: M.elements[0], colour: colour.getHex() };
+  };
+  // the farther first, the nearer over it; the driver's left is the mirror's +x
+  assert.ok(shape(1).x < 0 && shape(4).x > 0, `${shape(1).x} ${shape(4).x}`);
+  assert.ok(shape(4).width > shape(1).width, 'near looks large');
+  assert.equal(shape(5).colour, 0xfff4cc);
+  assert.equal(shape(2).colour, 0xd5dae2);
+  for (let i = 0; i < shapes.count; i++) assert.ok(Math.abs(shape(i).x) + shape(i).width / 2 <= 0.125 + 1e-9);
+});
+
+test('elsewhere the real picture is drawn a strip a frame, without the cabin and without new shadows', () => {
+  const scene = new THREE.Scene(),
+    { fake, webgl, pictures } = renderer(),
+    cockpit = createCockpit(scene, webgl, false),
+    camera = new THREE.PerspectiveCamera();
+  for (let i = 0; i < 5; i++) cockpit.drive(new THREE.Matrix4(), cobalt, camera, ride());
+  assert.deepEqual(
+    pictures.map((p) => p.from),
+    [0, 64, 128, 192, 0],
+  );
+  assert.ok(pictures.every((p) => !p.shadows && !p.cabin));
+  assert.equal(fake.shadowMap.autoUpdate, true);
+  assert.equal(cockpit.group.visible, true);
+});
+
+test('the shaders are compiled before the view is offered, the city as the mirror draws it too', async () => {
+  for (const low of [true, false]) {
+    const scene = new THREE.Scene(),
+      { webgl, compiled } = renderer(),
+      cockpit = createCockpit(scene, webgl, low),
+      car = new THREE.Group();
+    await cockpit.prepare(new THREE.PerspectiveCamera(), car);
+    assert.deepEqual(
+      compiled.map((c) => [c.what, c.offScreen]),
+      [[cockpit.group, false], [car, false], ...(low ? [] : [[scene, true]])],
+    );
+  }
 });
 
 test('the mirror and the dial are on the screen of every vehicle, held upright or on its side', () => {
   const scene = new THREE.Scene();
-  const renderer = { shadowMap: { autoUpdate: true }, setRenderTarget() {}, render() {} };
-  const cockpit = createCockpit(scene, renderer as unknown as THREE.WebGLRenderer, false);
+  const cockpit = createCockpit(scene, renderer().webgl, false);
   for (const aspect of [375 / 812, 4 / 3, 812 / 375])
     for (const [kind, { size }] of Object.entries(VEHICLES)) {
       // as wide a view as driving gives it when standing
       const camera = new THREE.PerspectiveCamera(68, aspect);
-      cockpit.drive(new THREE.Matrix4(), sizeOf(size), 0, 0, camera);
+      cockpit.drive(new THREE.Matrix4(), sizeOf(size), camera, ride());
       camera.updateMatrixWorld();
       scene.updateMatrixWorld(true);
       for (const name of ['mirror', 'dial']) {
