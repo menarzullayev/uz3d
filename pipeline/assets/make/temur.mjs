@@ -342,7 +342,11 @@ export default function temur(k, level) {
   ); // saddle cloth
   k.text('AMIR TEMUR', 0.33, GOLD, [0, 3.35, 3.32]);
   if (level > 0) return;
-  k.text('KUCH - ADOLATDA', 0.36, GOLD, [2.12, 3.1, 0], [0, Math.PI / 2, 0]);
+  // The plate as photographed: under the name, the motto in Uzbek, Russian and English. Its Arabic-script line is left
+  // out: joined letters cannot be written with these strokes.
+  k.text('KUCH ADOLATDADUR', 0.19, GOLD, [0, 2.9, 3.32]);
+  k.text('СИЛА В СПРАВЕДЛИВОСТИ', 0.15, GOLD, [0, 2.6, 3.32]);
+  k.text('STRENGTH - IN JUSTICE', 0.15, GOLD, [0, 2.32, 3.32]);
   // Ears, reins, scabbard and the trim of the pedestal.
   for (const x of [-0.13, 0.13])
     part(
