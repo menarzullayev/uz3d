@@ -1570,5 +1570,76 @@
         "date": "2026-12-25"
       }
     ]
+  },
+  "lm-metro-paxtakor": {
+    "kind": "landmark",
+    "name": { "uz": "Paxtakor bekati", "ru": "Станция метро «Пахтакор»", "en": "Paxtakor metro station" },
+    "make": "metro-paxtakor",
+    "part": "hall",
+    "budget": [30000],
+    "texture": 1024,
+    "towers": [[-54, 9]],
+    "clock": { "height": 6.7, "out": 0.272, "radius": 0.2 },
+    "silent": true,
+    "at": [-2033.9, -708.2],
+    "heading": -5.9,
+    "ground": -10.75,
+    "replaces": [],
+    "source": [
+      {
+        "title": "Paxtakor station (own model, pipeline/assets/make/metro-paxtakor.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Platform line and entrances: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      },
+      {
+        "title": "Tashkent metro station is Pakhtakor.jpg",
+        "author": "Валентин Паршин",
+        "url": "https://en.wikipedia.org/wiki/File:Tashkent_metro_station_is_Pakhtakor.jpg",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "The entrance hall of Paxtakor metro station.jpg",
+        "author": "Прикли",
+        "url": "https://en.wikipedia.org/wiki/File:The_entrance_hall_of_Paxtakor_metro_station.jpg",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Paxtakor metrosi.jpg",
+        "author": "Mrshaxas",
+        "url": "https://commons.wikimedia.org/wiki/File:Paxtakor_metrosi.jpg",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "lm-metro-paxtakor-kirish": {
+    "kind": "landmark",
+    "name": { "uz": "Paxtakor bekatiga kiriş", "ru": "Вход на станцию «Пахтакор»", "en": "Paxtakor station entrance" },
+    "make": "metro-paxtakor",
+    "part": "street",
+    "budget": [1500],
+    "texture": 256,
+    "at": [-2088.3, -687.9],
+    "heading": -5.9,
+    "ground": -2.55,
+    "replaces": [],
+    "source": [
+      {
+        "title": "Paxtakor station (own model, pipeline/assets/make/metro-paxtakor.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Platform line and entrances: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      }
+    ]
   }
 }

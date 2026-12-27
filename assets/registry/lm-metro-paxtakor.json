@@ -1,0 +1,73 @@
+{
+  "code": "lm-metro-paxtakor",
+  "kind": "landmark",
+  "name": {
+    "uz": "Paxtakor bekati",
+    "ru": "Станция метро «Пахтакор»",
+    "en": "Paxtakor metro station"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-metro-paxtakor/low-0.glb",
+        "bytes": 201124,
+        "sha256": "dcfb14e1d41166386aee1220dd22ba6576b12c4c53159e1f0cbf034093505851",
+        "triangles": 17136
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-metro-paxtakor/low-0.glb",
+        "bytes": 201124,
+        "sha256": "dcfb14e1d41166386aee1220dd22ba6576b12c4c53159e1f0cbf034093505851",
+        "triangles": 17136
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-metro-paxtakor/low-0.glb",
+        "bytes": 201124,
+        "sha256": "dcfb14e1d41166386aee1220dd22ba6576b12c4c53159e1f0cbf034093505851",
+        "triangles": 17136
+      }
+    ]
+  },
+  "size": [32.2, 108.02, 8.1],
+  "place": {
+    "lon": 69.25540880573867,
+    "lat": 41.31767417178177,
+    "yaw": -5.9,
+    "replaces": []
+  },
+  "source": [
+    {
+      "title": "Paxtakor station (own model, pipeline/assets/make/metro-paxtakor.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Platform line and entrances: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    },
+    {
+      "title": "Tashkent metro station is Pakhtakor.jpg",
+      "author": "Валентин Паршин",
+      "url": "https://en.wikipedia.org/wiki/File:Tashkent_metro_station_is_Pakhtakor.jpg",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "The entrance hall of Paxtakor metro station.jpg",
+      "author": "Прикли",
+      "url": "https://en.wikipedia.org/wiki/File:The_entrance_hall_of_Paxtakor_metro_station.jpg",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Paxtakor metrosi.jpg",
+      "author": "Mrshaxas",
+      "url": "https://commons.wikimedia.org/wiki/File:Paxtakor_metrosi.jpg",
+      "date": "2026-12-27"
+    }
+  ]
+}
