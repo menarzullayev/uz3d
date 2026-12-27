@@ -2,7 +2,7 @@
 
 import { inOrder } from '@uz3d/core';
 import * as THREE from 'three';
-import { createCtx, type Feature } from './engine/feature.ts';
+import { createCtx, type Feature, startAll } from './engine/feature.ts';
 import { chooseTier, createStage } from './engine/stage.ts';
 
 /** Everything that draws the city; a folder that does not exist yet is simply not there. */
@@ -46,7 +46,11 @@ const out = document.getElementById('out')!;
 const begun = performance.now();
 const stage = createStage(document.getElementById('view') as HTMLCanvasElement, chooseTier(params));
 const ctx = createCtx(stage, params);
-for (const f of drawn) await f.start(ctx);
+// Everything counts here, so nothing is late.
+await startAll(
+  drawn.map((f) => ({ ...f, late: false })),
+  ctx,
+);
 const frame = (t: number, dt: number) => {
   fly(stage.camera, t);
   for (const f of drawn) f.update?.(dt, ctx);

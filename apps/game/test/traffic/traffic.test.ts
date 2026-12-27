@@ -1,0 +1,264 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { colour } from '@uz3d/core/physics/signals';
+import type { GameCtx, Player } from '../../src/feature.ts';
+import { fleet, rideHeight, trafficFeature } from '../../src/traffic/index.ts';
+import { type Edge, Roads } from '../../src/traffic/roads.ts';
+import { type Obstacle, Traffic } from '../../src/traffic/traffic.ts';
+import { World } from '../../src/world.ts';
+
+/** A straight road from one node to another, through a point in the middle. */
+function road(a: string, b: string, at: Record<string, number[]>, lanes: [number, number], kind: string): Edge {
+  const [ax, az] = at[a],
+    [bx, bz] = at[b];
+  return {
+    id: `${a}-${b}`,
+    a,
+    b,
+    line: [ax, az, (ax + bx) / 2, (az + bz) / 2, bx, bz],
+    lanes,
+    width: (lanes[0] + lanes[1]) * 3.5,
+    speed: kind === 'primary' ? 60 : 40,
+    kind,
+  };
+}
+/** Blocks of 150 m: wide and narrow streets in turn, one one-way street, one dead end. */
+function city(n = 5, size = 150): Edge[] {
+  const at: Record<string, number[]> = { end: [-90, -90] };
+  for (let i = 0; i < n; i++) for (let k = 0; k < n; k++) at[`${i},${k}`] = [i * size, k * size];
+  const edges = [road('end', '0,0', at, [1, 1], 'residential')];
+  for (let i = 0; i < n; i++)
+    for (let k = 0; k + 1 < n; k++) {
+      const wide = i % 2 === 0;
+      edges.push(road(`${k},${i}`, `${k + 1},${i}`, at, wide ? [2, 2] : [1, 1], wide ? 'primary' : 'residential'));
+      // Column 1 is one-way.
+      const lanes: [number, number] = wide ? [2, 2] : i === 1 ? [2, 0] : [1, 1];
+      edges.push(road(`${i},${k}`, `${i},${k + 1}`, at, lanes, wide ? 'primary' : 'secondary'));
+    }
+  return edges;
+}
+
+interface Box {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  length: number;
+  width: number;
+}
+/** Separating axes of two rectangles: written apart from the traffic's own circles, to check them. */
+function overlap(a: Box, b: Box) {
+  if (Math.abs(a.y - b.y) > 2.5 || Math.hypot(a.x - b.x, a.z - b.z) > (a.length + b.length) / 2 + 2) return false;
+  const corners = (o: Box) =>
+    [1, -1].flatMap((i) =>
+      [1, -1].map((k) => [
+        o.x + (Math.sin(o.yaw) * o.length * i) / 2 + (Math.cos(o.yaw) * o.width * k) / 2,
+        o.z + (Math.cos(o.yaw) * o.length * i) / 2 - (Math.sin(o.yaw) * o.width * k) / 2,
+      ]),
+    );
+  return [a.yaw, b.yaw, a.yaw + Math.PI / 2, b.yaw + Math.PI / 2].every((w) => {
+    const [p, q] = [a, b].map((o) => corners(o).map(([x, z]) => x * Math.sin(w) + z * Math.cos(w)));
+    return Math.max(...p) > Math.min(...q) && Math.max(...q) > Math.min(...p);
+  });
+}
+const boxes = (t: Traffic): Box[] =>
+  t.cars.filter((c) => c.on).map((c) => ({ ...t.pose(c), length: c.model.length, width: c.model.width }));
+function collisions(all: Box[]) {
+  let n = 0;
+  for (let i = 0; i < all.length; i++) for (let k = 0; k < i; k++) if (overlap(all[i], all[k])) n++;
+  return n;
+}
+
+test('traffic keeps to the right, and turns back only where the road ends', () => {
+  const roads = new Roads(city());
+  const east = roads.ways.find((w) => w.from === '0,0' && w.to === '1,0')!;
+  // Heading east (+x) with z pointing south, the right side of the road is at positive z.
+  for (const [, , z] of roads.lane(east, 0)) assert.ok(z > 1 && z < 2.5, `inner lane at ${z}`);
+  for (const [, , z] of roads.lane(east, 1)) assert.ok(z > 4.5 && z < 6, `outer lane at ${z}`);
+
+  const back = roads.ways.find((w) => w.from === '1,0' && w.to === '0,0')!;
+  assert.ok(!roads.onward(east).some((w) => w.to === '0,0'), 'no turning back at a crossing');
+  assert.ok(roads.onward(back).some((w) => w.to === 'end'));
+  const out = roads.ways.find((w) => w.from === '0,0' && w.to === 'end')!;
+  assert.deepEqual(
+    roads.onward(out).map((w) => w.to),
+    ['0,0'],
+  );
+
+  const turns = new Roads(city(), [['0,0-1,0', '1,0', '1,0-2,0', 'no']]);
+  const onward = turns.onward(turns.ways.find((w) => w.from === '0,0' && w.to === '1,0')!);
+  assert.ok(!onward.some((w) => w.to === '2,0'), 'a forbidden turn');
+});
+
+test('five minutes of traffic: nobody touches anybody and everybody keeps moving', () => {
+  const t = new Traffic({ roads: new Roads(city()), models: fleet(), count: 160, seed: 7 });
+  assert.equal(t.cars.filter((c) => c.on).length, 160);
+  let touched = 0,
+    speed = 0,
+    looked = 0;
+  for (let tick = 0; tick < 15 * 300; tick++) {
+    t.step(1 / 15);
+    if (tick % 3) continue;
+    touched += collisions(boxes(t));
+    for (const c of t.cars) speed += c.speed;
+    looked += t.cars.length;
+  }
+  assert.equal(touched, 0, 'collisions');
+  assert.ok(speed / looked > 3, `mean speed ${(speed / looked).toFixed(1)} m/s`);
+  assert.ok(t.stuck < 16, `${t.stuck} cars had to be taken off the road`);
+});
+
+test('the same seed gives the same traffic', () => {
+  const run = () => {
+    const t = new Traffic({ roads: new Roads(city()), models: fleet(), count: 60, seed: 3 });
+    for (let i = 0; i < 600; i++) t.step(1 / 15);
+    return boxes(t);
+  };
+  assert.deepEqual(run(), run());
+});
+
+test('cars stop behind what stands in their lane', () => {
+  // One road, one lane each way, and a car left standing in the eastbound lane.
+  const at = { a: [0, 0], b: [400, 0] };
+  const t = new Traffic({
+    roads: new Roads([road('a', 'b', at, [1, 1], 'residential')]),
+    models: fleet(),
+    count: 6,
+    seed: 2,
+  });
+  const left: Obstacle = { x: 250, y: 0, z: 1.75, yaw: Math.PI / 2, speed: 0, length: 4.5, width: 1.8 };
+  t.obstacles([left]);
+  let touched = 0,
+    waiting = 0;
+  for (let tick = 0; tick < 15 * 40; tick++) {
+    t.step(1 / 15);
+    for (const b of boxes(t)) if (overlap(b, left)) touched++;
+    const stopped = t.cars.filter((c) => c.on && c.speed < 0.3).map((c) => t.pose(c));
+    waiting = Math.max(waiting, stopped.filter((b) => b.z > 0 && b.x < 248 && b.x > 200).length);
+  }
+  // A car that was put there on top of it at the start would not count: it is placed only on free road.
+  assert.equal(touched, 0);
+  assert.ok(waiting >= 1, 'somebody waits behind it');
+});
+
+test('the server shows the traffic around its players as bodies', () => {
+  const file = path.join(os.tmpdir(), `uz3d-roads-${process.pid}.json`);
+  fs.writeFileSync(file, JSON.stringify({ roads: city(), turns: [] }));
+  const world = new World();
+  const feature = trafficFeature(file, 80);
+  feature.start!({ world, now: () => 0 } as unknown as GameCtx);
+  fs.rmSync(file);
+  feature.tick!(1 / 15);
+  assert.equal(world.bodies.size, 0, 'no players, no traffic');
+
+  const body = world.add(300, 0.6, 300, 0);
+  feature.join!({ body } as Player);
+  for (let i = 0; i < 30; i++) feature.tick!(1 / 15);
+  const cars = [...world.bodies.values()].filter((b) => b.look.kind === 'traffic');
+  assert.ok(cars.length > 30, `${cars.length} cars`);
+  for (const c of cars) {
+    assert.match(c.look.model, /^(car|bus)-[a-z0-9]+$/);
+    assert.ok(Math.hypot(c.x - 300, c.z - 300) < 460, 'near the player');
+  }
+});
+
+test('a lane keeps its place in the road through a bend', () => {
+  const edge: Edge = {
+    id: 'x',
+    a: 'a',
+    b: 'b',
+    line: [0, 0, 100, 0, 100, 100],
+    lanes: [1, 1],
+    width: 7,
+    speed: 40,
+    kind: 'residential',
+  };
+  const roads = new Roads([edge]);
+  // East, then south: the right-hand lane runs inside the corner, 1.75 m from both pieces.
+  const corner = roads.lane(roads.ways.find((w) => w.from === 'a')!, 0)[1];
+  assert.ok(Math.hypot(corner[0] - 98.25, corner[2] - 1.75) < 1e-9, `${corner}`);
+});
+
+test('in a whole city the cars come to where the players are, a few in each step', () => {
+  // Two towns 20 km apart, one of them far bigger than the other.
+  const far = city(9).map((e) => ({
+    ...e,
+    id: `far-${e.id}`,
+    a: `far-${e.a}`,
+    b: `far-${e.b}`,
+    line: e.line.map((v) => v + 20_000),
+  }));
+  let at: [number, number][] = [];
+  const t = new Traffic({
+    roads: new Roads([...city(5), ...far]),
+    models: fleet(),
+    count: 80,
+    seed: 5,
+    focus: () => at,
+  });
+  at = [[300, 300]];
+  const near = () => t.cars.filter((c) => c.on && Math.hypot(t.pose(c).x - 300, t.pose(c).z - 300) < 450).length;
+  const before = near();
+  t.step(1 / 15);
+  assert.ok(near() - before <= 25, `${near() - before} cars in one step`);
+  for (let i = 0; i < 30; i++) t.step(1 / 15);
+  assert.ok(near() >= 70, `${near()} of 80 around the player`);
+});
+
+test('every model of the fleet has a height above the road', () => {
+  for (const m of fleet())
+    assert.ok(rideHeight(m.code) > 0.4 && rideHeight(m.code) < 2, `${m.code} ${rideHeight(m.code)}`);
+});
+
+test('turning back at the end of a road is signalled to the left', () => {
+  const at = { a: [0, 0], b: [150, 0] };
+  const t = new Traffic({
+    roads: new Roads([road('a', 'b', at, [1, 1], 'residential')]),
+    models: fleet(),
+    count: 3,
+    seed: 2,
+  });
+  const seen = new Set<number>();
+  for (let tick = 0; tick < 15 * 60; tick++) {
+    t.step(1 / 15);
+    for (const c of t.cars) if (c.on) seen.add(t.signal(c));
+  }
+  assert.deepEqual([...seen].sort(), [-1, 0]);
+});
+
+test('cars wait at a red light and go at green, without touching anybody', () => {
+  const edges = city(3);
+  const marked = ['1,1'];
+  const roads = new Roads(edges, [], marked);
+  const light = roads.lights.get('1,1')!;
+  assert.ok(Math.hypot(light.x - 150, light.z - 150) < 1e-9 && Math.abs(light.axis) < 1e-9, JSON.stringify(light));
+  const t = new Traffic({ roads, models: fleet(), count: 40, seed: 11 });
+  const inside = new Set(t.cars.filter((c) => c.on && Math.hypot(t.pose(c).x - 150, t.pose(c).z - 150) < 7));
+  let entered = 0,
+    onRed = 0,
+    waited = 0,
+    touched = 0;
+  for (let tick = 1; tick < 15 * 300; tick++) {
+    const now = tick / 15;
+    t.step(1 / 15);
+    if (tick % 15 === 0) touched += collisions(boxes(t));
+    for (const c of t.cars) {
+      const { x, z, yaw } = c.on ? t.pose(c) : { x: 0, z: 0, yaw: 0 };
+      const d = Math.hypot(x - 150, z - 150);
+      if (d >= 9) inside.delete(c);
+      if (c.on && c.speed < 0.3 && d < 40 && colour(light, yaw, now) === 'red') waited++;
+      if (!c.on || d >= 7 || inside.has(c)) continue;
+      inside.add(c);
+      entered++;
+      // Green or yellow when it came to the line, a few seconds before it is in the middle.
+      if ([0, 1, 2, 3, 4, 5].every((back) => colour(light, yaw, now - back) === 'red')) onRed++;
+    }
+  }
+  assert.ok(entered > 15, `${entered} cars crossed`);
+  assert.ok(waited > 100, `${waited}`);
+  assert.equal(onRed, 0, 'cars in the junction long after red');
+  assert.equal(touched, 0, 'collisions');
+});

@@ -1,12 +1,14 @@
 /**
  * Cuts the city into the tiles of packages/core/src/tile.ts.
  *   pnpm --filter @uz3d/pipeline-city tiles
- * Reads terrain.*, buildings.ndjson and roads.json of <assets>/build/city, writes <assets>/city/<version>/ (drawn GLB
+ * Reads terrain.*, buildings.ndjson, roads.json and areas.json of <assets>/build/city, writes <assets>/city/<version>/ (drawn GLB
  * files of five levels, logic JSON of level 0), <assets>/city/manifest.json and <assets>/build/city/tiles.stats.json.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
+import { setTimeout } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
 import {
   cityManifest,
   drawPath,
@@ -22,6 +24,8 @@ import {
   tileKey,
   tileLogic,
 } from '@uz3d/core';
+import type { Areas } from './areas.ts';
+import { areaMeshes } from './drape.ts';
 import { assets, project } from './env.ts';
 import { glb } from './glb.ts';
 import type { Graph } from './graph.ts';
@@ -31,6 +35,7 @@ import type { Building } from './merge.ts';
 import { addBuilding, Mesh, meshHeight, PATH, type Point, ROAD, sides, terrainMesh } from './mesh.ts';
 import { area, centroid } from './shapes.ts';
 import type { Source } from './sources.ts';
+import { deck, type Face, junctions, kerbs, trim, type Zebra, zebra } from './street.ts';
 
 /** Which buildings a level still shows: footprint in square metres, height in metres. */
 export const shown = (level: number, size: number, height: number) =>
@@ -68,16 +73,75 @@ export function pieces(road: Road) {
   return out;
 }
 
+/** Classes whose lanes are painted, and those that have kerbs. */
+const PAINTED = /^(motorway|trunk|primary|secondary|tertiary)(_link)?$/;
+const KERBED = /^((motorway|trunk|primary|secondary|tertiary)(_link)?|unclassified|residential|living_street)$/;
+/** Old streets keep their irrigation ditches. */
+const DITCHED = /^(tertiary|residential|living_street)$/;
+
+/** Whether a place is off every carriageway that runs on or under the ground. */
+export function clear(roads: Road[]) {
+  const cells = new Map<string, [number, number, number, number, number][]>();
+  const cell = (x: number, z: number) => `${Math.floor(x / 64)},${Math.floor(z / 64)}`;
+  for (const { bridge, drive, line, width } of roads)
+    if (drive && !bridge)
+      for (let i = 2; i < line.length; i += 2) {
+        const segment: [number, number, number, number, number] = [
+          line[i - 2],
+          line[i - 1],
+          line[i],
+          line[i + 1],
+          width / 2,
+        ];
+        // Pieces are at most a few metres long: the cells of its ends and their neighbours cover it.
+        for (const key of new Set([cell(line[i - 2], line[i - 1]), cell(line[i], line[i + 1])])) {
+          const list = cells.get(key);
+          if (list) list.push(segment);
+          else cells.set(key, [segment]);
+        }
+      }
+  return (x: number, z: number) => {
+    for (let dx = -64; dx <= 64; dx += 64)
+      for (let dz = -64; dz <= 64; dz += 64)
+        for (const [ax, az, bx, bz, half] of cells.get(cell(x + dx, z + dz)) ?? []) {
+          const [vx, vz] = [bx - ax, bz - az];
+          const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1)));
+          if (Math.hypot(x - ax - vx * t, z - az - vz * t) < half + 0.8) return false;
+        }
+    return true;
+  };
+}
+
 /** The roads of one level as meshes by tile and layer. */
-export function roadMeshes(grid: Grid, roads: Road[], level: number) {
+export function roadMeshes(grid: Grid, roads: Road[], level: number, zebras: Zebra[] = []) {
   const meshes = new Map<string, Mesh>();
+  const ground = (x: number, z: number) => meshHeight(grid, level, x, z);
+  /** The mesh of the tile that holds a place, and the corner its coordinates start from. */
+  const tile = (layer: Layer, px: number, pz: number) => {
+    const t = tileAt(px, pz, level);
+    const name = `${layer} ${tileKey(t)}`;
+    let mesh = meshes.get(name);
+    if (!mesh) meshes.set(name, (mesh = new Mesh(level < 2)));
+    const { x, z } = tileBounds(t);
+    return { mesh, move: ([cx, cy, cz]: Point): Point => [cx - x, cy, cz - z] };
+  };
+  const put = (layer: Layer, faces: Face[]) => {
+    for (const { points, out, color } of faces) {
+      const { mesh, move } = tile(layer, (points[0][0] + points[1][0]) / 2, (points[0][2] + points[1][2]) / 2);
+      mesh.face(points.map(move), out, color);
+    }
+  };
+  const stops = level === 0 ? junctions(roads) : new Map<string, number>();
+  // Where a pillar may stand; only bridges ask, so the roads are sorted when the first one does.
+  let free: ReturnType<typeof clear> | undefined;
+
   for (const road of roads) {
     if (!showsRoad(level, road.kind, road.drive)) continue;
     const layer: Layer = road.tunnel ? 'underground' : 'roads';
     // Kept as high above the ground of this level as it is above the real ground; paths just under the streets.
     const points = road.y.map((y, i): Point => {
       const [x, z] = [road.line[i * 2], road.line[i * 2 + 1]];
-      return [x, y - sample(grid, x, z) + meshHeight(grid, level, x, z) + (road.drive ? 0.2 : 0.12), z];
+      return [x, y - sample(grid, x, z) + ground(x, z) + (road.drive ? 0.2 : 0.12), z];
     });
     let edge = sides(points, road.width);
     // On a cross slope each edge follows its own ground, or the hill would cover half the road.
@@ -86,24 +150,52 @@ export function roadMeshes(grid: Grid, roads: Road[], level: number) {
         (pair, i) =>
           pair.map(([x, , z]): Point => {
             const [cx, cy, cz] = points[i];
-            return [x, cy + meshHeight(grid, level, x, z) - meshHeight(grid, level, cx, cz), z];
+            return [x, cy + ground(x, z) - ground(cx, cz), z];
           }) as [Point, Point],
       );
+    const [forward, backward] = road.lanes ?? [0, 0];
+    const code = PAINTED.test(road.kind) ? forward + 16 * backward : 0;
+    const across = forward + backward || 1;
+    let run = 0;
     for (let k = 0; k + 1 < points.length; k++) {
-      const t = tileAt((points[k][0] + points[k + 1][0]) / 2, (points[k][2] + points[k + 1][2]) / 2, level);
-      const name = `${layer} ${tileKey(t)}`;
-      let mesh = meshes.get(name);
-      if (!mesh) meshes.set(name, (mesh = new Mesh()));
-      const { x, z } = tileBounds(t);
-      const corners = [edge[k][0], edge[k + 1][0], edge[k + 1][1], edge[k][1]].map(
-        (p): Point => [p[0] - x, p[1], p[2] - z],
-      );
+      const [a, b] = [points[k], points[k + 1]];
+      const { mesh, move } = tile(layer, (a[0] + b[0]) / 2, (a[2] + b[2]) / 2);
+      const corners = [edge[k][0], edge[k + 1][0], edge[k + 1][1], edge[k][1]].map(move);
+      const next = run + Math.hypot(b[0] - a[0], b[2] - a[2]);
+      // Across in lanes from the left edge, along in metres.
+      const uv: [number, number][] = [
+        [0, run],
+        [0, next],
+        [across, next],
+        [across, run],
+      ];
+      run = next;
       // Two triangles turned up one by one: at a sharp bend the four corners can cross.
       const color = road.drive ? ROAD : PATH;
-      mesh.face([corners[0], corners[1], corners[2]], [0, 1, 0], color);
-      mesh.face([corners[0], corners[2], corners[3]], [0, 1, 0], color);
+      for (const three of [
+        [0, 1, 2],
+        [0, 2, 3],
+      ])
+        mesh.face(
+          three.map((i) => corners[i]),
+          [0, 1, 0],
+          color,
+          three.map((i) => uv[i]),
+          code,
+        );
+    }
+    if (road.tunnel) continue;
+    if (road.bridge) {
+      if (level <= 1) {
+        free ??= clear(roads);
+        put(layer, deck(points, road.width, ground, free));
+      }
+    } else if (level === 0 && road.drive && KERBED.test(road.kind)) {
+      const line = trim(points, stops.get(road.a) ?? 0, stops.get(road.b) ?? 0);
+      put(layer, kerbs(line, road.width, ground, DITCHED.test(road.kind)));
     }
   }
+  if (level === 0) for (const crossing of zebras) put('roads', zebra(crossing, ground));
   return meshes;
 }
 
@@ -189,6 +281,72 @@ export function logicTiles(roads: Road[], buildings: Building[], rules: Pick<Gra
   return tiles;
 }
 
+/**
+ * A level is built one north-south strip of the city at a time, this wide: the meshes of all of it at once do not fit
+ * in memory. Every tile is at most this wide, so each lies in one strip.
+ */
+const STRIP = TILE * 2 ** (LEVELS - 1);
+
+/** The westmost and eastmost x of [x, z, ...]. */
+export function extent(line: number[]): [number, number] {
+  let [west, east] = [Infinity, -Infinity];
+  for (let i = 0; i < line.length; i += 2) {
+    west = Math.min(west, line[i]);
+    east = Math.max(east, line[i]);
+  }
+  return [west, east];
+}
+
+/** How far around the start of the game the packed file reaches, metres: the physics is built from it once. */
+const START = 1500;
+
+export interface StartArea {
+  outlines: number[][];
+  trunks: number[];
+  streets: { p: number[]; width: number }[];
+}
+
+/**
+ * The walls, trunks and streets around the start, in city metres: the client takes this one file instead of over a
+ * hundred logic files. Whatever stands in several tiles is taken once.
+ */
+export function startArea(tiles: Iterable<[TileId, TileLogic]>): StartArea {
+  const out: StartArea = { outlines: [], trunks: [], streets: [] };
+  const seen = new Set<string>();
+  const fresh = (id: string) => !seen.has(id) && !!seen.add(id);
+  for (const [t, logic] of tiles) {
+    const { x, z, size } = tileBounds(t);
+    if (Math.hypot(Math.max(x, 0, -x - size), Math.max(z, 0, -z - size)) >= START) continue;
+    const moved = (line: number[]) => line.map((v, i) => round(v + (i % 2 ? z : x)));
+    for (const b of logic.buildings) if (fresh(b.id)) out.outlines.push(moved(b.outline));
+    for (let i = 0; i < logic.posts.length; i += 3) out.trunks.push(logic.posts[i] + x, logic.posts[i + 1] + z);
+    for (const r of logic.roads) if (fresh(r.id)) out.streets.push({ p: moved(r.line), width: r.width });
+  }
+  return out;
+}
+
+/**
+ * OSM buildings that a landmark model stands in for (`place.replaces` in the asset registry): the tiles do not draw
+ * them, the logic keeps them, so their walls and names still count.
+ */
+export function replaced(registry: string): Set<string> {
+  const names = fs.existsSync(registry) ? fs.readdirSync(registry) : [];
+  return new Set(
+    names
+      .filter((name) => name.startsWith('lm-') && name.endsWith('.json'))
+      .flatMap((name) => JSON.parse(fs.readFileSync(path.join(registry, name), 'utf8')).place?.replaces ?? []),
+  );
+}
+
+/**
+ * The ids of `replaced` that no building of the city has: a slip in one of the two lists, and the model would stand
+ * inside the house it was to take the place of.
+ */
+export function unknown(replaced: Set<string>, buildings: { id: string }[]): string[] {
+  const known = new Set(buildings.map((b) => b.id.split('.')[0]));
+  return [...replaced].filter((id) => !known.has(id));
+}
+
 /** Every tile of a level over the grid. */
 function* tilesOver(g: Grid, level: number): Generator<TileId> {
   const size = TILE * 2 ** level;
@@ -206,6 +364,7 @@ async function main() {
     input: fs.createReadStream(path.join(build, 'buildings.ndjson')),
   }))
     if (line) buildings.push(JSON.parse(line));
+  const { areas } = JSON.parse(fs.readFileSync(path.join(build, 'areas.json'), 'utf8')) as Areas;
   const graph = JSON.parse(fs.readFileSync(path.join(build, 'roads.json'), 'utf8')) as Graph & { roads: Road[] };
   const { roads } = graph;
 
@@ -215,7 +374,7 @@ async function main() {
     ?.date.replaceAll('-', '')
     .slice(2);
   // The number at the end changes when the format of the files does; new data brings a new date.
-  const version = `tas-${day}-2`;
+  const version = `tas-${day}-6`;
   const city = path.join(assets, 'city');
   // Built aside and swapped in at the end, so that a run that fails leaves the version in use as it was.
   const aside = `${version}.tmp`;
@@ -230,59 +389,84 @@ async function main() {
   const total = Array.from({ length: LEVELS }, (_, l) => [...tilesOver(grid, l)].length).reduce((a, b) => a + b);
   let done = 0;
   let last = 0;
+  const spans = roads.map((r) => extent(r.line));
+  const flatSpans = areas.map((a) => extent(a.rings[0]));
+  const landmarks = replaced(fileURLToPath(new URL('../../../assets/registry/', import.meta.url)));
+  console.log(`landmarks stand in for ${landmarks.size} buildings`);
+  const lost = unknown(landmarks, buildings);
+  if (lost.length) throw new Error(`assets/registry replaces buildings the city does not have: ${lost.join(', ')}`);
   for (let level = 0; level < LEVELS; level++) {
     const byTile = new Map<string, Building[]>();
     for (const b of buildings) {
       const size = Math.abs(area(b.rings[0]));
-      if (!shown(level, size, b.height)) continue;
+      // `r5.1` is one part of relation r5: the entry names the relation.
+      if (landmarks.has(b.id.split('.')[0]) || !shown(level, size, b.height)) continue;
       const key = tileKey(tileAt(...centroid(b.rings[0]), level));
       const bucket = byTile.get(key);
       if (bucket) bucket.push(b);
       else byTile.set(key, [b]);
     }
-    const streets = roadMeshes(grid, roads, level);
-    for (const t of tilesOver(grid, level)) {
-      const key = tileKey(t);
-      const meshes: [Layer, Mesh | undefined][] = [
-        ['terrain', terrainMesh(grid, t)],
-        ['roads', streets.get(`roads ${key}`)],
-        ['underground', streets.get(`underground ${key}`)],
-      ];
-      const own = byTile.get(key);
-      if (own) {
-        const mesh = new Mesh(level < 2);
-        const { x, z } = tileBounds(t);
-        for (const b of own) {
-          const [cx, cz] = centroid(b.rings[0]);
-          addBuilding(mesh, b, level, x, z, meshHeight(grid, level, cx, cz) - sample(grid, cx, cz));
+    for (let west = Math.floor(grid.x0 / STRIP) * STRIP; west < grid.x0 + (grid.w - 1) * grid.step; west += STRIP) {
+      // Whatever comes near the strip: a junction just outside it still decides where a kerb inside it stops.
+      const near = ([from, to]: [number, number]) => to > west - 200 && from < west + STRIP + 200;
+      const streets = roadMeshes(
+        grid,
+        roads.filter((_, i) => near(spans[i])),
+        level,
+        graph.zebras.filter(([x]) => near([x, x])),
+      );
+      const flats = areaMeshes(
+        grid,
+        areas.filter((_, i) => near(flatSpans[i])),
+        level,
+      );
+      for (const t of tilesOver(grid, level)) {
+        if (tileBounds(t).x < west || tileBounds(t).x >= west + STRIP) continue;
+        const key = tileKey(t);
+        const meshes: [Layer, Mesh | undefined][] = [
+          ['terrain', terrainMesh(grid, t)],
+          // Water, green ground and parking share one layer: flat areas over the ground.
+          ['water', flats.get(key)],
+          ['roads', streets.get(`roads ${key}`)],
+          ['underground', streets.get(`underground ${key}`)],
+        ];
+        const own = byTile.get(key);
+        if (own) {
+          const mesh = new Mesh(level < 2);
+          const { x, z } = tileBounds(t);
+          for (const b of own) {
+            const [cx, cz] = centroid(b.rings[0]);
+            addBuilding(mesh, b, level, x, z, meshHeight(grid, level, cx, cz) - sample(grid, cx, cz));
+          }
+          meshes.push(['buildings', mesh]);
         }
-        meshes.push(['buildings', mesh]);
-      }
-      for (const [layer, mesh] of meshes) {
-        if (!mesh?.triangles) continue;
-        const bytes = await glb(mesh);
-        write(drawPath(layer, t, aside), bytes);
-        let [low, high] = [Infinity, -Infinity];
-        for (let i = 1; i < mesh.position.length; i += 3) {
-          low = Math.min(low, mesh.position[i]);
-          high = Math.max(high, mesh.position[i]);
+        for (const [layer, mesh] of meshes) {
+          if (!mesh?.triangles) continue;
+          const bytes = await glb(mesh);
+          write(drawPath(layer, t, aside), bytes);
+          let [low, high] = [Infinity, -Infinity];
+          for (let i = 1; i < mesh.position.length; i += 3) {
+            low = Math.min(low, mesh.position[i]);
+            high = Math.max(high, mesh.position[i]);
+          }
+          const table = (layers[layer] ??= {});
+          table[key] = [bytes.length, mesh.triangles, round(low), round(high)];
         }
-        const table = (layers[layer] ??= {});
-        table[key] = [bytes.length, mesh.triangles, round(low), round(high)];
-      }
-      done++;
-      if (elapsed() - last >= 10) {
-        last = elapsed();
-        const eta = (elapsed() / done) * (total - done);
-        console.log(
-          `Progress: ${done}/${total} (${((100 * done) / total).toFixed(1)}%) level ${level}, elapsed ${elapsed().toFixed(0)} s, ETA ${eta.toFixed(0)} s`,
-        );
+        done++;
+        if (elapsed() - last >= 10) {
+          last = elapsed();
+          const eta = (elapsed() / done) * (total - done);
+          console.log(
+            `Progress: ${done}/${total} (${((100 * done) / total).toFixed(1)}%) level ${level}, elapsed ${elapsed().toFixed(0)} s, ETA ${eta.toFixed(0)} s`,
+          );
+        }
       }
     }
   }
 
   const logic = logicTiles(roads, buildings, graph);
   const keys: string[] = [];
+  const all: [TileId, TileLogic][] = [];
   for (const t of tilesOver(grid, 0)) {
     const own = logic.get(tileKey(t));
     const tile = tileLogic.parse({
@@ -295,7 +479,9 @@ async function main() {
     });
     write(logicPath(t, aside), JSON.stringify(tile));
     keys.push(tileKey(t));
+    all.push([t, tile]);
   }
+  write(`city/${aside}/start.json`, JSON.stringify(startArea(all)));
 
   const manifest = cityManifest.parse({
     format: 1,
@@ -307,7 +493,16 @@ async function main() {
   });
   // Only what this script wrote before under the same name.
   fs.rmSync(path.join(city, version), { recursive: true, force: true });
-  fs.renameSync(path.join(city, aside), path.join(city, version));
+  // Windows refuses while anything, an antivirus for one, still reads a file in the folder: ask again for a minute.
+  for (let tries = 1; ; tries++) {
+    try {
+      fs.renameSync(path.join(city, aside), path.join(city, version));
+      break;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EPERM' || tries === 60) throw e;
+      await setTimeout(1000);
+    }
+  }
   write('city/manifest.json', JSON.stringify(manifest));
 
   const stats: Record<string, object> = {};

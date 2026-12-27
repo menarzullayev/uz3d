@@ -12,6 +12,8 @@ export const playCommand = z.union([
   z.object({ type: z.literal('me') }),
   z.object({ type: z.literal('job'), kind: job, do: z.enum(['ask', 'accept', 'cancel']) }),
   z.object({ type: z.literal('photo') }),
+  /** From the map to a place already found, for a fare. */
+  z.object({ type: z.literal('travel'), code: z.string().max(40) }),
   /** The building the car stands by. */
   z.object({ type: z.literal('property'), do: z.literal('look') }),
   z.object({ type: z.literal('property'), do: z.enum(['buy', 'sell']), building: z.string().max(40) }),
@@ -49,6 +51,13 @@ export const playEvent = z.discriminatedUnion('type', [
     why: z.enum(['expired', 'too-late', 'too-fast', 'broken', 'missed-start']).optional(),
   }),
   z.object({ type: z.literal('refused'), code: z.string().max(40) }),
+  /** What a newcomer may do next, with the way there when it is a place; no `step` once there is nothing to show. */
+  z.object({
+    type: z.literal('goal'),
+    step: z.enum(['find', 'photo', 'job']).optional(),
+    target: z.tuple([z.number(), z.number()]).optional(),
+    route: z.array(z.number()).optional(),
+  }),
   /** The whole album and every place that may be shown on a map: all sights, and the gates already found. */
   z.object({
     type: z.literal('album'),

@@ -9,6 +9,7 @@
     "buildings": "python ../../tools/gpu.py \"map: buildings\" -- node src/buildings.ts",
     "types": "tsc --noEmit",
     "test": "node --test \"test/**/*.test.ts\"",
+    "areas": "python ../../tools/gpu.py \"map: areas\" -- node src/areas.ts",
     "tiles": "python ../../tools/gpu.py \"map: tiles\" -- node src/tiles.ts"
   },
   "devDependencies": {

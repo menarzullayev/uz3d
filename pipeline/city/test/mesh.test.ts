@@ -132,7 +132,7 @@ test('a file holds what was drawn', async () => {
   const [primitive] = doc.getRoot().listMeshes()[0].listPrimitives();
   assert.equal(primitive.getIndices()?.getCount(), mesh.index.length);
   assert.ok(primitive.getAttribute('COLOR_0') && primitive.getAttribute('TEXCOORD_0'));
-  assert.equal(primitive.getAttribute('_FACADE')?.getCount(), mesh.facade.length);
+  assert.equal(primitive.getAttribute('_CODE')?.getCount(), mesh.code.length);
 });
 
 test('a road keeps its width at a bend', () => {
@@ -202,10 +202,10 @@ test('walls carry the facade of their kind, in whole bays, with floor lines from
     0,
     0,
   );
-  const walls = mesh.facade.flatMap((layer, i) => (layer ? [i] : []));
+  const walls = mesh.code.flatMap((layer, i) => (layer ? [i] : []));
   assert.equal(walls.length, 16);
-  assert.ok(walls.every((i) => mesh.facade[i] % 16 === FACADES.indexOf('panel')));
-  assert.equal(new Set(walls.map((i) => mesh.facade[i])).size, 1);
+  assert.ok(walls.every((i) => mesh.code[i] % 16 === FACADES.indexOf('panel')));
+  assert.equal(new Set(walls.map((i) => mesh.code[i])).size, 1);
   const u = walls.map((i) => mesh.uv[i * 2]);
   assert.deepEqual([...new Set(u)].sort(), [0, 3, 7]);
   // A metre of wall goes into the ground: a third of a floor below the first floor line.
@@ -219,7 +219,7 @@ test('a mahalla house has one gate, in its longest wall', () => {
     addBuilding(mesh, block(outline, { kind: 'house', roof: 'flat', levels, height: 3 * levels }), 0, 0, 0, 0);
     const xs = mesh.position.filter((_, i) => i % 3 === 0);
     assert.ok(Math.min(...xs) >= 0 && Math.max(...xs) <= 15, 'every part of the wall stays on it');
-    return mesh.facade.flatMap((layer, i) => (layer % 16 === FACADES.indexOf('gate') ? [mesh.uv[i * 2]] : []));
+    return mesh.code.flatMap((layer, i) => (layer % 16 === FACADES.indexOf('gate') ? [mesh.uv[i * 2]] : []));
   };
   const gate = house(1);
   assert.equal(gate.length, 4);

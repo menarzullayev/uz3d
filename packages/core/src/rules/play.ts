@@ -12,6 +12,8 @@ import {
   newAlbum,
   PLACES,
   photoReward,
+  TRAVEL,
+  travelFare,
   warmth,
 } from './explore.ts';
 import {
@@ -19,6 +21,7 @@ import {
   type Car,
   cancelJob,
   driven,
+  JOB,
   type Job,
   jobLive,
   jobReward,
@@ -29,7 +32,7 @@ import {
   sighting,
   stepJob,
 } from './jobs.ts';
-import { type Book, newBook, openWallet, type Row } from './ledger.ts';
+import { type Book, isWorld, newBook, openWallet, type Row, transfer, worldAccount } from './ledger.ts';
 import { levelOf, newProgress, type Progress } from './level.ts';
 import type { PlayCommand, PlayEvent } from './messages.ts';
 import {
@@ -92,6 +95,12 @@ export interface PlayOptions {
   buildings?: Building[];
   deeds?: Deed[];
 }
+/** A newcomer is shown the way to a first job until this level, or until one is done. */
+const NEWCOMER_LEVEL = 5;
+/** The first place to reach: the square in the middle of the city. */
+const FIRST = PLACES.find((p) => p.code === 'amir-temur')!;
+type Goal = 'find' | 'photo' | 'job';
+
 interface Seat {
   player: string;
   /** The live object the server keeps up to date. */
@@ -103,6 +112,10 @@ interface Seat {
   seen?: Sighting;
   job?: Job;
   guest: boolean;
+  /** A job was finished since joining. */
+  worked?: boolean;
+  /** The first steps as the client last heard them. */
+  goal?: Goal;
 }
 
 export function createPlay(o: PlayOptions) {
@@ -133,6 +146,22 @@ export function createPlay(o: PlayOptions) {
       tip: job.tip,
       why: job.why,
     };
+  };
+
+  /** From what was done so far, so it needs nothing stored of its own. */
+  const goalOf = ({ album, progress, worked }: Seat): Goal | undefined => {
+    if (!album.found.size) return 'find';
+    if (!album.photos.size) return 'photo';
+    if (!worked && levelOf(progress.xp) < NEWCOMER_LEVEL) return 'job';
+  };
+
+  const goalEvent = (seat: Seat): PlayEvent => {
+    const step = goalOf(seat);
+    seat.goal = step;
+    if (step !== 'find') return { type: 'goal', step };
+    const way = o.streets.way([seat.car.x, seat.car.z], [FIRST.x, FIRST.z]);
+    const route = way?.line.map((v) => Math.round(v * 10) / 10) ?? [];
+    return { type: 'goal', step, target: [Math.round(FIRST.x), Math.round(FIRST.z)], route };
   };
 
   const albumOf = ({ album }: Seat): PlayEvent => ({
@@ -214,6 +243,36 @@ export function createPlay(o: PlayOptions) {
     limit: deedLimit(levelOf(seat.progress.xp)),
   });
 
+  /**
+   * The car is moved here; the client learns its place from the next snapshot, as after any refused move. The first
+   * time to a place is driven.
+   */
+  const travel = (id: number, seat: Seat, code: string, now: number) => {
+    const refuse = (why: string) => o.send(id, [{ type: 'refused', code: why }]);
+    const { car, player, album, job } = seat;
+    const place = album.found.has(code) ? PLACES.find((p) => p.code === code) : undefined;
+    if (!place) return refuse('not-found');
+    if (car.car) return refuse('on-foot');
+    if (Math.abs(car.speed) >= JOB.stopped) return refuse('moving');
+    if (job && jobLive(job)) return refuse('busy');
+    const to = o.streets.pick(place.x, place.z, 0, Math.max(place.reach, 100), o.random);
+    if (!to) return refuse('no-ride-here');
+    const metres = Math.hypot(to[0] - car.x, to[1] - car.z);
+    if (metres < TRAVEL.near) return refuse('too-near');
+    const fare = travelFare(metres);
+    const paid = transfer(book, `travel:${player}:${now}`, 'travel', player, worldAccount('travel'), fare);
+    if (!paid.ok) return refuse(paid.why);
+    const rows = paid.rows.filter((r) => !isWorld(r.account));
+    o.store?.({ player, rows });
+    // shortcut: the height stays, the city is flat; take the road's height when the terrain comes.
+    Object.assign(car, { x: to[0], z: to[1], speed: 0 });
+    seat.seen = undefined; // it did not drive there
+    o.send(
+      id,
+      rows.map((r) => ({ type: 'money', delta: r.delta, balance: r.balance, reason: r.reason })),
+    );
+  };
+
   /** Stores a property deal and returns what the player hears of the money. */
   const settled = (seat: Seat, deal: Extract<Dealt, { ok: true }>, what: { deed?: Deed; sold?: string }) => {
     o.store?.({ player: seat.player, rows: deal.rows, ...what });
@@ -276,6 +335,7 @@ export function createPlay(o: PlayOptions) {
   const record = (job: Job, offered: boolean) => (offered || job.kind === 'race' ? undefined : job);
   const ended = (id: number, seat: Seat, job: Job, now: number, offered = job.why === 'expired') => {
     const paid = job.state === 'done' ? reward(book, seat.progress, jobReward(job, seat.player), now) : undefined;
+    if (job.state === 'done') seat.worked = true;
     const kept = record(job, offered);
     if (paid?.rows.length || paid?.xp || kept) {
       o.store?.({ player: seat.player, rows: paid?.rows ?? [], xp: paid?.xp, job: kept });
@@ -313,9 +373,12 @@ export function createPlay(o: PlayOptions) {
       if (cmd.type === 'me') {
         // A client that (re)connects forgets its job and hears it again here.
         const running = job && jobLive(job) ? [report(seat, job, now)] : [];
-        return o.send(id, [me(book, seat.progress, seat.player), albumOf(seat), estateOf(seat, now), ...running]);
+        const first = goalOf(seat) ? [goalEvent(seat)] : [];
+        const state = [me(book, seat.progress, seat.player), albumOf(seat), estateOf(seat, now)];
+        return o.send(id, [...state, ...first, ...running]);
       }
       if (cmd.type === 'photo') return photograph(id, seat, now);
+      if (cmd.type === 'travel') return travel(id, seat, cmd.code, now);
       if (cmd.type === 'property') return property(id, seat, cmd, now);
       if (cmd.do === 'ask') {
         if (job && jobLive(job)) return refuse('busy');
@@ -339,6 +402,7 @@ export function createPlay(o: PlayOptions) {
     tick(now: number) {
       for (const [id, seat] of seats) {
         explore(id, seat, now);
+        if (goalOf(seat) !== seat.goal) o.send(id, [goalEvent(seat)]);
         const { job } = seat;
         if (!job || !jobLive(job) || !stepJob(job, seat.car, now)) continue;
         if (jobLive(job)) o.send(id, [report(seat, job, now)]);

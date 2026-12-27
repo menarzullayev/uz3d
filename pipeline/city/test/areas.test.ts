@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { toLonLat } from '@uz3d/core';
+import { type Areas, read } from '../src/areas.ts';
+
+const at = (x: number, z: number) => {
+  const { lon, lat } = toLonLat(x, z);
+  return [lon, lat];
+};
+const feature = (type: string, coordinates: unknown, properties: Record<string, string>) =>
+  JSON.stringify({ type: 'Feature', geometry: { type, coordinates }, properties });
+const empty = (): Areas => ({ areas: [], trees: [] });
+
+test('areas keep their holes, mapped trees and tree rows become points', () => {
+  const out = empty();
+  const square = (s: number) => [at(0, 0), at(s, 0), at(s, s), at(0, s), at(0, 0)];
+  read(feature('MultiPolygon', [[square(100), square(10)]], { leisure: 'park' }), out);
+  read(feature('Polygon', [square(20)], { amenity: 'parking', parking: 'underground' }), out);
+  read(feature('Point', at(5, 6), { natural: 'tree' }), out);
+  read(feature('LineString', [at(0, 0), at(10, 0), at(20, 0)], { natural: 'tree_row' }), out);
+  assert.equal(out.areas.length, 1);
+  assert.equal(out.areas[0].kind, 'grass');
+  assert.deepEqual(
+    out.areas[0].rings.map((r) => r.length),
+    [8, 8],
+  );
+  assert.deepEqual(out.trees.map(Math.round), [5, 6, 0, 0, 7, 0, 14, 0]);
+});
+
+test('a canal becomes a strip of its width, one quad a segment, and a buried one nothing', () => {
+  const out = empty();
+  const line = [at(0, 0), at(50, 0), at(100, 0)];
+  read(feature('LineString', line, { waterway: 'canal' }), out);
+  read(feature('LineString', line, { waterway: 'canal', tunnel: 'yes' }), out);
+  assert.equal(out.areas.length, 2);
+  const zs = out.areas[0].rings[0].filter((_, i) => i % 2).map(Math.round);
+  assert.deepEqual([Math.min(...zs), Math.max(...zs)], [-5, 5]);
+});

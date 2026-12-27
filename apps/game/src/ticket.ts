@@ -8,6 +8,8 @@ export interface Ticket {
   /** game.player id. */
   player: string;
   name: string;
+  /** iam.account public code. */
+  code?: string;
   /** Not logged in with any provider yet. */
   guest: boolean;
   age: 'teen' | 'adult';

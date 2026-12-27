@@ -44,6 +44,33 @@ const CLOSED = ['suspended', 'deletion_requested', 'deleted'];
 /** Without 0, O, 1, I and L, so a code can be read aloud. */
 const LETTERS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 
+/** A stolen token of an old session must not get at what only the owner should. A guest cannot sign in again. */
+export async function fresh(q: Kysely<Tables>, s: Session): Promise<void> {
+  const r = await q
+    .selectFrom('iam.session as x')
+    .innerJoin('iam.account as a', 'a.id', 'x.account_id')
+    .select(['a.state', 'x.created_at'])
+    .where('x.id', '=', s.id)
+    // ended since the request was let in, by logging out everywhere for one
+    .where('x.revoked_at', 'is', null)
+    .executeTakeFirst();
+  if (!r) throw new UnauthorizedException();
+  if (r.state !== 'guest' && r.created_at.getTime() < Date.now() - RECENT)
+    throw new ForbiddenException('sign in again first');
+}
+
+/** A ban that holds now: the account keeps its session, to read why and appeal, but gets no ticket. */
+export const activeSanction = (q: Kysely<Tables>, account: string) =>
+  q
+    .selectFrom('social.sanction')
+    .select('id')
+    .where('account_id', '=', account)
+    .where('kind', 'in', ['suspension', 'permanent_ban'])
+    .where('revoked_at', 'is', null)
+    .where(sql<boolean>`active @> now()`)
+    .limit(1)
+    .executeTakeFirst();
+
 const hash = (secret: string) => createHash('sha256').update(secret).digest('hex');
 
 export interface Session {
@@ -96,11 +123,15 @@ export class Auth {
    * Signs in, or up, with what a provider vouched for. With a session the sign-in is added to that account, so a
    * guest keeps everything; the old token is then replaced.
    */
-  async login(provider: Provider, subject: string, session?: Session): Promise<{ token: string; account: Me }> {
+  async login(
+    provider: Provider,
+    subject: string,
+    session?: Session,
+  ): Promise<{ token: string; account: Me; restored?: boolean }> {
     const once = () =>
       this.db.q.transaction().execute(async (q) => {
-        const account = session
-          ? await this.add(q, provider, subject, session)
+        const { account, restored } = session
+          ? { account: await this.add(q, provider, subject, session), restored: false }
           : await this.enter(q, provider, subject);
         await q
           .updateTable('iam.identity')
@@ -108,7 +139,9 @@ export class Auth {
           .where('provider', '=', provider)
           .where('subject', '=', subject)
           .execute();
-        return this.signedIn(q, account);
+        const signed = await this.signedIn(q, account);
+        // said aloud: signing in has called off the removal the player asked for
+        return restored ? { ...signed, restored } : signed;
       });
     // two first sign-ins at the same moment: one of them finds the other's account on the second try
     return once().catch((e) => {
@@ -171,18 +204,41 @@ export class Auth {
   }
 
   /** The account this sign-in belongs to, made now if there is none. */
-  private async enter(q: Kysely<Tables>, provider: Provider, subject: string): Promise<string> {
+  private async enter(q: Kysely<Tables>, provider: Provider, subject: string) {
     const known = await this.owner(q, provider, subject);
     if (known) {
-      if (CLOSED.includes(known.state)) throw new ForbiddenException('account is closed');
-      return known.account_id;
+      // locked, so that erasing the account and coming back to it cannot both happen
+      const { state } = await q
+        .selectFrom('iam.account')
+        .select('state')
+        .where('id', '=', known.account_id)
+        .forNoKeyUpdate()
+        .executeTakeFirstOrThrow();
+      // read again: it may have been taken off the account while this waited, and is then a new sign-in
+      if (await this.owner(q, provider, subject)) return this.comeBack(q, known.account_id, state);
     }
     const account = await this.create(q, 'active');
     await q
       .insertInto('iam.identity')
       .values({ account_id: account, provider, subject, verified_at: new Date(), is_primary: true })
       .execute();
-    return account;
+    return { account, restored: false };
+  }
+
+  /** Signing in to an account whose removal was asked for calls the removal off. */
+  private async comeBack(q: Kysely<Tables>, account: string, state: string) {
+    const restored = state === 'deletion_requested';
+    if (restored) {
+      await q.updateTable('iam.account').set({ state: 'active' }).where('id', '=', account).execute();
+      await q
+        .updateTable('iam.data_request')
+        .set({ state: 'rejected' })
+        .where('account_id', '=', account)
+        .where('kind', '=', 'delete')
+        .where('state', '=', 'received')
+        .execute();
+    } else if (CLOSED.includes(state)) throw new ForbiddenException('account is closed');
+    return { account, restored };
   }
 
   /** Adds the sign-in to the account of the session and ends that session. */
@@ -304,11 +360,13 @@ export class Auth {
     if (!this.key) throw new ServiceUnavailableException('login to the game is off: no ticket key');
     const p = await this.profile(s.account);
     if (p.years !== null && p.years < YOUNGEST) throw new ForbiddenException('too young');
+    if (await activeSanction(this.db.q, s.account)) throw new ForbiddenException('suspended');
     const ticket = signTicket(
       {
         account: s.account,
         player: p.player,
         name: p.display_name.slice(0, 40),
+        code: p.public_code,
         guest: p.state === 'guest',
         age: this.describe(p).age,
         id: randomUUID(),
@@ -331,7 +389,7 @@ export class SessionGuard implements CanActivate {
     return true;
   }
 }
-const Current = createParamDecorator(
+export const Current = createParamDecorator(
   (_: unknown, c: ExecutionContext) => c.switchToHttp().getRequest<Authed>().session,
 );
 

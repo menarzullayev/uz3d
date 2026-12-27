@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pipeline } from 'node:stream';
+import { createGzip } from 'node:zlib';
 import type { Connect } from 'vite';
 import { defineConfig } from 'vite';
 // @ts-expect-error plain JavaScript helper shared with the command line tools
@@ -24,7 +25,11 @@ const assets: Connect.NextHandleFunction = (req, res, next) => {
   if (!type || !file.startsWith(root + path.sep) || !fs.existsSync(file)) return next();
   res.setHeader('Content-Type', type);
   res.setHeader('Cache-Control', 'no-cache');
-  pipeline(fs.createReadStream(file), res, () => {}); // closes the file when the browser gives up half way
+  // The city's lists are long and shrink to a quarter; models and pictures are compressed already.
+  if (path.extname(file) === '.json' && `${req.headers['accept-encoding']}`.includes('gzip')) {
+    res.setHeader('Content-Encoding', 'gzip');
+    pipeline(fs.createReadStream(file), createGzip(), res, () => {});
+  } else pipeline(fs.createReadStream(file), res, () => {}); // closes the file when the browser gives up half way
 };
 
 /** Every team works on its own port. */

@@ -1,5 +1,5 @@
 import { inOrder } from '@uz3d/core';
-import { createCtx, type Feature } from './engine/feature.ts';
+import { createCtx, type Feature, startAll } from './engine/feature.ts';
 import { createPace } from './engine/pace.ts';
 import { chooseTier, createStage } from './engine/stage.ts';
 
@@ -16,7 +16,7 @@ const wait = document.getElementById('wait')!;
 try {
   const stage = createStage(document.getElementById('view') as HTMLCanvasElement, chooseTier(params));
   const ctx = createCtx(stage, params);
-  for (const f of features) await f.start(ctx);
+  const started = await startAll(features, ctx);
   ctx.emit('ready', undefined);
   wait.hidden = true;
   // A computer that is slow for a moment should not blur the picture; phones may.
@@ -27,7 +27,7 @@ try {
     const sharpness = last ? pace?.frame(t - last) : undefined;
     if (sharpness) stage.sharpen(sharpness);
     last = t;
-    for (const f of features) f.update?.(dt, ctx);
+    for (const f of started.running) f.update?.(dt, ctx);
     stage.render();
   });
   if (import.meta.env.DEV || params.has('debug')) Object.assign(window, { uz3d: ctx });
