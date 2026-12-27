@@ -1,0 +1,79 @@
+{
+  "code": "prop-bazaar-row",
+  "kind": "prop",
+  "name": {
+    "uz": "Bozor rastasi: meva va sabzavot",
+    "ru": "Торговый ряд: фрукты и овощи",
+    "en": "Bazaar row: fruit and vegetables"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-bazaar-row/low-0.glb",
+        "bytes": 14268,
+        "sha256": "116e23b2dbd2b3786c0b663c97e1b21b6af2b30bb112027e2ebd1377664122aa",
+        "triangles": 852
+      },
+      {
+        "path": "props/prop-bazaar-row/low-1.glb",
+        "bytes": 4940,
+        "sha256": "613390d0fb02b4576dde821391a8005ad1ccd7d3a74ccdb15eae57ce45a24b57",
+        "triangles": 200
+      },
+      {
+        "path": "props/prop-bazaar-row/low-2.glb",
+        "bytes": 2660,
+        "sha256": "00f2b657c3fa835f7a5da63e550007d5c2d885f39c3226a652050aa49b3ec57a",
+        "triangles": 36
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-bazaar-row/low-0.glb",
+        "bytes": 14268,
+        "sha256": "116e23b2dbd2b3786c0b663c97e1b21b6af2b30bb112027e2ebd1377664122aa",
+        "triangles": 852
+      },
+      {
+        "path": "props/prop-bazaar-row/low-1.glb",
+        "bytes": 4940,
+        "sha256": "613390d0fb02b4576dde821391a8005ad1ccd7d3a74ccdb15eae57ce45a24b57",
+        "triangles": 200
+      },
+      {
+        "path": "props/prop-bazaar-row/low-2.glb",
+        "bytes": 2660,
+        "sha256": "00f2b657c3fa835f7a5da63e550007d5c2d885f39c3226a652050aa49b3ec57a",
+        "triangles": 36
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-bazaar-row/low-0.glb",
+        "bytes": 14268,
+        "sha256": "116e23b2dbd2b3786c0b663c97e1b21b6af2b30bb112027e2ebd1377664122aa",
+        "triangles": 852
+      },
+      {
+        "path": "props/prop-bazaar-row/low-1.glb",
+        "bytes": 4940,
+        "sha256": "613390d0fb02b4576dde821391a8005ad1ccd7d3a74ccdb15eae57ce45a24b57",
+        "triangles": 200
+      },
+      {
+        "path": "props/prop-bazaar-row/low-2.glb",
+        "bytes": 2660,
+        "sha256": "00f2b657c3fa835f7a5da63e550007d5c2d885f39c3226a652050aa49b3ec57a",
+        "triangles": 36
+      }
+    ]
+  },
+  "size": [3.6, 6, 2.95],
+  "source": [
+    {
+      "title": "Bazaar row: fruit and vegetables (own model, pipeline/assets/make/bazaarrow.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-28"
+    }
+  ]
+}

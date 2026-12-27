@@ -1,0 +1,79 @@
+{
+  "code": "prop-bazaar-row-3",
+  "kind": "prop",
+  "name": {
+    "uz": "Bozor rastasi: non",
+    "ru": "Торговый ряд: лепёшки",
+    "en": "Bazaar row: bread"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-bazaar-row-3/low-0.glb",
+        "bytes": 11384,
+        "sha256": "b940804800a2b1b0cd840fd049a7d15b45a51850200a130b2cb53a34738d94c8",
+        "triangles": 864
+      },
+      {
+        "path": "props/prop-bazaar-row-3/low-1.glb",
+        "bytes": 4928,
+        "sha256": "25fe86ebea89d3d937a291a54f4e0daf67ea3da1acc36191e7ebe0e49d79bae9",
+        "triangles": 200
+      },
+      {
+        "path": "props/prop-bazaar-row-3/low-2.glb",
+        "bytes": 2660,
+        "sha256": "135258bc3a1f3e19c2d57d12cd04c0aa04b695d8b5b0ce1b4e140aa3fc7660f9",
+        "triangles": 36
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-bazaar-row-3/low-0.glb",
+        "bytes": 11384,
+        "sha256": "b940804800a2b1b0cd840fd049a7d15b45a51850200a130b2cb53a34738d94c8",
+        "triangles": 864
+      },
+      {
+        "path": "props/prop-bazaar-row-3/low-1.glb",
+        "bytes": 4928,
+        "sha256": "25fe86ebea89d3d937a291a54f4e0daf67ea3da1acc36191e7ebe0e49d79bae9",
+        "triangles": 200
+      },
+      {
+        "path": "props/prop-bazaar-row-3/low-2.glb",
+        "bytes": 2660,
+        "sha256": "135258bc3a1f3e19c2d57d12cd04c0aa04b695d8b5b0ce1b4e140aa3fc7660f9",
+        "triangles": 36
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-bazaar-row-3/low-0.glb",
+        "bytes": 11384,
+        "sha256": "b940804800a2b1b0cd840fd049a7d15b45a51850200a130b2cb53a34738d94c8",
+        "triangles": 864
+      },
+      {
+        "path": "props/prop-bazaar-row-3/low-1.glb",
+        "bytes": 4928,
+        "sha256": "25fe86ebea89d3d937a291a54f4e0daf67ea3da1acc36191e7ebe0e49d79bae9",
+        "triangles": 200
+      },
+      {
+        "path": "props/prop-bazaar-row-3/low-2.glb",
+        "bytes": 2660,
+        "sha256": "135258bc3a1f3e19c2d57d12cd04c0aa04b695d8b5b0ce1b4e140aa3fc7660f9",
+        "triangles": 36
+      }
+    ]
+  },
+  "size": [3.6, 6, 2.95],
+  "source": [
+    {
+      "title": "Bazaar row: bread (own model, pipeline/assets/make/bazaarrow.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-28"
+    }
+  ]
+}
