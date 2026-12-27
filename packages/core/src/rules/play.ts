@@ -238,6 +238,7 @@ export function createPlay(o: PlayOptions) {
     if (!paid.ok) return refuse(paid.why);
     const rows = paid.rows.filter((r) => !isWorld(r.account));
     o.store?.({ player, rows });
+    // shortcut: the height stays, the city is flat; take the road's height when the terrain comes.
     Object.assign(car, { x: to[0], z: to[1], speed: 0 });
     seat.seen = undefined; // it did not drive there
     o.send(
