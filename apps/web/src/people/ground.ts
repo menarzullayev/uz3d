@@ -245,8 +245,12 @@ export function createGround(shut?: (x: number, z: number) => boolean) {
   }
 
   const cellOf = (x: number, z: number) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
-  const wet = (x: number, z: number) =>
-    [...tiles.values()].some((h) => h.water.get(cellOf(x, z))?.some((ring) => within(x, z, ring)));
+  /** Asked many times over for one answer about water: nothing is made anew for it. */
+  function wet(x: number, z: number) {
+    const cell = cellOf(x, z);
+    for (const h of tiles.values()) for (const ring of h.water.get(cell) ?? []) if (within(x, z, ring)) return true;
+    return false;
+  }
 
   /** What water one at this height would stand in: none on a road, a footpath or a deck that leads over it. */
   function water(x: number, z: number, y = Number.NEGATIVE_INFINITY) {
@@ -263,7 +267,8 @@ export function createGround(shut?: (x: number, z: number) => boolean) {
         for (let d = 0.25; d <= ARIQ; d += 0.25) if (!wet(x + way * dx * d, z + way * dz * d)) return d;
         return Number.POSITIVE_INFINITY;
       };
-      if (bank(1) + bank(-1) <= ARIQ + 0.25) return 'shallow' as const;
+      const one = bank(1);
+      if (one <= ARIQ && one + bank(-1) <= ARIQ + 0.25) return 'shallow' as const;
     }
     return 'deep' as const;
   }
