@@ -81,8 +81,8 @@ export function trafficFeature(file: string | undefined, count: number): GameFea
       traffic.obstacles(others);
       for (const b of players) {
         const last = places.get(b);
-        // Joined, or moved by far more than a car goes in a tick: put down there.
-        if (!last || Math.hypot(b.x - last[0], b.z - last[1]) > 20) traffic.vacate(b.x, b.z);
+        // Joined, or moved farther than a car gets even after the line stalled for a moment: put down there.
+        if (!last || Math.hypot(b.x - last[0], b.z - last[1]) > 40) traffic.vacate(b.x, b.z);
         places.set(b, [b.x, b.z]);
       }
       traffic.step(dt, ctx.now() / 1000);

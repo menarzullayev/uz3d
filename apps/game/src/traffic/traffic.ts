@@ -749,31 +749,32 @@ export class Traffic {
   }
 }
 
-/** A path that starts on `from` and is on `to` after `over` metres; both run beside each other. */
-function slide(from: Point[], to: Point[], over: number): Point[] {
-  const dense = (line: Point[]) => {
-    const out: { p: Point; d: number }[] = [{ p: line[0], d: 0 }];
-    for (let i = 1; i < line.length; i++) {
-      const [a, b] = [line[i - 1], line[i]],
-        size = Math.hypot(b[0] - a[0], b[2] - a[2]),
-        d = out[out.length - 1].d;
-      const push = (f: number) =>
-        out.push({
-          p: [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f],
-          d: d + size * f,
-        });
-      // Close points only where the two paths differ: a road can go on for kilometres.
-      for (let at = 2; at < size && d + at < over + 2; at += 2) push(at / size);
-      push(1);
-    }
-    return out;
-  };
-  const a = dense(from),
-    b = dense(to);
-  return b.map(({ p, d }, i) => {
-    const q = a[Math.min(i, a.length - 1)].p,
-      f = Math.min(1, d / over),
+/**
+ * A path that starts on `from` and is on `to` after `over` metres. Both are lanes of one road from the same place, with
+ * the same corners; they are split alike, so that a point of one always goes with the point beside it.
+ */
+export function slide(from: Point[], to: Point[], over: number): Point[] {
+  const old = (i: number) => from[Math.min(i, from.length - 1)],
+    between = (a: Point, b: Point, f: number): Point => [
+      a[0] + (b[0] - a[0]) * f,
+      a[1] + (b[1] - a[1]) * f,
+      a[2] + (b[2] - a[2]) * f,
+    ];
+  /** The point `d` metres along: partly across from `q` to `p`. */
+  const across = (p: Point, q: Point, d: number): Point => {
+    const f = Math.min(1, d / over),
       s = f * f * (3 - 2 * f);
-    return [q[0] + (p[0] - q[0]) * s, p[1], q[2] + (p[2] - q[2]) * s] as Point;
-  });
+    return [q[0] + (p[0] - q[0]) * s, p[1], q[2] + (p[2] - q[2]) * s];
+  };
+  const out = [across(to[0], from[0], 0)];
+  let d = 0;
+  for (let i = 1; i < to.length; i++) {
+    const size = Math.hypot(to[i][0] - to[i - 1][0], to[i][2] - to[i - 1][2]);
+    // Close points only where the two paths differ: a road can go on for kilometres.
+    for (let m = 2; m < size && d + m < over + 2; m += 2)
+      out.push(across(between(to[i - 1], to[i], m / size), between(old(i - 1), old(i), m / size), d + m));
+    d += size;
+    out.push(across(to[i], old(i), d));
+  }
+  return out;
 }

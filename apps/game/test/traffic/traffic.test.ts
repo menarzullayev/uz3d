@@ -7,7 +7,7 @@ import { colour } from '@uz3d/core/physics/signals';
 import type { GameCtx, Player } from '../../src/feature.ts';
 import { fleet, rideHeight, trafficFeature } from '../../src/traffic/index.ts';
 import { type Edge, Roads } from '../../src/traffic/roads.ts';
-import { type Obstacle, Traffic } from '../../src/traffic/traffic.ts';
+import { type Obstacle, slide, Traffic } from '../../src/traffic/traffic.ts';
 import { World } from '../../src/world.ts';
 
 /** A straight road from one node to another, through a point in the middle. */
@@ -278,4 +278,19 @@ test('standing cars hold the brake, and those where a player is put down drive e
   t.obstacles([player]);
   t.vacate(x, z);
   assert.equal(close(), 0);
+});
+
+test('a lane change never strays from the two lanes, however they are cut in a bend', () => {
+  // Six short pieces, a little shorter in the old lane than in the new, then half a kilometre of straight road.
+  const lane = (piece: number, z: number): [number, number, number][] => [
+    ...[0, 1, 2, 3, 4, 5, 6].map((i): [number, number, number] => [i * piece, 0, z]),
+    [500, 0, z],
+  ];
+  const path = slide(lane(1.9, 0), lane(2.1, 3.5), 14);
+  for (const [i, [x, , z]] of path.entries()) {
+    assert.ok(z >= 0 && z <= 3.5, `z ${z}`);
+    assert.ok(i === 0 || x >= path[i - 1][0], `goes back at ${x}`);
+    if (i && x < 14) assert.ok(x - path[i - 1][0] < 3, `a jump to ${x}`);
+  }
+  assert.deepEqual(path.at(-1), [500, 0, 3.5]);
 });
