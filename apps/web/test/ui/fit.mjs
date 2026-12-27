@@ -27,6 +27,15 @@ const env = {
   GAME_PORT: '4570',
   VITE_GAME_URL: 'ws://127.0.0.1:4570/ws',
 };
+// another copy's servers would be checked in place of this one's, and pass for it
+for (const url of [`${API}/health`, 'http://127.0.0.1:4570/health', PAGE])
+  if (
+    await fetch(url).then(
+      () => true,
+      () => false,
+    )
+  )
+    throw new Error(`${url} is already served: stop that one first`);
 const api = spawn(process.execPath, ['apps/api/dist/main.js'], { env, stdio: 'ignore' });
 const game = spawn(process.execPath, ['apps/game/src/main.ts'], { env, stdio: 'ignore' });
 const site = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--port', '4470', '--strictPort'], {
@@ -136,6 +145,8 @@ const audit = () => {
           [b, eb] = areas[j];
         if (ea.contains(eb) || eb.contains(ea) || (a === '#map' && (b === '#speed' || (b === '#street' && vw > vh))))
           continue;
+        // the album is a window the player opens: it lies over the street and what stands on it
+        if (a === '#album' || b === '#album') continue;
         const p = ea.getBoundingClientRect(),
           q = eb.getBoundingClientRect();
         const w = Math.min(p.right, q.right) - Math.max(p.left, q.left),
@@ -195,6 +206,9 @@ try {
         try {
           await page.locator('#menu').tap();
           await pick().tap({ timeout: 15000 });
+          // that this screen did open, and not the driving screen or the menu still standing
+          const opened = screen === 'chat' ? '#chat-form:not([hidden])' : 'dialog[open]:not(:has(.uz-actions))';
+          await page.locator(opened).waitFor({ timeout: 30000 });
           await page.waitForTimeout(1200);
           await see(screen);
         } catch (e) {
@@ -213,7 +227,13 @@ try {
         await page.evaluate((said) => (document.getElementById('renewed').textContent = said), t('city.renewed'));
         await see('renewed');
         await page.evaluate(() => (document.getElementById('renewed').textContent = ''));
+        await page.keyboard.press('b');
+        await page.locator('#album h2').waitFor({ timeout: 30000 });
+        await see('album');
+        await page.keyboard.press('b');
+        await page.locator('#album').waitFor({ state: 'hidden' });
         await page.locator('#menu').tap();
+        await page.locator('dialog[open] .uz-actions').first().waitFor();
         await see('menu');
         await close();
         await page.locator('#map-open').tap();
@@ -254,9 +274,15 @@ try {
           .filter({ visible: true })
           .first()
           .tap();
+        await page
+          .locator('#play button', { hasText: t('play.taxi.cancel') })
+          .filter({ visible: true })
+          .first()
+          .waitFor({ timeout: 30000 });
         await page.waitForTimeout(2500);
         await see('job');
         await page.locator('#top button', { hasText: '🚶' }).tap();
+        await page.locator('#top button', { hasText: '👋' }).waitFor({ timeout: 30000 });
         await page.waitForTimeout(4000);
         await see('foot');
         await page.locator('#menu').tap();

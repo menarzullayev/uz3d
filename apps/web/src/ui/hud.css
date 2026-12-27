@@ -88,6 +88,11 @@ body > #album {
   overflow-y: auto;
 }
 
+/* the album is a window over the street: nothing of what it covers shows through it */
+body > #album {
+  background: rgb(10 30 36);
+}
+
 /* the line about a renewed city stands under the top buttons, where the card is: the card steps down for it */
 body:has(#renewed:not(:empty)) > :is(#play, #album) {
   --uz-step: 4.5rem;
@@ -512,9 +517,11 @@ body > #play .toast {
 /* ---- chat: what is heard stands under the top bar for a while; the open window scrolls back ten minutes ---- */
 
 /* while a line is being written the card gives way: on a phone held sideways they stood over each other.
-   A browser without `:has` keeps both, the line on top */
-body:has(#chat-form:not([hidden])) > #play {
-  visibility: hidden;
+   A wider screen has room for both. A browser without `:has` keeps both, the line on top */
+@media (max-width: 999px) {
+  body:has(#chat-form:not([hidden])) > #play {
+    visibility: hidden;
+  }
 }
 
 #chat {
