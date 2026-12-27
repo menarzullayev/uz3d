@@ -51,39 +51,72 @@ const CELL = 128;
 /** Farther than this from any street there is no street. */
 const LOST = 40 * CELL;
 
+/**
+ * The graph in typed arrays, as the whole city has some hundreds of thousands of points and every order is measured
+ * on it. The edges from node i are those from head[i] up to head[i + 1].
+ */
 interface Graph {
-  x: number[];
-  z: number[];
-  next: [node: number, metres: number][][];
+  x: Float64Array;
+  z: Float64Array;
+  head: Int32Array;
+  to: Int32Array;
+  metres: Float64Array;
+}
+
+/** Edges sorted by the node they leave, in the order they were given. */
+function edges(nodes: number, from: number[], to: ArrayLike<number>) {
+  const head = new Int32Array(nodes + 1);
+  for (const f of from) head[f + 1]++;
+  for (let i = 0; i < nodes; i++) head[i + 1] += head[i];
+  const next = head.slice();
+  const sorted = new Int32Array(from.length);
+  const order = new Int32Array(from.length);
+  from.forEach((f, i) => {
+    const at = next[f]++;
+    sorted[at] = to[i] as number;
+    order[at] = i;
+  });
+  return { head, to: sorted, order };
 }
 
 function build(roads: Road[]): Graph {
-  const g: Graph = { x: [], z: [], next: [] };
-  const ids = new Map<string, number>();
-  const node = (x: number, z: number) => {
-    const key = `${Math.round(x * 10)},${Math.round(z * 10)}`;
+  const x: number[] = [];
+  const z: number[] = [];
+  const ids = new Map<number, number>();
+  const node = (px: number, pz: number) => {
+    // Points closer than a tenth of a metre are one. The city is far narrower than the 200 km this allows.
+    const key = Math.round(px * 10) * 4_000_000 + Math.round(pz * 10);
     let id = ids.get(key);
     if (id === undefined) {
-      id = g.x.push(x) - 1;
-      g.z.push(z);
-      g.next.push([]);
+      id = x.push(px) - 1;
+      z.push(pz);
       ids.set(key, id);
     }
     return id;
   };
+  const from: number[] = [];
+  const to: number[] = [];
   for (const { line, oneWay } of roads) {
     let last = -1;
     for (let i = 0; i + 1 < line.length; i += 2) {
       const at = node(line[i], line[i + 1]);
       if (last >= 0 && last !== at) {
-        const metres = Math.hypot(g.x[at] - g.x[last], g.z[at] - g.z[last]);
-        g.next[last].push([at, metres]);
-        if (!oneWay) g.next[at].push([last, metres]);
+        from.push(last);
+        to.push(at);
+        if (!oneWay) {
+          from.push(at);
+          to.push(last);
+        }
       }
       last = at;
     }
   }
-  return g;
+  const sorted = edges(x.length, from, to);
+  const metres = new Float64Array(from.length);
+  sorted.order.forEach((i, at) => {
+    metres[at] = Math.hypot(x[to[i]] - x[from[i]], z[to[i]] - z[from[i]]);
+  });
+  return { x: Float64Array.from(x), z: Float64Array.from(z), head: sorted.head, to: sorted.to, metres };
 }
 
 /**
@@ -91,38 +124,39 @@ function build(roads: Road[]): Graph {
  * only from here, so that there is always a way there and back and nobody is sent into a dead end of one-way streets.
  */
 function mainPart(g: Graph): number[] {
-  const back: number[][] = g.x.map(() => []);
-  g.next.forEach((edges, from) => {
-    for (const [to] of edges) back[to].push(from);
-  });
-  const seen = new Uint8Array(g.x.length);
+  const nodes = g.x.length;
+  const sources: number[] = [];
+  for (let i = 0; i < nodes; i++) for (let e = g.head[i]; e < g.head[i + 1]; e++) sources.push(i);
+  const back = edges(nodes, Array.from(g.to), sources);
+  const seen = new Uint8Array(nodes);
   const finished: number[] = [];
-  for (let start = 0; start < g.x.length; start++) {
+  for (let start = 0; start < nodes; start++) {
     if (seen[start]) continue;
     seen[start] = 1;
     const stack = [start];
-    const tried = [0];
+    const tried = [g.head[start]];
     while (stack.length) {
       const top = stack.length - 1;
-      const edge = g.next[stack[top]][tried[top]++];
-      if (!edge) {
+      const e = tried[top]++;
+      if (e >= g.head[stack[top] + 1]) {
         finished.push(stack.pop()!);
         tried.pop();
-      } else if (!seen[edge[0]]) {
-        seen[edge[0]] = 1;
-        stack.push(edge[0]);
-        tried.push(0);
+      } else if (!seen[g.to[e]]) {
+        seen[g.to[e]] = 1;
+        stack.push(g.to[e]);
+        tried.push(g.head[g.to[e]]);
       }
     }
   }
   let best: number[] = [];
-  const taken = new Uint8Array(g.x.length);
+  const taken = new Uint8Array(nodes);
   for (let k = finished.length - 1; k >= 0; k--) {
     if (taken[finished[k]]) continue;
     taken[finished[k]] = 1;
     const part = [finished[k]];
     for (let i = 0; i < part.length; i++) {
-      for (const from of back[part[i]]) {
+      for (let e = back.head[part[i]]; e < back.head[part[i] + 1]; e++) {
+        const from = back.to[e];
         if (!taken[from]) {
           taken[from] = 1;
           part.push(from);
@@ -142,76 +176,95 @@ interface Start {
   z: number;
 }
 
-/** The shortest way from any of the starts to a node (A*). */
-function shortest(g: Graph, starts: Start[], to: number): Way | undefined {
-  const left = (i: number) => Math.hypot(g.x[i] - g.x[to], g.z[i] - g.z[to]);
-  const dist = new Map<number, number>();
-  const first = new Map<number, Start>();
-  const prev = new Map<number, number>();
-  const heap: [number, number][] = [];
-  const closed = new Set<number>();
-  const push = (item: [number, number]) => {
-    let i = heap.push(item) - 1;
-    for (let up = (i - 1) >> 1; i > 0 && heap[up][0] > item[0]; i = up, up = (i - 1) >> 1) heap[i] = heap[up];
-    heap[i] = item;
+/**
+ * The shortest way from any of the starts to a node (A*). The same arrays serve every search: `asked` tells which
+ * entries are this search's, so nothing has to be cleared or made again.
+ */
+function router(g: Graph) {
+  const nodes = g.x.length;
+  const dist = new Float64Array(nodes);
+  const prev = new Int32Array(nodes);
+  const first = new Int32Array(nodes);
+  const asked = new Uint32Array(nodes);
+  const closed = new Uint32Array(nodes);
+  let search = 0;
+  /** A binary heap in two arrays: what the way through a node will at least measure, and the node. */
+  const keys: number[] = [];
+  const items: number[] = [];
+  const push = (key: number, item: number) => {
+    let i = keys.length;
+    for (let up = (i - 1) >> 1; i > 0 && keys[up] > key; i = up, up = (i - 1) >> 1) {
+      keys[i] = keys[up];
+      items[i] = items[up];
+    }
+    keys[i] = key;
+    items[i] = item;
   };
   const pop = () => {
-    const top = heap[0];
-    const last = heap.pop()!;
-    if (heap.length) {
+    const top = items[0];
+    const key = keys.pop()!;
+    const item = items.pop()!;
+    if (keys.length) {
       let i = 0;
-      for (let c = 1; c < heap.length; i = c, c = 2 * c + 1) {
-        if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++;
-        if (heap[c][0] >= last[0]) break;
-        heap[i] = heap[c];
+      for (let c = 1; c < keys.length; i = c, c = 2 * c + 1) {
+        if (c + 1 < keys.length && keys[c + 1] < keys[c]) c++;
+        if (keys[c] >= key) break;
+        keys[i] = keys[c];
+        items[i] = items[c];
       }
-      heap[i] = last;
+      keys[i] = key;
+      items[i] = item;
     }
     return top;
   };
-  for (const s of starts) {
-    if (s.metres >= (dist.get(s.node) ?? Number.POSITIVE_INFINITY)) continue;
-    dist.set(s.node, s.metres);
-    first.set(s.node, s);
-    push([s.metres + left(s.node), s.node]);
-  }
-  while (heap.length) {
-    const [, at] = pop();
-    if (at === to) {
-      const line = [g.x[to], g.z[to]];
-      let i = to;
-      for (let up = prev.get(i); up !== undefined; up = prev.get(i)) {
-        i = up;
-        line.unshift(g.x[i], g.z[i]);
+  return (starts: Start[], to: number): Way | undefined => {
+    search++;
+    keys.length = 0;
+    items.length = 0;
+    const left = (i: number) => Math.hypot(g.x[i] - g.x[to], g.z[i] - g.z[to]);
+    /** Takes this way to a node if it is the shortest so far. */
+    const reach = (node: number, metres: number, from: number, start: number) => {
+      if (asked[node] === search && metres >= dist[node]) return;
+      asked[node] = search;
+      dist[node] = metres;
+      prev[node] = from;
+      first[node] = start;
+      push(metres + left(node), node);
+    };
+    starts.forEach((s, i) => reach(s.node, s.metres, -1, i));
+    while (keys.length) {
+      const at = pop();
+      if (at === to) {
+        const line = [g.x[to], g.z[to]];
+        let i = to;
+        for (; prev[i] >= 0; i = prev[i]) line.unshift(g.x[prev[i]], g.z[prev[i]]);
+        const { x, z } = starts[first[i]];
+        if (Math.hypot(x - g.x[i], z - g.z[i]) > 0.5) line.unshift(x, z);
+        return { metres: dist[to], line };
       }
-      const { x, z } = first.get(i)!;
-      if (Math.hypot(x - g.x[i], z - g.z[i]) > 0.5) line.unshift(x, z);
-      return { metres: dist.get(to)!, line };
+      if (closed[at] === search) continue;
+      closed[at] = search;
+      for (let e = g.head[at]; e < g.head[at + 1]; e++) reach(g.to[e], dist[at] + g.metres[e], at, first[at]);
     }
-    if (closed.has(at)) continue;
-    closed.add(at);
-    for (const [next, metres] of g.next[at]) {
-      const d = dist.get(at)! + metres;
-      if (d < (dist.get(next) ?? Number.POSITIVE_INFINITY)) {
-        dist.set(next, d);
-        prev.set(next, at);
-        push([d + left(next), next]);
-      }
-    }
-  }
-  return undefined;
+    return undefined;
+  };
 }
 
 /** `Streets` made of lines. shortcut: turn restrictions are not kept; add them when a job route must obey signs. */
 export function streetsOf(roads: Road[]): Streets {
   const g = build(roads);
+  const shortest = router(g);
   const cells = new Map<string, number[]>();
   const part = mainPart(g);
   const inMain = new Uint8Array(g.x.length);
   for (const i of part) inMain[i] = 1;
   /** The longest piece between two points: how far round a car a street passing it may have its ends. */
   let longest = 0;
-  for (const i of part) for (const [to, m] of g.next[i]) if (inMain[to] && m > longest) longest = m;
+  for (const i of part) {
+    for (let e = g.head[i]; e < g.head[i + 1]; e++) {
+      if (inMain[g.to[e]] && g.metres[e] > longest) longest = g.metres[e];
+    }
+  }
   for (const i of part) {
     const key = `${Math.floor(g.x[i] / CELL)}:${Math.floor(g.z[i] / CELL)}`;
     const cell = cells.get(key);
@@ -249,7 +302,8 @@ export function streetsOf(roads: Road[]): Streets {
     if (node < 0) return starts;
     let best = Number.POSITIVE_INFINITY;
     each(px, pz, Math.hypot(g.x[node] - px, g.z[node] - pz) + longest, (a) => {
-      for (const [b, m] of g.next[a]) {
+      for (let e = g.head[a]; e < g.head[a + 1]; e++) {
+        const [b, m] = [g.to[e], g.metres[e]];
         if (!inMain[b]) continue;
         const [dx, dz] = [g.x[b] - g.x[a], g.z[b] - g.z[a]];
         const t = Math.max(0, Math.min(1, ((px - g.x[a]) * dx + (pz - g.z[a]) * dz) / (m * m)));
@@ -298,7 +352,7 @@ export function streetsOf(roads: Road[]): Streets {
     way(from, to) {
       const starts = join(from);
       const goal = nearest(to);
-      return !starts.length || goal < 0 ? undefined : shortest(g, starts, goal);
+      return !starts.length || goal < 0 ? undefined : shortest(starts, goal);
     },
   };
 }
