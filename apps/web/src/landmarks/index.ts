@@ -2,7 +2,7 @@
 // listed in its registry entry (`place.replaces`); the world does not draw those.
 import type { AssetEntry } from '@uz3d/core';
 import type { Feature } from '../engine/feature.ts';
-import { createBell, createHands, type Dials } from './clock.ts';
+import { createBell, createHands, type Dials, struck } from './clock.ts';
 import { createLibrary } from './library.ts';
 import { placeLandmark } from './place.ts';
 
@@ -39,7 +39,7 @@ const landmarks: Feature = {
           const { towers, clock } = specs?.[entry.code] ?? {};
           if (towers && clock) {
             const hands = createHands({ towers, clock });
-            lod.add(hands.group);
+            levels[0].add(hands.group); // further away they are smaller than a pixel
             clocks.push({ hands, at: lod.position });
           }
           scene.add(lod);
@@ -50,7 +50,7 @@ const landmarks: Feature = {
     const eye = ctx.stage.camera.position;
     for (const c of clocks) {
       const hour = c.hands.set(Date.now());
-      if (c.hour !== undefined && hour !== c.hour) {
+      if (c.hour !== undefined && hour !== c.hour && struck(Date.now())) {
         const near = 1 - Math.hypot(eye.x - c.at.x, eye.z - c.at.z) / 600;
         ring(near * (ctx.find('sound')?.volume ?? 1));
       }

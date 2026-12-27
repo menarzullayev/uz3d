@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { assetEntry } from '@uz3d/core';
 import * as THREE from 'three';
-import { createHands, tashkent } from '../../src/landmarks/clock.ts';
+import { createHands, struck, tashkent } from '../../src/landmarks/clock.ts';
 import { placeLandmark, reaches } from '../../src/landmarks/place.ts';
 
 const root = new URL('../../../../', import.meta.url);
@@ -44,4 +44,6 @@ test('the chimes show Tashkent time', () => {
   const hands = createHands({ towers: specs['lm-chimes'].towers, clock: specs['lm-chimes'].clock });
   assert.equal(hands.group.children.length, 8); // two towers, four dials each
   assert.equal(hands.set(Date.UTC(2026, 11, 27, 10, 30)), 15);
+  assert.ok(struck(Date.UTC(2026, 11, 27, 11, 0, 1)));
+  assert.ok(!struck(Date.UTC(2026, 11, 27, 11, 30))); // back from a long sleep
 });

@@ -21,6 +21,9 @@ export function tashkent(ms: number) {
   };
 }
 
+/** True in the first minute of an hour: a tab that was asleep on the hour does not ring late. */
+export const struck = (ms: number) => ms % 3_600_000 < 60_000;
+
 export function createHands({ clock, towers }: Dials) {
   const group = new THREE.Group();
   const material = new THREE.MeshBasicMaterial({ color: 0x14100d });
@@ -62,10 +65,10 @@ export function createBell() {
   let audio: AudioContext | undefined;
   const wake = () => {
     audio ??= new AudioContext();
-    void audio.resume();
+    if (audio.state !== 'running') void audio.resume();
   };
-  addEventListener('pointerdown', wake, { once: true });
-  addEventListener('keydown', wake, { once: true });
+  // A finger going down does not count as a touch for the browser; lifting it does.
+  for (const type of ['keydown', 'pointerdown', 'pointerup'] as const) addEventListener(type, wake);
   return (loudness: number) => {
     if (audio?.state !== 'running' || loudness <= 0.01) return;
     for (const start of [0, 1.6])
