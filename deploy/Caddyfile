@@ -77,7 +77,15 @@
 			path /mod /mod/* /staff /staff/*
 		}
 		respond @staff 404
+		# The account server asks for this word too on the staff's routes, a second wall should the rule above be broken.
+		# Only the house port says it; what a client from outside says itself is taken off.
+		@inside not vars {http.request.local.port} 81
+		reverse_proxy @inside uz3d-api:4600 {
+			header_up X-Uz3d-House 1
+			header_up X-Forwarded-For {client_ip}
+		}
 		reverse_proxy uz3d-api:4600 {
+			header_up -X-Uz3d-House
 			header_up X-Forwarded-For {client_ip}
 		}
 	}

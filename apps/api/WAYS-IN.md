@@ -19,7 +19,9 @@ Sinov serverida (`deploy/server.sh`):
 
 Proksi (`deploy/Caddyfile`): `/ws` va `/health/game` öyin serveriga, `/api/*` hisob xizmatiga; `X-Forwarded-For` ni
 özi yozadi; 81-portda istalgan xususiy manzildan kelgan `Cf-Connecting-Ip` ga işonadi. 81-portda `404`: `/api/mod*`, `/api/staff*`, `/panel*`,
-`/check*`. Faqat uy tarmoğida (80-port) `GET /check/report`
+`/check*`. `/mod` va `/staff` uçun ikkinçi devor:
+proksi 80-portdan kelgan sörovga `X-Uz3d-House: 1` qöyadi (81-portda mijoz yozganini olib taşlaydi); proksi ortidagi
+API (`API_TRUST_PROXY` berilgan) busiz bu yöllarga `404` deydi. Faqat uy tarmoğida (80-port) `GET /check/report`
 parolsiz: sörov satri va `User-Agent` `/reports/check.log` ga yoziladi, `deploy/check/iphone.mjs` uni tozalab öqiydi.
 Serverga boşqaruv yöli — SSH: `deploy/staging.mjs` kodni yuklab, öşa yerda bajaradi.
 
