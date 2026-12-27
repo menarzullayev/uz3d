@@ -168,7 +168,8 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd, ground?: Ground) {
       report();
     } else if (state === 'foot' && me && w.grounded) {
       const spot = doorSpot(car.x, car.z, car.yaw, halfWidth());
-      if (Math.hypot(w.x - spot.x, w.z - spot.z) > 2.5) return;
+      // Not from under the bridge the car stands on, or from the bridge over it.
+      if (Math.hypot(w.x - spot.x, w.z - spot.z) > 2.5 || Math.abs(w.y - car.y) > 2) return;
       Object.assign(w, { x: spot.x, z: spot.z, yaw: spot.yaw, speed: 0, pace: 0 });
       me.action = 'drive';
       wait = crowd.seconds(look.body, 'getin');

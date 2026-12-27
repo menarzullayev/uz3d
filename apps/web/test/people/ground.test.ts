@@ -80,3 +80,13 @@ test('tiles come and go: walls, streets and heights with them', () => {
   // Over a tile that is not there, one stays at the height one has.
   assert.equal(ground.floor(TILE + 80, 80, 7), 7);
 });
+
+test('a deck that reaches across a tile border holds on both sides of it', () => {
+  const ground = createGround();
+  const flat = { heights: Array(289).fill(0), buildings: [], posts: [] };
+  // A bridge 6 m up, 3 m south of the border between two tiles, 10 m wide.
+  ground.add('0/0_0', 0, 0, { ...flat, roads: [road('high', [20, TILE - 3, 60, TILE - 3, 100, TILE - 3], [0, 6, 0])] });
+  ground.add('0/0_1', 0, TILE, { ...flat, roads: [] });
+  assert.ok(ground.floor(60, TILE - 0.5, 6.3) > 5.5);
+  assert.ok(ground.floor(60, TILE + 0.5, 6.3) > 5.5);
+});
