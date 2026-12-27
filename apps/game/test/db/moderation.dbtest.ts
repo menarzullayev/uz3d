@@ -396,3 +396,45 @@ test('the number made up for a hidden driver stays when whoever blocked them com
   assert.equal(await plate(), first);
   two.ws.close();
 });
+
+test('a ticket from before a sign-out does not push off the line opened after it', async () => {
+  const a = await account();
+  const s = await startServer({
+    chatAfter: 0,
+    host: '127.0.0.1',
+    port: 0,
+    maxPlayers: 4,
+    city: 't',
+    spawn: [0, 0, 0, 0],
+    // the token says when the ticket was signed
+    identify: async (issued) => ({ account: a, guest: false, name: 'x', adult: true, issued: Number(issued) }),
+    features: [moderationFeature({ url, everySeconds: 1000 })],
+  });
+  const line = async (issued: number) => {
+    const c = await connect(s.port);
+    c.hello(String(issued));
+    return c;
+  };
+  const now = Math.floor(Date.now() / 1000);
+  const first = await line(now - 5);
+  await first.welcome();
+  await new Promise((ok) => setTimeout(ok, 1000)); // the listener is there a moment after the start
+  await db.query(`select pg_notify('moderation', $1)`, [`out:${a}`]);
+  await first.error('signed-out');
+  const again = await line(now + 5);
+  await again.welcome();
+  const late = await line(now - 5);
+  await late.error('signed-out');
+  assert.equal(
+    late.slow.some((m) => m.type === 'welcome'),
+    false,
+  );
+  again.say({ type: 'chat', text: 'still here' });
+  await until(() => again.slow.some((m) => m.type === 'chat' && m.text === 'still here'), 'heard');
+  assert.equal(
+    again.slow.some((m) => m.type === 'error'),
+    false,
+  );
+  again.ws.close();
+  await s.stop();
+});

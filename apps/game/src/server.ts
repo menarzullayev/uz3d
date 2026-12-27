@@ -267,6 +267,11 @@ export async function startServer(o: Options) {
     if ((c.state as Client['state']) === 'closed') return;
     if (!who) return refuse(ws, 'bad-token');
     if (o.adultsOnly && !who.adult) return refuse(ws, 'adults-only');
+    // before the account's open line is touched: who is turned away must not push it off
+    for (const f of features) {
+      const no = guard(f.name, () => f.turnsAway?.(who!));
+      if (no) return refuse(ws, no);
+    }
     const old = sessions.get(who.account);
     let over = () => {};
     const mine = { ws, client: c, over: new Promise<void>((done) => (over = done)) };

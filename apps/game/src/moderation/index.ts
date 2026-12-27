@@ -1,6 +1,6 @@
 // Bans, chat mutes and blocks, as the account service wrote them, applied to who is playing now.
 import pg from 'pg';
-import type { GameCtx, GameFeature, Player } from '../feature.ts';
+import type { GameCtx, GameFeature, Identity, Player } from '../feature.ts';
 import { isAccount } from '../save/saves.ts';
 import { TICKET_SECONDS } from '../ticket.ts';
 
@@ -106,12 +106,13 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
       if (r) r.banned = true;
     }
   };
+  // also for whoever held a ticket ready, or was on the way in when the notice came
+  const signedOut = (who: Identity) => (who.issued ?? Infinity) <= (out.get(who.account) ?? -Infinity);
   /** The line is closed; asking for a new ticket then says that the account may not play. */
   const enforce = () => {
     for (const p of [...inside])
       if (rules.get(p.account)?.banned) ctx.kick(p.body.id, 'banned');
-      // also for whoever held a ticket ready, or was on the way in when the notice came
-      else if ((p.issued ?? Infinity) <= (out.get(p.account) ?? -Infinity)) ctx.kick(p.body.id, 'signed-out');
+      else if (signedOut(p)) ctx.kick(p.body.id, 'signed-out');
   };
 
   const report = (e: Error) => console.error('moderation database:', e.message);
@@ -243,6 +244,7 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
       await read([who.account]);
       return undefined;
     },
+    turnsAway: (who) => (signedOut(who) ? 'signed-out' : undefined),
     join(p) {
       inside.add(p);
       if (!isAccount(p.account)) clear.add(p.account);

@@ -60,6 +60,8 @@ export interface GameFeature {
   spawn?(who: Identity): Promise<[number, number, number, number] | undefined>;
   join?(p: Player): void | Promise<void>;
   leave?(p: Player): void | Promise<void>;
+  /** A code saying why this one does not come in, asked before anything is done for them. */
+  turnsAway?(who: Identity): string | undefined;
   /** A code saying why this player may not do this, asked before anybody handles the message. */
   refuses?(p: Player, m: SlowFromClient): string | undefined;
   /** A validated slow message the server itself does not handle. Return true, at once, if it is yours. */
