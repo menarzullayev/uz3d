@@ -379,6 +379,69 @@ body > #play .toast {
   background: none;
 }
 
+/* ---- chat: what is heard stands under the top bar for a while ---- */
+
+#chat {
+  position: fixed;
+  left: 12px;
+  top: calc(env(safe-area-inset-top) + 72px);
+  width: min(360px, calc(100% - 24px));
+  pointer-events: none;
+}
+
+#chat-log {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#chat-log li {
+  justify-self: start;
+  padding: 4px 10px;
+  border-radius: 9px;
+  background: rgb(13 27 54 / 80%);
+  color: #fff;
+  font: 500 0.9rem / 1.3 var(--uz-text);
+  overflow-wrap: anywhere;
+}
+
+/* gone after a while, and back while one is writing */
+#chat-log li[data-old] {
+  display: none;
+}
+
+#chat[data-open] #chat-log li[data-old] {
+  display: block;
+}
+
+#chat-form {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 6px;
+  pointer-events: auto;
+}
+
+#chat-form[hidden] {
+  display: none;
+}
+
+#chat-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  box-sizing: border-box;
+}
+
+/* the buttons above take two rows on a narrow phone */
+@media (max-width: 420px) {
+  #chat {
+    top: calc(env(safe-area-inset-top) + 124px);
+  }
+}
+
 /* ---- the loading screen: an enamel sign with the atlas stripe ---- */
 
 #wait {

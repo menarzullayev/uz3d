@@ -4,6 +4,7 @@ import { Flag, TILE } from '@uz3d/core';
 import { type Lang, translate } from '@uz3d/i18n';
 import type { Ctx } from '../engine/feature.ts';
 import { followTiles } from '../vehicles/tiles.ts';
+import { createChat } from './chat.ts';
 import { clockText, type Picture, paint, startMap } from './minimap.ts';
 import { openOnce } from './open.ts';
 import { createRenewal } from './renew.ts';
@@ -115,6 +116,23 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
   // Listened to from the moment the server places the player, which comes before the album. This starts before the line
   // does (`net` waits for the cars), so the greeting cannot go by unheard.
   let listening = false;
+  const chat = createChat(
+    {
+      box: byId('chat'),
+      button: byId('chat-open') as HTMLButtonElement,
+      log: byId('chat-log'),
+      form: byId('chat-form') as HTMLFormElement,
+      input: byId('chat-text') as HTMLInputElement,
+    },
+    (text) => ctx.find('link')?.send({ type: 'chat', text }) === true,
+    () => translate(lang, 'chat.offline'),
+  );
+  /** The sender's name; somebody who has just gone out of sight has none left. */
+  const sender = (id: number) => {
+    const link = ctx.find('link');
+    if (id === link?.id) return translate(lang, 'chat.you');
+    return link?.others().find((o) => o.id === id)?.look.name ?? translate(lang, 'chat.someone');
+  };
   // the version of the city the server has read
   let served: string | undefined;
   const renewal = createRenewal(
@@ -126,6 +144,10 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
   ctx.on('net:place', () => {
     if (listening) return;
     listening = true;
+    ctx.find('link')?.on('chat', (m) => chat.hear(sender(m.from), m.text));
+    ctx.find('link')?.on('error', (m) => {
+      if (m.code === 'muted') chat.note(translate(lang, 'chat.muted'));
+    });
     ctx.find('link')?.on('welcome', (m) => {
       served = m.tiles;
     });
@@ -178,6 +200,7 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
     // still: not moving, and not in the middle of typing into a window
     const still = () => Math.abs(player?.speed ?? 0) < 0.5 && !document.querySelector('dialog[open]');
     renewal(served, ctx.find('cityIndex')?.version, still, dt);
+    chat.available(ctx.find('link')?.state === 'in');
     if (waited < every || !player) return;
     waypoint.move(waited, player.position.x, player.position.z);
     help.hidden = (toldFor[Number(walking)] -= waited) < 0;
