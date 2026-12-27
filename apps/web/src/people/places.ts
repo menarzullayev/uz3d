@@ -22,34 +22,53 @@ export interface Place {
 export const REACH = 1.5;
 
 /** What one walks on and into inside a place. `y` is where the feet are when one comes in. */
-export function solidsOf({ decks, walls }: Place, y: number): Solids {
+export function solidsOf({ decks, walls }: Place, y: number) {
   const triangles = Array.from({ length: decks.length / 9 }, (_, i) => decks.slice(9 * i, 9 * i + 9));
-  const rings = walls.map((w) => ({ y: w.y, solids: city([w.outline], [], () => {}) }));
+  // The walls of one band of heights are looked up together: a hall has hundreds of them.
+  // A loop: `Map.groupBy` is missing from Safari before 17.4.
+  const bands = new Map<string, Place['walls']>();
+  for (const w of walls) bands.set(`${w.y}`, [...(bands.get(`${w.y}`) ?? []), w]);
+  const rings = [...bands.values()].map((band) => ({
+    y: band[0].y,
+    solids: city(
+      band.map((w) => w.outline),
+      [],
+      () => {},
+    ),
+  }));
   /** The feet as last asked about: which walls stand is a matter of height. */
   let feet = y;
+  /** The highest floor one can step onto from `from`; out of reach where there is none. */
+  function highest(x: number, z: number, from: number) {
+    let top = Number.NEGATIVE_INFINITY;
+    for (const triangle of triangles) {
+      const h = under(triangle, x, z);
+      if (h !== undefined && h <= from + FOOT.step && h > top) top = h;
+    }
+    return top === Number.NEGATIVE_INFINITY ? Number.POSITIVE_INFINITY : top;
+  }
   return {
+    highest,
     /** Out of reach where the place has no floor, so that nobody walks off its edge. */
-    floor(x, z, from = feet) {
+    floor(x: number, z: number, from = feet) {
       feet = from;
-      let top = Number.NEGATIVE_INFINITY;
-      for (const triangle of triangles) {
-        const h = under(triangle, x, z);
-        if (h !== undefined && h <= from + FOOT.step && h > top) top = h;
-      }
-      return top === Number.NEGATIVE_INFINITY ? Number.POSITIVE_INFINITY : top;
+      return highest(x, z, from);
     },
-    push(x, z, radius) {
+    push(x: number, z: number, radius: number): [number, number] {
       // Twice: pushed out of one wall of a corner, one may stand in the other.
       for (let pass = 0; pass < 2; pass++)
         for (const ring of rings) if (feet >= ring.y[0] && feet <= ring.y[1]) [x, z] = ring.solids.push(x, z, radius);
       return [x, z];
     },
-  };
+  } satisfies Solids & { highest: typeof highest };
 }
 
-/** The place whose floor is under these feet. */
+/** The place whose floor is under these feet, or under one who is in the middle of a jump there. */
 export const placeAt = (places: Place[], x: number, y: number, z: number) =>
-  places.find((p) => Math.abs(solidsOf(p, y).floor(x, z) - y) < 0.5);
+  places.find((p) => {
+    const above = y - solidsOf(p, y).highest(x, z, y);
+    return above > -0.5 && above < 1.2;
+  });
 
 /** The door within reach: from the street any place's, from inside the doors of the place one is in. */
 export function doorAt(places: Place[], inside: Place | undefined, x: number, y: number, z: number) {

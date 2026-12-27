@@ -9,10 +9,10 @@ import type {} from '../vehicles/drive.ts';
 import type {} from '../vehicles/index.ts';
 import type {} from '../world/index.ts';
 import type { Crowd, Person } from './crowd.ts';
-import { type Box, city, doorSpot, type Keys, reachable, type Solids, walk, walker } from './foot.ts';
+import { type Box, city, doorSpot, type Keys, reachable, walk, walker } from './foot.ts';
 import type { Ground } from './ground.ts';
 import { type Kind, lookFor, WARDROBE, winterAt } from './looks.ts';
-import { doorAt, type Place, placeAt, solidsOf } from './places.ts';
+import { doorAt, type Place, placeAt, REACH, solidsOf } from './places.ts';
 
 const KEYS: Record<string, keyof Keys> = {
   KeyW: 'forward',
@@ -77,7 +77,7 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd, ground?: Ground, places: Pla
   let shut = 0;
   const held = new Set<keyof Keys>();
   /** The place one is inside of, with its own floor and walls instead of the city's. */
-  let inside: { place: Place; solids: Solids } | undefined;
+  let inside: { place: Place; solids: ReturnType<typeof solidsOf> } | undefined;
 
   const button = document.createElement('button');
   button.type = 'button';
@@ -126,6 +126,8 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd, ground?: Ground, places: Pla
   let shown = '';
   function offer() {
     at = state === 'foot' && w.grounded ? doorAt(places, inside?.place, w.x, w.y, w.z) : undefined;
+    // Not from a bridge over the door.
+    if (at && !inside && Math.abs(w.y - solids.floor(at.door.street.x, at.door.street.z)) > REACH) at = undefined;
     const lang = (ctx.find('lang' as never) as keyof Place['name'] | undefined) ?? 'uz';
     const text = !at
       ? ''
@@ -303,7 +305,9 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd, ground?: Ground, places: Pla
           if (Math.hypot(qx - px, qz - pz) > 0.01) break;
           [x, z] = [px, pz];
         }
-        want.set(x, w.y + 2.1, z);
+        // Over the stairs behind, not under them.
+        const stair = inside.solids.highest(x, z, w.y + 2.1);
+        want.set(x, Number.isFinite(stair) ? Math.max(w.y + 2.1, stair + 1) : w.y + 2.1, z);
       } else {
         const [x, z] = walls.push(w.x - Math.sin(w.look) * 4, w.z - Math.cos(w.look) * 4, 0.3);
         // Not inside the hill behind.

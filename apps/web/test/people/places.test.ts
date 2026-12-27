@@ -39,6 +39,8 @@ test('a door is used from its own side and level', () => {
   assert.equal(doorAt([hall], hall, 0, -4, 1), undefined);
   assert.equal(placeAt([hall], 0, -8, 0), hall);
   assert.equal(placeAt([hall], 0, 0, 0), undefined);
+  // In the middle of a jump one is still inside: the server may put a player back there.
+  assert.equal(placeAt([hall], 0, -7.1, 0), hall);
 });
 
 test('every place in the repository can be come into', () => {
@@ -49,7 +51,9 @@ test('every place in the repository can be come into', () => {
     assert.ok(place.name.uz && place.name.ru && place.name.en, `${file}: names`);
     assert.equal(place.decks.length % 9, 0, `${file}: decks`);
     assert.ok(place.doors.length, `${file}: doors`);
-    for (const { inside } of place.doors) {
+    for (const { street, inside } of place.doors) {
+      // The server lets a player on foot jump 18 m at most.
+      assert.ok(Math.hypot(street.x - inside.x, street.z - inside.z) < 17, `${file}: a door's two ends are too far`);
       assert.equal(placeAt([place], inside.x, inside.y, inside.z), place, `${file}: no floor inside a door`);
       const [x, z] = solidsOf(place, inside.y).push(inside.x, inside.z, 0.3);
       assert.ok(Math.hypot(x - inside.x, z - inside.z) < 0.01, `${file}: a wall at a door`);
