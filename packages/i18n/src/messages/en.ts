@@ -77,6 +77,7 @@ export default {
   'map.km': '{n} km',
   'foot.leave': 'Get out of the car',
   'foot.enter': 'Get into the car',
+  'foot.clothes': 'Change clothes',
   'hud.car': 'Car',
   'hud.car.change': 'Change car',
   'hud.paint': 'Colour',
