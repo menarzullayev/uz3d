@@ -372,7 +372,8 @@ async function main() {
     input: fs.createReadStream(path.join(build, 'buildings.ndjson')),
   }))
     if (line) buildings.push(JSON.parse(line));
-  const { areas, trees: mapped } = JSON.parse(fs.readFileSync(path.join(build, 'areas.json'), 'utf8')) as Areas;
+  const flat = JSON.parse(fs.readFileSync(path.join(build, 'areas.json'), 'utf8')) as Areas;
+  const { areas } = flat;
   const graph = JSON.parse(fs.readFileSync(path.join(build, 'roads.json'), 'utf8')) as Graph & { roads: Road[] };
   const { roads } = graph;
   // The map window of the client wants the whole city's main streets at once.
@@ -480,7 +481,7 @@ async function main() {
   const built = covered([...buildings.map((b) => b.rings), ...bare], 2);
   console.log(`Progress: planting trees, elapsed ${elapsed().toFixed(0)} s, ETA about 40 s`);
   const planted = new Map<string, Tree[]>();
-  for (const tree of plant(roads, { areas, trees: mapped }, built, clear(roads))) {
+  for (const tree of plant(roads, flat, built, clear(roads))) {
     const key = tileKey(tileAt(tree.x, tree.z));
     const list = planted.get(key);
     if (list) list.push(tree);
