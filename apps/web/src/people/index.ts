@@ -2,9 +2,8 @@
 import * as THREE from 'three';
 import type { Feature } from '../engine/feature.ts';
 import { type Crowd, createCrowd, loadModel } from './crowd.ts';
-import { lookFor, random } from './looks.ts';
 import { startOnFoot } from './onfoot.ts';
-import { followWalkers } from './walkers.ts';
+import { AROUND, startPedestrians } from './pedestrians.ts';
 
 declare module '../engine/feature.ts' {
   interface Services {
@@ -14,7 +13,7 @@ declare module '../engine/feature.ts' {
 
 /** Room for everyone on the street and the players around. */
 const CAPACITY = 800;
-let walk: ((dt: number) => void) | undefined;
+let pedestrians: ((dt: number) => void) | undefined;
 let onFoot: ((dt: number) => void) | undefined;
 
 export const people: Feature = {
@@ -35,18 +34,24 @@ export const people: Feature = {
     scene.add(crowd.mesh);
     ctx.provide('people', crowd);
     if (ctx.find('player') && ctx.find('fleet')) onFoot = startOnFoot(ctx, crowd);
-    // Until the city sends its own pedestrians, the walkers of the prototype city get real bodies.
-    const walkers = ctx.find('world')?.people;
-    if (!walkers) return;
+    const world = ctx.find('world');
+    if (!world) return;
+    // The box people of the prototype city give way to ours.
     for (const o of scene.children)
-      if (o instanceof THREE.InstancedMesh && o.instanceMatrix.array === walkers.matrices) o.visible = false;
-    const count = Math.min(walkers.count, Number(ctx.params.get('walkers') ?? walkers.count));
-    const rnd = random(7);
-    const cast = Array.from({ length: count }, (_, i) => crowd.add(lookFor(i), { onPhone: rnd() < 0.08 }));
-    walk = followWalkers(walkers.matrices, cast);
+      if (o instanceof THREE.InstancedMesh && o.instanceMatrix.array === world.people.matrices) o.visible = false;
+    // ?walkers=0 leaves the streets empty, ?hour=18 shows the city at that hour.
+    const [radius, most] = AROUND[quality.tier];
+    const asked = Number(ctx.params.get('walkers') ?? most);
+    const hour = ctx.params.get('hour');
+    if (asked > 0)
+      pedestrians = startPedestrians(scene, crowd, world.streets, ctx.stage.camera, {
+        radius,
+        most: Math.min(asked, CAPACITY - 100),
+        hour: hour === null ? undefined : Number(hour),
+      });
   },
   update(dt, ctx) {
-    walk?.(dt);
+    pedestrians?.(dt);
     onFoot?.(dt);
     ctx.find('people')?.update(dt, ctx.stage.camera.position);
   },

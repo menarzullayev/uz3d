@@ -18,7 +18,7 @@ import { ACTIONS, type Action } from './motion.ts';
 
 const params = new URLSearchParams(location.search);
 const show = params.get('show') ?? 'crowd';
-if (show !== 'street') params.set('walkers', '0');
+if (show !== 'street' && show !== 'game') params.set('walkers', '0');
 if (show !== 'game') params.set('still', '');
 const stage = createStage(document.getElementById('view') as HTMLCanvasElement, chooseTier(params));
 const ctx = createCtx(stage, params);
