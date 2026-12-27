@@ -37,7 +37,7 @@ const VIEWS: Record<'low' | 'high', View[]> = {
     ['map', [0, 600, 1], [0, 0, 0]],
   ],
 };
-const PORT = Number(process.env.UZ3D_VISUAL_PORT ?? 4483);
+const PORT = Number(process.env.UZ3D_VISUAL_PORT ?? 0); // 0: any free one, so two checkouts can compare at once
 
 /** Draws every view of one checkout into `picture(name)`. Time stands still, so two runs give the same pixels. */
 async function draw(browser: Browser, checkout: string, picture: (name: string) => string) {
