@@ -1,11 +1,13 @@
 // Model viewer for development: /src/landmarks/view.html?asset=<code>&tier=low|mid|high
 // Without ?asset every model stands in a grid at its real size; with it, all levels of one model, near to far.
+// ?eye=x,y,z&look=x,y,z puts the camera there, to stand inside a hall.
 // ?sheet&level=N draws one framed tile per model, to review a whole pack at once; &kind=plant narrows the list.
 import type { AssetEntry } from '@uz3d/core';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { chooseTier, createStage } from '../engine/stage.ts';
 import { createLibrary } from './library.ts';
+import { lit } from './places.ts';
 import { wind } from './wind.ts';
 
 const entries = Object.values(
@@ -104,6 +106,15 @@ orbit.target.copy(centre);
 orbit.maxPolarAngle = 1.55;
 const distance = Math.max(size.x + 1.5, size.y * 2, size.z * 1.5) / stage.camera.aspect ** 0.5 + 2;
 stage.camera.position.set(centre.x + distance * 0.25, centre.y + distance * 0.45, box.max.z + distance);
+const spot = (name: string) => params.get(name)?.split(',').map(Number) as [number, number, number] | undefined;
+const [eye, look] = [spot('eye'), spot('look')];
+if (eye && look) {
+  person.visible = ground.visible = false;
+  stage.camera.position.set(...eye);
+  orbit.target.set(...look);
+  orbit.maxPolarAngle = Math.PI;
+  for (const model of shown.children) lit(model);
+}
 function draw(now: number) {
   wind.time.value = now / 1000;
   orbit.update();

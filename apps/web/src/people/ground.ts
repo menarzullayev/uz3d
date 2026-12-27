@@ -171,7 +171,7 @@ function point(p: number[], d: number): [number, number] {
 }
 
 /** Height of a triangle under a point, or nothing when the point is beside it. */
-function under([ax, ay, az, bx, by, bz, cx, cy, cz]: number[], x: number, z: number) {
+export function under([ax, ay, az, bx, by, bz, cx, cy, cz]: number[], x: number, z: number) {
   const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
   if (!d) return undefined;
   const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d;
