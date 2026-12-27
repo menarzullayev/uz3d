@@ -30,6 +30,8 @@ export const block = (k, side, u, y, wide, tall, deep, colour, d) =>
 /** Letters standing on a roof at height `y`, on the low rail that carries them. */
 export function sign(k, side, u, y, words, size, colour, d, rail = 0.5) {
   const wide = ((words.length * 5.6 - 1.6) * size) / 6;
-  block(k, side, u, y, wide, rail, 0.2, '#8d9095', d - 0.2);
-  k.text(words, size, colour, side.at(u, y + rail + size / 2, d), side.turn);
+  // A cedilla (Ş, Ç) hangs below the letters: the rail is tall enough for it, pale, and behind the letters.
+  const foot = Math.max(rail, size / 4);
+  block(k, side, u, y, wide, foot, 0.2, '#d9dcdf', d - 0.2);
+  k.text(words, size, colour, side.at(u, y + foot + size / 2, d + 0.03), side.turn);
 }

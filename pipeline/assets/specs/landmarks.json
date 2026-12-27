@@ -1774,7 +1774,7 @@
     "lit": {
       "from": 0,
       "to": 24,
-      "colours": ["#2c4d68", "#bfe0f0"]
+      "colours": ["#2c4d68", "#bfe0f0", "#fff2c9"]
     },
     "budget": [12000, 4000, 700],
     "texture": 1024,
@@ -1961,6 +1961,13 @@
         "url": "https://commons.wikimedia.org/wiki/File:Tashkent_international_airport_-_2025-05-23b.jpg",
         "date": "2026-12-28"
       }
+    ],
+    "fine": true,
+    "grade": [
+      [1.0, 0.5, 0.3, 0.1, 0.1],
+      [0.8, 0.3, 0.1, -0.1, -0.0],
+      [0.7, 0.1, -0.1, -0.3, -0.1],
+      [0.6, -0.1, -0.3, -0.4, -0.2]
     ]
   },
   "lm-north-station": {
@@ -1974,7 +1981,7 @@
     "lit": {
       "from": 0,
       "to": 24,
-      "colours": ["#1f4e7e", "#163455"]
+      "colours": ["#1f4e7e", "#163455", "#fff2c9"]
     },
     "budget": [12000, 4000, 700],
     "texture": 1024,
@@ -2051,6 +2058,13 @@
         "url": "https://commons.wikimedia.org/wiki/File:Tashkent_Station.JPG",
         "date": "2026-12-28"
       }
+    ],
+    "fine": true,
+    "grade": [
+      [0.1, 0.4, 0.8, 1.0, 0.7],
+      [-0.0, 0.4, 0.8, 0.9, 0.6],
+      [-0.0, 0.4, 0.7, 0.7, 0.4],
+      [-0.1, 0.3, 0.6, 0.5, 0.1]
     ]
   },
   "lm-magic-city": {
