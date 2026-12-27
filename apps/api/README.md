@@ -127,7 +127,7 @@ Xodim kartasi (`/staff/players`): `{players:[{name,state,code?,reports,sanctions
 manzili va usuli yoq; mehmonning doimiy kodi yoq; `reports` — işga qoşilgan şikoyatlar soni. Bir nomdagi
 eng yangi 10 tasi (`more` — yana bor). Har korsatilgan karta auditda `moderation.player` (kim, qaysi akkaunt).
 `/staff/server`: `{cores,load,memory:{total,free},disk:{total,free},database}`. Ikkalasi ham jamoat portida (81)
-yoq: `deploy/Caddyfile`.
+yoq: `deploy/Caddyfile`. Bir nazoratçiga 10 daqiqada 30 ta qidiruv (topilmagani ham), keyin `429`.
 
 Mehmonning ochiq kodi serverdan boşqalarga çiqmaydi (`code` chiptada va yaqindagilarda — har taşrifda yangi,
 akkaunt va kun muhrlangan 62 belgi; 30 kundan eski yoki buzilgani `400`). Şu kod bilan `POST /reports` va

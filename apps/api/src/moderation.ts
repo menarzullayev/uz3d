@@ -148,7 +148,9 @@ export class Moderation {
           .where('case_id', 'is not', null)
           .as('reports'),
       )
-      .where((e) => (byCode ? e('a.id', '=', byCode) : e('p.display_name', '=', (by as { name: string }).name)))
+      .where((e) =>
+        byCode ? e('a.id', '=', byCode) : e('p.display_name', '=', (by as { name: string }).name.normalize()),
+      )
       .where('a.state', '<>', 'deleted')
       .where('a.id', '<>', s.account)
       .orderBy('a.created_at', 'desc')

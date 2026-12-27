@@ -792,10 +792,15 @@ test('a report is told to the game server, and the moderator sees what that wrot
 
 test("staff: one player's card by code or exact name, logged, and the server's figures", async () => {
   const [mod, named, other, accuser] = [await moderator(), await guest(), await guest(), await guest()];
-  const name = `Qidiruv ${randomUUID().slice(0, 8)}`;
+  const name = `Öyinçi ${randomUUID().slice(0, 8)}`;
   await db.query('update iam.profile set display_name = $1 where account_id = any($2)', [name, [named.id, mod.id]]);
   await db.query(`update iam.account set birth_date = '2010-05-05' where id = $1`, [named.id]);
   assert.equal((await report(accuser, named, 'threat')).status, 201);
+  // one that joined no case is nobody's to see, and is not counted either
+  await db.query(
+    `insert into social.report (reporter_id, target_account_id, subject, category) values ($1, $2, 'behaviour', 'spam')`,
+    [other.id, named.id],
+  );
   const looks = () =>
     rows(`select actor_id, subject_id, after, ip from iam.audit where action = 'moderation.player' and actor_id = $1`, [
       mod.id,
@@ -822,6 +827,7 @@ test("staff: one player's card by code or exact name, logged, and the server's f
   const card = { name, state: 'guest', reports: 1, sanctions: [] };
   // exactly these: no birth date, no address, no lasting code of a guest; and the moderator's own card is left out
   assert.deepEqual((await find({ name })).body, { players: [card], more: false });
+  assert.deepEqual((await find({ name: name.normalize('NFD') })).body.players, [card]);
   assert.deepEqual((await find({ code: named.code })).body.players, [card]);
   assert.deepEqual(
     (await find({ code: guestCodes(signingKey(process.env.TICKET_PRIVATE_KEY)).seal(named.id) })).body.players,
@@ -831,6 +837,7 @@ test("staff: one player's card by code or exact name, logged, and the server's f
   assert.deepEqual(
     logged.map((l) => [l.subject_id, l.after.by, !!l.ip]),
     [
+      [named.id, 'name', true],
       [named.id, 'name', true],
       [named.id, 'code', true],
       [named.id, 'code', true],
@@ -847,11 +854,17 @@ test("staff: one player's card by code or exact name, logged, and the server's f
   const before = (await looks()).length;
   const found = (await find({ name: shared })).body;
   assert.deepEqual([found.players.length, found.more], [10, true]);
-  assert.equal((await looks()).length, before + 10);
+  const shown = (await looks()).slice(before).map((l) => l.subject_id);
+  assert.deepEqual(shown.sort(), many.slice(1).sort(), 'the newest ten');
 
   // the proxy keeps the public from /staff by the path's spelling: no other spelling of it may be served here
   for (const path of ['/staff;/server', '/staff%2Fserver', '/STAFF/server', '/Staff/players?name=a'])
     assert.equal((await call(path, mod.token)).status, 404, path);
+
+  let asked = 0;
+  while ((await find({ name: 'Mehmon 0000' })).status === 200) assert.ok(++asked < 30, 'misses count, up to thirty');
+  assert.equal((await find({ code: named.code })).status, 429);
+  assert.equal((await find({ name }, (await moderator()).token)).status, 200, 'a limit of their own');
 
   const { status, body } = await call('/staff/server', mod.token);
   assert.equal(status, 200);
