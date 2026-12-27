@@ -100,7 +100,12 @@ test('the meshes hold those near the camera; birds roost at night', () => {
     hour: () => hour,
     material: () => new THREE.MeshLambertMaterial({ vertexColors: true }),
   });
-  const count = (name: string) => (scene.getObjectByName(name) as THREE.InstancedMesh).count;
+  // Near and far shapes together.
+  const count = (name: string) =>
+    [name, `${name}-far`].reduce(
+      (n, mesh) => n + ((scene.getObjectByName(mesh) as THREE.InstancedMesh)?.count ?? 0),
+      0,
+    );
   const all = () => ['pigeon', 'myna', 'cat', 'dog'].map(count);
   animals.update(0.05);
   assert.deepEqual(all(), [0, 8, 6, 4]);
@@ -115,11 +120,53 @@ test('the meshes hold those near the camera; birds roost at night', () => {
   assert.deepEqual(all(), [0, 0, 0, 0]);
 });
 
-test('each kind is one small mesh with the parts its shader moves', () => {
+const triangles = (g: THREE.BufferGeometry) => (g.index ?? g.getAttribute('position')).count / 3;
+
+test('each shape has the parts its shader moves; the beasts stand on the ground and face forward', () => {
   for (const kind of ['pigeon', 'myna', 'cat', 'dog'] as const) {
-    const g = shape(kind);
-    assert.ok(g.getAttribute('position').count / 3 < 200, `${kind}: ${g.getAttribute('position').count / 3} triangles`);
-    const parts = new Set(g.getAttribute('part').array);
+    const parts = new Set(shape(kind).getAttribute('part').array);
     for (const part of [0, 1, 2, 3]) assert.ok(parts.has(part), `${kind}: ${part}`);
+  }
+  for (const kind of ['cat', 'dog'] as const) {
+    const [near, far] = [shape(kind), shape(kind, true)];
+    assert.ok(triangles(near) >= 300 && triangles(near) <= 500, `${kind}: ${triangles(near)}`);
+    assert.ok(triangles(far) >= 80 && triangles(far) <= 140, `${kind} far off: ${triangles(far)}`);
+    for (const g of [near, far]) {
+      g.computeBoundingBox();
+      const { min, max } = g.boundingBox!;
+      assert.ok(min.y > -0.01 && min.y < 0.02, `${kind}: paws at ${min.y}`);
+      assert.ok(max.z > -min.z * 0.8, `${kind}: the head is ahead`);
+      assert.ok(g.getAttribute('normal').array.every(Number.isFinite));
+      // Faces outwards: the volume the triangles close off is positive.
+      const p = g.getAttribute('position');
+      const [u, v, w] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+      let volume = 0;
+      for (let i = 0; i < g.index!.count; i += 3) {
+        u.fromBufferAttribute(p, g.index!.getX(i));
+        v.fromBufferAttribute(p, g.index!.getX(i + 1));
+        w.fromBufferAttribute(p, g.index!.getX(i + 2));
+        volume += u.dot(v.cross(w)) / 6;
+      }
+      assert.ok(volume > 0.002, `${kind}: ${volume}`);
+    }
+  }
+});
+
+test('a dog far off is drawn with the far shape', () => {
+  const scene = new THREE.Scene();
+  const camera = { position: new THREE.Vector3(1000, 2, 0) };
+  const road = { id: 'w', width: 6, line: [1000, 30, 1600, 30] };
+  const land = { version: 1, around: () => ({ roads: [], homes: [road], outlines: [], trunks: [] }), floor: () => 0 };
+  const material = () => new THREE.MeshLambertMaterial({ vertexColors: true });
+  const animals = startAnimals(scene, land, camera, { tier: 'high', hour: () => 12, material });
+  animals.update(0.05);
+  const count = (name: string) => (scene.getObjectByName(name) as THREE.InstancedMesh).count;
+  assert.ok(count('cat-far') + count('dog-far') > 0, 'some are beyond 25 m');
+  for (const kind of ['cat', 'dog']) {
+    const near = scene.getObjectByName(kind) as THREE.InstancedMesh;
+    for (let i = 0; i < near.count; i++) {
+      const e = near.instanceMatrix.array;
+      assert.ok(Math.hypot(e[i * 16 + 12] - 1000, e[i * 16 + 14]) <= 26, `${kind}: a near shape far off`);
+    }
   }
 });
