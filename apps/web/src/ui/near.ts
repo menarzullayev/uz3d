@@ -104,7 +104,7 @@ export function memory() {
       .map((m) => ({ ...m.player, ago: Math.floor((now - m.at) / 60_000) }));
     return [...inSight, ...gone];
   };
-  /** Who had this number, of those seen in the last minutes: the server counts up and does not give a number twice. */
+  /** Who had this number, of those seen in the last minutes: the server counts up, so one comes round only after 65536. */
   see.find = (id: number) => [...met.values()].find((m) => m.player.id === id)?.player;
   /** A new line to the server may number the cars anew (a restart): the numbers are forgotten, the people are not. */
   see.renumbered = () => {
