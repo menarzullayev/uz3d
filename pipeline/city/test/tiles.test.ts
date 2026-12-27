@@ -65,6 +65,8 @@ test('road logic carries heights, and rules of a node stand beside its roads und
   assert.ok(west && east);
   assert.deepEqual(west.roads[0].y, [1, 2]);
   assert.equal(west.roads[0].id, '7:1:c7.0.1');
+  // A road with no name carries no field at all.
+  assert.ok(!('name' in west.roads[0]));
   assert.deepEqual([west.turns, west.signals], [[], []]);
   assert.deepEqual(east.turns, [['7:c7.0.1:2', '2', '8:2:3', 'no']]);
   assert.deepEqual(east.signals, ['2']);
@@ -89,8 +91,13 @@ test('a rule names the piece that touches its node, and on a ring the one a car 
     ['8:0', '5', '9:0', 'only'],
     ['6:0', '4', '6:0', 'only'],
   ];
-  const tile = logicTiles(roads, [], { turns, signals: [] }).get('0/0_0');
+  const tile = logicTiles([{ ...roads[0], name: 'uz:улица Мирзо' }, ...roads.slice(1)], [], {
+    turns,
+    signals: [],
+  }).get('0/0_0');
   assert.ok(tile);
+  // The name is written as places.json writes it, on every piece.
+  assert.equal(tile.roads.find((r) => r.id.startsWith('7:'))?.name, 'Mirzo köçasi');
   assert.deepEqual(tile.turns.map((t) => t.join(' ')).sort(), [
     '6:4:c6.0.3 4 6:c6.0.3:4 only',
     '7:1:c7.0.1 1 7:1:c7.0.1 no',

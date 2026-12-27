@@ -47,6 +47,7 @@ import {
   sides,
   terrainMesh,
 } from './mesh.ts';
+import { written } from './names.ts';
 import { writeOverview } from './overview.ts';
 import { covered, plant, SPECIES, type Tree, treeless } from './plant.ts';
 import { area, centroid } from './shapes.ts';
@@ -310,6 +311,8 @@ export function logicTiles(
 
   const seen = new Map<string, Set<string>>();
   roads.forEach((road, i) => {
+    // No name rather than an empty one.
+    const name = road.name && written(road.name).trim();
     for (const p of cuts[i]) {
       const { x, z } = tileBounds(parseTileKey(p.tile));
       const tile = of(p.tile);
@@ -322,6 +325,7 @@ export function logicTiles(
         lanes: road.lanes,
         kind: road.kind,
         speed: road.speed,
+        ...(name ? { name } : {}),
       });
       // The rules of a node stand in every tile where one of its roads stands.
       let done = seen.get(p.tile);

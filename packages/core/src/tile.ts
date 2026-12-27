@@ -68,6 +68,8 @@ export const tileLogic = z
         kind: z.string(),
         /** Limit, km/h. */
         speed: z.number(),
+        /** The street's name in the 2026 alphabet; missing where the map has none, and in older cities. */
+        name: z.string().optional(),
       }),
     ),
     /**

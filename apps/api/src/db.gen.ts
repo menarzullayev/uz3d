@@ -2830,6 +2830,10 @@ export interface SocialReport {
    * Shikoyat mehmonning muhrlangan kodi bilan qilingan bo'lsa o'sha kod: eksportda kimligi aytilmaydi
    */
   guest_code: Generated<string>;
+  /**
+   * Shikoyat qilinganning shikoyatchi eshitgan oxirgi satrlari: o'yin serveri yozadi, shikoyatchi emas; matn o'chirilganda bu ham o'chadi
+   */
+  heard: Json | null;
   id: Generated<string>;
   location: string | null;
   message_id: string | null;
@@ -3168,4 +3172,4 @@ export interface DB {
 }
 
 /** The migration these types were made from. */
-export const SCHEMA = '0010_box_openings';
+export const SCHEMA = '0011_report_heard';
