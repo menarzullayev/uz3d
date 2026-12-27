@@ -512,10 +512,11 @@ export class Traffic {
     if (!this.follow(car, way, way.lanes - 1)) return false; // the outer lane
     route.next = i + 1;
     const leg = car.legs[car.legs.length - 1],
-      cut = this.roads.cut(way.from, way.length);
+      end = way.length - this.roads.cut(way.to, way.length);
+    // From where the lane ends: on a bend a lane is shorter or longer than its road.
     for (const [n, stop] of route.line.stops.entries())
       if (stop.way === i)
-        route.halts.push({ at: Math.min(leg.to, leg.from + Math.max(0, stop.at - cut)), first: n === 0 });
+        route.halts.push({ at: Math.max(leg.from, leg.to - Math.max(0, end - stop.at)), first: n === 0 });
     return true;
   }
 

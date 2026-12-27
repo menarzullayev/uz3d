@@ -10,9 +10,9 @@ export interface Line {
 
 /** Streets a bus runs on. */
 export const forBuses = (w: Way) => busy(w.edge.kind) >= 2;
-/** Between two stops, at least, and the shortest way with a stop on it, m. */
+/** Between two stops, at least, and the shortest lane with a stop on it, m: longer than any bus. */
 const SPACING = 450,
-  SHORTEST = 50;
+  SHORTEST = 25;
 /** Ways this close in cost share a place in the search queue, m. */
 const BUCKET = 20;
 
@@ -67,8 +67,10 @@ export function lineThrough(roads: Roads, places: [number, number][]): Line | un
   let since = SPACING;
   for (const [way, w] of ways.entries()) {
     since += w.length;
-    if (since < SPACING || w.length < SHORTEST) continue;
-    stops.push({ way, at: w.length * 0.6 });
+    const end = w.length - roads.cut(w.to, w.length); // where the lane ends, along the way
+    if (since < SPACING || end - roads.cut(w.from, w.length) < SHORTEST) continue;
+    // Short of the next junction, so that a bus standing there has not asked for it and has left the one behind.
+    stops.push({ way, at: end - 3 });
     since = 0;
   }
   return stops.length ? { ways, stops } : undefined;

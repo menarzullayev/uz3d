@@ -418,6 +418,7 @@ test('buses keep to their line, stop with open doors and leave the first stop by
       const { halt, waited, life } = before[i];
       if (b.route!.waited > 0) {
         assert.ok(b.speed < 0.3, 'doors open only while standing');
+        assert.ok(!b.zones.some((z) => z.held), 'no junction is held while standing');
         open.add(i);
       }
       // Gone from the stop it was waiting at, and not because it was put elsewhere.
