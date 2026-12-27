@@ -555,6 +555,7 @@ export default {
   'panel.back': 'Röyxatga qaytiş',
   'panel.from': '{code}, {date}',
   'panel.nobody': 'Izoh yozilmagan.',
+  'panel.heard': 'Server yozib olgan gaplar (şikoyatçiga yetib borgani)',
   'panel.subject.message': 'Yozilgan xabar',
   'panel.subject.voice': 'Ovozli suhbat',
   'panel.subject.name': 'Ism',

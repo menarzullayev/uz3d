@@ -40,6 +40,8 @@ export interface Report {
   subject: Subject;
   category: Category;
   body: string | null;
+  /** The reported player's last lines that the reporter was sent, written down by the game server. */
+  heard?: { at: string; text: string }[] | null;
   at: string;
   reporter: string;
 }

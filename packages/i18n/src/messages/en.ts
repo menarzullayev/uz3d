@@ -561,6 +561,7 @@ export default {
   'panel.back': 'Back to the list',
   'panel.from': '{code}, {date}',
   'panel.nobody': 'No comment.',
+  'panel.heard': 'Written down by the server (what the reporter was sent)',
   'panel.subject.message': 'Message',
   'panel.subject.voice': 'Voice chat',
   'panel.subject.name': 'Name',

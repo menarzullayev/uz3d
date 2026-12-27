@@ -556,6 +556,7 @@ export default {
   'panel.back': 'К списку',
   'panel.from': '{code}, {date}',
   'panel.nobody': 'Без комментария.',
+  'panel.heard': 'Записано сервером (что получил пожаловавшийся)',
   'panel.subject.message': 'Сообщение',
   'panel.subject.voice': 'Голосовой чат',
   'panel.subject.name': 'Имя',
