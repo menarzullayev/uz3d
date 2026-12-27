@@ -41,6 +41,7 @@ test('misspelt endings', () => {
 test('a dead end in the middle of the name, and a small first letter', () => {
   becomes({
     'Duslik 1-çi tupik ko‘chasi': 'Duslik 1-berk köçasi',
+    'Duslik 1-chi tupik ko‘cha': 'Duslik 1-berk köçasi',
     'Mirzo Golib 1-tupik ko‘chasi': 'Mirzo Golib 1-berk köçasi',
     'Xalqobod 2- tupik ko‘chasi': 'Xalqobod 2-berk köçasi',
     'Xujayli tupik ko‘chasi': 'Xujayli berk köçasi',
