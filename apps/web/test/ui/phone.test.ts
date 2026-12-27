@@ -28,11 +28,23 @@ test('a job is kept while it is on offer or under way, and only then', () => {
   assert.equal(phone.get().job, undefined);
 });
 
-test('who you are said anew takes away everything of before', () => {
+test('who you are said again keeps the movements of this connection, and nothing that follows it', () => {
   const phone = phoneStore();
   phone.hear([me, money(500, 13_500), job('offered'), { type: 'friends', list: [{ id: 7, x: 1, z: 2 }], ask: true }]);
   phone.hear([{ type: 'me', balance: 10, xp: 0, level: 1 }]);
-  assert.deepEqual(phone.get(), { moves: [], friends: [], ask: false, balance: 10, level: 1 });
+  const { moves, ...rest } = phone.get();
+  assert.equal(moves.length, 1);
+  assert.deepEqual(rest, { friends: [], ask: false, balance: 10, level: 1 });
+});
+
+test('a new connection takes away everything of before', () => {
+  const phone = phoneStore();
+  phone.hear([me, money(500, 13_500), job('offered'), { type: 'friends', list: [{ id: 7, x: 1, z: 2 }], ask: true }]);
+  let told = 0;
+  phone.listen(() => told++);
+  phone.reset();
+  assert.deepEqual(phone.get(), { moves: [], friends: [], ask: false });
+  assert.equal(told, 1);
 });
 
 test('the window is told of a change, and of nothing else', () => {

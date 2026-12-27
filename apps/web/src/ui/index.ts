@@ -87,8 +87,10 @@ const ui: Feature = {
     // the link may not be there yet; the first place the server gives comes before anything it has to tell
     let subscribed = false;
     ctx.on('net:place', () => {
-      if (!subscribed) ctx.find('link')?.on('play', ({ events }) => heard.hear(events));
+      if (subscribed) return;
       subscribed = true;
+      ctx.find('link')?.on('welcome', heard.reset); // this first one too: it has not been told yet
+      ctx.find('link')?.on('play', ({ events }) => heard.hear(events));
     });
     // everybody met is remembered from the start: one who drove off can still be reported
     let due = 0;

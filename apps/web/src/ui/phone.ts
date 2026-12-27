@@ -5,7 +5,7 @@ type Of<T> = Extract<PlayEvent, { type: T }>;
 export interface Phone {
   balance?: number;
   level?: number;
-  /** The newest first, and only those heard since `me`: the server keeps no list to ask for. */
+  /** The newest first, and only those heard on this connection: the server keeps no list to ask for. */
   moves: { n: number; delta: number; reason: Of<'money'>['reason'] }[];
   friends: Of<'friends'>['list'];
   /** Somebody close enough may be asked to be a friend. */
@@ -20,8 +20,8 @@ const EMPTY: Phone = { moves: [], friends: [], ask: false };
 function after(phone: Phone, e: PlayEvent): Phone {
   switch (e.type) {
     case 'me':
-      // a fresh start, perhaps of another account: nothing of before may be shown
-      return { ...EMPTY, balance: e.balance, level: e.level };
+      // said again to a reader that fell behind, too: the job and the friends follow it, the movements do not
+      return { ...EMPTY, moves: phone.moves, balance: e.balance, level: e.level };
     case 'level':
       return { ...phone, level: e.level };
     case 'money': {
@@ -44,18 +44,20 @@ function after(phone: Phone, e: PlayEvent): Phone {
 export function phoneStore() {
   let phone = EMPTY;
   const listeners = new Set<() => void>();
+  const put = (next: Phone) => {
+    if (next === phone) return;
+    phone = next;
+    for (const told of listeners) told();
+  };
   return {
     get: () => phone,
     listen(told: () => void) {
       listeners.add(told);
       return () => void listeners.delete(told);
     },
-    hear(events: readonly PlayEvent[]) {
-      const next = events.reduce(after, phone);
-      if (next === phone) return;
-      phone = next;
-      for (const told of listeners) told();
-    },
+    hear: (events: readonly PlayEvent[]) => put(events.reduce(after, phone)),
+    /** A new connection, perhaps of another account: nothing of before may be shown, even before `me` comes. */
+    reset: () => put(EMPTY),
   };
 }
 export type PhoneStore = ReturnType<typeof phoneStore>;
