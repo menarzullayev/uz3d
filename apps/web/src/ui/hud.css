@@ -58,6 +58,7 @@ button:focus-visible {
 
 #top button {
   pointer-events: auto;
+  min-height: 44px;
 }
 
 /* a button's own display would win over `hidden` */
@@ -85,6 +86,11 @@ body > #album {
   top: var(--uz-under-top, 64px);
   max-height: calc(100dvh - var(--uz-under-top, 64px) - 80px);
   overflow-y: auto;
+}
+
+/* the line about a renewed city stands under the top buttons, where the card is: the card steps down for it */
+body:has(#renewed:not(:empty)) > :is(#play, #album) {
+  margin-top: 4.5rem;
 }
 
 /* what the game just said stays in sight when the panel is scrolled */
@@ -496,6 +502,12 @@ body > #play .toast {
 
 /* ---- chat: what is heard stands under the top bar for a while; the open window scrolls back ten minutes ---- */
 
+/* while a line is being written the card gives way: on a phone held sideways they stood over each other.
+   A browser without `:has` keeps both, the line on top */
+body:has(#chat-form:not([hidden])) > #play {
+  visibility: hidden;
+}
+
 #chat {
   position: fixed;
   z-index: 1; /* over the play panel for the seconds a line stays */
@@ -658,4 +670,17 @@ body > #play .toast {
 
 #wait[hidden] {
   display: none;
+}
+
+/* a finger needs 44 px; the card's own style gives its buttons less */
+body #play button,
+body #album button {
+  min-height: 44px;
+}
+
+/* sideways it keeps between the two corners, clear of the map */
+@media (orientation: landscape) {
+  #renewed {
+    max-width: calc(100% - 296px);
+  }
 }

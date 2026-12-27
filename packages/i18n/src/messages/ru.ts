@@ -197,7 +197,7 @@ export default {
   'help.map': '`M`: карта',
   'chat.open': 'Чат',
   'chat.log': 'Чат с теми, кто рядом',
-  'chat.field': 'Сообщение тем, кто рядом',
+  'chat.field': 'Сообщение рядом',
   'chat.send': 'Отправить',
   'chat.you': 'Вы',
   'chat.someone': 'Игрок',
