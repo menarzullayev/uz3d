@@ -16,8 +16,11 @@ export interface Stand {
 
 /** How far they are drawn for each tier, metres. */
 const FAR = { low: 150, mid: 220, high: 300 } as const;
-/** As many of one kind as are drawn at once: poles line every side street, the others stand here and there. */
-const most = (code: string) => (code === 'prop-power-2' ? 160 : 24);
+/**
+ * As many of one kind as are drawn at once: poles line every side street, counters fill a bazaar's square, the others
+ * stand here and there.
+ */
+const most = (code: string) => (code === 'prop-power-2' ? 160 : code.startsWith('prop-bazaar-row') ? 40 : 24);
 /** Milliseconds before a tile that failed is asked for again. */
 const RETRY = 10_000;
 
@@ -60,13 +63,13 @@ export function startStands(ctx: Ctx, city: CityIndex, assets: string) {
   const entries = new Map(
     Object.values(
       import.meta.glob<AssetEntry>(
-        '../../../../assets/registry/prop-{playground,playground-2,power,power-2,atm,atm-2,tapchan,tapchan-2,melon,melon-2,gate,ev}.json',
+        '../../../../assets/registry/prop-{playground,playground-2,power,power-2,atm,atm-2,tapchan,tapchan-2,melon,melon-2,gate,gate-2,gate-3,ev,bazaar-row,bazaar-row-2,bazaar-row-3,bazaar-row-4}.json',
         { eager: true, import: 'default' },
       ),
     ).map((entry) => [entry.code, entry]),
   );
   // On a weak phone the gate painted on the wall will do.
-  if (quality.tier === 'low') entries.delete('prop-gate');
+  if (quality.tier === 'low') for (const code of ['prop-gate', 'prop-gate-2', 'prop-gate-3']) entries.delete(code);
   const library = createLibrary(renderer, assets);
   const loader = new GLTFLoader();
   const tiles = new Map<string, Stand[]>();

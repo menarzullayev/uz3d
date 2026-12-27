@@ -5,7 +5,7 @@ import { densify, type Road } from './lift.ts';
 import type { Building } from './merge.ts';
 import { blankSpots } from './mesh.ts';
 import { covered } from './plant.ts';
-import { minRect } from './shapes.ts';
+import { contains, minRect } from './shapes.ts';
 import { atGate, lineIndex, type Piece, toPiece, type Wall, ways } from './walls.ts';
 
 /**
@@ -25,6 +25,12 @@ export const STANDS = [
   ['prop-melon-2', 1.45, 1.31, 0.58],
   ['prop-gate', 2, 1.98, 0.4],
   ['prop-ev', 2.9, 1.25, 2.67],
+  ['prop-gate-2', 2, 1.98, 0.4],
+  ['prop-gate-3', 2, 1.98, 0.4],
+  ['prop-bazaar-row', 3.5, 3, 1.8],
+  ['prop-bazaar-row-2', 3.5, 3, 1.8],
+  ['prop-bazaar-row-3', 3.5, 3, 1.8],
+  ['prop-bazaar-row-4', 3.5, 3, 1.8],
 ] as const;
 const kind = (code: (typeof STANDS)[number][0]) => STANDS.findIndex(([c]) => c === code);
 
@@ -95,6 +101,13 @@ const hash = (text: string) => {
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
   return h >>> 0;
 };
+const GATES = ['prop-gate', 'prop-gate-2', 'prop-gate-3'] as const;
+/** Fruit, spices, bread and cloth: a row of a bazaar sells one of them. */
+const COUNTERS = ['prop-bazaar-row', 'prop-bazaar-row-2', 'prop-bazaar-row-3', 'prop-bazaar-row-4'] as const;
+/** Metres a counter module takes along its row, and between the middles of two rows. */
+const [ALONG, ACROSS] = [6, 6];
+/** As many modules as one bazaar has: the city's largest are half a kilometre across. */
+const STALLS = 200;
 const SIDE_STREET = /^(residential|living_street)$/;
 const BIG_ROAD = /^(trunk|primary)$/;
 /** Metres between the poles of a street, and how many of them go to a transformer. */
@@ -269,8 +282,56 @@ export function stands(g: Ground): Stand[] {
     let [nx, nz] = [-(bz - az) / length, (bx - ax) / length];
     const street = toStreet(mx, mz);
     if (street && nx * street[0] + nz * street[1] < 0) [nx, nz] = [-nx, -nz];
-    add({ kind: kind('prop-gate'), x: mx, z: mz, nx, nz });
+    add({ kind: kind(GATES[hash(`${Math.round(mx)},${Math.round(mz)}`) % GATES.length]), x: mx, z: mz, nx, nz });
   }
+
+  /** Room for a counter module: unlike what stands alone, it may touch its neighbours in the row. */
+  const room = (stand: Stand) => {
+    const { x, z } = stand;
+    if (gated(x, z) || spotted(x, z).some((p) => toPiece(x, z, p) < p[4] - 5 + 3.5)) return false;
+    for (let dx = -64; dx <= 64; dx += 64)
+      for (let dz = -64; dz <= 64; dz += 64)
+        for (const s of taken.get(cell(x + dx, z + dz)) ?? []) {
+          const apart = COUNTERS.includes(STANDS[s.kind][0] as (typeof COUNTERS)[number])
+            ? 5.9
+            : 3.5 + STANDS[s.kind][1];
+          if (Math.hypot(s.x - x, s.z - z) < apart) return false;
+        }
+    return footing(stand).every(
+      ([px, pz]) =>
+        !inside(px, pz) &&
+        !ways0(px, pz).some((p) => toPiece(px, pz, p) < p[4] + 0.5) &&
+        !wallsNear(px, pz).some((p) => toPiece(px, pz, p) < 0.5),
+    );
+  };
+  /**
+   * Rows of covered counters over the square of a bazaar, along its longer side, from the middle out, with a way across
+   * after every four modules.
+   */
+  const counters = (ring: number[]) => {
+    const box = minRect(ring);
+    let [ux, uz, vx, vz] = [box[2] - box[0], box[3] - box[1], box[4] - box[2], box[5] - box[3]];
+    if (Math.hypot(vx, vz) > Math.hypot(ux, uz)) [ux, uz, vx, vz] = [vx, vz, ux, uz];
+    const [long, short] = [Math.hypot(ux, uz), Math.hypot(vx, vz)];
+    if (!short) return;
+    [ux, uz, vx, vz] = [ux / long, uz / long, vx / short, vz / short];
+    const [cx, cz] = [(box[0] + box[4]) / 2, (box[1] + box[5]) / 2];
+    const [m, n] = [Math.floor(long / ALONG), Math.floor(short / ACROSS)];
+    const cells: { s: number; t: number; row: number }[] = [];
+    for (let i = 0; i < m; i++)
+      if (i % 5 !== 4)
+        for (let j = 0; j < n; j++) cells.push({ s: (i - (m - 1) / 2) * ALONG, t: (j - (n - 1) / 2) * ACROSS, row: j });
+    cells.sort((a, b) => Math.hypot(a.s, a.t) - Math.hypot(b.s, b.t));
+    let stood = 0;
+    for (const { s, t, row } of cells) {
+      if (stood === STALLS) break;
+      const code = COUNTERS[row % COUNTERS.length];
+      const stand = { kind: kind(code), x: cx + ux * s + vx * t, z: cz + uz * s + vz * t, nx: vx, nz: vz };
+      if (!footing(stand).every(([x, z]) => contains([ring], x, z)) || !room(stand)) continue;
+      add(stand);
+      stood++;
+    }
+  };
 
   // The places of the map first: what is added of our own keeps clear of them.
   for (const [x, z] of pairs(g.playgrounds)) byPlace(x, z, [(x + z) & 1 ? 'prop-playground-2' : 'prop-playground'], 0);
@@ -282,6 +343,7 @@ export function stands(g: Ground): Stand[] {
     const corners = pairs(ring).sort((a, b) => off(a) - off(b));
     corners.some(([x, z]) => byPlace(x, z, ['prop-melon', 'prop-melon-2', 'prop-melon'], 3));
     corners.some(([x, z]) => atWall(x, z, 'prop-atm-2'));
+    counters(ring);
   }
 
   // A charging point at the street side of the largest centres and hotels, its bay towards the street.

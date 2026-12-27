@@ -52,16 +52,14 @@ test('what the map names stands by its place, clear of the street and facing it'
     playgrounds: [150, 20],
     markets: [[200, 30, 240, 30, 240, 60, 200, 60]],
   });
-  assert.deepEqual(codes(list).sort(), [
-    'prop-atm',
-    'prop-melon',
-    'prop-melon',
-    'prop-melon-2',
-    'prop-playground',
-    'prop-tapchan',
-    'prop-tapchan-2',
-  ]);
-  assert.ok(clear(list, 5) && list.every((s) => Math.abs(s.nz + 1) < 1e-9));
+  assert.deepEqual(
+    codes(list)
+      .filter((c) => !c.startsWith('prop-bazaar'))
+      .sort(),
+    ['prop-atm', 'prop-melon', 'prop-melon', 'prop-melon-2', 'prop-playground', 'prop-tapchan', 'prop-tapchan-2'],
+  );
+  const alone = list.filter((s) => !codes([s])[0].startsWith('prop-bazaar'));
+  assert.ok(clear(alone, 5) && alone.every((s) => Math.abs(s.nz + 1) < 1e-9));
   const atm = list.find((s) => STANDS[s.kind][0] === 'prop-atm')!;
   assert.ok((atm.x - 40) % 3 === 0 && atm.z > 7.4 && atm.z < 7.6, `${atm.x} ${atm.z}`);
   assert.deepEqual(misplaced(list, [way('primary', [0, 0, 300, 0], 10)], [bank]), { onWay: 0, inBuilding: 0 });
@@ -113,10 +111,25 @@ test('a park of some size has a playground inside it, and the gate by a stop get
   assert.deepEqual(
     codes(list)
       .sort()
-      .map((c) => c.replace('-2', '')),
+      .map((c) => c.replace(/-[23]$/, '')),
     ['prop-gate', 'prop-playground'],
   );
-  const [gate, play] = [list.find((s) => codes([s])[0] === 'prop-gate')!, list.find((s) => s.kind <= 1)!];
+  const [gate, play] = [list.find((s) => codes([s])[0].startsWith('prop-gate'))!, list.find((s) => s.kind <= 1)!];
   assert.deepEqual([gate.x, gate.z, gate.nx, gate.nz], [101.5, 5.4, 0, -1]);
   assert.ok(play.x > 200 && play.x < 280 && play.z > 40 && play.z < 100);
+});
+
+test('a bazaar has rows of counters over its square, a kind of goods a row, clear of the street beside it', () => {
+  const street = way('primary', [0, 0, 300, 0], 10);
+  const ring = [100, 2, 160, 2, 160, 44, 100, 44];
+  const list = stands({ ...nothing, roads: [street], markets: [ring] }).filter((s) =>
+    codes([s])[0].startsWith('prop-bazaar'),
+  );
+  assert.ok(list.length > 20, `${list.length}`);
+  assert.ok(list.every((s) => s.x >= 103 && s.x <= 157 && s.z - 1.8 >= 5 && s.z <= 42.2 && Math.abs(s.nx) < 1e-9));
+  const rows = new Map<number, Set<number>>();
+  for (const s of list) rows.set(s.z, (rows.get(s.z) ?? new Set()).add(s.kind));
+  assert.ok(rows.size > 3 && [...rows.values()].every((kinds) => kinds.size === 1));
+  assert.ok(new Set(list.map((s) => s.kind)).size === 4);
+  assert.deepEqual(misplaced(list, [street], []), { onWay: 0, inBuilding: 0 });
 });
