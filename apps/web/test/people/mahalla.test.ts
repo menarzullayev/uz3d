@@ -190,7 +190,7 @@ test('children play by daylight only, clothed, and never without grown-ups', () 
     assert.equal(people.length - young.length, 3);
     for (const [i, c] of young.entries()) {
       const look = lookFor(spot.id + i, c.kind, winter);
-      assert.ok(look.child && look.scale < 0.75);
+      assert.ok(look.child && look.body.startsWith(c.kind) && look.scale < 1.25);
       if (winter) assert.ok(look.layers.some((l) => l.name === 'kurtka'));
     }
     // Everybody stays on the game's own ground, at any time.

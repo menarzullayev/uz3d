@@ -110,6 +110,22 @@ def retarget(frames, src, dst):
     return out
 
 
+def child_idle(rig, fps):
+    """A child stands with the arms down and looks about: the grown-ups' hands in pockets and hand on chin are not
+    a child's."""
+    h = rig.head
+    stand = dict(hips=V(0, -0.005, 0), lean=0.0, look=0.0, nod=0.0)
+    for s, side in (('L', 1), ('R', -1)):
+        shoulder, elbow, hand = (h[f'bip {s} {b}'] for b in ('UpperArm', 'Forearm', 'Hand'))
+        arm = (elbow - shoulder).length + (hand - elbow).length
+        stand[f'hand_{s}'] = shoulder + V(side * 0.07, -arm * 0.96, 0.03)
+        stand[f'foot_{s}'] = h[f'bip {s} Foot']
+        stand[f'elbow_{s}'] = V(side * 0.4, 0, -1)
+        stand[f'knee_{s}'] = V(side * 0.1, 0, 1)
+    return animate(rig, [(0, stand), (1.6, {**stand, 'look': 18.0, 'nod': 3.0}), (3.2, stand),
+                         (4.4, {**stand, 'look': -14.0}), (5.6, stand)], fps, loop=True)
+
+
 def actions(rig, standing, fps):
     """Sit, talk, bow, door, car, dance and sitting on the ground. `standing` is a frame of the idle clip: every movement starts from it."""
     pelvis = rig.head['bip Pelvis']
