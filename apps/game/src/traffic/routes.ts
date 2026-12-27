@@ -1,0 +1,210 @@
+// The city's real bus routes (transit.json of pipeline/city) matched to the road graph, as loops the traffic drives.
+import { type Line, path } from './buses.ts';
+import type { Roads, Way } from './roads.ts';
+
+export interface Transit {
+  stops: { id: string; x: number; z: number }[];
+  /** `path`: x, z, x, z… in world metres, one direction of travel. */
+  bus: { ref: string; path: number[]; stops: string[] }[];
+}
+
+/** The route's line is read every so many metres, and a road this near under it, m. */
+const STEP = 15,
+  NEAR = 8,
+  CELL = 50,
+  /** A route with less of its length on the graph than this is left out. */
+  ENOUGH = 0.8,
+  /** A stop stands this near its road, m; none is put on a road shorter than this. */
+  BESIDE = 25,
+  SHORTEST = 25;
+
+/** Any drivable road, by its length: a real route is what it is, quiet streets and all. */
+const byLength = (w: Way) => w.length;
+
+interface Piece {
+  way: Way;
+  /** Metres along the way where the piece begins. */
+  from: number;
+  x: number;
+  z: number;
+  ux: number;
+  uz: number;
+  length: number;
+}
+
+/** The pieces of every way, and by the cell of the city they lie in. */
+function pieces(roads: Roads) {
+  const cells = new Map<string, Piece[]>(),
+    ways = new Map<Way, Piece[]>();
+  for (const way of roads.ways) {
+    const { line } = way.edge,
+      n = line.length / 2,
+      own: Piece[] = [];
+    let from = 0;
+    for (let i = 1; i < n; i++) {
+      const [a, b] = way.forward ? [i - 1, i] : [n - i, n - i - 1],
+        x = line[2 * a],
+        z = line[2 * a + 1],
+        dx = line[2 * b] - x,
+        dz = line[2 * b + 1] - z,
+        length = Math.hypot(dx, dz);
+      if (!length) continue;
+      const piece = { way, from, x, z, ux: dx / length, uz: dz / length, length };
+      own.push(piece);
+      from += length;
+      for (let cx = Math.floor(Math.min(x, x + dx) / CELL); cx <= Math.floor(Math.max(x, x + dx) / CELL); cx++)
+        for (let cz = Math.floor(Math.min(z, z + dz) / CELL); cz <= Math.floor(Math.max(z, z + dz) / CELL); cz++) {
+          const list = cells.get(`${cx} ${cz}`);
+          if (list) list.push(piece);
+          else cells.set(`${cx} ${cz}`, [piece]);
+        }
+    }
+    ways.set(way, own);
+  }
+  return { cells, ways };
+}
+
+/** How far a point is from a piece, and how far along its way the nearest point of the piece is. */
+function off(p: Piece, x: number, z: number) {
+  const t = Math.max(0, Math.min(p.length, (x - p.x) * p.ux + (z - p.z) * p.uz));
+  return { away: Math.hypot(p.x + p.ux * t - x, p.z + p.uz * t - z), along: p.from + t };
+}
+
+/** The ways under a route's line, joined up, and the share of the line that lies on one. */
+function match(roads: Roads, cells: Map<string, Piece[]>, points: number[]) {
+  const ways: Way[] = [],
+    /** Ways not reached from the last one, and how far along the route to try each again: the search is dear. */
+    later = new Map<Way, number>();
+  let samples = 0,
+    on = 0,
+    since = 0;
+  for (let i = 2; i < points.length; i += 2) {
+    const ax = points[i - 2],
+      az = points[i - 1],
+      size = Math.hypot(points[i] - ax, points[i + 1] - az);
+    if (!size) continue;
+    const hx = (points[i] - ax) / size,
+      hz = (points[i + 1] - az) / size;
+    for (let d = 0; d < size; d += STEP) {
+      const x = ax + hx * d,
+        z = az + hz * d,
+        last = ways.at(-1);
+      let best: Way | undefined,
+        nearest = NEAR;
+      for (let cx = Math.floor((x - NEAR) / CELL); cx <= Math.floor((x + NEAR) / CELL); cx++)
+        for (let cz = Math.floor((z - NEAR) / CELL); cz <= Math.floor((z + NEAR) / CELL); cz++)
+          for (const p of cells.get(`${cx} ${cz}`) ?? []) {
+            if (p.ux * hx + p.uz * hz < 0.8) continue; // across, or the other direction
+            // The road already under the bus wins over one that is hardly nearer.
+            const away = off(p, x, z).away - (p.way === last ? 2 : 0);
+            if (away < nearest) [best, nearest] = [p.way, away];
+          }
+      samples++;
+      since += STEP;
+      if (!best) continue;
+      if (best !== last) {
+        const next = !last || roads.onward(last).includes(best);
+        if (!next && since < (later.get(best) ?? 0)) continue;
+        const leg = next ? [best] : path(roads, last!, best, since * 1.6 + 150 + best.length, byLength);
+        if (!leg) {
+          later.set(best, since * 2); // a road beside the route, not on the way
+          continue;
+        }
+        ways.push(...leg);
+        later.clear();
+      }
+      since = 0;
+      on++;
+    }
+  }
+  return { ways, share: samples ? on / samples : 0 };
+}
+
+/** Where on these ways the stops are, in the order of travel. */
+function place(roads: Roads, own: Map<Way, Piece[]>, ways: Way[], stops: { x: number; z: number }[]) {
+  const out: Line['stops'] = [];
+  let cursor = 0;
+  for (const { x, z } of stops) {
+    let found: { way: number; at: number; away: number } | undefined;
+    for (let i = cursor; i < ways.length; i++) {
+      const way = ways[i],
+        first = roads.cut(way.from, way.length),
+        end = way.length - roads.cut(way.to, way.length);
+      if (end - first >= SHORTEST)
+        for (const p of own.get(way)!) {
+          const { away, along } = off(p, x, z);
+          // Short of the junction ahead; how far past the one behind is the bus's own length (traffic.ts).
+          if (away < (found?.away ?? BESIDE)) found = { way: i, at: Math.max(first, Math.min(along, end - 3)), away };
+        }
+      // The nearest of the first stretch that passes it, not of a later time round the same street.
+      if (found && i > found.way + 2) break;
+    }
+    if (!found) continue;
+    const before = out.at(-1);
+    if (before && before.way === found.way && found.at - before.at < 30) continue;
+    out.push({ way: found.way, at: found.at });
+    cursor = found.way;
+  }
+  return out;
+}
+
+/**
+ * The routes as loops: there, and back by the route of the same number where there is one, else by the shortest way.
+ * `left` counts what did not fit the graph.
+ */
+export function realLines(roads: Roads, transit: Transit) {
+  const { cells, ways: own } = pieces(roads),
+    stops = new Map(transit.stops.map((s) => [s.id, s])),
+    numbers = new Map<string, { ways: Way[]; route: Transit['bus'][number] }[]>(),
+    left = { routes: 0, stops: 0, numbers: 0 },
+    lines: Line[] = [];
+  for (const route of transit.bus) {
+    const { ways, share } = match(roads, cells, route.path);
+    if (share < ENOUGH || ways.length < 2) {
+      left.routes++;
+      continue;
+    }
+    const list = numbers.get(route.ref);
+    if (list) list.push({ ways, route });
+    else numbers.set(route.ref, [{ ways, route }]);
+  }
+  for (const [there, ...others] of numbers.values()) {
+    const [ex, ez] = there.route.path.slice(-2),
+      gap = (o: (typeof others)[number]) => Math.hypot(o.route.path[0] - ex, o.route.path[1] - ez),
+      back = others.sort((a, b) => gap(a) - gap(b))[0];
+    left.routes += others.length - (back ? 1 : 0);
+    const line: Line = { ways: [], stops: [] };
+    let joined = true;
+    for (const half of back ? [there, back] : [there]) {
+      const last = line.ways.at(-1),
+        first = half.ways[0];
+      if (last && last !== first) {
+        const leg = path(roads, last, first, Number.MAX_VALUE, byLength);
+        if (leg) line.ways.push(...leg.slice(0, -1));
+        else joined = false;
+      }
+      // The way back may begin on the road the way there ends on.
+      if (line.ways.at(-1) === half.ways[0]) line.ways.pop();
+      const offset = line.ways.length,
+        wanted = half.route.stops.flatMap((id) => stops.get(id) ?? []),
+        placed = place(roads, own, half.ways, wanted);
+      left.stops += wanted.length - placed.length;
+      line.stops.push(...placed.map((s) => ({ way: offset + s.way, at: s.at })));
+      line.ways.push(...half.ways);
+    }
+    // Round again: from the last way to the first.
+    const [first] = line.ways,
+      last = line.ways.at(-1)!;
+    if (last === first) line.ways.pop();
+    else {
+      const leg = path(roads, last, first, Number.MAX_VALUE, byLength);
+      if (leg) line.ways.push(...leg.slice(0, -1));
+      else joined = false;
+    }
+    // In the order of travel, also where both ways put stops on one road.
+    line.stops = line.stops.filter((s) => s.way < line.ways.length).sort((a, b) => a.way - b.way || a.at - b.at);
+    if (joined && line.stops.length >= 2) lines.push(line);
+    else left.numbers++;
+  }
+  return { lines, left };
+}

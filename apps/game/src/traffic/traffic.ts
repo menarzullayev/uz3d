@@ -261,12 +261,22 @@ export class Traffic {
     this.buses = this.models.filter((m) => m.bus);
     const lines = this.buses.length ? (o.lines ?? []) : [];
     this.free = lines.length ? this.models.filter((m) => !m.bus) : this.models;
-    // Spread evenly along every line.
-    const routes = lines.flatMap((line) => {
-      const each = Math.ceil(line.ways.reduce((sum, w) => sum + w.length, 0) / BUS_EVERY);
-      return Array.from({ length: each }, (_, n) => ({ line, next: Math.floor((n * line.ways.length) / each) }));
-    });
-    routes.length = Math.min(routes.length, Math.floor(o.count * BUS_SHARE));
+    // One bus to every line in turn while there are buses to give, then each line's own spread evenly along it.
+    const wanted = lines.map((l) => Math.ceil(l.ways.reduce((sum, w) => sum + w.length, 0) / BUS_EVERY)),
+      given = lines.map(() => 0);
+    let buses = Math.min(
+      Math.floor(o.count * BUS_SHARE),
+      wanted.reduce((a, b) => a + b, 0),
+    );
+    while (buses > 0)
+      for (const [i, most] of wanted.entries())
+        if (buses > 0 && given[i] < most) {
+          given[i]++;
+          buses--;
+        }
+    const routes = lines.flatMap((line, i) =>
+      Array.from({ length: given[i] }, (_, n) => ({ line, next: Math.floor((n * line.ways.length) / given[i]) })),
+    );
     for (let i = 0; i < o.count; i++) {
       const car = {
         life: 0,
@@ -520,8 +530,11 @@ export class Traffic {
       end = way.length - this.roads.cut(way.to, way.length);
     // From where the lane ends: on a bend a lane is shorter or longer than its road.
     for (const [n, stop] of route.line.stops.entries())
-      if (stop.way === i)
-        route.halts.push({ at: Math.max(leg.from, leg.to - Math.max(0, end - stop.at)), first: n === 0 });
+      if (stop.way === i) {
+        // And not before the whole bus is out of the junction behind it.
+        const clear = Math.min(leg.from + car.model.length + GAP + 4, leg.to - 3);
+        route.halts.push({ at: Math.max(clear, leg.to - Math.max(0, end - stop.at)), first: n === 0 });
+      }
     return true;
   }
 
