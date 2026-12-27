@@ -26,6 +26,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import children  # noqa: E402
 from poses import Rig, actions, in_step, retarget  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
@@ -44,7 +45,8 @@ BONES = ['_rootJoint', 'bip', 'bip Pelvis', 'bip Spine', 'bip Spine1', 'bip Neck
     f'bip {s} {b}' for s in 'LR' for b in ('Clavicle', 'UpperArm', 'Forearm', 'Hand')] + [
     f'bip {s} {b}' for s in 'LR' for b in ('Thigh', 'Calf', 'Foot')]
 INDEX = {n: i for i, n in enumerate(BONES)}
-REGIONS = {'keep': 0, 'skin': 1, 'hair': 2, 'top': 3, 'bottom': 4, 'shoes': 5}
+REGIONS = {'keep': 0, 'skin': 1, 'hair': 2, 'top': 3, 'bottom': 4, 'shoes': 5,
+           'thigh': 6, 'shin': 7}  # the last two only on children
 # Palette colours of the two source models by the part of the person they paint.
 PALETTE = {
     'skin': 'fdc4a4 fcbc99 fbb48e fdc2a3 faae85 fdb994 fbb189',
@@ -279,11 +281,10 @@ def shell(source, body_soup, bones, offset, pattern=PLAIN, keep=lambda centre, t
     return out
 
 
-def skirt(source, segments, top_y, hem_y, hem, pattern):
+def skirt(source, segments, top_y, hem_y, hem, pattern, waist=(0.17, 0.12)):
     """A loose skirt from the waist down: it follows the pelvis at the top and the legs at the hem."""
     pelvis = source.head['bip Pelvis']
     knee = source.head['bip L Calf'].y
-    waist = (0.17, 0.12)
     # (height, the leg bone that carries the ring, its share). Below the knee a long skirt hangs from the shins,
     # so that it falls to the floor when its wearer sits.
     if hem_y < knee - 0.1:
@@ -452,6 +453,17 @@ def hat(source, body_soup, segments):
     return result
 
 
+def knee_skirt(source, lod):
+    """A girl's plain skirt, to the knee; a child has no waist to draw it in at."""
+    return skirt(source, SKIRT_SEGMENTS[lod], source.head['bip Spine'].y + 0.05, source.head['bip L Calf'].y - 0.02,
+                 (0.22, 0.17), PLAIN, waist=(0.176, 0.13))
+
+
+def bib(source, body_soup, lod):
+    """The front of a school pinafore, over the blouse; children.py cuts it to shape."""
+    return shell(source, body_soup, {'bip Spine', 'bip Spine1', 'bip Pelvis'}, 0.014, keep=lambda p, tri: p.z > 0)
+
+
 def under(body_soup, hem, open_front):
     """The body below a long garment: what the cloth hides is left out, so no knee comes through it."""
     hidden = TRUNK | {f'bip {s} {b}' for s in 'LR' for b in ('Thigh', 'Calf')}
@@ -559,6 +571,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     meshes, clips, rows, manba, triangles, size = {}, {}, [], {}, {}, {}
     man = None  # his rig and clips, for those the woman borrows
+    kept = {}  # by body: what the children are made of
     for body, files in SOURCES.items():
         path_of = lambda folder: src / folder / f'{folder}.glb'
         folders = list(files.values()) + ([SOURCES['m'][n] for n in BORROWED] if body == 'f' else [])
@@ -568,9 +581,11 @@ def main():
         walk = base.sample()
         base.check(walk)
         rig = Rig(BONES, base.parent, base.head)
+        soups = []
         for lod, ratio in enumerate(LODS):
             obj = base.lod(ratio)
             soup_ = base.soup(obj)
+            soups.append(soup_)
             bpy.data.objects.remove(obj)
             meshes[f'{body}_body_{lod}'] = pack(soup_)
             layers = dict(doppi=cap(base, soup_, CAP_SEGMENTS[lod], lod < 2), chapan=coat(base, soup_, lod)) if body == 'm' \
@@ -602,6 +617,7 @@ def main():
         standing = done['idle'][0][0]
         done |= {name: (frames, 0) for name, frames in actions(rig, standing, FPS).items()}
         triangles[body] = len(finest)
+        kept[body] = (base, rig, done, soups)
         xs = [sum(((standing[INDEX[b]] @ c[0]) * (w / sum(c[3].values())) for b, w in c[3].items()), Vector())
               for t in finest for c in t]  # measured standing, not in the T pose
         size[body] = [round(max(p[i] for p in xs) - min(p[i] for p in xs), 2) for i in (2, 0, 1)]
@@ -611,6 +627,13 @@ def main():
         print(f'{body}: ' + ', '.join(f"{k} {len(f)} frames {v:.2f} m/s" for k, (f, v) in done.items()))
         print(f'{body}: triangles ' +
               ', '.join(f"{k[2:]} {len(m['index']) // 3}" for k, m in meshes.items() if k.startswith(body)))
+    grown = dict(jacket=jacket, hat=lambda source, soup, lod: hat(source, soup, CAP_SEGMENTS[lod]),
+                 cap=lambda source, soup, lod: cap(source, soup, CAP_SEGMENTS[lod], lod < 2), skirt=knee_skirt, bib=bib)
+    theirs, their_rows, their_clips = children.build(BONES, len(LODS), REGIONS, kept['m'], kept['f'], grown, pack)
+    meshes |= theirs
+    for name, (start, frames, v) in their_clips.items():
+        clips[name] = dict(start=len(rows) + start, frames=frames, speed=v)
+    rows += their_rows
     # Three texels of RGBA half floats per bone: the three rows of its 3x4 matrix.
     width = 64
     half = bytearray()
