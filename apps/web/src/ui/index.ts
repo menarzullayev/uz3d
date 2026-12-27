@@ -42,6 +42,16 @@ if (query) history.replaceState(history.state, '', query);
 document.documentElement.lang = HTML_LANG[lang];
 localizePage(document, lang);
 
+// Keys typed into a field are text, not driving. Stopped here, on import, so before any feature that listens for them
+// on the way down; the letter is still typed. (`?.`: a test imports this file with no window.)
+globalThis.addEventListener?.(
+  'keydown',
+  (e) => {
+    if (e.target instanceof Element && e.target.closest('input, textarea, select')) e.stopImmediatePropagation();
+  },
+  true,
+);
+
 let told = false;
 let hud: ((dt: number) => void) | undefined;
 
@@ -51,7 +61,7 @@ const ui: Feature = {
   start(ctx) {
     ctx.provide('lang', lang);
     ctx.provide('i18n', { t: (key, values) => (isKey(key) ? translate(lang, key, values) : key) });
-    hud = startHud(ctx);
+    hud = startHud(ctx, lang);
     // fetched while it still exists: after a release the server may no longer have this build's files
     ctx.on('ready', () => {
       if (ctx.find('link')?.state !== 'off') void import('./notice.tsx');
