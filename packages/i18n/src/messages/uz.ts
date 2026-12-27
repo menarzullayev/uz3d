@@ -86,6 +86,13 @@ export default {
   'account.why.switched': 'Boşqa oynada hisob almaşdi. Qarab, yana bosing.',
   'account.why.invalid': 'Maʼlumot qabul qilinmadi.',
   'account.why.failed': 'Bölmadi. Internetni tekşirib, qayta urinib köring.',
+  'net.full.title': 'Öyin töla',
+  'net.full.text': 'Hozir serverda boş joy yöq. Öyin özi qayta urinib turadi: joy boşaşi bilan kirasiz.',
+  'net.full.action': 'Kutaman',
+  'net.adults.title': 'Faqat kattalar uçun',
+  'net.adults.text':
+    'Hozir bu server 18 yoşga tölganlarni qabul qiladi. 18 ga tölgan bölib, yoşingizni hali aytmagan bölsangiz, hisob oynasida ayting.',
+  'net.adults.action': 'Hisobni oçiş',
   'net.signed-out.title': 'Hisobdan çiqildi',
   'net.signed-out.text': 'Seans tugadi. Davom etiş uçun qayta kiring.',
   'net.signed-out.action': 'Kiriş',
