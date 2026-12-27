@@ -53,7 +53,7 @@ async function seat(p: Player) {
   const { id } = p.body;
   if (waiting.get(id) !== p) return; // has left meanwhile, or an earlier try has seated them
   // Only what was loaded is kept: a guest without a ticket has no account.
-  if (!rules.join(id, p.account, p.body, { ...saved, guest: !saved })) return;
+  if (!rules.join(id, p.account, p.body, { ...saved, guest: !saved, adult: p.adult })) return;
   waiting.delete(id);
   rules.command(id, { type: 'me' }, server.now());
 }

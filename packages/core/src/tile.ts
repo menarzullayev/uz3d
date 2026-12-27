@@ -76,6 +76,11 @@ export const tileLogic = z
     turns: z.array(z.tuple([z.string(), z.string(), z.string(), z.enum(['no', 'only'])])),
     /** Nodes with traffic lights, in the same tiles as the rules above. */
     signals: z.array(z.string()),
+    /**
+     * Painted crossings, each in the one tile that holds its middle: x, z, the direction of the road under it (length 1; one
+     * walks across it), and the width of that road. Missing in cities built before this field.
+     */
+    zebras: z.array(z.tuple([z.number(), z.number(), z.number(), z.number(), z.number()])).optional(),
     /** Ground heights on a 17 x 17 grid, row by row from the north-west corner. */
     heights: z.array(z.number()).length(289),
   })
