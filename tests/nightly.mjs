@@ -6,16 +6,18 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { assetsDir } from '../tools/home.mjs';
 import { read } from '../tools/phone/history.mjs';
 
 const root = path.join(import.meta.dirname, '..');
 
 /** Runs one program and says whether it passed, with its last words. */
-function call(command) {
+function call(command, env) {
   // pnpm is a .cmd file on Windows and needs the shell there
   const shell = process.platform === 'win32' && command[0] === 'pnpm';
   const r = spawnSync(command[0], command.slice(1), {
     cwd: root,
+    env: env && { ...process.env, ...env },
     shell,
     encoding: 'utf8',
     maxBuffer: 64e6,
@@ -27,12 +29,12 @@ function call(command) {
 
 /** Runs the steps in order; one that fails does not stop the rest. */
 export function run(steps) {
-  return steps.map(({ name, command, commands, skip, check }) => {
+  return steps.map(({ name, command, commands, env, skip, check }) => {
     if (skip) return { name, result: 'SKIPPED', minutes: 0, said: skip };
     const begun = Date.now();
     let outcome;
     try {
-      const all = check ? [check()] : (commands ?? [command]).map(call);
+      const all = check ? [check()] : (commands ?? [command]).map((c) => call(c, env));
       outcome = { ok: all.every((o) => o.ok), said: all.map((o) => o.said).join('\n') };
     } catch (e) {
       // a check that cannot even look (no build, no history) has not passed
@@ -104,6 +106,8 @@ if (process.argv[1] === import.meta.filename) {
   if (!skip.includes('check')) fs.rmSync(dist, { recursive: true, force: true });
   const unless = (part) => skip.includes(part) && 'asked to skip';
   const since = Date.now();
+  const assets = assetsDir();
+  const city = fs.existsSync(path.join(assets, 'city/manifest.json'));
   const results = run([
     { name: 'check', command: ['pnpm', 'check'], skip: unless('check') },
     // what the pull request checks run besides `pnpm check`
@@ -129,6 +133,13 @@ if (process.argv[1] === import.meta.filename) {
     },
     { name: 'dependencies', command: ['pnpm', 'audit', '--prod'], skip: unless('dependencies') },
     { name: 'browser', command: ['pnpm', '--filter', '@uz3d/tests', 'smoke'], skip: unless('browser') },
+    // the sample does not show what a new city, or a new form of it, does to the page
+    {
+      name: 'browser on the shared city',
+      command: ['node', '--test', '--test-reporter=spec', 'tests/smoke/smoke.test.ts'],
+      env: { UZ3D_ASSETS: assets },
+      skip: unless('browser') || (!city && 'no shared city here'),
+    },
     {
       name: staging ? '500 players on the test server' : `${players} players here`,
       command: staging
