@@ -107,7 +107,8 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
   fleet.reflect(scene, start.x, start.z);
 
   /** The car and colour the server has been told, so that others see them; empty when the line is new. */
-  let told = '';
+  let told = '',
+    toldAt = 0;
   const tell = () => {
     const link = ctx.find('link');
     if (link?.state !== 'in') {
@@ -115,9 +116,13 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
       return;
     }
     // On foot the car stands parked with the look it had, and the server refuses a change.
-    if (player.onFoot || told === `${kind} ${paint}`) return;
+    // Said again now and then: the server drops what is over its limit without a word, and ignores what it knows.
+    if (player.onFoot || (told === `${kind} ${paint}` && performance.now() - toldAt < 30_000)) return;
     const model = `${(VEHICLES[kind] as VehicleSpec).bus ? 'bus' : 'car'}-${kind}`;
-    if (link.send({ type: 'car', model, paint: PAINT[paint] })) told = `${kind} ${paint}`;
+    if (link.send({ type: 'car', model, paint: PAINT[paint] })) {
+      told = `${kind} ${paint}`;
+      toldAt = performance.now();
+    }
   };
 
   let view = 0;
