@@ -1,7 +1,7 @@
 // The lamps of the night. Where they stand comes from the city's `props` layer (team map): in a tile file, a set of
 // points per kind, named as in KINDS, each point the foot of a post and its normal the way to the road. On a weak
 // phone two draw calls light the whole street: the posts and the patches of light under them. No real lights.
-import { type CityManifest, drawPath, parseTileKey, TILE, tileBounds, tileKey } from '@uz3d/core';
+import { type CityIndex, drawPath, parseTileKey, TILE, tileBounds, tileKey } from '@uz3d/core';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -9,13 +9,6 @@ import type { Ctx } from '../engine/feature.ts';
 
 /** Milliseconds before a file that failed is asked for again. */
 const RETRY = 10_000;
-declare module '../engine/feature.ts' {
-  interface Services {
-    /** The tile city's manifest, from the world once it has read it. */
-    cityManifest: CityManifest;
-  }
-}
-
 type Shape = 'road' | 'park';
 /**
  * The posts of Tashkent: the grey road lamp with its arm over the street, the same with two arms in the middle of an
@@ -229,8 +222,8 @@ export function startLamps(ctx: Ctx, assets = 'assets/') {
   const coming = new Set<string>();
   /** When each tile file that failed may be tried again. */
   const later = new Map<string, number>();
-  /** The world's own copy: the file is megabytes, and nobody downloads or reads it twice. */
-  let manifest: CityManifest | undefined;
+  /** The world's own list of the city's tiles, once it has read it. */
+  let listed: CityIndex | undefined;
   let stale = false;
 
   async function load(key: string, version: string) {
@@ -244,21 +237,21 @@ export function startLamps(ctx: Ctx, assets = 'assets/') {
   }
 
   function reach(px: number, pz: number) {
-    manifest ??= ctx.find('cityManifest');
-    const layer = manifest?.layers.props;
-    if (!manifest || !layer) return;
+    listed ??= ctx.find('cityIndex');
+    if (!listed) return;
     // Nearest first: the lamps one stands under do not wait for those across the district.
     const near: [number, string][] = [];
     for (let ix = Math.floor((px - far) / TILE); ix <= Math.floor((px + far) / TILE); ix++)
       for (let iz = Math.floor((pz - far) / TILE); iz <= Math.floor((pz + far) / TILE); iz++) {
-        const key = tileKey({ level: 0, ix, iz });
-        if (key in layer) near.push([Math.hypot((ix + 0.5) * TILE - px, (iz + 0.5) * TILE - pz), key]);
+        const t = { level: 0, ix, iz };
+        const key = tileKey(t);
+        if (listed.has('props', t)) near.push([Math.hypot((ix + 0.5) * TILE - px, (iz + 0.5) * TILE - pz), key]);
       }
     for (const [, key] of near.sort((a, b) => a[0] - b[0])) {
       if (coming.size >= 2) break;
       if (tiles.has(key) || coming.has(key) || (later.get(key) ?? 0) > performance.now()) continue;
       coming.add(key);
-      load(key, manifest.version)
+      load(key, listed.version)
         .catch((e) => {
           later.set(key, performance.now() + RETRY);
           console.error(`props ${key}`, e);

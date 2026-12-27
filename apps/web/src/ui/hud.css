@@ -272,11 +272,15 @@ body > #play .toast {
   position: fixed;
   right: 20px;
   bottom: calc(188px + env(safe-area-inset-bottom));
-  gap: 8px;
+  gap: 6px;
+  /* clear of the small map: what does not fit beside it goes a line higher */
+  max-width: calc(100vw - 162px);
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
 }
 
 #lamps button {
-  width: 48px;
+  width: 44px;
   min-height: 44px;
   padding: 8px;
 }
@@ -306,6 +310,14 @@ body > #play .toast {
 
   #top {
     padding: 0 128px;
+  }
+}
+
+/* on the narrowest phones the camera button goes a line above the lamps: the hint stands beside it.
+   Not above: the stick's box cuts off what stands higher */
+@media (orientation: portrait) and (max-width: 355px) {
+  #hint {
+    right: 72px;
   }
 }
 
@@ -339,6 +351,32 @@ body > #play .toast {
   #help {
     display: none;
   }
+}
+
+/* the city was renewed: one line under the buttons until the page loads anew */
+#renewed {
+  position: fixed;
+  left: 50%;
+  top: var(--uz-under-top, 64px);
+  translate: -50%;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 8px 14px;
+  border: 2px solid var(--uz-apricot);
+  border-radius: 9px;
+  background: var(--uz-sign);
+  font: 600 1rem / 1.3 var(--uz-text);
+  text-align: center;
+  pointer-events: none;
+}
+
+/* there for screen readers all along, seen only with words in it */
+#renewed:empty {
+  border: 0;
+  padding: 0;
+  background: none;
 }
 
 /* ---- the loading screen: an enamel sign with the atlas stripe ---- */

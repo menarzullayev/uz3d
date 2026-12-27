@@ -107,13 +107,14 @@ kassir `POST /staff/refunds` bilan yozib qöyadi. Kassir — `cashier` roli va o
 | ---------------------------------- | --------- | ---------------------------------------------------------------------------- |
 | `POST /reports`                    | token     | `{player, subject, category, body?}` → `201` (boş); 10 daqiqada 10 ta, `429` |
 | `GET`, `POST`, `DELETE /blocks...` | token     | röyxat; `POST /blocks/:code`, `DELETE /blocks/:code` → `204`                 |
-| `GET /me/sanctions`                | token     | `[{id,kind,reason,from,until,revokedAt,appeal}]`                             |
+| `GET /me/sanctions`                | token     | `[{id,kind,reason,from,until,revokedAt,appeal,mayAppeal}]`                   |
 | `POST /me/sanctions/:id/appeal`    | token     | `{body}` → `201`, ikkinçi marta `409`                                        |
 | `GET /mod/cases?state=open&page=0` | nazoratçi | ochiq işlar, şoşilinçi birinçi                                               |
-| `GET /mod/cases/:id`               | nazoratçi | şikoyatlar va oldingi jazolar                                                |
-| `POST /mod/cases/:id`              | nazoratçi | `{}` = rad; `{sanction:{kind,reason,hours?}}`                                |
-| `GET /mod/appeals`                 | nazoratçi | kutayotgan arizalar                                                          |
+| `GET /mod/cases/:id`               | nazoratçi | `latest`, şikoyatlar va oldingi jazolar                                      |
+| `POST /mod/cases/:id`              | nazoratçi | `{seen}` = rad; `{seen, sanction:{kind,reason,hours?}}`                      |
+| `GET /mod/appeals`                 | nazoratçi | kutayotgan arizalar, işning şikoyatlari bilan (`name`, `reports`, `own`)     |
 | `POST /mod/appeals/:id`            | nazoratçi | `{state:"upheld"\|"overturned"}` → `204`                                     |
+| `POST /mod/sanctions/:id/lift`     | nazoratçi | `{reason}` → `204`; kuçda bolmasa `409`                                      |
 
 `player` va `code` — öyinçining ochiq kodi. Avtomatik filtr yöq (0003.A26): hammasini odam köradi. `suspension` va
 `permanent_ban` amal qilayotgan akkauntga çipta berilmaydi (`403 suspended`), öyindagisi 10 soniyada uziladi;
@@ -140,6 +141,20 @@ qaysi biri işga qoşilganini bildirib qoyardi.
 Jazo mehmonning çiqişiga va öçirtirişiga toşqinlik qilmaydi. Öçirilgan mehmondan jazo yozuvi (tur, sabab,
 muddat) qoladi, muddatsizi bir yildan keyin tugaydi va öçadi. Oyinga kirmagan mehmon 30 kundan keyin
 tozalanadi, faqat oçiq işi yoki amaldagi jazosi (ogohlantiriş emas) bolsa qoladi.
+
+Nazoratçining xatosi odamga zarar qilmasligi uçun:
+
+- `seen` — işni oqiganda kelgan `latest` (eng yangi şikoyat). «Rad» qarorida undan keyin şikoyat qoşilgan bolsa
+  `409 a newer report`. Jazo qarori otadi, lekin oqilmagan şikoyatlar (yangi yoki 200 dan ortgani) yangi oçiq işga
+  koçadi: toşqin qarorni toxtata olmaydi, oqilmagan narsa yopilmaydi.
+- Oziga qarşi iş va oz arizasi korsatilmaydi (`403`); jazoni bergan odam uning arizasini korib çiqmaydi.
+- Istalgan nazoratçi kuçdagi jazoni sabab bilan bekor qiladi (auditda `moderation.lift`), kutayotgan ariza yopiladi.
+- Oyinçiga şikoyat qilgan nazoratçi bir yil davomida u haqdagi biror işni hal qilmaydi va arizasini korib çiqmaydi
+  (işga qoşilmagan şikoyat 30 kunda oçadi, taqiq ham şuncha turadi). Ikki nazoratçi çetda qolsa iş toxtab qolmasligi
+  uçun **kamida uç nazoratçi** kerak.
+- Roli bor akkauntga yangi kiriş usuli qoşilmaydi (`403`): tokenni bir daqiqaga olgan odam uni ozida qoldirolmaydi.
+- Rad etilgan ariza oxirgisi; faqat umrbod taqiqqa 30 kundan keyin yana bitta berilişi mumkin.
+- `moderation.*` huquqlari songi 12 soat içida kirilgan seansni talab qiladi, eskisiga `403 sign in again first`.
 
 Nazoratçi rolini faqat baza egasi qölda beradi (mehmon bölmagan, ochiq akkauntga):
 

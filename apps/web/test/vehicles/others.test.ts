@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Flag } from '@uz3d/core';
 import { rideOf } from '@uz3d/core/physics';
+import { plateFor } from '@uz3d/core/physics/plates';
 import * as THREE from 'three';
 import type { Ctx } from '../../src/engine/feature.ts';
-import type { Fleet } from '../../src/vehicles/fleet.ts';
+import { damageLevel, type Fleet } from '../../src/vehicles/fleet.ts';
 import { drawOthers } from '../../src/vehicles/others.ts';
 import { solidCars } from '../../src/vehicles/solid.ts';
 
@@ -33,6 +34,7 @@ test('people and strangers are left out, cars stand on their wheels, lamps follo
     car(5, 'parked', 'car-cobalt', 0.5),
     car(6, 'parked', 'bus-man', 60),
   ];
+  Object.assign(others[5].look, { damage: 2 });
   const info = { length: 4, width: 1.8, height: 1.5, wheelRadius: 0.3 };
   const fleet = {
     info: { damas: info, cobalt: info, man: info },
@@ -54,6 +56,7 @@ test('people and strangers are left out, cars stand on their wheels, lamps follo
     find: (name: string) =>
       name === 'player' ? player : name === 'link' ? { state, others: () => others } : undefined,
     use: (name: string) => (name === 'now' ? () => 0 : { cars: { count: 1, matrices: painted } }),
+    on: () => () => {},
   };
   let state = 'in';
   const update = drawOthers(ctx as unknown as Ctx, fleet as unknown as Fleet, solid);
@@ -67,6 +70,11 @@ test('people and strangers are left out, cars stand on their wheels, lamps follo
     ],
   );
   assert.ok(Math.abs(drawn[0].at.elements[13] - (1 - rideOf('damas'))) < 1e-9);
+  // How battered the server says a car is goes on to the drawing.
+  assert.deepEqual(
+    drawn.map((d) => d.damage),
+    [undefined, 2],
+  );
   // Of the two drawn, the near one can be driven into.
   assert.equal(solid.matrices[12], 10);
   assert.equal(solid.matrices[28], 1e9);
@@ -96,6 +104,12 @@ test('people and strangers are left out, cars stand on their wheels, lamps follo
   const [lit, patches] = night.children as THREE.InstancedMesh[];
   assert.equal(lit.count, 4);
   assert.equal(patches.count, 1);
+  // What the mirror is told of: both cars, the traffic with its lamps on.
+  const behind = () => dusk.cars().map((c) => [c.at.elements[12], c.width, c.lamps]);
+  assert.deepEqual(behind(), [
+    [10, 1.8, true],
+    [20, 1.8, false],
+  ]);
   // The player's own lamps: without a real light, a patch too.
   player.flags = Flag.Lights;
   dusk(0.016);
@@ -108,4 +122,59 @@ test('people and strangers are left out, cars stand on their wheels, lamps follo
   dusk(0.016);
   assert.equal(lit.count, 4);
   assert.equal(patches.count, 1);
+  assert.deepEqual(behind(), [[30, 1.8, true]]);
+});
+
+test("the own number is the welcome's when it tells one, else it follows from the id", () => {
+  const plates: (string | undefined)[] = [],
+    heard: ((m: { plate?: string }) => void)[] = [];
+  let placed = () => {};
+  const link = {
+    id: 5 as number | undefined,
+    state: 'in',
+    others: () => [],
+    on: (type: string, f: (m: { plate?: string }) => void) => {
+      assert.equal(type, 'welcome');
+      heard.push(f);
+      return () => {};
+    },
+  };
+  const fleet = { info: {}, own: () => undefined, guests() {}, plate: (text?: string) => plates.push(text) };
+  const ctx = {
+    stage: {
+      scene: new THREE.Scene(),
+      day: { dark: { value: 0 } },
+      camera: { position: new THREE.Vector3() },
+      quality: { far: 500, tier: 'low' },
+    },
+    params: new URLSearchParams(),
+    find: (name: string) => (name === 'link' ? link : undefined),
+    use: (name: string) => (name === 'link' ? link : { cars: { count: 0, matrices: new Float32Array(0) } }),
+    on: (name: string, f: () => void) => {
+      assert.equal(name, 'net:place');
+      placed = f;
+      return () => {};
+    },
+  };
+  const solid = solidCars({ count: 0, matrices: new Float32Array(0) }, new Float32Array(0));
+  const update = drawOthers(ctx as unknown as Ctx, fleet as unknown as Fleet, solid);
+  // As the line does it: the place is told first, then the listeners of the welcome are called.
+  const welcome = (plate?: string) => {
+    placed();
+    for (const f of heard) f({ plate });
+    update(0.016);
+  };
+  welcome('01 A 123 BC');
+  welcome('01 A 123 BC'); // the line was lost and found again: heard once, told once more
+  assert.equal(heard.length, 1);
+  welcome();
+  welcome('not a number');
+  assert.deepEqual(plates, ['01 A 123 BC', '01 A 123 BC', plateFor(5), plateFor(5)]);
+});
+
+test('the worst side says how battered the others see a car', () => {
+  assert.deepEqual(
+    [0, 0.04, 0.2, 0.5, 1].map((worst) => damageLevel([0, worst, 0, 0])),
+    [0, 0, 1, 2, 3],
+  );
 });

@@ -3,13 +3,28 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { type Building, cityRoads, createPlay, footprint, type Road, streetsOf } from '@uz3d/core/rules/index';
+import {
+  type Building,
+  cityRoads,
+  createPlay,
+  footprint,
+  type Road,
+  type Saved,
+  streetsOf,
+} from '@uz3d/core/rules/index';
 // @ts-expect-error plain JavaScript helper shared with the command line tools
 import { assetsDir } from '../../../../tools/home.mjs';
 import type { GameCtx, GameFeature, Player } from '../feature.ts';
 import { roadGraph } from '../roadgraph.ts';
 import type { Saves } from '../save/saves.ts';
 import { cityBuildings } from './buildings.ts';
+
+declare module '../feature.ts' {
+  interface GameServices {
+    /** By account: whether either of the two has blocked the other (the moderation feature). */
+    moderation: { blocked(a: string, b: string): boolean; cut(a: string, b: string): boolean };
+  }
+}
 
 /** Drivable streets of the prototype city file: [width, 0 = for cars, points], everything in decimetres. */
 export function prototypeRoads(json: string): Road[] {
@@ -48,14 +63,24 @@ let tried = 0;
 /** Players a message did not reach (a slow reader): a little later they are told everything again. */
 const behind = new Set<number>();
 
+/**
+ * How the rules take a player. Only what was loaded is kept: a guest without a ticket has no account. A guest with a
+ * ticket has one, and is a visitor all the same.
+ */
+export const joining = (p: Pick<Player, 'guest' | 'adult'>, saved: Saved | undefined) => ({
+  ...saved,
+  guest: !saved,
+  visitor: p.guest,
+  adult: p.adult,
+});
+
 /** Somebody whose state cannot be read is not seated: taken for a newcomer, they would start with an empty wallet. */
 async function seat(p: Player) {
   if (!rules) return;
   const saved = await saves?.load(p.account);
   const { id } = p.body;
   if (waiting.get(id) !== p) return; // has left meanwhile, or an earlier try has seated them
-  // Only what was loaded is kept: a guest without a ticket has no account.
-  if (!rules.join(id, p.account, p.body, { ...saved, guest: !saved, adult: p.adult })) return;
+  if (!rules.join(id, p.account, p.body, joining(p, saved))) return;
   waiting.delete(id);
   rules.command(id, { type: 'me' }, server.now());
 }
@@ -90,6 +115,9 @@ const play: GameFeature = {
         .catch((e) => console.error('play: the city could not be read,', e));
       rules ??= createPlay({
         store: saves?.store,
+        // Asked each time: the moderation feature provides it, and says yes too while it cannot tell.
+        blocked: (a, b) => ctx.find('moderation')?.blocked(a, b) ?? false,
+        cut: (a, b) => ctx.find('moderation')?.cut(a, b) ?? false,
         // A deed is saved with its business and renovations, so accounts may have both.
         keepsBusiness: true,
         keepsRenovation: true,

@@ -72,14 +72,20 @@ export const activeSanction = (q: Kysely<Tables>, account: string) =>
     .limit(1)
     .executeTakeFirst();
 
-/** A real, open account with the permission; anything else about it (region, a second factor) refuses. */
+/**
+ * A real, open account with the permission; anything else about it (region, a second factor) refuses. Some rights ask
+ * for a recent sign-in as well, so that a token taken from a browser does not carry them for long.
+ */
 export async function may(q: Kysely<Tables>, s: Session, permission: string): Promise<void> {
   const found = await q
     .selectFrom('iam.account_role as r')
     .innerJoin('iam.account as a', 'a.id', 'r.account_id')
     .innerJoin('iam.role_permission as rp', 'rp.role_id', 'r.role_id')
     .innerJoin('iam.permission as p', 'p.id', 'rp.permission_id')
-    .select('r.id')
+    .select(
+      sql<boolean>`(p.signed_in_within is null or exists
+        (select 1 from iam.session x where x.id = ${s.id} and x.created_at > now() - p.signed_in_within))`.as('fresh'),
+    )
     .where('r.account_id', '=', s.account)
     .where('a.state', '=', 'active')
     .where('r.admin_unit_id', 'is', null)
@@ -90,6 +96,8 @@ export async function may(q: Kysely<Tables>, s: Session, permission: string): Pr
     )
     .executeTakeFirst();
   if (!found || (await activeSanction(q, s.account))) throw new ForbiddenException();
+  // said only to somebody who has the right
+  if (!found.fresh) throw new ForbiddenException('sign in again first');
 }
 
 const hash = (secret: string) => createHash('sha256').update(secret).digest('hex');
@@ -293,6 +301,11 @@ export class Auth {
     // a stolen token of an old session must not buy its thief a way in of their own
     if (state !== 'guest' && old.created_at.getTime() < Date.now() - RECENT)
       throw new ForbiddenException('sign in again first');
+    // nor, for an account with rights over others, at any age: whoever held its token for a minute would keep it
+    if (
+      await q.selectFrom('iam.account_role').select('id').where('account_id', '=', session.account).executeTakeFirst()
+    )
+      throw new ForbiddenException('an account with a role takes no new sign-in');
     const other = await q
       .selectFrom('iam.identity')
       .select('id')
@@ -386,6 +399,7 @@ export class Auth {
     const p = await this.profile(s.account);
     if (p.years !== null && p.years < YOUNGEST) throw new ForbiddenException('too young');
     if (await activeSanction(this.db.q, s.account)) throw new ForbiddenException('suspended');
+    const { age, declared } = this.describe(p);
     const ticket = signTicket(
       {
         account: s.account,
@@ -394,7 +408,8 @@ export class Auth {
         // a guest's own code stays here: whoever stands near could follow them by it for months
         code: p.state === 'guest' ? this.codes.seal(s.account) : p.public_code,
         guest: p.state === 'guest',
-        age: this.describe(p).age,
+        age,
+        declared,
         id: randomUUID(),
         expires: Math.floor(Date.now() / 1000) + TICKET_SECONDS,
       },

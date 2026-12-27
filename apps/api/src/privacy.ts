@@ -106,8 +106,8 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       ])
       .where('a.id', '=', me)
       .executeTakeFirstOrThrow();
-    const [identities, sessions, money, experience, places, buildings, reports, sanctions, appeals] = await Promise.all(
-      [
+    const [identities, sessions, money, experience, places, buildings, items, reports, sanctions, appeals] =
+      await Promise.all([
         q
           .selectFrom('iam.identity')
           .select(['provider', 'subject', 'verified_at as verifiedAt', 'last_used_at as lastUsedAt'])
@@ -147,6 +147,12 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
           .where('player_id', '=', player)
           .execute(),
         q
+          .selectFrom('game.inventory as v')
+          .innerJoin('game.item as i', 'i.id', 'v.item_id')
+          .select(['i.code', 'v.origin', 'v.created_at as since'])
+          .where('v.player_id', '=', player)
+          .execute(),
+        q
           .selectFrom('social.report as r')
           .leftJoin('iam.account as t', 't.id', 'r.target_account_id')
           .select(['r.subject', 'r.category', 'r.body', 'r.created_at as at'])
@@ -169,9 +175,16 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
           .select(['a.body', 'a.state', 'a.created_at as at'])
           .where('s.account_id', '=', me)
           .execute(),
-      ],
-    );
-    const [blocks, consents, settings, requests, ageChecks] = await Promise.all([
+      ]);
+    const [friends, blocks, consents, settings, requests, ageChecks] = await Promise.all([
+      q
+        .selectFrom('social.friendship as f')
+        .innerJoin('iam.account as t', (j) =>
+          j.on(sql<boolean>`t.id = case when f.requester_id = ${me} then f.addressee_id else f.requester_id end`),
+        )
+        .select(['t.public_code as code', 'f.accepted_at as since'])
+        .where((e) => e.or([e('f.requester_id', '=', me), e('f.addressee_id', '=', me)]))
+        .execute(),
       q
         .selectFrom('iam.block as b')
         .innerJoin('iam.account as t', 't.id', 'b.blocked_id')
@@ -202,18 +215,31 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       .insertInto('iam.data_request')
       .values({ account_id: me, kind: 'export', state: 'done', due_at: new Date() })
       .execute();
+    const openings = await q
+      .selectFrom('game.loot_opening as o')
+      .innerJoin('game.loot_drop as d', 'd.id', 'o.drop_id')
+      .innerJoin('game.item as i', 'i.id', 'd.item_id')
+      .innerJoin('game.loot_box_version as v', 'v.id', 'o.box_version_id')
+      .select(['i.code', 'o.roll', 'o.pool', 'v.table_hash as table', 'o.created_at as at'])
+      .where('o.player_id', '=', player)
+      .orderBy('o.created_at', 'desc')
+      .limit(10_000)
+      .execute();
     return {
       account,
+      openings,
       identities,
       sessions,
       money,
       experience,
       places,
       buildings,
+      items,
       reports,
       sanctions,
       appeals,
       orders,
+      friends,
       blocks,
       consents,
       settings,
@@ -449,8 +475,14 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       .deleteFrom('iam.block')
       .where((e) => e.or([e('account_id', '=', account), e('blocked_id', '=', account)]))
       .execute();
+    await q
+      .deleteFrom('social.friendship')
+      .where((e) => e.or([e('requester_id', '=', account), e('addressee_id', '=', account)]))
+      .execute();
     await q.deleteFrom('game.player_place').where('player_id', '=', player).execute();
     await q.deleteFrom('game.deed').where('player_id', '=', player).execute();
+    await q.deleteFrom('game.inventory').where('player_id', '=', player).execute();
+    await q.deleteFrom('game.inventory_log').where('player_id', '=', player).execute();
     await q
       .updateTable('game.player')
       .set({ last_position: null, last_heading_deg: null, title_code: null })
