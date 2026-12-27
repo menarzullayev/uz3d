@@ -3,11 +3,13 @@
 import { MAX_SEEN } from '@uz3d/core';
 import type { Pose } from '@uz3d/core/physics';
 import { STREET_PAINTS } from '@uz3d/core/physics/paints';
+import { plateFor } from '@uz3d/core/physics/plates';
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { SKY } from '../engine/stage.ts';
+import { createPlates, type PlateSpot, plateSpot } from './plates.ts';
 
 type Corner = 'fl' | 'fr' | 'rl' | 'rr';
 /** One entry of vehicles.json, written by pipeline/cars. */
@@ -209,6 +211,13 @@ export async function loadFleet(
   spot.renderOrder = 1;
   spot.count = count;
   mesh.add(spot);
+  // Each near car's own number. Models without findable plates keep the painted one.
+  const spots = new Map(kinds.map((k) => [k, plateSpot(meshes.get(`${k}_0`)!, info[k].height)])),
+    plates = createPlates(POOL + 1 + MAX_SEEN);
+  mesh.add(plates.mesh);
+  const numbers = cars.map((_, n) => plateFor(1_000_000 + n));
+  let ownPlate = plateFor(0),
+    theirs: [text: string, at: THREE.Matrix4, spot: PlateSpot, away: number][] = [];
   let stills = 0;
   const under = (n: number, k: string, body: THREE.Matrix4) => {
     spot.setMatrixAt(
@@ -268,6 +277,10 @@ export async function loadFleet(
     update(traffic: Float32Array, eye: { x: number; y: number; z: number }, far: number) {
       const before = used;
       used = 0;
+      plates.begin();
+      // The player's own first: it is in the middle of the screen and must not be the one left out in a crowd.
+      const own = spots.get(mineKind);
+      if (mine >= 0 && own) plates.add(ownPlate, mesh.getMatrixAt(mine, M), own);
       for (const [n, c] of cars.entries()) {
         const o = n * 16,
           x = traffic[o + 12],
@@ -298,8 +311,13 @@ export async function loadFleet(
             if (used >= before) mesh.setVisibleAt(pool[used * 4 + i], true);
           });
           used++;
+          const at = spots.get(c.k);
+          if (at) plates.add(numbers[n], B, at);
         }
       }
+      // The others as their last call to `guests` left them.
+      for (const [text, at, spot] of theirs) plates.add(text, at, spot);
+      plates.end();
       for (let k = used; k < before; k++) for (let i = 0; i < 4; i++) mesh.setVisibleAt(pool[k * 4 + i], false);
       spot.instanceMatrix.needsUpdate = true;
     },
@@ -353,7 +371,7 @@ export async function loadFleet(
     },
     /** Draws the cars of everybody else. Matrices have the wheels on the road at y = 0, as the models do. */
     guests(
-      list: readonly { kind: string; at: THREE.Matrix4; paint?: number; spin: number; steer: number }[],
+      list: readonly { kind: string; at: THREE.Matrix4; paint?: number; plate: string; spin: number; steer: number }[],
       eye: { x: number; y: number; z: number },
       far: number,
     ) {
@@ -363,6 +381,7 @@ export async function loadFleet(
         for (let i = count + (mine < 0 ? 0 : 1); i < count + 1 + MAX_SEEN; i++) spot.setMatrixAt(i, NOTHING);
         spot.count = count + 1 + MAX_SEEN;
       }
+      theirs = [];
       for (let g = 0; g < Math.max(n, shownGuests); g++) {
         const { body, wheels } = (guests[g] ??= guest()),
           car = g < n ? list[g] : undefined,
@@ -379,6 +398,8 @@ export async function loadFleet(
         mesh.setColorAt(body, info[car.kind].paintable ? paints.set(car.paint ?? 0xf3f3f0) : WHITE);
         mesh.setMatrixAt(body, car.at);
         under(count + 1 + g, car.kind, car.at);
+        const at = spots.get(car.kind);
+        if (lod === 0 && at) theirs.push([car.plate, car.at, at, d]);
         if (lod === 0)
           CORNERS.forEach((c, i) => {
             const w = info[car.kind].wheels[c];
@@ -390,8 +411,16 @@ export async function loadFleet(
             mesh.setMatrixAt(wheels[i], M);
           });
       }
+      // Nearest first: in a crowd there are not numbers for all, and the far ones are the ones to go without.
+      theirs.sort((a, b) => a[3] - b[3]);
       shownGuests = n;
       spot.instanceMatrix.needsUpdate = true;
+    },
+    /** Which vehicle the painted car `n` of the traffic is. */
+    kindOf: (n: number) => cars[n].k,
+    /** The number on the player's own car. */
+    plate(text: string) {
+      ownPlate = text;
     },
     /** Where the player's own car is drawn, wheels on the road at y = 0; undefined before there is one. */
     own(out: THREE.Matrix4) {
