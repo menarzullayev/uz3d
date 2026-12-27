@@ -42,6 +42,8 @@ export const PROPERTY = {
   resale: 0.7,
   /** How near the outline the car must be to look and to buy, metres. */
   reach: 40,
+  /** How far round the car another building is looked for, when the one in front costs too much, metres. */
+  around: 300,
   /** A player may own `base` buildings and one more every `perLevels` levels, at most `most`. */
   base: 2,
   perLevels: 3,
@@ -109,7 +111,35 @@ export interface BuildingIndex {
   get(id: string): Building | undefined;
   /** The building whose wall is nearest, within reach. */
   nearest(x: number, z: number): Building | undefined;
+  /** Of those round a point, the one with the smallest rank; `get` knows it afterwards. None without a rank. */
+  least(x: number, z: number, rank: Rank): Building | undefined;
 }
+export type Rank = (b: Building) => number | undefined;
+/** The smallest of a lot. */
+export function leastOf(lot: Iterable<Building>, rank: Rank): Building | undefined {
+  let best: Building | undefined;
+  let low = Number.POSITIVE_INFINITY;
+  for (const b of lot) {
+    const r = rank(b);
+    if (r !== undefined && r < low) {
+      best = b;
+      low = r;
+    }
+  }
+  return best;
+}
+/**
+ * What is offered to somebody the building in front is too dear for: the nearest they can pay for, else the cheapest
+ * round about, to save for.
+ */
+export const withinMeans =
+  (x: number, z: number, money: number, free: (b: Building) => boolean): Rank =>
+  (b) => {
+    const far = distanceTo(b.outline, x, z);
+    if (far > PROPERTY.around || !free(b)) return undefined;
+    const price = priceOf(b);
+    return price <= money ? far : PROPERTY.around + price;
+  };
 /** Buildings by id and by place. */
 export function buildingIndex(buildings: readonly Building[]): BuildingIndex {
   const byId = new Map<string, Building>();
@@ -131,6 +161,7 @@ export function buildingIndex(buildings: readonly Building[]): BuildingIndex {
   }
   return {
     get: (id: string) => byId.get(id),
+    least: (_x, _z, rank) => leastOf(buildings, rank), // a small list: the whole of it
     nearest(x, z) {
       let best: Building | undefined;
       let far: number = PROPERTY.reach;

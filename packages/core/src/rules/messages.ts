@@ -34,6 +34,7 @@ export const playCommand = z.union([
   /** The way along the roads to a place on the map or to a friend. */
   z.object({ type: z.literal('way'), code: z.string().max(40) }),
   z.object({ type: z.literal('way'), friend: z.number().int().nonnegative() }),
+  z.object({ type: z.literal('way'), building: z.string().max(40) }),
   /** From the map to a place already found, for a fare. */
   z.object({ type: z.literal('travel'), code: z.string().max(40) }),
   /** The building the car stands by. */
@@ -59,6 +60,7 @@ export const playEvent = z.discriminatedUnion('type', [
     type: z.literal('way'),
     code: z.string().optional(),
     friend: whole.optional(),
+    building: z.string().optional(),
     target: z.tuple([z.number(), z.number()]),
     route: z.array(z.number()),
     heights: z.array(z.number()).optional(),
@@ -191,6 +193,8 @@ export const playEvent = z.discriminatedUnion('type', [
     /** Times renovated, and in an owned building what the next time costs. */
     level: whole.optional(),
     renovate: whole.optional(),
+    /** When this one is too dear or taken: another round about, within the viewer's means or the nearest to them. */
+    near: z.object({ id: z.string(), price: whole, metres: whole }).optional(),
   }),
   /** Everything owned, and how much more may be. */
   z.object({
