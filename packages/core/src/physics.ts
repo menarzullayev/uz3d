@@ -699,11 +699,15 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
       car.updateVehicle(dt, undefined, below ? UNDER : ALL);
       // After our own forces: what the step adds sideways or along is a wall, a tree or another car.
       const before = body.linvel(),
-        [vx, vz] = [before.x, before.z];
+        [vx, vy, vz] = [before.x, before.y, before.z];
       w.step();
       const after = body.linvel(),
-        kick = Math.hypot(after.x - vx, after.z - vz) - KNOCK;
-      if (kick > 0) {
+        // Coming down hard also takes speed away, by the friction of the belly on the road: that is not a crash.
+        kick = Math.hypot(after.x - vx, after.z - vz) - KNOCK - 0.6 * Math.max(0, after.y - vy);
+      // Nor is the unseen fence round a tile that has not come yet.
+      let fenced = false;
+      if (kick > 0) for (const f of fences.values()) w.contactPair(body.collider(0), f, () => (fenced = true));
+      if (kick > 0 && !fenced) {
         const along = (after.x - vx) * u.f.x + (after.z - vz) * u.f.z,
           across = (after.x - vx) * u.s.x + (after.z - vz) * u.s.z,
           // thrown back means hit in front; thrown to the right (`s` points left) means hit on the left

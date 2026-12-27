@@ -299,3 +299,11 @@ test('keys let go at walking pace stop the car gently, and gas still moves it of
   run(p, 10, idle);
   assert.ok(Math.abs(p.pose().p[2] - z) < 0.1);
 });
+
+test('the unseen fence round a tile that has not come stops the car and dents nothing', async () => {
+  const p = await drivingPhysics(level(128, 20), 'cobalt');
+  p.add('a', 0, 0, tile(0, 0, flat));
+  run(p, 20, full);
+  assert.ok(p.pose().p[2] < 256 && p.pose().p[2] > 240, `stopped at ${p.pose().p[2]}`);
+  assert.deepEqual(p.pose().damage, [0, 0, 0, 0]);
+});
