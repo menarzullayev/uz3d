@@ -225,3 +225,26 @@ test('long segments get points every few metres', () => {
   const line = densify([0, 0, 30, 0, 30, 4]);
   assert.deepEqual(line, [0, 0, 7.5, 0, 15, 0, 22.5, 0, 30, 0, 30, 4]);
 });
+
+test('a painted crossing is kept with the direction and width of its road, others are not', () => {
+  const nodes: Record<number, [number, number, string?]> = {
+    1: [0, 0],
+    2: [50, 0, 'highway=crossing'],
+    3: [100, 0, 'highway=crossing,crossing=unmarked'],
+    4: [150, 0],
+    5: [150, 50, 'highway=crossing'],
+  };
+  const { zebras } = buildGraph(
+    parseOpl(
+      opl(nodes, [
+        [10, 'highway=residential', [1, 2, 3, 4]],
+        [11, 'highway=footway', [4, 5]],
+      ]),
+    ),
+  );
+  assert.equal(zebras.length, 1);
+  const [x, , ux, uz, width] = zebras[0];
+  assert.ok(Math.abs(x - 50) < 0.1);
+  assert.ok(Math.abs(ux) > 0.99 && Math.abs(uz) < 0.1);
+  assert.equal(width, 6);
+});

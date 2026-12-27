@@ -46,6 +46,7 @@ const stats = {
   turns: graph.turns.length,
   skippedTurns: graph.skippedTurns,
   signals: graph.signals.length,
+  zebras: graph.zebras.length,
   bridges: roads.filter((r) => r.bridge).length,
   tunnels: roads.filter((r) => r.tunnel).length,
   crossings: crossings.length,
@@ -54,7 +55,7 @@ const stats = {
 };
 fs.writeFileSync(
   path.join(out, 'roads.json'),
-  JSON.stringify({ stats, turns: graph.turns, signals: graph.signals, roads }),
+  JSON.stringify({ stats, turns: graph.turns, signals: graph.signals, zebras: graph.zebras, roads }),
 );
 fs.rmSync(work, { recursive: true, force: true });
 console.log(stats);
