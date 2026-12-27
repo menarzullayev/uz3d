@@ -998,5 +998,253 @@
       }
     ],
     "normalTexture": 1024
+  },
+  "mat-girih": {
+    "kind": "material",
+    "name": {
+      "uz": "Girih: sakkiz qirrali yulduz",
+      "ru": "Гирих: восьмиконечная звезда",
+      "en": "Girih: eight-pointed stars"
+    },
+    "make": "ornament",
+    "metres": 1.2,
+    "pattern": "girih",
+    "palette": "cobalt",
+    "tiling": "octagon",
+    "cells": 3,
+    "angle": 67.5,
+    "strap": 0.045,
+    "roughness": 0.3,
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Girih: eight-pointed stars (own pattern, pipeline/assets/make/ornament.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-girih-2": {
+    "kind": "material",
+    "name": {
+      "uz": "Girih: to'rburchak to'r",
+      "ru": "Гирих: квадратная сеть",
+      "en": "Girih: square net"
+    },
+    "make": "ornament",
+    "metres": 1.2,
+    "pattern": "girih",
+    "palette": "sand",
+    "tiling": "square",
+    "cells": 4,
+    "angle": 58,
+    "strap": 0.06,
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Girih: square net (own pattern, pipeline/assets/make/ornament.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-girih-3": {
+    "kind": "material",
+    "name": {
+      "uz": "Girih: terrakota",
+      "ru": "Гирих: терракота",
+      "en": "Girih: terracotta"
+    },
+    "make": "ornament",
+    "metres": 1.2,
+    "pattern": "girih",
+    "palette": "brick",
+    "tiling": "octagon",
+    "cells": 3,
+    "angle": 54,
+    "strap": 0.04,
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Girih: terracotta (own pattern, pipeline/assets/make/ornament.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-ganch": {
+    "kind": "material",
+    "name": {
+      "uz": "Ganch o'ymakorligi: yulduz",
+      "ru": "Резной ганч: звёзды",
+      "en": "Carved plaster: stars"
+    },
+    "make": "ornament",
+    "metres": 1,
+    "pattern": "girih",
+    "palette": "ganch",
+    "tiling": "octagon",
+    "cells": 4,
+    "angle": 67.5,
+    "strap": 0.07,
+    "roughness": 0.9,
+    "depth": 4,
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Carved plaster: stars (own pattern, pipeline/assets/make/ornament.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-ganch-2": {
+    "kind": "material",
+    "name": {
+      "uz": "Ganch o'ymakorligi: islimi",
+      "ru": "Резной ганч: ислими",
+      "en": "Carved plaster: scrolls"
+    },
+    "make": "ornament",
+    "metres": 1.2,
+    "pattern": "islimi",
+    "palette": "ganch",
+    "cells": 4,
+    "roughness": 0.9,
+    "depth": 4,
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Carved plaster: scrolls (own pattern, pipeline/assets/make/ornament.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-islimi": {
+    "kind": "material",
+    "name": {
+      "uz": "Islimi naqsh",
+      "ru": "Узор ислими",
+      "en": "Islimi scrolls"
+    },
+    "make": "ornament",
+    "metres": 1.6,
+    "pattern": "islimi",
+    "palette": "cobalt",
+    "cells": 4,
+    "roughness": 0.3,
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Islimi scrolls (own pattern, pipeline/assets/make/ornament.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-panjara": {
+    "kind": "material",
+    "name": {
+      "uz": "Panjara (yog'och to'r)",
+      "ru": "Панджара (деревянная решётка)",
+      "en": "Panjara lattice"
+    },
+    "make": "ornament",
+    "metres": 1,
+    "pattern": "panjara",
+    "palette": "wood",
+    "tiling": "octagon",
+    "cells": 4,
+    "angle": 50,
+    "strap": 0.085,
+    "roughness": 0.7,
+    "depth": 4,
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Panjara lattice (own pattern, pipeline/assets/make/ornament.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-adras": {
+    "kind": "material",
+    "name": {
+      "uz": "Atlas (adras) ipagi",
+      "ru": "Адрас",
+      "en": "Adras silk"
+    },
+    "make": "ornament",
+    "metres": 1,
+    "pattern": "adras",
+    "palette": "silk",
+    "roughness": 0.55,
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Adras silk (own pattern, pipeline/assets/make/ornament.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-adras-2": {
+    "kind": "material",
+    "name": {
+      "uz": "Atlas (adras) ipagi: to'q",
+      "ru": "Адрас: тёмный",
+      "en": "Adras silk, dark"
+    },
+    "make": "ornament",
+    "metres": 1,
+    "pattern": "adras",
+    "palette": "silkDark",
+    "roughness": 0.55,
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Adras silk, dark (own pattern, pipeline/assets/make/ornament.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
   }
 }

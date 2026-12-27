@@ -1,0 +1,43 @@
+{
+  "code": "mat-adras",
+  "kind": "material",
+  "name": {
+    "uz": "Atlas (adras) ipagi",
+    "ru": "Адрас",
+    "en": "Adras silk"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-adras/low-0.glb",
+        "bytes": 63656,
+        "sha256": "006bec124ede37e98aa4dc8be3ae84eb58d32473d678f9cfa86b978c1a0bb513",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-adras/low-0.glb",
+        "bytes": 63656,
+        "sha256": "006bec124ede37e98aa4dc8be3ae84eb58d32473d678f9cfa86b978c1a0bb513",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-adras/low-0.glb",
+        "bytes": 63656,
+        "sha256": "006bec124ede37e98aa4dc8be3ae84eb58d32473d678f9cfa86b978c1a0bb513",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [1, 1, 0],
+  "source": [
+    {
+      "title": "Adras silk (own pattern, pipeline/assets/make/ornament.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

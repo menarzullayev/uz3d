@@ -1,0 +1,43 @@
+{
+  "code": "mat-adras-2",
+  "kind": "material",
+  "name": {
+    "uz": "Atlas (adras) ipagi: to'q",
+    "ru": "Адрас: тёмный",
+    "en": "Adras silk, dark"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-adras-2/low-0.glb",
+        "bytes": 53008,
+        "sha256": "c2930cc8934eb9d63fbd1cd6bf331919155d0926b03e34aba86f88399b0595fc",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-adras-2/low-0.glb",
+        "bytes": 53008,
+        "sha256": "c2930cc8934eb9d63fbd1cd6bf331919155d0926b03e34aba86f88399b0595fc",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-adras-2/low-0.glb",
+        "bytes": 53008,
+        "sha256": "c2930cc8934eb9d63fbd1cd6bf331919155d0926b03e34aba86f88399b0595fc",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [1, 1, 0],
+  "source": [
+    {
+      "title": "Adras silk, dark (own pattern, pipeline/assets/make/ornament.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

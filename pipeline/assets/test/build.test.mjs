@@ -222,7 +222,7 @@ test('no part of a code-made prop or landmark floats in the air', async () => {
   ))
     for (let level = 0; level < s.budget.length; level++) {
       const solids = kit();
-      (await import(`../make/${s.make}.mjs`)).default(solids, level, s);
+      await (await import(`../make/${s.make}.mjs`)).default(solids, level, s);
       const held = solids.parts.filter((part) => part.min.y <= 0.02);
       const loose = solids.parts.filter((part) => part.min.y > 0.02);
       // `held` grows while it is walked, so the support spreads from part to part.

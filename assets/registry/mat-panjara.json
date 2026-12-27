@@ -1,0 +1,43 @@
+{
+  "code": "mat-panjara",
+  "kind": "material",
+  "name": {
+    "uz": "Panjara (yog'och to'r)",
+    "ru": "Панджара (деревянная решётка)",
+    "en": "Panjara lattice"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-panjara/low-0.glb",
+        "bytes": 54184,
+        "sha256": "254b867eea835ff3323ba4e89e768354785bab254836fdd1cbbc596cbca959a7",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-panjara/mid-0.glb",
+        "bytes": 69552,
+        "sha256": "ee36c73d0f5eeb8c6c5afb8c905a87be582abec3eae73631526f64776cb63e8e",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-panjara/mid-0.glb",
+        "bytes": 69552,
+        "sha256": "ee36c73d0f5eeb8c6c5afb8c905a87be582abec3eae73631526f64776cb63e8e",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [1, 1, 0],
+  "source": [
+    {
+      "title": "Panjara lattice (own pattern, pipeline/assets/make/ornament.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

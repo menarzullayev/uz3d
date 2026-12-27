@@ -1,0 +1,43 @@
+{
+  "code": "mat-ganch",
+  "kind": "material",
+  "name": {
+    "uz": "Ganch o'ymakorligi: yulduz",
+    "ru": "Резной ганч: звёзды",
+    "en": "Carved plaster: stars"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-ganch/low-0.glb",
+        "bytes": 62064,
+        "sha256": "452bcab3b9ddd659c8fbee49b2e1bf845788f6944da4b5ed203a2ab1e6387b87",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-ganch/mid-0.glb",
+        "bytes": 78712,
+        "sha256": "77679b06ef42ad52e7c92d652591e4ba25e94c50709fae392edae97e88200b8f",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-ganch/mid-0.glb",
+        "bytes": 78712,
+        "sha256": "77679b06ef42ad52e7c92d652591e4ba25e94c50709fae392edae97e88200b8f",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [1, 1, 0],
+  "source": [
+    {
+      "title": "Carved plaster: stars (own pattern, pipeline/assets/make/ornament.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}
