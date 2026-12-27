@@ -439,7 +439,8 @@ export default {
   'panel.signed-out': 'Öyinga nazoratçi hisobi bilan kiring, keyin bu sahifani yangilang.',
   'panel.not-moderator': 'Bu hisobda nazoratçi huquqi yöq.',
   'panel.own-case': 'Bu iş özingiz haqingizda: uni boşqa nazoratçi körib çiqadi.',
-  'panel.gone': 'Bu işni boşqa nazoratçi allaqaçon hal qilgan.',
+  'panel.gone': 'Bu iş allaqaçon hal qilingan.',
+  'panel.unsure': 'Javob kelmadi. Qaror saqlanganini röyxatdan tekşiring.',
   'panel.failed': 'Xizmat javob bermadi. Yana urinib köring.',
   'panel.game': 'Öyinni oçiş',
 };

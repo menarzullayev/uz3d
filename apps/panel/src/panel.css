@@ -51,6 +51,7 @@ body {
 
 .panel-cases article,
 .panel-case,
+.panel-verdict,
 .panel-form {
   display: grid;
   gap: var(--uz-gap);
@@ -60,6 +61,7 @@ body {
 
 .panel-case article,
 .panel-case .uz-list,
+.panel-verdict,
 .panel-form,
 .panel-form .uz-field {
   justify-self: stretch;
@@ -125,6 +127,12 @@ body {
 .panel-sure legend {
   padding: 0 6px;
   font-weight: 600;
+}
+
+/* while a decision is being asked about */
+.panel-verdict[hidden],
+.panel-acts[hidden] {
+  display: none;
 }
 
 /* narrow: the case takes the place of the queue */

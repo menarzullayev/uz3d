@@ -445,7 +445,8 @@ export default {
   'panel.signed-out': 'Sign in to the game with a moderator account, then reload this page.',
   'panel.not-moderator': 'This account is not a moderator.',
   'panel.own-case': 'This one is about you: another moderator has to decide it.',
-  'panel.gone': 'Another moderator has already decided this.',
+  'panel.gone': 'This has already been decided.',
+  'panel.unsure': 'No answer came back. Check the list to see whether the decision was saved.',
   'panel.failed': 'The service did not answer. Try again.',
   'panel.game': 'Open the game',
 } satisfies Record<keyof typeof uz, string>;
