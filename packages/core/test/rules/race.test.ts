@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { offerJob, type PlayEvent, RACE, sighting, stepJob } from '../../src/rules/index.ts';
+import { FINE_KINDS, type FineKind, offerJob, type PlayEvent, RACE, sighting, stepJob } from '../../src/rules/index.ts';
 import { streets, town } from './town.ts';
 
 type Town = ReturnType<typeof town>;
@@ -147,4 +147,23 @@ test('an offer to join is worthless once the race has started', () => {
   assert.equal(late.sent.at(-1)!.type, 'refused');
   lap(t, d, 30);
   assert.equal(jobOf(d).tip, 0);
+});
+
+test('nobody is fined or told while racing; waiting for the start and after the finish as everybody', () => {
+  const t = town();
+  t.wait(5);
+  const d = one(t);
+  line(t, d);
+  const told = () => d.sent.flatMap((e) => (e.type === 'fine' ? [e.kind] : []));
+  const offend = (kind: FineKind) => t.play.fine(1, { kind, speed: 100, limit: 60 }, t.at());
+  offend('speed');
+  assert.deepEqual(told(), ['speed'], 'waiting for the start');
+  t.wait(RACE.countdownMs / 1000);
+  assert.equal(jobOf(d).state, 'picked_up');
+  for (const kind of FINE_KINDS) offend(kind);
+  assert.deepEqual(told(), ['speed']);
+  lap(t, d, 30);
+  assert.equal(jobOf(d).state, 'done');
+  offend('red-light');
+  assert.deepEqual(told(), ['speed', 'red-light']);
 });
