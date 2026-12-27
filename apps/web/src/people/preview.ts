@@ -3,11 +3,13 @@
 //   ?show=crowd    ?n=300 people walking in front of the camera (default)
 //   ?show=act      &act=stroll|walk|jog|run|phone|sit|drive|talk|wave|bow|door, &view=side; in the console
 //                  play(seconds) freezes the picture that much later and act(name) changes what they do.
+//   ?show=game     the car and the person on foot; hold(code, seconds) holds a key down that long, frame by frame
 //   ?show=street   the city's walkers with these bodies, as they look in the game
 //   ?tier=low|mid|high, ?people=0 to see what the city costs without them, ?frames=240 to measure.
 import * as THREE from 'three';
 import { createCtx } from '../engine/feature.ts';
 import { chooseTier, createStage } from '../engine/stage.ts';
+import { vehicles } from '../vehicles/index.ts';
 import { world } from '../world/index.ts';
 import type { Person } from './crowd.ts';
 import { people } from './index.ts';
@@ -17,10 +19,11 @@ import { ACTIONS, type Action } from './motion.ts';
 const params = new URLSearchParams(location.search);
 const show = params.get('show') ?? 'crowd';
 if (show !== 'street') params.set('walkers', '0');
+if (show !== 'game') params.set('still', '');
 const stage = createStage(document.getElementById('view') as HTMLCanvasElement, chooseTier(params));
 const ctx = createCtx(stage, params);
 const on = params.get('people') !== '0';
-const features = on ? [world, people] : [world];
+const features = show === 'game' ? [world, vehicles, people] : on ? [world, people] : [world];
 for (const f of features) await f.start(ctx);
 const { camera } = stage;
 const crowd = ctx.find('people');
@@ -76,7 +79,7 @@ if (show === 'lineup' && crowd) {
   centre.set(walkers.matrices[best * 16 + 12], 0.12, walkers.matrices[best * 16 + 14]);
   camera.position.set(centre.x + 6, 2.4, centre.z + 6);
   camera.lookAt(centre.x, 1, centre.z);
-} else {
+} else if (show !== 'game') {
   camera.position.set(9, 7, 9);
   camera.lookAt(0, 0, -9);
 }
@@ -129,4 +132,10 @@ function play(seconds: number) {
 function act(name?: Action) {
   for (const p of moving) p.action = name;
 }
-Object.assign(window, { uz3d: ctx, measure, play, act, ready: true });
+function hold(code: string, seconds: number) {
+  const key = (type: string) => document.body.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true }));
+  key('keydown');
+  play(seconds);
+  key('keyup');
+}
+Object.assign(window, { uz3d: ctx, measure, play, act, hold, ready: true });

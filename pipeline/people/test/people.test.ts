@@ -32,7 +32,7 @@ const CLIPS = {
   f_idle: span(340, 120, 0),
   ...Object.fromEntries(
     ['m', 'f'].flatMap((body, b) =>
-      'jog run phonestand wave talk bow door sitdown sit standup getin drive getout'
+      'jog run phonestand wave talk bow door sitdown sit standup getin drive getout jump'
         .split(' ')
         .map((clip, i) => [
           `${body}_${clip}`,

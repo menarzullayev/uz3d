@@ -81,7 +81,7 @@ def animate(rig, keys, fps, loop=False):
     """keys: (seconds, pose). Eases from key to key; a loop ends with its first pose and leaves that frame out."""
     frames = []
     for f in range(round(keys[-1][0] * fps) + (0 if loop else 1)):
-        t = f / fps
+        t = min(f / fps, keys[-1][0])
         i = next(i for i in range(len(keys) - 1) if t <= keys[i + 1][0] + 1e-9)
         (t0, a), (t1, b) = keys[i], keys[i + 1]
         k = (t - t0) / (t1 - t0)
@@ -185,5 +185,12 @@ def actions(rig, standing, fps):
         (3.2, drive_pose),
     ], fps, loop=True)
 
-    return dict(sitdown=sitdown, sit=sit, standup=sitdown[::-1], talk=talk, bow=bow, door=door,
+    # A jump on the spot; the game moves the body up and down, this only bends the legs and arms.
+    crouch = key(hips=hips(0, 0.78, -0.08), lean=22.0, hand_L=V(0.28, 0.85, -0.28), hand_R=V(-0.28, 0.85, -0.28))
+    spring = key(hand_L=V(0.26, 1.2, 0.32), hand_R=V(-0.26, 1.2, 0.32), elbow_L=V(1, -0.5, -0.3),
+                 elbow_R=V(-1, -0.5, -0.3))
+    tuck = key(spring, foot_L=V(0.13, ankle + 0.3, 0.06), foot_R=V(-0.13, ankle + 0.22, -0.12), lean=10.0)
+    jump = animate(rig, [(0, stand), (0.08, crouch), (0.2, spring), (0.42, tuck), (0.7, spring), (0.85, stand)], fps)
+
+    return dict(jump=jump, sitdown=sitdown, sit=sit, standup=sitdown[::-1], talk=talk, bow=bow, door=door,
                 getin=getin, drive=drive, getout=getin[::-1])

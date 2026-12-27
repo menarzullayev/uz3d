@@ -17,7 +17,8 @@ export type Clip =
   | 'standup'
   | 'getin'
   | 'drive'
-  | 'getout';
+  | 'getout'
+  | 'jump';
 /** What a standing person is told to do. `bow` and `door` happen once, the others last until taken back. */
 export type Action = 'sit' | 'drive' | 'talk' | 'wave' | 'bow' | 'door';
 export const ACTIONS: Record<Action, { enter?: Clip; hold?: Clip; leave?: Clip }> = {
@@ -35,10 +36,11 @@ export const CLIP_NAMES: Clip[] = [
   'idle',
   'phone',
   'phonestand',
+  'jump',
   ...Object.values(ACTIONS).flatMap((a) => [a.enter, a.hold, a.leave].filter((c) => c !== undefined)),
 ];
 /** Clips that stop at their last frame. */
-const ONCE = new Set<Clip>(['bow', 'door', 'sitdown', 'standup', 'getin', 'getout']);
+const ONCE = new Set<Clip>(['bow', 'door', 'sitdown', 'standup', 'getin', 'getout', 'jump']);
 /** One clip of the baked animation texture: its rows and the ground speed at which the feet do not slide. */
 export interface Span {
   start: number;
@@ -73,7 +75,15 @@ function gait(speed: number, now: Clip): Gait {
 }
 
 /** The next clip. `done`: the clip that plays once has reached its end. */
-export function clipFor(speed: number, onPhone: boolean, now: Clip, action?: Action, done = false): Clip {
+export function clipFor(
+  speed: number,
+  onPhone: boolean,
+  now: Clip,
+  action?: Action,
+  done = false,
+  airborne = false,
+): Clip {
+  if (airborne) return 'jump';
   const moving = now === 'phone' || (GAITS as readonly Clip[]).includes(now);
   if (speed >= (moving ? STILL : STILL + 0.08)) {
     if (onPhone && speed < LIMITS[0] + (now === 'phone' ? 0.4 : 0.2)) return 'phone';
@@ -105,10 +115,11 @@ export function advance(
   fps: number,
   dt: number,
   action?: Action,
+  airborne = false,
 ): boolean {
   const done = ONCE.has(m.clip) && m.time >= clips[`${body}_${m.clip}`].frames - 1;
   const over = done && action !== undefined && ACTIONS[action].enter === m.clip && !ACTIONS[action].hold;
-  const next = clipFor(speed, onPhone, m.clip, action, done);
+  const next = clipFor(speed, onPhone, m.clip, action, done, airborne);
   if (next !== m.clip) {
     m.from = m.clip;
     m.fromTime = m.time;
