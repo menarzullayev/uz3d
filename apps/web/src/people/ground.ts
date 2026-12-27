@@ -32,6 +32,10 @@ function file(grid: Map<string, number[][]>, shape: number[], xs: number[], zs: 
 
 const drivable = (road: PhysicsTile['roads'][number]) => road.lanes[0] > 0 || road.lanes[1] > 0;
 
+/** Whether a road stays on the ground, not on a bridge or in a cutting. */
+const grounded = (t: PhysicsTile, r: PhysicsTile['roads'][number]) =>
+  r.y.every((y, i) => Math.abs(y - bilinear(t.heights, r.line[2 * i], r.line[2 * i + 1])) < BRIDGE);
+
 /** The same number for a road in every client, so that its passers-by stay who they are when tiles come and go. */
 function numberOf(id: string) {
   let h = 0x811c9dc5;
@@ -79,6 +83,21 @@ export function createGround() {
     return Math.max(top + (onRoad ? LIFT : 0), deck ?? Number.NEGATIVE_INFINITY);
   }
 
+  /** The walls and tree trunks of the tiles held, where they are in the city. */
+  function standing() {
+    const outlines = new Map<string, number[]>();
+    const trunks: number[] = [];
+    for (const { x, z, t } of tiles.values()) {
+      for (const b of t.buildings)
+        outlines.set(
+          b.id,
+          b.outline.map((v, i) => v + (i % 2 ? z : x)),
+        );
+      for (let i = 0; i < t.posts.length; i += 3) trunks.push(t.posts[i] + x, t.posts[i + 1] + z);
+    }
+    return { outlines: [...outlines.values()], trunks };
+  }
+
   return {
     floor,
     /** Grows whenever a tile comes or goes. */
@@ -113,31 +132,30 @@ export function createGround() {
         push(x, z, radius) {
           if (built !== version) {
             built = version;
-            const outlines = new Map<string, number[]>();
-            const trunks: number[] = [];
-            for (const { x, z, t } of tiles.values()) {
-              for (const b of t.buildings)
-                outlines.set(
-                  b.id,
-                  b.outline.map((v, i) => v + (i % 2 ? z : x)),
-                );
-              for (let i = 0; i < t.posts.length; i += 3) trunks.push(t.posts[i] + x, t.posts[i + 1] + z);
-            }
-            walls = city([...outlines.values()], trunks, boxes);
+            const { outlines, trunks } = standing();
+            walls = city(outlines, trunks, boxes);
           }
           return walls.push(x, z, radius);
         },
       };
     },
+    /** What the tiles held have, for mahalla life: residential streets, and what may be in the way beside them. */
+    around() {
+      const roads: { id: string; width: number; line: number[] }[] = [];
+      const homes: typeof roads = [];
+      for (const { x, z, t } of tiles.values())
+        for (const r of t.roads) {
+          const road = { id: r.id, width: r.width, line: r.line.map((v, i) => v + (i % 2 ? z : x)) };
+          roads.push(road);
+          if ((r.kind === 'residential' || r.kind === 'living_street') && grounded(t, r)) homes.push(road);
+        }
+      return { ...standing(), roads, homes };
+    },
     /** Roads with traffic that stay on the ground: beside them are the pavements. */
     streets(): Street[] {
       return [...tiles.values()].flatMap(({ x, z, t }) =>
         t.roads
-          .filter(
-            (r) =>
-              drivable(r) &&
-              r.y.every((y, i) => Math.abs(y - bilinear(t.heights, r.line[2 * i], r.line[2 * i + 1])) < BRIDGE),
-          )
+          .filter((r) => drivable(r) && grounded(t, r))
           .map((r) => ({ id: numberOf(r.id), width: r.width, p: r.line.map((v, i) => v + (i % 2 ? z : x)) })),
       );
     },
