@@ -55,6 +55,8 @@ const GAP = 2;
 const HEADWAY = 1.2;
 /** Comfortable braking, m/s². */
 const BRAKE = 2.5;
+/** A stop this near is where a bus pulls in for who wants to get off, rather than one made for them, m. */
+const SOON = 200;
 const HARDEST = 8;
 /** A car that has not moved for this long is taken off the road, s; two that block each other, much sooner. */
 const PATIENCE = 60,
@@ -339,6 +341,26 @@ export class Traffic {
   }
 
   /** Tells the traffic what else is on the road; it keeps off it until told otherwise. */
+  /**
+   * A bus stops as soon as it gently can, outside a junction, for somebody who wants to get off between two stops.
+   * It makes for the kerb lane as it does before any stop. Nothing for a car that is no bus of a line.
+   */
+  pullIn(i: number) {
+    const car = this.cars[i],
+      route = car?.on ? car.route : undefined;
+    if (!route || route.waited) return;
+    const from = car.odo + car.speed ** 2 / (2 * BRAKE) + 5,
+      next = route.halts[0];
+    if (next && next.at < from + SOON) return;
+    // Only as far as the path goes yet: a bus with no room for it now is asked again at the next step.
+    for (const leg of car.legs) {
+      const at = Math.max(from, leg.from + car.model.length + GAP + 4);
+      if (at >= leg.to - 3) continue;
+      if (!next || at < next.at) route.halts.unshift({ at, first: false });
+      return;
+    }
+  }
+
   obstacles(list: Obstacle[]) {
     for (const other of this.others) this.bodies.remove(other);
     this.others.length = 0;

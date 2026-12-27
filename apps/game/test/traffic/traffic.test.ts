@@ -538,3 +538,29 @@ test('the pavement beside a place is the first spot off every road to its right'
   // Already off the road: no farther than asked.
   assert.deepEqual(kerb(100, -8, Math.PI / 2 + Math.PI, 1)!.map(Math.round), [100, -9]);
 });
+
+test('a bus asked to pull in stops soon outside a junction, opens its doors and goes on', () => {
+  const at = { a: [0, 0] as [number, number], b: [1500, 0] as [number, number] };
+  const roads = new Roads([road('a', 'b', at, [2, 2], 'primary')]);
+  const [out, back] = ['a', 'b'].map((from) => roads.ways.find((w) => w.from === from)!);
+  const t = new Traffic({
+    roads,
+    models: fleet(),
+    count: 5,
+    seed: 3,
+    // No stop of its own: whatever opens its doors is the asking.
+    lines: [{ ways: [out, back], stops: [] }],
+  });
+  const i = t.cars.findIndex((c) => c.route),
+    bus = t.cars[i];
+  for (let tick = 0; tick < 15 * 10; tick++) t.step(1 / 15);
+  const from = bus.odo;
+  let opened: number | undefined;
+  for (let tick = 0; tick < 15 * 40; tick++) {
+    if (opened === undefined) t.pullIn(i);
+    t.step(1 / 15);
+    if (bus.route!.waited > 0) opened ??= bus.odo;
+  }
+  assert.ok(opened !== undefined && opened - from < 250, `${from} -> ${opened}`);
+  assert.ok(bus.odo > opened + 20 && !bus.route!.waited, 'on its way again');
+});
