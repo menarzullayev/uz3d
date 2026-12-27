@@ -416,6 +416,8 @@ export async function loadFleet(
       shownGuests = n;
       spot.instanceMatrix.needsUpdate = true;
     },
+    /** Which vehicle the painted car `n` of the traffic is. */
+    kindOf: (n: number) => cars[n].k,
     /** The number on the player's own car. */
     plate(text: string) {
       ownPlate = text;
