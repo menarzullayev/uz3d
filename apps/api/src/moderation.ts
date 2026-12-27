@@ -22,12 +22,25 @@ import {
 } from '@nestjs/common';
 import { network } from '@uz3d/game/network';
 import type { FastifyRequest } from 'fastify';
-import { type Kysely, sql } from 'kysely';
+import { type Kysely, type RawBuilder, sql } from 'kysely';
 import { z } from 'zod';
 import { Auth, activeSanction, Current, may, type Session, SessionGuard } from './auth.ts';
 import { Db, type Tables } from './db.ts';
 import { CODE_DAYS, SEALED } from './guest-code.ts';
 import { Limit } from './limit.ts';
+
+/**
+ * A guest's code and name last as long as the account, and players may be twelve: a moderator needs to tell cases
+ * apart, not to know a guest again elsewhere. So a guest is `Mehmon` and a label that holds for one case only (the
+ * appeal of its sanction carries the same one). Guest = no way of signing in, also while being deleted.
+ */
+const isGuest = (account: string) =>
+  sql<boolean>`not exists (select 1 from iam.identity i where i.account_id = ${sql.ref(account)})`;
+const codeIn = (inCase: RawBuilder<unknown>, account: string, code: string) =>
+  sql<string>`case when ${isGuest(account)}
+    then '#' || upper(left(md5(${inCase}::text || ${sql.ref(account)}::text), 6)) else ${sql.ref(code)} end`;
+const nameOf = (account: string, name: string) =>
+  sql<string>`case when ${isGuest(account)} then 'Mehmon' else ${sql.ref(name)} end`;
 
 /** How soon somebody should look: 1 within a day, 2 within three, 3 within a week. */
 const PRIORITY = {
@@ -415,8 +428,8 @@ export class Moderation {
         'c.priority',
         'c.state',
         'c.due_at as due',
-        'a.public_code as player',
-        'p.display_name as name',
+        codeIn(sql.ref('c.id'), 'a.id', 'a.public_code').as('player'),
+        nameOf('a.id', 'p.display_name').as('name'),
         e
           .selectFrom('social.report')
           .select(({ fn }) => fn.countAll<string>().as('n'))
@@ -456,8 +469,8 @@ export class Moderation {
         'c.priority',
         'c.state',
         'c.target_account_id as target',
-        'a.public_code as player',
-        'p.display_name as name',
+        codeIn(sql.ref('c.id'), 'a.id', 'a.public_code').as('player'),
+        nameOf('a.id', 'p.display_name').as('name'),
       ])
       .where('c.id', '=', id)
       .executeTakeFirst();
@@ -501,7 +514,8 @@ export class Moderation {
 
   private reports(id: string, most: number) {
     return this.ordered(this.db.q, id)
-      .select(['r.subject', 'r.category', 'r.body', 'r.heard', 'r.counted_at as at', 'a.public_code as reporter'])
+      .select(['r.subject', 'r.category', 'r.body', 'r.heard', 'r.counted_at as at'])
+      .select(codeIn(sql.ref('r.case_id'), 'a.id', 'a.public_code').as('reporter'))
       .limit(most)
       .execute();
   }
@@ -618,8 +632,8 @@ export class Moderation {
         's.kind',
         's.reason',
         's.case_id as case',
-        'c.public_code as player',
-        'p.display_name as name',
+        codeIn(sql`coalesce(s.case_id, s.id)`, 'c.id', 'c.public_code').as('player'),
+        nameOf('c.id', 'p.display_name').as('name'),
         // not theirs to judge: they gave the sanction, or reported the player
         sql<boolean>`s.issued_by is not distinct from ${s.account}
           or ${reportedBy(s.account, sql.ref('s.account_id'), sql.ref('s.case_id'))}`.as('own'),

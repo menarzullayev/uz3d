@@ -116,6 +116,9 @@ kassir `POST /staff/refunds` bilan yozib qöyadi. Kassir — `cashier` roli va o
 | `POST /mod/appeals/:id`            | nazoratçi | `{state:"upheld"\|"overturned"}` → `204`                                     |
 | `POST /mod/sanctions/:id/lift`     | nazoratçi | `{reason}` → `204`; kuçda bolmasa `409`                                      |
 
+Nazoratçiga mehmonning doimiy kodi ham, nomi ham berilmaydi (`/mod/cases...`, `/mod/appeals`): nom `Mehmon`,
+`player` va `reporter` örnida şu işgagina tegişli yorliq (`#3F9A2C`; arizada ham oşa).
+
 `player` va `code` — öyinçining ochiq kodi. Avtomatik filtr yöq (0003.A26): hammasini odam köradi. `suspension` va
 `permanent_ban` amal qilayotgan akkauntga çipta berilmaydi (`403 suspended`), öyindagisi 10 soniyada uziladi;
 seans qoladi, sababni körib ariza berişi mumkin. `text_mute` va blok öyin chatiga ta'sir qiladi. `voice_mute`,
