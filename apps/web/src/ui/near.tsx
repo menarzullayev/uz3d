@@ -3,7 +3,7 @@ import { type Key, type Lang, type Params, translate } from '@uz3d/i18n';
 import { useEffect, useRef, useState } from 'react';
 import type { Account } from '../net/account.ts';
 import { type Reply, why } from './my-data.ts';
-import { CATEGORIES, type Neighbour } from './near.ts';
+import { CATEGORIES, called, type Neighbour } from './near.ts';
 import { Sheet, show } from './sheet.tsx';
 
 interface Blocked {
@@ -18,11 +18,14 @@ interface Props {
   account: Account;
   /** As they were when the window was opened: a list that moves under the finger is pressed wrongly. */
   list: readonly Neighbour[];
+  /** Opened from a chat line: what is reported is what was written. */
+  chat: boolean;
   onClose(): void;
 }
 
-function Near({ lang, account, list, onClose }: Props) {
+function Near({ lang, account, list, chat, onClose }: Props) {
   const t = (key: Key, values?: Params) => translate(lang, key, values);
+  const named = (p: Neighbour) => called(p.name, p.code, t('chat.guest'));
   const [ready, setReady] = useState(false);
   // not `disabled`: a button that is disabled while it has the focus throws it out of the window
   const sending = useRef(false);
@@ -86,8 +89,8 @@ function Near({ lang, account, list, onClose }: Props) {
       const body = String(form.get('body')).trim();
       const reply = await account.request('POST', '/reports', {
         player,
-        // shortcut: where it happened is told apart only for cheating; a choice of its own when there is chat
-        subject: category === 'cheating' ? 'cheating' : 'behaviour',
+        // the words are for the server to add (`srv`): a reporter who sent them could make them up
+        subject: chat ? 'message' : category === 'cheating' ? 'cheating' : 'behaviour',
         category,
         ...(body && { body }),
       });
@@ -123,7 +126,7 @@ function Near({ lang, account, list, onClose }: Props) {
                     style={{ background: `#${p.paint.toString(16).padStart(6, '0')}` }}
                   />
                 )}
-                <b>{p.name}</b> {where(p)}
+                <b>{named(p)}</b> {where(p)}
               </p>
               {!p.code && <p>{t('near.guest')}</p>}
               {p.code && (
@@ -132,7 +135,7 @@ function Near({ lang, account, list, onClose }: Props) {
                     type="button"
                     className="uz-btn"
                     aria-expanded={about === p.code}
-                    aria-label={`${t('near.report')}: ${p.name}, ${where(p)}`}
+                    aria-label={`${t('near.report')}: ${named(p)}, ${where(p)}`}
                     disabled={!ready}
                     onClick={() => setAbout(about === p.code ? undefined : p.code)}
                   >
@@ -141,9 +144,9 @@ function Near({ lang, account, list, onClose }: Props) {
                   <button
                     type="button"
                     className="uz-btn"
-                    aria-label={`${t('near.block')}: ${p.name}, ${where(p)}`}
+                    aria-label={`${t('near.block')}: ${named(p)}, ${where(p)}`}
                     disabled={!ready || blocked.some((b) => b.code === p.code)}
-                    onClick={() => block({ code: p.code!, name: p.name }, true)}
+                    onClick={() => block({ code: p.code!, name: named(p) }, true)}
                   >
                     {t('near.block')}
                   </button>
@@ -208,6 +211,6 @@ function Near({ lang, account, list, onClose }: Props) {
   );
 }
 
-export function openNear(lang: Lang, account: Account, list: readonly Neighbour[]): void {
-  show((close) => <Near lang={lang} account={account} list={list} onClose={close} />);
+export function openNear(lang: Lang, account: Account, list: readonly Neighbour[], chat = false): void {
+  show((close) => <Near lang={lang} account={account} list={list} chat={chat} onClose={close} />);
 }

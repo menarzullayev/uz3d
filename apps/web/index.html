@@ -14,12 +14,22 @@
     <button type="button" class="uz-btn" id="paint" title="Rangni almaştiriş" data-i18n-title="hud.paint.change" data-i18n="hud.paint">Rang</button>
     <button type="button" class="uz-btn" id="reset" data-i18n="hud.reset">Boşidan</button>
     <button type="button" class="uz-btn" id="map-open" data-i18n="map.title" aria-haspopup="dialog">Xarita</button>
+    <button type="button" class="uz-btn" id="chat-open" data-i18n="chat.open" hidden>Yozişma</button>
     <button type="button" class="uz-btn" id="menu" aria-label="Menyu" data-i18n-label="menu.title" aria-haspopup="dialog">☰</button>
+  </div>
+  <div id="chat">
+    <div id="chat-log" role="log" aria-label="Yaqin atrofdagi yozişma" data-i18n-label="chat.log"></div>
+    <form id="chat-form" hidden>
+      <input id="chat-text" class="uz-input" maxlength="200" autocomplete="off" enterkeyhint="send" aria-describedby="chat-count" aria-label="Yaqindagilarga xabar" data-i18n-label="chat.field" placeholder="Yaqindagilarga xabar" data-i18n-placeholder="chat.field">
+      <span id="chat-count"></span>
+      <button type="submit" class="uz-btn" data-i18n="chat.send">Yuboriş</button>
+    </form>
+    <div id="chat-note" role="status"></div>
   </div>
   <div id="help">
     <div id="help-car"><span data-i18n="help.drive">W A S D yoki strelkalar: haydaş</span><br><span data-i18n="help.handbrake">Probel: qöl tormozi</span><br><span data-i18n="help.keys">C: kamera, R: boşidan</span><br><span data-i18n="help.lamps">L: faralar, Q/E: buriliş çiroqlari</span><br><span data-i18n="help.foot">G: maşinadan tuşiş va miniş</span><br></div>
     <div id="help-foot" hidden><span data-i18n="help.walk">W A S D yoki strelkalar: yuriş</span><br><span data-i18n="help.run">Shift: yuguriş</span><br><span data-i18n="help.jump">Probel: sakraş</span><br><span data-i18n="help.car">G: maşinaga miniş</span><br><span data-i18n="help.door">N: eşikdan ötiş</span><br><span data-i18n="help.clothes">K: kiyim, 1–4: imo-işora</span><br></div>
-    <span data-i18n="help.map">M: xarita</span><br><span data-i18n="help.menu">Esc: menyu</span>
+    <span data-i18n="help.map">M: xarita</span><br><span data-i18n="help.chat">Enter: yozişma</span><br><span data-i18n="help.menu">Esc: menyu</span>
   </div>
   <button type="button" id="stick" aria-label="Haydaş: bosib turing — gaz, çapga yoki öngga suring — buriş, pastga torting — tormoz" data-i18n-label="hud.stick">
     <span id="ring" aria-hidden="true"><b>▲</b><b>◀</b><b>▶</b><b>▼</b><span id="knob"></span></span>
