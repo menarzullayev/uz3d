@@ -120,6 +120,7 @@ if (process.argv[1] === import.meta.filename) {
       ],
       skip: unless('tools'),
     },
+    { name: 'dependencies', command: ['pnpm', 'audit', '--prod'], skip: unless('dependencies') },
     { name: 'browser', command: ['pnpm', '--filter', '@uz3d/tests', 'smoke'], skip: unless('browser') },
     {
       name: staging ? '500 players on the test server' : `${players} players here`,

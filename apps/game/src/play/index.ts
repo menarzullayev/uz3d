@@ -71,7 +71,8 @@ const play: GameFeature = {
     const read = (...file: string[]) => readFileSync(path.join(assetsDir() as string, ...file), 'utf8');
     // Jobs must lie on what the client shows: the small prototype, unless the server is started for the whole city.
     const whole = (process.env.GAME_CITY ?? 'prototype') !== 'prototype';
-    const city = read('city', 'prototype', 'scene.json');
+    // The prototype's file is read only when it is what is shown: a server of the whole city needs none.
+    const city = whole ? '' : read('city', 'prototype', 'scene.json');
     const streets = streetsOf(
       whole
         ? cityRoads(
@@ -89,6 +90,9 @@ const play: GameFeature = {
         .catch((e) => console.error('play: the city could not be read,', e));
       rules ??= createPlay({
         store: saves?.store,
+        // A deed is saved with its business and renovations, so accounts may have both.
+        keepsBusiness: true,
+        keepsRenovation: true,
         deeds,
         streets,
         buildings,
