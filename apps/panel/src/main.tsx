@@ -60,7 +60,7 @@ function Verdict({ name, busy, send }: { name: string; busy: boolean; send(d: De
   useEffect(() => {
     if (!pending) opener.current?.focus();
   }, [pending]);
-  const confirm = (d: Decision) => {
+  const askFirst = (d: Decision) => {
     opener.current = document.activeElement as HTMLElement;
     setPending(d);
   };
@@ -76,7 +76,7 @@ function Verdict({ name, busy, send }: { name: string; busy: boolean; send(d: De
     <>
       {sure}
       <div className="panel-verdict" hidden={!!pending}>
-        <button type="button" className="uz-btn" onClick={() => confirm({})}>
+        <button type="button" className="uz-btn" onClick={() => askFirst({})}>
           {t('panel.dismiss')}
         </button>
         <form
@@ -84,7 +84,7 @@ function Verdict({ name, busy, send }: { name: string; busy: boolean; send(d: De
           onSubmit={(e) => {
             e.preventDefault();
             const why = reason.trim();
-            if (why) confirm({ sanction: { kind, reason: why, ...(timed && { hours }) } });
+            if (why) askFirst({ sanction: { kind, reason: why, ...(timed && { hours }) } });
           }}
         >
           <h3>{t('panel.sanction')}</h3>
@@ -177,7 +177,7 @@ function AppealItem({ a, busy, send }: { a: Appeal; busy: boolean; send(state: '
   useEffect(() => {
     if (!pending) opener.current?.focus();
   }, [pending]);
-  const confirm = (state: 'upheld' | 'overturned') => {
+  const askFirst = (state: 'upheld' | 'overturned') => {
     opener.current = document.activeElement as HTMLElement;
     setPending(state);
   };
@@ -198,10 +198,10 @@ function AppealItem({ a, busy, send }: { a: Appeal; busy: boolean; send(state: '
         />
       )}
       <div className="panel-acts" hidden={!!pending}>
-        <button type="button" className="uz-btn" onClick={() => confirm('upheld')}>
+        <button type="button" className="uz-btn" onClick={() => askFirst('upheld')}>
           {t('panel.upheld')}
         </button>
-        <button type="button" className="uz-btn" onClick={() => confirm('overturned')}>
+        <button type="button" className="uz-btn" onClick={() => askFirst('overturned')}>
           {t('panel.overturned')}
         </button>
       </div>
