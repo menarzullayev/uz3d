@@ -36,6 +36,7 @@ test('connected, the near cars of the server take the place of the painted ones 
     [1, 19, 5.8],
   ]);
   assert.equal(pool.hidden[12], 1e9);
+  assert.deepEqual([...pool.ids.slice(0, 2)], [4, 2]);
   pool.alone();
   assert.equal(near().length, 2);
 });

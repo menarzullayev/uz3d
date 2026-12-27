@@ -18,6 +18,8 @@ export function solidCars(painted: Pick<Instances, 'count' | 'matrices'>, sizes:
   const count = Math.max(painted.count, SLOTS),
     matrices = new Float32Array(count * 16),
     size = new Float32Array(count * 3),
+    /** Which car is in every slot; the painted ones are -1, -2 and so on. */
+    ids = new Float64Array(count),
     /** For the drawing while connected: the painted cars, all of them away. */
     hidden = new Float32Array(painted.count * 16),
     /** A car keeps its slot while it is near: physics moves what is in a slot, it does not jump. */
@@ -31,18 +33,20 @@ export function solidCars(painted: Pick<Instances, 'count' | 'matrices'>, sizes:
     count,
     matrices,
     size,
+    ids,
     hidden,
     alone() {
       slots.clear();
       matrices.set(painted.matrices.subarray(0, painted.count * 16));
       size.set(sizes.subarray(0, painted.count * 3));
+      for (let k = 0; k < painted.count; k++) ids[k] = -1 - k;
       for (let k = painted.count; k < count; k++) empty(k);
     },
     /** `x`, `z`: where the player is. */
     connected(cars: readonly Solid[], x: number, z: number) {
       const near = cars.filter((c) => Math.hypot(c.at[12] - x, c.at[14] - z) < NEAR),
-        ids = new Set(near.map((c) => c.id));
-      for (const id of slots.keys()) if (!ids.has(id)) slots.delete(id);
+        here = new Set(near.map((c) => c.id));
+      for (const id of slots.keys()) if (!here.has(id)) slots.delete(id);
       const used = new Set(slots.values());
       let free = 0;
       for (const c of near) {
@@ -55,6 +59,7 @@ export function solidCars(painted: Pick<Instances, 'count' | 'matrices'>, sizes:
         }
         matrices.set(c.at, k * 16);
         size.set(c.half, k * 3);
+        ids[k] = c.id;
       }
       for (let k = 0; k < count; k++) if (!used.has(k)) empty(k);
     },

@@ -52,6 +52,8 @@ export interface Level {
   trafficCount: number;
   /** Half width, height and half length of every traffic car; may change while driving. */
   trafficSize?: Float32Array;
+  /** Which car is in every slot: when it changes, the box is put where the new one is. */
+  trafficIds?: ArrayLike<number>;
 }
 export interface Physics {
   step(dt: number, i: Input): void;
@@ -134,6 +136,21 @@ const steerAngle = (v: Vehicle, cur: number, want: number, speed: number, dt: nu
     rate = (Math.abs(want) < Math.abs(cur) / max ? 3.4 : 2.1) * clamp(2000 / v.spec.mass, 0.55, 1) * dt;
   return clamp(cur + clamp(want * max - cur, -rate, rate), -max, max);
 };
+
+/** A car seen from above: its middle, which way it looks, half its width and half its length. */
+type Rect = [x: number, z: number, yaw: number, width: number, length: number];
+
+/** Whether two cars stand in each other: they do unless they are apart along one of their four sides. */
+function overlap(a: Rect, b: Rect) {
+  return [a[2], a[2] + Math.PI / 2, b[2], b[2] + Math.PI / 2].every((side) => {
+    const x = Math.sin(side),
+      z = Math.cos(side);
+    const reach = ([, , yaw, width, length]: Rect) =>
+      length * Math.abs(x * Math.sin(yaw) + z * Math.cos(yaw)) +
+      width * Math.abs(x * Math.cos(yaw) - z * Math.sin(yaw));
+    return Math.abs((a[0] - b[0]) * x + (a[1] - b[1]) * z) < reach(a) + reach(b);
+  });
+}
 
 /** The whole thing for one player: the city around them, the traffic near them and their own vehicle. */
 export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Promise<Physics> {
@@ -417,7 +434,8 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
     // Where every slot was last told to be, how long ago, and how fast its box goes there.
     told = new Float32Array(cars.length * 3),
     since = new Float32Array(cars.length),
-    pace = new Float32Array(cars.length);
+    pace = new Float32Array(cars.length),
+    whose = new Float64Array(cars.length);
   let d = 0,
     spin = 0,
     slip = 0;
@@ -542,17 +560,15 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
           box.setTranslationWrtParent({ x: 0, y: h / 2 + 0.15, z: 0 });
         }
         const now = cars[k].translation();
+        const id = L.trafficIds?.[k] ?? 0;
         // A new car in the slot, or a jump no car drives in a frame: it is put there, not driven through what lies between.
-        if (!on[k] || Math.hypot(x - now.x, y - now.y, z - now.z) > 6) {
+        if (!on[k] || whose[k] !== id || Math.hypot(x - now.x, y - now.y, z - now.z) > 6) {
           // Never onto the player: a car that turns up where this one stands is thin air until they are apart.
-          const sin = Math.sin(yaw),
-            cos = Math.cos(yaw),
-            dx = at.x - x,
-            dz = at.z - z,
+          const [long, wide] = v.spec.size,
             over =
-              Math.abs(dx * cos - dz * sin) < hw + v.spec.size[1] / 2 &&
-              Math.abs(dx * sin + dz * cos) < hl + v.spec.size[0] / 2 &&
-              Math.abs(at.y - y) < h;
+              Math.abs(at.y - y) < h &&
+              overlap([x, z, yaw, hw, hl], [at.x, at.z, Math.atan2(u.f.x, u.f.z), wide / 2, long / 2]);
+          whose[k] = id;
           cars[k].setEnabled(!over);
           on[k] = +!over;
           if (over) continue;
@@ -568,8 +584,13 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
         const left = Math.hypot(x - now.x, y - now.y, z - now.z);
         // The traffic is told once a frame, and a slow frame has many steps: going the whole way in one of them would hit
         // many times harder than the car drives. So the box goes there at the speed the car was told to move at.
-        if (told[k * 3] !== Math.fround(x) || told[k * 3 + 2] !== Math.fround(z)) {
-          pace[k] = Math.min(40, left / Math.min(since[k], 0.25));
+        if (
+          told[k * 3] !== Math.fround(x) ||
+          told[k * 3 + 1] !== Math.fround(y) ||
+          told[k * 3 + 2] !== Math.fround(z)
+        ) {
+          // As fast as any car of the game drives, and no faster.
+          pace[k] = Math.min(70, left / Math.min(since[k], 0.25));
           since[k] = 0;
           told.set([x, y, z], k * 3);
         }

@@ -78,6 +78,7 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet, solid: 
     traffic: solid.matrices,
     trafficCount: solid.count,
     trafficSize: solid.size,
+    trafficIds: solid.ids,
   };
   const asked = ctx.params.get('car') ?? '';
   let kind = (fleet.info[asked] ? asked : 'cobalt') as VehicleKey;

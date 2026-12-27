@@ -296,3 +296,25 @@ test('traffic told of once in a slow frame hits no harder than it drives', async
   });
   assert.ok(fastest > 4 && fastest < 14, `pushed at ${fastest} m/s`);
 });
+
+test('a car that turns up crosswise, or in a slot another has just left, does not throw them', async () => {
+  // Across the player's nose: its side is 0.6 m inside, though its middle is farther than two cars' widths.
+  const across = [0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 2.5, 1];
+  // The slot's car stands 6 m ahead; then the slot is another car's, 4 m nearer: no drive from one place to the other.
+  const next = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 2, 1];
+  for (const matrix of [across, next]) {
+    const traffic = new Float32Array(16),
+      ids = [1];
+    traffic.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 6, 1]);
+    const trafficSize = new Float32Array([0.9, 1.5, 2.2]);
+    const p = await ready('cobalt', { ...level(), traffic, trafficCount: 1, trafficSize, trafficIds: ids });
+    run(p, 0.1, idle);
+    traffic.set(matrix);
+    ids[0] = 2;
+    let high = 0;
+    run(p, 2, idle, () => {
+      high = Math.max(high, p.pose().p[1]);
+    });
+    assert.ok(high < 0.8 && Math.hypot(p.pose().p[0], p.pose().p[2]) < 0.1, `${matrix[0]}: ${p.pose().p}`);
+  }
+});
