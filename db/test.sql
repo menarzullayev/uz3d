@@ -140,6 +140,7 @@ select t.ok('ketma-ket vaqt qabul qilinadi', (select count(*) = 2 from biz.booki
 -- 9. Voice and moderation
 insert into asset.file(id, storage_key, bucket, mime, bytes, sha256, residency) values (t.id(1), 'v1', 'voice', 'audio/ogg', 1, 'x', 'uzbekistan_only');
 insert into social.report(id, reporter_id, subject, category) values (t.id(1), t.id(1), 'voice', 'insult');
+select t.fails('shikoyatga 20 tadan ortiq satr yozilmaydi', '23514', $$update social.report set heard = (select jsonb_agg(n) from generate_series(1, 21) n) where id = t.id(1)$$);
 select t.fails('ovoz parchasi 60 soniyadan oshmaydi', '23514', $$insert into social.voice_clip(report_id, file_id, speaker_id, duration_s, recorded_at, delete_after) values (t.id(1), t.id(1), t.id(2), 90, now(), now() + interval '10 days')$$);
 select t.fails('ovoz parchasi 30 kundan ortiq saqlanmaydi', '23514', $$insert into social.voice_clip(report_id, file_id, speaker_id, duration_s, recorded_at, delete_after) values (t.id(1), t.id(1), t.id(2), 50, now(), now() + interval '90 days')$$);
 

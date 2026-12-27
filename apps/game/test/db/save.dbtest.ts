@@ -294,7 +294,8 @@ test('colours and boxes are kept: a colour once, a box counted by the money it t
     { account: a, delta: -price, balance: 0, reason, key: `${key}@${a}` },
   ];
   const bought: Change = { player: a, rows: spend('purchase', 150_000, 'paint:anor'), item: 'anor' };
-  const opening = { at: Date.now(), price: 150_000 };
+  // drawn after the purchase above, however fast the two are stored: colours are listed by that time
+  const opening = { at: Date.now() + 1000, price: 150_000 };
   const box: Change = { player: a, rows: spend('loot_box', 150_000, 'box:1'), item: 'tun', opening };
   for (const c of [bought, bought, box, box]) saves.store(c);
   saves.store({ player: a, rows: spend('loot_box', 150_000, 'box:2'), item: 'tun', opening });

@@ -751,3 +751,23 @@ test('going back a version leaves no case waiting for an appeal that is gone', a
     await db.query('rollback');
   }
 });
+
+test('a report is told to the game server, and the moderator sees what that wrote with it', async () => {
+  const [a, c] = [await guest(), await guest()];
+  const listener = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await listener.connect();
+  const told = [];
+  listener.on('notification', (n) => told.push(n.payload));
+  await listener.query('listen report');
+  await report(a, c, 'insult', 'rude');
+  await report(a, c, 'insult', 'rude');
+  const [row] = await rows('select id from social.report where target_account_id = $1', [c.id]);
+  for (let i = 0; told.length < 2 && i < 300; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(told, [row.id, row.id], 'also when the same words are said again');
+  const line = { at: '2026-12-27T10:00:00.000Z', text: 'what was said' };
+  await db.query('update social.report set heard = $2 where id = $1', [row.id, JSON.stringify([line])]);
+  const found = await caseOf(c);
+  const seen = await call(`/mod/cases/${found.id}`, (await moderator()).token);
+  assert.deepEqual(seen.body.reports[0].heard, [line]);
+  await listener.end();
+});

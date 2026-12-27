@@ -103,6 +103,8 @@ table report | Shikoyat
   guest_code text! ='' | Shikoyat mehmonning muhrlangan kodi bilan qilingan bo'lsa o'sha kod: eksportda kimligi aytilmaydi
   counted_at ts | Ishga qo'shilgan vaqt; bo'sh bo'lsa nazoratchiga ko'rinmaydi va 30 kundan keyin o'chiriladi
   repeats int! =0 | Shu so'zlar shu kod bilan yana necha marta yuborilgan
+  heard json | Shikoyat qilinganning shikoyatchi eshitgan oxirgi satrlari: o'yin serveri yozadi, shikoyatchi emas; matn o'chirilganda bu ham o'chadi
+  ck(jsonb_array_length(heard) <= 20)
 table voice_clip | Shikoyat paytida saqlangan oxirgi 60 soniya, 30 kundan keyin o'chiriladi
   report_id >! social.report
   file_id > asset.file

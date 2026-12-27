@@ -6423,9 +6423,11 @@ create table social.report (
   guest_code text default '' not null,
   counted_at timestamptz,
   repeats integer default 0 not null,
+  heard jsonb,
   created_at timestamptz default now() not null,
   updated_at timestamptz default now() not null,
-  primary key (id)
+  primary key (id),
+  check (jsonb_array_length(heard) <= 20)
 );
 create table social.voice_clip (
   id uuid default uuidv7() not null,
@@ -10331,6 +10333,7 @@ comment on table social.voice_mute is 'Boshqa o''yinchining ovozini o''chirish';
 comment on column social.report.guest_code is 'Shikoyat mehmonning muhrlangan kodi bilan qilingan bo''lsa o''sha kod: eksportda kimligi aytilmaydi';
 comment on column social.report.counted_at is 'Ishga qo''shilgan vaqt; bo''sh bo''lsa nazoratchiga ko''rinmaydi va 30 kundan keyin o''chiriladi';
 comment on column social.report.repeats is 'Shu so''zlar shu kod bilan yana necha marta yuborilgan';
+comment on column social.report.heard is 'Shikoyat qilinganning shikoyatchi eshitgan oxirgi satrlari: o''yin serveri yozadi, shikoyatchi emas; matn o''chirilganda bu ham o''chadi';
 comment on table social.report is 'Shikoyat';
 comment on table social.voice_clip is 'Shikoyat paytida saqlangan oxirgi 60 soniya, 30 kundan keyin o''chiriladi';
 comment on table social.moderation_case is 'Nazorat ishi';
