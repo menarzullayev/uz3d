@@ -7,9 +7,13 @@ body {
   overflow: hidden;
   background: #dfe9ef;
   color: #fff;
-  font: 15px / 1.4 var(--uz-text);
   user-select: none;
   -webkit-user-select: none;
+}
+
+/* 15px at the browser's usual size, and more when the player asks the browser for larger text */
+html {
+  font: 93.75% / 1.4 var(--uz-text);
 }
 
 #view {
@@ -31,6 +35,7 @@ button {
   color: var(--uz-cotton);
   font: 600 1.1rem / 1.1 var(--uz-figures);
   cursor: pointer;
+  touch-action: manipulation; /* a quick second tap presses, it does not zoom */
 }
 
 button:focus-visible {
@@ -77,7 +82,8 @@ button:focus-visible {
 #map {
   position: fixed;
   left: 12px;
-  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 60px);
+  /* above the speed plate, which grows with the text size */
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 4rem);
   width: 128px;
   height: 128px;
   border: 2px solid var(--uz-cotton);
@@ -108,7 +114,7 @@ button:focus-visible {
   padding: 10px 14px;
   border-radius: 9px;
   background: rgb(13 27 54 / 80%);
-  font-size: 13px;
+  font-size: 0.87rem;
   pointer-events: none;
 }
 
@@ -152,7 +158,7 @@ button:focus-visible {
   left: 50%;
   top: 50%;
   translate: -50% -50%;
-  font-size: 15px;
+  font-size: 1rem;
 }
 
 #ring b:nth-of-type(1) {
@@ -186,10 +192,11 @@ button:focus-visible {
   position: absolute;
   right: 12px;
   bottom: calc(190px + env(safe-area-inset-bottom));
+  max-width: calc(100% - 170px); /* large text wraps beside the map, not over it */
   padding: 6px 10px;
   border-radius: 9px;
   background: rgb(13 27 54 / 80%);
-  font: 500 14px / 1.3 var(--uz-text);
+  font: 500 0.93rem / 1.3 var(--uz-text);
   pointer-events: none;
 }
 
