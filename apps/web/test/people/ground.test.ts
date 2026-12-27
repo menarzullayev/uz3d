@@ -152,3 +152,28 @@ test('a footway that ends in the middle of a road keeps its people off the carri
   for (const w of walkers(path))
     for (let t = 0; t < w.period; t += 1) assert.ok(walkerAt(w, t).z > 105, `at ${walkerAt(w, t).z}`);
 });
+
+test('a footway that runs across a road is walked on both sides of it, never over it', () => {
+  const ground = createGround();
+  const roads = [road('street', [0, 100, 200, 100], [0, 0]), road('path', [100, 40, 100, 160], [0, 0], [0, 0], 2)];
+  roads[1].kind = 'footway';
+  ground.add('0/0_0', 0, 0, { heights: Array(289).fill(0), buildings: [], posts: [], roads });
+  const paths = ground.blocks().filter((block) => block.street.path);
+  assert.equal(paths.length, 2);
+  assert.notEqual(paths[0].id, paths[1].id);
+  for (const w of paths.flatMap((block) => walkers(block)))
+    for (let t = 0; t < w.period; t += 1) assert.ok(Math.abs(walkerAt(w, t).z - 100) > 5, `at ${walkerAt(w, t).z}`);
+});
+
+test('a light on a tile border takes its shape from the roads of both tiles', () => {
+  const ground = createGround();
+  const flat = { heights: Array(289).fill(0), buildings: [], posts: [] };
+  const west = { ...road('west', [20, 100, TILE, 100], [0, 0]), nodes: ['a', 'n'] as [string, string] };
+  ground.add('0/0_0', 0, 0, { ...flat, roads: [west], signals: ['n'] });
+  const alone = ground.blocks();
+  assert.equal(ground.blocks()[0], alone[0]);
+  // The next tile brings two streets that cross at the light at a slant: its direction turns, so the tile is read anew.
+  const arm = (id: string, line: number[]) => ({ ...road(id, line, [0, 0]), nodes: ['n', id] as [string, string] });
+  ground.add('0/1_0', TILE, 0, { ...flat, roads: [arm('b', [0, 100, 60, 160]), arm('c', [0, 100, 60, 40])] });
+  assert.notEqual(ground.blocks()[0], alone[0]);
+});

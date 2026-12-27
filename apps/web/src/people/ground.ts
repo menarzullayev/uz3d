@@ -15,8 +15,11 @@ interface Held {
   x: number;
   z: number;
   t: PhysicsTile & Partial<Pick<TileLogic, 'signals'>>;
-  /** Read when first asked for. */
+  /** The roads of the tile where they are in the city. */
+  world: PhysicsTile['roads'];
+  /** Read when first asked for, and again when `lit`, what its lights are like, changes. */
   walk?: Block[];
+  lit?: string;
   sunk: Sunk[];
   /** Road pieces (x0, z0, x1, z1, half width) and deck triangles (nine numbers), by cell of the city. */
   roads: Map<string, number[][]>;
@@ -99,11 +102,9 @@ function through(roads: Road[]) {
 }
 
 /** The pavements of one tile: beside its roads with traffic, and its footways; on the ground only. */
-function streetsOf({ x, z, t }: Held): Street[] {
-  const world = t.roads.map((r) => ({ ...r, line: r.line.map((v, i) => v + (i % 2 ? z : x)) }));
+function streetsOf({ x, z, t, world }: Held, lights: Map<string, Junction>): Street[] {
   const grounded = (r: Road) =>
     r.y.every((y, i) => Math.abs(y - bilinear(t.heights, r.line[2 * i] - x, r.line[2 * i + 1] - z)) < BRIDGE);
-  const lights = junctions(world, t.signals ?? []);
   const driven = world.filter((r) => drivable(r) && grounded(r));
   const out: Street[] = through(driven).map((street) => {
     const p: number[] = [];
@@ -214,7 +215,8 @@ export function createGround() {
     },
     add(key: string, x: number, z: number, t: Held['t']) {
       const { deck, sunk } = decks(x, z, t);
-      const held: Held = { x, z, t, sunk, roads: new Map(), decks: new Map() };
+      const world = t.roads.map((r) => ({ ...r, line: r.line.map((v, i) => v + (i % 2 ? z : x)) }));
+      const held: Held = { x, z, t, world, sunk, roads: new Map(), decks: new Map() };
       for (const road of t.roads.filter(drivable))
         for (let i = 0; i + 3 < road.line.length; i += 2) {
           const [ax, az, bx, bz] = road.line.slice(i, i + 4);
@@ -258,7 +260,22 @@ export function createGround() {
     },
     /** The blocks of pavement and footway of the tiles held, for the passers-by. */
     blocks(): Block[] {
-      return [...tiles.values()].flatMap((held) => (held.walk ??= blocks(streetsOf(held))));
+      const all = [...tiles.values()];
+      // Lights are made of the roads of every tile held, as the cars see them: a junction on a border has arms in both.
+      const lights = junctions(
+        all.flatMap((held) => held.world),
+        all.flatMap((held) => held.t.signals ?? []),
+      );
+      return all.flatMap((held) => {
+        let lit = '';
+        for (const r of held.world)
+          for (const id of r.nodes) {
+            const j = lights.get(id);
+            if (j) lit += `${id} ${j.x.toFixed(1)} ${j.z.toFixed(1)} ${j.axis.toFixed(1)};`;
+          }
+        if (lit !== held.lit) [held.lit, held.walk] = [lit, undefined];
+        return (held.walk ??= blocks(streetsOf(held, lights)));
+      });
     },
   };
 }
