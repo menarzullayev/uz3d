@@ -79,10 +79,29 @@ const ui: Feature = {
         );
     };
     openSignIn = account;
+    const near = () => {
+      const service = ctx.find('account');
+      const link = ctx.find('link');
+      const player = ctx.find('player');
+      if (service && link && player)
+        void openOnce(
+          () => Promise.all([import('./near.tsx'), import('./near.ts')]),
+          ([m, list]) => {
+            const { x, z } = player.position;
+            m.openNear(lang, service, list.nearby(link.others(), x, z, player.yaw));
+          },
+        );
+    };
     const menu = () =>
       void openOnce(
         () => import('./menu.tsx'),
-        (m) => m.openMenu(lang, ctx.find('sound'), ctx.find('account') && account),
+        (m) =>
+          m.openMenu(
+            lang,
+            ctx.find('sound'),
+            ctx.find('account') && account,
+            ctx.find('account') && ctx.find('link')?.state === 'in' ? near : undefined,
+          ),
       );
     const button = document.getElementById('menu')!;
     button.onclick = () => {

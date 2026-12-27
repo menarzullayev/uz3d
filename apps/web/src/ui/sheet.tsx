@@ -18,7 +18,13 @@ export function Sheet({ title, closeLabel, onClose, children }: Props) {
   useLayoutEffect(() => {
     const dialog = ref.current!;
     if (!dialog.open) dialog.showModal();
-    return () => dialog.close();
+    // a pressed button that goes away drops the focus on the page: its keys must not drive the car either
+    const stray = (e: KeyboardEvent) => !dialog.contains(e.target as Node) && e.stopPropagation();
+    addEventListener('keydown', stray, true);
+    return () => {
+      removeEventListener('keydown', stray, true);
+      dialog.close();
+    };
   }, []);
   return (
     <dialog

@@ -16,6 +16,7 @@ type Hashar = Extract<PlayEvent, { type: 'mahalla' }>;
 export function createEstateCard(
   ctx: Ctx,
   panel: HTMLElement,
+  more: HTMLElement,
   t: (key: string, values?: Record<string, string | number>) => string,
   send: (cmd: PlayCommand) => void,
 ) {
@@ -47,9 +48,10 @@ export function createEstateCard(
     }
   };
   const mahalla = add('p', card);
-  const looking = button(card, look);
+  const looking = button(more, look);
+  looking.dataset.folds = '';
   const dealing = button(card, deal);
-  const collecting = button(card, collect);
+  const collecting = button(more, collect);
   const renovating = button(card, () => view && send({ type: 'property', do: 'renovate', building: view.id }));
   const trading = add('p', card);
   trading.setAttribute('aria-live', 'polite');

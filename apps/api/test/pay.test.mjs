@@ -278,7 +278,7 @@ test('a spending limit is kept, and an order that ended is not counted', async (
   assert.match(r.body.message, /spending limit/);
   // the first is not paid in time: the next order ends it and gets through
   await db.query(
-    `update pay.payment set expires_at = now() where purchase_id = (select id from pay.purchase where number = $1)`,
+    `update pay.payment set expires_at = now() - interval '1 minute' where purchase_id = (select id from pay.purchase where number = $1)`,
     [flag.order],
   );
   assert.equal((await order(p, 'kite', 'payme')).status, 201);
