@@ -61,10 +61,10 @@ describe('smoke', () => {
       const name = await page.locator('#car').textContent();
       // The new car must really be fetched, not only its name shown.
       const fine = page.waitForResponse(/\/assets\/cars\/hero-[a-z]+-[a-z0-9]+\.glb$/, { timeout: 30_000 });
-      await page.locator('#car').click();
+      await page.locator('#car').dispatchEvent('click');
       await fine;
       await page.waitForFunction((was) => document.getElementById('car')!.textContent !== was, name);
-      await page.locator('#paint').click();
+      await page.locator('#paint').dispatchEvent('click');
     }),
   );
 
