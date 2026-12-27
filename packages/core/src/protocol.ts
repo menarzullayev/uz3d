@@ -175,13 +175,12 @@ export const appearance = z.object({
   id: z.number().int(),
   name: z.string().max(40),
   /**
-   * A player with Flag.OnFoot is a person at that place, otherwise the car `model`. `parked` is the car the player
-   * `owner` got out of; the owner's own client draws its car itself.
+   * A player with Flag.OnFoot is a person at that place, otherwise the car `model`. `parked` is the car a
+   * player got out of; the player itself is not told of it, because its client draws its own car anyway.
    */
   kind: z.enum(['player', 'traffic', 'walker', 'parked']),
   /** Asset code of the car or person. */
   model: z.string(),
-  owner: z.number().int().optional(),
   paint: z.number().int().optional(),
   plate: z.string().max(12).optional(),
 });

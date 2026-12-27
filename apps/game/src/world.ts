@@ -91,7 +91,7 @@ export class World {
     } else {
       if (this.bodies.size >= MOST) return;
       const { model, paint, plate } = b.look;
-      b.car = this.add(b.x, b.y, b.z, now, { name: '', kind: 'parked', model, paint, plate, owner: b.id });
+      b.car = this.add(b.x, b.y, b.z, now, { name: '', kind: 'parked', model, paint, plate });
       b.car.yaw = b.yaw;
     }
     b.door = now;
@@ -150,7 +150,13 @@ export class World {
       for (let j = -1; j <= 1; j++) {
         for (const b of this.grid.get(World.cell(me.x + i * SIGHT, me.z + j * SIGHT)) ?? []) {
           const d = (b.x - me.x) ** 2 + (b.z - me.z) ** 2;
-          if (b === me || d > SIGHT * SIGHT || (found.length === MAX_SEEN && d >= distance[MAX_SEEN - 1])) continue;
+          if (
+            b === me ||
+            b === me.car ||
+            d > SIGHT * SIGHT ||
+            (found.length === MAX_SEEN && d >= distance[MAX_SEEN - 1])
+          )
+            continue;
           let k = found.length < MAX_SEEN ? found.length : MAX_SEEN - 1;
           for (; k > 0 && distance[k - 1] > d; k--) {
             distance[k] = distance[k - 1];

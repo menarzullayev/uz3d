@@ -68,14 +68,12 @@ test('on foot: the car stays behind for everybody, walking is slow, getting in w
 
   assert.ok(go(2000, 5, Flag.OnFoot | Flag.Horn));
   const car = b.car!;
-  assert.deepEqual(car.look, {
-    name: '',
-    kind: 'parked',
-    model: 'car-damas',
-    paint: 3,
-    plate: '01A',
-    owner: b.id,
-  });
+  assert.deepEqual(car.look, { name: '', kind: 'parked', model: 'car-damas', paint: 3, plate: '01A' });
+  const other = w.add(20, 0, 0, 2000);
+  w.index();
+  assert.deepEqual(w.near(b), [other], 'its own car takes no place in the list');
+  assert.deepEqual(w.near(other), [b, car]);
+  w.remove(other.id);
   assert.deepEqual([car.x, car.yaw, b.flags], [4, 1, Flag.OnFoot | Flag.Horn]);
 
   assert.ok(!go(3000, 60), 'no car speed on foot, and nothing saved up from the drive');
