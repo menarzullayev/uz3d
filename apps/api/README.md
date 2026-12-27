@@ -58,6 +58,14 @@ mulk qoidalar `saves` xizmatidan foydalanganda saqlanadi (`apps/game/src/save`).
 keyin bazaga yoziladi: server öldirilsa, qayta yonganda fayldan yoziladi va ikki marta tölanmaydi. Baza rad etgan
 yozuv `*.failed` faylida qoladi. Hozircha bitta bazaga bitta öyin serveri: hamyon va egalik server xotirasida.
 
+## Menyular uçun akkaunt xizmati
+
+`ctx.find('account')` (`apps/web/src/net/account.ts`): `me()`, `declareAge()`, `logout()`, `google(element, done)`,
+`telegram(done)`. Sahifa `VITE_GOOGLE_CLIENT_ID`, `VITE_TELEGRAM_CLIENT_ID` bilan qurilmasa şu kiriş öçiq
+(`providers` da yöq). Provayder kutubxonasi faqat kiriş soralganda yuklanadi: sahifada CSP bölsa
+`accounts.google.com` va `oauth.telegram.org` ga ruxsat, `Cross-Origin-Opener-Policy` esa `same-origin` bölmasligi
+kerak.
+
 ## Sozlamalar
 
 | Özgaruvçi              | Qayerda   | Nima                                                    |

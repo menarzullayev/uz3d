@@ -370,7 +370,57 @@ button.uz-row:hover {
   background: #fff;
   color: var(--uz-ink);
   /* 16px or more, or phones zoom in on focus */
-  font: 400 1rem var(--uz-text);
+  font: 400 max(16px, 1rem) var(--uz-text);
+}
+
+/* ---- the city map window ---- */
+
+.uz-map {
+  display: grid;
+  gap: var(--uz-gap);
+}
+
+.uz-map form,
+.uz-map p {
+  margin: 0;
+}
+
+.uz-map canvas {
+  justify-self: center;
+  width: min(100%, 42dvh);
+  aspect-ratio: 1;
+  border-radius: 14px;
+  background: var(--uz-sign);
+  cursor: crosshair;
+}
+
+.uz-map__go {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--uz-gap);
+}
+
+.uz-map ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.uz-map li button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--uz-gap);
+  width: 100%;
+  min-height: var(--uz-tap);
+  text-align: start;
+}
+
+.uz-map li button[aria-pressed="true"] {
+  background: var(--uz-apricot);
+  color: var(--uz-ink);
 }
 
 @media (prefers-reduced-motion: reduce) {
