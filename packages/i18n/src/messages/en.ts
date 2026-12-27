@@ -412,6 +412,7 @@ export default {
   'play.refused.no-friend-near': 'No friend of yours is near.',
   'play.refused.level': 'Gifts open at level 3.',
   'play.refused.gift-guest': 'A guest and a signed-in player cannot send each other gifts.',
+  'play.refused.trade-locked': 'You are barred from trading for a while: no gifts and no selling.',
   'play.refused.gift-limit': 'The daily gift limit is reached.',
   'play.refused.not-friends': 'This player is not your friend.',
   'play.shop.open': 'Shop (`P`)',

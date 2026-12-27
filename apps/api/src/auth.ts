@@ -443,6 +443,13 @@ const SIGN_IN = z.strictObject({
   verifier: z.string().min(32).max(128),
 });
 
+/** A browser names the page that sends a POST. Another site must not spend its visitors' allowance. */
+export function ownPage(req: FastifyRequest): void {
+  const { origin } = req.headers;
+  if (origin !== undefined && !process.env.API_CORS_ORIGINS?.split(',').includes(origin))
+    throw new ForbiddenException('unknown origin');
+}
+
 @Controller()
 export class AuthController {
   /** Per network, generous because mobile operators put many phones behind one address. */
@@ -451,6 +458,8 @@ export class AuthController {
   private readonly wide = new Limit(10 * Number(process.env.API_GUEST_LIMIT ?? 30), TEN_MINUTES);
   /** Against a crowd of addresses filling the database. */
   private readonly all = new Limit(Number(process.env.API_GUEST_LIMIT_ALL ?? 3000), TEN_MINUTES);
+  /** No large network (IPv6 /32, IPv4 /16) takes more than a third of that, or two /48 could shut the door for all. */
+  private readonly share = new Limit(Math.ceil(Number(process.env.API_GUEST_LIMIT_ALL ?? 3000) / 3), TEN_MINUTES);
   constructor(
     private readonly auth: Auth,
     private readonly tokens: IdTokens,
@@ -474,12 +483,13 @@ export class AuthController {
   @Post('auth/guest')
   @Header('Cache-Control', 'no-store')
   guest(@Req() req: FastifyRequest) {
-    // A browser names the page that sends a POST. Another site must not spend its visitors' allowance.
-    const { origin } = req.headers;
-    if (origin !== undefined && !process.env.API_CORS_ORIGINS?.split(',').includes(origin))
-      throw new ForbiddenException('unknown origin');
-    if (!this.guests.take(network(req.ip)) || !this.wide.take(network(req.ip, 48)) || !this.all.take(''))
-      throw new HttpException('too many new guests', 429);
+    ownPage(req);
+    const room =
+      this.guests.take(network(req.ip)) &&
+      this.wide.take(network(req.ip, 48)) &&
+      this.share.take(network(req.ip, 32)) &&
+      this.all.take('');
+    if (!room) throw new HttpException('too many new guests', 429);
     return this.auth.createGuest();
   }
 

@@ -432,3 +432,38 @@ test('a killed API leaves only whole accounts, and they still log in', async () 
     second.child.kill('SIGKILL');
   }
 });
+
+test('no large network takes more than a third of the new guests of all', async () => {
+  process.env.API_GUEST_LIMIT_ALL = '9';
+  await app.close();
+  await start();
+  try {
+    const from = async (ip) => (await call('POST', '/auth/guest', { ip })).status;
+    const one = ['2001:db8:1::1', '2001:db8:2::1', '2001:db8:3::1', '2001:db8:4::1'];
+    const statuses = [];
+    for (const ip of one) statuses.push(await from(ip));
+    assert.deepEqual(statuses, [201, 201, 201, 429], 'four /48 of one /32');
+    assert.equal(await from('2001:dead::1'), 201, 'another /32');
+  } finally {
+    delete process.env.API_GUEST_LIMIT_ALL;
+    await app.close();
+    await start();
+  }
+});
+
+test('the requests of a whole IPv6 /48 have a limit of their own', async () => {
+  process.env.API_REQUEST_LIMIT = '2';
+  await app.close();
+  await start();
+  try {
+    const health = async (ip) => (await call('GET', '/health', { ip })).status;
+    for (let net = 1; net <= 10; net++)
+      for (let i = 1; i <= 2; i++) assert.equal(await health(`2001:db8:cccc:${net}::${i}`), 200);
+    assert.equal(await health('2001:db8:cccc:99::1'), 429);
+    assert.equal(await health('2001:db8:dddd:99::1'), 200);
+  } finally {
+    delete process.env.API_REQUEST_LIMIT;
+    await app.close();
+    await start();
+  }
+});

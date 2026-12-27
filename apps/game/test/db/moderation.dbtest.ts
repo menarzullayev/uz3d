@@ -254,12 +254,15 @@ test('a blocked pair sees the car, not the name, number and code; nothing that w
   const [A, B, C, D, E, F] = lines;
   const sees = (viewer: (typeof lines)[number], of: (typeof lines)[number]) =>
     viewer.slow.flatMap((m) => (m.type === 'seen' ? m.list : [])).findLast((l) => l.id === of.id);
+  const real = (of: (typeof lines)[number]) => of.slow.flatMap((m) => (m.type === 'welcome' ? [m.plate] : []))[0];
   const told = async (viewer: (typeof lines)[number], of: (typeof lines)[number]) => {
     const l = await until(() => sees(viewer, of), 'seen');
-    return [l.name, !!l.plate, l.code?.startsWith('veil-') ? 'veil' : !!l.code];
+    // a number is always there: their own, or for one who is hidden a made-up one
+    assert.match(l.plate!, /^01 /);
+    return [l.name, l.plate === real(of), l.code?.startsWith('veil-') ? 'veil' : !!l.code];
   };
   const all = ['x', true, true];
-  // nothing that says who: only the code of this visit, to report by
+  // like any guest: no name, a number that is not theirs, and the code of this visit, to report by
   const none = ['', false, 'veil'];
   assert.deepEqual([await told(A, B), await told(B, A)], [none, none]);
   // the guest is not marked for whoever blocked them; they do not learn who the other is
@@ -283,14 +286,15 @@ test('a blocked pair sees the car, not the name, number and code; nothing that w
     return heard(C!) & Flag.Horn && heard(A!) & Flag.Brake;
   }, 'the horn');
   assert.equal(heard(A!) & Flag.Horn, 0);
-  // the number stays on the car somebody gets out of
+  // one made-up number on a hidden driver's car and on the car they get out of; others see the real one
   const parked = (viewer: (typeof lines)[number]) =>
     viewer.slow.flatMap((m) => (m.type === 'seen' ? m.list : [])).findLast((l) => l.kind === 'parked');
   await until(() => {
     press(Flag.OnFoot);
     return parked(A) && parked(C);
   }, 'the parked car');
-  assert.deepEqual([!!parked(A)!.plate, !!parked(C)!.plate], [false, true]);
+  assert.deepEqual([parked(A)!.plate, parked(C)!.plate], [sees(A!, B!)!.plate, real(B!)]);
+  assert.notEqual(parked(A)!.plate, real(B!));
   // on foot the same bit is a gesture, seen by the one who blocked too
   await until(() => {
     press(Flag.OnFoot | Flag.Horn);
@@ -340,5 +344,97 @@ test('a report carries what its reporter heard, written by the server', async ()
   await db.query(`select pg_notify('report', $1)`, [mine]);
   await new Promise((r) => setTimeout(r, 300));
   assert.equal(await lines(theirs), null);
+  await s.stop();
+});
+
+test('a trade lock keeps gifts and sales back, and nothing else', async () => {
+  const a = await account();
+  await sanction(a, 'trade_lock');
+  const one = await player(a);
+  const refused = () =>
+    one.slow.flatMap((m) => (m.type === 'play' ? m.events.flatMap((e) => (e.type === 'refused' ? [e.code] : [])) : []))
+      .length;
+  const unheard = () => one.slow.filter((m) => m.type === 'error' && m.code === 'nobody-listens').length;
+  const gift = { type: 'social', do: 'gift', id: 1, amount: 1000 } as const;
+  one.say({ type: 'play', cmd: gift });
+  one.say({ type: 'play', cmd: { type: 'property', do: 'sell', building: 'x' } });
+  await until(() => refused() === 2, 'both refused');
+  // what is not trade goes on to whoever handles it (nobody does here)
+  one.say({ type: 'play', cmd: { type: 'me' } });
+  await until(() => unheard() === 1, 'passed on');
+  await db.query('update social.sanction set revoked_at = now() where account_id = $1', [a]);
+  await db.query(`select pg_notify('moderation', $1)`, [a]);
+  await until(
+    async () => {
+      one.say({ type: 'play', cmd: gift });
+      await pause();
+      return unheard() > 1;
+    },
+    'allowed once lifted',
+    5000,
+  );
+  one.ws.close();
+});
+
+test('the number made up for a hidden driver stays when whoever blocked them comes again', async () => {
+  const [a, b] = [await account(), await account()];
+  await db.query('insert into iam.block (account_id, blocked_id) values ($1, $2)', [a, b]);
+  const two = await player(b);
+  const { id } = await two.welcome();
+  const plate = async () => {
+    const one = await player(a);
+    const seen = await until(
+      () => one.slow.flatMap((m) => (m.type === 'seen' ? m.list : [])).find((l) => l.id === id),
+      'seen',
+    );
+    one.ws.close();
+    await pause();
+    return seen.plate;
+  };
+  const first = await plate();
+  assert.match(first!, /^01 /);
+  assert.equal(await plate(), first);
+  two.ws.close();
+});
+
+test('a ticket from before a sign-out does not push off the line opened after it', async () => {
+  const a = await account();
+  const s = await startServer({
+    chatAfter: 0,
+    host: '127.0.0.1',
+    port: 0,
+    maxPlayers: 4,
+    city: 't',
+    spawn: [0, 0, 0, 0],
+    // the token says when the ticket was signed
+    identify: async (issued) => ({ account: a, guest: false, name: 'x', adult: true, issued: Number(issued) }),
+    features: [moderationFeature({ url, everySeconds: 1000 })],
+  });
+  const line = async (issued: number) => {
+    const c = await connect(s.port);
+    c.hello(String(issued));
+    return c;
+  };
+  const now = Math.floor(Date.now() / 1000);
+  const first = await line(now - 5);
+  await first.welcome();
+  await new Promise((ok) => setTimeout(ok, 1000)); // the listener is there a moment after the start
+  await db.query(`select pg_notify('moderation', $1)`, [`out:${a}`]);
+  await first.error('signed-out');
+  const again = await line(now + 5);
+  await again.welcome();
+  const late = await line(now - 5);
+  await late.error('signed-out');
+  assert.equal(
+    late.slow.some((m) => m.type === 'welcome'),
+    false,
+  );
+  again.say({ type: 'chat', text: 'still here' });
+  await until(() => again.slow.some((m) => m.type === 'chat' && m.text === 'still here'), 'heard');
+  assert.equal(
+    again.slow.some((m) => m.type === 'error'),
+    false,
+  );
+  again.ws.close();
   await s.stop();
 });

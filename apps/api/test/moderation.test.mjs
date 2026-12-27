@@ -255,7 +255,8 @@ test('a line that was heard can be reported by what came with it, also after its
       return line;
     };
     const [there, gone] = [await enter(hearer), await enter(speaker)];
-    await new Promise((ok) => setTimeout(ok, 150));
+    // the game server reads their rules as they join, and until then keeps them apart
+    await new Promise((ok) => setTimeout(ok, 1000));
     gone.say({ type: 'chat', text: 'said and gone' });
     const said = await until(() => there.slow.find((m) => m.type === 'chat'), 'heard');
     gone.ws.close();
@@ -1217,4 +1218,30 @@ test('the list takes turns: every reporter and every network before anybody’s 
   await closeAll();
   const none = await queue(mod);
   assert.deepEqual([none.total, none.since, none.kind], [0, null, null]);
+});
+
+test('signing out everywhere closes the line that is open in the game', async () => {
+  const who = await guest();
+  const game = await startServer({
+    ...{ host: '127.0.0.1', port: 0, maxPlayers: 2, city: 'test', spawn: [0, 0.6, 0, 0] },
+    identify: ticketIdentify(createPublicKey(signingKey(process.env.TICKET_PRIVATE_KEY))),
+    features: [moderationFeature({ url: process.env.TEST_GAME_DATABASE_URL, everySeconds: 1000 })],
+  });
+  try {
+    const spare = (await post('/game/ticket', who.token)).body.ticket;
+    const line = await connect(game.port);
+    line.hello((await post('/game/ticket', who.token)).body.ticket);
+    await line.welcome();
+    // the listener is there a moment after the start
+    await new Promise((ok) => setTimeout(ok, 1000));
+    assert.equal((await post('/auth/logout-all', who.token)).status, 204);
+    await until(() => line.slow.some((m) => m.type === 'error' && m.code === 'signed-out'), 'closed');
+    assert.equal((await post('/game/ticket', who.token)).status, 401);
+    // a ticket taken before and kept back is no way in either
+    const late = await connect(game.port);
+    late.hello(spare);
+    await until(() => late.slow.some((m) => m.type === 'error' && m.code === 'signed-out'), 'closed again');
+  } finally {
+    await game.stop();
+  }
 });

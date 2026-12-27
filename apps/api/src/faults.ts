@@ -8,6 +8,7 @@ import { network } from '@uz3d/game/network';
 import type { FastifyRequest } from 'fastify';
 import { sql } from 'kysely';
 import { z } from 'zod';
+import { ownPage } from './auth.ts';
 import { Db } from './db.ts';
 import { Limit } from './limit.ts';
 
@@ -72,6 +73,7 @@ export class FaultsController {
 
   /** Each kind has its own share of the hour: a flood of one does not shut out the others. */
   private allow(req: FastifyRequest, kind: 'fault' | 'frames' | 'report') {
+    ownPage(req);
     // a report carries a picture: far fewer of them, which also bounds what they take on the disk (some 25 MB a day)
     const [address, wide, all] =
       kind === 'report' ? [this.writers, this.writersWide, this.written] : [this.from, this.wide, this.all];

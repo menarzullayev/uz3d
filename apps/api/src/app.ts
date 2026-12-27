@@ -63,11 +63,13 @@ export async function createApp(issuers = configuredIssuers()): Promise<NestFast
   );
   // Before anything touches the database: one address must not take all its connections.
   const requests = new Limit(Number(process.env.API_REQUEST_LIMIT ?? 600), 60_000);
+  // one subscriber can hold a whole IPv6 /48 of 65536 networks
+  const wide = new Limit(10 * Number(process.env.API_REQUEST_LIMIT ?? 600), 60_000);
   app
     .getHttpAdapter()
     .getInstance()
     .addHook('onRequest', (req, reply, done) => {
-      if (requests.take(network(req.ip))) return done();
+      if (requests.take(network(req.ip)) && wide.take(network(req.ip, 48))) return done();
       reply.code(429).send({ statusCode: 429, message: 'too many requests' });
     });
   // The staff's routes are for the network of the house. The proxy keeps them from the internet; behind a proxy they

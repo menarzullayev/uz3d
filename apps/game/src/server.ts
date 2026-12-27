@@ -1,5 +1,5 @@
 import uWS from 'uWebSockets.js';
-import { createHash, randomInt, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import {
   createRegistry,
   Flag,
@@ -17,7 +17,7 @@ import {
   writeSnapshot,
 } from '@uz3d/core';
 import { plateFor } from '@uz3d/core/physics/plates';
-import { VEHICLES } from '@uz3d/core/physics/vehicles';
+import { VEHICLES, type VehicleSpec } from '@uz3d/core/physics/vehicles';
 import { createChat, fit } from './chat.ts';
 import type { GameCtx, GameFeature, GameServices, Identity, Player } from './feature.ts';
 import type { Ground } from './ground.ts';
@@ -267,6 +267,11 @@ export async function startServer(o: Options) {
     if ((c.state as Client['state']) === 'closed') return;
     if (!who) return refuse(ws, 'bad-token');
     if (o.adultsOnly && !who.adult) return refuse(ws, 'adults-only');
+    // before the account's open line is touched: who is turned away must not push it off
+    for (const f of features) {
+      const no = guard(f.name, () => f.turnsAway?.(who!));
+      if (no) return refuse(ws, no);
+    }
     const old = sessions.get(who.account);
     let over = () => {};
     const mine = { ws, client: c, over: new Promise<void>((done) => (over = done)) };
@@ -423,12 +428,13 @@ export async function startServer(o: Options) {
           const to = other?.getUserData().player;
           if (!other || !to || !hears(to)) continue;
           const hide = hidden(body, to);
-          const { name, code } = shown(body, hide);
+          const { name, code } = shown(body, hide, other.getUserData());
           // who has not been told who speaks (on the same bus, or only just come near) is told first
           const { known } = other.getUserData();
           const k = known.get(body.id);
           if (!k || k.body !== body || k.look !== body.lookVersion || k.hidden !== hide) {
-            if (!saidGone(other) || !send(other, { type: 'seen', list: [shown(body, hide)] })) continue;
+            if (!saidGone(other) || !send(other, { type: 'seen', list: [shown(body, hide, other.getUserData())] }))
+              continue;
             known.set(body.id, { body, look: body.lookVersion, hidden: hide });
           }
           // one who reads too slowly is not sent it, and so has not heard it
@@ -441,8 +447,10 @@ export async function startServer(o: Options) {
           if ((c.state as Client['state']) === 'closed') return;
           const { body } = player;
           const key = /^(?:car|bus)-(.+)$/.exec(m.model)?.[1] ?? '';
-          // On foot the car stands parked with the look it had.
-          if (body.car || !Object.hasOwn(VEHICLES, key)) return void send(ws, { type: 'error', code: 'no-such-car' });
+          // On foot the car stands parked with the look it had. The name says what it is: the sizes go by the whole name.
+          const vehicle = Object.hasOwn(VEHICLES, key) ? (VEHICLES[key as keyof typeof VEHICLES] as VehicleSpec) : null;
+          if (body.car || !vehicle || m.model !== `${vehicle.bus ? 'bus' : 'car'}-${key}`)
+            return void send(ws, { type: 'error', code: 'no-such-car' });
           const { look } = body;
           const { model, paint, damage = 0 } = m;
           if (look.model === model && look.paint === paint && (look.damage ?? 0) === damage) return;
@@ -458,6 +466,10 @@ export async function startServer(o: Options) {
         return c.state === 'joining' ? void c.joined.then(change) : change();
       }
       if (c.state !== 'in') return void send(ws, { type: 'error', code: 'not-ready' });
+      for (const f of features) {
+        const no = guard(f.name, () => f.refuses?.(player, m));
+        if (no) return void send(ws, { type: 'play', events: [{ type: 'refused', code: no }] });
+      }
       if (!features.some((f) => guard(f.name, () => f.message?.(player, m)) === true))
         send(ws, { type: 'error', code: 'nobody-listens' });
     },
@@ -497,13 +509,20 @@ export async function startServer(o: Options) {
     return hiding.some((f) => guard(f.name, () => f.hides!(of, me)) !== false);
   };
 
+  const aliasKey = randomBytes(32);
   /** What a viewer is told of a body. */
-  const shown = (b: Body, hide: boolean) => {
+  const shown = (b: Body, hide: boolean, viewer: Client) => {
     if (!hide) return { id: b.id, ...b.look };
     const { plate, code, ...look } = b.look;
+    // Somebody hidden looks like any guest, or being hidden would say who blocked: no name, and a made-up number that
+    // stays for this pair while the hidden one is here, also when the viewer comes again.
+    const driver = b.owner ?? b;
+    const theirs = players.get(driver.id)?.getUserData().player?.veil ?? driver.id;
+    const seed = createHmac('sha256', aliasKey).update(`${viewer.player!.account}\n${theirs}`).digest();
+    const made = plateFor(seed.readUInt32BE(0) >>> 1);
     // whoever blocked, or is blocked, can still be reported: by a code of this visit that does not say who it is
     const veil = code && players.get(b.id)?.getUserData().player?.veil;
-    return { ...look, id: b.id, name: '', ...(veil && { code: veil }) };
+    return { ...look, id: b.id, name: '', ...(plate && { plate: made }), ...(veil && { code: veil }) };
   };
 
   let ticks = 0;
@@ -553,7 +572,7 @@ export async function startServer(o: Options) {
           const k = c.known.get(b.id);
           if (!k || k.body !== b || k.look !== b.lookVersion || k.hidden !== hide) news.push([b, hide]);
         }
-        const list = news.map(([b, hide]) => shown(b, hide));
+        const list = news.map(([b, hide]) => shown(b, hide, c));
         if (told && news.length && send(ws, { type: 'seen', list }))
           for (const [b, hide] of news) c.known.set(b.id, { body: b, look: b.lookVersion, hidden: hide });
       }

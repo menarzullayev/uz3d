@@ -18,8 +18,9 @@ Mijoz çiptani öyin serveriga `hello.token` da beradi. Çipta bir marta işlayd
 oldin berilgan çiptalar ötmaydi (mijoz yangisini oladi). Yaroqsiz çipta — `bad-token`. Bir akkaunt ikkinçi marta
 kirsa, birinçisi `elsewhere` bilan uziladi.
 
-Çeklovlar: bitta tarmoqdan (IPv6 da /64) daqiqasiga 600 sörov; `POST /auth/guest` uçun tarmoqdan 30, IPv6 /48 dan
-300 va hammadan 3000 (10 daqiqada). Brauzerdan kelgan `POST /auth/guest` faqat `API_CORS_ORIGINS` dagi sahifadan
+Çeklovlar: bitta tarmoqdan (IPv6 da /64) daqiqasiga 600 sörov, IPv6 /48 dan 10 baravar; `POST /auth/guest` uçun
+tarmoqdan 30, IPv6 /48 dan 300, katta tarmoqdan (IPv6 /32, IPv4 /16) hammanikining uçdan biri va hammadan 3000
+(10 daqiqada). Brauzerdan kelgan `POST /auth/guest` faqat `API_CORS_ORIGINS` dagi sahifadan
 qabul qilinadi (sahifa va API bitta manzilda bölsa ham u röyxatda turişi kerak).
 
 Ma'lum kamçilik: seansdan çiqiş öyindagi ulanişni uzmaydi va oldin olingan çipta 60 soniya amal qiladi.
@@ -124,8 +125,10 @@ eski işda yorliq qoladi. `/staff/players` mehmonni faqat kod böyiça topadi va
 
 `player` va `code` — öyinçining ochiq kodi. Avtomatik filtr yöq (0003.A26): hammasini odam köradi. `suspension` va
 `permanent_ban` amal qilayotgan akkauntga çipta berilmaydi (`403 suspended`), öyindagisi 1 soniya içida uziladi;
-seans qoladi, sababni körib ariza berişi mumkin. `text_mute` va blok öyin chatiga ta'sir qiladi. `voice_mute`,
-`trade_lock` yozib qöyiladi, hali qöllanmaydi.
+seans qoladi, sababni körib ariza berişi mumkin. `text_mute` va blok öyin chatiga ta'sir qiladi. `trade_lock`
+sovğa va bino sotişni toxtatadi (`refused`, `trade-locked`). `voice_mute` yozib qöyiladi (ovoz hali yöq).
+Yaşirilgan öyinçi (blok) istalgan mehmondek körinadi: ismsiz, juftlik uçun barqaror toqima davlat raqami bilan.
+Hamma joydan çiqiş, kiriş usulini uziş va öçirişni sörash öyindagi ochiq ulanişni ham uzadi (`signed-out`).
 
 Xodim kartasi (`/staff/players`): `{players:[{name,state,code?,reports,sanctions}], more}`. Tuğilgan sana, kiriş
 manzili va usuli yöq; mehmonning doimiy kodi yöq; `reports` — işga qoşilgan şikoyatlar soni. Bir nomdagi

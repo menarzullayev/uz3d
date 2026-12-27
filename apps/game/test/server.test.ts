@@ -178,8 +178,10 @@ test('the chosen car: others see model and paint, unknown models and a change on
   await until(() => look()?.model === 'bus-yutong' && look()?.paint === 0x1f3f6e, 'a sees the bus in its colour');
   const { lookVersion } = server.world.bodies.get(b.id)!;
   b.say({ type: 'car', model: 'bus-yutong', paint: 0x1f3f6e });
-  for (const model of ['car-tank', 'yutong', 'car-constructor']) b.say({ type: 'car', model });
-  await until(() => refused() === 3, 'three refusals');
+  // the name says what it is: a car's body is not a bus's, nor the other way round
+  for (const model of ['car-tank', 'yutong', 'car-constructor', 'bus-cobalt', 'car-yutong'])
+    b.say({ type: 'car', model });
+  await until(() => refused() === 5, 'five refusals');
   assert.equal(server.world.bodies.get(b.id)!.lookVersion, lookVersion, 'the same car again is told to nobody');
   b.say({ type: 'car', model: 'bus-yutong', paint: 0x1f3f6e, damage: 2 });
   await until(() => look()?.damage === 2, 'a sees the dents');
@@ -188,7 +190,7 @@ test('the chosen car: others see model and paint, unknown models and a change on
   const left = () => a.slow.flatMap((m) => (m.type === 'seen' ? m.list : [])).find((l) => l.kind === 'parked');
   assert.equal((await until(left, 'a sees the car left behind')).damage, 2, 'it stays dented');
   b.say({ type: 'car', model: 'car-damas' });
-  await until(() => refused() === 4, 'refused on foot');
+  await until(() => refused() === 6, 'refused on foot');
   a.ws.close();
   b.ws.close();
   await until(() => server.world.bodies.size === 0, 'empty world');
@@ -718,9 +720,13 @@ async function arrive(port: number, token: string) {
 
 test('a line comes with who says it, also between two who are on a bus and are not drawn', async () => {
   const s = await startServer({ ...plain, identify: named });
-  const [a, b] = [await arrive(s.port, 'a'), await arrive(s.port, 'b')];
   const place = { x: 0, y: 0, z: 0, yaw: 0 };
-  for (const { id } of [a, b]) s.world.bodies.get(id)!.held = { off: place, stop: place };
+  const board = ({ id }: { id: number }) => (s.world.bodies.get(id)!.held = { off: place, stop: place });
+  // the speaker boards before the other comes, so no tick can have drawn either for the hearer
+  const a = await arrive(s.port, 'a');
+  board(a);
+  const b = await arrive(s.port, 'b');
+  board(b);
   // who is near is as of the last tick
   await new Promise((r) => setTimeout(r, 200));
   const before = b.slow.length;
