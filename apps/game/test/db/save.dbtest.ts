@@ -74,6 +74,7 @@ test('what the rules hand over comes back to them, once however often it is writ
   const saves = await openSaves(url, file('once'));
   const day = tashkentDay(Date.now());
   assert.deepEqual(await saves.load(a), {
+    done: [],
     balance: 0,
     progress: { xp: 0, day, today: {} },
     album: { found: [], photos: [] },
@@ -90,6 +91,7 @@ test('what the rules hand over comes back to them, once however often it is writ
   const change: Change = { ...paid(a, `taxi:${id}`), job, found: 'chorsu', photo: 'chorsu', deed };
   for (let i = 0; i < 3; i++) saves.store(change);
   assert.deepEqual(await saves.load(a), {
+    done: [],
     balance: 20_000,
     progress: { xp: 50, day, today: { sight: 50 } },
     album: { found: ['chorsu'], photos: ['chorsu'] },
@@ -113,6 +115,10 @@ test('what the rules hand over comes back to them, once however often it is writ
 
   saves.store({ player: a, rows: [], sold: deed.building });
   assert.deepEqual(await saves.deeds(), []);
+
+  // experience for a job says that kind has been done; experience for anything else does not
+  saves.store({ player: a, rows: [], xp: { player: a, rule: 'taxi', amount: 10, key: `taxi:${randomUUID()}` } });
+  assert.deepEqual(((await saves.load(a)) as { done?: string[] }).done, ['taxi']);
   await saves.close();
   assert.equal(readFileSync(file('once'), 'utf8'), '', 'nothing left to repeat');
 });
