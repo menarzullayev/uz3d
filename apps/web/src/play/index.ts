@@ -9,7 +9,7 @@ import type { Feature } from '../engine/feature.ts';
 import { createAlbum } from './album.ts';
 import { clock, createJam } from './ask.ts';
 import { createEstateCard } from './estate.ts';
-import { DRIVE_FIRST, stageOf } from './first.ts';
+import { DRIVE_FIRST, holdsBack, stageOf, TOUCH_STEPS, withoutKeys } from './first.ts';
 import { createRemarks } from './remarks.ts';
 import { onRoad, ribbon } from './ribbon.ts';
 import { createShopCard } from './shop.ts';
@@ -58,8 +58,11 @@ const play: Feature = {
       }
       link.send({ type: 'play', cmd });
     };
-    const t = (key: string, values: Record<string, string | number> = {}) =>
-      ctx.find('i18n')?.t(key, values) ?? [key, ...Object.values(values)].join(' ');
+    const touch = matchMedia('(pointer:coarse)').matches;
+    const t = (key: string, values: Record<string, string | number> = {}) => {
+      const said = ctx.find('i18n')?.t(key, values) ?? [key, ...Object.values(values)].join(' ');
+      return touch ? withoutKeys(said) : said;
+    };
 
     const add = <K extends keyof HTMLElementTagNameMap>(tag: K, parent: Element, className = '') => {
       const e = parent.appendChild(document.createElement(tag));
@@ -255,7 +258,8 @@ const play: Feature = {
       const to = live(job) ? job : (guide ?? goal);
       ctx.find('minimap')?.show(to?.target, to?.route);
       const step = panel.dataset.stage === 'drive' ? 'drive' : goal?.step;
-      const key = !job && !guide && step ? `play.goal.${step}` : '';
+      const key =
+        !job && !guide && step ? `play.goal.${step}${touch && TOUCH_STEPS.includes(step) ? '.touch' : ''}` : '';
       const said = key ? t(key) : '';
       hint.textContent = said === key ? '' : said; // nothing rather than a bare key, until `ui` has the text
     };
@@ -358,7 +362,7 @@ const play: Feature = {
           say(t('play.level_up', { level: e.level }));
         }
         if (e.type === 'xp' && panel.dataset.stage === 'all') say(t('play.xp', { gained: e.gained }));
-        if (e.type === 'fine') {
+        if (e.type === 'fine' && !holdsBack(!!e.hint, panel.dataset.stage, job?.state)) {
           const what = t(`play.offence.${e.kind}`);
           const key = e.hint ? 'play.fine.hint' : e.amount ? 'play.fine.paid' : 'play.fine.warned';
           say(t(key, { what, amount: e.amount }));
