@@ -162,14 +162,65 @@ test('only friends see where one is, and may stop it at any time', () => {
   assert.equal(m.refused(1, { type: 'social', do: 'unfriend', id: 2 }), 'not-friends');
 });
 
-test('under 18 and adults do not become friends', () => {
+test('under 18 and adults do not become friends, however often both ask', () => {
   const m = meeting({ adults: [true, false, false] });
   m.cars[3].x = 500;
-  // As if nobody stood there: the other's age group is nobody's business.
-  assert.equal(m.refused(1, { type: 'social', do: 'friend' }), 'nobody-near');
-  assert.equal(m.refused(2, { type: 'social', do: 'friend' }), 'nobody-near');
+  for (const id of [1, 2, 1, 2]) m.ask(id);
   m.pass(SOCIAL.every);
-  assert.equal(m.last(1, 'friends'), undefined);
+  assert.equal(m.stored.length, 0);
+  for (const id of [1, 2]) {
+    assert.notEqual(m.last(id, 'friend')?.state, 'friends');
+    assert.notEqual(m.last(id, 'friend')?.state, 'asked-you');
+    assert.deepEqual(m.last(id, 'friends')?.list, []);
+  }
+});
+
+test('a request is answered word for word the same, whether or not it can reach the one who stands there', () => {
+  type M = ReturnType<typeof meeting>;
+  /** All that 1 is told, standing by 2 and trying everything for four days' worth of requests; and what reached 2. */
+  const heard = (adults: boolean[], part?: (m: M) => void) => {
+    const m = meeting({ adults });
+    m.cars[3].x = 500;
+    part?.(m);
+    m.pass(SOCIAL.every);
+    for (let i = 0; i < 4; i++) {
+      m.ask(1);
+      m.ask(1);
+      m.give(1, 1000, 2);
+      m.say(1, { type: 'social', do: 'unfriend', id: 2 });
+      m.pass(SOCIAL.askFor);
+    }
+    m.check();
+    return { told: JSON.stringify(m.sent[1]), reached: m.sent[2].filter((e) => e.type === 'friend').length };
+  };
+  // The measure: somebody who could answer and never does.
+  const ignored = heard([true, true, true]);
+  assert.equal(ignored.reached, SOCIAL.asks);
+  const unsaid = (m: M) => {
+    m.play.leave(2);
+    m.join(2, false, undefined, false, true);
+  };
+  for (const [who, other] of [
+    ['under 18 by an adult', heard([true, false, true])],
+    ['an adult by one under 18', heard([false, true, false])],
+    ['one who has blocked', heard([true, true, true], (m) => m.blocks.add('p2>p1'))],
+    ['one who was blocked', heard([true, true, true], (m) => m.blocks.add('p1>p2'))],
+    ['one whose age is not said', heard([true, true, true], unsaid)],
+  ] as const) {
+    assert.equal(other.told, ignored.told, who);
+    assert.equal(other.reached, 0, who);
+  }
+});
+
+test('the nearest is asked whoever they are: a farther one getting the request would tell on them', () => {
+  for (const adults of [
+    [true, true, true],
+    [true, false, true],
+  ]) {
+    const m = meeting({ adults });
+    m.ask(1);
+    assert.equal(m.last(3, 'friend'), undefined, `${adults}`);
+  }
 });
 
 test('an age said anew between visits parts friends of different groups', () => {
@@ -273,17 +324,19 @@ test('who is blocked is answered just as who was unfriended', () => {
   assert.equal(unfriended.other.at(-1)?.type, 'friend');
 });
 
-test('a block between asking and answering makes no friendship, and an open stranger is asked first', () => {
+test('a block between asking and answering makes no friendship, and one who has asked is answered first', () => {
   const m = meeting();
   m.cars[3].x = 500;
   m.ask(1);
   m.blocks.add('p2>p1');
   assert.deepEqual(m.ask(2), [{ type: 'friend', state: 'asked' }]);
   assert.equal(m.stored.length, 0);
-  // 2 stands nearer to 1 than 3 does, and is blocked: 1's request goes to 3.
-  m.cars[3].x = 16;
+  // 3 asks 1 from the other side: 1's answer goes to them, past 2 who stands nearer.
+  m.cars[3].x = -6;
+  m.ask(3);
   m.ask(1);
-  assert.equal(m.last(3, 'friend')?.state, 'asked-you');
+  assert.equal(m.last(1, 'friend')?.state, 'friends');
+  assert.equal(m.last(3, 'friend')?.state, 'friends');
 });
 
 test('one asks another three times a day, however often either comes back', () => {
@@ -320,9 +373,12 @@ test('nobody asks, sees or is seen by one who has not said their age', () => {
   m.join(4, false, undefined, false, true);
   m.cars[4].x = 6;
   m.pass(SOCIAL.every);
-  assert.notEqual(m.last(1, 'friends')?.ask, true);
-  assert.equal(m.refused(1, { type: 'social', do: 'friend' }), 'nobody-near');
+  // Whoever stands there is offered and answered like anybody, and hears nothing; they are offered nobody.
+  assert.equal(m.last(1, 'friends')?.ask, true);
+  assert.deepEqual(m.ask(1), [{ type: 'friend', state: 'asked' }]);
   assert.equal(m.last(4, 'friend'), undefined);
+  assert.notEqual(m.last(4, 'friends')?.ask, true);
+  assert.equal(m.refused(4, { type: 'social', do: 'friend' }), 'nobody-near');
 });
 
 test('no gift between a guest with a ticket and an account', () => {
