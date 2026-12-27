@@ -10,24 +10,24 @@
     "low": [
       {
         "path": "materials/mat-atlas-walls/low-0.glb",
-        "bytes": 365256,
-        "sha256": "4bb09b339c4093c68f7a70b3babca538e98ab4a1888bbee436cf1675fc9e99b5",
+        "bytes": 363888,
+        "sha256": "f9af4db09d0e502eb75d87408e19e1ad53696c5db39695d3deb99f6c862caab9",
         "triangles": 2
       }
     ],
     "mid": [
       {
         "path": "materials/mat-atlas-walls/mid-0.glb",
-        "bytes": 1023524,
-        "sha256": "8611b405b2b57b0f831c88d4b588479fb2159d8bf0c716f5ce998dd05a643b55",
+        "bytes": 964240,
+        "sha256": "b1d7f508fb23a97991840725c6ffdd50cf843a8bdc903bb8f08ea3b1846a918d",
         "triangles": 2
       }
     ],
     "high": [
       {
         "path": "materials/mat-atlas-walls/mid-0.glb",
-        "bytes": 1023524,
-        "sha256": "8611b405b2b57b0f831c88d4b588479fb2159d8bf0c716f5ce998dd05a643b55",
+        "bytes": 964240,
+        "sha256": "b1d7f508fb23a97991840725c6ffdd50cf843a8bdc903bb8f08ea3b1846a918d",
         "triangles": 2
       }
     ]

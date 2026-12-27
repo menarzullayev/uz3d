@@ -214,9 +214,7 @@ test('every code-made model builds within its budgets and matches its registry e
 /** Every part of a model must touch the ground, or a part that does (bounding boxes, 2 cm of slack). */
 test('no part of a code-made prop floats in the air', async () => {
   const touches = (a, b) => ['x', 'y', 'z'].every((i) => a.min[i] <= b.max[i] + 0.02 && b.min[i] <= a.max[i] + 0.02);
-  for (const [code, s] of Object.entries(loadSpecs()).filter(
-    ([, s]) => s.make && s.kind === 'prop',
-  ))
+  for (const [code, s] of Object.entries(loadSpecs()).filter(([, s]) => s.make && s.kind === 'prop'))
     for (let level = 0; level < s.budget.length; level++) {
       const solids = kit();
       (await import(`../make/${s.make}.mjs`)).default(solids, level);
@@ -275,6 +273,27 @@ test('a material is a flat tile with its colour everywhere and relief only on be
     assert.equal(Boolean(material.getNormalTexture()), tier !== 'low', `${tier}: relief`);
     if (material.getNormalTexture()) assert.ok(material.getNormalTexture().getSize()[0] <= 128);
   }
+});
+
+test('an atlas cell continues its picture into the margin, so that no neighbour bleeds in', async () => {
+  const { maps } = loadSpecs()['mat-asphalt'];
+  const half = (i) => (i % (512 * 3) < 256 * 3 ? 60 : 190);
+  const pixels = Buffer.from(Uint8Array.from({ length: 512 * 512 * 3 }, (_, i) => half(i)));
+  for (const file of Object.values(maps)) {
+    fs.mkdirSync(path.dirname(path.join(out.assets, file)), { recursive: true });
+    await sharp(pixels, { raw: { width: 512, height: 512, channels: 3 } })
+      .jpeg()
+      .toFile(path.join(out.assets, file));
+  }
+  const { default: atlas } = await import('../make/atlas.mjs');
+  const [material] = (await atlas(null, 0, { cells: ['mat-asphalt'] }, out.assets)).getRoot().listMaterials();
+  const { data, info } = await sharp(material.getBaseColorTexture().getImage())
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const at = (x) => data[(256 * info.width + x) * info.channels];
+  assert.ok(at(8) > 150, 'left of the cell: the picture wrapped from its light right side');
+  assert.ok(at(24) < 100, 'inside the cell: the dark left side');
+  assert.equal(material.getExtras().inset, 16 / 512);
 });
 
 /** Guards the committed registry: CI has no model files, but it can read the numbers. */
