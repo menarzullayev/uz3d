@@ -13,16 +13,43 @@
 
 :80, :81 {
 	encode zstd gzip
-	# nobody frames the game to steal clicks, and no file is guessed to be a script
+	# What the check page sends (deploy/check): the numbers come in the address, and only these requests are written.
+	log {
+		output file /reports/check.log {
+			roll_size 1MiB
+			roll_keep 2
+		}
+		# no address of anybody and no header goes into the file: behind the tunnel they would be a stranger's
+		format filter {
+			request>remote_ip delete
+			request>remote_port delete
+			request>client_ip delete
+			request>headers delete
+			wrap json
+		}
+	}
+	@unreported not path /check/report
+	log_skip @unreported
+	# the one header the report needs
+	log_append user_agent {header.User-Agent}
+	handle /check/report {
+		@stranger vars {http.request.local.port} 81
+		respond @stranger 404
+		respond 204
+	}
+	# nobody else's page frames the game to steal clicks (the check page does, from here), and no file is guessed to be
+	# a script
 	header {
 		X-Content-Type-Options nosniff
 	}
 	@house not vars {http.request.local.port} 81
-	header @house Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+	header @house Content-Security-Policy "frame-ancestors 'self'; object-src 'none'; base-uri 'self'"
 	# The public comes in through the tunnel, on port 81 only: HTTPS only, nothing for search engines to list, and a
 	# page that loads nothing from anywhere else
 	# 'unsafe-eval': the texture decoder's worker builds its functions from text, and it has the page's policy
 	@public vars {http.request.local.port} 81
+	# the check is for the house: from outside nothing of it is served and nothing is written
+	log_skip @public
 	header @public {
 		Strict-Transport-Security max-age=31536000
 		X-Robots-Tag "noindex, nofollow"
@@ -78,11 +105,11 @@
 		file_server
 	}
 	handle {
-		@panel {
+		@house_only {
 			vars {http.request.local.port} 81
-			path /panel /panel/*
+			path /panel /panel/* /check /check/*
 		}
-		respond @panel 404
+		respond @house_only 404
 		root * /srv
 		@built {
 			path /code/*
