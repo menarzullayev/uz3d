@@ -218,3 +218,33 @@ test('put off between two stops, one is beside the bus there, not back at the la
   assert.equal(body.held, undefined);
   assert.deepEqual([body.x, body.z], [900, 106]);
 });
+
+test('the three minutes count only while the bus gets nowhere, and a waiting rider asks it to pull in', () => {
+  const world = new World();
+  let now = 1000;
+  const rides = createRides({ world, now: () => now, say: () => true } as unknown as GameCtx, (bus) => bus.y - 0.5);
+  const bus = world.add(100, 1, 100, now, { name: '', kind: 'traffic', model: 'bus-man' });
+  bus.yaw = Math.PI / 2;
+  bus.flags = OPEN;
+  const body = world.add(104.6, 0.5, 102.8, now);
+  body.car = world.add(104.6, 0.5, 104, now);
+  const p = { account: 'guest:a', body } as Player;
+  rides.message(p, { type: 'ride', bus: bus.id } as SlowFromClient);
+  bus.flags = 0;
+  const run = (seconds: number, speed: number) => {
+    for (let t = 0; t < seconds; t++) {
+      now += 1000;
+      bus.x += speed;
+      rides.tick();
+    }
+  };
+  run(600, 2); // ten minutes between stops at 7 km/h
+  assert.ok(body.held, 'a bus that gets on keeps its riders');
+  assert.deepEqual(rides.waiting(), []);
+  rides.message(p, { type: 'ride', bus: null } as SlowFromClient);
+  assert.deepEqual(rides.waiting(), [bus], 'no door has opened for over a minute');
+  run(170, 0.5); // 30 m a minute is getting nowhere
+  assert.ok(body.held);
+  run(70, 0.5);
+  assert.equal(body.held, undefined);
+});

@@ -30,6 +30,7 @@ test('without a database address the service does not start; with a dead databas
 
 test('health is ok only when the database has the migrations this code needs', async () => {
   assert.deepEqual(await health(live), [200, true]);
+  assert.deepEqual(await health(process.env.TEST_API_DATABASE_URL), [200, true], 'and its own role sees them');
 
   const admin = new pg.Client({ connectionString: live });
   await admin.connect();

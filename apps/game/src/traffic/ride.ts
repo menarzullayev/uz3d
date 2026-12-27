@@ -9,8 +9,11 @@ const SEATS = 40,
   REACH = 4,
   /** Farther above or below than this the bus is on another deck. */
   DECK = 3,
-  /** No door opened for so long, ms: nobody is kept on a bus. */
+  /** Going nowhere with its doors shut for so long, ms: nobody is kept on such a bus. */
   LOCKED = 180_000,
+  /** A bus that gets so far, m, in a minute is making its way. */
+  WAY = 50,
+  MINUTE = 60_000,
   /** How far out from the side of a bus one stands, m: past the kerb. */
   BESIDE = 1.5;
 
@@ -21,8 +24,12 @@ const open = (bus: Body) => (bus.flags & BOTH) === BOTH;
 interface Ride {
   bus: Body;
   held: NonNullable<Body['held']>;
-  /** When the doors last stood open, ms. */
+  /** When the doors last stood open, or the bus last made its way, ms. */
   since: number;
+  /** When the doors last stood open, ms. */
+  opened: number;
+  /** Where the bus was, and when: whether it makes way is told from there. */
+  mark: { x: number; z: number; at: number };
   /** Asked to get off at the next stop. */
   off: boolean;
 }
@@ -102,7 +109,8 @@ export function createRides(
       if (!why) {
         const held = { off: letDown(bus!), stop: pose(bus!) };
         p.body.held = held;
-        rides.set(p, { bus: bus!, held, since: ctx.now(), off: false });
+        const now = ctx.now();
+        rides.set(p, { bus: bus!, held, since: now, opened: now, mark: { x: bus!.x, z: bus!.z, at: now }, off: false });
       }
       answer(p, why);
       return true;
@@ -118,9 +126,12 @@ export function createRides(
           gone = ctx.world.bodies.get(bus.id) !== bus;
         // Where one is let down goes along with the bus: whoever is put off between stops is put off there.
         if (!gone && (open(bus) || kerb(bus))) held.off = letDown(bus);
+        const made = Math.hypot(bus.x - ride.mark.x, bus.z - ride.mark.z) >= WAY;
+        if (!gone && (made || now - ride.mark.at >= MINUTE)) ride.mark = { x: bus.x, z: bus.z, at: now };
+        if (!gone && made) ride.since = now;
         if (!gone && open(bus)) {
           held.stop = pose(bus);
-          ride.since = now;
+          ride.since = ride.opened = now;
         }
         if (p.body.held !== held || gone || (ride.off && open(bus)) || now - ride.since > LOCKED) down(p, ride);
         else {
@@ -128,6 +139,12 @@ export function createRides(
           Object.assign(p.body, { x, y: ground(bus), z, yaw, speed, flags: Flag.OnFoot });
         }
       }
+    },
+
+    /** The buses that should pull in: somebody has asked to get off, and no door has opened for a minute. */
+    waiting() {
+      const now = ctx.now();
+      return [...rides.values()].filter((r) => r.off && now - r.opened >= MINUTE).map((r) => r.bus);
     },
 
     leave(p: Player) {

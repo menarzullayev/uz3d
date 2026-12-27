@@ -335,7 +335,7 @@
   "lm-chorsu": {
     "kind": "landmark",
     "name": {
-      "uz": "Chorsu bozori gumbazi",
+      "uz": "Çorsu bozori gumbazi",
       "ru": "Купол базара Чорсу",
       "en": "Chorsu Bazaar dome"
     },
@@ -647,7 +647,7 @@
   "lm-hilton": {
     "kind": "landmark",
     "name": {
-      "uz": "Hilton va Toshkent City minoralari",
+      "uz": "Hilton va Toşkent City minoralari",
       "ru": "Башни Tashkent City и Hilton",
       "en": "Tashkent City towers and Hilton"
     },
@@ -1228,7 +1228,7 @@
   },
   "lm-chorsu-inside": {
     "kind": "landmark",
-    "name": { "uz": "Chorsu bozori ichi", "ru": "Внутри базара Чорсу", "en": "Inside Chorsu Bazaar" },
+    "name": { "uz": "Çorsu bozori içi", "ru": "Внутри базара Чорсу", "en": "Inside Chorsu Bazaar" },
     "make": "chorsu-inside",
     "part": "hall",
     "budget": [30000],
@@ -1253,7 +1253,7 @@
   },
   "lm-temurids-inside": {
     "kind": "landmark",
-    "name": { "uz": "Temuriylar muzeyi ichi", "ru": "Внутри музея Темуридов", "en": "Inside the Temurids Museum" },
+    "name": { "uz": "Temuriylar muzeyi içi", "ru": "Внутри музея Темуридов", "en": "Inside the Temurids Museum" },
     "make": "temurids-inside",
     "part": "hall",
     "budget": [30000],
@@ -1362,7 +1362,7 @@
   "lm-navoi-inside": {
     "kind": "landmark",
     "name": {
-      "uz": "Navoiy teatri ichi",
+      "uz": "Navoiy teatri içi",
       "ru": "Театр имени Навои, внутри",
       "en": "Navoi Theatre, inside"
     },
@@ -1392,7 +1392,7 @@
   "lm-metro-navoiy": {
     "kind": "landmark",
     "name": {
-      "uz": "Alisher Navoiy bekati",
+      "uz": "Alişer Navoiy bekati",
       "ru": "Станция метро «Алишер Навоий»",
       "en": "Alisher Navoiy metro station"
     },
@@ -1452,7 +1452,7 @@
   "lm-metro-navoiy-kirish": {
     "kind": "landmark",
     "name": {
-      "uz": "Alisher Navoiy bekatiga kiriş",
+      "uz": "Alişer Navoiy bekatiga kiriş",
       "ru": "Вход на станцию «Алишер Навоий»",
       "en": "Alisher Navoiy station entrance"
     },
@@ -1572,7 +1572,7 @@
   "lm-blue-domes-inside": {
     "kind": "landmark",
     "name": {
-      "uz": "Moviy gumbazlar choyxonasi",
+      "uz": "Moviy gumbazlar çoyxonasi",
       "ru": "Чайхана «Голубые купола»",
       "en": "Blue Domes teahouse"
     },
@@ -1617,7 +1617,7 @@
   },
   "lm-tsum": {
     "kind": "landmark",
-    "name": { "uz": "Toshkent univermagi", "ru": "ЦУМ Ташкент", "en": "Tashkent department store" },
+    "name": { "uz": "Toşkent univermagi", "ru": "ЦУМ Ташкент", "en": "Tashkent department store" },
     "make": "tsum",
     "lit": {
       "from": 7,
@@ -1665,7 +1665,7 @@
   "lm-tsum-inside": {
     "kind": "landmark",
     "name": {
-      "uz": "Toshkent univermagi ichi",
+      "uz": "Toşkent univermagi içi",
       "ru": "ЦУМ Ташкент, внутри",
       "en": "Tashkent department store, inside"
     },

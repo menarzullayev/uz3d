@@ -1,6 +1,6 @@
 {
   "code": "blue-domes-inside",
-  "name": { "uz": "Moviy gumbazlar choyxonasi", "ru": "Чайхана «Голубые купола»", "en": "Blue Domes teahouse" },
+  "name": { "uz": "Moviy gumbazlar çoyxonasi", "ru": "Чайхана «Голубые купола»", "en": "Blue Domes teahouse" },
   "models": { "hall": "lm-blue-domes-inside" },
   "top": 16.41,
   "doors": [

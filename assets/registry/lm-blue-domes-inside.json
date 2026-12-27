@@ -2,7 +2,7 @@
   "code": "lm-blue-domes-inside",
   "kind": "landmark",
   "name": {
-    "uz": "Moviy gumbazlar choyxonasi",
+    "uz": "Moviy gumbazlar çoyxonasi",
     "ru": "Чайхана «Голубые купола»",
     "en": "Blue Domes teahouse"
   },
@@ -10,25 +10,25 @@
     "low": [
       {
         "path": "landmarks/lm-blue-domes-inside/low-0.glb",
-        "bytes": 248280,
-        "sha256": "b99ccb21323232a5357d812368c98e74d8bbdc3c8ffaa010887af3c34070328b",
-        "triangles": 15260
+        "bytes": 248416,
+        "sha256": "cf039236e2d90e0a98309efd1d0393a495d89990f569c3c83822b606572bea8f",
+        "triangles": 15258
       }
     ],
     "mid": [
       {
         "path": "landmarks/lm-blue-domes-inside/low-0.glb",
-        "bytes": 248280,
-        "sha256": "b99ccb21323232a5357d812368c98e74d8bbdc3c8ffaa010887af3c34070328b",
-        "triangles": 15260
+        "bytes": 248416,
+        "sha256": "cf039236e2d90e0a98309efd1d0393a495d89990f569c3c83822b606572bea8f",
+        "triangles": 15258
       }
     ],
     "high": [
       {
         "path": "landmarks/lm-blue-domes-inside/low-0.glb",
-        "bytes": 248280,
-        "sha256": "b99ccb21323232a5357d812368c98e74d8bbdc3c8ffaa010887af3c34070328b",
-        "triangles": 15260
+        "bytes": 248416,
+        "sha256": "cf039236e2d90e0a98309efd1d0393a495d89990f569c3c83822b606572bea8f",
+        "triangles": 15258
       }
     ]
   },
