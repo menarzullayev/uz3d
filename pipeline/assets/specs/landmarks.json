@@ -340,6 +340,7 @@
       "en": "Chorsu Bazaar dome"
     },
     "make": "chorsu",
+    "doors": [[0, 0], [180, 2.5]],
     "budget": [14000, 4000, 500],
     "texture": 1024,
     "at": [-3733.0, -1720.0],

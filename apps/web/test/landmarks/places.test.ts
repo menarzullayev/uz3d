@@ -195,9 +195,9 @@ test('every column under a round gallery stops a walker, those beside the stairs
   ] as const) {
     const hall = read(code);
     const { y } = hall.doors[0].inside;
-    // The columns stand at every other segment of the 48; walk at each from the wall's side.
-    for (let i = 0; i < 48; i += 2) {
-      const a = ((i + 0.5) / 48) * Math.PI * 2;
+    // The columns stand at every other seam of the 48; walk at each from the wall's side.
+    for (let i = 1; i < 48; i += 2) {
+      const a = (i / 48) * Math.PI * 2;
       const at = (from: number): [number, number] => [cx + Math.sin(a) * from, cz + Math.cos(a) * from];
       const [x, z] = at(r + 2);
       const w = walker(x, y, z, 0);
