@@ -1,0 +1,91 @@
+{
+  "code": "lm-blue-domes",
+  "kind": "landmark",
+  "name": {
+    "uz": "Moviy gumbazlar",
+    "ru": "Голубые купола",
+    "en": "Blue Domes"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-blue-domes/low-0.glb",
+        "bytes": 23732,
+        "sha256": "179e64bbc7d5407b3b3e3065eeb40cbeb514a7fd819518220bc519c8a16eb4e6",
+        "triangles": 2724
+      },
+      {
+        "path": "landmarks/lm-blue-domes/low-1.glb",
+        "bytes": 12524,
+        "sha256": "89b7d365dbe5e4a632d897a699612b8153d75773c2e97455befabbd8672b55db",
+        "triangles": 1127
+      },
+      {
+        "path": "landmarks/lm-blue-domes/low-2.glb",
+        "bytes": 6996,
+        "sha256": "93e8629024596e0939b5378bffa105cdd305fb55d32a6912c16315f9727da949",
+        "triangles": 400
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-blue-domes/low-0.glb",
+        "bytes": 23732,
+        "sha256": "179e64bbc7d5407b3b3e3065eeb40cbeb514a7fd819518220bc519c8a16eb4e6",
+        "triangles": 2724
+      },
+      {
+        "path": "landmarks/lm-blue-domes/low-1.glb",
+        "bytes": 12524,
+        "sha256": "89b7d365dbe5e4a632d897a699612b8153d75773c2e97455befabbd8672b55db",
+        "triangles": 1127
+      },
+      {
+        "path": "landmarks/lm-blue-domes/mid-2.glb",
+        "bytes": 9696,
+        "sha256": "18f446e7bb12d02e9a182d92a78209a3424b5f02ca100433c454e0a7eece05b0",
+        "triangles": 772
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-blue-domes/low-0.glb",
+        "bytes": 23732,
+        "sha256": "179e64bbc7d5407b3b3e3065eeb40cbeb514a7fd819518220bc519c8a16eb4e6",
+        "triangles": 2724
+      },
+      {
+        "path": "landmarks/lm-blue-domes/low-1.glb",
+        "bytes": 12524,
+        "sha256": "89b7d365dbe5e4a632d897a699612b8153d75773c2e97455befabbd8672b55db",
+        "triangles": 1127
+      },
+      {
+        "path": "landmarks/lm-blue-domes/mid-2.glb",
+        "bytes": 9696,
+        "sha256": "18f446e7bb12d02e9a182d92a78209a3424b5f02ca100433c454e0a7eece05b0",
+        "triangles": 772
+      }
+    ]
+  },
+  "size": [42.586, 33.595, 20.12],
+  "place": {
+    "lon": 69.26697547680322,
+    "lat": 41.30683053762992,
+    "yaw": 0,
+    "replaces": ["w141676147"]
+  },
+  "source": [
+    {
+      "title": "Blue Domes (own model, pipeline/assets/make/bluedomes.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    }
+  ]
+}

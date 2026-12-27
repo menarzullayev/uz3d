@@ -64,6 +64,8 @@ export default {
   'hud.stick.walk': 'Walking: hold to go forward, slide left or right to turn, pull down to step back',
   'help.map': '`M`: map',
   'map.travel': 'Go there now: ≈{fare} soum',
+  'map.zoom_in': 'Zoom in',
+  'map.zoom_out': 'Zoom out',
   'map.title': 'Map',
   'map.search': 'Find a place',
   'map.picture': 'City map. Tap to put a marker',

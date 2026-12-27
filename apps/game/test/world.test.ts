@@ -1,26 +1,42 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Flag, MAX_SEEN, SIGHT } from '@uz3d/core';
-import { World } from '../src/world.ts';
+import { type Body, PLAYERS, STRANGER, World } from '../src/world.ts';
 
-test('near returns exactly the closest visible bodies', () => {
+test('near returns the nearest forty players and then the nearest of the rest, nearest first', () => {
   const w = new World();
   let s = 5;
   const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 900; i++) w.add((rnd() - 0.5) * 1600, 0, (rnd() - 0.5) * 1600, 0);
+  const car = { name: '', kind: 'traffic' as const, model: 'car-cobalt' };
+  for (let i = 0; i < 2000; i++) w.add((rnd() - 0.5) * 1600, 0, (rnd() - 0.5) * 1600, 0, rnd() < 0.3 ? STRANGER : car);
+  // one spot so crowded that the search stops long before the edge of sight
+  for (let i = 0; i < 300; i++) w.add(rnd() * 30, 0, rnd() * 30, 0, rnd() < 0.5 ? STRANGER : car);
   w.index();
   const all = [...w.bodies.values()];
-  for (const me of all.slice(0, 60)) {
-    const d = (b: { x: number; z: number }) => Math.hypot(b.x - me.x, b.z - me.z);
-    const want = all
-      .filter((b) => b !== me && d(b) <= SIGHT)
-      .sort((a, b) => d(a) - d(b))
-      .slice(0, MAX_SEEN);
+  for (const me of [...all.slice(0, 60), ...all.slice(-60)]) {
+    const d = (b: Body) => Math.hypot(b.x - me.x, b.z - me.z);
+    const seen = all.filter((b) => b !== me && d(b) <= SIGHT).sort((a, b) => d(a) - d(b));
+    const kept = seen.filter((b) => b.look.kind === 'player').slice(0, PLAYERS);
+    const want = [...kept, ...seen.filter((b) => !kept.includes(b)).slice(0, MAX_SEEN - kept.length)];
     assert.deepEqual(
       w.near(me).map((b) => b.id),
-      want.map((b) => b.id),
+      want.sort((a, b) => d(a) - d(b)).map((b) => b.id),
     );
   }
+});
+
+test('a crowd of cars does not push players out of sight', () => {
+  const w = new World();
+  const car = { name: '', kind: 'traffic' as const, model: 'car-cobalt' };
+  const me = w.add(0, 0, 0, 0);
+  const cars = Array.from({ length: 200 }, (_, i) => w.add(1 + i * 0.1, 0, 0, 0, car));
+  const players = Array.from({ length: 50 }, (_, i) => w.add(100 + i, 0, 0, 0));
+  w.index();
+  // forty places for the players although every car is nearer, the other twenty for the nearest of the rest
+  assert.deepEqual(w.near(me), [...cars.slice(0, MAX_SEEN - PLAYERS), ...players.slice(0, PLAYERS)]);
+  for (const p of players.slice(5)) w.remove(p.id);
+  w.index();
+  assert.deepEqual(w.near(me), [...cars.slice(0, MAX_SEEN - 5), ...players.slice(0, 5)]);
 });
 
 test('movement: speed limit, city edge, old and wrapped sequence numbers', () => {
@@ -114,4 +130,16 @@ test('a client that sits while its car is out of reach is sat in it, where it wa
   b.x += 200;
   for (const now of [11_000, 13_000, 15_000]) go(now, b.x, 0);
   assert.ok(b.car && b.x > 200, 'still walking, far from the car');
+});
+
+test('a car on a bridge above somebody is not beside them, however long they say they sit in it', () => {
+  const w = new World();
+  const b = w.add(0, 6, 0, 0, { name: 'A', kind: 'player', model: 'car-damas' });
+  let seq = 0;
+  const go = (now: number, y: number, flags: number) =>
+    w.apply(b, { seq: ++seq, x: 0, y, z: 0, yaw: 0, gas: 0, steer: 0, flags }, now);
+  go(1000, 6, Flag.OnFoot); // the car stays on the deck
+  go(3000, 0, Flag.OnFoot); // down the stairs
+  for (const now of [5000, 7000, 9000]) go(now, 0, 0);
+  assert.ok(b.car && b.flags & Flag.OnFoot, 'still on foot under the bridge');
 });

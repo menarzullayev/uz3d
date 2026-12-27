@@ -1,9 +1,12 @@
 // What lies over the game while driving: the small map and the thumb pad. The speed itself is written by the driving
 // code into #kmh; jobs and money are drawn by the play team.
+import { TILE } from '@uz3d/core';
 import { type Lang, translate } from '@uz3d/i18n';
 import type { Ctx } from '../engine/feature.ts';
-import { startMap } from './minimap.ts';
+import { followTiles } from '../vehicles/tiles.ts';
+import { type Picture, paint, startMap } from './minimap.ts';
 import { openOnce } from './open.ts';
+import { boundsOf, overview, tileStreets } from './roads.ts';
 import { bindStick } from './stick.ts';
 import { createWaypoint } from './waypoint.ts';
 
@@ -14,6 +17,8 @@ declare module '../engine/feature.ts' {
   }
 }
 
+/** Metres a tile's picture reaches past the tile, so that wide roads are not cut at its edge. */
+const PAD = 16;
 /** Seconds between two drawings of the map: 20 a second are smooth enough and spare a cheap phone. */
 const EVERY = 0.05;
 
@@ -41,10 +46,46 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
   };
   const world = ctx.find('world');
   if (!world) return () => {};
-  const map = startMap(byId('map') as HTMLCanvasElement, world.streets);
+  // the big map's streets and the way to a mark: the prototype's own, or the tile city's main roads once they come
+  let streets = world.streets;
+  let pictures: () => Iterable<Picture>;
+  let follow: ((x: number, z: number) => unknown) | undefined;
+  // as the world and the car read it
+  if (ctx.params.get('world') === 'tiles') {
+    const near = new Map<string, Picture>();
+    pictures = () => near.values();
+    const roads = {
+      add: (key: string, x: number, z: number, tile: Parameters<typeof tileStreets>[2]) => {
+        const box = { minX: x - PAD, minZ: z - PAD, maxX: x + TILE + PAD, maxZ: z + TILE + PAD };
+        near.set(key, paint(tileStreets(x, z, tile), box, 1));
+      },
+      remove: (key: string) => near.delete(key),
+    };
+    // after the first picture, which is not kept waiting for a map
+    ctx.on('ready', () => {
+      followTiles(roads as unknown as Parameters<typeof followTiles>[0]).then(
+        (f) => {
+          follow = f;
+        },
+        (e) => console.error('the small map has no streets', e),
+      );
+      overview().then(
+        (all) => {
+          streets = all ?? streets;
+        },
+        (e) => console.error('the big map has no city', e),
+      );
+    });
+  } else {
+    const box = boundsOf(streets);
+    // at most 2048 pixels a side
+    const city = paint(streets, box, Math.min(0.5, 2048 / Math.max(box.maxX - box.minX, box.maxZ - box.minZ, 1)));
+    pictures = () => [city];
+  }
+  const map = startMap(byId('map') as HTMLCanvasElement, pictures);
   ctx.provide('minimap', { show: map.show });
 
-  const waypoint = createWaypoint(world.streets, map.mark);
+  const waypoint = createWaypoint(() => streets, map.mark);
   // the places the player has been to, as the game server tells: only there can one be taken for a fare
   let found: ReadonlySet<string> = new Set();
   // Listened to from the moment the server places the player, which comes before the album. This starts before the line
@@ -69,7 +110,7 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
         : undefined;
     void openOnce(
       () => import('./map.tsx'),
-      (m) => m.openMap({ lang, city: map.city, car, waypoint, travel }),
+      (m) => m.openMap({ lang, streets, car, waypoint, travel }),
     );
   };
   const button = byId('map-open');
@@ -93,6 +134,7 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
     if (waited < every || !player) return;
     waypoint.move(waited, player.position.x, player.position.z);
     waited = 0;
+    follow?.(player.position.x, player.position.z);
     map.draw(player.position.x, player.position.z, player.yaw);
   };
 }
