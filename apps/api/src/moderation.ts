@@ -1,5 +1,6 @@
 // Reports, blocks, sanctions and appeals against them, and what a moderator does with all of it. Nothing is filtered
 // automatically: people read the reports.
+import { createHmac, randomBytes } from 'node:crypto';
 import {
   BadRequestException,
   Body,
@@ -18,10 +19,11 @@ import {
   Post,
   Query,
   Req,
+  Res,
   UseGuards,
 } from '@nestjs/common';
 import { network } from '@uz3d/game/network';
-import type { FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { type Kysely, type RawBuilder, sql } from 'kysely';
 import { z } from 'zod';
 import { Auth, activeSanction, Current, may, type Session, SessionGuard } from './auth.ts';
@@ -58,6 +60,54 @@ const PRIORITY = {
   other: 3,
 } as const;
 const HOURS = { 1: 24, 2: 72, 3: 168 } as const;
+/** How grave a report's kind is, the smallest first: a child's safety before all else of the same urgency. */
+const GRAVITY = sql.join(
+  Object.entries(PRIORITY).map(
+    ([category, p]) => sql`when ${sql.lit(category)} then ${sql.lit(category === 'child_safety' ? 0 : p)}`,
+  ),
+  sql` `,
+);
+
+/** A report keeps its network as a keyed mark, so one network can be counted as one reporter. The key is made anew
+ * each day and is in memory only, so no address can be had from what is kept.
+ *
+ * shortcut: one key for each process and each day, so a network counts again after a restart, a new day or with a
+ * second process; a shared key when there are more processes. */
+let key = { day: 0, bytes: Buffer.alloc(0) };
+export function networkMark(ip: string, now = Date.now()): string {
+  const day = Math.floor(now / 86_400_000);
+  if (key.day !== day) key = { day, bytes: randomBytes(32) };
+  return createHmac('sha256', key.bytes).update(network(ip, 48)).digest('base64url').slice(0, 22);
+}
+
+/**
+ * The open cases in turns: every reporter is heard before anybody is heard twice. A reporter's cases are numbered, the
+ * gravest first; then those of one network, every reporter's first before anybody's second, the gravest
+ * a signed-in player's and the longest-playing first. A case's turn is the best number any of its reporters gave it.
+ */
+const turns = (states: string[]) => sql<{
+  case_id: string;
+  turn: string;
+  gravity: number;
+  signed: boolean;
+  since: Date;
+}>`(
+  select case_id, min(turn) as turn, min(gravity) as gravity, bool_or(signed) as signed, min(since) as since
+  from (
+    select own.*,
+      row_number() over (partition by source order by nth, gravity, signed desc, since, case_id) as turn
+    from (
+      select r.case_id, coalesce(max(r.network), r.reporter_id::text) as source,
+        min(case r.category ${GRAVITY} end) as gravity, x.created_at as since, not ${isGuest('r.reporter_id')} as signed,
+        row_number() over (partition by r.reporter_id order by min(case r.category ${GRAVITY} end), r.case_id) as nth
+      from social.report r
+      join social.moderation_case m on m.id = r.case_id and m.state = any(${states})
+      join iam.account x on x.id = r.reporter_id
+      group by r.case_id, r.reporter_id, x.id
+    ) own
+  ) numbered
+  group by case_id
+)`;
 const SUBJECTS = ['message', 'voice', 'name', 'avatar', 'behaviour', 'cheating', 'other'] as const;
 const KINDS = ['warning', 'text_mute', 'voice_mute', 'trade_lock', 'suspension', 'permanent_ban'] as const;
 /** These end by themselves; a warning and a permanent ban have no length. */
@@ -115,6 +165,8 @@ const LIFT = z.strictObject({ reason: words(1000) });
 /** `done` is what was decided or closed, the newest first. */
 const CASES = z.enum(['open', 'assigned', 'decided', 'appealed', 'closed', 'done']).default('open');
 const PAGE = z.coerce.number().int().min(0).max(100_000).default(0);
+/** Only the cases that have a report of this kind. */
+const KIND = z.enum(Object.keys(PRIORITY) as [keyof typeof PRIORITY]).optional();
 const PER_PAGE = 100;
 /** Of one exact name; names are not unique, and this is not a list to go through. */
 const MOST_NAMED = 10;
@@ -194,7 +246,8 @@ export class Moderation {
    * an answer that differed would tell that two codes are one person. The same words by the same code are kept once,
    * with a count, so what the reporter's own data shows follows from what they sent and from nothing else.
    */
-  report(s: Session, r: z.infer<typeof REPORT>): Promise<void> {
+  report(s: Session, r: z.infer<typeof REPORT>, ip: string): Promise<void> {
+    const mark = networkMark(ip);
     return this.db.q.transaction().execute(async (q) => {
       if (await activeSanction(q, s.account)) throw new ForbiddenException('suspended');
       const target = await this.player(q, r.player);
@@ -243,7 +296,7 @@ export class Moderation {
       if (held)
         await q
           .updateTable('social.report')
-          .set((e) => ({ ...joins, repeats: e('repeats', '+', 1) }))
+          .set((e) => ({ ...joins, network: mark, repeats: e('repeats', '+', 1) }))
           .where('id', '=', held.id)
           .execute();
       const { id } =
@@ -257,6 +310,7 @@ export class Moderation {
             category: r.category,
             body: r.body ?? null,
             guest_code: code,
+            network: mark,
             // A copy for a new case reads, in the reporter's data, as the one they already made. Taken inside the
             // database: a Date would lose the microseconds.
             created_at: same[0] && sql<Date>`(select created_at from social.report where id = ${same[0].id})`,
@@ -466,13 +520,22 @@ export class Moderation {
       .execute();
   }
 
-  async cases(s: Session, state: string, page: number, ip: string) {
+  /** A page of the list, how long it is, and the report in it that has waited longest without being seen. */
+  async cases(s: Session, state: string, page: number, kind: keyof typeof PRIORITY | undefined, ip: string) {
     await may(this.db.q, s, 'moderation.read');
     // looking is logged as well: these are other people's quarrels
-    await this.audit(this.db.q, s, 'moderation.list', 'moderation_case', null, { state, page }, ip);
+    await this.audit(this.db.q, s, 'moderation.list', 'moderation_case', null, { state, page, kind }, ip);
     const done = state === 'done';
-    const list = this.db.q
+    const states = done ? ['decided', 'closed'] : [state];
+    const matching = this.db.q
       .selectFrom('social.moderation_case as c')
+      .where('c.state', 'in', states)
+      // who reported a moderator, and what they said, is for somebody else to read
+      .where(sql<boolean>`c.target_account_id is distinct from ${s.account}`)
+      .$if(kind !== undefined, (q) =>
+        q.where(sql<boolean>`exists (select 1 from social.report k where k.case_id = c.id and k.category = ${kind})`),
+      );
+    const list = matching
       .innerJoin('iam.account as a', 'a.id', 'c.target_account_id')
       .innerJoin('iam.profile as p', 'p.account_id', 'a.id')
       .select((e) => [
@@ -487,27 +550,39 @@ export class Moderation {
           .select(({ fn }) => fn.countAll<string>().as('n'))
           .whereRef('case_id', '=', 'c.id')
           .as('reports'),
-      ])
-      .where('c.state', 'in', done ? ['decided', 'closed'] : [state])
-      // who reported a moderator, and what they said, is for somebody else to read
-      .where(sql<boolean>`c.target_account_id is distinct from ${s.account}`);
+      ]);
     // the last change of a case that is done is what made it so: a decision, or the end of an appeal
     const sorted = done
       ? list.select('c.updated_at as at').orderBy('c.updated_at', 'desc')
       : list
-          .orderBy('c.priority')
+          .leftJoin(turns(states).as('t'), 't.case_id', 'c.id')
+          .orderBy('t.turn')
+          .orderBy('t.gravity')
           // guest accounts cost nothing: what somebody who signed in says comes first
-          .orderBy(
-            sql`exists (select 1 from social.report r join iam.account x on x.id = r.reporter_id
-          where r.case_id = c.id and x.state <> 'guest')`,
-            'desc',
-          )
+          .orderBy('t.signed', 'desc')
+          .orderBy('t.since')
           .orderBy('c.due_at');
-    return sorted
-      .orderBy('c.id')
-      .limit(PER_PAGE)
-      .offset(page * PER_PAGE)
-      .execute();
+    const [found, { total }, waiting] = await Promise.all([
+      sorted
+        .orderBy('c.id')
+        .limit(PER_PAGE)
+        .offset(page * PER_PAGE)
+        .execute(),
+      matching.select(({ fn }) => fn.countAll<string>().as('total')).executeTakeFirstOrThrow(),
+      done
+        ? undefined
+        : matching
+            .innerJoin('social.report as w', 'w.case_id', 'c.id')
+            // what nobody has seen: of a case never opened, or said after it was opened last
+            .where(sql<boolean>`w.counted_at > coalesce(c.read_at, '-infinity')`)
+            .$if(kind !== undefined, (q) => q.where('w.category', '=', kind!))
+            .select([sql<Date>`w.counted_at`.as('since'), 'w.category as kind'])
+            .orderBy('w.counted_at')
+            .orderBy(sql`case w.category ${GRAVITY} end`)
+            .limit(1)
+            .executeTakeFirst(),
+    ]);
+    return { list: found, total, waiting };
   }
 
   async one(s: Session, id: string, ip: string) {
@@ -529,6 +604,13 @@ export class Moderation {
     if (!found) throw new NotFoundException();
     const { target, ...shown } = found;
     if (target === s.account) throw new ForbiddenException('a case about you is for somebody else');
+    // only a waiting case is marked: a change of one that is done would move it in the list and keep its words longer
+    await this.db.q
+      .updateTable('social.moderation_case')
+      .set({ read_at: sql<Date>`now()` })
+      .where('id', '=', id)
+      .where('state', 'in', OPEN)
+      .execute();
     // taken before the reports are read: one that comes in between is then newer than what was read
     const latest = await this.latest(this.db.q, id);
     const reports = await this.reports(id, READ);
@@ -558,7 +640,7 @@ export class Moderation {
       .selectFrom('social.report as r')
       .innerJoin('iam.account as a', 'a.id', 'r.reporter_id')
       .where('r.case_id', '=', id)
-      .orderBy(sql`a.state = 'guest'`)
+      .orderBy(isGuest('a.id'))
       .orderBy(sql`r.category = any(${DANGERS})`, 'desc')
       .orderBy('r.counted_at')
       .orderBy('r.id');
@@ -793,7 +875,7 @@ export class ModerationController {
   report(@Current() s: Session, @Body({ schema: REPORT }) body: z.infer<typeof REPORT>, @Req() req: FastifyRequest) {
     if (!this.reports.take(s.account) || !this.from.take(network(req.ip)) || !this.wide.take(network(req.ip, 48)))
       throw new HttpException('too many reports', 429);
-    return this.moderation.report(s, body);
+    return this.moderation.report(s, body, req.ip);
   }
 
   @Get('blocks')
@@ -831,13 +913,19 @@ export class ModerationController {
 
   @Get('mod/cases')
   @Header('Cache-Control', 'no-store')
-  cases(
+  async cases(
     @Current() s: Session,
     @Query('state', { schema: CASES }) state: string,
     @Query('page', { schema: PAGE }) page: number,
+    @Query('kind', { schema: KIND }) kind: keyof typeof PRIORITY | undefined,
     @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) res: FastifyReply,
   ) {
-    return this.moderation.cases(s, state, page, req.ip);
+    const { list, total, waiting } = await this.moderation.cases(s, state, page, kind, req.ip);
+    res.header('X-Total-Count', total);
+    if (waiting)
+      res.header('X-Oldest-Unread-Since', waiting.since.toISOString()).header('X-Oldest-Unread-Kind', waiting.kind);
+    return list;
   }
 
   @Get('mod/cases/:id')

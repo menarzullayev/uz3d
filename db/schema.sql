@@ -6428,10 +6428,12 @@ create table social.report (
   counted_at timestamptz,
   repeats integer default 0 not null,
   heard jsonb,
+  network text,
   created_at timestamptz default now() not null,
   updated_at timestamptz default now() not null,
   primary key (id),
-  check (jsonb_array_length(heard) <= 500)
+  check (jsonb_array_length(heard) <= 500),
+  check (length(network) <= 64)
 );
 create table social.voice_clip (
   id uuid default uuidv7() not null,
@@ -6458,6 +6460,7 @@ create table social.moderation_case (
   assignee_id uuid,
   ai_summary text,
   due_at timestamptz,
+  read_at timestamptz,
   created_at timestamptz default now() not null,
   updated_at timestamptz default now() not null,
   primary key (id)
@@ -9566,6 +9569,7 @@ create index on social.voice_clip (file_id);
 create index on social.voice_clip (speaker_id);
 create index on social.moderation_case (target_account_id);
 create index on social.moderation_case (assignee_id);
+create index on social.moderation_case (state);
 create index on social.sanction (account_id);
 create index on social.sanction (case_id);
 create index on social.sanction (issued_by);
@@ -10345,8 +10349,10 @@ comment on column social.report.guest_code is 'Shikoyat mehmonning muhrlangan ko
 comment on column social.report.counted_at is 'Ishga qo''shilgan vaqt; bo''sh bo''lsa nazoratchiga ko''rinmaydi va 30 kundan keyin o''chiriladi';
 comment on column social.report.repeats is 'Shu so''zlar shu kod bilan yana necha marta yuborilgan';
 comment on column social.report.heard is 'Shikoyat qilinganning shikoyatchi eshitgan oxirgi satrlari: o''yin serveri yozadi, shikoyatchi emas; matn o''chirilganda bu ham o''chadi';
+comment on column social.report.network is 'Shikoyat kelgan tarmoqning kunlik maxfiy tuz bilan olingan belgisi: manzil saqlanmaydi, ish hal bo''lgach bir kundan keyin o''chiriladi';
 comment on table social.report is 'Shikoyat';
 comment on table social.voice_clip is 'Shikoyat paytida saqlangan oxirgi 60 soniya, 30 kundan keyin o''chiriladi';
+comment on column social.moderation_case.read_at is 'Nazoratchi ochiq ishni oxirgi marta ochgan vaqt';
 comment on table social.moderation_case is 'Nazorat ishi';
 comment on table social.sanction is 'Jazo: ogohlantirish, ovozni o''chirish, vaqtincha yoki doimiy taqiq';
 comment on table social.appeal is 'Jazoga e''tiroz';

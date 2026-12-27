@@ -2768,6 +2768,10 @@ export interface SocialModerationCase {
   due_at: Timestamp | null;
   id: Generated<string>;
   priority: Generated<number>;
+  /**
+   * Nazoratchi ochiq ishni oxirgi marta ochgan vaqt
+   */
+  read_at: Timestamp | null;
   state: Generated<string>;
   target_account_id: string | null;
   updated_at: Generated<Timestamp>;
@@ -2852,6 +2856,10 @@ export interface SocialReport {
   location: string | null;
   message_id: string | null;
   message_sent_at: Timestamp | null;
+  /**
+   * Shikoyat kelgan tarmoqning kunlik maxfiy tuz bilan olingan belgisi: manzil saqlanmaydi, ish hal bo'lgach bir kundan keyin o'chiriladi
+   */
+  network: string | null;
   /**
    * Shu so'zlar shu kod bilan yana necha marta yuborilgan
    */
@@ -3186,4 +3194,4 @@ export interface DB {
 }
 
 /** The migration these types were made from. */
-export const SCHEMA = '0015_db_roles';
+export const SCHEMA = '0016_report_queue';
