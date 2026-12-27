@@ -408,16 +408,8 @@ export function place(inside, door) {
   const turn = THREE.MathUtils.degToRad(inside.heading);
   const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
   const round = (n) => Math.round(n * 100) / 100;
-  const frame =
-    (origin, angle = turn) =>
-    (x, z) => [
-      round(origin[0] + Math.cos(angle) * x + Math.sin(angle) * z),
-      round(origin[1] - Math.sin(angle) * x + Math.cos(angle) * z),
-    ];
-  const world = frame(inside.at);
-  const heading = THREE.MathUtils.degToRad(door.heading);
-  // The parapet turns with the entrance, which need not look the way the hall runs.
-  const front = frame(door.at, heading);
+  const frame = (origin) => (x, z) => [round(origin[0] + cos * x + sin * z), round(origin[1] - sin * x + cos * z)];
+  const [world, front] = [frame(inside.at), frame(door.at)];
   const decks = [];
   /** A floor from x0 at height y0 to x1 at height y1, z0 to z1 wide. */
   const deck = (x0, x1, z0, z1, y0, y1 = y0) => {
@@ -487,6 +479,7 @@ export function place(inside, door) {
     throw new Error('the spot inside the door is not in the corridor');
   const [x, z] = door.at.map(round);
   const [ix, iz] = world(u, v);
+  const heading = THREE.MathUtils.degToRad(door.heading);
   return {
     // The inside is drawn while the camera is below the highest ceiling: the hall's own height, not the street's,
     // which may lie lower over another part of a hill.
@@ -495,7 +488,7 @@ export function place(inside, door) {
       {
         // A walker's yaw 0 looks along +z: out on the street one faces away from the stair, inside the station.
         street: { x, z, yaw: round(heading), walls: parapet },
-        inside: { x: ix, y: round(inside.ground + up), z: iz, yaw: round(Math.PI + turn) },
+        inside: { x: ix, y: round(inside.ground + up), z: iz, yaw: round(Math.PI + heading) },
       },
     ],
     decks,

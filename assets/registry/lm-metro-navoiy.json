@@ -10,32 +10,32 @@
     "low": [
       {
         "path": "landmarks/lm-metro-navoiy/low-0.glb",
-        "bytes": 337664,
-        "sha256": "7655397b7aed3d9e4f714aec410550356762699c8d5f4a892e260c159b088669",
-        "triangles": 18374
+        "bytes": 337740,
+        "sha256": "6c70bedf34ff347658f5a931b040c3f5f4e18c9268e125077dd6d983b4877590",
+        "triangles": 18382
       }
     ],
     "mid": [
       {
         "path": "landmarks/lm-metro-navoiy/low-0.glb",
-        "bytes": 337664,
-        "sha256": "7655397b7aed3d9e4f714aec410550356762699c8d5f4a892e260c159b088669",
-        "triangles": 18374
+        "bytes": 337740,
+        "sha256": "6c70bedf34ff347658f5a931b040c3f5f4e18c9268e125077dd6d983b4877590",
+        "triangles": 18382
       }
     ],
     "high": [
       {
         "path": "landmarks/lm-metro-navoiy/low-0.glb",
-        "bytes": 337664,
-        "sha256": "7655397b7aed3d9e4f714aec410550356762699c8d5f4a892e260c159b088669",
-        "triangles": 18374
+        "bytes": 337740,
+        "sha256": "6c70bedf34ff347658f5a931b040c3f5f4e18c9268e125077dd6d983b4877590",
+        "triangles": 18382
       }
     ]
   },
   "size": [32.2, 108.02, 8.1],
   "place": {
-    "lon": 69.254366486754,
-    "lat": 41.31993488557412,
+    "lon": 69.25437481553524,
+    "lat": 41.320016825025,
     "yaw": -94.9,
     "replaces": []
   },

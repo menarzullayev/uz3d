@@ -72,7 +72,7 @@ function stopped(from: [number, number], to: [number, number]): [number, number]
 /** Where each station's hall lies and how it is turned: both are laid out by the same maker. */
 const STATIONS: [code: string, x: number, z: number, heading: number][] = [
   ['metro-kosmonavtlar', -1254.5, 681.6, -21.8],
-  ['metro-navoiy', -2121.1, -959.3, -94.9],
+  ['metro-navoiy', -2120.4, -968.4, -94.9],
 ];
 
 test('from each station door to the far end of its platform', () => {
@@ -172,7 +172,7 @@ test('Temurids museum: from the portal to the Quran stand, up the east stair and
 });
 
 test('at every door one stands on a floor, clear of the walls', () => {
-  for (const each of [place, read('chorsu-inside'), read('temurids-inside')])
+  for (const each of [place, read('metro-navoiy'), read('chorsu-inside'), read('temurids-inside')])
     for (const { inside } of each.doors) {
       const solids = solidsFrom(inside.y, each);
       assert.ok(Math.abs(solids.floor(inside.x, inside.z, inside.y) - inside.y) < 1e-6, 'a floor inside');
