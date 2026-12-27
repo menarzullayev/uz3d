@@ -1,8 +1,10 @@
 // Sound. Browsers allow it only after the player has pressed or touched something, so it starts then.
+import { Flag } from '@uz3d/core';
 import type { Feature } from '../engine/feature.ts';
 import { cityMix } from './city.ts';
 import { startCity } from './city-synth.ts';
 import { motorOf } from './engine.ts';
+import { createHorn, createOthersHorns, hornVoice } from './horn.ts';
 import { startSynth } from './synth.ts';
 
 declare module '../engine/feature.ts' {
@@ -24,6 +26,10 @@ function remembered(): number {
   }
 }
 
+const horn = createHorn();
+const othersHorns = createOthersHorns();
+/** One's own horn, and one for the loudest of the others. */
+let horns: [ReturnType<typeof hornVoice>, ReturnType<typeof hornVoice>] | undefined;
 let synth: ReturnType<typeof startSynth> | undefined;
 let city: ReturnType<typeof startCity> | undefined;
 let gas = false;
@@ -56,6 +62,7 @@ const audio: Feature = {
         context = new AudioContext();
         synth = startSynth(context);
         city = startCity(context, synth.out);
+        horns = [hornVoice(context, synth.out), hornVoice(context, synth.out)];
         synth.volume(volume);
       }
       // iOS says 'interrupted' after a call or an alarm, not 'suspended'
@@ -76,17 +83,40 @@ const audio: Feature = {
     addEventListener('keydown', (e) => {
       if (GAS.includes(e.code)) gas = true;
       if (e.code === 'KeyR') still();
+      if (e.code === 'KeyZ' && !e.ctrlKey && !e.metaKey && !e.altKey) horn.press();
     });
     addEventListener('keyup', (e) => {
       if (GAS.includes(e.code)) gas = false;
+      if (e.code === 'KeyZ') horn.release();
     });
     addEventListener('blur', () => {
       gas = false;
+      horn.release();
+    });
+    const button = document.getElementById('horn');
+    // held by a thumb, the second one too, while the first drives
+    button?.addEventListener('pointerdown', (e) => {
+      button.setPointerCapture(e.pointerId);
+      horn.press();
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
+      button?.addEventListener(type, () => horn.release());
+    button?.addEventListener('contextmenu', (e) => e.preventDefault());
+    button?.addEventListener('click', (e) => {
+      if (!e.detail) horn.blow();
+      else button.blur(); // a finger or a mouse: the space bar goes back to braking
     });
   },
   update(dt, ctx) {
     const player = ctx.find('player');
-    if (!synth || !player) return;
+    if (!player) return;
+    const blowing = horn.step(dt, !player.onFoot);
+    // the others are told by the car's flags: the driving code writes them before this in a frame, `net` sends after
+    if (!player.onFoot) player.flags = blowing ? player.flags | Flag.Horn : player.flags & ~Flag.Horn;
+    if (!synth) return;
+    horns?.[0](blowing ? 1 : 0, motorOf(player.car) === 'diesel');
+    const { x, z } = player.position;
+    horns?.[1](othersHorns(ctx.find('link')?.others() ?? [], x, z, dt));
     // on foot the walking keys are not the pedal
     if (player.onFoot) synth.off();
     else synth.update(player.speed, gas, motorOf(player.car), dt);

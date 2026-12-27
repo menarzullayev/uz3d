@@ -48,7 +48,7 @@ function Menu({ lang, sound, account, near, onFoot, onClose }: MenuProps) {
   const tier = new URLSearchParams(location.search).get('tier') ?? read(TIER_KEY) ?? 'auto';
   const moving: Key[] = onFoot
     ? ['help.walk', 'help.run', 'help.jump', 'help.car', 'help.door', 'help.clothes']
-    : ['help.drive', 'help.handbrake', 'help.keys', 'help.lamps', 'help.foot'];
+    : ['help.drive', 'help.handbrake', 'help.keys', 'help.lamps', 'help.horn', 'help.foot'];
   const keys: Key[] = matchMedia('(pointer:coarse)').matches
     ? [onFoot ? 'hud.stick.walk' : 'hud.stick']
     : [...moving, 'help.map', 'help.chat', 'help.phone', 'help.menu'];
