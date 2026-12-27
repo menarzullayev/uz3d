@@ -2,6 +2,7 @@
 // and the ribbed concrete shell above. It stands inside the outer model (`chorsu.mjs`), in the same frame.
 // One set of numbers gives both the model and the walk data (`place`).
 import * as THREE from 'three';
+import { near, out, rotunda } from './rotunda.mjs';
 
 const FLOOR = 2.7; // above the terrain under the dome, which rises 2.3 m from south to north
 // The inner face. The walking camera trails 4 m behind and must stay inside the outer model's glass (radius 42.6).
@@ -19,25 +20,7 @@ const COUNTER = { long: 2.7, deep: 1.1, high: 0.95 };
 const POOL = 5;
 const GOODS = ['#9e3b35', '#e8dcc0', '#c9821f', '#4f7f3a', '#7a3f2a', '#d8b23a'];
 
-const turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-/** The point `r` out from the axis at angle `a` (0 towards +z) and `side` metres to its left. */
-const out = (a, r, side = 0) => [Math.sin(a) * r + Math.cos(a) * side, Math.cos(a) * r - Math.sin(a) * side];
-const near = (a, list, within) => list.some((b) => Math.abs(turn(a - b)) < within);
-
-/** The railing over segment `i`: open where a stair arrives, and only as wide as the stair. */
-function railing(i) {
-  const r = GALLERY.inner + 0.1;
-  const step = (Math.PI * 2) / SIDES;
-  let pieces = [[i * step, (i + 1) * step]];
-  for (const s of STAIRS)
-    pieces = pieces.flatMap(([a, b]) =>
-      [
-        [a, Math.min(b, s - STAIR.half / r)],
-        [Math.max(a, s + STAIR.half / r), b],
-      ].filter(([from, to]) => to - from > 0.001),
-    );
-  return pieces.map(([a, b]) => ({ a: (a + b) / 2, r, long: (b - a) * r }));
-}
+const HALL = { sides: SIDES, wall: WALL, floor: FLOOR, gallery: GALLERY, stair: STAIR, stairs: STAIRS, doors: DOORS };
 
 /** Where every counter of the ground floor stands: the aisles stay open, and so does the foot of each stair. */
 function counters() {
@@ -57,14 +40,10 @@ function counters() {
 }
 
 export default function chorsuInside(k) {
-  const flat = (from, to, y, colour, up = true, sides = SIDES) =>
-    k.add(new THREE.RingGeometry(from, to, sides), colour, [0, y, 0], [up ? -Math.PI / 2 : Math.PI / 2, 0, 0]);
-  /** A panel `w` wide on a ring of radius `r`, facing the centre. */
-  const panel = (a, r, y0, y1, w, colour) => {
-    const [x, z] = out(a, r);
-    k.add(new THREE.PlaneGeometry(w, y1 - y0), colour, [x, (y0 + y1) / 2, z], [0, a + Math.PI, 0]);
-  };
-  const width = (r) => 2 * r * Math.sin(Math.PI / SIDES);
+  const hall = rotunda(HALL);
+  const flat = (...args) => hall.flat(k, ...args);
+  const panel = (...args) => hall.panel(k, ...args);
+  const { width } = hall;
 
   // The floor: a patterned disc.
   k.cylinder(WALL, WALL, FLOOR, SIDES, '#b9ad97');
@@ -100,54 +79,19 @@ export default function chorsuInside(k) {
     k.text('CHORSU', 0.7, '#1f4f8f', [x, FLOOR + 3.6, z], [0, a + Math.PI, 0]);
   }
 
-  // The gallery: floor, edge, columns under it, railing with a gap at each stair, small stalls along the wall.
-  flat(GALLERY.inner, WALL, GALLERY.y, '#a49b89');
-  flat(GALLERY.inner, WALL, GALLERY.y - 0.35, '#d9d4c6', false);
+  // The gallery on its columns with small stalls along the wall, and the two stairs up to it.
+  hall.drawGallery(k, { floor: '#a49b89', under: '#d9d4c6', edge: '#efebe0', rail: '#3d4245', column: '#e3dfd2' });
   for (let i = 0; i < SIDES; i++) {
-    const a = ((i + 0.5) / SIDES) * Math.PI * 2;
-    panel(a, GALLERY.inner, GALLERY.y - 0.35, GALLERY.y, width(GALLERY.inner), '#efebe0');
-    for (const { a: at, r, long } of railing(i)) {
-      const [x, z] = out(at, r);
-      k.box(long, 0.09, 0.09, '#3d4245', [x, GALLERY.y + 1.05, z], [0, at, 0]);
-      for (const side of [0.05 - long / 2, long / 2 - 0.05]) {
-        const [px, pz] = out(at, r, side);
-        k.box(0.07, 1.05, 0.07, '#3d4245', [px, GALLERY.y, pz], [0, at, 0]);
-      }
-    }
-    if (i % 2 === 0) {
-      const [x, z] = out(a, GALLERY.inner + 0.45);
-      k.cylinder(0.28, 0.28, GALLERY.y - 0.35 - FLOOR, 8, '#e3dfd2', [x, FLOOR, z]);
-    }
-    if (!near(a, DOORS, 0.12)) {
-      const [x, z] = out(a, WALL - 1);
-      k.box(2.6, 0.9, 0.9, '#cfc6b0', [x, GALLERY.y, z], [0, a, 0]);
-      for (const [j, side] of [-0.8, 0, 0.8].entries()) {
-        const [gx, gz] = out(a, WALL - 1, side);
-        k.box(0.7, 0.25, 0.7, GOODS[(i + j * 2) % GOODS.length], [gx, GALLERY.y + 0.9, gz], [0, a, 0]);
-      }
+    const a = hall.middle(i);
+    if (near(a, DOORS, 0.12)) continue;
+    const [x, z] = out(a, WALL - 1);
+    k.box(2.6, 0.9, 0.9, '#cfc6b0', [x, GALLERY.y, z], [0, a, 0]);
+    for (const [j, side] of [-0.8, 0, 0.8].entries()) {
+      const [gx, gz] = out(a, WALL - 1, side);
+      k.box(0.7, 0.25, 0.7, GOODS[(i + j * 2) % GOODS.length], [gx, GALLERY.y + 0.9, gz], [0, a, 0]);
     }
   }
-
-  // The two stairs, radial, with solid steps and a balustrade.
-  const steps = 26;
-  const run = (GALLERY.inner - STAIR.from) / steps;
-  for (const a of STAIRS) {
-    for (let i = 0; i < steps; i++) {
-      const [x, z] = out(a, STAIR.from + run * (i + 0.5));
-      const high = ((GALLERY.y - FLOOR) * (i + 1)) / steps;
-      k.box(STAIR.half * 2, high, run, i % 2 ? '#a7a193' : '#b7b1a3', [x, FLOOR, z], [0, a, 0]);
-    }
-    for (const side of [-STAIR.half, STAIR.half]) {
-      const foot = out(a, STAIR.from, side);
-      const head = out(a, GALLERY.inner, side);
-      const points = [
-        [foot[0], FLOOR + 1, foot[1]],
-        [head[0], GALLERY.y + 1, head[1]],
-      ];
-      k.tube(points, [0.07, 0.07], 4, '#3d4245');
-      for (const [x, y, z] of points) k.box(0.1, y - FLOOR, 0.1, '#3d4245', [x, FLOOR, z]);
-    }
-  }
+  hall.drawStairs(k, ['#b7b1a3', '#a7a193'], '#3d4245');
 
   // Counters with their wares.
   for (const [n, { a, r }] of counters().entries()) {
@@ -226,95 +170,15 @@ export default function chorsuInside(k) {
   flat(0, Math.hypot(top.x, top.z) + 0.1, top.y, '#fbf6e2', false, columns);
 }
 
-/**
- * The walk data of the place, in city metres. `decks` are floor and stair triangles, `walls` closed outlines
- * that stop feet between the two heights `y`.
- */
 export function place(spec) {
-  const round = (n) => Math.round(n * 100) / 100 + 0; // -0 would not survive the file
-  const world = ([x, z]) => [round(spec.at[0] + x), round(spec.at[1] + z)];
-  const level = (y) => round(spec.ground + y);
-  const decks = [];
-  const triangle = (a, b, c) => {
-    for (const [point, y] of [a, b, c]) {
-      const [x, z] = world(point);
-      decks.push(x, level(y), z);
+  const door = { top: APEX + 4, street: 46.8, inside: WALL - 1 };
+  return rotunda(HALL).walkData(spec, door, ({ block, post, bands }) => {
+    const { middle } = rotunda(HALL);
+    for (let i = 0; i < SIDES; i++) {
+      const a = middle(i);
+      if (!near(a, DOORS, 0.12)) block(bands.upper, a, WALL - 1, 2.6, 0.9);
     }
-  };
-  const quad = (a, b, c, d) => {
-    triangle(a, b, c);
-    triangle(a, c, d);
-  };
-  const rim = (i, r) => out((i / SIDES) * Math.PI * 2, r);
-  for (let i = 0; i < SIDES; i++) {
-    triangle([[0, 0], FLOOR], [rim(i, WALL), FLOOR], [rim(i + 1, WALL), FLOOR]);
-    quad(
-      [rim(i, GALLERY.inner), GALLERY.y],
-      [rim(i, WALL), GALLERY.y],
-      [rim(i + 1, WALL), GALLERY.y],
-      [rim(i + 1, GALLERY.inner), GALLERY.y],
-    );
-  }
-  const { from, half } = STAIR;
-  for (const a of STAIRS)
-    quad(
-      [out(a, from, -half), FLOOR],
-      [out(a, from, half), FLOOR],
-      [out(a, GALLERY.inner + 0.1, half), GALLERY.y],
-      [out(a, GALLERY.inner + 0.1, -half), GALLERY.y],
-    );
-
-  const walls = [];
-  const wall = ([low, high], corners) => walls.push({ y: [level(low), level(high)], outline: corners.flatMap(world) });
-  /** A box turned to angle `a`, `r` out from the axis. */
-  const block = (band, a, r, long, deep) =>
-    wall(band, [
-      out(a, r - deep / 2, -long / 2),
-      out(a, r - deep / 2, long / 2),
-      out(a, r + deep / 2, long / 2),
-      out(a, r + deep / 2, -long / 2),
-    ]);
-  const ground = [FLOOR - 0.5, FLOOR + 2.5];
-  const upper = [GALLERY.y - 0.5, GALLERY.y + 2.5];
-  const both = [FLOOR - 0.5, GALLERY.y + 2.5];
-  for (let i = 0; i < SIDES; i++) {
-    const a = ((i + 0.5) / SIDES) * Math.PI * 2;
-    block(both, a, WALL * Math.cos(Math.PI / SIDES) - 0.05, 2 * WALL * Math.sin(Math.PI / SIDES) + 0.1, 0.1);
-    for (const piece of railing(i)) block(upper, piece.a, piece.r, piece.long + 0.05, 0.1);
-    if (i % 2 === 0 && !near(a, STAIRS, (half + 0.3) / GALLERY.inner))
-      block(ground, a, GALLERY.inner + 0.45, 0.55, 0.55);
-    if (!near(a, DOORS, 0.12)) block(upper, a, WALL - 1, 2.6, 0.9);
-  }
-  for (const a of STAIRS) {
-    const mid = (from + GALLERY.inner) / 2;
-    for (const side of [-half, half])
-      wall(both, [
-        out(a, from, side - 0.05),
-        out(a, from, side + 0.05),
-        out(a, GALLERY.inner, side + 0.05),
-        out(a, GALLERY.inner, side - 0.05),
-      ]);
-    // Nobody walks under the stair from behind.
-    block(ground, a, mid + (GALLERY.inner - from) / 2, half * 2, 0.1);
-  }
-  for (const { a, r } of counters()) block(ground, a, r, COUNTER.long, COUNTER.deep);
-  wall(
-    ground,
-    Array.from({ length: 16 }, (_, i) => out((i / 16) * Math.PI * 2, POOL)),
-  );
-
-  return {
-    // The inside is drawn while the camera is below this height and near the floor plan.
-    top: level(APEX + 4),
-    doors: DOORS.map((a) => {
-      const [x, z] = world(out(a, 46.8));
-      const [ix, iz] = world(out(a, WALL - 1));
-      return {
-        street: { x, z, yaw: round(turn(a)) },
-        inside: { x: ix, y: level(FLOOR), z: iz, yaw: round(turn(a + Math.PI)) },
-      };
-    }),
-    decks,
-    walls,
-  };
+    for (const { a, r } of counters()) block(bands.ground, a, r, COUNTER.long, COUNTER.deep);
+    post(bands.ground, POOL);
+  });
 }
