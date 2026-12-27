@@ -42,6 +42,8 @@ test('the check page drives the game and sends its numbers', { timeout: 240_000 
     assert.equal(sent?.error, undefined);
     assert.ok((sent?.fps as number) > 0 && (sent?.metres as number) > 0, JSON.stringify(sent));
     assert.equal(sent?.tier, 'low');
+    // the drive is as long as the address asks, not the phone tool's minute
+    assert.ok((sent?.drivenSeconds as number) <= 8, JSON.stringify(sent));
   });
   await close();
 });

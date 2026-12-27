@@ -15,24 +15,31 @@
           15px / 1.4 system-ui,
           sans-serif;
       }
-      body {
-        display: flex;
-        flex-direction: column;
+      /* the game fills the window, so that it draws as many dots as when played; the words lie over it */
+      div {
+        position: relative;
+        z-index: 1;
+        pointer-events: none;
+        background: rgb(0 0 0 / 0.6);
       }
       p {
         margin: 0;
-        padding: 8px 12px;
+        padding: 4px 12px;
       }
       iframe {
-        flex: 1;
+        position: fixed;
+        inset: 0;
         width: 100%;
+        height: 100%;
         border: 0;
       }
     </style>
   </head>
   <body>
-    <p id="say" role="status">O‘yin yuklanmoqda…</p>
-    <p>Telefonni yotiq tuting, quvvat tejash rejimi o‘chiq bo‘lsin. Ekran o‘chmasligi uchun shu yozuvga tegib turing.</p>
+    <div>
+      <p id="say" role="status">O‘yin yuklanmoqda…</p>
+      <p>Telefonni yotiq tuting, quvvat tejash rejimi o‘chiq bo‘lsin. Ekran o‘chmasligi uchun shu yozuvga tegib turing.</p>
+    </div>
     <iframe id="game" title="O‘yin"></iframe>
     <script type="module">
       // Loads the game, drives it as the phone tool does and sends the numbers to the web server, which writes them
@@ -61,12 +68,14 @@
         say(`O‘lchanmoqda: ${seconds} soniya…`);
         await sleep(3000); // the fine car model and the first pictures
         game().uz3dSeconds = seconds;
-        const { fps, p95ms, tier, pixelRatio, metres, calls, triangles } = await game().eval(
-          await (await fetch('drive.js')).text(),
-        );
+        // only the drive must stay on the screen: a screen that slept while the game loaded does no harm
+        hidden = document.hidden;
+        const drive = await game().eval(await (await fetch('drive.js')).text());
+        const { fps, p95ms, tier, pixelRatio, metres, calls, triangles } = drive;
+        const drivenSeconds = drive.seconds.length;
         if (hidden) throw new Error('sahifa ekranda turmadi');
         const screen = `${innerWidth}x${innerHeight}@${devicePixelRatio}`;
-        await report({ fps, p95ms, tier, pixelRatio, metres, calls, triangles, loadSeconds, screen });
+        await report({ fps, p95ms, tier, pixelRatio, metres, calls, triangles, loadSeconds, screen, drivenSeconds });
         say(`Tayyor: ${fps} kadr/s. Natija yozib olindi, sahifani yopsangiz bo‘ladi.`);
       } catch (e) {
         say(`O‘lchab bo‘lmadi: ${e.message}`);

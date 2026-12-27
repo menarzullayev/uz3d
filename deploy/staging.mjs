@@ -39,7 +39,8 @@ const send = async (program, args, unpack) => {
 };
 
 /** What a command over there prints. */
-const ask = (command) => execFileSync('ssh', ['-o', 'BatchMode=yes', host, command], { encoding: 'utf8' });
+const ask = (command) =>
+  execFileSync('ssh', ['-o', 'BatchMode=yes', host, command], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
 const address = () => ask('sh uz3d/server.sh status').match(/http:\/\/\S+/)[0];
 
 const [command, wanted] = process.argv.slice(2);
@@ -74,7 +75,9 @@ if (command === 'up') {
 } else if (command === 'tunnel' && ['check', 'on', 'off'].includes(wanted)) {
   await ssh(`sh uz3d/server.sh tunnel ${wanted}`);
 } else if (command === 'iphone') {
-  const rows = reports(ask('docker exec uz3d-web sh -c "cat /reports/check.log 2>/dev/null || true"'));
+  // the rotated files too: whoever fills the live one must not push the others out of sight
+  const files = 'cat /reports/check.log; zcat /reports/check-*.log.gz; true';
+  const rows = reports(ask(`docker exec uz3d-web sh -c "(${files}) 2>/dev/null"`));
   console.log(rows.length ? rows.join('\n') : `no report yet: open ${address()}/check/ on the phone`);
 } else if (command === 'cache') {
   const wrong = await check(address());

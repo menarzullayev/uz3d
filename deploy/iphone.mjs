@@ -5,22 +5,24 @@ const clean = (text) =>
   String(text)
     .replace(/[^\x20-\x7e]/g, '')
     .slice(0, 120);
-const NUMBERS = ['fps', 'p95ms', 'loadSeconds', 'pixelRatio', 'metres', 'calls', 'triangles'];
+const NUMBERS = ['fps', 'p95ms', 'loadSeconds', 'pixelRatio', 'metres', 'calls', 'triangles', 'drivenSeconds'];
 
 export function reports(log) {
-  return log.split('\n').flatMap((line) => {
+  const rows = log.split('\n').flatMap((line) => {
     try {
-      const { ts, request } = JSON.parse(line);
+      const { ts, request, user_agent } = JSON.parse(line);
       const sent = JSON.parse(new URL(request.uri, 'http://site').searchParams.get('d'));
-      const device = clean(request.headers['User-Agent']?.[0]?.match(/\(([^)]*)\)/)?.[1] ?? 'unknown device');
+      const device = clean(user_agent?.match(/\(([^)]*)\)/)?.[1] ?? 'unknown device');
       const at = new Date(ts * 1000).toISOString().slice(0, 16).replace('T', ' ');
       if (sent.error) return [`${at} UTC  ${device}: failed: ${clean(sent.error)}`];
       if (!Number.isFinite(sent.fps)) return [];
       const numbers = NUMBERS.filter((name) => Number.isFinite(sent[name])).map((name) => `${name} ${sent[name]}`);
       const tier = ['low', 'mid', 'high'].includes(sent.tier) ? sent.tier : '?';
-      return [`${at} UTC  ${device}, ${tier}: ${numbers.join(', ')}`];
+      const screen = sent.screen ? `, screen ${clean(sent.screen)}` : '';
+      return [`${at} UTC  ${device}, ${tier}: ${numbers.join(', ')}${screen}`];
     } catch {
       return []; // not a report
     }
   });
+  return rows.sort();
 }
