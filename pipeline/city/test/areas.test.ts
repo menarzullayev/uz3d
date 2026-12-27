@@ -64,3 +64,15 @@ test('metro entrances are kept as points', () => {
   read(feature('Point', at(30, 40), { railway: 'subway_entrance' }), out);
   assert.deepEqual(out.entrances?.map(Math.round), [30, 40]);
 });
+
+test('a shop keeps its name for the sign: a brand as it writes itself, the rest in the 2026 alphabet', () => {
+  const out = empty();
+  read(feature('Point', [69.28, 41.31], { shop: 'supermarket', name: 'Chorsu savdo' }), out);
+  read(feature('Point', [69.28, 41.31], { shop: 'car', name: 'Chevrolet', brand: 'Chevrolet' }), out);
+  read(feature('Point', [69.28, 41.31], { amenity: 'pharmacy', name: 'Дори дармон' }), out);
+  read(feature('Point', [69.28, 41.31], { amenity: 'school', name: 'Maktab' }), out);
+  assert.deepEqual(
+    out.shops?.map((s) => s[2]),
+    ['Çorsu savdo', 'Chevrolet', 'Dori darmon'],
+  );
+});

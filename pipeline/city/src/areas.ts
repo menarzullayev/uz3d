@@ -9,6 +9,7 @@ import readline from 'node:readline';
 import { toWorld } from '@uz3d/core';
 import { assets, docker, sourceFile } from './env.ts';
 import { sides } from './mesh.ts';
+import { fromCyrillic, newLatin } from './names.ts';
 
 export type AreaKind = 'water' | 'grass' | 'wood' | 'parking' | 'pitch' | 'paved';
 export interface Area {
@@ -26,6 +27,8 @@ export interface Areas {
   entrances?: number[];
   /** [x, z, ...] of the street lamps the map has. */
   lamps?: number[];
+  /** [x, z, name] of the shops and services that have a name. */
+  shops?: [number, number, string][];
 }
 
 /** Width of a water course that says nothing about itself, metres. */
@@ -51,6 +54,21 @@ const kindOf = (t: Record<string, string>): AreaKind | undefined => {
   return undefined;
 };
 
+/** What kinds of place hang a sign: every shop, and the services one walks in from the street. */
+const SERVICES = /^(restaurant|cafe|fast_food|pharmacy|bank|bar|pub|clinic|dentist)$/;
+
+/** The words on the sign of a shop: a brand as it writes itself, any other name in the 2026 alphabet. */
+function signName(tags: Record<string, string>) {
+  if (!(tags.shop || SERVICES.test(tags.amenity ?? ''))) return;
+  const cyrillic = (s: string) => /\p{Script=Cyrillic}/u.test(s);
+  if (tags.brand && tags.name && !cyrillic(tags.name)) return tags.name.trim();
+  const given = [tags['name:uz'], tags.name].filter(Boolean) as string[];
+  const name = (given.find((s) => !cyrillic(s)) ?? given[0])?.replace(/^(uz|ru|en):\s*/, '');
+  if (!name) return;
+  const spelt = newLatin(name);
+  return (cyrillic(spelt) ? fromCyrillic(spelt) : spelt).trim();
+}
+
 const round = (v: number) => Math.round(v * 100) / 100;
 /** World coordinates of a ring or line; a ring comes without its repeated last point. */
 const flat = (points: [number, number][], closed: boolean) =>
@@ -63,6 +81,15 @@ const flat = (points: [number, number][], closed: boolean) =>
 export function read(line: string, out: Areas) {
   const { geometry, properties: tags } = JSON.parse(line);
   const { type, coordinates } = geometry;
+  // A closed way comes as a line too: the sign is taken from the node or the outline.
+  const sign = type !== 'LineString' && signName(tags);
+  if (sign) {
+    const ring: [number, number][] =
+      type === 'Point' ? [coordinates] : (type === 'Polygon' ? coordinates[0] : coordinates[0][0]).slice(0, -1);
+    const at = flat(ring, false);
+    const mean = (odd: number) => round(at.reduce((sum, v, i) => (i % 2 === odd ? sum + v : sum), 0) / ring.length);
+    (out.shops ??= []).push([mean(0), mean(1), sign]);
+  }
   if (type === 'Point') {
     if (tags.natural === 'tree') out.trees.push(...flat([coordinates], false));
     if (tags.railway === 'subway_entrance') (out.entrances ??= []).push(...flat([coordinates], false));
@@ -124,6 +151,8 @@ async function main() {
     'wr/area:highway',
     'n/railway=subway_entrance',
     'n/highway=street_lamp',
+    'nwr/shop',
+    'nw/amenity=restaurant,cafe,fast_food,pharmacy,bank,bar,pub,clinic,dentist',
     'w/waterway=riverbank,river,canal,stream,ditch,drain',
   ];
   docker(work, [

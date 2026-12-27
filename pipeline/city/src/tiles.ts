@@ -2,7 +2,8 @@
  * Cuts the city into the tiles of packages/core/src/tile.ts.
  *   pnpm --filter @uz3d/pipeline-city tiles
  * Reads terrain.*, buildings.ndjson, roads.json and areas.json of <assets>/build/city, writes <assets>/city/<version>/ (drawn GLB
- * files of five levels, logic JSON of level 0), <assets>/city/manifest.json, <assets>/city/<version>/index.bin and <assets>/build/city/tiles.stats.json.
+ * files of five levels, logic JSON of level 0, signs.json), <assets>/city/manifest.json, <assets>/city/<version>/index.bin
+ * and <assets>/build/city/tiles.stats.json.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -51,6 +52,7 @@ import { written } from './names.ts';
 import { writeOverview } from './overview.ts';
 import { covered, plant, SPECIES, type Tree, treeless } from './plant.ts';
 import { area, centroid } from './shapes.ts';
+import { hang } from './signs.ts';
 import type { Source } from './sources.ts';
 import { deck, type Face, type Free, junctions, kerbs, pillars, trim, type Zebra, zebra } from './street.ts';
 import { clearWay, entranceRings, hull, type Ring } from './ways.ts';
@@ -670,6 +672,16 @@ async function main() {
     (p) => p.kind,
     (p) => [p.nx, p.nz],
   );
+
+  // One file for the whole city, outside the index: a client that does not know it, or an older city, has no signs.
+  const signs = hang(
+    flat.shops ?? [],
+    buildings.filter((b) => !landmarks.has(b.id.split('.')[0])),
+    roads.filter((r) => !r.bridge && !r.tunnel).map((r) => r.line),
+    (x, z) => meshHeight(grid, 0, x, z),
+  );
+  console.log(`${signs.length} signs of ${flat.shops?.length ?? 0} shops and services`);
+  write(`city/${aside}/signs.json`, JSON.stringify({ signs }));
 
   const logic = logicTiles(roads, buildings, graph);
   const stood = piers(grid, roads);

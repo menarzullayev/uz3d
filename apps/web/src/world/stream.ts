@@ -9,6 +9,7 @@ import { groundMaterial, roadMaterial } from './asphalt.ts';
 import { facadeMaterial } from './facades.ts';
 import type { Instances, Mesh, World } from './prototype.ts';
 import { distance, evict, plan, type View } from './select.ts';
+import { startSigns } from './signboards.ts';
 import { startTrees } from './trees.ts';
 import { createUploads } from './upload.ts';
 
@@ -198,16 +199,19 @@ export async function startStreaming(ctx: Ctx) {
   city.stats.tiles = loaded.size;
   // The cars, people and landmarks of the first picture are still to come: the far tiles and the trees leave them the line.
   let trees: ((dt: number) => void) | undefined;
+  let signs: (() => void) | undefined;
   ctx.on('ready', () => {
     starting = false;
     pump();
     trees = startTrees(ctx, listed, ASSETS);
+    signs = startSigns(ctx, ASSETS, listed.version);
   });
 
   let since = 0;
   return (dt: number) => {
     uploads.step();
     trees?.(dt);
+    signs?.();
     clock += dt;
     since += dt;
     if (since < 0.2) return;
