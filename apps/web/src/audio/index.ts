@@ -51,7 +51,8 @@ const audio: Feature = {
         synth = startSynth(context);
         synth.volume(volume);
       }
-      if (context.state === 'suspended') void context.resume();
+      // iOS says 'interrupted' after a call or an alarm, not 'suspended'
+      if (context.state !== 'running') void context.resume();
     };
     for (const type of ['keydown', 'pointerdown', 'pointerup'] as const) addEventListener(type, wake);
     document.addEventListener('visibilitychange', () => {
