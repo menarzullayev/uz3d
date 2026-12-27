@@ -3,7 +3,7 @@
 import type { Key } from '@uz3d/i18n';
 import type { Person } from './crowd.ts';
 
-/** Those whose lines have a voice: the choyxona keeper, the baker at the tandoor, a guest standing at a wedding. */
+/** Those whose lines have a voice: the choyxona keeper, the baker at the tandoor, a wedding's guest and its cook. */
 export const VOICED = ['keeper', 'baker', 'guest', 'cook'] as const;
 /** And the guides (guides.ts), in words only for now. */
 export type Role = (typeof VOICED)[number] | 'seller' | 'attendant' | 'gateman';
