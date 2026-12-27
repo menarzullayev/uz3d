@@ -157,6 +157,7 @@ export default {
   'help.keys': '`C`: kamera, `R`: boşidan',
   'play.work': 'Iş',
   'play.more': 'Yana',
+  'play.more.due': 'Yana (+{due} söm)',
   'play.money': '{amount} söm',
   'play.level': '{level}-daraja',
   'play.level_up': 'Yangi daraja: {level}!',

@@ -158,6 +158,7 @@ export default {
   'help.keys': '`C`: камера, `R`: начать заново',
   'play.work': 'Работа',
   'play.more': 'Ещё',
+  'play.more.due': 'Ещё (+{due} сум)',
   'play.money': '{amount} сум',
   'play.level': 'Уровень {level}',
   'play.level_up': 'Новый уровень: {level}!',

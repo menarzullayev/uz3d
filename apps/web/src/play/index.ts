@@ -117,6 +117,11 @@ const play: Feature = {
     marker.visible = line.visible = false;
     ctx.stage.scene.add(marker, line);
 
+    /** Money waiting in one's buildings: the button that hides "collect" says so, or nobody finds it. */
+    let owed = 0;
+    const label = () => {
+      extras.textContent = owed ? t('play.more.due', { due: owed }) : t('play.more');
+    };
     const draw = () => {
       const on = live(job);
       marker.visible = line.visible = on;
@@ -126,7 +131,7 @@ const play: Feature = {
       main.hidden = on && job?.state !== 'offered';
       parcel.hidden = bus.hidden = race.hidden = on;
       jobs.textContent = t('play.work');
-      extras.textContent = t('play.more');
+      label();
       fold(unfolded);
       main.textContent = t(job?.state === 'offered' ? 'play.taxi.accept' : 'play.taxi.ask');
       parcel.textContent = t('play.delivery.ask');
@@ -254,6 +259,10 @@ const play: Feature = {
         if (e.type === 'job') show(e);
         album.hear(e);
         estate.hear(e);
+        if (e.type === 'estate') {
+          owed = e.owned.reduce((sum, o) => sum + o.due, 0);
+          label();
+        }
         friends.hear(e);
         shop.hear(e);
       }
