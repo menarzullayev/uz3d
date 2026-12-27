@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
+import { EVENT_CODES } from '@uz3d/core/rules/events';
 import type { JobKind } from '@uz3d/core/rules/jobs';
 import { isKey } from '@uz3d/i18n';
 
@@ -27,4 +28,8 @@ test('every refusal the rules can send has a text', () => {
     [...new Set(codes)].filter((c) => !isKey(`play.refused.${c}`)),
     [],
   );
+});
+
+test('every holiday has its line', () => {
+  for (const code of EVENT_CODES) assert.ok(isKey(`play.event.${code}`), code);
 });
