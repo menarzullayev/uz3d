@@ -64,6 +64,7 @@ exit 0`,
   stub('ip', `[ -f ${unix(dir)}/no-network ] || echo "1.1.1.1 via 192.0.2.1 dev eth0 src 192.0.2.2 uid 1000"`);
   stub('sleep', 'exit 0');
   stub('touch', `[ -f ${unix(dir)}/full-disk ] && exit 1; exec /usr/bin/touch "$@"`);
+  stub('mv', `case "$2" in */daily/seen) [ -f ${unix(dir)}/no-count ] && exit 1 ;; esac; exec /usr/bin/mv "$@"`);
   const base = path.join(dir, 'uz3d');
   /** The deploy script a version carries, when it is not the one in the repository. */
   const changed = new Map();
@@ -614,4 +615,35 @@ test('the password is in no command line, and what holds it or the data is for i
   assert.equal(s.run('backup').code, 0);
   const made = [...fs.readdirSync(s.file('daily')).map((f) => `daily/${f}`), ...s.dumps().map((f) => `dumps/${f}`)];
   for (const f of ['db.env', 'dumps', 'daily', ...made]) assert.equal(fs.statSync(s.file(f)).mode & 0o077, 0, f);
+});
+
+test('a count cut short never takes the place of the last one', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  keep(s, 'daily/seen', '20\n');
+  // the new count is written but cannot take its place, as when the disk is full
+  s.make('no-count');
+  s.has(30);
+  s.backupLoop(s.file('daily'));
+  assert.equal(s.read('daily/seen'), '20');
+});
+
+test("an empty or lost database saved by hand is kept aside, and is not the day's dump", (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  keep(s, 'daily/seen', '20\n');
+  const files = (folder) => fs.readdirSync(s.file(folder)).filter((f) => f.endsWith('.dump'));
+  for (const f of files('daily')) fs.rmSync(path.join(s.file('daily'), f));
+  const before = files('dumps').length;
+  for (const lost of [0, 9]) {
+    s.has(lost);
+    const aside = s.run('backup');
+    assert.equal(aside.code, 0, aside.text);
+    assert.match(aside.text, new RegExp(`${lost} accounts, the last daily dump held 20: saved aside`));
+    assert.deepEqual(files('daily'), [], 'the loop still takes its own today');
+  }
+  assert.ok(files('dumps').length > before, 'and nothing is lost: it is kept aside');
+  s.has(20);
+  assert.equal(s.run('backup').code, 0);
+  assert.equal(files('daily').length, 1);
 });

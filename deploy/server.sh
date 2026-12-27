@@ -111,7 +111,8 @@ while :; do
       f=/daily/$day.dump
       if pg_dump -h uz3d-db -U postgres -Fc uz3d > "$f.part"; then
         mv "$f.part" "$f"
-        echo "$n" > /daily/seen
+        # whole or not at all: a count cut short (a full disk) reads as none, and a lost database would pass
+        echo "$n" > /daily/seen.part && mv /daily/seen.part /daily/seen
         find /daily -name "*.dump" -mtime +14 -delete
       else
         rm -f "$f.part"
@@ -358,9 +359,17 @@ load) # 500 artificial players against the running version's server, both in one
   exit "$result"
   ;;
 backup)
-  file="daily/$(date +%Y%m%d-%H%M%S).dump"
+  # by the daily loop's rule: a database that is empty, or has lost most of its accounts, is saved aside. In daily/ it
+  # would pass for the day's dump, and the loop would take none
+  n=$(docker exec uz3d-db psql -U postgres -d uz3d -Atc "select count(*) from iam.account") || n=0
+  seen=$(read_tag daily/seen)
+  folder=daily
+  [ "${n:-0}" -gt 0 ] && [ $((n * 2)) -ge "${seen:-0}" ] || folder=dumps
+  file="$folder/$(date +%Y%m%d-%H%M%S).dump"
   dump "$file" || exit 1
   echo "saved $file, $(wc -c < "$file") bytes"
+  [ "$folder" = daily ] ||
+    echo "${n:-0} accounts, the last daily dump held ${seen:-0}: saved aside, not as a daily dump" >&2
   ;;
 drill)
   drill "${2:-}"
