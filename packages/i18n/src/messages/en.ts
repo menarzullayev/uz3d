@@ -341,7 +341,7 @@ export default {
   'play.found': 'Discovered: {place}.',
   'play.warm.1': 'Something is close by...',
   'play.warm.2': 'You are very close!',
-  'play.property.near': 'A cheaper one is near: {price} soum, {metres} m.',
+  'play.property.near': 'A free building is near: {price} soum, {metres} m.',
   'play.property.look': 'Look at the building (`I`)',
   'play.property.free': 'The building is free.',
   'play.property.mine': 'This building is yours.',

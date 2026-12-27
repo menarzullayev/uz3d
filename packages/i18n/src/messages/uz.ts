@@ -339,7 +339,7 @@ export default {
   'play.found': 'Kaşf etildi: {place}.',
   'play.warm.1': 'Yaqin atrofda nimadir bor...',
   'play.warm.2': 'Juda yaqinsiz!',
-  'play.property.near': 'Yaqinda arzonroği bor: {price} söm, {metres} m.',
+  'play.property.near': 'Yaqinda böş bino bor: {price} söm, {metres} m.',
   'play.property.look': 'Binoni köriş (`I`)',
   'play.property.free': 'Bino boş.',
   'play.property.mine': 'Sizning binongiz.',

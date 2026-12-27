@@ -341,7 +341,7 @@ export default {
   'play.found': 'Открыто: {place}.',
   'play.warm.1': 'Где-то рядом что-то есть...',
   'play.warm.2': 'Вы совсем близко!',
-  'play.property.near': 'Рядом есть дешевле: {price} сум, {metres} м.',
+  'play.property.near': 'Рядом есть свободное здание: {price} сум, {metres} м.',
   'play.property.look': 'Осмотреть здание (`I`)',
   'play.property.free': 'Здание свободно.',
   'play.property.mine': 'Это ваше здание.',
