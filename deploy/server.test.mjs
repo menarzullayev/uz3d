@@ -68,7 +68,8 @@ echo '{"failures":0}'`,
   // `newer-tables`: the database has what this code does not know. `bad-migrate`: a migration that fails.
   stub(
     'python3',
-    `echo "migrate $*" >> ${log}
+    `case "$1" in */publish.py) echo "pack $*" >> ${log}; [ -f ${unix(dir)}/no-pack ] && exit 1; exit 0 ;; esac
+echo "migrate $*" >> ${log}
 [ -f ${unix(dir)}/newer-tables ] && { echo "ERROR:  the database has a migration this checkout does not know"; exit 1; }
 [ -f ${unix(dir)}/bad-migrate ] && { echo "ERROR:  relation already exists"; exit 1; }
 exit 0`,
@@ -135,6 +136,25 @@ exit 0`,
   const has = (n) => fs.writeFileSync(path.join(dir, 'live'), `${n}\n`);
   return { run, read, bad, calls, running, version, make, holds, has, dumps, file, backupLoop, locked };
 }
+
+test('an update packs the models already there, and is not undone when that fails', (t) => {
+  const s = server(t);
+  // the version's own publish.py; `tidy` removes the folders of versions that are not kept
+  const up = (tag, script = "if sys.argv[1] == '--pack':\n") => {
+    keep(s, `src/${tag}/deploy/publish.py`, script);
+    return s.run('up', tag);
+  };
+  assert.equal(up('aaa').code, 0);
+  assert.match(s.calls(), /pack src\/aaa\/deploy\/publish\.py --pack aktivlar/);
+  s.make('no-pack');
+  const r = up('bbb');
+  assert.equal(r.code, 0, r.text);
+  assert.match(r.text, /the models are not all packed/);
+  assert.equal(s.read('current'), 'bbb');
+  // a publish.py from before packing would take the folder for an upload, and empty it
+  assert.equal(up('ccc', 'base, new = sys.argv[1], sys.argv[2]\n').code, 0);
+  assert.doesNotMatch(s.calls(), /pack src\/ccc/);
+});
 
 test('an update keeps the one before it, and a rollback swaps the two', (t) => {
   const s = server(t);

@@ -56,11 +56,15 @@ The page is at `http://<the computer's address>:8480`, on the home network only.
 
 Nothing is switched on. `staging.mjs assets` gives the city's folder a name made from its content and switches the
 manifest to it when everything has arrived, one upload at a time; a city that was replaced stays for a day, for the
-tabs still open on it (about 2 GB each); the web server says `immutable` for those files and for the built
+tabs still open on it (about 3 GB each); the web server says `immutable` for those files and for the built
 scripts, `no-cache` for every other one. The tunnel puts Cloudflare in front; by default it keeps only some file
 types (not `.glb`, `.ktx2` or `.json`), so it needs one Cache Rule: path starts with `/assets/` or `/code/` →
 eligible for cache, with the origin's `Cache-Control`. The models and sounds outside the city have fixed names and
 are asked about each time; keeping those for a year needs the client to ask for them by content.
+
+A model goes out packed: publishing leaves a `.gz` beside each `.glb` (an update does the same for those already there),
+and the web server hands that out, so no visitor costs the server's processor. A tile shrinks to under 60 %. Send
+assets only from a checkout that does this: an older one leaves the old `.gz` beside a new model until the next update.
 
 ## The tunnel (off)
 

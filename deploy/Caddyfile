@@ -132,6 +132,12 @@
 		encode @list zstd gzip {
 			match header Content-Type application/octet-stream
 		}
+		# Models: `publish.py` leaves a packed one beside each. A range is cut from the file itself: a piece of the packed
+		# one could not be read.
+		@whole not header Range *
+		file_server @whole {
+			precompressed gzip
+		}
 		file_server
 	}
 	handle {

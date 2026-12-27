@@ -438,6 +438,16 @@ up)
   cp "src/$tag/deploy/server.sh" server.sh
   tidy
   echo "running $tag at $url"
+  # The models published before they were packed. The update is done: its lock goes, so that nothing waits for the
+  # packing, and the uploads' lock is taken, so that no upload swaps a model meanwhile. `nice`: the game is running.
+  # Not with a publish.py from before packing: it would take `--pack aktivlar` for an upload and empty the folder.
+  exec 9>&-
+  if grep -q -e --pack "src/$tag/deploy/publish.py"; then
+    (
+      if command -v flock >/dev/null 2>&1; then flock 8; fi
+      nice -n 19 python3 "src/$tag/deploy/publish.py" --pack aktivlar
+    ) 8>assets.lock || echo "the models are not all packed: those are served as they are" >&2
+  fi
   ;;
 back) # used by a failing update only
   start "$2" && healthy

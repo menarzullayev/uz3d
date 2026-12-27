@@ -7,7 +7,7 @@ base=$1
 new=$2
 mkdir -p "$base"
 exec 9>"$base/assets.lock"
-flock -n 9 || { echo "another upload is running: try again when it has ended" >&2; exit 1; }
+flock -n 9 || { echo "another upload is running, or an update is packing the models: try again when it has ended" >&2; exit 1; }
 # what a failed run left behind goes first: each try is about 2 GB
 rm -rf "${base:?}"/incoming-*
 mkdir -p "$new"

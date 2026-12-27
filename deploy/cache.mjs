@@ -24,6 +24,10 @@ export async function check(url) {
   await expect('/assets/city/manifest.json', false);
   // a fixed name outside the versioned folder
   await expect('/assets/city/prototype/scene.json', false);
+  // a model comes packed (publish.py): without it a phone loads almost twice as much
+  const model = await get('/assets/cars/fleet.glb');
+  if (model.r.headers.get('content-encoding') !== 'gzip')
+    wrong.push(`/assets/cars/fleet.glb: answered ${model.r.status}, not packed (no Content-Encoding: gzip)`);
   // the small map of the whole city's roads: the page asks for it by name, so an upload must bring it
   await expect('/assets/city/overview.json', false);
   await expect(`/assets/city/${version}/start.json`, true);
