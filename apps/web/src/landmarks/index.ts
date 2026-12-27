@@ -4,6 +4,7 @@ import type { AssetEntry } from '@uz3d/core';
 import type * as THREE from 'three';
 import type { Feature } from '../engine/feature.ts';
 import { createBell, createHands, type Dials, struck } from './clock.ts';
+import { createGates } from './gates.ts';
 import { createLibrary } from './library.ts';
 import { placeLandmark } from './place.ts';
 import { lit, type Place, wanted, within } from './places.ts';
@@ -25,11 +26,16 @@ const places = Object.values(
   import.meta.glob<Place>('../../../../assets/places/*.json', { eager: true, import: 'default' }),
 );
 /** The inside of every place that has been loaded, hidden until the camera goes down to it. */
-const halls: { place: Place; model: THREE.Object3D }[] = [];
+const halls: { place: Place; model: THREE.Object3D; gates?: ReturnType<typeof createGates> }[] = [];
 /** Insides not asked for yet: nobody downloads a hall before coming near its door. */
 const waiting: { place: Place; load: () => void }[] = [];
 
-const clocks: { hands: ReturnType<typeof createHands>; at: { x: number; z: number }; hour?: number }[] = [];
+const clocks: {
+  hands: ReturnType<typeof createHands>;
+  at: { x: number; z: number };
+  hour?: number;
+  silent?: boolean;
+}[] = [];
 let ring: (loudness: number) => void;
 
 const landmarks: Feature = {
@@ -52,16 +58,18 @@ const landmarks: Feature = {
             // The prototype world is flat; the tiled one has terrain, and the spec knows its height here.
             const ground = tiles ? (specs?.[entry.code]?.ground ?? 0) : 0;
             const lod = placeLandmark(entry, levels, quality.tier, ground);
-            const { towers, clock } = specs?.[entry.code] ?? {};
+            const { towers, clock, silent } = specs?.[entry.code] ?? {};
             if (towers && clock) {
               const hands = createHands({ towers, clock });
               levels[0].add(hands.group); // further away they are smaller than a pixel
-              clocks.push({ hands, at: lod.position });
+              clocks.push({ hands, at: lod.position, silent });
             }
             if (place) {
               lit(lod);
               lod.visible = false;
-              halls.push({ place, model: lod });
+              const gates = place.gates && createGates(place.gates);
+              if (gates) scene.add(gates.mesh);
+              halls.push({ place, model: lod, gates });
             }
             scene.add(lod);
           })
@@ -70,13 +78,18 @@ const landmarks: Feature = {
       else load();
     }
   },
-  update(_dt, ctx) {
+  update(dt, ctx) {
     const eye = ctx.stage.camera.position;
     for (let i = waiting.length - 1; i >= 0; i--) if (wanted(waiting[i].place, eye)) waiting.splice(i, 1)[0].load();
-    for (const hall of halls) hall.model.visible = within(hall.place, eye);
+    for (const { place, model, gates } of halls) {
+      model.visible = within(place, eye);
+      if (!gates) continue;
+      gates.mesh.visible = model.visible;
+      if (model.visible) gates.update(dt, eye);
+    }
     for (const c of clocks) {
       const hour = c.hands.set(Date.now());
-      if (c.hour !== undefined && hour !== c.hour && struck(Date.now())) {
+      if (!c.silent && c.hour !== undefined && hour !== c.hour && struck(Date.now())) {
         const near = 1 - Math.hypot(eye.x - c.at.x, eye.z - c.at.z) / 600;
         ring(near * (ctx.find('sound')?.volume ?? 1));
       }

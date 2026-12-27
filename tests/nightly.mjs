@@ -61,11 +61,11 @@ export function page(results, { commit, date }) {
   ].join('\n');
 }
 
-/** The packed size of every built script against the budget, in KB. */
+/** The packed size of every built script and binary against the budget, in KB. */
 export function scripts(dist, budget) {
   const packed = fs
     .readdirSync(dist, { recursive: true })
-    .filter((f) => f.endsWith('.js'))
+    .filter((f) => /\.(js|wasm)$/.test(f))
     .reduce((sum, f) => sum + zlib.gzipSync(fs.readFileSync(path.join(dist, f))).length, 0);
   const kb = Math.round(packed / 1000);
   return { ok: kb <= budget, said: `scripts, packed: ${kb} KB of ${budget}` };
@@ -120,6 +120,7 @@ if (process.argv[1] === import.meta.filename) {
       ],
       skip: unless('tools'),
     },
+    { name: 'dependencies', command: ['pnpm', 'audit', '--prod'], skip: unless('dependencies') },
     { name: 'browser', command: ['pnpm', '--filter', '@uz3d/tests', 'smoke'], skip: unless('browser') },
     {
       name: staging ? '500 players on the test server' : `${players} players here`,

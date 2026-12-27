@@ -81,9 +81,7 @@ test('furniture stays, people come and go with the hour and the distance', () =>
   const hour = 12;
   const mahalla = startMahalla(scene, crowd, land, camera, {
     tier: 'low',
-    get hour() {
-      return hour;
-    },
+    hour: () => hour,
   });
   mahalla.update(1);
   const drawn = () => (scene.children as THREE.InstancedMesh[]).reduce((n, m) => n + m.count, 0);
@@ -121,4 +119,38 @@ test('spots are looked over a few at a time, the nearest first; the tray of brea
   mahalla.boxes((b) => boxes.push(b), bakery.x, bakery.z);
   const [tx, tz] = at(bakery, -1, 0.15);
   assert.ok(boxes.some((b) => b.x === tx && b.z === tz));
+});
+
+test('a table comes to life as one walks up to it, and does not empty under one’s eyes', () => {
+  const { road, spot } = with_('choyxona');
+  const land = { version: 1, around: () => ({ ...empty, roads: [road], homes: [road] }), floor: () => 0 };
+  const people = new Set<object>();
+  const crowd = {
+    add: (_: unknown, p: object) => {
+      people.add(p);
+      return p as never;
+    },
+    remove: (p: object) => void people.delete(p),
+  };
+  const camera = new THREE.PerspectiveCamera();
+  const stand = (away: number) => {
+    camera.position.set(spot.x, 2, spot.z + away);
+    camera.lookAt(spot.x, 1, spot.z);
+  };
+  let hour = 12;
+  const mahalla = startMahalla(new THREE.Scene(), crowd, land, camera, { tier: 'low', hour: () => hour });
+  stand(90);
+  mahalla.update(1);
+  assert.equal(people.size, 0);
+  // In sight all the way.
+  stand(55);
+  mahalla.update(1);
+  assert.equal(people.size, company(spot).length);
+  stand(30);
+  hour = 23;
+  mahalla.update(1);
+  assert.equal(people.size, company(spot).length, 'closing time, but one is looking');
+  camera.lookAt(spot.x, 1, spot.z + 100);
+  mahalla.update(1);
+  assert.equal(people.size, 0);
 });

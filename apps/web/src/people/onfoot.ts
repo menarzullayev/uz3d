@@ -1,6 +1,6 @@
 // Getting out of the car and walking: G (or the button at the top), W A S D, Shift runs, space jumps, N goes in or
-// out at the door of a place one can enter.
-import { Flag } from '@uz3d/core';
+// out at the door of a place one can enter, 1 to 4 make gestures.
+import { Flag, Gesture } from '@uz3d/core';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
 // The services and events used here are declared by these.
@@ -13,6 +13,7 @@ import type { Crowd, Person } from './crowd.ts';
 import { type Box, city, doorSpot, type Keys, reachable, walk, walker } from './foot.ts';
 import type { Ground } from './ground.ts';
 import { type Kind, lookFor, WARDROBE, winterAt } from './looks.ts';
+import { GESTURES } from './motion.ts';
 import { doorAt, type Place, placeAt, REACH, solidsOf } from './places.ts';
 
 const KEYS: Record<string, keyof Keys> = {
@@ -32,6 +33,16 @@ const KEYS: Record<string, keyof Keys> = {
 const PADS: Record<string, keyof Keys> = { w: 'forward', s: 'back', a: 'left', d: 'right', ' ': 'jump' };
 
 const LOOK_KEY = 'uz3d.look';
+
+declare module '../engine/feature.ts' {
+  interface Events {
+    /** The person went into a place (its code) or out of it (undefined). */
+    'place:change': string | undefined;
+  }
+}
+
+/** The button's picture, by the number of the gesture. */
+const PICTURES = ['👋', '👋', '🙏', '🧘', '💃'];
 
 export function startOnFoot(
   ctx: Ctx,
@@ -56,8 +67,19 @@ export function startOnFoot(
   const halfWidth = () => fleet.info[player.car].width / 2;
   const own = (): Box => ({ ...car, halfWidth: halfWidth(), halfLength: fleet.info[player.car].length / 2 });
   // The streamed city brings its ground and walls tile by tile; the prototype is flat and whole.
-  const solid = (boxes: Parameters<typeof city>[2]) =>
-    ground?.solids(boxes) ?? city(world.outlines, world.trunks, boxes);
+  // shortcut: the walls of the entrances stand at every height, until a place has a bridge over its door.
+  const porches = city(
+    places.flatMap((p) => p.doors.flatMap((d) => d.street.walls ?? [])).map((wall) => wall.outline),
+    [],
+    () => {},
+  );
+  const solid = (boxes: Parameters<typeof city>[2]) => {
+    const streets = ground?.solids(boxes) ?? city(world.outlines, world.trunks, boxes);
+    return {
+      floor: streets.floor,
+      push: (x: number, z: number, radius: number) => porches.push(...streets.push(x, z, radius), radius),
+    };
+  };
   /** Without the cars: for the door and the camera. */
   const walls = solid(() => {});
   const solids = solid((near, x, z) => {
@@ -87,6 +109,11 @@ export function startOnFoot(
   const held = new Set<keyof Keys>();
   /** The place one is inside of, with its own floor and walls instead of the city's. */
   let inside: { place: Place; solids: ReturnType<typeof solidsOf> } | undefined;
+  /** Whoever makes sound or draws the street hears when it gets far. */
+  function setInside(next: typeof inside) {
+    if (next?.place.code !== inside?.place.code) ctx.emit('place:change', next?.place.code);
+    inside = next;
+  }
 
   const button = document.createElement('button');
   button.type = 'button';
@@ -97,6 +124,12 @@ export function startOnFoot(
   clothes.textContent = '👕';
   clothes.hidden = true;
   document.getElementById('top')?.append(clothes);
+  // shortcut: one button steps through the gestures (keys 1 to 4 pick one); a row of four when touch players ask.
+  const wave = document.createElement('button');
+  wave.type = 'button';
+  wave.textContent = PICTURES[0];
+  wave.hidden = true;
+  document.getElementById('top')?.append(wave);
   // Not typed by `ui`'s own declaration: it brings .tsx along, which the pipeline's tests do not compile.
   const say = (key: string) => (ctx.find('i18n' as never) as { t(key: string): string } | undefined)?.t(key);
   /** The buttons are pictures: this is what a screen reader says. */
@@ -107,6 +140,7 @@ export function startOnFoot(
   const names = () => {
     name(button, state === 'car' || state === 'entering' ? 'foot.leave' : 'foot.enter');
     name(clothes, 'foot.clothes');
+    name(wave, 'foot.gesture');
   };
   names();
   // `ui` may start after us, and not every page has it: asked again once everything has started.
@@ -130,8 +164,26 @@ export function startOnFoot(
   enter.hidden = true;
   document.getElementById('top')?.append(enter);
   let at: ReturnType<typeof doorAt>;
+  /** The protocol's number of what the person is doing, 0 for nothing. */
+  let gesture = 0;
+  function gesticulate(next: number) {
+    if (state !== 'foot' || !me || (next && !w.grounded)) return;
+    gesture = next;
+    me.action = GESTURES[next];
+    wave.textContent = PICTURES[next];
+    report();
+  }
+  wave.onclick = () => {
+    gesticulate((gesture + 1) % GESTURES.length);
+    wave.blur();
+  };
   /** The camera goes straight to its next place, not through the ground on the way. */
   let cut = false;
+  // A short dark moment at a door hides the jump from one side to the other.
+  const veil = document.createElement('div');
+  veil.style.cssText = 'position:fixed;inset:0;background:#000;pointer-events:none;opacity:0';
+  document.body?.append(veil);
+  let dark = 0;
   let shown = '';
   function offer() {
     at = state === 'foot' && w.grounded ? doorAt(places, inside?.place, w.x, w.y, w.z) : undefined;
@@ -152,16 +204,26 @@ export function startOnFoot(
     offer();
     if (!at) return;
     const { place, door } = at;
+    gesticulate(0);
     if (inside) {
-      inside = undefined;
+      setInside(undefined);
       const { x, z, yaw } = door.street;
       w = walker(x, solids.floor(x, z), z, yaw);
     } else {
       const { x, y, z, yaw } = door.inside;
-      inside = { place, solids: solidsOf(place, y) };
+      const solids = solidsOf(place, y);
+      setInside({ place, solids });
       w = walker(x, y, z, yaw);
+      // A step or two in, so that the camera has room behind; the way out stays within reach (REACH).
+      for (let d = 0.2; d <= 1.2; d += 0.2) {
+        const [px, pz] = [x + Math.sin(yaw) * d, z + Math.cos(yaw) * d];
+        const [qx, qz] = solids.push(px, pz, 0.3);
+        if (Math.hypot(qx - px, qz - pz) > 0.01) break;
+        [w.x, w.z] = [px, pz];
+      }
     }
     cut = true;
+    dark = 1;
     report();
     offer();
     enter.blur();
@@ -175,6 +237,10 @@ export function startOnFoot(
     button.textContent = sitting ? '🚶' : '🚗';
     name(button, sitting ? 'foot.leave' : 'foot.enter');
     clothes.hidden = state === 'car';
+    wave.hidden = state === 'car';
+    // Whatever was being done is over once the person gets out, gets in or is moved.
+    gesture = 0;
+    wave.textContent = PICTURES[0];
     for (const id of ['car', 'paint', 'reset'])
       document.getElementById(id)?.toggleAttribute('disabled', state !== 'car');
   }
@@ -196,7 +262,7 @@ export function startOnFoot(
   function seat() {
     if (me) crowd.remove(me);
     me = undefined;
-    inside = undefined;
+    setInside(undefined);
     state = 'car';
     held.clear();
     player.position.set(car.x, car.y, car.z);
@@ -212,7 +278,7 @@ export function startOnFoot(
     player.yaw = w.yaw;
     player.speed = w.pace;
     // The car's lamps are still in there from the drive, and on foot those bits mean a gesture.
-    player.flags = w.grounded ? 0 : Flag.Air;
+    player.flags = (w.grounded ? 0 : Flag.Air) | gesture;
   }
   // The server's word: with `onFoot` the place is the person's, without it the car's (and drive.ts puts it there).
   ctx.on('net:place', (place) => {
@@ -223,7 +289,7 @@ export function startOnFoot(
     if (state === 'car') leave();
     w = walker(place.x, place.y, place.z, place.yaw);
     const found = placeAt(places, place.x, place.y, place.z);
-    inside = found && { place: found, solids: solidsOf(found, place.y) };
+    setInside(found && { place: found, solids: solidsOf(found, place.y) });
     if (me) me.action = undefined;
     else me = crowd.add(look, { position: new THREE.Vector3(w.x, w.y, w.z), yaw: w.yaw });
     state = 'foot';
@@ -250,7 +316,8 @@ export function startOnFoot(
       if (Math.hypot(w.x - spot.x, w.z - spot.z) > 2.5 || Math.abs(w.y - car.y) > 2) return;
       Object.assign(w, { x: spot.x, z: spot.z, yaw: spot.yaw, speed: 0, pace: 0 });
       me.action = 'drive';
-      wait = crowd.seconds(look.body, 'getin');
+      // One who sits on the ground gets up first.
+      wait = crowd.seconds(look.body, 'getin') + (gesture === Gesture.Sit ? crowd.seconds(look.body, 'riseground') : 0);
       state = 'entering';
       report();
     }
@@ -268,6 +335,9 @@ export function startOnFoot(
     if (e.code === 'KeyG' && !e.repeat) toggle();
     if (e.code === 'KeyK' && !e.repeat) change();
     if (e.code === 'KeyN' && !e.repeat) pass();
+    const digit = /^Digit([1-4])$/.exec(e.code);
+    // The same again stops it.
+    if (digit && !e.repeat) gesticulate(Number(digit[1]) === gesture ? 0 : Number(digit[1]));
     if (state !== 'car' && e.code in KEYS) {
       held.add(KEYS[e.code]);
       e.preventDefault();
@@ -288,10 +358,16 @@ export function startOnFoot(
   const gaze = new THREE.Vector3();
   const frame = (dt: number) => {
     shut -= dt;
+    if (dark > 0) {
+      dark = Math.max(0, dark - dt / 0.4);
+      veil.style.opacity = String(dark);
+    }
     if (state === 'car' || !me) return;
     if (state === 'foot') {
       const keys = Object.fromEntries(Object.values(KEYS).map((k) => [k, held.has(k)])) as unknown as Keys;
       walk(w, keys, inside?.solids ?? solids, dt);
+      // Walking off ends it, and so does the end of the bow.
+      if (gesture && (keys.forward || keys.back || keys.jump || !me.action)) gesticulate(0);
     } else if ((wait -= dt) <= 0) {
       if (state === 'entering') return seat();
       state = 'foot';
@@ -307,6 +383,8 @@ export function startOnFoot(
       behind(want);
       ahead(gaze);
     } else {
+      /** How much closer than 2 m the wall behind has pushed the camera. */
+      let cramped = 0;
       if (inside) {
         // Back from the person as far as the first wall: the camera stays in the place.
         let [x, z] = [w.x, w.z];
@@ -316,15 +394,19 @@ export function startOnFoot(
           if (Math.hypot(qx - px, qz - pz) > 0.01) break;
           [x, z] = [px, pz];
         }
+        // A wall close behind: higher up, looking down at the person.
+        cramped = Math.max(0, 2 - Math.hypot(x - w.x, z - w.z));
+        const high = w.y + 2.1 + cramped * 0.4;
         // Over the stairs behind, not under them.
         const stair = inside.solids.highest(x, z, w.y + 2.1);
-        want.set(x, Number.isFinite(stair) ? Math.max(w.y + 2.1, stair + 1) : w.y + 2.1, z);
+        want.set(x, Number.isFinite(stair) ? Math.max(high, stair + 1) : high, z);
       } else {
         const [x, z] = walls.push(w.x - Math.sin(w.look) * 4, w.z - Math.cos(w.look) * 4, 0.3);
         // Not inside the hill behind.
         want.set(x, Math.max(w.y + 2.1, solids.floor(x, z, w.y) + 1), z);
       }
-      gaze.set(w.x + Math.sin(w.look), w.y + 1.25, w.z + Math.cos(w.look));
+      const reach = 1 - cramped * 0.3;
+      gaze.set(w.x + Math.sin(w.look) * reach, w.y + 1.25, w.z + Math.cos(w.look) * reach);
     }
     const near = cut ? 1 : 1 - Math.exp(-dt * 10);
     cut = false;

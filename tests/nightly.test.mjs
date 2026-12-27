@@ -67,6 +67,8 @@ test('the built scripts are held against the budget', (t) => {
   const tight = scripts(dir, 1);
   assert.equal(tight.ok, false);
   assert.match(tight.said, /4 KB of 1/);
+  fs.renameSync(path.join(dir, 'a.js'), path.join(dir, 'a.wasm'));
+  assert.equal(scripts(dir, 1).ok, false, 'a binary is downloaded as well');
 });
 
 test('what the phone downloaded is judged on tonight’s measurements only', () => {

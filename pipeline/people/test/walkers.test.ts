@@ -120,7 +120,7 @@ test('nobody appears or vanishes right beside a camera that moves', () => {
   const update = startPedestrians(new THREE.Scene(), crowd as never, [long], camera, {
     radius: 150,
     most: 20,
-    hour: 8,
+    hour: () => 8,
     now: () => 5e6,
   });
   update(1 / 60);
@@ -147,7 +147,12 @@ test('only those near the camera are drawn, no more than asked, and fewer at nig
   const camera = new THREE.PerspectiveCamera();
   camera.position.set(100, 2, 0);
   const start = (most: number, hour: number) =>
-    startPedestrians(new THREE.Scene(), crowd as never, [long], camera, { radius: 150, most, hour, now: () => 5e6 });
+    startPedestrians(new THREE.Scene(), crowd as never, [long], camera, {
+      radius: 150,
+      most,
+      hour: () => hour,
+      now: () => 5e6,
+    });
   const day = start(1000, 8);
   day(1 / 60);
   const count = people.size;
@@ -190,4 +195,139 @@ test('near a bazaar a block has twice the people, and the same ones first', () =
     busy.slice(0, usual.length).map((w) => w.id),
     usual.map((w) => w.id),
   );
+});
+
+/** A crowd that only remembers who is there. */
+function counted() {
+  const people = new Set<{ position: THREE.Vector3 }>();
+  const crowd = {
+    add: (_: unknown, p: { position: THREE.Vector3 }) => {
+      people.add(p);
+      return p;
+    },
+    remove: (p: { position: THREE.Vector3 }) => void people.delete(p),
+  };
+  return { people, crowd: crowd as never };
+}
+
+test('when the hour turns, nobody comes or goes in the picture close by', () => {
+  const { people, crowd } = counted();
+  const camera = new THREE.PerspectiveCamera(60, 1.5, 0.1, 2000);
+  camera.position.set(500, 2, 0);
+  camera.lookAt(600, 1.5, 0);
+  let hour = 8;
+  const long = { p: [0, 0, 3000, 0], width: 12 };
+  const update = startPedestrians(new THREE.Scene(), crowd, [long], camera, {
+    radius: 150,
+    most: 1000,
+    hour: () => hour,
+    now: () => 5e6,
+  });
+  update(1 / 60);
+  const full = people.size;
+  const view = new THREE.Frustum();
+  const seen = (p: THREE.Vector3) => {
+    view.setFromProjectionMatrix(camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse));
+    return Math.abs(p.x - 500) < 112 && view.containsPoint(new THREE.Vector3(p.x, p.y + 0.9, p.z));
+  };
+  const turn = (to: number) => {
+    const before = new Set(people);
+    hour = to;
+    update(1.1);
+    const changed = [...people, ...before].filter((p) => people.has(p) !== before.has(p));
+    for (const p of changed) assert.ok(!seen(p.position), `${p.position.toArray()} at ${to}`);
+    return changed.length;
+  };
+  assert.ok(turn(3) > 0 && people.size < full, `${people.size} of ${full}`);
+  assert.ok(turn(8) > 0);
+  // Looking the other way, those who stayed for the picture are free to go.
+  const stayed = people.size;
+  hour = 3;
+  camera.lookAt(400, 1.5, 0);
+  update(1.1);
+  assert.ok(people.size < stayed / 2, `${people.size} of ${stayed}`);
+});
+
+test('at night more are about where it is lit', () => {
+  const street = { p: [0, 0, 400, 0], width: 10 };
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(200, 2, 0);
+  const at = (hour: number, lit: { x: number; z: number }[]) => {
+    const { people, crowd } = counted();
+    startPedestrians(new THREE.Scene(), crowd, [street], camera, {
+      radius: 300,
+      most: 1000,
+      hour: () => hour,
+      lit,
+      now: () => 5e6,
+    })(1 / 60);
+    return people.size;
+  };
+  assert.ok(at(22, [{ x: 200, z: 20 }]) > at(22, []));
+  assert.equal(at(14, [{ x: 200, z: 20 }]), at(14, []));
+});
+
+test('some walk two together, and stay together', () => {
+  const [b] = blocks([straight]);
+  const people = walkers(b);
+  const pairs = people.filter((w) => w.beside).map((w) => [people[people.indexOf(w) - 1], w]);
+  assert.ok(pairs.length > 0);
+  for (const [a, w] of pairs) {
+    assert.equal(a.rank, w.rank);
+    for (let t = 0; t < a.period; t += 7) {
+      const [p, q] = [walkerAt(a, t), walkerAt(w, t)];
+      assert.ok(Math.hypot(p.x - q.x, p.z - q.z) < 0.66, `${t}`);
+      // Neither past the pavement people keep to.
+      assert.ok(Math.abs(p.z) <= 8.31 && Math.abs(q.z) <= 8.31, `${p.z} ${q.z}`);
+    }
+  }
+});
+
+test('paint near an end of a short street does not take its people away', () => {
+  for (const at of [1, 8, 15, 22, 29]) {
+    const list = blocks([{ p: [0, 0, 30, 0], width: 12, every: true, zebras: [at] }]);
+    assert.ok(
+      list.some((b) => b.to - b.from >= 8),
+      `paint at ${at}: ${list.map((b) => [b.from, b.to])}`,
+    );
+  }
+});
+
+test('a painted crossing follows the nearest light, and the other light keeps its own', () => {
+  const [first, second] = [() => true, () => false];
+  const lights = [
+    { at: 100, may: first },
+    { at: 140, may: second },
+  ];
+  const list = blocks([{ p: [0, 0, 400, 0], width: 12, zebras: [128], lights }]);
+  const at = (d: number) => list.find((b) => b.to === d)?.may[1];
+  assert.equal(at(100), first);
+  assert.equal(at(128), second);
+});
+
+test('streets that arrive a moment after the camera has its people, in the picture too', () => {
+  const { people, crowd } = counted();
+  const camera = new THREE.PerspectiveCamera(60, 1.5, 0.1, 2000);
+  camera.position.set(500, 2, 0);
+  camera.lookAt(600, 1.5, 0);
+  let streets: ReturnType<typeof blocks> = [];
+  let version = 1;
+  const land = {
+    get version() {
+      return version;
+    },
+    blocks: () => streets,
+    floor: () => 0,
+  };
+  const update = startPedestrians(new THREE.Scene(), crowd, land, camera, {
+    radius: 150,
+    most: 1000,
+    hour: () => 8,
+    now: () => 5e6,
+  });
+  update(1 / 60);
+  streets = blocks([{ p: [0, 0, 3000, 0], width: 12 }]);
+  version = 2;
+  update(1.1);
+  assert.ok([...people].some((p) => p.position.x > 545 && p.position.x < 610));
 });

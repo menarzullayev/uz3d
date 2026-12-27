@@ -33,7 +33,12 @@ function game(outlines: number[][] = [], places: unknown[] = []) {
     KeyboardEvent: Key,
     document: {
       createElement: () => {
-        const b = { label: '', blur() {}, setAttribute: (_: string, value: string) => void (b.label = value) };
+        const b = {
+          label: '',
+          style: {} as { opacity?: string; cssText?: string },
+          blur() {},
+          setAttribute: (_: string, value: string) => void (b.label = value),
+        };
         made.push(b);
         return b;
       },
@@ -52,7 +57,10 @@ function game(outlines: number[][] = [], places: unknown[] = []) {
     fleet: { info: { cobalt: { width: 1.74, length: 4.47 } }, size: new Float32Array([0.87, 1.5, 2.24]) },
   };
   const events = new Map<string, (place?: object) => void>();
+  /** What the feature has told the others. */
+  const sent: unknown[] = [];
   const ctx = {
+    emit: (name: string, value: unknown) => void sent.push([name, value]),
     stage: { camera },
     params: new URLSearchParams(),
     use: (name: string) => services[name],
@@ -82,7 +90,7 @@ function game(outlines: number[][] = [], places: unknown[] = []) {
     }
   };
   const send = (e: Event) => void target.dispatchEvent(e);
-  return { camera, player, people, carKeys, cars, press, send, play, events, made, window, ui };
+  return { camera, player, people, carKeys, cars, press, send, play, events, made, window, ui, sent };
 }
 
 test('K changes clothes on foot and not in the car', () => {
@@ -222,7 +230,7 @@ test('N goes in at a door and out again; inside there is no car to get into', ()
     walls: [{ y: [-9, -5], outline: [-5, -5, 5, -5, 5, 5, -5, 5] }],
   };
   const g = game([], [room]);
-  const button = g.made[2] as { hidden?: boolean; textContent?: string };
+  const button = g.made[3] as { hidden?: boolean; textContent?: string };
   g.press('KeyG');
   g.play(2);
   assert.equal(button.hidden, false);
@@ -230,17 +238,34 @@ test('N goes in at a door and out again; inside there is no car to get into', ()
   g.press('KeyN');
   g.play(0.1);
   assert.equal(g.player.position.y, -8);
+  assert.deepEqual(g.sent, [['place:change', 'room']]);
+  assert.ok(Math.abs(g.player.position.z - 1.2) < 0.01, `a step into the room: ${g.player.position.z}`);
+  const veil = g.made.at(-1) as { style?: { opacity?: string } };
+  assert.ok(Number(veil.style!.opacity) > 0.5, `dark as one steps through: ${veil.style!.opacity}`);
+  g.play(0.5);
+  assert.equal(veil.style!.opacity, '0');
   // The camera is in the room too, at once.
   assert.ok(g.camera.position.y < -5 && Math.abs(g.camera.position.z) < 5, `${g.camera.position.toArray()}`);
   assert.match(button.textContent!, /foot\.goOut/);
   g.press('KeyG');
   g.play(1);
   assert.equal(g.people.size, 1);
+  g.press('Digit3');
+  g.press('KeyN');
+  assert.equal(g.player.flags, 0, 'a door ends a gesture');
+  g.press('KeyN');
+  g.play(0.1);
   g.press('KeyW');
   g.play(6);
   g.press('KeyW', 'keyup');
   assert.ok(g.player.position.z > 4 && g.player.position.z < 4.8, `${g.player.position.z}`);
   assert.equal(button.hidden, true);
+  // Backed flat against a wall, the head is still in the picture.
+  g.events.get('net:place')!({ x: 0, y: -8, z: -4.7, yaw: 0, onFoot: true });
+  g.play(1);
+  g.camera.updateMatrixWorld();
+  const head = new THREE.Vector3(0, -8 + 1.65, -4.7).project(g.camera);
+  assert.ok(Math.abs(head.x) < 1 && Math.abs(head.y) < 1 && head.z < 1, `${head.toArray()}`);
   // The server puts the player back by the door: still inside.
   g.events.get('net:place')!({ onFoot: true, x: 0, y: -8, z: 0, yaw: 0 } as never);
   g.press('KeyN');
@@ -274,4 +299,73 @@ test("on foot the flags are the person's: none of the car's lamps, and the air w
   g.press('Space', 'keyup');
   g.play(2);
   assert.equal(g.player.flags, 0);
+});
+
+test('keys 1 to 4 make gestures, which others are told of; walking off or getting in ends them', () => {
+  const g = game();
+  const [me] = [() => [...g.people][0] as unknown as { action?: string }];
+  g.press('KeyG');
+  g.play(2);
+  g.press('Digit4');
+  assert.deepEqual([me().action, g.player.flags], ['dance', 4]);
+  g.press('Digit4');
+  assert.deepEqual([me().action, g.player.flags], [undefined, 0]);
+  g.press('Digit3');
+  g.press('KeyA');
+  g.play(0.5);
+  g.press('KeyA', 'keyup');
+  assert.deepEqual([me().action, g.player.flags], ['rest', 3], 'turning round is not walking off');
+  g.press('KeyW');
+  g.play(0.2);
+  g.press('KeyW', 'keyup');
+  assert.deepEqual([me().action, g.player.flags], [undefined, 0]);
+  g.play(2);
+  // The crowd takes the action back when the bow is done.
+  g.press('Digit2');
+  me().action = undefined;
+  g.play(0.1);
+  assert.equal(g.player.flags, 0);
+  g.press('Digit4');
+  g.press('Space');
+  g.play(0.2);
+  g.press('Space', 'keyup');
+  g.play(2);
+  assert.deepEqual([me().action, g.player.flags], [undefined, 0], 'a jump ends it');
+  g.press('Digit1');
+  g.press('KeyG');
+  g.play(0.1);
+  assert.equal(g.player.flags, 0);
+});
+
+test('one who sits on the ground gets up before getting into the car', () => {
+  const g = game();
+  g.press('KeyG');
+  g.play(2);
+  g.press('Digit3');
+  g.press('KeyG');
+  g.play(0.8);
+  assert.equal(g.people.size, 1, 'still getting up');
+  g.play(0.5);
+  assert.equal(g.people.size, 0);
+});
+
+test("the walls of a place's entrance stop a walker in the street", () => {
+  const room = {
+    code: 'room',
+    name: { uz: 'Xona', ru: 'Комната', en: 'Room' },
+    doors: [
+      {
+        street: { x: 9, z: 0, yaw: 0, walls: [{ y: [0, 3], outline: [-3, 3, 3, 3, 3, 3.2, -3, 3.2] }] },
+        inside: { x: 9, y: -8, z: 0, yaw: 0 },
+      },
+    ],
+    decks: [],
+    walls: [],
+  };
+  const g = game([], [room]);
+  g.press('KeyG');
+  g.play(2);
+  g.press('KeyW');
+  g.play(6);
+  assert.ok(g.player.position.z > 2 && g.player.position.z < 2.8, `${g.player.position.z}`);
 });

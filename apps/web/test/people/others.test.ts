@@ -1,7 +1,7 @@
 // Other players are drawn as people only while they are out of their cars.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Flag } from '@uz3d/core';
+import { Flag, Gesture } from '@uz3d/core';
 import * as THREE from 'three';
 import { startOthers } from '../../src/people/others.ts';
 
@@ -42,6 +42,18 @@ test('a player on foot appears, moves, and disappears on getting into a car', ()
   list = [at(4, Flag.OnFoot | Flag.Air)];
   update();
   assert.equal((p as { airborne?: boolean }).airborne, true);
+  const acts = () => (p as { action?: string }).action;
+  list = [at(4, Flag.OnFoot | Gesture.Dance)];
+  update();
+  assert.equal(acts(), 'dance');
+  list = [at(4, Flag.OnFoot | Gesture.Bow)];
+  update();
+  (p as { action?: string }).action = undefined; // the bow is done, its number still comes
+  update();
+  assert.equal(acts(), undefined);
+  list = [at(4, Flag.OnFoot | Gesture.Sit)];
+  update();
+  assert.equal(acts(), 'rest');
   list = [at(5, 0)];
   update();
   assert.equal(people.size, 0);

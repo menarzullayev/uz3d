@@ -38,6 +38,27 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@v7
         with: { name: smoke-screenshots, path: tests/out, if-no-files-found: ignore }
+  visual:
+    # What the pull request does to the picture, against the branch it goes into. A report, not a verdict.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 2 }
+      # HEAD is the merge into the branch's tip of this moment; its first parent is that tip. `base.sha` can lag behind it.
+      - run: git worktree add --detach base HEAD^1
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile
+        working-directory: base
+      - run: pnpm --filter @uz3d/tests exec playwright install --only-shell chromium
+      - run: pnpm --filter @uz3d/tests visual ../base
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: visual, path: tests/out/visual, if-no-files-found: ignore }
   tools:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

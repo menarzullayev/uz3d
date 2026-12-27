@@ -31,11 +31,11 @@ const CLIPS = {
   f_idle: span(340, 120, 0),
   ...Object.fromEntries(
     ['m', 'f'].flatMap((body, b) =>
-      'jog run phonestand wave talk bow door sitdown sit standup getin drive getout jump'
+      'jog run phonestand wave talk bow door sitdown sit standup getin drive getout jump dance sitground onground riseground'
         .split(' ')
         .map((clip, i) => [
           `${body}_${clip}`,
-          span(500 + b * 700 + i * 50, 30, clip === 'jog' ? 1.9 : clip === 'run' ? 3.8 : 0),
+          span(500 + b * 900 + i * 50, 30, clip === 'jog' ? 1.9 : clip === 'run' ? 3.8 : 0),
         ]),
     ),
   ),
@@ -96,6 +96,7 @@ test('sitting down and getting into a car are entered, held and left', () => {
   for (const [action, clips] of [
     ['sit', ['idle', 'sitdown', 'sit', 'standup', 'idle']],
     ['drive', ['idle', 'getin', 'drive', 'getout', 'idle']],
+    ['rest', ['idle', 'sitground', 'onground', 'riseground', 'idle']],
   ] as const) {
     const m = motion();
     const entered = play(m, 3, action);

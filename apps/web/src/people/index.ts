@@ -59,11 +59,13 @@ export const people: Feature = {
         void load(position.x, position.z);
       };
     }
+    // Kept in the repository, so that the game has them all and asks for nothing that may not be there.
+    const places = Object.values(
+      import.meta.glob<Place>('../../../../assets/places/*.json', { eager: true, import: 'default' }),
+    );
     if (ctx.find('player') && ctx.find('fleet')) {
-      // Kept in the repository, so that the game has them all and asks for nothing that may not be there.
-      const places = import.meta.glob<Place>('../../../../assets/places/*.json', { eager: true, import: 'default' });
       const furniture: Parameters<typeof startOnFoot>[3] = (near, x, z) => mahalla?.boxes(near, x, z);
-      onFoot = startOnFoot(ctx, crowd, ground, furniture, Object.values(places));
+      onFoot = startOnFoot(ctx, crowd, ground, furniture, places);
     }
     const winter = winterAt(ctx.params.get('season'), Date.now());
     others = startOthers(ctx, crowd, winter);
@@ -72,28 +74,17 @@ export const people: Feature = {
     // The box people of the prototype city give way to ours.
     for (const o of scene.children)
       if (o instanceof THREE.InstancedMesh && o.instanceMatrix.array === world.people.matrices) o.visible = false;
-    // ?walkers=0 leaves the streets empty, ?hour=18 shows the city at that hour, ?day=feast or friday on such a day.
+    // ?walkers=0 leaves the streets empty, ?day=feast or friday shows such a day; the hour is the city's (`?hour=18`).
     const [radius, most] = AROUND[quality.tier];
     const asked = Number(ctx.params.get('walkers') ?? most);
-    const hour = ctx.params.get('hour');
-    // The traffic lights go by the server's clock, as team car's do; alone in the city by this device's.
-    let offset = 0;
-    let heard = false;
-    const now = () => {
-      const link = ctx.find('link');
-      if (link && !heard) {
-        heard = true;
-        link.on('pong', (m) => {
-          if (m.server > 1e12) offset = m.server - (m.at + Date.now()) / 2;
-        });
-      }
-      return Date.now() + offset;
-    };
+    // The server's clock, as the traffic lights go; a page with no clock of its own, as the bench, by the device's.
+    const now = ctx.find('now') ?? Date.now;
+    const hour = () => ctx.stage.day.hour;
     // In the streamed city only: the prototype has no residential streets of its own.
     if (ground && asked > 0)
       mahalla = startMahalla(scene, crowd, ground, ctx.stage.camera, {
         tier: quality.tier,
-        hour: hour === null ? undefined : Number(hour),
+        hour,
         winter,
         now,
       });
@@ -101,7 +92,8 @@ export const people: Feature = {
       pedestrians = startPedestrians(scene, crowd, ground ?? world.streets, ctx.stage.camera, {
         radius,
         most: Math.min(asked, CAPACITY - 160),
-        hour: hour === null ? undefined : Number(hour),
+        hour,
+        lit: places.flatMap((place) => place.doors.map((door) => door.street)),
         day: (ctx.params.get('day') as Day | null) ?? undefined,
         winter,
         now,

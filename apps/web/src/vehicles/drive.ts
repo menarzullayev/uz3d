@@ -3,12 +3,14 @@ import { Flag } from '@uz3d/core';
 import type { Input, Level, Prop } from '@uz3d/core/physics';
 import { VEHICLES, type VehicleKey, type VehicleSpec } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
+import { NOON } from '../engine/day.ts';
 import type { Ctx } from '../engine/feature.ts';
 // For the type of the `wardrobe` service only.
 import type {} from '../play/shop.ts';
 import type { World } from '../world/prototype.ts';
 import type { Fleet } from './fleet.ts';
 import { drawSignals } from './signals.ts';
+import type { solidCars } from './solid.ts';
 import { followTiles } from './tiles.ts';
 
 declare module '../engine/feature.ts' {
@@ -66,7 +68,7 @@ function startPlace(world: World) {
   return best;
 }
 
-export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
+export async function startDriving(ctx: Ctx, world: World, fleet: Fleet, solid: ReturnType<typeof solidCars>) {
   const { camera, scene, canvas } = ctx.stage;
   const start = startPlace(world);
   const props: Prop[] = [];
@@ -78,9 +80,11 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
     start: { ...start },
     ramp: { x: 1e5, z: 1e5, yaw: 0, w: 5, l: 9, h: 1.5 },
     props,
-    traffic: world.cars.matrices,
-    trafficCount: world.cars.count,
-    trafficSize: fleet.size,
+    traffic: solid.matrices,
+    trafficCount: solid.count,
+    trafficSize: solid.size,
+    trafficIds: solid.ids,
+    trafficSpeeds: solid.speeds,
   };
   const asked = ctx.params.get('car') ?? '';
   let kind = (fleet.info[asked] ? asked : 'cobalt') as VehicleKey;
@@ -114,7 +118,11 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
     ctx.emit('car:changed', kind);
   };
   choose();
+  // By daylight, whatever the hour is: `day.mirrors` darkens it for the night.
+  const { hour } = ctx.stage.day;
+  ctx.stage.day.set(NOON);
   fleet.reflect(scene, start.x, start.z);
+  ctx.stage.day.set(hour);
 
   /** The car and colour the server has been told, so that others see them; empty when the line is new. */
   let told = '',
@@ -150,6 +158,7 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
   /** Alone: back to the start. With others in the city: upright where it stands, because only the server moves players. */
   const reset = () => {
     if (player.onFoot) return;
+    physics.repair(); // Restart gives a sound car; the server putting it somewhere does not
     const { x, z } = player.position;
     place(ctx.find('link')?.state === 'in' ? { x, z, yaw: player.yaw } : start);
   };
