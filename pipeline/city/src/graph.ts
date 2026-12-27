@@ -2,6 +2,7 @@
 import { toWorld } from '@uz3d/core';
 import { type Highway, highway } from './highway.ts';
 import type { Osm } from './opl.ts';
+import type { Zebra } from './street.ts';
 
 export interface Edge extends Highway {
   /** OSM way id and the number of the piece. */
@@ -26,8 +27,31 @@ export interface Graph {
   turns: Turn[];
   /** Nodes with a traffic light. */
   signals: string[];
+  /** Zebra crossings over carriageways. */
+  zebras: Zebra[];
   /** Restrictions that go over a whole way instead of a node; they are left out. */
   skippedTurns: number;
+}
+
+/** Where a carriageway passes a crossing with painted bars, with the direction and width of the road there. */
+function zebras(osm: Osm, ways: { kind: Highway; nodes: number[] }[]) {
+  const out: Zebra[] = [];
+  const done = new Set<number>();
+  const at = (n: number) => toWorld(...osm.points.get(n)!);
+  for (const { kind, nodes } of ways)
+    for (const [i, n] of nodes.entries()) {
+      const tags = osm.nodeTags.get(n);
+      if (!kind.drive || tags?.highway !== 'crossing' || done.has(n)) continue;
+      if (tags.crossing === 'unmarked' || tags['crossing:markings'] === 'no') continue;
+      const [a, b] = [at(nodes[i - 1] ?? n), at(nodes[i + 1] ?? n)];
+      const length = Math.hypot(b.x - a.x, b.z - a.z);
+      if (!length) continue;
+      done.add(n);
+      const { x, z } = at(n);
+      const round = (v: number) => Math.round(v * 1000) / 1000;
+      out.push([round(x), round(z), round((b.x - a.x) / length), round((b.z - a.z) / length), kind.width]);
+    }
+  return out;
 }
 
 export function buildGraph(osm: Osm): Graph {
@@ -104,7 +128,7 @@ export function buildGraph(osm: Osm): Graph {
         if (!back || way(f) !== way(t) || f.id === t.id)
           turns.push([f.id, at, t.id, rule.startsWith('no') ? 'no' : 'only']);
   }
-  return { edges, turns, signals: [...signals], skippedTurns };
+  return { edges, turns, signals: [...signals], zebras: zebras(osm, ways), skippedTurns };
 }
 
 export const length = (line: number[]) => {
