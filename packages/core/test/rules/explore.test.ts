@@ -37,6 +37,26 @@ test('places have their own codes, and there are twelve gates', () => {
   assert.ok(PLACES.every((p) => p.reach > 0 && Number.isFinite(p.x) && Number.isFinite(p.z)));
 });
 
+test('a metro station pays less than a sight and joins the album only once found', () => {
+  const t = fresh();
+  const p = place('metro-chilonzor');
+  const events = t.go(p.x, p.z);
+  assert.deepEqual(
+    of(events, 'found').map((e) => e.code),
+    ['metro-chilonzor'],
+  );
+  assert.equal(of(events, 'money')[0].delta, EXPLORE.metro.money);
+  assert.ok(EXPLORE.metro.money < EXPLORE.sight.money);
+  const shown = of(events, 'album')[0].places.map((q) => q.code);
+  assert.ok(shown.includes('metro-chilonzor') && !shown.includes('metro-sergeli'));
+  assert.deepEqual(of(t.photo(), 'photo'), [], 'a station is not photographed');
+  assert.ok(
+    of(events, 'goal').every((e) => e.step === 'find'),
+    'nor does it ask for a picture',
+  );
+  assert.equal(PLACES.filter((q) => q.kind === 'metro').length, 50);
+});
+
 test('reaching a place opens it once and pays once', () => {
   const t = fresh();
   const p = place('courage-monument');

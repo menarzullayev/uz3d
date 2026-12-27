@@ -30,7 +30,11 @@ case "$*" in
   # as with no such container; a stand-in can also be told to fail the address check or the second network
   "stop "*uz3d-tunnel*) exit 1 ;;
   "run --rm -i "*) [ -f ${unix(dir)}/bad-addresses ] && exit 1 ;;
-  "network connect uz3d-int uz3d-tunnel") [ -f ${unix(dir)}/no-connect ] && exit 1 ;;
+  "network connect uz3d-edge uz3d-tunnel") [ -f ${unix(dir)}/no-connect ] && exit 1 ;;
+  "rm -f -v uz3d-tunnel") [ -f ${unix(dir)}/no-remove ] && exit 1
+    [ -f ${unix(dir)}/off-early ] && { rm ${unix(dir)}/off-early; touch tunnel-off; } ;;
+  # as if "tunnel off" came from elsewhere at that very moment
+  "start uz3d-tunnel") [ -f ${unix(dir)}/off-meanwhile ] && touch tunnel-off ;;
   # a dump that does not restore, anywhere or only into the running database
   *"uz3d-drill pg_restore"*) grep -q broken && exit 1 ;;
   *"uz3d-db pg_restore"*) grep -q sick && exit 1 ;;
@@ -59,6 +63,7 @@ exit 0`,
   );
   stub('ip', `[ -f ${unix(dir)}/no-network ] || echo "1.1.1.1 via 192.0.2.1 dev eth0 src 192.0.2.2 uid 1000"`);
   stub('sleep', 'exit 0');
+  stub('touch', `[ -f ${unix(dir)}/full-disk ] && exit 1; exec /usr/bin/touch "$@"`);
   const base = path.join(dir, 'uz3d');
   /** The deploy script a version carries, when it is not the one in the repository. */
   const changed = new Map();
@@ -416,10 +421,9 @@ test('one run at a time: a second restore, drill or update is turned away', (t) 
   }
 });
 
-/** What the version that runs needs for a tunnel: the address check and an account server that can trust the proxy. */
-function tunnelReady(s, api = 'trustProxy: process.env.API_TRUST_PROXY') {
+/** What the version that runs needs for a tunnel: the address check. */
+function tunnelReady(s) {
   keep(s, 'src/aaa/deploy/addresses.mjs', '');
-  keep(s, 'src/aaa/apps/api/src/app.ts', api);
   keep(s, 'daily/1.dump');
 }
 
@@ -437,8 +441,6 @@ test('the tunnel is off unless it is turned on, and is not turned on before it i
   keep(s, 'tunnel.env', 'TUNNEL_TOKEN=abc\n');
   refused(/https/);
   keep(s, 'public-url', 'https://game.example\n');
-  tunnelReady(s, "trustProxy: 'loopback'");
-  refused(/API_TRUST_PROXY/);
   tunnelReady(s);
   daysAgo(s.file('daily/1.dump'), 5);
   refused(/older than 26 hours/);
@@ -454,7 +456,11 @@ test('the tunnel reaches the site from inside only, the account server learns th
   assert.equal(r.code, 0, r.text);
   const [run] = s.calls().match(/docker create --name uz3d-tunnel .*/);
   assert.doesNotMatch(run, /--publish|abc/, 'no port is opened, and the token is not on the command line');
-  assert.match(s.calls(), /docker network connect uz3d-int uz3d-tunnel/);
+  assert.match(s.calls(), /docker network connect uz3d-edge uz3d-web/);
+  assert.match(s.calls(), /docker network connect uz3d-edge uz3d-tunnel/);
+  assert.doesNotMatch(s.calls(), /uz3d-int uz3d-tunnel/, 'no way from the tunnel to the database or past the proxy');
+  assert.match(run, /--restart no /, 'it does not come back unchecked after a restart of the computer');
+  assert.match(s.read('api.env'), /^API_GUEST_LIMIT=30$/m, 'behind the tunnel everybody has an address of their own');
   assert.match(s.read('api.env'), /^API_CORS_ORIGINS=http:\/\/192\.0\.2\.2:8480,https:\/\/game\.example$/m);
   assert.match(s.calls(), /node --input-type=module -/, 'the addresses are checked first');
   const down = s.run('down');
@@ -486,6 +492,41 @@ test('nothing leaves a tunnel running that was not checked: not a failed `on`, n
   mark = s.calls().length;
   assert.equal(s.run('up', 'bbb').code, 0);
   assert.match(since(), /docker rm -f [^\n]*uz3d-tunnel/, 'a new version is public only after `tunnel on` again');
+});
+
+test('off wins over an on that is still going, and a tunnel that cannot be removed is never called gone', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  assert.match(s.read('api.env'), /^API_GUEST_LIMIT=300$/m);
+  tunnelReady(s);
+  keep(s, 'tunnel.env', 'TUNNEL_TOKEN=abc\n');
+  keep(s, 'public-url', 'https://game.example\n');
+  s.make('off-meanwhile');
+  const on = s.run('tunnel', 'on');
+  assert.notEqual(on.code, 0, on.text);
+  assert.doesNotMatch(on.text, /the tunnel is on/);
+  assert.match(after(s.calls(), 'docker start uz3d-tunnel'), /docker rm -f -v uz3d-tunnel/);
+  // and as early as the first thing `on` does
+  fs.rmSync(path.join(s.file('..'), 'off-meanwhile'));
+  s.make('off-early');
+  const early = s.run('tunnel', 'on');
+  assert.notEqual(early.code, 0, early.text);
+  assert.doesNotMatch(early.text, /the tunnel is on/);
+  // a full disk: the mark cannot be written, the tunnel is removed all the same, and that is not called done
+  s.make('full-disk');
+  const before = s.calls().split('docker rm -f -v uz3d-tunnel').length;
+  const full = s.run('tunnel', 'off');
+  assert.notEqual(full.code, 0, full.text);
+  assert.ok(s.calls().split('docker rm -f -v uz3d-tunnel').length > before, full.text);
+  assert.doesNotMatch(full.text, /the tunnel is off/);
+  fs.rmSync(path.join(s.file('..'), 'full-disk'));
+  s.make('no-remove');
+  for (const args of [['down'], ['tunnel', 'off']]) {
+    const r = s.run(...args);
+    assert.notEqual(r.code, 0, args.join(' '));
+    assert.doesNotMatch(r.text, /stopped;|the tunnel is off/);
+  }
+  assert.notEqual(s.run('up', 'bbb').code, 0, 'nor is another version put behind it');
 });
 
 test('the drill fails on a dump with nobody in it, or with far fewer than the last daily dump held', (t) => {

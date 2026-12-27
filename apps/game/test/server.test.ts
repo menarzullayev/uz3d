@@ -14,6 +14,7 @@ import {
   writeInput,
   writeSlow,
 } from '@uz3d/core';
+import { isPlate } from '@uz3d/core/physics/plates';
 import { startPlaces } from '../src/city.ts';
 import { findFeatures, type GameCtx, type GameFeature } from '../src/feature.ts';
 import { startServer } from '../src/server.ts';
@@ -178,8 +179,12 @@ test('the chosen car: others see model and paint, unknown models and a change on
   for (const model of ['car-tank', 'yutong', 'car-constructor']) b.say({ type: 'car', model });
   await until(() => refused() === 3, 'three refusals');
   assert.equal(server.world.bodies.get(b.id)!.lookVersion, lookVersion, 'the same car again is told to nobody');
+  b.say({ type: 'car', model: 'bus-yutong', paint: 0x1f3f6e, damage: 2 });
+  await until(() => look()?.damage === 2, 'a sees the dents');
   b.move(11, -20, Flag.OnFoot);
   await until(() => b.snapshot()!.me.flags & Flag.OnFoot, 'on foot');
+  const left = () => a.slow.flatMap((m) => (m.type === 'seen' ? m.list : [])).find((l) => l.kind === 'parked');
+  assert.equal((await until(left, 'a sees the car left behind')).damage, 2, 'it stays dented');
   b.say({ type: 'car', model: 'car-damas' });
   await until(() => refused() === 4, 'refused on foot');
   a.ws.close();
@@ -304,6 +309,38 @@ test('an async mistake is counted; a feature that cannot start is left out toget
   await until(() => heard.length, 'the healthy feature works');
   const health = (await (await fetch(`http://127.0.0.1:${s.port}/health`)).json()) as { failures: number };
   assert.deepEqual([heard, health.failures], [['fine'], 3]);
+  await s.stop();
+});
+
+test('welcome names the city read and the own number: an account keeps it, a guest has a new one each visit', async () => {
+  const s = await startServer({
+    ...plain,
+    tiles: 'v7',
+    identify: async (token) => ({ account: token!, guest: token === 'mehmon', name: '', adult: true }),
+  });
+  const visit = async (token: string) => {
+    const c = await connect(s.port);
+    c.say({ type: 'hello', protocol: PROTOCOL, token });
+    const w = await until(() => c.slow.find((m) => m.type === 'welcome'), 'welcome');
+    assert.equal(w.tiles, 'v7');
+    assert.ok(isPlate(w.plate!), w.plate);
+    return { ...c, id: w.id, plate: w.plate };
+  };
+  const other = await visit('watching');
+  const plates: Record<string, (string | undefined)[]> = {};
+  for (const token of ['ali', 'mehmon', 'ali', 'mehmon']) {
+    const c = await visit(token);
+    const seen = await until(
+      () => other.slow.flatMap((m) => (m.type === 'seen' ? m.list : [])).find((l) => l.id === c.id),
+      'the others see the car',
+    );
+    assert.equal(seen.plate, c.plate, 'the number the others read is the own one');
+    (plates[token] ??= []).push(c.plate);
+    c.ws.close();
+    await until(() => s.world.bodies.size === 1, 'gone');
+  }
+  assert.equal(plates.ali![0], plates.ali![1]);
+  assert.notEqual(plates.mehmon![0], plates.mehmon![1]);
   await s.stop();
 });
 
@@ -534,5 +571,75 @@ test('those who come to one place are told places apart, and are put there', asy
   assert.deepEqual(places[0], [0, 0.7, 2, Math.PI / 2], 'the first gets the place itself');
   for (const [i, a] of places.entries())
     for (const b of places.slice(i + 1)) assert.ok(Math.hypot(a[0] - b[0], a[2] - b[2]) >= 8, `${a} and ${b}`);
+  await s.stop();
+});
+
+test('a colour a feature does not allow is refused, also when the check itself fails', async () => {
+  // what is owned is known only when the join has loaded it
+  let loaded = false;
+  const s = await startServer({
+    ...plain,
+    features: [
+      {
+        name: 'shop',
+        join: async () => {
+          await new Promise((r) => setTimeout(r, 100));
+          loaded = true;
+        },
+        mayPaint: (_, paint) => {
+          if (paint === 3) throw new Error('a mistake of one team');
+          return loaded && paint === 1;
+        },
+      },
+    ],
+  });
+  const c = await connect(s.port);
+  c.say({ type: 'hello', protocol: PROTOCOL });
+  const { id } = await until(() => c.slow.find((m) => m.type === 'welcome'), 'welcome');
+  const refused = () => c.slow.filter((m) => m.type === 'error' && m.code === 'no-such-paint').length;
+  c.say({ type: 'car', model: 'car-nexia2', paint: 1 });
+  await until(() => s.world.bodies.get(id)!.look.paint === 1, 'asked for at once, given after the join');
+  c.say({ type: 'car', model: 'car-cobalt' });
+  await until(() => s.world.bodies.get(id)!.look.model === 'car-cobalt', 'back');
+  for (const paint of [2, 3]) c.say({ type: 'car', model: 'car-damas', paint });
+  await until(() => refused() === 2, 'both refused');
+  assert.equal(s.world.bodies.get(id)!.look.model, 'car-cobalt');
+  c.say({ type: 'car', model: 'car-damas', paint: 1 });
+  await until(() => s.world.bodies.get(id)!.look.paint === 1, 'allowed');
+  c.say({ type: 'car', model: 'car-cobalt' });
+  await until(() => s.world.bodies.get(id)!.look.model === 'car-cobalt', 'no colour named needs no leave');
+  await s.stop();
+});
+
+test('who has not said their age neither chats, is chatted to, nor asks for a friend', async () => {
+  const s = await startServer({
+    ...plain,
+    identify: async (token) => ({
+      account: token!,
+      guest: false,
+      name: '',
+      adult: false,
+      undeclared: token === 'mute',
+    }),
+    features: [{ name: 'f', message: () => true }],
+  });
+  const enter = async (token: string) => {
+    const c = await connect(s.port);
+    c.say({ type: 'hello', protocol: PROTOCOL, token });
+    await until(() => c.slow.find((m) => m.type === 'welcome'), 'welcome');
+    return c;
+  };
+  const [said, other, mute] = [await enter('said'), await enter('other'), await enter('mute')];
+  const heard = (c: typeof said) => c.slow.flatMap((m) => (m.type === 'chat' ? [m.text] : []));
+  const refused = () => mute.slow.filter((m) => m.type === 'error' && m.code === 'say-age-first').length;
+  await new Promise((r) => setTimeout(r, 300));
+  mute.say({ type: 'chat', text: 'hello' });
+  mute.say({ type: 'play', cmd: { type: 'social', do: 'friend' } });
+  await until(() => refused() === 2, 'both refused');
+  mute.say({ type: 'play', cmd: { type: 'social', do: 'unfriend', id: 1 } });
+  said.say({ type: 'chat', text: 'from one who said' });
+  await until(() => heard(other).includes('from one who said'), 'others hear');
+  await new Promise((r) => setTimeout(r, 200));
+  assert.deepEqual([heard(mute), heard(said), refused()], [[], ['from one who said'], 2]);
   await s.stop();
 });

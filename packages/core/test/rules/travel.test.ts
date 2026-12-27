@@ -1,14 +1,14 @@
 // Fast travel from the map: only to what was found, only for money, only from a standing car.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PLACES, playCommand, TRAVEL, travelFare } from '../../src/rules/index.ts';
-import { ride, town } from './town.ts';
+import { cityRoads, PLACES, playCommand, streetsOf, TRAVEL, travelFare } from '../../src/rules/index.ts';
+import { ride, roads, START, town } from './town.ts';
 
 const SQUARE = PLACES.find((p) => p.code === 'amir-temur')!;
 
 /** A driver with a fare earned, standing far from the square. */
-function traveller(found = ['amir-temur']) {
-  const t = town({ found, photos: [] });
+function traveller(found = ['amir-temur'], streets?: ReturnType<typeof streetsOf>) {
+  const t = town({ found, photos: [] }, START, streets && { streets });
   t.drive([-800, -800]);
   ride(t);
   t.drive([-800, -800]);
@@ -68,6 +68,25 @@ test('refused without moving or paying: not found, on foot, moving, busy, too ne
   poor.play.command(1, { type: 'travel', code: 'amir-temur' }, poor.at());
   assert.equal(poor.refusals().at(-1), 'not-enough');
   assert.deepEqual([poor.car.x, poor.car.z], [-800, -800]);
+});
+
+test('the car is set down at the height of the street it arrives on', () => {
+  // The city lies between -76 and 211 m: a car left at its old height would have every move refused as a climb.
+  const high = roads.map((r) => ({ ...r, y: Array.from({ length: r.line.length / 2 }, () => 150) }));
+  const t = traveller(['amir-temur'], streetsOf(high));
+  t.car.y = -40;
+  t.go();
+  assert.equal(t.car.y, 150);
+  const flat = traveller();
+  flat.car.y = -40;
+  flat.go();
+  assert.equal(flat.car.y, -40, 'streets that carry no heights move nobody up or down');
+});
+
+test('heights stay with their points when a road is thinned and turned', () => {
+  const [road] = cityRoads([{ drive: true, lanes: [0, 1], line: [0, 0, 10, 0, 40, 0, 50, 0], y: [1, 1.4, 2.6, 3] }]);
+  assert.deepEqual(road, { line: [50, 0, 40, 0, 0, 0], y: [3, 2.6, 1], oneWay: true });
+  assert.equal(streetsOf([{ line: [0, 0, 40, 0], y: [1, 3] }]).height!([39, 2]), 3);
 });
 
 test('a travel message with a code too long for a place is not read', () => {

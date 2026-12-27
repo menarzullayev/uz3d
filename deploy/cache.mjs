@@ -17,7 +17,7 @@ export async function check(url) {
   };
   const page = await get('/', 'GET');
   const script = (await page.r.text()).match(/code\/[\w.-]+\.js/)?.[0];
-  const { version } = await (await fetch(`${url}/assets/city/manifest.json`)).json();
+  const { version, format } = await (await fetch(`${url}/assets/city/manifest.json`)).json();
   if (!/-[0-9a-f]{8}$/.test(version))
     wrong.push(`the city's folder ${version} is not named by its content: send it again`);
   await expect('/', false);
@@ -27,6 +27,8 @@ export async function check(url) {
   // the small map of the whole city's roads: the page asks for it by name, so an upload must bring it
   await expect('/assets/city/overview.json', false);
   await expect(`/assets/city/${version}/start.json`, true);
+  // the list of tiles, beside them since format 2
+  if (format === 2) await expect(`/assets/city/${version}/index.bin`, true);
   await expect(`/assets/city/${version}/nothing.json`, false, 404);
   if (script) await expect(`/${script}`, true);
   else wrong.push('the page names no script under code/');

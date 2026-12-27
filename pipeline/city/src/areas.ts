@@ -24,6 +24,8 @@ export interface Areas {
   trees: number[];
   /** [x, z, ...] of the metro entrances: nothing is planted there. */
   entrances?: number[];
+  /** [x, z, ...] of the street lamps the map has. */
+  lamps?: number[];
 }
 
 /** Width of a water course that says nothing about itself, metres. */
@@ -64,6 +66,7 @@ export function read(line: string, out: Areas) {
   if (type === 'Point') {
     if (tags.natural === 'tree') out.trees.push(...flat([coordinates], false));
     if (tags.railway === 'subway_entrance') (out.entrances ??= []).push(...flat([coordinates], false));
+    if (tags.highway === 'street_lamp') (out.lamps ??= []).push(...flat([coordinates], false));
     return;
   }
   if (type === 'LineString') {
@@ -120,6 +123,7 @@ async function main() {
     'wr/highway=pedestrian',
     'wr/area:highway',
     'n/railway=subway_entrance',
+    'n/highway=street_lamp',
     'w/waterway=riverbank,river,canal,stream,ditch,drain',
   ];
   docker(work, [

@@ -56,7 +56,7 @@ import {
   resaleOf,
 } from './property.ts';
 import { me, type Reward, reward, type XpEntry } from './reward.ts';
-import type { Streets } from './roads.ts';
+import type { Streets, Way } from './roads.ts';
 import { createShop, type Opening, type PaintCode } from './shop.ts';
 import { createSocial, SOCIAL } from './social.ts';
 
@@ -71,6 +71,8 @@ export interface Saved {
   album?: { found: string[]; photos: string[] };
   /** A guest is not kept: what they own is free again when they leave. */
   guest?: boolean;
+  /** A guest account whose state is kept all the same: friendships with them last the visit only. */
+  visitor?: boolean;
   /** Said to be 18 or older. */
   adult?: boolean;
   /** social.friendship: who this player is friends with. */
@@ -107,6 +109,10 @@ export interface PlayOptions {
   send(id: number, events: PlayEvent[]): void;
   /** Must not throw: keep what could not be written and try again. */
   store?(change: Change): void;
+  /** Whether either of two players has blocked the other: they are hidden from each other. */
+  blocked?(a: string, b: string): boolean;
+  /** A block that has been read and ends a friendship; nothing while that cannot be said. */
+  cut?(a: string, b: string): boolean;
   /** The store keeps what runs in a building; without that only a guest, who keeps nothing anyway, may open one. */
   keepsBusiness?: boolean;
   /** The store keeps how often a building was renovated; without that only a guest may renovate. */
@@ -138,6 +144,7 @@ interface Seat {
   seen?: Sighting;
   job?: Job;
   guest: boolean;
+  visitor: boolean;
   adult: boolean;
   /** A job was finished since joining. */
   worked?: boolean;
@@ -189,7 +196,7 @@ export function createPlay(o: PlayOptions) {
       kind: job.kind,
       state: job.state,
       target,
-      route: way?.line.map((v) => Math.round(v * 10) / 10) ?? [],
+      ...drawn(way),
       fare: job.fare,
       fuel: job.fuel,
       secondsLeft: jobLive(job) ? Math.max(0, Math.round((job.deadline - now) / 1000)) : 0,
@@ -204,9 +211,17 @@ export function createPlay(o: PlayOptions) {
     };
   };
 
+  /** A way as a client draws it, to a tenth of a metre. */
+  const drawn = (way: Way | undefined) => {
+    const rounded = (v: number) => Math.round(v * 10) / 10;
+    const route = way?.line.map(rounded) ?? [];
+    return way?.heights ? { route, heights: way.heights.map(rounded) } : { route };
+  };
+
   /** From what was done so far, so it needs nothing stored of its own. */
   const goalOf = ({ album, progress, worked }: Seat): Goal | undefined => {
-    if (!album.found.size) return 'find';
+    // A metro station is underground and cannot be photographed: finding one is not yet the first find.
+    if (!PLACES.some((p) => p.kind !== 'metro' && album.found.has(p.code))) return 'find';
     if (!album.photos.size) return 'photo';
     if (!worked && levelOf(progress.xp) < NEWCOMER_LEVEL) return 'job';
   };
@@ -216,8 +231,7 @@ export function createPlay(o: PlayOptions) {
     seat.goal = step;
     if (step !== 'find') return { type: 'goal', step };
     const way = o.streets.way([seat.car.x, seat.car.z], [FIRST.x, FIRST.z]);
-    const route = way?.line.map((v) => Math.round(v * 10) / 10) ?? [];
-    return { type: 'goal', step, target: [Math.round(FIRST.x), Math.round(FIRST.z)], route };
+    return { type: 'goal', step, target: [Math.round(FIRST.x), Math.round(FIRST.z)], route: drawn(way).route };
   };
 
   const albumOf = ({ album }: Seat): PlayEvent => ({
@@ -346,8 +360,9 @@ export function createPlay(o: PlayOptions) {
     if (!paid.ok) return refuse(paid.why);
     const rows = paid.rows.filter((r) => !isWorld(r.account));
     o.store?.({ player, rows });
-    // shortcut: the height stays, the city is flat; take the road's height when the terrain comes.
-    Object.assign(car, { x: to[0], z: to[1], speed: 0 });
+    // The city lies between -76 and 211 m, and a move that climbs too far at once is refused.
+    const y = o.streets.height?.(to);
+    Object.assign(car, { x: to[0], z: to[1], speed: 0 }, y === undefined ? undefined : { y });
     seat.seen = undefined; // it did not drive there
     o.send(
       id,
@@ -513,7 +528,9 @@ export function createPlay(o: PlayOptions) {
       openWallet(book, player, saved?.balance);
       const album = newAlbum(saved?.album);
       const progress = saved?.progress ?? newProgress();
-      seats.set(id, { player, car, progress, album, warm: 0, guest: !!saved?.guest, adult: !!saved?.adult });
+      const guest = !!saved?.guest;
+      const visitor = guest || !!saved?.visitor;
+      seats.set(id, { player, car, progress, album, warm: 0, guest, visitor, adult: !!saved?.adult });
       social.join(player, saved?.friends);
       shop.join(player, saved ?? {});
       return true;

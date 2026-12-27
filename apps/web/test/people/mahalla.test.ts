@@ -6,7 +6,7 @@ import { at, clear, company, open, spotOf, startMahalla } from '../../src/people
 const street = (id: string) => ({ id, width: 5, line: [0, 0, 60, 0, 120, 0] });
 const empty = { roads: [], homes: [], outlines: [], trunks: [] };
 /** The first street that has a spot of this kind. */
-function with_(kind: 'choyxona' | 'tandir') {
+function with_(kind: 'choyxona' | 'tandir' | 'toy') {
   for (let i = 0; ; i++) {
     const s = spotOf(street(`w${i}`));
     if (s?.kind === kind) return { road: street(`w${i}`), spot: s };
@@ -153,4 +153,25 @@ test('a table comes to life as one walks up to it, and does not empty under oneâ
   camera.lookAt(spot.x, 1, spot.z + 100);
   mahalla.update(1);
   assert.equal(people.size, 0);
+});
+
+test('a wedding is an evening thing: two dance, the rest look on, and all of it on its own ground', () => {
+  const { road, spot } = with_('toy');
+  assert.deepEqual(
+    [16, 17, 21, 22].map((h) => open('toy', h)),
+    [false, true, true, false],
+  );
+  for (const winter of [false, true]) {
+    const people = company(spot, winter);
+    assert.equal(people.filter((p) => p.action === 'dance').length, 2);
+    assert.equal(people.length, 10);
+    for (const p of people) assert.ok(Math.hypot(p.x - spot.x, p.z - spot.z) < Math.hypot(3, 2.2), `${p.x} ${p.z}`);
+  }
+  assert.ok(clear(spot, { ...empty, roads: [road] }));
+  // Nor does a tree where a pole of the flags would stand.
+  const [px, pz] = at(spot, 2.9, 2.1);
+  assert.ok(!clear(spot, { ...empty, roads: [road], trunks: [px, pz] }));
+  // A house whose front reaches into the back of it leaves no room.
+  const house = [at(spot, -4, -2), at(spot, 4, -2), at(spot, 4, -8), at(spot, -4, -8)].flat();
+  assert.ok(!clear(spot, { ...empty, roads: [road], outlines: [house] }));
 });

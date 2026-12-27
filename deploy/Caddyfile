@@ -38,9 +38,24 @@
 	# nobody else's page frames the game to steal clicks (the check page does, from here), and no file is guessed to be
 	# a script
 	header {
-		Content-Security-Policy "frame-ancestors 'self'; object-src 'none'; base-uri 'self'"
 		X-Content-Type-Options nosniff
 	}
+	@house not vars {http.request.local.port} 81
+	header @house Content-Security-Policy "frame-ancestors 'self'; object-src 'none'; base-uri 'self'"
+	# The public comes in through the tunnel, on port 81 only: HTTPS only, nothing for search engines to list, and a
+	# page that loads nothing from anywhere else
+	# 'unsafe-eval': the texture decoder's worker builds its functions from text, and it has the page's policy
+	@public vars {http.request.local.port} 81
+	header @public {
+		Strict-Transport-Security max-age=31536000
+		X-Robots-Tag "noindex, nofollow"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+	}
+	@plain {
+		vars {http.request.local.port} 81
+		header X-Forwarded-Proto http
+	}
+	redir @plain https://{host}{uri} permanent
 	handle /ws {
 		reverse_proxy uz3d-game:4500 {
 			header_up X-Forwarded-For {client_ip}
@@ -50,7 +65,14 @@
 		rewrite * /health
 		reverse_proxy uz3d-game:4500
 	}
+	# The staff's page and routes are for the network of the house: never through the tunnel, login or not. Inside the two
+	# handles, because a `respond` outside them is never reached.
 	handle_path /api/* {
+		@staff {
+			vars {http.request.local.port} 81
+			path /mod /mod/* /staff /staff/*
+		}
+		respond @staff 404
 		reverse_proxy uz3d-api:4600 {
 			header_up X-Forwarded-For {client_ip}
 		}
@@ -71,9 +93,19 @@
 		header @versioned Cache-Control "public, max-age=31536000, immutable"
 		@fixed not path_regexp ^/assets/city/tas-[0-9]+-[0-9]+-[0-9a-f]{8}/
 		header @fixed Cache-Control no-cache
+		# The city's list of tiles shrinks to a third, but is of a type that is not packed unless named.
+		@list path *.bin
+		encode @list zstd gzip {
+			match header Content-Type application/octet-stream
+		}
 		file_server
 	}
 	handle {
+		@panel {
+			vars {http.request.local.port} 81
+			path /panel /panel/*
+		}
+		respond @panel 404
 		root * /srv
 		@built {
 			path /code/*

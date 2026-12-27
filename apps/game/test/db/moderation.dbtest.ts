@@ -1,8 +1,10 @@
 // Bans, mutes and blocks from a real database, felt over real sockets.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import net from 'node:net';
 import { after, before, test } from 'node:test';
 import pg from 'pg';
+import type { GameServices } from '../../src/feature.ts';
 import { moderationFeature } from '../../src/moderation/index.ts';
 import { startServer } from '../../src/server.ts';
 import { connect, until } from '../client.ts';
@@ -11,17 +13,21 @@ const url = process.env.TEST_DATABASE_URL!;
 assert.ok(url, 'run through `pnpm test`, which starts the database');
 const db = new pg.Client({ connectionString: url });
 let server: Awaited<ReturnType<typeof startServer>>;
+let service: GameServices['moderation'];
 before(async () => {
   await db.connect();
   server = await startServer({
     host: '127.0.0.1',
     port: 0,
-    maxPlayers: 5,
+    maxPlayers: 8,
     city: 't',
     spawn: [0, 0, 0, 0],
     // the token is the account, as a checked ticket would say
     identify: async (account) => ({ account: account!, guest: false, name: 'x', adult: true }),
-    features: [moderationFeature({ url, everySeconds: 0.1 })],
+    features: [
+      moderationFeature({ url, everySeconds: 0.1 }),
+      { name: 'probe', after: ['moderation'], start: (ctx) => void (service = ctx.find('moderation')!) },
+    ],
   });
 });
 after(async () => {
@@ -40,8 +46,8 @@ const sanction = (who: string, kind: string) =>
     `insert into social.sanction (account_id, kind, reason, active) values ($1, $2, '{"uz":"x"}', tstzrange(now(), null))`,
     [who, kind],
   );
-async function player(who: string) {
-  const c = await connect(server.port);
+async function player(who: string, port = server.port) {
+  const c = await connect(port);
   c.hello(who);
   await c.welcome();
   const heard = () => c.slow.flatMap((m) => (m.type === 'chat' ? [m.text] : []));
@@ -63,8 +69,14 @@ test('a block silences both ways, a mute the speaker, a ban ends the line', asyn
   await one.tell('hello');
   await until(() => two.heard().includes('hello'), 'the neighbour hears');
 
+  assert.equal(service.blocked(a, b), false);
   await db.query('insert into iam.block (account_id, blocked_id) values ($1, $2)', [a, b]);
   await pause();
+  // what another feature asks, whichever way round; nobody is taken as unblocked before their rules are read
+  assert.deepEqual(
+    [service.blocked(a, b), service.blocked(b, a), service.blocked(a, await account())],
+    [true, true, true],
+  );
   await two.tell('from the blocked');
   await one.tell('from the blocker');
   await pause();
@@ -126,4 +138,122 @@ test('an account whose removal was asked for is sent away', async () => {
   await db.query(`update iam.account set state = 'deletion_requested' where id = $1`, [a]);
   await c.error('banned');
   await until(() => c.ws.readyState === WebSocket.CLOSED, 'the line closes');
+});
+
+/** A server of its own with these rules, and the service other features ask. */
+async function city(o: Parameters<typeof moderationFeature>[0]) {
+  let asked!: GameServices['moderation'];
+  const s = await startServer({
+    host: '127.0.0.1',
+    port: 0,
+    maxPlayers: 8,
+    city: 't',
+    spawn: [0, 0, 0, 0],
+    // the token is the account; `guest:` before it says so
+    identify: async (token) => {
+      const guest = token!.startsWith('guest:');
+      return { account: token!.replace('guest:', ''), guest, name: 'x', code: 'code', adult: true };
+    },
+    features: [
+      moderationFeature(o),
+      { name: 'probe', after: ['moderation'], start: (ctx) => void (asked = ctx.find('moderation')!) },
+    ],
+  });
+  return {
+    s,
+    blocked: (a: string, b: string) => asked.blocked(a, b),
+    cut: (a: string, b: string) => asked.cut(a, b),
+  };
+}
+const block = async (a: string, b: string, code = '') => {
+  await db.query('insert into iam.block (account_id, blocked_id, guest_code) values ($1, $2, $3)', [a, b, code]);
+  await db.query(`select pg_notify('moderation', $1)`, [a]);
+};
+
+test('a block the service has said holds at once, without waiting for the next look', async () => {
+  const [a, b] = [await account(), await account()];
+  const { s, blocked } = await city({ url, everySeconds: 1000 });
+  await player(a, s.port);
+  await player(b, s.port);
+  await pause();
+  assert.equal(blocked(a, b), false);
+  await block(a, b);
+  await until(() => blocked(a, b), 'told', 1500);
+  await s.stop();
+});
+
+test('rules older than their time keep people apart, until they can be read again', async () => {
+  const [a, b] = [await account(), await account()];
+  const to = new URL(url);
+  const lines = new Set<net.Socket>();
+  let severed = false;
+  // the way to the database, which can be cut
+  const way = net.createServer((near) => {
+    if (severed) return void near.destroy();
+    const far = net.connect(Number(to.port), to.hostname);
+    for (const s of [near, far]) {
+      lines.add(s);
+      s.on('error', () => {});
+    }
+    near.pipe(far).pipe(near);
+  });
+  await new Promise<void>((ok) => way.listen(0, '127.0.0.1', ok));
+  const through = new URL(url);
+  through.port = String((way.address() as net.AddressInfo).port);
+  const { s, blocked, cut } = await city({ url: through.href, everySeconds: 0.1, staleSeconds: 1 });
+  const one = await player(a, s.port);
+  await player(b, s.port);
+  await pause();
+  assert.equal(blocked(a, b), false);
+  severed = true;
+  for (const line of lines) line.destroy();
+  await until(() => blocked(a, b), 'too old to trust', 4000);
+  assert.equal(cut(a, b), false, 'hidden, but no friendship is ended for what cannot be read');
+  one.chat('anybody?');
+  await one.error('muted');
+  severed = false;
+  await until(() => !blocked(a, b), 'read again', 8000);
+  await s.stop();
+  way.close();
+});
+
+test('a blocked pair sees the car, not the name, number and code; nothing that would mark a guest', async () => {
+  const [a, b, c, d, e, f] = [
+    ...[await account(), await account(), await account()],
+    ...[await account(), await account(), await account()],
+  ];
+  const { s, blocked, cut } = await city({ url, everySeconds: 0.1 });
+  // a blocks b by their code; c blocks d, then a guest, by the code of a visit; e blocks f, a friend, by such a code
+  await db.query(`insert into social.friendship (requester_id, addressee_id, state) values ($1, $2, 'accepted')`, [
+    e,
+    f,
+  ]);
+  await block(a, b);
+  await block(c, d, 'sealed-d');
+  await block(e, f, 'sealed-f');
+  const tokens = [a, b, c, `guest:${d}`, e, f];
+  const lines: (Awaited<ReturnType<typeof player>> & { id: number })[] = [];
+  for (const token of tokens) {
+    const line = await player(token!, s.port);
+    lines.push({ ...line, id: (await line.welcome()).id });
+  }
+  const [A, B, C, D, E, F] = lines;
+  const sees = (viewer: (typeof lines)[number], of: (typeof lines)[number]) =>
+    viewer.slow.flatMap((m) => (m.type === 'seen' ? m.list : [])).findLast((l) => l.id === of.id);
+  const told = async (viewer: (typeof lines)[number], of: (typeof lines)[number]) => {
+    const l = await until(() => sees(viewer, of), 'seen');
+    return [l.name, !!l.plate, !!l.code];
+  };
+  const all = ['x', true, true];
+  const none = ['', false, false];
+  assert.deepEqual([await told(A, B), await told(B, A)], [none, none]);
+  // the guest is not marked for whoever blocked them; they do not learn who the other is
+  assert.deepEqual([await told(C, D), await told(D, C)], [all, none]);
+  // a stored friend is hidden both ways, and the friendship is not ended: it would say whose code it was
+  assert.deepEqual([await told(E, F), await told(F, E), blocked(e, f), cut(e, f)], [none, none, true, false]);
+  assert.deepEqual([cut(a, b), cut(c, d)], [true, true]);
+  await db.query('delete from iam.block where account_id = $1', [a]);
+  await db.query(`select pg_notify('moderation', $1)`, [a]);
+  await until(() => sees(B, A)?.name === 'x', 'told again once the block is gone');
+  await s.stop();
 });
