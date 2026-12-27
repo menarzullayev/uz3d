@@ -37,6 +37,11 @@ yana bittasini qöşiş uçun seans 10 daqiqadan yangi bölişi kerak (`403 sign
 - Faqat provayderdagi doimiy raqam (`sub`) saqlanadi: ism, pocta, rasm, telefon saqlanmaydi.
 - Sirli kalit kerak emas. Telegram da imzo algoritmi `RS256` bölsin (BotFather dagi standart qiymat).
 
+## Brauzer mijozi
+
+Sahifa `VITE_API_URL` bilan qurilsa, mijoz birinçi kirişda mehmon akkaunti oçadi (seans `localStorage` da), har
+ulanişdan oldin çipta oladi. Manzil berilmasa nomsiz mehmon bölib ulanadi; kalitli öyin serveri uni kiritmaydi.
+
 ## Sozlamalar
 
 | Özgaruvçi              | Qayerda | Nima                                                |
