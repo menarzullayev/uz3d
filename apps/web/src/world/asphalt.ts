@@ -1,6 +1,18 @@
 // The material of the roads: a little grain, and the lane lines drawn from what each vertex says about its road.
 import type * as THREE from 'three';
 
+/** A smooth random value between 0 and 1 for every point, changing once a unit. */
+const NOISE = `float dot1(vec2 p) {
+  vec3 q = fract(p.xyx * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(dot1(i), dot1(i + vec2(1.0, 0.0)), f.x), mix(dot1(i + vec2(0.0, 1.0)), dot1(i + 1.0), f.x), f.y);
+}`;
+
 /**
  * Turns `material` into the road material. The mesh gives uv = (lanes from the left edge, metres along) and `_code` =
  * lanes forward + 16 x lanes backward, 0 where nothing is painted.
@@ -12,14 +24,15 @@ export function roadMaterial(material: THREE.Material) {
       .replace('#include <common>', '#include <common>\nattribute float _code; varying float vCode;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCode = _code;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vCode;')
+      .replace('#include <common>', `#include <common>\nvarying float vCode;\n${NOISE}`)
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        // Stones of a quarter metre, gone before they would shimmer.
-        float grain = fract(sin(dot(floor(vUv * vec2(12.0, 4.0)), vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+        // Stones of some 8 cm (uv.x counts lanes of about 3.3 m), soft at the edges and gone before they would shimmer.
+        float grain = noise(vUv * vec2(40.0, 12.0)) - 0.5;
         // Kerbs, decks, bars and the far levels have no uv: they get none.
-        diffuseColor.rgb *= 1.0 + 0.18 * grain * step(1e-4, vUv.x + vUv.y) * (1.0 - smoothstep(0.05, 0.2, fwidth(vUv.y)));
+        float pixel = max(fwidth(vUv.y), 3.3 * fwidth(vUv.x)); // metres, along or across the road
+        diffuseColor.rgb *= 1.0 + 0.22 * grain * step(1e-4, vUv.x + vUv.y) * (1.0 - smoothstep(0.02, 0.07, pixel));
 
         float code = floor(vCode + 0.5);
         if (code > 0.0) {
