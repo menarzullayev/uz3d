@@ -7,14 +7,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
-import { Flag } from '@uz3d/core';
+import { Flag, type Registry } from '@uz3d/core';
 import { rideOf } from '@uz3d/core/physics';
 import { paintFor } from '@uz3d/core/physics/paints';
 import { LIFT } from '@uz3d/core/physics/terrain';
 import type { VehicleKey } from '@uz3d/core/physics/vehicles';
-import type { GameCtx, GameFeature } from '../feature.ts';
+import type { GameCtx, GameFeature, Player } from '../feature.ts';
 import type { Body } from '../world.ts';
 import { type Model, type Obstacle, WIDTH } from './traffic.ts';
+import type { Offence } from './watch.ts';
 import type { Ask } from './worker.ts';
 
 /** About how far above the road the players report their cars. */
@@ -53,6 +54,21 @@ export function trafficFeature(
   code = new URL('./worker.ts', import.meta.url),
 ): GameFeature {
   const players = new Set<Body>();
+  /** Who is told of the offences of the players, by body id (CAR-12). */
+  const seated = new Map<number, Player>(),
+    told: ((v: Offence, p: Player) => void)[] = [];
+  function report(offences: Offence[]) {
+    for (const v of offences) {
+      const p = seated.get(v.id);
+      for (const f of p ? told : []) {
+        try {
+          f(v, p!);
+        } catch (e) {
+          console.error('a listener to offences has failed:', e);
+        }
+      }
+    }
+  }
   const shown: ({ body: Body; life: number } | undefined)[] = [];
   /** Where every player was when the traffic was last asked for a step. */
   const places = new WeakMap<Body, [x: number, z: number]>();
@@ -133,7 +149,10 @@ export function trafficFeature(
         put.push([b.x, b.z, sizes.get(b.look.model)?.length ?? RIDER]);
       places.set(b, [b.x, b.z]);
     }
-    return { dt, time: ctx.now() / 1000, players: where(), put, others };
+    const drivers: Ask['drivers'] = [];
+    for (const b of players)
+      if (b.look.kind === 'player' && !(b.flags & Flag.OnFoot)) drivers.push([b.id, b.x, b.z, b.yaw]);
+    return { dt, time: ctx.now() / 1000, players: where(), put, others, drivers };
   }
 
   /** Starts the traffic's thread; resolves when it has read the roads. */
@@ -146,8 +165,9 @@ export function trafficFeature(
     ready = busy = false;
     waited = 0;
     return new Promise<void>((done, failed) => {
-      thread.on('message', (cars: Float64Array | null) => {
-        if (cars) {
+      thread.on('message', (cars: Float64Array | Offence[] | null) => {
+        if (Array.isArray(cars)) report(cars);
+        else if (cars) {
           answer = cars;
           busy = false;
         } else {
@@ -186,10 +206,21 @@ export function trafficFeature(
       if (!file) return;
       models = fleet();
       sizes = new Map(models.map((m) => [m.code, m]));
+      // The type is declared by who listens (play); said here so that this stands without it.
+      (c as unknown as Registry<{ violations: { on(f: (v: Offence, p: Player) => void): void } }>).provide(
+        'violations',
+        { on: (f) => void told.push(f) },
+      );
       return run(); // a road file that cannot be read leaves the feature out, as any failed start
     },
-    join: (p) => void players.add(p.body),
-    leave: (p) => void players.delete(p.body),
+    join: (p) => {
+      players.add(p.body);
+      seated.set(p.body.id, p);
+    },
+    leave: (p) => {
+      players.delete(p.body);
+      seated.delete(p.body.id);
+    },
     tick(dt) {
       if (lost) throw new Error('the traffic is gone'); // counted in /health
       if (replaced) {

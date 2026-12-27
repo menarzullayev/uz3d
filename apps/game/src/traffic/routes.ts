@@ -21,7 +21,7 @@ const STEP = 15,
 /** Any drivable road, by its length: a real route is what it is, quiet streets and all. */
 const byLength = (w: Way) => w.length;
 
-interface Piece {
+export interface Piece {
   way: Way;
   /** Metres along the way where the piece begins. */
   from: number;
@@ -32,8 +32,8 @@ interface Piece {
   length: number;
 }
 
-/** The pieces of every way, and by the cell of the city they lie in. */
-function pieces(roads: Roads) {
+/** The pieces of every way, and those near a point: `near` gives some up to `r` metres off, and farther ones too. */
+export function pieces(roads: Roads) {
   const cells = new Map<string, Piece[]>(),
     ways = new Map<Way, Piece[]>();
   for (const way of roads.ways) {
@@ -61,17 +61,22 @@ function pieces(roads: Roads) {
     }
     ways.set(way, own);
   }
-  return { cells, ways };
+  function* near(x: number, z: number, r: number) {
+    for (let cx = Math.floor((x - r) / CELL); cx <= Math.floor((x + r) / CELL); cx++)
+      for (let cz = Math.floor((z - r) / CELL); cz <= Math.floor((z + r) / CELL); cz++)
+        yield* cells.get(`${cx} ${cz}`) ?? [];
+  }
+  return { near, ways };
 }
 
 /** How far a point is from a piece, and how far along its way the nearest point of the piece is. */
-function off(p: Piece, x: number, z: number) {
+export function off(p: Piece, x: number, z: number) {
   const t = Math.max(0, Math.min(p.length, (x - p.x) * p.ux + (z - p.z) * p.uz));
   return { away: Math.hypot(p.x + p.ux * t - x, p.z + p.uz * t - z), along: p.from + t };
 }
 
 /** The ways under a route's line, joined up, and the share of the line that lies on one. */
-function match(roads: Roads, cells: Map<string, Piece[]>, points: number[]) {
+function match(roads: Roads, near: ReturnType<typeof pieces>['near'], points: number[]) {
   const ways: Way[] = [],
     /** Ways not reached from the last one, and how far along the route to try each again: the search is dear. */
     later = new Map<Way, number>();
@@ -92,14 +97,12 @@ function match(roads: Roads, cells: Map<string, Piece[]>, points: number[]) {
         last = ways.at(-1);
       let best: Way | undefined,
         nearest = NEAR;
-      for (let cx = Math.floor((x - NEAR) / CELL); cx <= Math.floor((x + NEAR) / CELL); cx++)
-        for (let cz = Math.floor((z - NEAR) / CELL); cz <= Math.floor((z + NEAR) / CELL); cz++)
-          for (const p of cells.get(`${cx} ${cz}`) ?? []) {
-            if (p.ux * hx + p.uz * hz < 0.8) continue; // across, or the other direction
-            // The road already under the bus wins over one that is hardly nearer.
-            const away = off(p, x, z).away - (p.way === last ? 2 : 0);
-            if (away < nearest) [best, nearest] = [p.way, away];
-          }
+      for (const p of near(x, z, NEAR)) {
+        if (p.ux * hx + p.uz * hz < 0.8) continue; // across, or the other direction
+        // The road already under the bus wins over one that is hardly nearer.
+        const away = off(p, x, z).away - (p.way === last ? 2 : 0);
+        if (away < nearest) [best, nearest] = [p.way, away];
+      }
       samples++;
       since += STEP;
       if (!best) continue;
@@ -154,13 +157,13 @@ function place(roads: Roads, own: Map<Way, Piece[]>, ways: Way[], stops: { x: nu
  * `left` counts what did not fit the graph.
  */
 export function realLines(roads: Roads, transit: Transit) {
-  const { cells, ways: own } = pieces(roads),
+  const { near, ways: own } = pieces(roads),
     stops = new Map(transit.stops.map((s) => [s.id, s])),
     numbers = new Map<string, { ways: Way[]; route: Transit['bus'][number] }[]>(),
     left = { routes: 0, stops: 0, numbers: 0 },
     lines: Line[] = [];
   for (const route of transit.bus) {
-    const { ways, share } = match(roads, cells, route.path);
+    const { ways, share } = match(roads, near, route.path);
     if (share < ENOUGH || ways.length < 2) {
       left.routes++;
       continue;
