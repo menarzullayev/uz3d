@@ -97,13 +97,16 @@ export function drape(rings: number[][], level: number, height: (x: number, z: n
   return out;
 }
 
-/** Colour and height above the ground of each kind; a later one covers an earlier one. */
+/**
+ * Colour and height above the ground of each kind; a later one covers an earlier one. All stay under the roads, and
+ * two centimetres apart so that they do not flicker where they overlap.
+ */
 const LOOK: Record<AreaKind, [Color, number]> = {
   grass: [rgb('6f8a4a'), 0.03],
-  wood: [rgb('4f6b38'), 0.04],
-  pitch: [rgb('8c5f4a'), 0.05],
-  parking: [rgb('5c5d60'), 0.06],
-  water: [rgb('4a7086'), 0.07],
+  wood: [rgb('4f6b38'), 0.05],
+  pitch: [rgb('8c5f4a'), 0.07],
+  parking: [rgb('5c5d60'), 0.09],
+  water: [rgb('4a7086'), 0.11],
 };
 
 /** Farther levels keep water and green ground only, and only what is large enough to be seen. */
@@ -122,7 +125,8 @@ export function areaMeshes(grid: Grid, areas: Area[], level: number) {
   for (const one of areas) {
     if (!showsArea(level, one)) continue;
     const [color, above] = LOOK[one.kind];
-    for (const triangle of drape(one.rings, level, height, above)) {
+    // Seen from farther off the depth is coarser, so the gaps widen with the level.
+    for (const triangle of drape(one.rings, level, height, Math.min(above * (1 + level / 3), 0.19))) {
       const [a, b, c] = triangle;
       const t = tileAt((a[0] + b[0] + c[0]) / 3, (a[2] + b[2] + c[2]) / 3, level);
       let mesh = meshes.get(tileKey(t));
