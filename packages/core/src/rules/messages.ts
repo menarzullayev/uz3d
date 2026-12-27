@@ -14,6 +14,7 @@ const social = [
   z.object({
     type: z.literal('social'),
     do: z.literal('gift'),
+    id: z.number().int().nonnegative(),
     amount: z.number().int().min(SOCIAL.least).max(SOCIAL.most),
   }),
   z.object({ type: z.literal('social'), do: z.literal('unfriend'), id: z.number().int().nonnegative() }),
@@ -36,11 +37,11 @@ export type PlayCommand = z.infer<typeof playCommand>;
 
 export const playEvent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('me'), balance: whole, xp: whole, level: whole }),
-  /** Friends online and where they are; `near` says whether somebody is close enough to ask or to give to. */
+  /** Friends online and where they are; `ask` says that somebody close enough may be asked. */
   z.object({
     type: z.literal('friends'),
     list: z.array(z.object({ id: whole, x: z.number(), z: z.number() })),
-    near: z.enum(['friend', 'other']).optional(),
+    ask: z.boolean(),
   }),
   z.object({ type: z.literal('friend'), state: z.enum(['asked', 'asked-you', 'friends']) }),
   z.object({ type: z.literal('money'), delta: whole, balance: whole, reason: z.enum(REASONS) }),

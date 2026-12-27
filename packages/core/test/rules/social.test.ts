@@ -52,7 +52,8 @@ function meeting(o: { adults?: boolean[]; xp?: number; balance?: number } = {}) 
   const refused = (id: number, cmd: PlayCommand) =>
     say(id, cmd).flatMap((e) => (e.type === 'refused' ? [e.code] : []))[0];
   const ask = (id: number) => say(id, { type: 'social', do: 'friend' });
-  const give = (id: number, amount: number) => refused(id, { type: 'social', do: 'gift', amount });
+  const give = (id: number, amount: number, to = id === 2 ? 1 : 2) =>
+    refused(id, { type: 'social', do: 'gift', id: to, amount });
   /** Only 1 and 2 near each other. */
   const befriend = () => {
     cars[3].x = 500;
@@ -96,7 +97,7 @@ test('only friends see where one is, and may stop it at any time', () => {
   m.befriend();
   m.cars[2].x = 3000;
   m.pass(SOCIAL.every);
-  assert.deepEqual(m.last(1, 'friends'), { type: 'friends', list: [{ id: 2, x: 3000, z: 0 }], near: undefined });
+  assert.deepEqual(m.last(1, 'friends'), { type: 'friends', list: [{ id: 2, x: 3000, z: 0 }], ask: false });
   assert.equal(m.last(3, 'friends'), undefined);
   const before = m.sent[1].length;
   m.pass(SOCIAL.every);
@@ -111,8 +112,56 @@ test('only friends see where one is, and may stop it at any time', () => {
 test('under 18 and adults do not become friends', () => {
   const m = meeting({ adults: [true, false, false] });
   m.cars[3].x = 500;
-  assert.equal(m.refused(1, { type: 'social', do: 'friend' }), 'other-age');
-  assert.equal(m.refused(2, { type: 'social', do: 'friend' }), 'other-age');
+  // As if nobody stood there: the other's age group is nobody's business.
+  assert.equal(m.refused(1, { type: 'social', do: 'friend' }), 'nobody-near');
+  assert.equal(m.refused(2, { type: 'social', do: 'friend' }), 'nobody-near');
+  m.pass(SOCIAL.every);
+  assert.equal(m.last(1, 'friends'), undefined);
+});
+
+test('an age said anew between visits parts friends of different groups', () => {
+  const m = meeting({ adults: [false, false, false] });
+  m.befriend();
+  m.play.leave(2);
+  m.join(4, false, ['p1']); // another account, to show that stored friends of the other group stay unseen
+  m.cars[4].x = 10;
+  m.pass(SOCIAL.every);
+  assert.deepEqual(m.last(1, 'friends')?.list, []);
+  assert.equal(m.give(1, 1000, 4), 'no-friend-near');
+});
+
+test('a request left unanswered is forgotten, and an old one takes nobody by surprise', () => {
+  const m = meeting();
+  m.cars[3].x = 500;
+  m.ask(1);
+  m.pass(SOCIAL.askFor);
+  m.ask(2);
+  assert.equal(m.last(2, 'friend')?.state, 'asked', 'asks anew instead of accepting');
+  assert.equal(m.last(1, 'friends')?.list.length ?? 0, 0);
+});
+
+test('a friend near does not hide a stranger, and a gift goes to the one chosen', () => {
+  const m = meeting();
+  m.befriend();
+  m.cars[3].x = 15;
+  m.pass(SOCIAL.every);
+  assert.equal(m.last(1, 'friends')?.ask, true);
+  m.ask(1);
+  m.ask(3);
+  assert.equal(m.give(1, 1000, 3), undefined);
+  assert.equal(m.balanceOf(3), 1_001_000);
+  assert.equal(m.balanceOf(2), 1_000_000);
+});
+
+test('no gift between a guest and an account', () => {
+  const m = meeting();
+  m.play.leave(3);
+  m.join(4, true);
+  m.cars[4].x = 6;
+  m.ask(1);
+  m.ask(4);
+  assert.equal(m.give(1, 1000, 4), 'gift-guest');
+  assert.equal(m.give(4, 1000, 1), 'gift-guest');
 });
 
 test('a gift moves money from one wallet to the other: none appears, none is lost', () => {
@@ -155,13 +204,13 @@ test('gifts are for friends near by, from a level, within a day of limits', () =
   assert.equal(m.give(1, SOCIAL.least), undefined);
   m.cars[2].x = 100;
   assert.equal(m.give(1, SOCIAL.least), 'no-friend-near');
-  assert.throws(() => playCommand.parse({ type: 'social', do: 'gift', amount: SOCIAL.most + 1 }));
-  assert.throws(() => playCommand.parse({ type: 'social', do: 'gift', amount: -1000 }));
+  assert.throws(() => playCommand.parse({ type: 'social', do: 'gift', id: 2, amount: SOCIAL.most + 1 }));
+  assert.throws(() => playCommand.parse({ type: 'social', do: 'gift', id: 2, amount: -1000 }));
 });
 
 test('a day also limits what one player may receive', () => {
   const m = meeting({ balance: 10_000_000 });
-  // 1 and 3 are friends of 2.
+  // 1, 3 and 4 are friends of 2.
   m.join(4);
   const pairs: [number, number][] = [
     [1, 2],
@@ -180,9 +229,9 @@ test('a day also limits what one player may receive', () => {
     m.cars[from].x = 0;
     m.cars[2].x = 1;
     m.pass(1);
-    m.give(from, SOCIAL.most);
+    m.give(from, SOCIAL.most, 2);
     m.pass(1);
-    return m.give(from, SOCIAL.most);
+    return m.give(from, SOCIAL.most, 2);
   });
   assert.deepEqual(results, [undefined, undefined, 'gift-limit']);
   assert.equal(m.balanceOf(2), 10_000_000 + SOCIAL.receivedPerDay);

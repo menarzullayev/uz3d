@@ -21,6 +21,8 @@ export const SOCIAL = {
   /** Only from this level, so that fresh accounts are of no use for carrying money. */
   giftLevel: 3,
   friends: 100,
+  /** An unanswered request is forgotten after this, ms. */
+  askFor: 60_000,
   /** How often the whereabouts of friends are told, ms. */
   every: 2000,
 } as const;
@@ -50,8 +52,8 @@ export function createSocial(
   o: { send(id: number, events: PlayEvent[]): void; store?(change: Change): void },
 ) {
   const friends = new Map<string, Set<string>>();
-  /** Who has asked whom and waits, as `from>to`. */
-  const asked = new Set<string>();
+  /** Who has asked whom and waits, as `from>to`, with when. */
+  const asked = new Map<string, number>();
   // shortcut: a day's gifts are counted in memory, so a restart opens the limits again; store them with social.gift.
   const sent = new Map<string, number>();
   const received = new Map<string, number>();
@@ -60,7 +62,13 @@ export function createSocial(
   const told = new Map<number, string>();
   let next = 0;
 
-  const are = (a: string, b: string) => friends.get(a)?.has(b) ?? false;
+  const tied = (a: Member, b: Member) => friends.get(a.player)?.has(b.player) ?? false;
+  /** Friends who may act as such now: the age group is checked every time, it can be said anew between visits. */
+  const are = (a: Member, b: Member) => tied(a, b) && a.adult === b.adult;
+  const waiting = (from: Member, to: Member, now: number) =>
+    now - (asked.get(`${from.player}>${to.player}`) ?? Number.NEGATIVE_INFINITY) < SOCIAL.askFor;
+  /** Somebody one could ask: of the same age group and not yet a friend. */
+  const stranger = (me: Member) => (other: Member) => other.adult === me.adult && !tied(me, other);
   const tie = (a: string, b: string) => {
     for (const [x, y] of [
       [a, b],
@@ -88,41 +96,38 @@ export function createSocial(
     return best;
   };
 
-  /** Friends online, and whether somebody stands near enough to ask or to give to. */
+  /** Friends online, and whether somebody stands near enough to ask. */
   const whereabouts = (me: Member): PlayEvent => {
     const list: { id: number; x: number; z: number }[] = [];
     for (const [id, other] of members) {
-      if (are(me.player, other.player)) list.push({ id, x: Math.round(other.car.x), z: Math.round(other.car.z) });
+      if (are(me, other)) list.push({ id, x: Math.round(other.car.x), z: Math.round(other.car.z) });
     }
-    const near = nearest(me, (other) => other.adult === me.adult);
-    const kind = near && (nearest(me, (other) => are(me.player, other.player)) ? 'friend' : 'other');
-    return { type: 'friends', list, near: kind };
+    return { type: 'friends', list, ask: !!nearest(me, stranger(me)) };
   };
   const tell = (id: number, me: Member, always = false) => {
     const event = whereabouts(me) as Extract<PlayEvent, { type: 'friends' }>;
     const said = JSON.stringify(event);
     const before = told.get(id);
-    if (!always && said === (before ?? JSON.stringify({ type: 'friends', list: [] }))) return;
+    if (!always && said === (before ?? JSON.stringify({ type: 'friends', list: [], ask: false }))) return;
     told.set(id, said);
     o.send(id, [event]);
   };
 
-  const ask = (id: number, me: Member): string | undefined => {
-    // Somebody who has asked and waits is answered first, even when a stranger stands nearer.
-    const found =
-      nearest(me, (other) => asked.has(`${other.player}>${me.player}`)) ??
-      nearest(me, (other) => !are(me.player, other.player));
-    if (!found) return nearest(me, () => true) ? 'already-friends' : 'nobody-near';
+  const ask = (id: number, me: Member, now: number): string | undefined => {
+    // Somebody who has just asked is answered first, even when another stranger stands nearer.
+    const found = nearest(me, (other) => stranger(me)(other) && waiting(other, me, now)) ?? nearest(me, stranger(me));
+    // Nothing is said of the other age group: not even that somebody of it stands there.
+    if (!found) return nearest(me, (other) => are(me, other)) ? 'already-friends' : 'nobody-near';
     const [there, other] = found;
-    if (other.adult !== me.adult) return 'other-age';
     if ([me, other].some((m) => (friends.get(m.player)?.size ?? 0) >= SOCIAL.friends)) return 'too-many';
-    if (!asked.delete(`${other.player}>${me.player}`)) {
-      if (asked.has(`${me.player}>${other.player}`)) return 'already-asked';
-      asked.add(`${me.player}>${other.player}`);
+    if (!waiting(other, me, now)) {
+      if (waiting(me, other, now)) return 'already-asked';
+      asked.set(`${me.player}>${other.player}`, now);
       o.send(id, [{ type: 'friend', state: 'asked' }]);
       o.send(there, [{ type: 'friend', state: 'asked-you' }]);
       return;
     }
+    asked.delete(`${other.player}>${me.player}`);
     tie(me.player, other.player);
     // Kept only between two accounts: a guest is gone for good when they leave.
     if (!me.guest && !other.guest) o.store?.({ player: me.player, rows: [], friend: other.player });
@@ -135,13 +140,16 @@ export function createSocial(
     }
   };
 
-  const gift = (id: number, me: Member, amount: number, now: number): string | undefined => {
-    const found = nearest(me, (other) => are(me.player, other.player));
-    if (!found) return 'no-friend-near';
-    const [there, other] = found;
+  const gift = (id: number, me: Member, there: number, amount: number, now: number): string | undefined => {
+    const other = members.get(there);
+    if (!other || !are(me, other) || apart(me, other) > SOCIAL.near) return 'no-friend-near';
+    // A guest's money is not kept: moved between a guest and an account it would be made or lost in the database.
+    if (me.guest !== other.guest) return 'gift-guest';
     if (levelOf(me.progress.xp) < SOCIAL.giftLevel) return 'level';
-    if (Math.floor(now / DAY) !== day) {
-      day = Math.floor(now / DAY);
+    // A day is Tashkent's, as for experience.
+    const today = Math.floor((now + 5 * 3_600_000) / DAY);
+    if (today !== day) {
+      day = today;
       sent.clear();
       received.clear();
     }
@@ -168,11 +176,11 @@ export function createSocial(
       const me = members.get(id);
       if (!me) return;
       let why: string | undefined;
-      if (cmd.do === 'friend') why = ask(id, me);
-      else if (cmd.do === 'gift') why = gift(id, me, cmd.amount, now);
+      if (cmd.do === 'friend') why = ask(id, me, now);
+      else if (cmd.do === 'gift') why = gift(id, me, cmd.id, cmd.amount, now);
       else {
         const other = members.get(cmd.id);
-        if (!other || !are(me.player, other.player)) why = 'not-friends';
+        if (!other || !tied(me, other)) why = 'not-friends';
         else {
           untie(me.player, other.player);
           if (!me.guest && !other.guest) o.store?.({ player: me.player, rows: [], unfriend: other.player });
@@ -184,7 +192,7 @@ export function createSocial(
     },
     /** A friend of this member is near enough to count as working with them. */
     company: (me: Member) =>
-      [...members.values()].some((other) => are(me.player, other.player) && apart(me, other) <= SOCIAL.company),
+      [...members.values()].some((other) => are(me, other) && apart(me, other) <= SOCIAL.company),
     /** Said again to a client that has (re)connected. */
     hello(id: number) {
       const me = members.get(id);
@@ -194,6 +202,7 @@ export function createSocial(
     tick(now: number) {
       if (now < next) return;
       next = now + SOCIAL.every;
+      for (const [key, at] of asked) if (now - at >= SOCIAL.askFor) asked.delete(key);
       for (const [id, me] of members) tell(id, me);
     },
     /** Called while the member is still in the map. */
@@ -201,8 +210,10 @@ export function createSocial(
       const me = members.get(id);
       told.delete(id);
       if (!me) return;
-      for (const key of asked) if (key.split('>').includes(me.player)) asked.delete(key);
-      if (me.guest) for (const other of [...(friends.get(me.player) ?? [])]) untie(me.player, other);
+      for (const key of asked.keys()) if (key.split('>').includes(me.player)) asked.delete(key);
+      if (!me.guest) return;
+      for (const other of [...(friends.get(me.player) ?? [])]) untie(me.player, other);
+      friends.delete(me.player);
     },
   };
 }
