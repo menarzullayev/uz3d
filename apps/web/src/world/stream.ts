@@ -8,6 +8,7 @@ import { roadMaterial } from './asphalt.ts';
 import { facadeMaterial } from './facades.ts';
 import type { Instances, Mesh, World } from './prototype.ts';
 import { distance, evict, plan, type View } from './select.ts';
+import { createUploads } from './upload.ts';
 
 const ASSETS = 'assets/';
 const DRAWN = ['terrain', 'water', 'buildings', 'roads'] as const satisfies Layer[];
@@ -37,7 +38,10 @@ export async function startStreaming(ctx: Ctx) {
   const response = await fetch(`${ASSETS}city/manifest.json`);
   if (!response.ok) throw new Error('no city tiles: pnpm --filter @uz3d/pipeline-city tiles');
   const manifest: CityManifest = cityManifest.parse(await response.json());
+  // Unpacking off the main thread, so that a tile that arrives does not hold up a frame.
+  MeshoptDecoder.useWorkers(2);
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const uploads = createUploads();
   const get = async (path: string) => {
     const response = await fetch(ASSETS + path, { signal: AbortSignal.timeout(TIMEOUT) });
     if (!response.ok) throw new Error(`${response.status} ${path}`);
@@ -99,6 +103,8 @@ export async function startStreaming(ctx: Ctx) {
       o.matrixAutoUpdate = false;
     });
     scene.add(group);
+    // Behind the loading screen it all goes at once; later, frames are being drawn and take one mesh each.
+    if (!starting) await uploads.add(group);
     loaded.set(key, { group, bytes, used: clock });
   }
 
@@ -181,6 +187,7 @@ export async function startStreaming(ctx: Ctx) {
 
   let since = 0;
   return (dt: number) => {
+    uploads.step();
     clock += dt;
     since += dt;
     if (since < 0.2) return;

@@ -1,6 +1,7 @@
 // The jobs on screen: money and level, the order panel, the way on the road and the place to go to.
 // It only shows what the server says and sends what the player asks; every rule is decided on the server.
 
+import { EVENTS } from '@uz3d/core/rules/events';
 import { JOB } from '@uz3d/core/rules/jobs';
 import type { PlayCommand, PlayEvent } from '@uz3d/core/rules/messages';
 import * as THREE from 'three';
@@ -46,6 +47,7 @@ const play: Feature = {
     const text = add('p', panel);
     text.setAttribute('aria-live', 'polite');
     const hint = add('p', panel);
+    const holiday = add('p', panel);
     const way = add('p', panel, 'way');
     const arrow = add('span', way);
     arrow.setAttribute('aria-hidden', 'true');
@@ -174,7 +176,16 @@ const play: Feature = {
         // The server repeats a running job right after `me`; one it no longer knows disappears here.
         if (e.type === 'me') {
           goal = undefined; // said again right after, if there is one
+          holiday.textContent = ''; // likewise
           show(undefined);
+        }
+        if (e.type === 'events') {
+          const texts = e.on.map((code) => {
+            const key = `play.event.${code}`;
+            const said = t(key, { percent: EVENTS[code].percent });
+            return said.startsWith(key) ? '' : said; // nothing rather than a bare key, until `ui` has the text
+          });
+          holiday.textContent = texts.filter(Boolean).join(' ');
         }
         if (e.type === 'goal') {
           goal = e;

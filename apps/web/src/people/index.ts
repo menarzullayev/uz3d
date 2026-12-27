@@ -1,8 +1,10 @@
 // People of the city. Service `people`: add, move and remove characters (the player on foot, pedestrians).
 import * as THREE from 'three';
+import type { Day } from '../../../game/src/life/walkers.ts';
 import type { Feature } from '../engine/feature.ts';
 import { followTiles } from '../vehicles/tiles.ts';
 import { type Crowd, createCrowd, loadModel } from './crowd.ts';
+import { movers } from './dodge.ts';
 import { createGround } from './ground.ts';
 import { winterAt } from './looks.ts';
 import { startOnFoot } from './onfoot.ts';
@@ -18,7 +20,7 @@ declare module '../engine/feature.ts' {
 /** Room for everyone on the street and the players around. */
 const CAPACITY = 800;
 let pedestrians: ((dt: number) => void) | undefined;
-let onFoot: ((dt: number) => void) | undefined;
+let onFoot: ReturnType<typeof startOnFoot> | undefined;
 let others: (() => void) | undefined;
 let follow: ((dt: number) => void) | undefined;
 
@@ -62,7 +64,7 @@ export const people: Feature = {
     // The box people of the prototype city give way to ours.
     for (const o of scene.children)
       if (o instanceof THREE.InstancedMesh && o.instanceMatrix.array === world.people.matrices) o.visible = false;
-    // ?walkers=0 leaves the streets empty, ?hour=18 shows the city at that hour.
+    // ?walkers=0 leaves the streets empty, ?hour=18 shows the city at that hour, ?day=feast or friday on such a day.
     const [radius, most] = AROUND[quality.tier];
     const asked = Number(ctx.params.get('walkers') ?? most);
     const hour = ctx.params.get('hour');
@@ -84,8 +86,10 @@ export const people: Feature = {
         radius,
         most: Math.min(asked, CAPACITY - 100),
         hour: hour === null ? undefined : Number(hour),
+        day: (ctx.params.get('day') as Day | null) ?? undefined,
         winter,
         now,
+        movers: movers(ctx, () => onFoot?.parked()),
       });
   },
   update(dt, ctx) {
