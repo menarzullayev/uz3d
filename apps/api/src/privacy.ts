@@ -37,6 +37,8 @@ const SESSION_DAYS = 30;
 const WORDS_DAYS = 365;
 /** Faults and frame rates from players' devices (faults.ts). */
 const FAULT_DAYS = 30;
+/** A tester's report with its picture stays longer: it is work to be done. */
+const REPORT_DAYS = 90;
 const HOUR = 3_600_000;
 const days = (n: number) => sql<Date>`now() - make_interval(days => ${n})`;
 /** A sanction of any kind that holds now: until it ends, the ways into the account stay as they are. */
@@ -418,6 +420,12 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
     );
     await this.step('faults not seen for long', () =>
       this.db.q.deleteFrom('ops.client_error').where('last_seen_at', '<', days(FAULT_DAYS)).execute(),
+    );
+    await this.step('old tester reports', () =>
+      sql`with old as (select id from ops.support_ticket
+          where topic = 'bug' and account_id is null and created_at < ${days(REPORT_DAYS)}),
+        words as (delete from ops.support_message where ticket_id in (select id from old))
+        delete from ops.support_ticket where id in (select id from old)`.execute(this.db.q),
     );
     await this.step('old frame rates', () =>
       this.db.q.deleteFrom('ops.perf_sample').where('at', '<', days(FAULT_DAYS)).execute(),

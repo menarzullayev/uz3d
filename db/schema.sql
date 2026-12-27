@@ -6676,9 +6676,11 @@ create table ops.support_message (
   body text not null,
   file_id uuid,
   is_internal boolean default false not null,
+  picture bytea,
   created_at timestamptz default now() not null,
   updated_at timestamptz default now() not null,
-  primary key (id)
+  primary key (id),
+  check (octet_length(picture) <= 120000)
 );
 create table ops.job (
   id uuid default uuidv7() not null,
@@ -10363,6 +10365,7 @@ comment on table ops.client_error is 'Mijoz xatosi, bir xillari birlashtirilgan'
 comment on table ops.client_error_sample is 'Xato namunasi';
 comment on table ops.perf_sample is 'Tezlik o''lchovi: kadr soni, xotira, yuklanish vaqti';
 comment on table ops.support_ticket is 'Yordam so''rovi';
+comment on column ops.support_message.picture is 'Sinovchi yuborgan o''yin rasmi (JPEG)';
 comment on table ops.support_message is 'Yordam so''rovidagi yozishuv';
 comment on table ops.job is 'Fon ishi';
 comment on table ops.schedule is 'Muntazam ish jadvali';

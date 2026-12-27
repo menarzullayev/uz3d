@@ -35,7 +35,7 @@ export function deviceOf(ua: string, touch: boolean, side: number): string {
   return `${kind} ${system}`;
 }
 
-export function createReporter(send: (path: string, body: object) => void, facts: () => Facts) {
+export function createReporter(send: (path: string, body: object) => unknown, facts: () => Facts) {
   const steps: string[] = [];
   const told = new Set<string>();
   const frames: number[] = [];
@@ -60,6 +60,18 @@ export function createReporter(send: (path: string, body: object) => void, facts
         told.add(key);
         send('faults', { message, stack, ...facts(), steps: [...steps] });
       } catch {}
+    },
+    /** A tester's own sentence (ui/feedback.tsx). True when the server has it. */
+    report(text: string, level: number, picture?: string): Promise<boolean> {
+      const sent = send('faults/report', {
+        text: scrub(text, FAULT.words),
+        level,
+        // the bytes without the `data:image/jpeg;base64,` before them
+        ...(picture && { picture: picture.slice(picture.indexOf(',') + 1) }),
+        ...facts(),
+        steps: [...steps],
+      });
+      return Promise.resolve(sent).then((ok) => ok === true);
     },
     /** `ms` since the frame before; only time on screen counts. */
     frame(ms: number, loadMs: number) {
@@ -89,15 +101,47 @@ export function alsoTell(write: (...what: unknown[]) => void, reporter: Reporter
 
 declare const __RELEASE__: string | undefined;
 
-function post(path: string, body: object) {
+async function post(path: string, body: object): Promise<boolean> {
   const api: string | undefined = import.meta.env.VITE_API_URL;
-  if (!api) return; // no server of ours to tell
-  void fetch(`${api}/${path}`, {
+  if (!api) return false; // no server of ours to tell
+  const json = JSON.stringify(body);
+  return fetch(`${api}/${path}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-    keepalive: true,
-  }).catch(() => {});
+    body: json,
+    // a report made as the page goes away still leaves; a browser allows this only for small ones
+    keepalive: json.length < 60_000,
+  }).then(
+    (answer) => answer.ok,
+    () => false,
+  );
+}
+
+let current: Reporter | undefined;
+let take: (() => HTMLCanvasElement) | undefined;
+
+/** The page says how the picture of the game is drawn (main.ts). */
+export function pictureFrom(draw: () => HTMLCanvasElement): void {
+  take = draw;
+}
+
+/** The game as it looks now, small enough to send; taken in the same task as it is drawn, or the canvas is empty. */
+export function snapshot(): string | undefined {
+  const game = take?.();
+  if (!game) return;
+  const small = document.createElement('canvas');
+  const scale = Math.min(1, 960 / game.width);
+  small.width = Math.round(game.width * scale);
+  small.height = Math.round(game.height * scale);
+  small.getContext('2d')!.drawImage(game, 0, 0, small.width, small.height);
+  // base64 is 4 characters for 3 bytes
+  return [0.7, 0.5, 0.3]
+    .map((quality) => small.toDataURL('image/jpeg', quality))
+    .find((url) => url.length - url.indexOf(',') - 1 <= Math.floor(FAULT.picture / 3) * 4);
+}
+
+export function tellUs(text: string, level: number, picture?: string): Promise<boolean> {
+  return current?.report(text, level, picture) ?? Promise.resolve(false);
 }
 
 function facts(): Facts {
@@ -121,6 +165,7 @@ function facts(): Facts {
 /** Starts listening; called before anything else, so that a game that does not start is told too. */
 export function watchFaults(): Reporter {
   const reporter = createReporter(post, facts);
+  current = reporter;
   addEventListener('error', (e) => reporter.fault(e.error ?? e.message, `at ${e.filename}:${e.lineno}:${e.colno}`));
   addEventListener('unhandledrejection', (e) => reporter.fault(e.reason));
   // what our own code catches and writes to the console (a feature that failed) is a fault too

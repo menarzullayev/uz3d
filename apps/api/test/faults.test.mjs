@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import pg from 'pg';
-import { format, QUERY } from '../../../deploy/faults.mjs';
+import { format, formatReports, QUERY, REPORTS } from '../../../deploy/faults.mjs';
 import { createReporter } from '../../web/src/faults.ts';
 import { createApp } from '../dist/app.js';
 import { Privacy } from '../dist/privacy.js';
@@ -103,6 +103,32 @@ test('the list the test server is read with', async () => {
   );
 });
 
+test("a tester's report is kept with its picture and read with its facts", async () => {
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]).toString('base64');
+  const sent = [];
+  const reporter = createReporter(
+    (path, body) => sent.push(post(path, body)),
+    () => facts,
+  );
+  reporter.step('menu');
+  reporter.report('Buyurtma tugamadi, +998 90 123 45 67', 1, `data:image/jpeg;base64,${jpeg}`);
+  assert.deepEqual(await Promise.all(sent), [204]);
+  const [{ coalesce }] = await rows(REPORTS);
+  const saved = [];
+  const said = formatReports(coalesce, (name, bytes) => {
+    saved.push(bytes.toString('base64'));
+    return name;
+  });
+  assert.match(said, /^1\. BLOCKS .* Buyurtma tugamadi, <number>$/m);
+  assert.match(said, /steps: menu$/m);
+  assert.deepEqual(saved, [jpeg]);
+  const report = { ...facts, steps: [], text: 'x', level: 2 };
+  assert.equal(await post('faults/report', { ...report, picture: 'AAAA' }), 400, 'not a JPEG');
+  assert.equal(await post('faults/report', { ...report, picture: `/9j/${'A'.repeat(200_000)}` }), 400, 'too large');
+  assert.equal(await post('faults/report', { ...report, level: 4 }), 400);
+  assert.equal(await post('faults/report', { ...report, text: '   ' }), 400);
+});
+
 test('what is not a report is refused', async () => {
   assert.equal(await fault('x', { account: 'somebody' }), 400);
   assert.equal(await fault('x'.repeat(301)), 400);
@@ -146,6 +172,7 @@ test('after 30 days faults and frame rates are gone, newer ones stay', async () 
     `update ops.client_error set last_seen_at = now() - interval '31 days' where message = 'Error: the same'`,
   );
   await db.query(`insert into ops.perf_sample (session_hash, at) values ('old', now() - interval '31 days')`);
+  await db.query(`update ops.support_ticket set created_at = now() - interval '91 days'`);
   await app.get(Privacy).sweep();
   assert.deepEqual(
     (await rows('select message from ops.client_error')).map((r) => r.message.split(':')[0]).sort(),
@@ -153,6 +180,7 @@ test('after 30 days faults and frame rates are gone, newer ones stay', async () 
   );
   assert.equal((await rows('select 1 from ops.client_error_sample')).length, 2);
   assert.equal((await rows('select 1 from ops.perf_sample')).length, 1);
+  assert.equal((await rows('select 1 from ops.support_message union all select 1 from ops.support_ticket')).length, 0);
 });
 
 test('an address may send only so much', async () => {

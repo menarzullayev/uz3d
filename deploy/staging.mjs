@@ -8,13 +8,15 @@
 //   node deploy/staging.mjs cache         check what a cache in front of the site may keep
 //   node deploy/staging.mjs iphone        what phones sent from the check page
 //   node deploy/staging.mjs faults        what went wrong on players' devices, the most frequent first
+//   node deploy/staging.mjs reports [dir] what testers wrote, the worst first; their pictures go into dir
 //   node deploy/staging.mjs tunnel check|on|off    the public way in, off unless turned on (deploy/README.md)
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { assetsDir } from '../tools/home.mjs';
 import { check } from './cache.mjs';
-import { format, QUERY } from './faults.mjs';
+import { format, formatReports, QUERY, REPORTS } from './faults.mjs';
 import { reports } from './iphone.mjs';
 import { roadsToSend } from './roads.mjs';
 
@@ -102,6 +104,17 @@ if (command === 'up') {
     }
   };
   console.log(faults.length ? format(faults, mapOf) : 'no fault was reported');
+} else if (command === 'reports') {
+  const reports = JSON.parse(ask('docker exec -i uz3d-db psql -U postgres -d uz3d -At -v ON_ERROR_STOP=1', REPORTS));
+  // outside the repository: a picture is a tester's
+  const folder = path.resolve(wanted ?? path.join(os.tmpdir(), 'uz3d-reports'));
+  fs.mkdirSync(folder, { recursive: true });
+  const save = (name, bytes) => {
+    const file = path.join(folder, path.basename(name));
+    fs.writeFileSync(file, bytes);
+    return file;
+  };
+  console.log(reports.length ? formatReports(reports, save) : 'no report yet');
 } else if (command === 'cache') {
   const wrong = await check(address());
   console.log(wrong.length ? wrong.join('\n') : 'cache rules hold');
@@ -114,7 +127,7 @@ if (command === 'up') {
   await ssh(`sh uz3d/server.sh load ${seconds}`);
 } else {
   console.error(
-    'use: node deploy/staging.mjs up [commit] | rollback | status | down | load [seconds] | backup | drill [dump] | restore <dump> [--no-safety] | assets | cache | tunnel check|on|off | iphone | faults',
+    'use: node deploy/staging.mjs up [commit] | rollback | status | down | load [seconds] | backup | drill [dump] | restore <dump> [--no-safety] | assets | cache | tunnel check|on|off | iphone | faults | reports [dir]',
   );
   process.exit(2);
 }

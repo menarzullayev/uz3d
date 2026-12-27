@@ -3,7 +3,7 @@ import { createClock } from './engine/clock.ts';
 import { createCtx, type Feature, startAll } from './engine/feature.ts';
 import { createPace } from './engine/pace.ts';
 import { chooseTier, createStage } from './engine/stage.ts';
-import { watchFaults } from './faults.ts';
+import { pictureFrom, watchFaults } from './faults.ts';
 
 const found = Object.entries(import.meta.glob<Feature | undefined>('./*/index.ts', { eager: true, import: 'default' }));
 const features = inOrder(
@@ -28,6 +28,10 @@ try {
   ctx.emit('ready', undefined);
   wait.hidden = true;
   faults.step('ready');
+  pictureFrom(() => {
+    stage.render();
+    return stage.canvas;
+  });
   const loaded = performance.now();
   // A computer that is slow for a moment should not blur the picture; phones may.
   const pace = stage.quality.tier === 'high' ? undefined : createPace();

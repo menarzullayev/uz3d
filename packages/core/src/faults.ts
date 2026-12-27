@@ -11,6 +11,9 @@ export const FAULT = {
   device: 60,
   steps: 10,
   step: 40,
+  /** A tester's own sentence, and the picture beside it as JPEG bytes. */
+  words: 500,
+  picture: 120_000,
 } as const;
 
 /** Takes out what could name a person or open a door: query strings, e-mail, long numbers, tokens. */

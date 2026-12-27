@@ -106,6 +106,20 @@ function Menu({ lang, sound, account, near, onFoot, onClose }: MenuProps) {
             </button>
           ),
       )}
+      {/* only where there is a server of ours to tell */}
+      {import.meta.env.VITE_API_URL && (
+        <button
+          type="button"
+          className="uz-btn"
+          onClick={(e) => {
+            // closed first, or the picture would be taken behind this window
+            e.currentTarget.closest('dialog')!.close();
+            void import('./feedback.tsx').then((m) => m.openFeedback(lang));
+          }}
+        >
+          {t('feedback.title')}
+        </button>
+      )}
       <h3>{t('menu.driving')}</h3>
       {/* the car reads this while it drives: no restart */}
       <label className="uz-row">

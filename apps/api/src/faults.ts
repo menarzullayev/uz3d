@@ -28,6 +28,22 @@ const FAULT_BODY = z.strictObject({
   city: name(FAULT.city),
   steps: z.array(z.string().max(FAULT.step)).max(FAULT.steps),
 });
+const REPORT_BODY = z.strictObject({
+  ...FACTS,
+  city: name(FAULT.city),
+  steps: z.array(z.string().max(FAULT.step)).max(FAULT.steps),
+  text: z.string().trim().min(1).max(FAULT.words),
+  /** Blocks, hurts, annoys. */
+  level: z.int().min(1).max(3),
+  /** A JPEG in base64. */
+  picture: z
+    .base64()
+    .max(Math.ceil(FAULT.picture / 3) * 4)
+    .startsWith('/9j/')
+    .optional(),
+});
+/** No new report is taken beyond this many: pictures fill a disk. */
+const REPORTS = 2000;
 const fps = z.number().min(0).max(1000);
 const FRAMES_BODY = z.strictObject({ ...FACTS, fps50: fps, fps5: fps, loadMs: z.int().min(0).max(3_600_000) });
 
@@ -89,6 +105,36 @@ export class FaultsController {
     // the newest: an older one names files of a build that may be gone
     await sql`delete from ops.client_error_sample where error_id = ${id} and id not in
       (select id from ops.client_error_sample where error_id = ${id} order by id desc limit ${SAMPLES})`.execute(
+      this.db.q,
+    );
+  }
+
+  /** A tester's own words. No account: a report must get through when signing in is what broke. */
+  @Post('report')
+  @HttpCode(204)
+  async report(@Body({ schema: REPORT_BODY }) body: z.infer<typeof REPORT_BODY>, @Req() req: FastifyRequest) {
+    this.allow(req, 'report');
+    const picture = body.picture ? Buffer.from(body.picture, 'base64') : null;
+    if (picture && picture.length > FAULT.picture) throw new HttpException('too large', 413);
+    const text = scrub(body.text, FAULT.words);
+    const facts = JSON.stringify({
+      release: body.release,
+      city: body.city,
+      tier: body.tier,
+      device: body.device,
+      steps: body.steps.map((step) => scrub(step, FAULT.step)),
+    });
+    const { rows } = await sql<{ id: string }>`
+      insert into ops.support_ticket (topic, title, priority)
+      select 'bug', ${text.replace(/\s+/g, ' ').slice(0, 80)}, ${body.level}
+      where (select count(*) from ops.support_ticket where topic = 'bug' and account_id is null) < ${REPORTS}
+      returning id`.execute(this.db.q);
+    const ticket = rows[0]?.id;
+    if (!ticket) throw new HttpException('too many reports', 429);
+    await sql`insert into ops.support_message (ticket_id, body, picture) values (${ticket}, ${text}, ${picture})`.execute(
+      this.db.q,
+    );
+    await sql`insert into ops.support_message (ticket_id, body, is_internal) values (${ticket}, ${facts}, true)`.execute(
       this.db.q,
     );
   }
