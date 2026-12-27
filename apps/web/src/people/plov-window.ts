@@ -113,8 +113,9 @@ export function startPlov(t: (key: Key) => string, rnd: () => number = Math.rand
     buttons.push(press(t('nard.close'), () => panel.close()));
     const at = [...row.children].indexOf(document.activeElement as Element);
     row.replaceChildren(...buttons);
-    // The one in the same place, so that the keyboard does not start over.
-    if (panel.open && at >= 0) buttons[Math.min(at, buttons.length - 1)].focus();
+    // The one in the same place, so that the keyboard does not start over. At the end Close, never "new game": a second
+    // Enter would throw the verdict away.
+    if (panel.open && at >= 0) buttons[over ? buttons.length - 1 : Math.min(at, buttons.length - 1)].focus();
   }
 
   addEventListener(
@@ -132,6 +133,7 @@ export function startPlov(t: (key: Key) => string, rnd: () => number = Math.rand
   return () => {
     panel.show();
     draw();
-    row.querySelector('button')?.focus();
+    const buttons = row.querySelectorAll('button');
+    buttons[state.done === STEPS.length ? buttons.length - 1 : 0].focus();
   };
 }
