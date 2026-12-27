@@ -1,0 +1,79 @@
+{
+  "code": "lm-metro-navoiy",
+  "kind": "landmark",
+  "name": {
+    "uz": "Alisher Navoiy bekati",
+    "ru": "Станция метро «Алишер Навоий»",
+    "en": "Alisher Navoiy metro station"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-metro-navoiy/low-0.glb",
+        "bytes": 337740,
+        "sha256": "6c70bedf34ff347658f5a931b040c3f5f4e18c9268e125077dd6d983b4877590",
+        "triangles": 18382
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-metro-navoiy/low-0.glb",
+        "bytes": 337740,
+        "sha256": "6c70bedf34ff347658f5a931b040c3f5f4e18c9268e125077dd6d983b4877590",
+        "triangles": 18382
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-metro-navoiy/low-0.glb",
+        "bytes": 337740,
+        "sha256": "6c70bedf34ff347658f5a931b040c3f5f4e18c9268e125077dd6d983b4877590",
+        "triangles": 18382
+      }
+    ]
+  },
+  "size": [32.2, 108.02, 8.1],
+  "place": {
+    "lon": 69.25437481553524,
+    "lat": 41.320016825025,
+    "yaw": -94.9,
+    "replaces": []
+  },
+  "source": [
+    {
+      "title": "Alisher Navoiy station (own model, pipeline/assets/make/metro-navoiy.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Platform line and entrances: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    },
+    {
+      "title": "Alisher Navoiy metro bekati.jpg",
+      "author": "ShNajimova",
+      "url": "https://commons.wikimedia.org/wiki/File:Alisher_Navoiy_metro_bekati.jpg",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Alisher Navoiy station on Uzbekistan Line of Tashkent Metro in Tashkent Uzbekistan.jpg",
+      "author": "Tim Adams",
+      "url": "https://commons.wikimedia.org/wiki/File:Alisher_Navoiy_station_on_Uzbekistan_Line_of_Tashkent_Metro_in_Tashkent_Uzbekistan.jpg",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Metrostation Alisher Navoiy in Taschkent 1.jpg",
+      "author": "Schokifaktor",
+      "url": "https://commons.wikimedia.org/wiki/File:Metrostation_Alisher_Navoiy_in_Taschkent_1.jpg",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Metrostation Alisher Navoiy in Taschkent 2.jpg",
+      "author": "Schokifaktor",
+      "url": "https://commons.wikimedia.org/wiki/File:Metrostation_Alisher_Navoiy_in_Taschkent_2.jpg",
+      "date": "2026-12-27"
+    }
+  ]
+}

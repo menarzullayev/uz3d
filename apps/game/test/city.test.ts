@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { cityDefaults, ROOM, type Spawn, startPlaces, streetSpawn } from '../src/city.ts';
+import { cityDefaults, cityVersion, ROOM, type Spawn, startPlaces, streetSpawn } from '../src/city.ts';
 
 const street = { drive: true, bridge: false, tunnel: false, kind: 'primary', lanes: [1, 1] as [number, number] };
 
@@ -79,4 +79,32 @@ test('nobody appears inside another: a free place on a street near the wanted on
   const short = startPlaces([{ ...two, line: [0, 0, 30, 0] }]);
   const all = [there, { x: 10, y: 0.7, z: 2 }, { x: 20, y: 0.7, z: -2 }];
   assert.equal(short(wanted, all), wanted);
+});
+
+test('the version of the city is that of its manifest, and a manifest that cannot be read stops nothing', () => {
+  const assets = mkdtempSync(path.join(tmpdir(), 'uz3d-version-'));
+  const said: string[] = [];
+  try {
+    assert.equal(
+      cityVersion(assets, (l) => void said.push(l)),
+      undefined,
+    );
+    assert.match(said[0]!, /manifest is not readable/);
+    mkdirSync(path.join(assets, 'city'));
+    const manifest = {
+      format: 1,
+      version: 'a1b2c3',
+      created: '2026-12-27T00:00:00Z',
+      sources: [],
+      layers: {},
+      logic: [],
+    };
+    writeFileSync(path.join(assets, 'city', 'manifest.json'), JSON.stringify(manifest));
+    assert.equal(
+      cityVersion(assets, (l) => void said.push(l)),
+      'a1b2c3',
+    );
+  } finally {
+    rmSync(assets, { recursive: true, force: true });
+  }
 });
