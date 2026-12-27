@@ -8,9 +8,11 @@ interface Props {
   closeLabel: string;
   onClose(): void;
   children: ReactNode;
+  /** A door: answered, not dismissed. No ✕, no Escape, no backdrop; this stands in the corner instead. */
+  stays?: ReactNode;
 }
 
-export function Sheet({ title, closeLabel, onClose, children }: Props) {
+export function Sheet({ title, closeLabel, onClose, children, stays }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useId();
   const onBackdrop = useRef(false);
@@ -18,6 +20,8 @@ export function Sheet({ title, closeLabel, onClose, children }: Props) {
   useLayoutEffect(() => {
     const dialog = ref.current!;
     if (!dialog.open) dialog.showModal();
+    // a door starts at its title, not on the first language button, where the ring would read as "chosen"
+    if (dialog.hasAttribute('tabindex')) dialog.focus();
     // a pressed button that goes away drops the focus on the page: its keys must not drive the car either
     const stray = (e: KeyboardEvent) => !dialog.contains(e.target as Node) && e.stopPropagation();
     addEventListener('keydown', stray, true);
@@ -29,7 +33,9 @@ export function Sheet({ title, closeLabel, onClose, children }: Props) {
   return (
     <dialog
       ref={ref}
-      className="uz uz-sheet"
+      tabIndex={stays ? -1 : undefined}
+      className={stays ? 'uz uz-sheet uz-door' : 'uz uz-sheet'}
+      onCancel={(e) => stays && e.preventDefault()}
       aria-labelledby={heading}
       // the event comes late: if the window is open again (React runs effects twice in development), ignore it
       onClose={(e) => !e.currentTarget.open && onClose()}
@@ -37,15 +43,21 @@ export function Sheet({ title, closeLabel, onClose, children }: Props) {
       onPointerDown={(e) => {
         onBackdrop.current = e.target === e.currentTarget;
       }}
-      onClick={(e) => onBackdrop.current && e.target === e.currentTarget && e.currentTarget.close()}
+      onClick={(e) => !stays && onBackdrop.current && e.target === e.currentTarget && e.currentTarget.close()}
       // keys typed in a window must not drive the car behind it
-      onKeyDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        // before the browser makes a `cancel` of it: the second Escape would close a door that only refused the first
+        if (stays && e.key === 'Escape') e.preventDefault();
+      }}
     >
       <header className="uz-sheet__head">
         <h2 id={heading}>{title}</h2>
-        <button type="button" className="uz-btn" aria-label={closeLabel} onClick={() => ref.current!.close()}>
-          ✕
-        </button>
+        {stays ?? (
+          <button type="button" className="uz-btn" aria-label={closeLabel} onClick={() => ref.current!.close()}>
+            ✕
+          </button>
+        )}
       </header>
       <div className="uz-ikat" aria-hidden="true" />
       <div className="uz-sheet__body">{children}</div>

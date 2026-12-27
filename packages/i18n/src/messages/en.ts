@@ -3,6 +3,7 @@ import type uz from './uz.ts';
 const METRO = 'The Tashkent metro opened in 1977; this is one of its stations.';
 
 export default {
+  'app.name': 'UzLife',
   'app.title': 'Tashkent',
   'load.wait': 'Loading Tashkent',
   'city.renewed': 'The city was renewed. The page will reload when you stop.',
@@ -94,9 +95,12 @@ export default {
   'net.adults.title': 'For adults only',
   'net.adults.text':
     'This server takes players of 18 and over right now. If you are 18 or over and have not said your age yet, say it in the account window.',
-  'net.adults.ask': 'This place is for people 18 and over. Before you come in, tell us your date of birth.',
+  'app.tagline': 'A living Tashkent in your browser',
+  'door.test': 'This is a test: some things may break.',
+  'door.enter': 'Come in',
+  'door.once': 'The date is kept once.',
   'net.adults.teen':
-    'Thank you for telling us the truth. For now this place is for adults only; when it opens to younger players, we will be glad to see you.',
+    'Thank you for telling us the truth. For now this city is for grown-ups; we will welcome you the day it opens to you.',
   'net.adults.action': 'Open the account',
   'net.signed-out.title': 'Signed out',
   'net.signed-out.text': 'Your session has ended. Sign in again to go on.',

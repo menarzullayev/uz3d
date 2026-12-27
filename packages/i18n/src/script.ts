@@ -44,8 +44,8 @@ const ENDINGS =
   /^(?:lar|ni|ning|ga|da|dan|dagi|gaça|day|dek|ça|çi|lik|li|siz|si|i|im|ing|imiz|ingiz|m|ng|miz|ngiz|mi)*$/;
 
 function word(latin: string): string {
-  // Uzbek has neither C nor W: a word with one is a name such as "Click" or "WiFi"
-  if (/[cw]/i.test(latin)) return latin;
+  // Uzbek has neither C nor W: a word with one is a name such as "Click" or "WiFi". The game's own name stays too.
+  if (/[cw]/i.test(latin) || latin.startsWith('UzLife')) return latin;
   const lower = latin.toLowerCase();
   let out = '';
   let from = 0;

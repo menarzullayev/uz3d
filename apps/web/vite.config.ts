@@ -42,6 +42,20 @@ export default defineConfig({
   define: { __RELEASE__: JSON.stringify(process.env.UZ3D_RELEASE || 'dev') },
   plugins: [
     {
+      // The public address is not written in the repository: the build is given it (VITE_SITE). Without it the link
+      // picture is relative and the page names no address of its own.
+      name: 'site-address',
+      transformIndexHtml: {
+        order: 'pre',
+        handler(html: string) {
+          const site = process.env.VITE_SITE?.replace(/\/$/, '');
+          return site
+            ? html.replaceAll('%VITE_SITE%', site)
+            : html.replace(/\s*<meta property="og:url"[^>]*>/, '').replaceAll('%VITE_SITE%', '.');
+        },
+      },
+    },
+    {
       name: 'assets',
       configureServer: (s) => void s.middlewares.use('/assets', assets),
       configurePreviewServer: (s) => void s.middlewares.use('/assets', assets),

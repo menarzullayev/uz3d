@@ -3,7 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title data-i18n="app.title">Toşkent</title>
+  <title data-i18n="app.name">UzLife</title>
+  <meta name="theme-color" content="#0f3d82">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/icon-180.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="%VITE_SITE%/">
+  <meta property="og:title" content="UzLife">
+  <meta property="og:description" content="Brauzerdagi jonli Toşkent. Живой Ташкент в браузере.">
+  <meta property="og:image" content="%VITE_SITE%/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <link rel="stylesheet" href="/src/ui/theme.css">
   <link rel="stylesheet" href="/src/ui/hud.css">
 </head>
@@ -48,7 +59,13 @@
   <p id="street" role="status"></p>
   <p id="clock" hidden><span data-i18n="hud.clock">Şahar vaqti</span> <time></time></p>
   <p id="renewed" role="status"></p>
-  <div id="wait" data-i18n="load.wait" data-i18n-failed="load.failed" data-failed="Yuklab bölmadi. Internetni tekşirib, sahifani yangilang.">Toşkent yuklanmoqda</div>
+  <div id="wait" data-i18n-failed="load.failed" data-failed="Yuklab bölmadi. Internetni tekşirib, sahifani yangilang.">
+    <img src="/favicon.svg" alt="" width="72" height="72">
+    <p class="uz-brand" data-i18n="app.name">UzLife</p>
+    <p data-i18n="app.tagline">Brauzerdagi jonli Toşkent</p>
+    <p data-i18n="load.wait">Toşkent yuklanmoqda</p>
+    <progress aria-label="Toşkent yuklanmoqda" data-i18n-label="load.wait"></progress>
+  </div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

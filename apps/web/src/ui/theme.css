@@ -191,6 +191,32 @@
   font: 600 1.5rem / 1.15 var(--uz-figures);
 }
 
+/* the door to the city: the whole screen of a phone, a side panel with the city behind on a computer */
+.uz-sheet.uz-door {
+  height: 100%;
+  max-height: 100%;
+  margin: 0;
+  border-radius: 0;
+}
+
+.uz-sheet.uz-door:focus {
+  outline: 0;
+}
+
+.uz-door .uz-sheet__head h2 {
+  font-size: 3rem;
+  line-height: 1.1;
+}
+
+.uz-door__lang button {
+  min-height: 44px;
+}
+
+.uz-door__what {
+  margin: 0;
+  font: 600 1.25rem / 1.3 var(--uz-figures);
+}
+
 .uz-ikat {
   flex: none;
   height: 9px;

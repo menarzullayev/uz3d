@@ -1,10 +1,11 @@
 // Why the line to the city is shut, and what the player can do about it. Loaded only when that happens.
-import { type Key, type Lang, translate } from '@uz3d/i18n';
+import { type Key, LANG_NAMES, type Lang, translate } from '@uz3d/i18n';
 import { useEffect, useState } from 'react';
 import type { Account, Me, Result } from '../net/account.ts';
 import { AgeQuestion } from './account.tsx';
+import { read, write, YOUNG_KEY } from './settings.ts';
 import { Sheet, show } from './sheet.tsx';
-import { doorFor, type Stopped } from './stopped.ts';
+import { doorFor, type Stopped, youngToday } from './stopped.ts';
 
 interface Door {
   lang: Lang;
@@ -14,6 +15,15 @@ interface Door {
   close(): void;
 }
 
+/** The game starts again in that language: the whole of it, not only this window. */
+const speak = (lang: Lang) => {
+  const query = new URLSearchParams(location.search);
+  query.set('lang', lang);
+  location.search = query.toString();
+};
+const young = () => youngToday(read(YOUNG_KEY), Date.now());
+
+/** The door to an adults-only city: the date is asked before anybody is turned away, and whoever is young is thanked. */
 function AdultsDoor({ lang, account, open, close }: Door) {
   const t = (key: Key) => translate(lang, key);
   // null: still asking the service
@@ -23,28 +33,60 @@ function AdultsDoor({ lang, account, open, close }: Door) {
   useEffect(() => void account.me().then(setMe), []);
   const hear = (r: Result) => {
     setBusy(false);
-    // an adult: the line comes in by itself
-    if (r.ok) return r.me.age === 'adult' ? close() : setMe(r.me);
+    if (r.ok) {
+      setSaid(undefined);
+      // an adult: the line comes in by itself
+      if (r.me.age === 'adult') return close();
+      write(YOUNG_KEY, String(Date.now()));
+      return setMe(r.me);
+    }
     setSaid(`account.why.${r.why}`);
+    // not the form that was filled for one account, standing under another
+    setMe(null);
     void account.me().then(setMe);
   };
-  const stands = me === null ? undefined : doorFor(me);
+  const stands = me === null ? undefined : doorFor(me, young());
+  const line = { ask: 'door.test', teen: 'net.adults.teen', text: 'net.adults.text' } as const;
   return (
-    <Sheet title={t('net.adults.title')} closeLabel={t('ui.close')} onClose={close}>
+    <Sheet
+      title={t('app.name')}
+      closeLabel={t('ui.close')}
+      onClose={close}
+      stays={
+        <div className="uz-seg uz-door__lang">
+          {(['uz', 'ru'] as const).map((code) => (
+            <button
+              key={code}
+              type="button"
+              lang={code}
+              aria-pressed={lang.startsWith(code)}
+              onClick={() => speak(code)}
+            >
+              {LANG_NAMES[code]}
+            </button>
+          ))}
+        </div>
+      }
+    >
       <div className="uz-account">
-        <p data-passing>{t(stands ? `net.adults.${stands}` : 'account.loading')}</p>
+        <p className="uz-door__what">{t('app.tagline')}</p>
+        <p data-passing role="status">
+          {t(stands ? line[stands] : 'account.loading')}
+        </p>
         <p role="status">{said ? t(said) : ''}</p>
         {stands === 'ask' && (
           <AgeQuestion
             lang={lang}
             off={busy}
+            go="door.enter"
+            note="door.once"
             save={(born) => {
               setBusy(true);
               void account.declareAge(born).then(hear);
             }}
           />
         )}
-        {(stands === 'teen' || stands === 'text') && (
+        {stands === 'text' && (
           <button
             type="button"
             className="uz-btn"
@@ -53,7 +95,7 @@ function AdultsDoor({ lang, account, open, close }: Door) {
               open();
             }}
           >
-            {t(stands === 'text' ? 'net.adults.action' : 'account.title')}
+            {t('net.adults.action')}
           </button>
         )}
       </div>
@@ -66,7 +108,8 @@ function AdultsDoor({ lang, account, open, close }: Door) {
  * age. A full server is only waited for, so its notice just closes; the other notices start the page again.
  */
 export function openNotice(lang: Lang, why: Stopped, account?: () => void, service?: Account): void {
-  if (why === 'adults' && account && service) {
+  // an account under 12 is closed outright: who answered young at this door gets its kind words, not "you cannot enter"
+  if ((why === 'adults' || (why === 'closed' && read(YOUNG_KEY) !== null)) && account && service) {
     show((close) => <AdultsDoor lang={lang} account={service} open={account} close={close} />);
     return;
   }
