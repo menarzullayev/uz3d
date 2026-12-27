@@ -47,6 +47,7 @@ let caseFile = {
 };
 let refusal: string | undefined;
 let full = false;
+let bare = false;
 const asked: string[] = [];
 Object.assign(globalThis, {
   fetch: async (url: string, o: RequestInit) => {
@@ -65,7 +66,9 @@ Object.assign(globalThis, {
           ? [row]
           : full && path.endsWith('page=0')
             ? Array.from({ length: 100 }, (_, i) => ({ ...row, id: `d${i}`, at: AT }))
-            : [{ ...row, at: AT }];
+            : bare && path.endsWith('page=1')
+              ? []
+              : [{ ...row, at: AT }];
     return new Response(JSON.stringify(answer), { status: 200 });
   },
 });
@@ -152,4 +155,15 @@ test('decided cases come newest first with their day, a hundred to a page', asyn
   assert.equal(asked.at(-1), '/mod/cases?state=done&page=1');
   assert.equal(button(en('panel.page.older')).disabled, true);
   assert.equal(document.activeElement, all('.panel-row')[0]);
+});
+
+test('the chosen tab keeps its list, and a page past the last one hands the focus to the way back', async () => {
+  await press(en('panel.page.newer'));
+  await press(en('panel.decided'));
+  assert.equal(all('.panel-row').length, 100);
+
+  bare = true;
+  await press(en('panel.page.older'));
+  assert.equal(all('.panel-row').length, 0);
+  assert.equal(document.activeElement?.textContent, en('panel.page.newer'));
 });

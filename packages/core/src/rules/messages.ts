@@ -102,6 +102,8 @@ export const playEvent = z.discriminatedUnion('type', [
     target: z.tuple([z.number(), z.number()]),
     /** The way there by road from where the car was, x, z, x, z, ... */
     route: z.array(z.number()),
+    /** The road's height at each point of the route, m: over a bridge it is not the ground's. */
+    heights: z.array(z.number()).optional(),
     fare: whole,
     /** Paid for fuel, when done. */
     fuel: whole.optional(),
