@@ -9,7 +9,12 @@ export function why(reply: Reply): Key {
   if (reply === 'unreached') return 'account.why.failed';
   // only a session made in the last minutes may take the data out or remove the account
   if (reply.status === 403) return 'account.data.stale';
-  if (reply.status === 429) return 'account.export.many';
+  if (reply.status === 401) return 'account.data.ended';
+  // the service also limits how often one network may ask anything
+  if (reply.status === 429)
+    return (reply.data as { message?: string } | undefined)?.message === 'too many exports'
+      ? 'account.export.many'
+      : 'account.too-fast';
   return 'account.why.failed';
 }
 
