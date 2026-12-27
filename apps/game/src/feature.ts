@@ -51,6 +51,8 @@ export interface GameFeature {
   name: string;
   /** Names of features that must start earlier. If one of them fails to start, this one is left out as well. */
   after?: string[];
+  /** The server does not start without it: what keeps people out must not be left out quietly. */
+  required?: boolean;
   start?(ctx: GameCtx): void | Promise<void>;
   /** Where this one should appear, [x, y, z, yaw], asked before the welcome. Nothing: the city's start. */
   spawn?(who: Identity): Promise<[number, number, number, number] | undefined>;

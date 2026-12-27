@@ -194,6 +194,7 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
 
   return {
     name: 'moderation',
+    required: true,
     start(c) {
       ctx = c;
       c.provide('moderation', { blocked, cut });

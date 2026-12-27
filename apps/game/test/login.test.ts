@@ -190,4 +190,10 @@ test('where others can reach it the server does not start without the key and th
   assert.equal(r.status, 1);
   assert.doesNotMatch(r.stderr, /can be reached by others/);
   assert.match(r.stderr, /port 0 is busy/, 'it got as far as listening');
+
+  // a database address that does not parse: no start without the bans, and the address stays out of the log
+  const broken = start({ DATABASE_URL: 'postgres://127.0.0.1:99999999/marker-of-the-address' });
+  assert.equal(broken.status, 1);
+  assert.match(broken.stderr, /moderation did not start/);
+  assert.doesNotMatch(broken.stderr + broken.stdout, /marker-of-the-address/);
 });

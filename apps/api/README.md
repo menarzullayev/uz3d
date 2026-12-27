@@ -241,4 +241,4 @@ Kalit juftini yasaş (ekranga çiqmaydi, faylga qoşiladi):
 node apps/api/scripts/ticket-keys.mjs <API env fayli> <öyin env fayli>
 ```
 
-Öyin serveri `127.0.0.1` dan boşqa manzilda (`GAME_HOST`) `TICKET_PUBLIC_KEY` va `DATABASE_URL` siz işga tuşmaydi.
+Öyin serveri `127.0.0.1` dan boşqa manzilda (`GAME_HOST`) `TICKET_PUBLIC_KEY` va `DATABASE_URL` siz işga tuşmaydi. Moderatsiya qismi işga tuşmasa (manzil xato yozilgan), server ham tuşmaydi.
