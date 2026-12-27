@@ -1,3 +1,7 @@
+import { readFileSync } from 'node:fs';
+// @ts-expect-error plain JavaScript helper shared with the command line tools
+import { assetsDir } from '../../../tools/home.mjs';
+import { cityDefaults, type Spawn, streetSpawn } from './city.ts';
 import { findFeatures } from './feature.ts';
 import { ticketIdentify } from './identify.ts';
 import { startServer } from './server.ts';
@@ -8,6 +12,19 @@ const number = (name: string, fallback: number) => {
   if (!Number.isInteger(v) || v < 0) throw new Error(`${name} must be a whole number`);
   return v;
 };
+let assets: string | undefined;
+try {
+  assets = assetsDir() as string;
+} catch {
+  // neither UZ3D_ASSETS nor a git checkout: only what is named by hand
+}
+const roads = cityDefaults(process.env, assets, console.log);
+// The straightest street near Amir Temur square, for the prototype and when the city's roads are not built.
+let spawn: Spawn = [43.63, 0.7, -191.71, 2.9696];
+// shortcut: the road graph is read here and again by play and traffic; share it when starting gets slow.
+if (roads && process.env.GAME_CITY !== 'prototype')
+  spawn = streetSpawn(JSON.parse(readFileSync(roads, 'utf8')).roads) ?? spawn;
+console.log(`start: ${spawn.map((v) => v.toFixed(1)).join(' ')}`);
 const features = await findFeatures();
 const adults = process.env.GAME_ADULTS_ONLY || '0';
 // `true` or `yes` must not quietly open an 18+ server to everybody
@@ -18,9 +35,8 @@ const server = await startServer({
   host: process.env.GAME_HOST ?? '127.0.0.1',
   port: number('GAME_PORT', 4500),
   maxPlayers: number('GAME_MAX_PLAYERS', 600),
-  city: process.env.GAME_CITY ?? 'prototype',
-  // The straightest street near Amir Temur square. The real start (last place, home) comes with accounts.
-  spawn: [43.63, 0.7, -191.71, 2.9696],
+  city: process.env.GAME_CITY as string,
+  spawn,
   features,
   identify: key ? ticketIdentify(checkingKey(key)) : undefined,
   adultsOnly: adults === '1',

@@ -7,6 +7,8 @@ const TOP_SPEED = 75;
 const TOP_WALK = 9;
 /** How far from its car a person can still get in, metres. */
 const REACH = 6;
+/** Farther above or below than this the car is on another deck: a bridge over one's head is not beside one. */
+const DECK = 3;
 /** Getting in or out again takes at least this long, ms: every change is told to everybody around. */
 const DOOR = 1000;
 /** How long a client may say it sits in a car that is out of reach, before it is sat in it. */
@@ -95,6 +97,7 @@ export class World {
     }
     if (now - b.door < DOOR) return;
     if (b.car) {
+      if (Math.abs(b.car.y - b.y) > DECK) return;
       const away = Math.hypot(b.car.x - b.x, b.car.z - b.z);
       if (away > REACH) {
         // The client already sits: the places agree, so nothing would correct it and everybody would go on seeing a
