@@ -35,6 +35,7 @@ const appeal = (id: string, own: boolean) => ({
   own,
 });
 
+const AT = '2026-12-26T09:00:00Z';
 const posted: [string, unknown][] = [];
 let caseFile = {
   player: 'CODE1',
@@ -45,6 +46,8 @@ let caseFile = {
   sanctions: [] as unknown[],
 };
 let refusal: string | undefined;
+let full = false;
+const asked: string[] = [];
 Object.assign(globalThis, {
   fetch: async (url: string, o: RequestInit) => {
     const path = url.replace('/api', '');
@@ -53,11 +56,16 @@ Object.assign(globalThis, {
       if (refusal) return new Response(JSON.stringify({ message: refusal }), { status: 409 });
       return new Response(null, { status: 204 });
     }
+    asked.push(path);
     const answer = path.startsWith('/mod/cases/')
       ? caseFile
       : path.startsWith('/mod/appeals')
         ? [appeal('a1', true), appeal('a2', false)]
-        : [row];
+        : !path.includes('state=done')
+          ? [row]
+          : full && path.endsWith('page=0')
+            ? Array.from({ length: 100 }, (_, i) => ({ ...row, id: `d${i}`, at: AT }))
+            : [{ ...row, at: AT }];
     return new Response(JSON.stringify(answer), { status: 200 });
   },
 });
@@ -129,4 +137,19 @@ test("one's own appeal cannot be decided; the other says whom it is about and ho
   await act(async () => (other.querySelectorAll('.panel-acts button')[0] as HTMLButtonElement).click());
   await settle();
   assert.ok(all('.panel-sure legend')[0].textContent?.includes('(CODE-a2)'));
+});
+
+test('decided cases come newest first with their day, a hundred to a page', async () => {
+  full = true;
+  await press(en('panel.decided'));
+  assert.equal(asked.at(-1), '/mod/cases?state=done&page=0');
+  const day = new Intl.DateTimeFormat('en-GB', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(AT));
+  assert.ok(all('.panel-row')[0].textContent?.includes(en('panel.at', { date: day })));
+  const button = (text: string) => all('.panel-acts button').find((b) => b.textContent === text) as HTMLButtonElement;
+  assert.equal(button(en('panel.page.newer')).disabled, true);
+
+  await press(en('panel.page.older'));
+  assert.equal(asked.at(-1), '/mod/cases?state=done&page=1');
+  assert.equal(button(en('panel.page.older')).disabled, true);
+  assert.equal(document.activeElement, all('.panel-row')[0]);
 });

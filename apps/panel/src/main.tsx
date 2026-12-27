@@ -12,6 +12,7 @@ import {
   type CaseFile,
   client,
   type Decision,
+  PER_PAGE,
   type Report,
   storedSession,
   type Trouble,
@@ -159,8 +160,9 @@ function AppealItem({ a, busy, send }: { a: Appeal; busy: boolean; send(state: '
 }
 
 function Panel() {
-  // 'decided' holds the cases that ended in a sanction: a mistake is taken back from there
+  // 'decided' holds what was decided, newest first: a mistake is taken back from there
   const [tab, setTab] = useState<'cases' | 'decided' | 'appeals'>('cases');
+  const [page, setPage] = useState(0);
   const [cases, setCases] = useState<Case[]>();
   const [appeals, setAppeals] = useState<Appeal[]>();
   const [open, setOpen] = useState<{ id: string; file: CaseFile; fresh?: ReadonlySet<string> }>();
@@ -173,6 +175,7 @@ function Panel() {
   // a case or a list that answers after something else was chosen is not shown
   const opened = useRef(0);
   const listed = useRef(0);
+  const turned = useRef(false);
 
   const fail = (why: Trouble) => {
     setTrouble(why);
@@ -195,7 +198,7 @@ function Panel() {
       fail(a.trouble);
       return a.trouble;
     }
-    const a = await call<Case[]>(tab === 'cases' ? '/mod/cases' : '/mod/cases?state=decided');
+    const a = await call<Case[]>(tab === 'cases' ? '/mod/cases' : `/mod/cases?state=done&page=${page}`);
     if (mine !== listed.current) return;
     if ('data' in a) return void setCases(a.data);
     fail(a.trouble);
@@ -204,7 +207,13 @@ function Panel() {
   // every look is written to the audit log, so nothing is fetched on a timer
   useEffect(() => {
     void load();
-  }, [tab]);
+  }, [tab, page]);
+  // another page was asked for: the focus goes to its top
+  useEffect(() => {
+    if (!turned.current || !cases) return;
+    turned.current = false;
+    if (cases[0]) rows.current.get(cases[0].id)?.focus();
+  }, [cases]);
   // after the drawing: an empty status line is not there to take the focus before
   useEffect(() => {
     if (saved || trouble) status.current?.focus();
@@ -227,6 +236,12 @@ function Panel() {
   const close = () => {
     opened.current++;
     setOpen(undefined);
+  };
+  const turn = (to: number) => {
+    turned.current = true;
+    setPage(to);
+    setCases(undefined);
+    close();
   };
   const send = async (path: `/${string}`, body: object) => {
     opened.current++;
@@ -286,6 +301,7 @@ function Panel() {
                 disabled={busy}
                 onClick={() => {
                   setTab(k);
+                  setPage(0);
                   setCases(undefined);
                   close();
                 }}
@@ -330,7 +346,9 @@ function Panel() {
                             {t('panel.count', { n: Number(c.reports) })}
                             {c.priority === 1 ? `. ${t('panel.urgent')}` : ''}
                           </small>
-                          {tab === 'cases' && (
+                          {c.at ? (
+                            <small>{t('panel.at', { date: when(c.at) })}</small>
+                          ) : (
                             <small data-late={late || undefined}>
                               {t(late ? 'panel.overdue' : 'panel.due', { date: when(c.due) })}
                             </small>
@@ -341,6 +359,21 @@ function Panel() {
                   );
                 })}
               </ul>
+              {tab === 'decided' && (page > 0 || cases.length === PER_PAGE) && (
+                <div className="panel-acts">
+                  <button type="button" className="uz-btn" disabled={busy || !page} onClick={() => turn(page - 1)}>
+                    {t('panel.page.newer')}
+                  </button>
+                  <button
+                    type="button"
+                    className="uz-btn"
+                    disabled={busy || cases.length < PER_PAGE}
+                    onClick={() => turn(page + 1)}
+                  >
+                    {t('panel.page.older')}
+                  </button>
+                </div>
+              )}
             </div>
             <div className="panel-case">
               {open ? (
