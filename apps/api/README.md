@@ -73,7 +73,7 @@ Faqat öyin buyumlari sotiladi (0001.A3); pulli quti sotilmaydi (yurist xulosasi
 
 Sotib oliş uçun: kirgan (mehmon emas), tuğilgan sanasini aytgan, 18 yoşdan katta, jazosiz akkaunt. Ota-ona
 tasdiği bilan bola xaridi hali qurilmagan. Xarajat chegaralari (`pay.spending_limit`) buyurtma paytida
-tekşiriladi. Bitta buyum uçun bir vaqtda bitta tölov. Tölanmagan buyurtma 12 soatdan keyin keyingi buyurtmada
+tekşiriladi. Xarajat buyurtma ochilgan kunga yoziladi (tölov keyingi kunga ötsa ham). Bitta buyum uçun bir vaqtda bitta tölov. Tölanmagan buyurtma 12 soatdan keyin keyingi buyurtmada
 yopiladi. Tölov kelganda buyum `pay.entitlement` ga yoziladi (öyin serveri uni hali öqimaydi), buxgalteriyaga
 ikki tomonlama yozuv va fiskal çek `pending` holatda tuşadi: fiskal terminal hali ulanmagan.
 
@@ -82,14 +82,18 @@ ikki tomonlama yozuv va fiskal çek `pending` holatda tuşadi: fiskal terminal h
 `PAY_MODE` berilmasa hammasi yopiq. `PAY_MODE=test` — sinov rejimi. `PAY_MODE=live` hozir rad etiladi: haqiqiy
 pul Click yoki Payme şartnomasidan keyin, `src/pay.ts` dagi `CONTRACT` ni özgartirgan PR bilan oçiladi.
 
-| Özgaruvçi                                                   | Nima                                          |
-| ----------------------------------------------------------- | --------------------------------------------- |
-| `PAYME_MERCHANT_ID`, `PAYME_KEY`                            | kassa raqami va **sinov** kaliti (`TEST_KEY`) |
-| `CLICK_SERVICE_ID`, `CLICK_MERCHANT_ID`, `CLICK_SECRET_KEY` | Click bergan qiymatlar                        |
+| Özgaruvçi                                                   | Nima                                                                                    |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `PAYME_MERCHANT_ID`, `PAYME_KEY`                            | kassa raqami va **sinov** kaliti (`TEST_KEY`)                                           |
+| `CLICK_SERVICE_ID`, `CLICK_MERCHANT_ID`, `CLICK_SECRET_KEY` | Click bergan qiymatlar                                                                  |
+| `CLICK_TEST_SERVICE`                                        | `1`: bu kalitlar pul olmaydigan sinov xizmatiniki; bösh bölsa sinov rejimida Click öçiq |
 
 Kaliti yöq provayder öçiq va bu logda aytiladi. Sinov rejimida Payme havolasi `test.paycom.uz` ga olib boradi.
 Click ning sinov sahifasi yöq, şuning uçun havola berilmaydi (`checkout: null`): Click ning tekşiruv dasturiga
-buyurtma raqami beriladi.
+buyurtma raqami beriladi. Click da faqat oxirgi `Prepare` tranzaksiyasi yakunlanadi: boşqasi `-6` oladi.
+
+Sinov rejimida ochilgan tölovlar `pay.payment.is_test` bilan belgilanadi; haqiqiy rejim oçilişidan oldin ular
+orqali berilgan buyumlar qaytarib olinadi.
 
 Sotuvga qöyiş (hozir qölda, bazada): `pay.sku` (`kind = 'game_item'`) va unga `UZS` da `pay.price`.
 

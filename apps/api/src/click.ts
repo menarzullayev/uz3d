@@ -2,7 +2,7 @@
 // (Complete: the money is taken), signed with MD5 over the values and our secret. Always answered 200.
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
 import { Body, Controller, HttpCode, Post, ServiceUnavailableException } from '@nestjs/common';
-import { type Kysely, sql } from 'kysely';
+import type { Kysely } from 'kysely';
 import { z } from 'zod';
 import { Db, type Tables } from './db.ts';
 import { cancel, expired, findPayment, Pay, type Payment, record, refusal, type Shop, settle } from './pay.ts';
@@ -79,24 +79,33 @@ export class ClickController {
     if (b.action !== '0' && b.action !== '1') return { ...echo, ...answer(-3) };
     // our numbers are letters and digits; anything else is not worth a question to the database
     if (!/^[A-Z0-9]{1,32}$/.test(b.merchant_trans_id)) return { ...echo, ...answer(-5) };
-    return this.db.q.transaction().execute(async (q) => {
+    const taken = async (q: Kysely<Tables>) => {
       const p = await findPayment(q, 'click', { number: b.merchant_trans_id });
       const reply = p ? { ...echo, ...(await this.step(q, b, p)) } : { ...echo, ...answer(-5) };
       const { sign_string: _, ...payload } = b;
       await record(q, 'click', {
-        id: `${b.click_trans_id}:${b.action}`,
+        id: `${b.click_trans_id}:${b.action}:${reply.error}`,
         method: b.action === '0' ? 'Prepare' : 'Complete',
         payment: p?.id ?? null,
         payload,
         response: reply,
       });
       return reply;
-    });
+    };
+    return this.db.q
+      .transaction()
+      .execute(taken)
+      .catch((e: Error) => {
+        console.error('click:', e.message);
+        return { ...echo, ...answer(-7) };
+      });
   }
 
   private async step(q: Kysely<Tables>, b: Form, p: Payment) {
     const completing = b.action === '1';
-    if (completing && b.merchant_prepare_id !== String(p.prepare_no)) return answer(-6);
+    // only the transaction of the latest Prepare completes: any other is refused, and Click gives its money back
+    if (completing && (b.merchant_prepare_id !== String(p.prepare_no) || b.click_trans_id !== p.external_id))
+      return answer(-6);
     if (tiyin(b.amount) !== p.amount) return answer(-2);
     if (p.state === 'succeeded') return answer(-4);
     if (p.state !== 'created' && p.state !== 'pending') return answer(-9);
@@ -105,7 +114,6 @@ export class ClickController {
       return answer(-9);
     }
     if (completing) {
-      await sql`update pay.payment set external_id = ${b.click_trans_id} where id = ${p.id}`.execute(q);
       await settle(q, p);
       return { ...answer(0), merchant_confirm_id: p.prepare_no };
     }

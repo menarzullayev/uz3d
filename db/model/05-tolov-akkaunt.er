@@ -67,6 +67,7 @@ table payment | To'lov urinishi
   prepare_no int uk | Click ga qaytariladigan butun son (merchant_prepare_id)
   provider_time ts | Provayder tranzaksiyani yaratgan vaqt (Payme)
   cancelled_at ts
+  is_test bool! =false | Sinov rejimida ochilgan: haqiqiy pul emas
   uk(provider_id,external_id)
 table payment_event | Provayderdan kelgan xabar, takrorlansa ikki marta hisoblanmaydi
   payment_id >? pay.payment

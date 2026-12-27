@@ -53,8 +53,12 @@ export function configuredShop(env = process.env, say: (line: string) => void = 
   }
   const shop: Shop = { mode: mode as Shop['mode'] };
   const { CLICK_SERVICE_ID: service, CLICK_MERCHANT_ID: merchant, CLICK_SECRET_KEY: secret } = env;
-  if (service && merchant && secret) shop.click = { service, merchant, secret };
-  else say('CLICK_SERVICE_ID, CLICK_MERCHANT_ID or CLICK_SECRET_KEY is not set: Click is off');
+  if (!(service && merchant && secret))
+    say('CLICK_SERVICE_ID, CLICK_MERCHANT_ID or CLICK_SECRET_KEY is not set: Click is off');
+  // Click has no test host: keys of a service that takes money would take it in test mode just the same
+  else if (mode === 'test' && env.CLICK_TEST_SERVICE !== '1')
+    say('CLICK_TEST_SERVICE is not 1, so these may be keys that take money: Click is off');
+  else shop.click = { service, merchant, secret };
   if (env.PAYME_MERCHANT_ID && env.PAYME_KEY) shop.payme = { merchant: env.PAYME_MERCHANT_ID, key: env.PAYME_KEY };
   else say('PAYME_MERCHANT_ID or PAYME_KEY is not set: Payme is off');
   return shop;
@@ -319,8 +323,8 @@ export class Pay {
     return this.rows;
   }
 
-  private sellable() {
-    return this.db.q
+  private sellable(q: Kysely<Tables> = this.db.q) {
+    return q
       .selectFrom('pay.sku as s')
       .innerJoin('pay.price as p', 'p.sku_id', 's.id')
       .innerJoin('core.currency as c', 'c.id', 'p.currency_id')
@@ -368,7 +372,7 @@ export class Pay {
       await sql`select pg_advisory_xact_lock(hashtextextended(${s.account}::text, 0))`.execute(q);
       const why = await refusal(q, s.account);
       if (why) throw new ForbiddenException(why);
-      const item = await this.sellable().where('s.code', '=', code).executeTakeFirst();
+      const item = await this.sellable(q).where('s.code', '=', code).executeTakeFirst();
       if (!item) throw new NotFoundException('not for sale');
       const amount = Number(item.amount);
       const unpaid = await payments(q)
@@ -435,6 +439,7 @@ export class Pay {
           provider_id: ids.providers[provider],
           amount,
           idempotency_key: number,
+          is_test: shop.mode === 'test',
           expires_at: expires,
         })
         .execute();

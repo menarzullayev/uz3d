@@ -18,6 +18,7 @@ const KEYS = {
   CLICK_SERVICE_ID: '1001',
   CLICK_MERCHANT_ID: '2002',
   CLICK_SECRET_KEY: secret(),
+  CLICK_TEST_SERVICE: '1',
   PAYME_MERCHANT_ID: 'till-1',
   PAYME_KEY: secret(),
 };
@@ -173,6 +174,8 @@ test('the switch: closed unless asked for, real money closed, a provider without
   const half = configuredShop({ PAY_MODE: 'test', PAYME_MERCHANT_ID: 'x', PAYME_KEY: 'y', CLICK_SERVICE_ID: '1' }, say);
   assert.deepEqual([!!half.payme, !!half.click], [true, false]);
   assert.match(said.at(-1), /Click is off/);
+  // with no word that the keys are of a test service, Click stays off: it has no test host
+  assert.equal(configuredShop({ ...KEYS, CLICK_TEST_SERVICE: '' }, say).click, undefined);
   assert.ok(!said.join().includes(KEYS.PAYME_KEY));
   assert.deepEqual(['1000', '1000.5', '1000.00', '0.01', '25000.50', '1.005', '-1', '1e3', ''].map(tiyin), [
     100000,
@@ -332,6 +335,35 @@ test('Click: only a signed call is heard, and the money is counted once', async 
   assert.equal((await api('/me/orders', { token: (await player()).token })).body.length, 0);
 });
 
+test('Click: only the latest try completes, so that nobody pays twice', async () => {
+  const p = await player();
+  const { order: number } = (await order(p, 'hat', 'click')).body;
+  const first = await toClick(click(number, { id: 8001 }));
+  const second = await toClick(click(number, { id: 8002 }));
+  const complete = (id, extra) =>
+    toClick(click(number, { id, action: '1', prepare: first.merchant_prepare_id, ...extra }));
+  assert.equal(second.merchant_prepare_id, first.merchant_prepare_id);
+  assert.equal((await complete(8001, { error: '-1' })).error, -6, 'an old try cannot end the order');
+  assert.equal((await complete(8001)).error, -6);
+  assert.equal((await complete(8003)).error, -6, 'never prepared');
+  assert.equal((await complete(8002)).error, 0);
+  assert.equal((await complete(8002)).error, -4);
+  assert.equal((await complete(8001)).error, -6, 'its money goes back, it is not told the order was paid by it');
+  assert.equal((await books(number)).length, 2);
+  // every different answer is kept: the refusal does not hide the payment
+  const kept = await rows(`select external_event_id from pay.payment_event where external_event_id like '8002:%'`);
+  assert.deepEqual(kept.map((r) => r.external_event_id).sort(), ['8002:0:0', '8002:1:-4', '8002:1:0']);
+  assert.equal((await paymentOf(number)).is_test, true);
+});
+
+test('many order at once: one transaction holds one connection', async () => {
+  const many = await Promise.all(Array.from({ length: 15 }, () => player()));
+  const answers = await Promise.all(many.map((p) => order(p, 'hat', 'payme')));
+  assert.deepEqual([...new Set(answers.map((r) => r.status))], [201]);
+  const one = await Promise.all(Array.from({ length: 20 }, () => order(many[0], 'flag', 'payme')));
+  assert.deepEqual([...new Set(one.map((r) => r.status))].sort(), [201, 429]);
+});
+
 test('Click: a payment Click gave up is ended', async () => {
   const p = await player();
   const { order: number } = (await order(p, 'scooter', 'click')).body;
@@ -361,15 +393,23 @@ test('Payme: the key, the order, the money, and giving it back', async () => {
   assert.equal((await payme('CheckTransaction', {})).error.code, -32600);
   assert.equal((await payme('GetStatement', { from: -1, to: 1e300 })).error.code, -32600);
   assert.equal((await payme(undefined, undefined, { raw: '[1]' })).error.code, -32600);
-  const broken = await api('/pay/payme', { body: '{', type: 'text/json', headers: { authorization: basic('x') } });
-  assert.equal(broken.status, 400);
-
+  const broken = await api('/pay/payme', {
+    body: '{',
+    type: 'text/json',
+    headers: { authorization: basic(KEYS.PAYME_KEY) },
+  });
+  assert.deepEqual([broken.status, broken.body.error.code, broken.body.id], [200, -32700, null]);
+  assert.equal((await payme('Nothing', {})).error.data, 'Nothing');
+  const odd = { id: 'x', time: Date.now(), amount: 1, account: { order_id: 'a\u0000' } };
+  assert.equal((await payme('CreateTransaction', odd)).error.code, -31050);
   const unknown = await payme('CheckPerformTransaction', { amount: 1, account: { order_id: 'UNOTHERE2222' } });
   assert.deepEqual([unknown.error.code, unknown.error.data], [-31050, 'order_id']);
   assert.equal((await payme('CheckPerformTransaction', { amount: 1, account })).error.code, -31001);
   assert.deepEqual((await payme('CheckPerformTransaction', check)).result, { allow: true });
 
   const id = randomUUID().replaceAll('-', '').slice(0, 24);
+  const stale = { id: 'stale-1', time: Date.now() - 43_200_000, ...check };
+  assert.equal((await payme('CreateTransaction', stale)).error.code, -31008, 'twelve hours from Payme’s own time');
   const time = Date.now();
   // sent twice at once, it is one transaction
   const [made, twin] = (await Promise.all([0, 1].map(() => payme('CreateTransaction', { id, time, ...check })))).map(
@@ -402,6 +442,7 @@ test('Payme: the key, the order, the money, and giving it back', async () => {
   });
   const list = (await payme('GetStatement', { from: time - 1, to: time + 1 })).result.transactions;
   assert.deepEqual(list, [{ id, time, amount: 500_000, account, ...seen }]);
+  assert.equal((await payme('GetStatement', { from: time, to: time })).result.transactions.length, 1);
   assert.equal((await payme('GetStatement', { from: time + 1, to: time + 2 })).result.transactions.length, 0);
 
   const back = (await payme('CancelTransaction', { id, reason: 5 })).result;
@@ -439,6 +480,35 @@ test('Payme: a transaction that is cancelled or too old is not performed', async
   assert.equal((await paymentOf(second)).order_state, 'cancelled');
   assert.equal(await spent(p.id), 0);
   assert.deepEqual(await owned(p.id), []);
+});
+
+test('an account closed after ordering is not charged', async () => {
+  const p = await player();
+  const forClick = (await order(p, 'hat', 'click')).body.order;
+  const forPayme = (await order(p, 'flag', 'payme')).body.order;
+  await db.query(
+    `insert into social.sanction (account_id, kind, reason, active)
+     values ($1, 'permanent_ban', '{"uz":"x"}', tstzrange(now(), null))`,
+    [p.id],
+  );
+  assert.equal((await toClick(click(forClick))).error, -5);
+  const wanted = { amount: 100_000, account: { order_id: forPayme } };
+  assert.equal((await payme('CheckPerformTransaction', wanted)).error.code, -31050);
+  const made = await payme('CreateTransaction', { id: 'banned-1', time: Date.now(), ...wanted });
+  assert.equal(made.error.code, -31050);
+  assert.equal((await paymentOf(forPayme)).state, 'created');
+});
+
+test('Click is told in its own words when the database fails, and nothing is half done', async () => {
+  const p = await player();
+  const { order: number } = (await order(p, 'hat', 'click')).body;
+  await db.query('alter table pay.payment_event add constraint broken check (false) not valid');
+  try {
+    assert.equal((await toClick(click(number))).error, -7);
+  } finally {
+    await db.query('alter table pay.payment_event drop constraint broken');
+  }
+  assert.equal((await paymentOf(number)).state, 'created');
 });
 
 test('only a cashier with a second factor writes a refund down', async () => {

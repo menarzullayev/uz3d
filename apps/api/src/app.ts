@@ -51,7 +51,11 @@ export async function createApp(issuers = configuredIssuers()): Promise<NestFast
   );
   // Payme sends its JSON as text/json
   const fastify = app.getHttpAdapter().getInstance();
-  fastify.addContentTypeParser('text/json', { parseAs: 'string' }, fastify.getDefaultJsonParser('error', 'error'));
+  const json = fastify.getDefaultJsonParser('error', 'error');
+  // what is not JSON reaches Payme's handler as nothing: it has its own answer for that
+  fastify.addContentTypeParser('text/json', { parseAs: 'string' }, (req, body, done) =>
+    json(req, body as string, (e, value) => done(null, e ? undefined : value)),
+  );
   // Before anything touches the database: one address must not take all its connections.
   const requests = new Limit(Number(process.env.API_REQUEST_LIMIT ?? 600), 60_000);
   app

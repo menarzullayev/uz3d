@@ -2419,6 +2419,10 @@ export interface PayPayment {
   failure_code: string | null;
   id: Generated<string>;
   idempotency_key: string;
+  /**
+   * Sinov rejimida ochilgan: haqiqiy pul emas
+   */
+  is_test: Generated<boolean>;
   paid_at: Timestamp | null;
   /**
    * Click ga qaytariladigan butun son (merchant_prepare_id)

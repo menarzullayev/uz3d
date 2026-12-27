@@ -2,7 +2,9 @@
 alter table pay.payment add column prepare_no integer;
 alter table pay.payment add column provider_time timestamptz;
 alter table pay.payment add column cancelled_at timestamptz;
+alter table pay.payment add column is_test boolean default false not null;
 alter table pay.payment add unique (prepare_no);
+comment on column pay.payment.is_test is 'Sinov rejimida ochilgan: haqiqiy pul emas';
 comment on column pay.payment.prepare_no is 'Click ga qaytariladigan butun son (merchant_prepare_id)';
 comment on column pay.payment.provider_time is 'Provayder tranzaksiyani yaratgan vaqt (Payme)';
 -- giving money back asks for the second factor again

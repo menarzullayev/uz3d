@@ -26,6 +26,7 @@ const ERRORS = {
   [-32504]: ['Ruxsat yöq', 'Недостаточно прав', 'Not allowed'],
   [-32600]: ['Sörov notöğri', 'Неверный запрос', 'Bad request'],
   [-32601]: ['Bunday usul yöq', 'Метод не найден', 'No such method'],
+  [-32700]: ['Sörovni öqib bölmadi', 'Ошибка разбора запроса', 'The request could not be read'],
   [-32400]: ['Ichki xato', 'Внутренняя ошибка', 'Internal error'],
   [-31001]: ['Summa notöğri', 'Неверная сумма', 'Wrong amount'],
   [-31003]: ['Tranzaksiya topilmadi', 'Транзакция не найдена', 'No such transaction'],
@@ -45,7 +46,12 @@ class Refused {
 
 const ID = z.string().regex(/^[\w-]{1,64}$/);
 const TIME = z.int().min(0).max(8_640_000_000_000_000);
-const ORDER = z.object({ amount: z.int(), account: z.object({ order_id: z.string().max(64) }) });
+/** Anything but one of our numbers is no number: it reaches neither a query nor the journal. */
+const NUMBER = z
+  .string()
+  .max(64)
+  .transform((s) => (/^[A-Z0-9]{1,32}$/.test(s) ? s : ''));
+const ORDER = z.object({ amount: z.int(), account: z.object({ order_id: NUMBER }) });
 const METHODS = {
   CheckPerformTransaction: ORDER,
   CreateTransaction: ORDER.extend({ id: ID, time: TIME }),
@@ -95,18 +101,19 @@ export class PaymeController {
     if (!keys) throw new ServiceUnavailableException('Payme is off');
     const rpc = RPC.safeParse(body);
     const id = rpc.success ? (rpc.data.id ?? null) : null;
-    const no = (code: keyof typeof ERRORS) => {
+    const no = (code: keyof typeof ERRORS, about?: string) => {
       const [uz, ru, en] = ERRORS[code];
       // for an order, Payme asks which field was wrong
       return {
         id,
-        error: { code, message: { uz, ru, en }, data: code <= -31050 && code >= -31099 ? 'order_id' : undefined },
+        error: { code, message: { uz, ru, en }, data: code <= -31050 && code >= -31099 ? 'order_id' : about },
       };
     };
     if (!authorized(req.headers.authorization, keys.key)) return no(-32504);
+    if (body === undefined) return no(-32700);
     if (!rpc.success) return no(-32600);
     const method = rpc.data.method as Method;
-    if (!Object.hasOwn(METHODS, method)) return no(-32601);
+    if (!Object.hasOwn(METHODS, method)) return no(-32601, method);
     const params = METHODS[method].safeParse(rpc.data.params);
     if (!params.success) return no(-32600);
     try {
@@ -117,7 +124,7 @@ export class PaymeController {
           const about = params.data as { id: string };
           const p = await findPayment(q, 'payme', { external: about.id });
           await record(q, 'payme', {
-            id: `${about.id}:${method}`,
+            id: `${about.id}:${method}:${out instanceof Refused ? out.code : 0}`,
             method,
             payment: p?.id ?? null,
             payload: params.data,
@@ -136,7 +143,7 @@ export class PaymeController {
   /** The order a transaction may be made for. */
   private async order(q: Kysely<Tables>, { account, amount }: Params<'CheckPerformTransaction'>) {
     const number = account.order_id;
-    const p = /^[A-Z0-9]{1,32}$/.test(number) ? await findPayment(q, 'payme', { number }) : undefined;
+    const p = await findPayment(q, 'payme', { number });
     if (!p) return new Refused(-31050);
     if (p.state === 'pending') return new Refused(-31052);
     if (p.state !== 'created' || expired(p)) return new Refused(-31051);
@@ -163,7 +170,10 @@ export class PaymeController {
     } else {
       const order = await this.order(q, params);
       if (order instanceof Refused) return order;
-      p = { ...order, expires_at: new Date(Date.now() + TIMEOUT) };
+      // twelve hours from when Payme made it, not from when it reached us
+      const born = Math.min(params.time, Date.now());
+      if (born + TIMEOUT <= Date.now()) return new Refused(-31008);
+      p = { ...order, expires_at: new Date(born + TIMEOUT) };
       await q
         .updateTable('pay.payment')
         .set({
