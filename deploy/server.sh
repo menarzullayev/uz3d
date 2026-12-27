@@ -271,8 +271,8 @@ not_turned_off() {
 # Everything that can be checked here is, before anything is reachable from outside; the rest is in deploy/README.md.
 tunnel_on() {
   # whatever is open now closes first: a check that fails must leave nothing open
+  rm -f tunnel-off # from here on a `tunnel off` is heard: before the removal, which takes a moment
   docker rm -f -v uz3d-tunnel >/dev/null
-  rm -f tunnel-off # from here on a `tunnel off` is heard
   grep -q '^TUNNEL_TOKEN=.' tunnel.env 2>/dev/null || { echo "no TUNNEL_TOKEN=… in $base/tunnel.env" >&2; exit 1; }
   grep -q '^https://' public-url 2>/dev/null ||
     { echo "write the public address, https://…, into $base/public-url" >&2; exit 1; }

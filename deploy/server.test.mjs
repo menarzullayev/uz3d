@@ -31,7 +31,8 @@ case "$*" in
   "stop "*uz3d-tunnel*) exit 1 ;;
   "run --rm -i "*) [ -f ${unix(dir)}/bad-addresses ] && exit 1 ;;
   "network connect uz3d-edge uz3d-tunnel") [ -f ${unix(dir)}/no-connect ] && exit 1 ;;
-  "rm -f -v uz3d-tunnel") [ -f ${unix(dir)}/no-remove ] && exit 1 ;;
+  "rm -f -v uz3d-tunnel") [ -f ${unix(dir)}/no-remove ] && exit 1
+    [ -f ${unix(dir)}/off-early ] && { rm ${unix(dir)}/off-early; touch tunnel-off; } ;;
   # as if "tunnel off" came from elsewhere at that very moment
   "start uz3d-tunnel") [ -f ${unix(dir)}/off-meanwhile ] && touch tunnel-off ;;
   # a dump that does not restore, anywhere or only into the running database
@@ -504,6 +505,12 @@ test('off wins over an on that is still going, and a tunnel that cannot be remov
   assert.notEqual(on.code, 0, on.text);
   assert.doesNotMatch(on.text, /the tunnel is on/);
   assert.match(after(s.calls(), 'docker start uz3d-tunnel'), /docker rm -f -v uz3d-tunnel/);
+  // and as early as the first thing `on` does
+  fs.rmSync(path.join(s.file('..'), 'off-meanwhile'));
+  s.make('off-early');
+  const early = s.run('tunnel', 'on');
+  assert.notEqual(early.code, 0, early.text);
+  assert.doesNotMatch(early.text, /the tunnel is on/);
   s.make('no-remove');
   for (const args of [['down'], ['tunnel', 'off']]) {
     const r = s.run(...args);
