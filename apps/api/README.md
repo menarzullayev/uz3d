@@ -47,7 +47,7 @@ ulanişdan oldin çipta oladi. Manzil berilmasa nomsiz mehmon bölib ulanadi; ka
 Öyin serveri öyinçi turgan joyni har 10 soniyada va çiqişda saqlaydi. Pul, tajriba, buyurtma, topilgan joylar va
 mulk qoidalar `saves` xizmatidan foydalanganda saqlanadi (`apps/game/src/save`). Har bir özgariş avval faylga,
 keyin bazaga yoziladi: server öldirilsa, qayta yonganda fayldan yoziladi va ikki marta tölanmaydi. Baza rad etgan
-yozuv `*.failed` faylida qoladi.
+yozuv `*.failed` faylida qoladi. Hozircha bitta bazaga bitta öyin serveri: hamyon va egalik server xotirasida.
 
 ## Sozlamalar
 

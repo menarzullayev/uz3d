@@ -8,7 +8,6 @@ import {
   openSync,
   readFileSync,
   truncateSync,
-  writeSync,
 } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -32,13 +31,22 @@ export function openJournal<T>(file: string, apply: (entry: T) => Promise<void>,
   }
   const fd = openSync(file, 'a');
   // the next line must not be glued to a half written one
-  if (old && !old.endsWith('\n')) writeSync(fd, '\n');
+  if (old && !old.endsWith('\n')) appendFileSync(fd, '\n');
 
   let added = waiting.length;
   let done = 0;
   let waiters: [number, () => void][] = [];
   let running = false;
   const end = new AbortController();
+
+  /** A full disk must not stop the server, or the saving from memory. */
+  const onDisk = (write: () => void) => {
+    try {
+      write();
+    } catch (e) {
+      console.error('the journal cannot be written', e);
+    }
+  };
 
   async function pump() {
     if (running) return;
@@ -53,14 +61,18 @@ export function openJournal<T>(file: string, apply: (entry: T) => Promise<void>,
           continue;
         }
         console.error(`saving refused, the entry is kept in ${file}.failed`, e);
-        appendFileSync(`${file}.failed`, `${JSON.stringify(waiting[0])}\n`);
+        onDisk(() => appendFileSync(`${file}.failed`, `${JSON.stringify(waiting[0])}\n`));
       }
       failures = 0;
       waiting.shift();
       done++;
-      waiters = waiters.filter(([mark, go]) => done < mark || (go(), false));
+      waiters = waiters.filter(([mark, go]) => {
+        if (done < mark) return true;
+        go();
+        return false;
+      });
     }
-    if (!waiting.length) truncateSync(file);
+    if (!waiting.length) onDisk(() => truncateSync(file));
     running = false;
   }
   void pump();
@@ -82,12 +94,10 @@ export function openJournal<T>(file: string, apply: (entry: T) => Promise<void>,
   return {
     /** `durable` also survives a power cut, at the price of waiting for the disk. */
     add(entry: T, durable: boolean) {
-      try {
-        writeSync(fd, `${JSON.stringify(entry)}\n`);
+      onDisk(() => {
+        appendFileSync(fd, `${JSON.stringify(entry)}\n`); // writes all of it, unlike one writeSync
         if (durable) fdatasyncSync(fd);
-      } catch (e) {
-        console.error('the journal cannot be written', e); // still tried from memory
-      }
+      });
       waiting.push(entry);
       added++;
       void pump();

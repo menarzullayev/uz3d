@@ -1,5 +1,6 @@
 // What a player has survives the server. This folder keeps the place where everybody stood by itself; money,
 // experience, jobs, places and property are kept when the rules use the `saves` service (`after: ['save']`).
+import { readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type { GameFeature, Player } from '../feature.ts';
 import { openSaves, type Place, type Saves } from './saves.ts';
@@ -17,9 +18,13 @@ export function saveFeature(o: { url?: string; file?: string; everySeconds?: num
   const inside = new Map<Player, string>();
   const every = o.everySeconds ?? 10;
   let since = 0;
+  // somebody on foot comes back in the car, so it is the car's place that counts
+  const placeOf = (p: Player): Place => {
+    const { x, y, z, yaw } = p.body.car ?? p.body;
+    return [x, y, z, yaw];
+  };
   const keep = (p: Player) => {
-    const { x, y, z, yaw } = p.body;
-    const place: Place = [x, y, z, yaw];
+    const place = placeOf(p);
     if (inside.get(p) === place.join()) return;
     inside.set(p, place.join());
     saves?.keep(p.account, place);
@@ -28,12 +33,19 @@ export function saveFeature(o: { url?: string; file?: string; everySeconds?: num
     name: 'save',
     async start(ctx) {
       if (!o.url) return console.warn('DATABASE_URL is not set: nothing is saved');
-      saves = await openSaves(o.url, o.file ?? path.join(import.meta.dirname, '../../data/journal.jsonl'));
+      const file = o.file ?? path.join(import.meta.dirname, '../../data/journal.jsonl');
+      saves = await openSaves(o.url, file);
+      for (const name of readdirSync(path.dirname(file))) {
+        const other = path.join(path.dirname(file), name);
+        if (/^journal-\d+\.jsonl$/.test(name) && other !== file && statSync(other).size)
+          console.warn(`${other} holds unsaved changes: start a server once with that GAME_PORT`);
+      }
       ctx.provide('saves', saves);
     },
     spawn: async (who) => saves?.place(who.account),
     join(p) {
-      inside.set(p, '');
+      // standing where one appeared is not written: had the lookup failed, it would overwrite the real place
+      inside.set(p, placeOf(p).join());
     },
     leave(p) {
       keep(p);

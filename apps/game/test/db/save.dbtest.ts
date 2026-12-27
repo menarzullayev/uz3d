@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { type ChildProcess, spawn } from 'node:child_process';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
-import { writeInput } from '@uz3d/core';
+import { Flag, writeInput } from '@uz3d/core';
 import type { Job } from '@uz3d/core/rules/jobs';
 import { newBook, openWallet } from '@uz3d/core/rules/ledger';
 import { newProgress, tashkentDay } from '@uz3d/core/rules/level';
@@ -126,13 +126,44 @@ test('a server killed before the database answered pays after the restart', asyn
   await again.close();
 });
 
+test('a repeat leaves alone what happened since, and a building is not taken from its owner', async () => {
+  const [a, b] = [await account(), await account()];
+  const building = `p:${randomUUID()}`;
+  const deed = (owner: string) => ({ building, owner, price: 1000, boughtAt: Date.now(), collectedAt: Date.now() });
+  const history: Change[] = [
+    { ...paid(a, `buy:${building}:a`), deed: deed(a) },
+    { ...paid(a, `sell:${building}:a`), sold: building },
+    { ...paid(b, `buy:${building}:b`), deed: deed(b) },
+  ];
+  const lines = history.map((change) => JSON.stringify({ at: Date.now(), change }));
+  writeFileSync(file('history'), `${[...lines, ...lines].join('\n')}\n`);
+  const saves = await openSaves(url, file('history'));
+  const owner = async () => (await saves.deeds()).find((d) => d.building === building)?.owner;
+  assert.equal(await owner(), b);
+  assert.equal(existsSync(`${file('history')}.failed`), false);
+
+  saves.store({ ...paid(a, `buy:${building}:again`), deed: deed(a) });
+  assert.equal(await owner(), b);
+  assert.equal((await saves.load(a))?.balance, 40_000, 'nothing of the refused change is written');
+  await saves.close();
+});
+
+test('the newest place is known at once, also while the database is away', async () => {
+  const a = await account();
+  const away = await openSaves(dead, file('places'));
+  away.keep(a, [1, 0, 2, 0]);
+  away.keep(a, [3, 0, 4, 1]);
+  assert.deepEqual(await away.place(a), [3, 0, 4, 1]);
+  await away.close();
+});
+
 test('a half written line and an entry the database refuses do not stop the rest', async () => {
   const a = await account();
   const overdraft: Change = {
     player: a,
     rows: [{ account: a, delta: -5, balance: 0, reason: 'fine', key: `fine:${randomUUID()}@${a}` }],
   };
-  writeFileSync(file('bad'), `${JSON.stringify({ kind: 'change', at: Date.now(), change: overdraft })}\n{"kind":"cha`);
+  writeFileSync(file('bad'), `${JSON.stringify({ at: Date.now(), change: overdraft })}\n{"at":17`);
   const saves = await openSaves(url, file('bad'));
   saves.store(paid(a, `found:${a}:after`));
   saves.store(paid('guest:nobody', 'found:guest'));
@@ -170,6 +201,9 @@ test('the place survives a killed game server', async () => {
   const first = await start('server.ts', url, file('server'), key);
   const one = await enter(first.line);
   assert.deepEqual(one.spawn, [0, 0, 0, 0]);
+  await new Promise((r) => setTimeout(r, 500));
+  const [still] = await rows('select last_position from game.player where account_id = $1', [a]);
+  assert.equal(still.last_position, null, 'standing where one appeared writes nothing');
   one.c.ws.send(writeInput({ seq: 1, x: 3, y: 0.5, z: -2, yaw: 2, gas: 1, steer: 0, flags: 0 }));
   let at: { x: number; y: number } | undefined;
   for (let i = 0; i < 100 && !(at && at.y > 0.4); i++) {
@@ -179,6 +213,10 @@ test('the place survives a killed game server', async () => {
       [a],
     );
   }
+  // gets out of the car and walks off: it is the car that is waiting after the restart
+  await new Promise((r) => setTimeout(r, 600)); // the door and the walking store need the time
+  one.c.ws.send(writeInput({ seq: 2, x: 5, y: 0.5, z: -2, yaw: 1, gas: 0, steer: 0, flags: Flag.OnFoot }));
+  await new Promise((r) => setTimeout(r, 500)); // more than the saving interval
   await kill(first.child);
 
   const second = await start('server.ts', url, file('server'), key);
