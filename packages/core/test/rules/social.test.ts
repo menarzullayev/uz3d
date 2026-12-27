@@ -39,14 +39,23 @@ function meeting(o: { adults?: boolean[]; xp?: number; balance?: number } = {}) 
     newId: () => 'job',
   });
   const cars: Car[] = [];
-  const join = (id: number, guest = false, friends?: string[], visitor = false) => {
+  const join = (id: number, guest = false, friends?: string[], visitor = false, undeclared = false) => {
     const car = { x: id * 5, z: 0, speed: 0, yaw: 0, moved: START };
     cars[id] = car;
     const progress = { ...newProgress(), xp: o.xp ?? xpFor(SOCIAL.giftLevel) };
     const adult = o.adults?.[id - 1] ?? true;
     // Every place is already found, so that nothing is earned by standing there.
     const album = { found: PLACES.map((p) => p.code), photos: [] };
-    play.join(id, `p${id}`, car, { balance: o.balance ?? 1_000_000, progress, album, guest, adult, friends, visitor });
+    play.join(id, `p${id}`, car, {
+      balance: o.balance ?? 1_000_000,
+      progress,
+      album,
+      guest,
+      adult,
+      friends,
+      visitor,
+      undeclared,
+    });
   };
   for (const id of [1, 2, 3]) join(id);
   const say = (id: number, cmd: PlayCommand) => {
@@ -297,6 +306,23 @@ test('one asks another three times a day, however often either comes back', () =
   assert.deepEqual(answers, ['friend', 'friend', 'friend', 'already-asked']);
   m.pass(DAY);
   assert.deepEqual(m.ask(1), [{ type: 'friend', state: 'asked' }]);
+});
+
+test('nobody asks, sees or is seen by one who has not said their age', () => {
+  const m = meeting();
+  m.befriend();
+  m.play.leave(2);
+  m.join(2, false, ['p1'], false, true);
+  m.pass(SOCIAL.every);
+  assert.deepEqual(places(m, 1) ?? [], []);
+  assert.equal(m.give(1, 1000), 'no-friend-near');
+  m.play.leave(2);
+  m.join(4, false, undefined, false, true);
+  m.cars[4].x = 6;
+  m.pass(SOCIAL.every);
+  assert.notEqual(m.last(1, 'friends')?.ask, true);
+  assert.equal(m.refused(1, { type: 'social', do: 'friend' }), 'nobody-near');
+  assert.equal(m.last(4, 'friend'), undefined);
 });
 
 test('no gift between a guest with a ticket and an account', () => {

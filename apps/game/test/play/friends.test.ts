@@ -44,4 +44,13 @@ test('a block hides at once, and a guest with a ticket makes no friendship that 
   s.send(players[0], { type: 'shop', do: 'buy', code: 'anor' });
   assert.equal(s.last(players[0], 'refused')!.code, 'shop-not-yet');
   for (const p of players) play.leave!(p);
+
+  // Somebody who has not said their age (the ticket says so) is nobody to ask.
+  blocked = false;
+  const [asker, unsaid] = [s.player(5), { ...s.player(6), undeclared: true }];
+  for (const p of [asker, unsaid]) await play.join!(p);
+  ask(asker);
+  assert.equal(s.last(asker, 'refused')!.code, 'nobody-near');
+  assert.equal(s.last(unsaid, 'friend'), undefined);
+  for (const p of [asker, unsaid]) play.leave!(p);
 });

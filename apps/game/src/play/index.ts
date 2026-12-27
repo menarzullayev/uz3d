@@ -69,11 +69,13 @@ const behind = new Set<number>();
  * How the rules take a player. Only what was loaded is kept: a guest without a ticket has no account. A guest with a
  * ticket has one, and is a visitor all the same.
  */
-export const joining = (p: Pick<Player, 'guest' | 'adult'>, saved: Saved | undefined) => ({
+export const joining = (p: Pick<Player, 'guest' | 'adult' | 'undeclared'>, saved: Saved | undefined) => ({
   ...saved,
   guest: !saved,
   visitor: p.guest,
   adult: p.adult,
+  // The account service says it on the ticket (SRV-32).
+  undeclared: p.undeclared,
 });
 
 /** Somebody whose state cannot be read is not seated: taken for a newcomer, they would start with an empty wallet. */
