@@ -155,7 +155,8 @@ const HEAD_GROW = 1.3;
 const region = (name: (typeof REGIONS)[number]) => REGIONS.indexOf(name) + 1;
 
 /** A child is a grown body made smaller, less what a grown-up has and a child has not: the head is larger for the body,
- * a boy has no beard, a girl is straight in front. Nothing when there is nothing to change. `height` of the body. */
+ * a boy has no beard, a girl is straight in front and on flat soles. Nothing when there is nothing to change.
+ * `height` of the body. */
 export function childShape(
   g: THREE.BufferGeometry,
   height: number,
@@ -171,6 +172,18 @@ export function childShape(
       if (from.getY(i) > height * 0.5 && from.getY(i) < height * 0.68) waist = Math.max(waist, from.getZ(i));
   let out: THREE.BufferGeometry | undefined;
   const own = (name: string) => (out ??= g.clone()).getAttribute(name);
+  // The grown woman's shoes have heels. How far from the middle each foot is, and where a shoe faces the ground.
+  const normal = g.getAttribute('normal');
+  const shoe = (i: number) => body === 'f' && tint && Math.round(tint.getW(i) * 255) === region('shoes');
+  const place = (i: number) => `${from.getX(i)} ${from.getY(i)} ${from.getZ(i)}`;
+  const soles = new Set<string>();
+  let foot = 0;
+  let shoes = 0;
+  for (let i = 0; i < from.count; i++) {
+    if (!shoe(i)) continue;
+    foot += (Math.abs(from.getX(i)) - foot) / ++shoes;
+    if (normal.getY(i) < -0.5) soles.add(place(i));
+  }
   for (let i = 0; i < from.count; i++) {
     const [x, y, z] = [from.getX(i), from.getY(i), from.getZ(i)];
     // Out to the sides at neck height are shoulders and sleeves, not head or hat.
@@ -184,6 +197,11 @@ export function childShape(
         own('tint').setXYZW(i, 0.5, tint.getY(i), tint.getZ(i), region('skin') / 255);
     } else if (z > waist && y >= height * 0.68 && y < height * 0.8 && Math.abs(x) < height * 0.1 && body === 'f') {
       own('position').setZ(i, waist);
+    } else if (shoe(i)) {
+      // The sole comes down flat under the arch and the heel, and the thin heel becomes as broad as the shoe.
+      const heel = y < height * 0.03 && z < -height * 0.03;
+      const broad = heel ? Math.sign(x) * (foot + (Math.abs(x) - foot) * 2.5) : x;
+      if (heel || soles.has(place(i))) own('position').setXYZ(i, broad, Math.min(y, 0), z);
     }
   }
   return out;
