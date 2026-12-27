@@ -4,6 +4,7 @@ import test from 'node:test';
 import { Flag, type InputMsg, type SlowFromClient, type SlowFromServer } from '@uz3d/core';
 import type { GameCtx, Player } from '../../src/feature.ts';
 import { trafficFeature } from '../../src/traffic/index.ts';
+import { createRides } from '../../src/traffic/ride.ts';
 import { World } from '../../src/world.ts';
 
 const OPEN = Flag.Left | Flag.Right;
@@ -192,4 +193,28 @@ test('who leaves while riding is kept at the last stop', () => {
   const kept = p.body.car ?? p.body;
   assert.deepEqual([kept.x, kept.z], [100, 100]);
   assert.ok(!c.world.bodies.has(car.id), 'the car left behind goes with its owner');
+});
+
+test('put off between two stops, one is beside the bus there, not back at the last stop', () => {
+  const world = new World();
+  let now = 1000;
+  const rides = createRides(
+    { world, now: () => now, say: () => true } as unknown as GameCtx,
+    (bus) => bus.y - 0.5,
+    (bus) => [bus.x, bus.z + 6],
+  );
+  const bus = world.add(100, 1, 100, now, { name: '', kind: 'traffic', model: 'bus-man' });
+  bus.yaw = Math.PI / 2;
+  bus.flags = OPEN;
+  const body = world.add(104.6, 0.5, 102.8, now);
+  body.car = world.add(104.6, 0.5, 104, now);
+  const p = { account: 'guest:a', body } as Player;
+  rides.message(p, { type: 'ride', bus: bus.id } as SlowFromClient);
+  Object.assign(bus, { x: 900, flags: 0 });
+  for (const ms of [100, 190_000]) {
+    now += ms;
+    rides.tick();
+  }
+  assert.equal(body.held, undefined);
+  assert.deepEqual([body.x, body.z], [900, 106]);
 });

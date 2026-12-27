@@ -116,8 +116,10 @@ export function createRides(
         const { bus, held } = ride,
           // A new body may have the number of the one that is gone.
           gone = ctx.world.bodies.get(bus.id) !== bus;
+        // Where one is let down goes along with the bus: whoever is put off between stops is put off there.
+        if (!gone && (open(bus) || kerb(bus))) held.off = letDown(bus);
         if (!gone && open(bus)) {
-          Object.assign(held, { off: letDown(bus), stop: pose(bus) });
+          held.stop = pose(bus);
           ride.since = now;
         }
         if (p.body.held !== held || gone || (ride.off && open(bus)) || now - ride.since > LOCKED) down(p, ride);
