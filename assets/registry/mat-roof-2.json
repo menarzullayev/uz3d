@@ -1,0 +1,44 @@
+{
+  "code": "mat-roof-2",
+  "kind": "material",
+  "name": {
+    "uz": "Tunuka tom",
+    "ru": "Жестяная крыша",
+    "en": "Corrugated tin"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-roof-2/low-0.glb",
+        "bytes": 188832,
+        "sha256": "a8f145c9cf0e4a004e078f20e71bf10385d4e6069e3fe352b8671c838f9c2596",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-roof-2/mid-0.glb",
+        "bytes": 375012,
+        "sha256": "9c93870f938de66db13532f2f868cd9540500c773cce89a1ec09e9b4b5d6a547",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-roof-2/high-0.glb",
+        "bytes": 890596,
+        "sha256": "af157a92b04d7c1bba9ed2a80348061cdd049ff689b3ddfb2e4d9690133b2d75",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [2, 2, 0],
+  "source": [
+    {
+      "title": "CorrugatedSteel005",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/CorrugatedSteel005",
+      "date": "2026-12-27"
+    }
+  ]
+}

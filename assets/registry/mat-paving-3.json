@@ -1,0 +1,44 @@
+{
+  "code": "mat-paving-3",
+  "kind": "material",
+  "name": {
+    "uz": "Tösama toş",
+    "ru": "Брусчатка",
+    "en": "Square setts"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-paving-3/low-0.glb",
+        "bytes": 232536,
+        "sha256": "3f3262097b7b609fbdd2012b7deb126849c1af3fc64d8c655453f9e9b3479757",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-paving-3/mid-0.glb",
+        "bytes": 571484,
+        "sha256": "604c3c66974e1df22674f24d4914c046d800a7b50a0e2092bdb28db68e4cbaaf",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-paving-3/high-0.glb",
+        "bytes": 1204472,
+        "sha256": "fa7058e1d1ab05f57d650765420b2c9d1f9a7818fc56b666730eed615f29b625",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [2, 2, 0],
+  "source": [
+    {
+      "title": "PavingStones070",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/PavingStones070",
+      "date": "2026-12-27"
+    }
+  ]
+}

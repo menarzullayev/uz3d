@@ -1,0 +1,44 @@
+{
+  "code": "mat-asphalt-2",
+  "kind": "material",
+  "name": {
+    "uz": "Asfalt, eski",
+    "ru": "Старый асфальт",
+    "en": "Old asphalt"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-asphalt-2/low-0.glb",
+        "bytes": 203360,
+        "sha256": "65145e30b36b381ca99e17efc0df172290aa91f8c5fdd59058051300c749ecb6",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-asphalt-2/mid-0.glb",
+        "bytes": 531748,
+        "sha256": "cb20fb4885dc03d37d4928e2f69c757cc86b2c5c69dd4643544b8eaa76080748",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-asphalt-2/high-0.glb",
+        "bytes": 1098208,
+        "sha256": "9208a0c7070edff776185340fccc4fa43abe7584471b27823714f17782aba6b2",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [4, 4, 0],
+  "source": [
+    {
+      "title": "Asphalt031",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/Asphalt031",
+      "date": "2026-12-27"
+    }
+  ]
+}

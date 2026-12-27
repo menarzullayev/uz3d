@@ -1,0 +1,44 @@
+{
+  "code": "mat-concrete-2",
+  "kind": "material",
+  "name": {
+    "uz": "Panel devor",
+    "ru": "Панельная стена",
+    "en": "Precast panel"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-concrete-2/low-0.glb",
+        "bytes": 178768,
+        "sha256": "c8fee0b2ede3f4fb0f99d15c9417a761f034c7362896ede1beb1e29f123aae6e",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-concrete-2/mid-0.glb",
+        "bytes": 510104,
+        "sha256": "b32087ad5d6de041c0f7ba176f3fa69f7eb87a4d7063e168c6d13e8b4dd5922a",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-concrete-2/high-0.glb",
+        "bytes": 1003956,
+        "sha256": "08a04bd5f0ca27b6c6110716e645de3603f2b4c0a32ba9a8ab476f5593d37d48",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [3, 3, 0],
+  "source": [
+    {
+      "title": "Concrete031",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/Concrete031",
+      "date": "2026-12-27"
+    }
+  ]
+}

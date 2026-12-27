@@ -1,0 +1,44 @@
+{
+  "code": "mat-brick",
+  "kind": "material",
+  "name": {
+    "uz": "Sariq pişiq ğişt",
+    "ru": "Жёлтый обожжённый кирпич",
+    "en": "Yellow brick"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-brick/low-0.glb",
+        "bytes": 191352,
+        "sha256": "1aaf1460b145a87516a8c7908c9f7cddbfa5c86e5d6056c9169ae1d5e2eebf23",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-brick/mid-0.glb",
+        "bytes": 513972,
+        "sha256": "78cabc9d87f1aa3c749bf75014d7edc28fbb137af502230f9131367dabf67059",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-brick/high-0.glb",
+        "bytes": 1030144,
+        "sha256": "0543830a146d3cae0de834c6607ee5e4c608b6a39dc984bcad028c745f2068f1",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [2, 2, 0],
+  "source": [
+    {
+      "title": "Bricks060",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/Bricks060",
+      "date": "2026-12-27"
+    }
+  ]
+}

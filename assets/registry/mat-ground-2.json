@@ -1,0 +1,44 @@
+{
+  "code": "mat-ground-2",
+  "kind": "material",
+  "name": {
+    "uz": "Maysa",
+    "ru": "Газон",
+    "en": "Lawn"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-ground-2/low-0.glb",
+        "bytes": 245512,
+        "sha256": "57b64638871fa7b8d4c42abaa239ef3ea9a838f9e62349bfb4516b08b4442656",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-ground-2/mid-0.glb",
+        "bytes": 583752,
+        "sha256": "162a163f374a949f3ae2d7a9f73faded8cc23cd84060985038d28e3c5d362f4a",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-ground-2/high-0.glb",
+        "bytes": 1312740,
+        "sha256": "c1fb66ce8ad23492f306a21231b7ab6b20483361401a63c1cb0683f22e58c68a",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [3, 3, 0],
+  "source": [
+    {
+      "title": "Grass004",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/Grass004",
+      "date": "2026-12-27"
+    }
+  ]
+}
