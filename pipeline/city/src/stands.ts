@@ -41,6 +41,8 @@ export interface Stand {
   /** Which way its front looks, a unit vector on the map. */
   nx: number;
   nz: number;
+  /** A counter module of a bazaar: the row it is part of. */
+  row?: string;
 }
 
 export interface Ground {
@@ -64,6 +66,58 @@ export interface Ground {
   faces: Building[];
   /** Outer rings of the shopping centres and hotels. */
   centres: number[][];
+  /** Round each landmark: x, z, and how far from there no playground is put. */
+  landmarks: [number, number, number][];
+}
+
+/** What is solid of a stand, as circles for the logic tile: their places along its width, and their radius. */
+const SOLID: Partial<Record<(typeof STANDS)[number][0], [number[], number]>> = {
+  'prop-power': [[0], 0.6],
+  'prop-power-2': [[0], 0.2],
+  'prop-playground': [[-2.4, 0, 2.4], 1.3],
+  'prop-playground-2': [[-1.9, 0, 1.9], 1.2],
+};
+/** The circles of all that is solid: x, z, radius. */
+export function solids(list: Stand[]): [number, number, number][] {
+  return list.flatMap(({ kind: k, x, z, nx, nz }) => {
+    const [aside, r] = SOLID[STANDS[k][0]] ?? [[], 0];
+    return aside.map((a): [number, number, number] => [x - nz * a, z + nx * a, r]);
+  });
+}
+
+/** Metres from the middle of a counter module to the customers' side of either of its two counters. */
+const FRONT = 1.35;
+/**
+ * What stops cars and people at the counters: along each run of modules put end to end, a line a metre high in front of
+ * either counter. The aisle between the two stays free for the seller, open at the run's ends. Nothing of it is drawn.
+ */
+export function counterWalls(list: Stand[]): Wall[] {
+  const rows = new Map<string, Stand[]>();
+  for (const s of list) {
+    if (!s.row) continue;
+    const row = rows.get(s.row);
+    if (row) row.push(s);
+    else rows.set(s.row, [s]);
+  }
+  return [...rows.values()].flatMap((row) => {
+    const { nx, nz } = row[0];
+    /** How far along the row, towards (-nz, nx). */
+    const at = (s: Stand) => s.z * nx - s.x * nz;
+    const runs: Stand[][] = [];
+    for (const s of row.sort((a, b) => at(a) - at(b))) {
+      const run = runs.at(-1);
+      if (run && at(s) - at(run[run.length - 1]) < ALONG + 0.1) run.push(s);
+      else runs.push([s]);
+    }
+    return runs.flatMap((run) => {
+      const [a, b, end] = [run[0], run[run.length - 1], ALONG / 2];
+      return [-FRONT, FRONT].map((side): Wall => {
+        const [dx, dz] = [nx * side, nz * side];
+        const line = [a.x + nz * end + dx, a.z - nx * end + dz, b.x - nz * end + dx, b.z + nx * end + dz];
+        return { line, height: 1, tone: 0 };
+      });
+    });
+  });
 }
 
 /** How many of the largest centres and hotels have a charging point. */
@@ -328,7 +382,7 @@ export function stands(g: Ground): Stand[] {
       const code = COUNTERS[row % COUNTERS.length];
       const stand = { kind: kind(code), x: cx + ux * s + vx * t, z: cz + uz * s + vz * t, nx: vx, nz: vz };
       if (!footing(stand).every(([x, z]) => contains([ring], x, z)) || !room(stand)) continue;
-      add(stand);
+      add({ ...stand, row: `${box[0]},${box[1]},${row}` });
       stood++;
     }
   };
@@ -464,5 +518,9 @@ export function stands(g: Ground): Stand[] {
       row.forEach(([px, pz], k) => put(k === 1 ? 'prop-melon-2' : 'prop-melon', px, pz, -nx, -nz));
     }
   }
-  return out;
+  // A monument stands alone: no swings beside its plinth, whether the map has them or not.
+  const byLandmark = (s: Stand) =>
+    STANDS[s.kind][0].startsWith('prop-playground') &&
+    g.landmarks.some(([x, z, r]) => Math.hypot(s.x - x, s.z - z) < r);
+  return out.filter((s) => !byLandmark(s));
 }
