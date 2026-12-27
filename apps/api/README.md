@@ -209,6 +209,8 @@ röyxat böş.
 Öyinçi qurilmasidagi xato `POST /faults` ga, kadr tezligi `POST /faults/frames` ga keladi: akkauntsiz, manzil
 yozilmaydi, audit jurnaliga tuşmaydi. Matn va stek sahifada ham, serverda ham tozalanadi (`@uz3d/core/faults`),
 bir manzildan 10 daqiqada 20 tadan köp olinmaydi, 30 kundan keyin öçiriladi. Öqiş: `node deploy/staging.mjs faults`.
+Sinovçining öz gapi (menyudagi «Xato haqida yoziş») `POST /faults/report` ga, rasmi bilan `ops.support_ticket` ga
+tuşadi va 90 kundan keyin öçadi. Öqiş: `node deploy/staging.mjs reports`.
 
 ## Sozlamalar
 

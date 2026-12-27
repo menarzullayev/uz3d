@@ -22,5 +22,7 @@ COPY --from=build /app/apps/web/dist /srv
 # the page a phone opens to measure itself, driving as the phone tool does
 COPY deploy/check /srv/check
 COPY tools/phone/drive.js /srv/check/drive.js
+# the testers' page of the closed beta: how to come in, what to try, what to write
+COPY deploy/sinov /srv/sinov
 # the moderator's page, beside the game on the same origin
 COPY --from=build /app/apps/panel/dist /srv/panel

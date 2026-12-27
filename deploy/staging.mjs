@@ -8,6 +8,7 @@
 //   node deploy/staging.mjs cache         check what a cache in front of the site may keep
 //   node deploy/staging.mjs iphone        what phones sent from the check page
 //   node deploy/staging.mjs faults        what went wrong on players' devices, the most frequent first
+//   node deploy/staging.mjs daily         the beta's daily figures: players, newcomers, faults, frames
 //   node deploy/staging.mjs reports [dir] what testers wrote, the worst first; their pictures go into dir
 //   node deploy/staging.mjs tunnel check|on|off    the public way in, off unless turned on (deploy/README.md)
 import { execFileSync, spawn } from 'node:child_process';
@@ -16,6 +17,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { assetsDir } from '../tools/home.mjs';
 import { check } from './cache.mjs';
+import { QUERY as DAY, format as formatDay } from './daily.mjs';
 import { format, formatReports, QUERY, REPORTS } from './faults.mjs';
 import { reports } from './iphone.mjs';
 import { roadsToSend } from './roads.mjs';
@@ -115,6 +117,9 @@ if (command === 'up') {
     return file;
   };
   console.log(reports.length ? formatReports(reports, save) : 'no report yet');
+} else if (command === 'daily') {
+  const day = JSON.parse(ask('docker exec -i uz3d-db psql -U postgres -d uz3d -At -v ON_ERROR_STOP=1', DAY));
+  console.log(formatDay(day));
 } else if (command === 'cache') {
   const wrong = await check(address());
   console.log(wrong.length ? wrong.join('\n') : 'cache rules hold');
@@ -127,7 +132,7 @@ if (command === 'up') {
   await ssh(`sh uz3d/server.sh load ${seconds}`);
 } else {
   console.error(
-    'use: node deploy/staging.mjs up [commit] | rollback | status | down | load [seconds] | backup | drill [dump] | restore <dump> [--no-safety] | assets | cache | tunnel check|on|off | iphone | faults | reports [dir]',
+    'use: node deploy/staging.mjs up [commit] | rollback | status | down | load [seconds] | backup | drill [dump] | restore <dump> [--no-safety] | assets | cache | tunnel check|on|off | iphone | faults | reports [dir] | daily',
   );
   process.exit(2);
 }
