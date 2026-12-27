@@ -37,6 +37,16 @@ export interface Account {
   google(parent: HTMLElement, done: (r: Result) => void): Promise<void>;
   /** Gets ready and returns what the menu's button calls. It must be called straight from the click. */
   telegram(done: (r: Result) => void): Promise<() => void>;
+  /**
+   * Any other call of the service as the player the menu shows: reports, blocks, sanctions, sign-ins, export, removal
+   * (apps/api/README.md). `data` is the JSON answer, its `message` on a refusal. status 401: nobody is signed in any
+   * more. After a call that ends the session (removal, logout-all) call `logout`.
+   */
+  request(
+    method: 'GET' | 'POST' | 'DELETE',
+    path: `/${string}`,
+    body?: unknown,
+  ): Promise<{ status: number; data: unknown } | 'switched' | 'unreached'>;
 }
 
 interface Google {
@@ -222,6 +232,18 @@ export function account(o: {
         shown = undefined;
         changed();
         return told ? 'out' : 'unreached';
+      }),
+    request: (method, path, body) =>
+      locked(locks, async () => {
+        if (switched()) return 'switched';
+        const token = kept.get();
+        if (!token) return { status: 401, data: undefined };
+        try {
+          const r = await call(path, token, body, method);
+          return { status: r.status, data: await r.json().catch(() => undefined) };
+        } catch {
+          return 'unreached';
+        }
       }),
     async google(parent, done) {
       const id = need('google');

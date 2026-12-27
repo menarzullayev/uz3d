@@ -375,6 +375,18 @@ test("the menus' account service: sign in keeps the guest, sign out, the other a
   kept.mark(false);
   await tickets(url, kept, fetch, locks)();
   assert.deepEqual(await menu.declareAge('1990-01-01'), { ok: false, why: 'switched' });
+  await menu.me();
+  kept.drop(kept.get());
+  await tickets(url, kept, fetch, locks)();
+  assert.equal(await menu.request('GET', '/me/consents'), 'switched', 'nor is anything else asked about it');
+  await menu.me();
+  assert.deepEqual(await menu.request('GET', '/me/consents'), { status: 200, data: [] });
+  const refused = await menu.request('POST', '/reports', {});
+  assert.equal(refused.status, 400);
+  assert.equal((await menu.request('DELETE', '/blocks/NOSUCHCODE')).status < 500, true);
+  await menu.logout();
+  assert.deepEqual(await menu.request('GET', '/me/consents'), { status: 401, data: undefined });
+  await tickets(url, kept, fetch, locks)();
   assert.equal((await menu.me()).declared, false, 'the other account is untouched');
 
   // the answer to a sign-in is lost after the service acted: no new guest takes the account's place
