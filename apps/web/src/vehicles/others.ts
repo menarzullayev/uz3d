@@ -20,6 +20,8 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
   lamps.frustumCulled = false;
   lamps.count = 0;
   ctx.stage.scene.add(lamps);
+  // The small city is flat, while the server's heights are the real ground's: its cars would hang in the air there.
+  const flat = ctx.params.get('world') === 'prototype';
   /** Wheel angle and last heading by server id. */
   const turning = new Map<number, { spin: number; yaw: number; steer: number }>();
   const own = new THREE.Matrix4(),
@@ -82,7 +84,7 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
       seen.add(r.id);
       // shortcut: level on a slope, the server sends no pitch; lean them when hills look wrong.
       const car = new THREE.Matrix4().compose(
-        new THREE.Vector3(r.x, r.y - rideOf(kind as VehicleKey), r.z),
+        new THREE.Vector3(r.x, flat ? 0 : r.y - rideOf(kind as VehicleKey), r.z),
         new THREE.Quaternion().setFromAxisAngle(up, r.yaw),
         one,
       );

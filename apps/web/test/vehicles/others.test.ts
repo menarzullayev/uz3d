@@ -46,6 +46,7 @@ test('people and strangers are left out, cars stand on their wheels, lamps follo
   };
   const ctx = {
     stage: { scene, camera: { position: new THREE.Vector3() }, quality: { far: 500 } },
+    params: new URLSearchParams(),
     find: (name: string) => (name === 'player' ? player : { state: 'in', others: () => others }),
   };
   const update = drawOthers(ctx as unknown as Ctx, fleet as unknown as Fleet, solid);
@@ -71,4 +72,9 @@ test('people and strangers are left out, cars stand on their wheels, lamps follo
   update(0.016);
   assert.equal(drawn.length, 0);
   assert.equal(lamps.count, 4, 'own headlights and tail lamps');
+  // In the small flat city a car stands on the ground, whatever height the server has for it.
+  ctx.params.set('world', 'prototype');
+  others = [car(7, 'traffic', 'car-damas', 10)];
+  drawOthers(ctx as unknown as Ctx, fleet as unknown as Fleet, solid)(0.016);
+  assert.equal(drawn[0].at.elements[13], 0);
 });
