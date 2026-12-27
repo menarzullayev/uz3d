@@ -5,7 +5,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { readCity } from '../engine/city.ts';
 import type { Ctx } from '../engine/feature.ts';
-import { roadMaterial } from './asphalt.ts';
+import { groundMaterial, roadMaterial } from './asphalt.ts';
 import { facadeMaterial } from './facades.ts';
 import type { Instances, Mesh, World } from './prototype.ts';
 import { distance, evict, plan, type View } from './select.ts';
@@ -19,7 +19,7 @@ const ORDER = { terrain: -2, water: -1, buildings: 0, roads: 0 };
 /** Per tier: how early tiles are split, and how much graphics memory the city may hold, bytes. */
 const TIERS = { low: [1, 250e6], mid: [1.3, 600e6], high: [1.6, 1500e6] } as const;
 /** Two vertices and three indices a triangle; a wall's and a road's vertex also says what is drawn there. */
-const BYTES_PER_TRIANGLE = { terrain: 60, water: 60, roads: 76, buildings: 76 };
+const BYTES_PER_TRIANGLE = { terrain: 76, water: 60, roads: 76, buildings: 76 };
 const AT_ONCE = 6;
 /** A tile that did not arrive is asked for again after this many seconds. */
 const RETRY = 15;
@@ -60,6 +60,13 @@ export async function startStreaming(ctx: Ctx) {
   };
   // The ground of a tile with squares, lawns or water painted into it; older cities have it in one colour.
   const painted = ctx.stage.surface({ vertexColors: true, roughness: 1 });
+  // The newest cities have the roads and flat areas in the ground's own mesh, and no `roads` or `water` files.
+  const ground = groundMaterial(ctx.stage.surface({ vertexColors: true, roughness: 0.95 }));
+  const materialOf = (layer: (typeof DRAWN)[number], geometry: THREE.BufferGeometry) => {
+    if (layer !== 'terrain') return materials[layer];
+    if (geometry.getAttribute('_layer')) return ground;
+    return geometry.getAttribute('color') ? painted : materials.terrain;
+  };
   // Drawn over the ground it lies on.
   Object.assign(materials.roads, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   // The flat areas lie centimetres apart, too little for the depth buffer from afar: they are painted over the terrain
@@ -98,7 +105,7 @@ export async function startStreaming(ctx: Ctx) {
         const gltf = await loader.parseAsync(file, '');
         gltf.scene.traverse((o) => {
           if (!(o instanceof THREE.Mesh)) return;
-          o.material = layer === 'terrain' && o.geometry.getAttribute('color') ? painted : materials[layer];
+          o.material = materialOf(layer, o.geometry);
           o.renderOrder = ORDER[layer];
           o.castShadow = layer === 'buildings' && t.level === 0;
           o.receiveShadow = t.level <= 1;

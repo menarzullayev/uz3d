@@ -27,7 +27,7 @@ import {
   tileLogic,
 } from '@uz3d/core';
 import type { Areas } from './areas.ts';
-import { areaMeshes } from './drape.ts';
+import { areaMeshes, ROAD_LIFT } from './drape.ts';
 import { assets, project } from './env.ts';
 import { glb, pointsGlb } from './glb.ts';
 import type { Graph } from './graph.ts';
@@ -35,7 +35,18 @@ import { type Grid, loadGrid, sample, tileHeights } from './grid.ts';
 import { LAMPS, type Lamp, lamps } from './lamps.ts';
 import type { Road } from './lift.ts';
 import type { Building } from './merge.ts';
-import { addBuilding, type Color, Mesh, meshHeight, PATH, type Point, ROAD, sides, terrainMesh } from './mesh.ts';
+import {
+  addBuilding,
+  type Color,
+  joined,
+  Mesh,
+  meshHeight,
+  PATH,
+  type Point,
+  ROAD,
+  sides,
+  terrainMesh,
+} from './mesh.ts';
 import { writeOverview } from './overview.ts';
 import { covered, plant, SPECIES, type Tree, treeless } from './plant.ts';
 import { area, centroid } from './shapes.ts';
@@ -127,7 +138,10 @@ export function roadMeshes(grid: Grid, roads: Road[], level: number, zebras: Zeb
     const t = tileAt(px, pz, level);
     const name = `${layer} ${tileKey(t)}`;
     let mesh = meshes.get(name);
-    if (!mesh) meshes.set(name, (mesh = new Mesh(level < 2)));
+    if (!mesh) {
+      meshes.set(name, (mesh = new Mesh(level < 2)));
+      if (layer === 'roads') mesh.lift = ROAD_LIFT;
+    }
     const { x, z } = tileBounds(t);
     return { mesh, move: ([cx, cy, cz]: Point): Point => [cx - x, cy, cz - z] };
   };
@@ -424,7 +438,7 @@ async function main() {
     ?.date.replaceAll('-', '')
     .slice(2);
   // The number at the end changes when the format of the files does; new data brings a new date.
-  const version = `tas-${day}-12`;
+  const version = `tas-${day}-14`;
   const city = path.join(assets, 'city');
   // Built aside and swapped in at the end, so that a run that fails leaves the version in use as it was.
   const aside = `${version}.tmp`;
@@ -482,10 +496,8 @@ async function main() {
         if (tileBounds(t).x < west || tileBounds(t).x >= west + STRIP) continue;
         const key = tileKey(t);
         const meshes: [Layer, Mesh | undefined][] = [
-          ['terrain', terrainMesh(grid, t, floor)],
-          // Water, green ground and parking share one layer: flat areas over the ground.
-          ['water', flats.get(key)],
-          ['roads', streets.get(`roads ${key}`)],
+          // The whole ground in one mesh, one draw call: the terrain, the flat areas over it and the roads over those.
+          ['terrain', joined([terrainMesh(grid, t, floor), flats.get(key), streets.get(`roads ${key}`)])],
           ['underground', streets.get(`underground ${key}`)],
         ];
         const own = byTile.get(key);
