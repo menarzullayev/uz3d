@@ -60,6 +60,8 @@ export function createSocial(
     store?(change: Change): void;
     /** Whether either has blocked the other. True too while that cannot be said: hide by it, end nothing by it. */
     blocked?(a: string, b: string): boolean;
+    /** A block that has been read and ends a friendship: only this unties one. */
+    cut?(a: string, b: string): boolean;
   },
 ) {
   const friends = new Map<string, Set<string>>();
@@ -87,21 +89,13 @@ export function createSocial(
   const tied = (a: Member, b: Member) => friends.get(a.player)?.has(b.player) ?? false;
   /** Not to be shown to each other. Asked every time: a block may be made in the middle of a visit. */
   const blocked = (a: Member, b: Member) => o.blocked?.(a.player, b.player) ?? false;
-  /** Ties seen unblocked since they were made or loaded, as the two players in order. */
-  const open = new Set<string>();
-  const pair = (a: string, b: string) => (a < b ? `${a} ${b}` : `${b} ${a}`);
   /** Friends who may act as such now: the age group is checked every time, it can be said anew between visits. */
   const are = (a: Member, b: Member) => {
     if (!tied(a, b) || a.adult !== b.adult) return false;
-    const key = pair(a.player, b.player);
-    if (!blocked(a, b)) {
-      open.add(key);
-      return true;
-    }
-    // Blocked, and open before: a block was made, and the store has ended the friendship, so it is forgotten here too
-    // or lifting the block would bring it back. A tie never seen open is only hidden: the same word is said of
-    // somebody whose blocks have not been read yet.
-    if (open.has(key)) untie(a.player, b.player);
+    if (!blocked(a, b)) return true;
+    // A block that ends a friendship has ended it in the store too, so it is forgotten here or lifting the block would
+    // bring it back. `blocked` alone is said also while nothing can be read: that only hides.
+    if (o.cut?.(a.player, b.player)) untie(a.player, b.player);
     return false;
   };
   const waiting = (from: Member, to: Member, now: number) =>
@@ -119,7 +113,6 @@ export function createSocial(
     }
   };
   const untie = (a: string, b: string) => {
-    open.delete(pair(a, b));
     friends.get(a)?.delete(b);
     friends.get(b)?.delete(a);
   };

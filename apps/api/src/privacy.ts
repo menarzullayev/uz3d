@@ -215,8 +215,19 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       .insertInto('iam.data_request')
       .values({ account_id: me, kind: 'export', state: 'done', due_at: new Date() })
       .execute();
+    const openings = await q
+      .selectFrom('game.loot_opening as o')
+      .innerJoin('game.loot_drop as d', 'd.id', 'o.drop_id')
+      .innerJoin('game.item as i', 'i.id', 'd.item_id')
+      .innerJoin('game.loot_box_version as v', 'v.id', 'o.box_version_id')
+      .select(['i.code', 'o.roll', 'o.pool', 'v.table_hash as table', 'o.created_at as at'])
+      .where('o.player_id', '=', player)
+      .orderBy('o.created_at', 'desc')
+      .limit(10_000)
+      .execute();
     return {
       account,
+      openings,
       identities,
       sessions,
       money,
