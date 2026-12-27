@@ -1,5 +1,7 @@
 // Owning buildings: E shows the one the car stands by, with its price and rent; it can be bought or sold, and H
-// collects the rent of everything owned. The server decides all of it.
+// collects the rent and takings of everything owned. In an owned building a business can be opened, supplied and
+// staffed. The server decides all of it.
+import { BUSINESS, BUSINESS_KINDS, hireFee, TRADE } from '@uz3d/core/rules/business';
 import type { PlayCommand, PlayEvent } from '@uz3d/core/rules/messages';
 import { distanceTo, PROPERTY } from '@uz3d/core/rules/property';
 import * as THREE from 'three';
@@ -8,6 +10,7 @@ import { ribbon } from './ribbon.ts';
 
 type View = Extract<PlayEvent, { type: 'building' }>;
 type Estate = Extract<PlayEvent, { type: 'estate' }>;
+type Shop = Extract<PlayEvent, { type: 'business' }>;
 
 export function createEstateCard(
   ctx: Ctx,
@@ -31,6 +34,8 @@ export function createEstateCard(
   info.setAttribute('aria-live', 'polite');
   let view: View | undefined;
   let estate: Estate | undefined;
+  /** By building: collecting reports them all, not only the one being looked at. */
+  const shops = new Map<string, Shop>();
 
   const look = () => send({ type: 'property', do: 'look' });
   const collect = () => send({ type: 'property', do: 'collect' });
@@ -42,6 +47,41 @@ export function createEstateCard(
   const looking = button(card, look);
   const dealing = button(card, deal);
   const collecting = button(card, collect);
+  const trading = add('p', card);
+  trading.setAttribute('aria-live', 'polite');
+  const opening = BUSINESS_KINDS.map((kind) => {
+    const open = () => view && send({ type: 'business', do: 'open', building: view.id, kind });
+    return { kind, button: button(card, open) };
+  });
+  let hours = 0; // as offered on the button, so that no more than that is ever charged
+  const supplying = button(card, () => view && send({ type: 'business', do: 'supply', building: view.id, hours }));
+  const hiring = button(card, () => view && send({ type: 'business', do: 'hire', building: view.id }));
+
+  const drawBusiness = () => {
+    const mine = view?.owner === 'mine' ? shops.get(view.id) : undefined;
+    const kind = mine?.kind;
+    trading.textContent =
+      mine && kind
+        ? t('play.business.state', {
+            kind: t(`play.business.kind.${kind}`),
+            staff: mine.staff,
+            supplies: mine.supplies,
+            till: mine.till,
+          })
+        : '';
+    for (const o of opening) {
+      o.button.hidden = !mine || !!kind;
+      o.button.textContent = t('play.business.open', {
+        kind: t(`play.business.kind.${o.kind}`),
+        price: BUSINESS[o.kind].setup,
+      });
+    }
+    hours = kind ? Math.min(TRADE.order, TRADE.stock - mine.supplies) : 0;
+    supplying.hidden = !hours;
+    supplying.textContent = kind ? t('play.business.supply', { hours, price: hours * BUSINESS[kind].supplies }) : '';
+    hiring.hidden = !kind || mine.staff >= TRADE.hands;
+    hiring.textContent = kind ? t('play.business.hire', { price: hireFee(kind) }) : '';
+  };
 
   const mark = new THREE.Mesh(
     new THREE.BufferGeometry(),
@@ -70,6 +110,7 @@ export function createEstateCard(
     const o = view?.outline ?? [];
     mark.geometry = ribbon(o.length ? [...o, o[0], o[1]] : [], 1.2, 0.3);
     mark.material.color.set(view?.owner === 'taken' ? 0xe0655a : view?.owner === 'mine' ? 0x3fd07a : 0x5ab8ff);
+    drawBusiness();
   };
 
   addEventListener('keydown', (e) => {
@@ -84,6 +125,7 @@ export function createEstateCard(
       if (e.type === 'me') view = undefined;
       else if (e.type === 'building') view = e;
       else if (e.type === 'estate') estate = e;
+      else if (e.type === 'business') shops.set(e.building, e);
       else return;
       draw();
     },

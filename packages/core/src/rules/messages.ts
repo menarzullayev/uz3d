@@ -3,6 +3,7 @@
  * so a new job or shop only changes this file.
  */
 import { z } from 'zod';
+import { BUSINESS_KINDS } from './business.ts';
 import { EVENT_CODES } from './events.ts';
 import { REASONS } from './ledger.ts';
 import { PAINT_CODES } from './shop.ts';
@@ -34,8 +35,17 @@ export const playCommand = z.union([
   /** The building the car stands by. */
   z.object({ type: z.literal('property'), do: z.literal('look') }),
   z.object({ type: z.literal('property'), do: z.enum(['buy', 'sell']), building: z.string().max(40) }),
-  /** The rent of everything owned. */
+  /** The rent and the takings of everything owned. */
   z.object({ type: z.literal('property'), do: z.literal('collect') }),
+  /** In an owned building: supplies for the hours shown, one more pair of hands, or a business of a kind. */
+  z.object({ type: z.literal('business'), do: z.literal('supply'), building: z.string().max(40), hours: whole }),
+  z.object({ type: z.literal('business'), do: z.literal('hire'), building: z.string().max(40) }),
+  z.object({
+    type: z.literal('business'),
+    do: z.literal('open'),
+    building: z.string().max(40),
+    kind: z.enum(BUSINESS_KINDS),
+  }),
 ]);
 export type PlayCommand = z.infer<typeof playCommand>;
 
@@ -93,6 +103,15 @@ export const playEvent = z.discriminatedUnion('type', [
     why: z.enum(['expired', 'too-late', 'too-fast', 'broken', 'missed-start']).optional(),
   }),
   z.object({ type: z.literal('refused'), code: z.string().max(40) }),
+  /** An owned building's business; no `kind` while there is none. `supplies` is in hours, `till` waits to be taken. */
+  z.object({
+    type: z.literal('business'),
+    building: z.string(),
+    kind: z.enum(BUSINESS_KINDS).optional(),
+    staff: whole,
+    supplies: whole,
+    till: whole,
+  }),
   /** What a newcomer may do next, with the way there when it is a place; no `step` once there is nothing to show. */
   z.object({
     type: z.literal('goal'),
