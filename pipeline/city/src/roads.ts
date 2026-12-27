@@ -3,14 +3,15 @@
  *   pnpm --filter @uz3d/pipeline-city roads
  * Reads the frozen OSM clip and <assets>/build/city/terrain.*, writes <assets>/build/city/roads.json. Needs Docker.
  */
+
 import fs from 'node:fs';
 import path from 'node:path';
+import { encodeRoads } from '@uz3d/core/roadfile';
 import { assets, docker, sourceFile } from './env.ts';
 import { buildGraph, connected, length } from './graph.ts';
 import { loadGrid, sample } from './grid.ts';
 import { clearance, gap, lift } from './lift.ts';
 import { parseOpl } from './opl.ts';
-import { encodeRoads } from './roadfile.ts';
 
 const start = performance.now();
 const stage = (n: number, name: string) =>
