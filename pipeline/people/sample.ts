@@ -1,6 +1,9 @@
 // A stand-in people.glb for runs without the real models (the browser test): the file format of build.py, one triangle
 // per mesh, bones that stand still.
-const MESHES = ['m_body', 'm_body_coat', 'm_doppi', 'm_chapan', 'f_body', 'f_body_long', 'f_romol', 'f_koylak'];
+const MESHES = [
+  ...['m_body', 'm_body_coat', 'm_doppi', 'm_chapan', 'f_body', 'f_body_long', 'f_body_coat', 'f_romol', 'f_koylak'],
+  ...['m', 'f'].flatMap((body) => ['kurtka', 'telpak', 'nimcha', 'xalat'].map((layer) => `${body}_${layer}`)),
+];
 const CLIPS =
   'idle walk stroll phone jog run phonestand wave talk bow door sitdown sit standup getin drive getout jump'.split(' ');
 const WIDTH = 64;

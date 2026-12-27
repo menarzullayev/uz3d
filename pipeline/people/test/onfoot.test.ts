@@ -48,8 +48,8 @@ function game(outlines: number[][] = []) {
   };
   const people = new Set<{ position: THREE.Vector3 }>();
   const crowd = {
-    add: (_: unknown, p: { position: THREE.Vector3 }) => {
-      people.add(p);
+    add: (look: unknown, p: { position: THREE.Vector3 }) => {
+      people.add(Object.assign(p, { look }));
       return p;
     },
     remove: (p: { position: THREE.Vector3 }) => void people.delete(p),
@@ -70,6 +70,19 @@ function game(outlines: number[][] = []) {
   };
   return { camera, player, people, carKeys, press, play, events };
 }
+
+test('K changes clothes on foot and not in the car', () => {
+  const g = game();
+  g.press('KeyK');
+  assert.equal(g.people.size, 0);
+  g.press('KeyF');
+  g.play(1);
+  const worn = () => JSON.stringify(([...g.people][0] as { look?: unknown }).look);
+  const before = worn();
+  g.press('KeyK');
+  assert.equal(g.people.size, 1);
+  assert.notEqual(worn(), before);
+});
 
 test('on foot the camera goes with the person while `player` stays the car', () => {
   const g = game();

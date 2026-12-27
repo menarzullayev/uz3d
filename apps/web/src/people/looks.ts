@@ -1,7 +1,8 @@
 // Who a person of the street is: body, clothing layers and colours. Pure and repeatable from a number.
 
 export type Body = 'm' | 'f';
-export type Layer = 'doppi' | 'chapan' | 'romol' | 'koylak';
+/** kurtka: padded jacket, telpak: fur or knit hat, nimcha: reflective work vest, xalat: white coat. */
+export type Layer = 'doppi' | 'chapan' | 'romol' | 'koylak' | 'kurtka' | 'telpak' | 'nimcha' | 'xalat';
 /** The parts of a body mesh that take the person's own colour, in the order of the build script. */
 export const REGIONS = ['skin', 'hair', 'top', 'bottom', 'shoes'] as const;
 export type Colours = Record<(typeof REGIONS)[number], number>;
@@ -25,18 +26,48 @@ export const PALETTE = {
   romol: [0xf2efe6, 0xe4d3a6, 0x2e7d80, 0xb4546a],
   atlas: [0xc62f3c, 0xe0a12a, 0x1f8a5b, 0x2a55a8, 0x8a2f86],
   blouse: [0xf1f0ea, 0xffd98a, 0xc9546b, 0x58a0b8, 0x6f4f8f, 0x23252a],
+  kurtka: [0x1c1d21, 0x1f2c48, 0x4a5234, 0x6e1f26, 0x5a4433, 0x3d4f66],
+  telpak: [0x1a1714, 0x4a3524, 0x8c857c],
+  nimcha: [0xff7a00, 0xd8e000],
+  xalat: [0xf4f5f4],
 };
 
-/** Share of each kind of person on the street, per hundred. */
-const KINDS = [
-  ['man', 40],
+/** Share of each kind of person on the street, per hundred. Each table sums to 100. */
+const KINDS_WARM = [
+  ['man', 37],
   ['man-doppi', 9],
   ['elder-man', 6],
-  ['woman', 31],
+  ['woman', 29],
   ['woman-atlas', 8],
   ['elder-woman', 6],
+  ['worker', 3],
+  ['doctor', 2],
 ] as const;
-export type Kind = (typeof KINDS)[number][0];
+const KINDS_WINTER = [
+  ['man', 8],
+  ['man-doppi', 4],
+  ['elder-man', 6],
+  ['woman', 8],
+  ['woman-atlas', 2],
+  ['elder-woman', 6],
+  ['man-winter', 33],
+  ['woman-winter', 28],
+  ['worker', 3],
+  ['doctor', 2],
+] as const;
+export type Kind = (typeof KINDS_WINTER)[number][0];
+
+/** Tashkent is UTC+5 all year. Winter is December, January and February there. */
+export function isWinter(ms: number) {
+  const month = new Date(ms + 5 * 3600_000).getUTCMonth();
+  return month === 11 || month === 0 || month === 1;
+}
+
+/** Every kind there is, in the order the player goes through their own clothes. */
+export const WARDROBE: Kind[] = KINDS_WINTER.map(([kind]) => kind);
+
+/** `?season=winter` or `?season=summer` overrides the calendar. */
+export const winterAt = (season: string | null, ms: number) => (season ? season === 'winter' : isWinter(ms));
 
 export function random(seed: number) {
   let s = Math.imul(seed + 1, 0x9e3779b1) >>> 0 || 1;
@@ -48,18 +79,20 @@ export function random(seed: number) {
   };
 }
 
-export function kindFor(r: number): Kind {
+export function kindFor(r: number, winter = false): Kind {
   let left = r * 100;
-  for (const [kind, share] of KINDS) if ((left -= share) < 0) return kind;
+  for (const [kind, share] of winter ? KINDS_WINTER : KINDS_WARM) if ((left -= share) < 0) return kind;
   return 'man';
 }
 
-export function lookFor(seed: number, kind?: Kind): Look {
+export function lookFor(seed: number, kind?: Kind, winter = false): Look {
   const rnd = random(seed);
   const pick = (list: number[]) => list[Math.floor(rnd() * list.length)];
-  const k = kind ?? kindFor(rnd());
+  const k = kind ?? kindFor(rnd(), winter);
   const elder = k === 'elder-man' || k === 'elder-woman';
-  const body: Body = k === 'woman' || k === 'woman-atlas' || k === 'elder-woman' ? 'f' : 'm';
+  const doctorF = k === 'doctor' && rnd() < 0.6;
+  const body: Body =
+    k === 'woman' || k === 'woman-atlas' || k === 'elder-woman' || k === 'woman-winter' || doctorF ? 'f' : 'm';
   const colours: Colours = {
     skin: pick(PALETTE.skin),
     hair: pick(elder ? PALETTE.greyHair : PALETTE.hair),
@@ -76,6 +109,15 @@ export function lookFor(seed: number, kind?: Kind): Look {
     add('koylak', PALETTE.chapan);
   }
   if (k === 'woman-atlas') add('koylak', PALETTE.atlas);
+  if (k === 'man-winter' || k === 'woman-winter') {
+    add('kurtka', PALETTE.kurtka);
+    if (rnd() < (k === 'man-winter' ? 0.6 : 0.5)) add('telpak', PALETTE.telpak);
+  }
+  if (k === 'worker') {
+    add('nimcha', PALETTE.nimcha);
+    if (winter) add('telpak', PALETTE.telpak);
+  }
+  if (k === 'doctor') add('xalat', PALETTE.xalat);
   const scale = (body === 'm' ? 0.97 : 0.96) + rnd() * 0.07;
   return { body, layers, colours, scale: elder ? scale * 0.97 : scale };
 }
