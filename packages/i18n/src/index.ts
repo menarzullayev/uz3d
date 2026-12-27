@@ -6,7 +6,7 @@ import uz from './messages/uz.ts';
 import { toCyrillic, toOldLatin } from './script.ts';
 
 export type { Params } from './format.ts';
-export { toCyrillic, toOldLatin } from './script.ts';
+export { fold, toCyrillic, toOldLatin } from './script.ts';
 
 export type Key = keyof typeof uz;
 export const LANGS = ['uz', 'uz-latn', 'uz-cyrl', 'ru', 'en'] as const;
