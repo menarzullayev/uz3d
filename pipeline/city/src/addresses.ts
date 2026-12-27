@@ -3,6 +3,7 @@ import { toWorld } from '@uz3d/core';
 import type { Edge } from './graph.ts';
 import { written } from './names.ts';
 import type { Osm } from './opl.ts';
+import { streetName } from './streets.ts';
 
 /** A house farther than this from a way says nothing about its name, metres. */
 const REACH = 40;
@@ -14,7 +15,7 @@ const QUARTER = /kvartal|mavze|massiv|mahalla|mikrorayon|hudud|şaharça|(?<!\p{
 
 /** A name without the word for the kind of way, to tell whether two name the same street. */
 const bare = (name: string) =>
-  written(name)
+  (streetName(written(name)) ?? '')
     .toLowerCase()
     .replace(/(tor |berk |şoh )?köça(si)?|prospekti|şosse(si)?|street|avenue/g, '')
     .replace(/[^\p{L}\p{N}]/gu, '');
