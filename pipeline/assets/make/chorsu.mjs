@@ -39,6 +39,8 @@ export default function chorsu(k, level, { radius }) {
     }
   }
   open(radius - 1, 1, WHITE, [0, base, 0]);
+  // Under the drum, out from the glass: without it one looks up through the gap into the dome.
+  k.add(new THREE.RingGeometry(radius - 2.4, radius - 1, round), WHITE, [0, base, 0], [Math.PI / 2, 0, 0]);
   k.add(new THREE.RingGeometry(radius - 1.3, radius - 1, round), WHITE, [0, base + 1, 0], [-Math.PI / 2, 0, 0]);
   const rings = [10, 6, 4][level];
   const profile = Array.from({ length: rings + 1 }, (_, i) => {

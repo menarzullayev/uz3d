@@ -142,3 +142,15 @@ test('the inside is loaded near the door, not before', () => {
   assert.equal(from(50), true);
   assert.equal(from(70), false);
 });
+
+test('a hall above the ground is not drawn for someone standing in front of it', () => {
+  const hall = read('chorsu-inside');
+  for (const { street, inside } of hall.doors) {
+    // The walking camera: 4 m behind a walker who faces the door, at the height of the floor inside.
+    const away = Math.hypot(street.x + 3733, street.z + 1720);
+    const [x, z] = [street.x + ((street.x + 3733) / away) * 4, street.z + ((street.z + 1720) / away) * 4];
+    const eye = { x, y: inside.y + 2.3, z };
+    assert.equal(within(hall, eye), false, `drawn from ${x}, ${z}`);
+    assert.equal(wanted(hall, eye), true, 'and loaded by then');
+  }
+});
