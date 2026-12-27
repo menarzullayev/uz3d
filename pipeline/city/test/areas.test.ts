@@ -46,6 +46,9 @@ test('squares, markets, shop land and walking streets with an area are paved; a 
     { landuse: 'retail' },
     { highway: 'pedestrian', area: 'yes' },
     { highway: 'pedestrian' },
+    { highway: 'pedestrian', area: 'yes', tunnel: 'yes' },
+    { 'area:highway': 'footway', layer: '-1' },
+    { amenity: 'marketplace', location: 'underground' },
     { landuse: 'residential' },
   ] as Record<string, string>[])
     read(feature('Polygon', [ring], tags), out);

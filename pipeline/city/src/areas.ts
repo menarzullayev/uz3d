@@ -38,6 +38,8 @@ const kindOf = (t: Record<string, string>): AreaKind | undefined => {
   if (t.natural === 'wood' || t.landuse === 'forest' || t.landuse === 'orchard') return 'wood';
   if (/^(park|garden)$/.test(t.leisure ?? '') || /^(grass|meadow|cemetery)$/.test(t.landuse ?? '')) return 'grass';
   if (/^(grassland|scrub)$/.test(t.natural ?? '')) return 'grass';
+  // An underpass or an underground market is not seen.
+  if ((t.tunnel && t.tunnel !== 'no') || Number(t.layer) < 0 || t.location === 'underground') return undefined;
   // Squares, walking streets, markets and the ground of shops and offices are stone or asphalt, not earth.
   if (t.place === 'square' || t.amenity === 'marketplace' || /^(commercial|retail)$/.test(t.landuse ?? ''))
     return 'paved';
