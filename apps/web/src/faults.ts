@@ -111,6 +111,8 @@ async function post(path: string, body: object): Promise<boolean> {
     body: json,
     // a report made as the page goes away still leaves; a browser allows this only for small ones
     keepalive: json.length < 60_000,
+    // a server that does not answer must not keep the Send button shut (`?.`: not every old browser has it)
+    signal: AbortSignal.timeout?.(20_000),
   }).then(
     (answer) => answer.ok,
     () => false,

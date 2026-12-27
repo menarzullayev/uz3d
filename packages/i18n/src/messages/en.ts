@@ -170,6 +170,7 @@ export default {
   'feedback.goes':
     'With your words go the version of the code and of the city, the kind of device and browser, the picture quality, and the last buttons pressed. Not your account or address. Removed after 90 days.',
   'feedback.send': 'Send',
+  'feedback.sending': 'Sending…',
   'feedback.sent': 'Thank you, it arrived.',
   'feedback.failed': 'It was not sent. Check the connection and try again.',
   'menu.title': 'Menu',
