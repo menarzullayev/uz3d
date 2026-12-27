@@ -398,7 +398,12 @@ test('one address has a limit of players, however its lines arrive', async () =>
   await assert.rejects(connect(s.port), 'and no further line while both are there');
   lines.find(open)!.ws.close();
   await until(() => s.world.bodies.size === 1, 'left');
+  const silent = await connect(s.port);
   await enter(await connect(s.port));
+  // what never said hello was never counted, so its leaving frees nothing
+  silent.ws.close();
+  await until(() => shut(silent), 'the silent line left');
+  await assert.rejects(connect(s.port), 'still two');
   await s.stop();
 });
 
