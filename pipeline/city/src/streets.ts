@@ -13,6 +13,9 @@ const RULES: [RegExp, string | ((...found: string[]) => string)][] = [
   [/(?<=[ -])(?:Tor|Berk)(?= )/g, (word) => word.toLowerCase()],
   [/ k[öou]ç?asi, (?=\d)/iu, ' '],
   [/(?<!\p{L})\p{Lu}{5,}(?!\p{L})/gu, (word) => word[0] + word.slice(1).toLowerCase()],
+  // Misspelt endings, first: the rules below look for the word spelt right.
+  [/(?<=\p{L}{3})köçasi$/iu, ' köçasi'],
+  [/ [kq][ʼ']?[öou][ʼ']?ç(?:a|asi|aci|as|si)\.?$/iu, ' köçasi'],
   // The word for street, in Russian or English, before the name or after it.
   [/^(?:ulitsa |uliza |ul\. ?)(.+)$/iu, '$1 köçasi'],
   [/ (?:ulitsa|uliza|ul\.?|street|str\.?)$/iu, ' köçasi'],
@@ -20,9 +23,10 @@ const RULES: [RegExp, string | ((...found: string[]) => string)][] = [
   [/ (?:pereulok|proyezd)$/iu, ' tor köçasi'],
   [/^(?:prospekt|prospect) (.+)$/iu, '$1 şoh köçasi'],
   [/ (?:prospekt|prospect)$/iu, ' şoh köçasi'],
-  [/ tupik[- ]?(\d+)(?: köçasi)?$/iu, ' $1-berk köçasi'],
+  [/ tupik[- ]?(\d+)(?:[- ]köçasi)?$/iu, ' $1-berk köçasi'],
+  [/(\d+)-? ?(?:çi|inçi)?[- ]tupik(?: köçasi)?$/iu, '$1-berk köçasi'],
   [/^tupik (.+)$/iu, '$1 berk köçasi'],
-  [/ tupik$/iu, ' berk köçasi'],
+  [/ tupik(?: köçasi)?$/iu, ' berk köçasi'],
   [/^(?:ploşad|ploshad) (.+)$/iu, '$1 maydoni'],
   [/ (?:ploşad|ploshad)$/iu, ' maydoni'],
   [/(\d+)-(?:çi|inçi) (?=(?:berk|tor) k)/iu, '$1-'],
@@ -43,13 +47,11 @@ const RULES: [RegExp, string | ((...found: string[]) => string)][] = [
   [/^ulisi (.+)$/iu, '$1 köçasi'],
   [/ şoss?e(?:ssi)?$/iu, ' yöli'],
   [/^(?:alleya paradov|alley of parades)$/iu, 'Paradlar xiyoboni'],
-  // Misspelt endings.
-  [/(?<=\p{L}{3})köçasi$/iu, ' köçasi'],
-  [/ [kq][ʼ']?[öou][ʼ']?ç(?:a|asi|aci|as|si)\.?$/iu, ' köçasi'],
   [/ y[öou][ʼ']?li$/iu, ' yöli'],
   [/ şo[hx](?: köçasi)?$/iu, ' şoh köçasi'],
   [/^(.+) \(\1\)$/u, '$1'],
   [/Amir Timur/giu, 'Amir Temur'],
+  [/^\p{Ll}/u, (first) => first.toUpperCase()],
   // One great street, written three ways.
   [/^(?:A\. |Ali[şs]h?er )Navoi[y]?(?= )/iu, 'Navoiy'],
 ];
@@ -122,6 +124,7 @@ const HAND: Record<string, string> = {
   'Universitetskaya köçasi': 'Universitet köçasi',
   'Usta-Olim köçasi': 'Usta Olim köçasi',
   'Xanabad köçasi': 'Xonobod köçasi',
+  'Yangi orol köçasi': 'Yangi Orol köçasi',
   'Yangi sirğali köçasi': 'Yangi Sirğali köçasi',
   'Yaxʼyo Gulomov köçasi': 'Yahyo Ğulomov köçasi',
   'Yukori Korakamiş köçasi': 'Yuqori Qoraqamiş köçasi',

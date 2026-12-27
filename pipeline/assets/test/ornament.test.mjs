@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import sharp from 'sharp';
 import { loadSpecs } from '../lib.mjs';
-import make, { hankin, ornament } from '../make/ornament.mjs';
+import make, { hankin, ornament, paint } from '../make/ornament.mjs';
 
 const ORNAMENTS = Object.entries(loadSpecs()).filter(([, s]) => s.make === 'ornament');
 
@@ -47,4 +47,16 @@ test('an ornament that is unknown or would not repeat is refused', async () => {
   await assert.rejects(make(null, 0, { pattern: 'no', palette: 'ganch', metres: 1 }), /no ornament/);
   await assert.rejects(make(null, 0, { pattern: 'girih', palette: 'no', metres: 1 }), /no ornament/);
   await assert.rejects(make(null, 0, { pattern: 'islimi', palette: 'ganch', cells: 3, metres: 1 }), /even number/);
+});
+
+test('a material laid into a sheet fills it with its lines', async () => {
+  const defs = await paint('p', 'mat-girih', 64);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><defs>${defs}</defs>
+<rect width="128" height="128" fill="url(#p)"/></svg>`;
+  const image = await sharp(Buffer.from(svg)).png().toBuffer();
+  const { channels } = await sharp(image).stats();
+  assert.ok(
+    channels.some((c) => c.stdev > 10),
+    'the pattern did not render',
+  );
 });

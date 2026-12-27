@@ -59,6 +59,14 @@ async function moderator({ state = 'active', region = null } = {}) {
   );
   return m;
 }
+/** As after a real sign-in: an account is a guest until it has one. */
+async function signIn(who) {
+  await db.query(`insert into iam.identity (account_id, provider, subject) values ($1, 'google', $2)`, [
+    who.id,
+    who.id,
+  ]);
+  await db.query(`update iam.account set state = 'active' where id = $1`, [who.id]);
+}
 const report = (by, about, category = 'insult', body) =>
   post('/reports', by.token, { player: about.code, subject: 'behaviour', category, body });
 /** A decision as the panel sends it: about what was just read. */
@@ -206,11 +214,15 @@ test('a suspension: given by a moderator, no ticket, appealed, taken back', asyn
     assert.equal((await post(`/mod/appeals/${id}`, who.token, { state: 'upheld' })).status, 403);
     assert.equal((await post(`/mod/sanctions/${id}/lift`, who.token, { reason: 'x' })).status, 403);
   }
-  assert.ok((await call('/mod/cases', mod.token)).body.some((c) => c.id === id && c.player === bad.code));
+  const row = (await call('/mod/cases', mod.token)).body.find((c) => c.id === id);
   const shown = (await call(`/mod/cases/${id}`, mod.token)).body;
+  // both are guests: a label of this case instead of the code, and no number in the name
+  const [label, by] = [shown.player, shown.reports[0].reporter];
+  for (const l of [label, by]) assert.match(l, /^#[0-9A-F]{6}$/);
+  assert.notEqual(label, by);
   assert.deepEqual(
-    [shown.player, shown.reports[0].reporter, shown.reports[0].body],
-    [bad.code, reporter.code, 'said a threat'],
+    [row.player, row.name, shown.name, shown.reports[0].body],
+    [label, 'Mehmon', 'Mehmon', 'said a threat'],
   );
   assert.equal((await call('/mod/cases/1', mod.token)).status, 400);
   assert.equal((await call(`/mod/cases/${randomUUID()}`, mod.token)).status, 404);
@@ -236,12 +248,13 @@ test('a suspension: given by a moderator, no ticket, appealed, taken back', asyn
   assert.equal((await post(`/me/sanctions/${mine.id}/appeal`, bad.token, { body: 'again' })).status, 409);
   assert.equal((await caseOf(bad)).state, 'appealed');
 
-  const appeal = (await call('/mod/appeals', mod.token)).body.find((a) => a.player === bad.code);
+  // the appeal of this case's sanction carries the case's labels
+  const appeal = (await call('/mod/appeals', mod.token)).body.find((a) => a.player === label);
   assert.equal(appeal.body, 'it was a joke');
   // shown with what it was given for, and to the one who gave it as theirs: not to be judged by them
   assert.deepEqual(
     [appeal.own, appeal.name.length > 0, appeal.reports.map((r) => [r.reporter, r.body])],
-    [true, true, [[reporter.code, 'said a threat']]],
+    [true, true, [[by, 'said a threat']]],
   );
   const refused = await post(`/mod/appeals/${appeal.id}`, mod.token, { state: 'upheld' });
   assert.deepEqual([refused.status, refused.body.message], [403, 'a sanction you gave is for somebody else']);
@@ -790,11 +803,67 @@ test('a report is told to the game server, and the moderator sees what that wrot
   await listener.end();
 });
 
+test('moderators never get the lasting code or name of a guest; a signed-in player is who they are', async () => {
+  const [mod, visitor, member, accuser] = [await moderator(), await guest(), await guest(), await guest()];
+  await signIn(member);
+  const seen = async (about) => {
+    const { id } = await caseOf(about);
+    const shown = (await call(`/mod/cases/${id}`, mod.token)).body;
+    const reporters = shown.reports.map((r) => r.reporter);
+    return {
+      id,
+      player: shown.player,
+      name: shown.name,
+      reporters,
+      reporter: reporters.find((r) => r.startsWith('#')),
+    };
+  };
+  const nameOf = async (who) =>
+    (await rows('select display_name from iam.profile where account_id = $1', [who.id]))[0].display_name;
+
+  await report(accuser, visitor);
+  await report(accuser, member);
+  await report(member, visitor);
+  const first = await seen(visitor);
+  assert.ok(first.reporters.includes(member.code), 'a signed-in reporter is who they are');
+  const known = await seen(member);
+  assert.deepEqual([known.player, known.name], [member.code, await nameOf(member)]);
+  assert.match(known.reporter, /^#[0-9A-F]{6}$/);
+  assert.notEqual(known.reporter, first.reporter, 'one reporter is not followed from case to case');
+
+  assert.equal((await decide(mod, first.id, {})).status, 200);
+  await report(accuser, visitor, 'cheating');
+  // somebody who asked to be deleted is still a guest to be left alone
+  await db.query(`update iam.account set state = 'deletion_requested' where id = $1`, [visitor.id]);
+  const second = await seen(visitor);
+  assert.notEqual(second.id, first.id);
+  assert.notEqual(second.player, first.player, 'nor the reported one');
+  assert.notEqual(second.reporter, first.reporter);
+  assert.equal(second.name, 'Mehmon');
+
+  const all = [
+    (await call('/mod/cases', mod.token)).body,
+    (await call('/mod/cases?state=done', mod.token)).body,
+    (await call(`/mod/cases/${first.id}`, mod.token)).body,
+    (await call(`/mod/cases/${second.id}`, mod.token)).body,
+  ];
+  const told = JSON.stringify(all);
+  for (const who of [visitor, accuser]) {
+    assert.ok(!told.includes(who.code), 'no code of a guest');
+    assert.ok(!told.includes(await nameOf(who)), 'no name of a guest');
+  }
+  // signing in later does not tie the label somebody noted to the name and code that are theirs from now on
+  await signIn(visitor);
+  const old = (await call(`/mod/cases/${first.id}`, mod.token)).body;
+  assert.deepEqual([old.player, old.name], [first.player, 'Mehmon']);
+});
+
 test("staff: one player's card by code or exact name, logged, and the server's figures", async () => {
   const [mod, named, other, accuser] = [await moderator(), await guest(), await guest(), await guest()];
   const name = `Öyinçi ${randomUUID().slice(0, 8)}`;
   await db.query('update iam.profile set display_name = $1 where account_id = any($2)', [name, [named.id, mod.id]]);
   await db.query(`update iam.account set birth_date = '2010-05-05' where id = $1`, [named.id]);
+  await signIn(named);
   assert.equal((await report(accuser, named, 'threat')).status, 201);
   // one that joined no case is nobody's to see, and is not counted either
   await db.query(
@@ -824,8 +893,8 @@ test("staff: one player's card by code or exact name, logged, and the server's f
   assert.deepEqual((await find({ name: '%' })).body.players, []);
   assert.deepEqual(await looks(), [], 'nothing was shown');
 
-  const card = { name, state: 'guest', reports: 1, sanctions: [] };
-  // exactly these: no birth date, no address, no lasting code of a guest; and the moderator's own card is left out
+  const card = { name, state: 'active', code: named.code, reports: 1, sanctions: [] };
+  // exactly these: no birth date, no address; and the moderator's own card is left out
   assert.deepEqual((await find({ name })).body, { players: [card], more: false });
   assert.deepEqual((await find({ name: name.normalize('NFD') })).body.players, [card]);
   assert.deepEqual((await find({ code: named.code })).body.players, [card]);
@@ -844,11 +913,24 @@ test("staff: one player's card by code or exact name, logged, and the server's f
     ],
   );
 
-  await db.query(`update iam.account set state = 'active' where id = $1`, [other.id]);
-  assert.equal((await find({ code: other.code })).body.players[0].code, other.code);
+  // a guest: found by a code seen in the street, never by name, and neither code nor number is told
+  const theirs = `Mehmon ${randomUUID().slice(0, 8)}`;
+  await db.query('update iam.profile set display_name = $1 where account_id = $2', [theirs, other.id]);
+  const sealed = guestCodes(signingKey(process.env.TICKET_PRIVATE_KEY)).seal(other.id);
+  for (const state of ['guest', 'deletion_requested']) {
+    await db.query('update iam.account set state = $2 where id = $1', [other.id, state]);
+    assert.deepEqual((await find({ name: theirs })).body.players, []);
+    assert.deepEqual((await find({ code: sealed })).body.players, [
+      { name: 'Mehmon', state, reports: 0, sanctions: [] },
+    ]);
+  }
   // names are not unique: all of them up to ten, each logged, and it says when there are more
   const many = [];
-  for (let i = 0; i < 11; i++) many.push((await guest()).id);
+  for (let i = 0; i < 11; i++) {
+    const one = await guest();
+    await signIn(one);
+    many.push(one.id);
+  }
   const shared = `Adash ${randomUUID().slice(0, 8)}`;
   await db.query('update iam.profile set display_name = $1 where account_id = any($2)', [shared, many]);
   const before = (await looks()).length;

@@ -57,6 +57,7 @@ import { hang } from './signs.ts';
 import type { Source } from './sources.ts';
 import { deck, type Face, type Free, junctions, kerbs, pillars, trim, type Zebra, zebra } from './street.ts';
 import { streetName } from './streets.ts';
+import { waterOutlines } from './water.ts';
 import { clearWay, entranceRings, hull, type Ring } from './ways.ts';
 
 /** Which buildings a level still shows: footprint in square metres, height in metres. */
@@ -704,6 +705,7 @@ async function main() {
 
   const logic = logicTiles(roads, buildings, graph);
   const stood = piers(grid, roads);
+  const water = waterOutlines(areas);
   const all: [TileId, TileLogic][] = [];
   for (const t of tilesOver(grid, 0)) {
     const own = logic.get(tileKey(t));
@@ -721,6 +723,7 @@ async function main() {
       turns: own?.turns ?? [],
       signals: own?.signals ?? [],
       zebras: own?.zebras ?? [],
+      water: water.get(tileKey(t)),
       heights: tileHeights(grid, t).map(round),
     });
     write(logicPath(t, aside), JSON.stringify(tile));

@@ -49,6 +49,20 @@ test('the nearest building is found in world metres, also from across a tile bor
   assert.equal(city.nearest(150, 40), undefined, 'none within reach');
 });
 
+test('the least of those round a point is found, and known afterwards', () => {
+  const city = cityBuildings(assets);
+  assert.equal(city.least(230, 105, (b) => (b.id === 'w2' ? 0 : undefined))?.id, 'w2');
+  assert.equal(city.get('w2')?.id, 'w2');
+  assert.equal(
+    city.least(-4000, 0, () => 0),
+    undefined,
+  );
+  assert.equal(
+    city.least(230, 105, () => undefined),
+    undefined,
+  );
+});
+
 test('a very long building is found at its far end', () => {
   assert.equal(cityBuildings(assets).nearest(20 * 256 + 370, 90)?.id, 'w4');
 });
