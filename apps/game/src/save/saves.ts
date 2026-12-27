@@ -112,25 +112,32 @@ export async function openSaves(url: string, file: string) {
   /** False: the name of today's table already holds other weights, so no box may be sold under it. */
   async function keepOdds(): Promise<boolean> {
     const db = await pool.connect();
+    let broken: Error | undefined;
     try {
       await db.query('begin');
       const id = await oddsVersion(db, BOX_TABLE);
-      const { rows } = await db.query<{ code: string; weight: number | null }>(
-        `select substr(i.code, 7) as code, d.weight from game.loot_drop d join game.item i on i.id = d.item_id
-         where d.box_version_id = $1`,
+      const { rows } = await db.query<{ code: PaintCode; weight: number | null; p: number }>(
+        `select substr(i.code, 7) as code, d.weight, d.probability::float8 as p from game.loot_drop d
+         join game.item i on i.id = d.item_id where d.box_version_id = $1`,
         [id],
       );
       await db.query('commit');
-      // a version written before weights were kept has none to compare
+      const all = PAINT_CODES.reduce((sum, code) => sum + PAINTS[code].weight, 0);
+      // a version written before weights were kept is compared by its chances
       return (
         rows.length === PAINT_CODES.length &&
-        rows.every((r) => r.weight === null || r.weight === PAINTS[r.code as PaintCode]?.weight)
+        rows.every((r) =>
+          r.weight === null
+            ? Math.abs(r.p - (PAINTS[r.code]?.weight ?? Number.NaN) / all) < 1e-7
+            : r.weight === PAINTS[r.code]?.weight,
+        )
       );
     } catch (e) {
-      await db.query('rollback').catch(() => {});
+      // a connection that cannot even roll back goes, not back to the others with its transaction open
+      await db.query('rollback').catch((r: Error) => (broken = r));
       throw e;
     } finally {
-      db.release();
+      db.release(broken);
     }
   }
 
@@ -434,16 +441,27 @@ export async function openSaves(url: string, file: string) {
     return [x, p.y, z, ((180 - Number(p.heading)) * Math.PI) / 180];
   }
 
-  // a database that cannot be reached now is asked again at the first box
-  const sound = await keepOdds().catch((e: Error) => {
-    console.error('box odds not written yet:', e.message);
-    return true;
-  });
-  if (!sound) console.error(`box odds ${BOX_TABLE} are other than those written under that name: boxes are not sold`);
+  // Nothing is sold before the rules are made, and they are not made before `deeds`, which repeats a check that could
+  // not be run at the start.
+  let sound = true;
+  let checked = false;
+  async function checkOdds() {
+    if (checked) return;
+    sound = await keepOdds().catch((e: Error) => {
+      if (!hopeless(e)) throw e;
+      console.error('box odds refused by the database:', e.message);
+      return false;
+    });
+    checked = true;
+    if (!sound) console.error(`box odds ${BOX_TABLE} cannot be vouched for: accounts are sold no boxes or colours`);
+  }
+  await checkOdds().catch((e: Error) => console.error('box odds not written yet:', e.message));
 
   return {
     /** A box opening is written down with what it was drawn from. */
-    keepsOpenings: sound,
+    get keepsOpenings() {
+      return sound;
+    },
     /** The `store` of the play rules. Never throws. */
     store(c: Change) {
       // the disk is waited for only when money or experience moved: free actions must not stall the game
@@ -463,6 +481,7 @@ export async function openSaves(url: string, file: string) {
     /** Who owns which building, for the start of the rules. An owner is named by the account, as in `Change.player`. */
     async deeds(): Promise<Deed[]> {
       await journal.settled(3000);
+      await checkOdds();
       const r = await pool.query(
         `select d.building_code, p.account_id, d.price, d.bought_at, d.collected_at, d.business, d.renovations
          from game.deed d join game.player p on p.id = d.player_id`,

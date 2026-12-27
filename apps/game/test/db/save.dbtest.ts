@@ -5,6 +5,7 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { Flag, writeInput } from '@uz3d/core';
@@ -400,18 +401,35 @@ test('a box counts for the month by the time it was drawn; other weights under t
   );
   await saves.close();
 
-  const skew = async (by: number) => {
-    await db.query('alter table game.loot_drop disable trigger guard');
-    await db.query(
-      `update game.loot_drop set weight = weight + $2 where id = (select d.id from game.loot_drop d
-       join game.loot_box_version v on v.id = d.box_version_id where v.table_hash = $1 order by d.id limit 1)`,
-      [BOX_TABLE, by],
-    );
-    await db.query('alter table game.loot_drop enable trigger guard');
-  };
-  await skew(1);
-  const other = await openSaves(url, file('skewed'));
-  assert.equal(other.keepsOpenings, false);
-  await other.close();
-  await skew(-1);
+  // Today's table differs under the same name. Changed in this process only: other test files sell from the database.
+  const anor = PAINTS.anor as { weight: number };
+  anor.weight += 1;
+  try {
+    const other = await openSaves(url, file('skewed'));
+    assert.equal(other.keepsOpenings, false);
+    await other.close();
+
+    // the database cannot be reached at the start: the table is compared before the rules are made
+    const to = new URL(url);
+    let up = false;
+    const way = net.createServer((near) => {
+      if (!up) return void near.destroy();
+      const far = net.connect(Number(to.port), to.hostname);
+      near.on('error', () => far.destroy());
+      far.on('error', () => near.destroy());
+      near.pipe(far).pipe(near);
+    });
+    await new Promise<void>((ok) => way.listen(0, '127.0.0.1', ok));
+    const through = new URL(url);
+    through.port = String((way.address() as net.AddressInfo).port);
+    const late = await openSaves(through.href, file('late'));
+    await assert.rejects(late.deeds());
+    up = true;
+    await late.deeds();
+    assert.equal(late.keepsOpenings, false);
+    await late.close();
+    way.close();
+  } finally {
+    anor.weight -= 1;
+  }
 });
