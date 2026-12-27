@@ -52,6 +52,12 @@ export function fetchFleet(renderer: THREE.WebGLRenderer, big: boolean, hero?: s
   return { big, all, fine, first };
 }
 
+/** The worst of the four sides as the level others are told: 0 whole, 1 scratched, 2 dented, 3 wrecked. */
+export function damageLevel(damage: readonly number[]) {
+  const worst = Math.max(...damage);
+  return worst < 0.05 ? 0 : worst < 0.35 ? 1 : worst < 0.7 ? 2 : 3;
+}
+
 export async function loadFleet(
   renderer: THREE.WebGLRenderer,
   big: boolean,
@@ -77,14 +83,18 @@ export async function loadFleet(
       : new THREE.MeshStandardMaterial(look);
   // Alpha of the texture or of the vertex colour says where the paint is; only there the car colour applies.
   // _surf: roughness, metalness, glass, light (1 head, 2 tail, 3 turn, times 60). 255 in the last one marks a textured car, whose glass is guessed.
-  // Crash damage, on the player's own car alone: which instance, how much at the front, rear, left and right, half its size.
-  // shortcut: dents do not turn the normals and others do not see them; bend them and send four bytes when they should.
+  // Crash damage. The player's own car: which instance, how much at the front, rear, left and right, half its size. The
+  // others': a level for the whole car, carried with their colour, and the sizes of every model.
+  // shortcut: dents do not turn the normals; bend them when it shows.
   const hurt = {
     uHurt: { value: -1 },
     uDamage: { value: new THREE.Vector4() },
     uHalf: { value: new THREE.Vector3(1, 1, 2) },
     /** The player's model's number plates: height and distance from the middle of the front one, then of the rear. */
     uPlate: { value: new THREE.Vector4() },
+    /** The same two for every model, in the order of `kinds`. */
+    uHalves: { value: [] as THREE.Vector3[] },
+    uPlates: { value: [] as THREE.Vector4[] },
     /** Seen from inside, the player's own car is drawn no higher than this. */
     uCut: { value: 1000 },
   };
@@ -95,14 +105,20 @@ export async function loadFleet(
         '#include <begin_vertex>',
         `#include <begin_vertex>
         vHurt = 0.; vBroken = 0.; vBody = position; vCut = -1.;
-        if ( int( getIndirectIndex( gl_DrawID ) ) == uHurt ) {
-          vCut = position.y - uCut;
+        bool own_ = int( getIndirectIndex( gl_DrawID ) ) == uHurt;
+        if ( own_ ) vCut = position.y - uCut;
+        // others: the colour's fourth number is 1 for a whole car, else 1 + level + 4 * model
+        if ( own_ || battered > 1.5 ) {
+          int code = own_ ? 0 : int( battered - .5 );
+          vec4 damage = own_ ? uDamage : vec4( float( code % 4 ) / 3. );
+          vec3 size_ = own_ ? uHalf : uHalves[ code / 4 ];
+          vec4 plates_ = own_ ? uPlate : uPlates[ code / 4 ];
           // how deep in a crumpled end or side the point is
-          vec4 in_ = uDamage * vec4(
-            smoothstep( uHalf.z - .8, uHalf.z, position.z ), smoothstep( uHalf.z - .8, uHalf.z, -position.z ),
-            smoothstep( uHalf.x - .4, uHalf.x, position.x ), smoothstep( uHalf.x - .4, uHalf.x, -position.x ) );
+          vec4 in_ = damage * vec4(
+            smoothstep( size_.z - .8, size_.z, position.z ), smoothstep( size_.z - .8, size_.z, -position.z ),
+            smoothstep( size_.x - .4, size_.x, position.x ), smoothstep( size_.x - .4, size_.x, -position.x ) );
           // the body behind a number plate stays whole: the plate is a mesh of its own and would hang in the air
-          vec2 plate = position.z > 0. ? uPlate.xy : uPlate.zw;
+          vec2 plate = position.z > 0. ? plates_.xy : plates_.zw;
           in_.xy *= max( max( smoothstep( .3, .42, abs( position.x ) ), smoothstep( .09, .2, abs( position.y - plate.x ) ) ),
             smoothstep( .15, .3, abs( abs( position.z ) - plate.y ) ) );
           float fold = .55 + .45 * sin( position.x * 9. + position.y * 13. ) * sin( position.z * 11. + position.y * 7. );
@@ -110,17 +126,18 @@ export async function loadFleet(
           transformed.x += ( in_.w - in_.z ) * .16 * fold;
           vHurt = max( max( in_.x, in_.y ), max( in_.z, in_.w ) );
           // glass breaks all over the half of the car that was hit, not only at its very edge
-          vec4 half_ = uDamage * vec4( step( 0., position.z ), step( position.z, 0. ), step( 0., position.x ), step( position.x, 0. ) );
+          vec4 half_ = damage * vec4( step( 0., position.z ), step( position.z, 0. ), step( 0., position.x ), step( position.x, 0. ) );
           vBroken = max( max( half_.x, half_.y ), max( half_.z, half_.w ) );
         }`,
       )
       .replace(
         '#include <color_pars_vertex>',
-        '#include <color_pars_vertex>\nattribute vec4 _surf; varying vec4 vSurf; varying vec3 vPaint; varying float vUp;\nuniform int uHurt; uniform vec4 uDamage; uniform vec3 uHalf; uniform vec4 uPlate; uniform float uCut; varying float vCut, vHurt, vBroken; varying vec3 vBody;',
+        '#include <color_pars_vertex>\nattribute vec4 _surf; varying vec4 vSurf; varying vec3 vPaint; varying float vUp;\nuniform int uHurt; uniform vec4 uDamage; uniform vec3 uHalf; uniform vec4 uPlate; uniform float uCut; varying float vCut, vHurt, vBroken; varying vec3 vBody; float battered;\n' +
+          `uniform vec3 uHalves[ ${kinds.length} ]; uniform vec4 uPlates[ ${kinds.length} ];`,
       )
       .replace(
         '#include <color_vertex>',
-        'vColor = vec4( pow( color.rgb, vec3( 2.2 ) ), color.a ); vPaint = getBatchingColor( getIndirectIndex( gl_DrawID ) ).rgb; vUp = position.y; vSurf = _surf;',
+        'vColor = vec4( pow( color.rgb, vec3( 2.2 ) ), color.a ); vec4 tint_ = getBatchingColor( getIndirectIndex( gl_DrawID ) ); vPaint = tint_.rgb; battered = tint_.a; vUp = position.y; vSurf = _surf;',
       );
     s.fragmentShader = s.fragmentShader
       .replace(
@@ -283,7 +300,15 @@ export async function loadFleet(
     return { body, wheels };
   };
   let shownGuests = 0;
-  const paints = new THREE.Color();
+  const paints = new THREE.Color(),
+    tint = new THREE.Vector4();
+  /** Height and distance from the middle of the front number plate, then of the rear: a model without is dented all over. */
+  const platesOf = (kind: string) => {
+    const at = spots.get(kind);
+    return [at?.frontY ?? -1e3, at?.front ?? 0, at?.backY ?? -1e3, at?.back ?? 0] as const;
+  };
+  hurt.uHalves.value = kinds.map((k) => new THREE.Vector3(info[k].width / 2, info[k].height, info[k].length / 2));
+  hurt.uPlates.value = kinds.map((k) => new THREE.Vector4(...platesOf(k)));
   return {
     mesh,
     info,
@@ -381,9 +406,7 @@ export async function loadFleet(
       hurt.uHurt.value = mine;
       hurt.uDamage.value.set(...p.damage);
       hurt.uHalf.value.set(info[mineKind].width / 2, info[mineKind].height, info[mineKind].length / 2);
-      // A model without plates is dented all over.
-      const at = spots.get(mineKind);
-      hurt.uPlate.value.set(at?.frontY ?? -1e3, at?.front ?? 0, at?.backY ?? -1e3, at?.back ?? 0);
+      hurt.uPlate.value.set(...platesOf(mineKind));
       CORNERS.forEach((c, i) =>
         wheel(POOL * 4 + i, mineKind, `${mineFine}${c}` as Corner, B, p.spin, i < 2 ? p.steer : 0, -p.susp[i]),
       );
@@ -402,7 +425,16 @@ export async function loadFleet(
     },
     /** Draws the cars of everybody else. Matrices have the wheels on the road at y = 0, as the models do. */
     guests(
-      list: readonly { kind: string; at: THREE.Matrix4; paint?: number; plate: string; spin: number; steer: number }[],
+      list: readonly {
+        kind: string;
+        at: THREE.Matrix4;
+        paint?: number;
+        plate: string;
+        spin: number;
+        steer: number;
+        /** 0..3, see `damageLevel`. */
+        damage?: number;
+      }[],
       eye: { x: number; y: number; z: number },
       far: number,
     ) {
@@ -426,7 +458,8 @@ export async function loadFleet(
           continue;
         }
         mesh.setGeometryIdAt(body, id.get(`${car.kind}_${lod}`)!);
-        mesh.setColorAt(body, info[car.kind].paintable ? paints.set(car.paint ?? 0xf3f3f0) : WHITE);
+        const { r, g: green, b } = info[car.kind].paintable ? paints.set(car.paint ?? 0xf3f3f0) : WHITE;
+        mesh.setColorAt(body, tint.set(r, green, b, car.damage ? 1 + car.damage + 4 * kinds.indexOf(car.kind) : 1));
         mesh.setMatrixAt(body, car.at);
         under(count + 1 + g, car.kind, car.at);
         const at = spots.get(car.kind);
