@@ -13,6 +13,7 @@ import { DRIVE_FIRST, stageOf } from './first.ts';
 import { onRoad, ribbon } from './ribbon.ts';
 import { createShopCard } from './shop.ts';
 import { createFriendsCard } from './social.ts';
+import { strayed } from './way.ts';
 
 type Job = Extract<PlayEvent, { type: 'job' }>;
 type Goal = Extract<PlayEvent, { type: 'goal' }>;
@@ -30,6 +31,13 @@ border-radius:10px;padding:10px 14px}#play p{margin:6px 0 0}#play p:empty{displa
 
 /** This near the place asked for, the way to it is taken away, metres. */
 const GUIDED = 40;
+
+declare module '../engine/feature.ts' {
+  interface Events {
+    /** Somebody asked to be shown a way: the other of the two takes its own off the map. */
+    'way:asked': 'play' | 'map';
+  }
+}
 
 let update: ((dt: number) => void) | undefined;
 
@@ -118,6 +126,8 @@ const play: Feature = {
     /** The way asked for from the album or the friends list; a running job comes before it. */
     let guide: Guide | undefined;
     let guideAt = 0;
+    /** Where the way last looked up leads: a friend drives on, and past some distance the way is asked anew. */
+    let ledTo: readonly number[] = [0, 0];
     /** When the card of an ended job is taken away. */
     let fadeAt = 0;
     /** Where a newcomer started, and how far they have driven from there. */
@@ -276,6 +286,12 @@ const play: Feature = {
       lay();
       point();
     };
+    // The map's own mark is the newer wish: this way gives way to it.
+    ctx.on('way:asked', (whose) => {
+      if (whose !== 'map' || !(guide || wanted)) return;
+      close();
+      lead();
+    });
     stop.onclick = () => {
       stop.blur();
       close();
@@ -332,7 +348,9 @@ const play: Feature = {
             lead();
           } else {
             guide = e;
+            ledTo = e.target;
             guideAt = performance.now() + 5000;
+            ctx.emit('way:asked', 'play');
             beam.color.set(0x4da3ff);
             road.color.copy(beam.color);
             lead();
@@ -403,8 +421,9 @@ const play: Feature = {
         if (near(to.target[0], to.target[1]) || (guide!.route.length > 1 && near(x, z))) {
           close();
           lead();
-        } else if (now > guideAt) {
-          guideAt = now + 5000; // the way again, from where the car has got to
+        } else if (now > guideAt && strayed(guide!.route, ledTo, to.target, player.position)) {
+          // A search costs the server: only when the car has left the line or the friend has moved far.
+          guideAt = now + 5000;
           send(
             guide!.friend === undefined ? { type: 'way', code: guide!.code! } : { type: 'way', friend: guide!.friend },
           );

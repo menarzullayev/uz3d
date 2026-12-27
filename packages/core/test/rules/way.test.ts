@@ -16,6 +16,7 @@ function setup() {
     t.wait(2);
     const from = t.sent.length;
     t.play.command(1, { type: 'way', ...cmd } as PlayCommand, t.at());
+    t.step();
     const news = t.sent.slice(from);
     return {
       way: news.find((e): e is Way => e.type === 'way'),
@@ -61,4 +62,15 @@ test('the way to a friend goes where they are, and to nobody else', () => {
   const stranger = t.enter();
   assert.deepEqual(t.ask({ friend: friend.id }).way!.target, [-300, 400]);
   assert.equal(t.ask({ friend: stranger.id }).refused, 'not-found');
+});
+
+test('no more than two ways are looked up in a tick, the others wait their turn', () => {
+  const t = setup();
+  const others = [t.enter(), t.enter()];
+  for (const id of [1, ...others.map((o) => o.id)]) t.play.command(id, { type: 'way', code: SQUARE.code }, t.at());
+  const told = () => [t.sent, ...others.map((o) => o.sent)].map((sent) => sent.some((e) => e.type === 'way'));
+  t.step();
+  assert.deepEqual(told(), [true, true, false]);
+  t.step();
+  assert.deepEqual(told(), [true, true, true]);
 });

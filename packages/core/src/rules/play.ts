@@ -67,6 +67,11 @@ import { createSocial, SOCIAL } from './social.ts';
 const BETWEEN_OFFERS = 5000;
 /** ms between two looks for the way to a place or a friend. */
 const BETWEEN_WAYS = 2000;
+/**
+ * A search across the whole city takes 9 ms at the median and 70 at the worst, of a tick's 67: so many of them are run
+ * in one tick, and the others wait their turn.
+ */
+const WAYS_PER_TICK = 2;
 
 /** What a player brings back from the database. */
 export interface Saved {
@@ -396,18 +401,24 @@ export function createPlay(o: PlayOptions) {
 
   /** Looked up over the whole city's streets, so not on every press. */
   const nextWay = new Map<string, number>();
+  /** By body id: what is still to be looked up, the oldest first. */
+  const waiting = new Map<number, () => void>();
   const guide = (id: number, seat: Seat, cmd: Extract<PlayCommand, { type: 'way' }>, now: number) => {
     const refuse = (code: string) => o.send(id, [{ type: 'refused', code }]);
     // One look in hand beyond the steady one: a press must not be lost to the refresh that has just gone out.
     const due = Math.max(now, nextWay.get(seat.player) ?? 0);
     if (due - now > BETWEEN_WAYS) return refuse('wait');
     nextWay.set(seat.player, due + BETWEEN_WAYS);
+    // A newer press takes the older one's place in the queue: nobody waits for two.
+    waiting.set(id, () => look(id, seat, cmd));
+  };
+  const look = (id: number, seat: Seat, cmd: Extract<PlayCommand, { type: 'way' }>) => {
     // A gate not yet found is a secret: there is no way to it to be had.
     const to =
       'friend' in cmd
         ? social.where(seat, cmd.friend)
         : PLACES.find((p) => p.code === cmd.code && (p.kind !== 'gate' || seat.album.found.has(p.code)));
-    if (!to) return refuse('not-found');
+    if (!to) return o.send(id, [{ type: 'refused', code: 'not-found' }]);
     const target: [number, number] = [Math.round(to.x), Math.round(to.z)];
     const way = o.streets.way([seat.car.x, seat.car.z], target);
     const what = 'friend' in cmd ? { friend: cmd.friend } : { code: cmd.code };
@@ -600,6 +611,7 @@ export function createPlay(o: PlayOptions) {
       }
       social.leave(id);
       shop.leave(id);
+      waiting.delete(id);
       book.balances.delete(seat.player);
       seats.delete(id);
     },
@@ -661,6 +673,12 @@ export function createPlay(o: PlayOptions) {
     /** Call every server tick with the wall time in ms. */
     tick(now: number) {
       social.tick(now);
+      let ran = 0;
+      for (const [id, run] of waiting) {
+        if (ran++ === WAYS_PER_TICK) break;
+        waiting.delete(id);
+        run();
+      }
       const on = eventsAt(now);
       if (on.join() !== holidays) {
         holidays = on.join();
