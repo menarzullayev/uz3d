@@ -298,6 +298,7 @@ table permission | Ruxsat
   code text! uk
   name i18n!
   mfa_within interval | Bu amal uchun ikkinchi bosqich shu vaqt ichida tasdiqlangan bo'lishi kerak
+  signed_in_within interval | Bu amal uchun shu vaqt ichida qayta kirgan bo'lishi kerak
 table role_permission | Rolga berilgan ruxsatlar
   role_id > iam.role
   permission_id > iam.permission
