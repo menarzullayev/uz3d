@@ -224,7 +224,7 @@ function Panel() {
       fail(a.trouble);
       return a.trouble;
     }
-    const a = await call<Case[]>(tab === 'cases' ? '/mod/cases' : `/mod/cases?state=done&page=${page}`);
+    const a = await call<Case[]>(`/mod/cases?${tab === 'cases' ? '' : 'state=done&'}page=${page}`);
     if (mine !== listed.current) return;
     if ('data' in a) return void setCases(a.data);
     fail(a.trouble);
@@ -364,7 +364,9 @@ function Panel() {
         {tab !== 'appeals' && cases && (
           <div className="panel-cases">
             <div className="panel-queue">
-              {!cases.length && <p>{t(tab === 'cases' ? 'panel.empty.cases' : 'panel.empty.decided')}</p>}
+              {!cases.length && (
+                <p>{t(page ? 'panel.empty.page' : tab === 'cases' ? 'panel.empty.cases' : 'panel.empty.decided')}</p>
+              )}
               <ul className="uz-list">
                 {cases.map((c) => {
                   const late = Date.parse(c.due) < Date.now();
@@ -401,10 +403,10 @@ function Panel() {
                   );
                 })}
               </ul>
-              {tab === 'decided' && (page > 0 || cases.length === PER_PAGE) && (
+              {(page > 0 || cases.length === PER_PAGE) && (
                 <div className="panel-acts">
                   <button type="button" className="uz-btn" disabled={busy || !page} onClick={() => turn(page - 1)}>
-                    {t('panel.page.newer')}
+                    {t(tab === 'cases' ? 'panel.page.prev' : 'panel.page.newer')}
                   </button>
                   <button
                     type="button"
@@ -412,7 +414,7 @@ function Panel() {
                     disabled={busy || cases.length < PER_PAGE}
                     onClick={() => turn(page + 1)}
                   >
-                    {t('panel.page.older')}
+                    {t(tab === 'cases' ? 'panel.page.next' : 'panel.page.older')}
                   </button>
                 </div>
               )}
