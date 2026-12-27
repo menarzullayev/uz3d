@@ -49,34 +49,44 @@ const pick = (from: number[], n: number) => from[n % from.length];
 /** Whether a place is in one of the outlines (even-odd over its rings) or nearer to its edge than `margin`. */
 export function covered(shapes: number[][][], margin: number) {
   const CELL = 64;
-  const cells = new Map<string, number[][][]>();
+  // A shape keeps its edges by bands of z, so that a lake with thousands of corners is asked as quickly as a house.
+  const BAND = 16;
+  const cells = new Map<string, Map<number, number[]>[]>();
   for (const rings of shapes) {
+    const bands = new Map<number, number[]>();
     let [w, n, e, s] = [Infinity, Infinity, -Infinity, -Infinity];
-    for (let i = 0; i < rings[0].length; i += 2) {
-      [w, e] = [Math.min(w, rings[0][i]), Math.max(e, rings[0][i])];
-      [n, s] = [Math.min(n, rings[0][i + 1]), Math.max(s, rings[0][i + 1])];
-    }
+    for (const ring of rings)
+      for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+        const [ax, az, bx, bz] = [ring[j], ring[j + 1], ring[i], ring[i + 1]];
+        [w, e, n, s] = [Math.min(w, bx), Math.max(e, bx), Math.min(n, bz), Math.max(s, bz)];
+        const last = Math.floor((Math.max(az, bz) + margin) / BAND);
+        for (let band = Math.floor((Math.min(az, bz) - margin) / BAND); band <= last; band++) {
+          const edges = bands.get(band);
+          if (edges) edges.push(ax, az, bx, bz);
+          else bands.set(band, [ax, az, bx, bz]);
+        }
+      }
     for (let cx = Math.floor((w - margin) / CELL); cx <= Math.floor((e + margin) / CELL); cx++)
       for (let cz = Math.floor((n - margin) / CELL); cz <= Math.floor((s + margin) / CELL); cz++) {
         const key = `${cx},${cz}`;
         const list = cells.get(key);
-        if (list) list.push(rings);
-        else cells.set(key, [rings]);
+        if (list) list.push(bands);
+        else cells.set(key, [bands]);
       }
   }
   return (x: number, z: number) =>
-    (cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? []).some((rings) => {
+    (cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? []).some((bands) => {
+      const edges = bands.get(Math.floor(z / BAND)) ?? [];
       let inside = false;
-      for (const ring of rings)
-        for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
-          const [ax, az, bx, bz] = [ring[j], ring[j + 1], ring[i], ring[i + 1]];
-          if (az > z !== bz > z && x < ax + ((z - az) / (bz - az)) * (bx - ax)) inside = !inside;
-          if (margin) {
-            const [vx, vz] = [bx - ax, bz - az];
-            const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1)));
-            if (Math.hypot(x - ax - vx * t, z - az - vz * t) < margin) return true;
-          }
+      for (let i = 0; i < edges.length; i += 4) {
+        const [ax, az, bx, bz] = [edges[i], edges[i + 1], edges[i + 2], edges[i + 3]];
+        if (az > z !== bz > z && x < ax + ((z - az) / (bz - az)) * (bx - ax)) inside = !inside;
+        if (margin) {
+          const [vx, vz] = [bx - ax, bz - az];
+          const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1)));
+          if (Math.hypot(x - ax - vx * t, z - az - vz * t) < margin) return true;
         }
+      }
       return inside;
     });
 }
