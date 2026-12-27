@@ -33,11 +33,12 @@ after(async () => {
   await db.end();
 });
 
-const post = async (path, body) =>
+// the test runs on this machine, whose word about the caller's address the server takes
+const post = async (path, body, from) =>
   (
     await fetch(`${url}/${path}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...(from && { 'x-forwarded-for': from }) },
       body: JSON.stringify(body),
     })
   ).status;
@@ -181,6 +182,16 @@ test('after 30 days faults and frame rates are gone, newer ones stay', async () 
   assert.equal((await rows('select 1 from ops.client_error_sample')).length, 2);
   assert.equal((await rows('select 1 from ops.perf_sample')).length, 1);
   assert.equal((await rows('select 1 from ops.support_message union all select 1 from ops.support_ticket')).length, 0);
+});
+
+test('one /48 cannot use up the hour, whatever its addresses', async () => {
+  const { city: _, ...small } = facts;
+  const frames = { ...small, fps50: 60, fps5: 30, loadMs: 1 };
+  const statuses = [];
+  for (let n = 1; n <= 201; n++) statuses.push(await post('faults/frames', frames, `2001:db8:7:${n}::1`));
+  assert.equal(statuses.filter((s) => s === 204).length, 200);
+  assert.equal(statuses.at(-1), 429);
+  assert.equal(await post('faults/frames', frames, '2001:db8:8::1'), 204, 'another /48 is not shut out');
 });
 
 test('an address may send only so much', async () => {

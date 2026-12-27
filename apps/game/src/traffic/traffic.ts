@@ -399,7 +399,7 @@ export class Traffic {
 
   /**
    * Every car on the road as numbers, `WIDTH` of them each: index, life, model, x, y, z, yaw, speed, braking (0 or 1),
-   * indicator, doors open (0 or 1), and x, z of the pavement beside its front door while they are open (else NaN).
+   * indicator, doors open (0 or 1), and for a bus of a line x, z of the pavement beside its front door (else NaN).
    * In the order of the cars.
    */
   snapshot(): Float64Array<ArrayBuffer> {
@@ -408,7 +408,8 @@ export class Traffic {
       if (!car.on) continue;
       const { x, y, z, yaw } = this.pose(car);
       const doors = +!!car.route?.waited;
-      const kerb = doors ? this.kerb(car, x, z, yaw) : undefined;
+      // For every bus of a line, moving or not: a rider may be put off between two stops.
+      const kerb = car.route ? this.kerb(car, x, z, yaw) : undefined;
       out.push(
         i,
         car.life,

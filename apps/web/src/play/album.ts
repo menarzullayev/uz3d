@@ -31,6 +31,9 @@ function snapshot(ctx: Ctx) {
   return small.toDataURL('image/jpeg', 0.7);
 }
 
+/** How near a place the radio speaks of it, metres. */
+const RADIO = 150;
+
 export function createAlbum(
   ctx: Ctx,
   panel: HTMLElement,
@@ -57,6 +60,9 @@ export function createAlbum(
 
   let album: Album | undefined;
   let storyUntil = 0;
+  /** What the radio has spoken of on this delivery, and when it may speak again. */
+  const told = new Set<string>();
+  let radioAt = 0;
   let measured = 0;
   /** The rows of places still to be found, for their distances. */
   let waiting: { row: HTMLElement; far: HTMLElement; x: number; z: number }[] = [];
@@ -88,6 +94,10 @@ export function createAlbum(
       add('span', row, name);
       const far = add('small', row, p.found ? '✓' : '');
       if (!p.found) waiting.push({ row, far, x: p.x, z: p.z });
+      button(row, 'play.way.show', () => {
+        list.hidden = true;
+        send({ type: 'way', code: p.code });
+      });
       let picture: string | null = null;
       try {
         if (p.photo) picture = localStorage.getItem(PHOTO + p.code);
@@ -141,9 +151,24 @@ export function createAlbum(
         draw();
       }
     },
-    /** Every frame. */
-    tick(now: number, online: boolean) {
+    /** Every frame. `carrying` is a parcel aboard: the radio says a word about the places it passes. */
+    tick(now: number, online: boolean, carrying: boolean) {
       const player = ctx.find('player');
+      if (!carrying) told.clear();
+      // Not while the story line is hidden from a newcomer: it would be read out long after the place was passed.
+      else if (album && player && panel.dataset.stage === 'all' && !story.textContent && now > radioAt) {
+        // Places not yet found tell their story when they are, so the radio keeps to the others.
+        const near = album.places.find((p) => p.found && !told.has(p.code) && away(p) < RADIO);
+        if (near) {
+          told.add(near.code);
+          radioAt = now + 30_000;
+          const words = t(`story.${near.code}`);
+          if (!words.startsWith('story.')) {
+            story.textContent = t('play.radio', { place: t(`place.${near.code}`), story: words });
+            storyUntil = now + 12_000;
+          }
+        }
+      }
       camera.hidden = !(player && album && atPhotoSpot(album.places, player.position.x, player.position.z));
       // A newcomer's story waits until it can be seen, after their first pay.
       if (panel.dataset.stage !== 'all') storyUntil = now + 15_000;
