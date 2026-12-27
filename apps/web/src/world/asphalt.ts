@@ -31,7 +31,8 @@ export function roadMaterial(material: THREE.Material) {
         // Stones of some 8 cm (uv.x counts lanes of about 3.3 m), soft at the edges and gone before they would shimmer.
         float grain = noise(vUv * vec2(40.0, 12.0)) - 0.5;
         // Kerbs, decks, bars and the far levels have no uv: they get none.
-        diffuseColor.rgb *= 1.0 + 0.22 * grain * step(1e-4, vUv.x + vUv.y) * (1.0 - smoothstep(0.02, 0.07, fwidth(vUv.y)));
+        float pixel = max(fwidth(vUv.y), 3.3 * fwidth(vUv.x)); // metres, along or across the road
+        diffuseColor.rgb *= 1.0 + 0.22 * grain * step(1e-4, vUv.x + vUv.y) * (1.0 - smoothstep(0.02, 0.07, pixel));
 
         float code = floor(vCode + 0.5);
         if (code > 0.0) {
