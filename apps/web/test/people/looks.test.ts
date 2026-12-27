@@ -38,7 +38,7 @@ test('isWinter follows Tashkent months (UTC+5)', () => {
   assert.equal(isWinter(Date.UTC(2027, 6, 1)), false);
 });
 
-/** Vertices as [x, y, z, region]: 1 skin, 2 hair. */
+/** Vertices as [x, y, z, region, normal’s y]: 1 skin, 2 hair, 5 shoes. */
 function mesh(...vertices: number[][]) {
   const g = new THREE.BufferGeometry();
   g.setAttribute(
@@ -50,6 +50,13 @@ function mesh(...vertices: number[][]) {
   );
   const tint = new Uint8Array(vertices.flatMap((v) => [100, 0, 0, v[3] ?? 0]));
   g.setAttribute('tint', new THREE.BufferAttribute(tint, 4, true));
+  g.setAttribute(
+    'normal',
+    new THREE.Float32BufferAttribute(
+      vertices.flatMap((v) => [0, v[4] ?? 0, 0]),
+      3,
+    ),
+  );
   return g;
 }
 
@@ -83,4 +90,26 @@ test('a girl is straight in front', () => {
     [g.getAttribute('position').getZ(0), g.getAttribute('position').getZ(2)],
   );
   assert.equal(childShape(g, 1.75, 'm'), undefined);
+});
+
+test('a girl’s shoes are flat', () => {
+  // The tip of the thin heel on both feet and its top, the arch seen from below and from the side, the rim, a toe.
+  const g = mesh(
+    [0.14, 0, -0.07, 5, -1],
+    [-0.14, 0, -0.07, 5, -1],
+    [0.16, 0.035, -0.07, 5, -0.3],
+    [0.15, 0.1, -0.04, 5, -0.8],
+    [0.15, 0.1, -0.04, 5, 0],
+    [0.15, 0.11, -0.1, 5, 0],
+    [0.15, 0.02, 0.1, 5, 0.9],
+  );
+  const out = childShape(g, 1.75, 'f')!.getAttribute('position');
+  const before = g.getAttribute('position');
+  // Both copies of the arch's vertex come down, or the shoe would tear.
+  assert.deepEqual([out.getY(2), out.getY(3), out.getY(4)], [0, 0, 0]);
+  // The thin heel's two sides move apart, on both feet alike.
+  assert.ok(out.getX(2) - out.getX(0) > 0.04, 'broader');
+  assert.ok(Math.abs(out.getX(0) + out.getX(1)) < 1e-6, 'both feet');
+  for (const i of [5, 6]) assert.deepEqual([out.getX(i), out.getY(i)], [before.getX(i), before.getY(i)]);
+  assert.equal(childShape(g, 1.75, 'm'), undefined, 'a boy keeps his shoes');
 });
