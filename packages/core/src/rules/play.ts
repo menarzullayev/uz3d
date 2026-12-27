@@ -65,6 +65,13 @@ import { createSocial, SOCIAL } from './social.ts';
 
 /** A new offer comes no sooner than this, so asking cannot be used to shop for the best fare. */
 const BETWEEN_OFFERS = 5000;
+/** ms between two looks for the way to a place or a friend. */
+const BETWEEN_WAYS = 2000;
+/**
+ * A search across the whole city takes 9 ms at the median and 70 at the worst, of a tick's 67: so many of them are run
+ * in one tick, and the others wait their turn.
+ */
+const WAYS_PER_TICK = 2;
 
 /** What a player brings back from the database. */
 export interface Saved {
@@ -221,6 +228,10 @@ export function createPlay(o: PlayOptions) {
       fuel: job.fuel,
       ...limit(job, now),
       ...(job.kind === 'delivery' ? { fragile: job.fragile, condition: Math.round(job.condition) } : {}),
+      // The second parcel is told of once the first is loaded.
+      ...(job.side && job.state === 'picked_up'
+        ? { side: { at: job.side.at, fare: job.side.fare, taken: job.side.taken } }
+        : {}),
       ...(job.legs.length > 1 ? { stop: job.leg + 1, stops: job.legs.length } : {}),
       ...(job.kind === 'bus' ? { passengers: job.passengers } : {}),
       ...(job.place ? { place: job.place } : {}),
@@ -390,6 +401,32 @@ export function createPlay(o: PlayOptions) {
       id,
       rows.map((r) => ({ type: 'money', delta: r.delta, balance: r.balance, reason: r.reason })),
     );
+  };
+
+  /** Looked up over the whole city's streets, so not on every press. */
+  const nextWay = new Map<string, number>();
+  /** By body id: what is still to be looked up, the oldest first. */
+  const waiting = new Map<number, () => void>();
+  const guide = (id: number, seat: Seat, cmd: Extract<PlayCommand, { type: 'way' }>, now: number) => {
+    const refuse = (code: string) => o.send(id, [{ type: 'refused', code }]);
+    // One look in hand beyond the steady one: a press must not be lost to the refresh that has just gone out.
+    const due = Math.max(now, nextWay.get(seat.player) ?? 0);
+    if (due - now > BETWEEN_WAYS) return refuse('wait');
+    nextWay.set(seat.player, due + BETWEEN_WAYS);
+    // A newer press takes the older one's place in the queue: nobody waits for two.
+    waiting.set(id, () => look(id, seat, cmd));
+  };
+  const look = (id: number, seat: Seat, cmd: Extract<PlayCommand, { type: 'way' }>) => {
+    // A gate not yet found is a secret: there is no way to it to be had.
+    const to =
+      'friend' in cmd
+        ? social.where(seat, cmd.friend)
+        : PLACES.find((p) => p.code === cmd.code && (p.kind !== 'gate' || seat.album.found.has(p.code)));
+    if (!to) return o.send(id, [{ type: 'refused', code: 'not-found' }]);
+    const target: [number, number] = [Math.round(to.x), Math.round(to.z)];
+    const way = o.streets.way([seat.car.x, seat.car.z], target);
+    const what = 'friend' in cmd ? { friend: cmd.friend } : { code: cmd.code };
+    o.send(id, [{ type: 'way', ...what, target, ...drawn(way) }]);
   };
 
   /** Stores a property deal and returns what the player hears of the money. */
@@ -578,6 +615,7 @@ export function createPlay(o: PlayOptions) {
       }
       social.leave(id);
       shop.leave(id);
+      waiting.delete(id);
       book.balances.delete(seat.player);
       seats.delete(id);
     },
@@ -612,6 +650,7 @@ export function createPlay(o: PlayOptions) {
         return social.hello(id);
       }
       if (cmd.type === 'photo') return photograph(id, seat, now);
+      if (cmd.type === 'way') return guide(id, seat, cmd, now);
       if (cmd.type === 'travel') return travel(id, seat, cmd.code, now);
       if (cmd.type === 'property') return property(id, seat, cmd, now);
       if (cmd.type === 'business') return business(id, seat, cmd, now);
@@ -638,6 +677,12 @@ export function createPlay(o: PlayOptions) {
     /** Call every server tick with the wall time in ms. */
     tick(now: number) {
       social.tick(now);
+      let ran = 0;
+      for (const [id, run] of waiting) {
+        if (ran++ === WAYS_PER_TICK) break;
+        waiting.delete(id);
+        run();
+      }
       const on = eventsAt(now);
       if (on.join() !== holidays) {
         holidays = on.join();

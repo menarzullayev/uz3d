@@ -70,6 +70,30 @@ export async function startAll(features: Feature[], ctx: Ctx): Promise<{ running
   return out;
 }
 
+/** So many frames in a row a feature may fail before it is left out. */
+const ENOUGH = 60;
+
+/** Every feature's part of a frame. One that fails must not freeze the picture and the others with it. */
+export function createFrames(tell: typeof console.error = console.error) {
+  const failed = new Map<Feature, number>();
+  const told = new Set<Feature>();
+  return (features: readonly Feature[], dt: number, ctx: Ctx) => {
+    for (const f of features) {
+      const before = failed.get(f) ?? 0;
+      if (!f.update || before === ENOUGH) continue;
+      try {
+        f.update(dt, ctx);
+        if (before) failed.delete(f);
+      } catch (e) {
+        failed.set(f, before + 1);
+        if (!told.has(f)) tell(`${f.name} failed in a frame:`, e);
+        told.add(f);
+        if (before + 1 === ENOUGH) tell(`${f.name} has failed ${ENOUGH} frames in a row and is left out:`, e);
+      }
+    }
+  };
+}
+
 export function createCtx(stage: Stage, params: URLSearchParams): Ctx {
   const listeners = new Map<string, Set<(v: never) => void>>();
   return {
@@ -77,7 +101,14 @@ export function createCtx(stage: Stage, params: URLSearchParams): Ctx {
     stage,
     params,
     emit(name, value) {
-      for (const f of listeners.get(name) ?? []) f(value as never);
+      for (const f of listeners.get(name) ?? []) {
+        // the others still hear of it, and whoever says it goes on
+        try {
+          f(value as never);
+        } catch (e) {
+          console.error(`a listener to "${String(name)}" failed:`, e);
+        }
+      }
     },
     on(name, f) {
       const set = listeners.get(name) ?? new Set();

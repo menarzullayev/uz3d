@@ -12,6 +12,7 @@ import { Pay, PayController } from './pay.ts';
 import { PaymeController } from './payme.ts';
 import { Privacy, PrivacyController } from './privacy.ts';
 import { configuredIssuers, IdTokens, PROVIDERS } from './providers.ts';
+import { StaffController } from './staff.ts';
 
 @Controller()
 class HealthController {
@@ -28,6 +29,7 @@ class HealthController {
     HealthController,
     AuthController,
     ModerationController,
+    StaffController,
     PrivacyController,
     PayController,
     ClickController,

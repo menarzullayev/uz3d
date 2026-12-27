@@ -10,20 +10,35 @@ import { createAlbum } from './album.ts';
 import { clock, createJam } from './ask.ts';
 import { createEstateCard } from './estate.ts';
 import { DRIVE_FIRST, stageOf } from './first.ts';
+import { createRemarks } from './remarks.ts';
 import { onRoad, ribbon } from './ribbon.ts';
 import { createShopCard } from './shop.ts';
 import { createFriendsCard } from './social.ts';
+import { strayed } from './way.ts';
 
 type Job = Extract<PlayEvent, { type: 'job' }>;
 type Goal = Extract<PlayEvent, { type: 'goal' }>;
+type Guide = Extract<PlayEvent, { type: 'way' }>;
 const live = (job?: Job) => !!job && ['offered', 'accepted', 'picked_up'].includes(job.state);
 
 const CSS = `#play{position:fixed;left:16px;top:64px;width:min(280px,calc(100vw - 32px));box-sizing:border-box;max-height:calc(100vh - 150px);overflow-y:auto;background:rgba(10,30,36,.74);
 border-radius:10px;padding:10px 14px}#play p{margin:6px 0 0}#play p:empty{display:none}#play b{font-size:20px;font-variant-numeric:tabular-nums}
 #play .menu{display:flex;flex-wrap:wrap}#play .menu>div{order:1;flex-basis:100%}#play .menu>button{min-width:72px}#play .menu.on>button{order:2}
 #play .way span{display:inline-block;margin-right:10px;font-variant-numeric:tabular-nums}#play button{margin:8px 8px 0 0}
+/* The money stays in sight however long the panel grows: the panel scrolls under it. */
+#play .top{position:sticky;top:-10px;z-index:1;margin:-10px -14px 0;padding:10px 14px 2px;background:#0a1e24}
 #play .toast{color:#ffd98a}
 #play[data-stage=drive] .menu,#play:not([data-stage=all]) .later{display:none}`;
+
+/** This near the place asked for, the way to it is taken away, metres. */
+const GUIDED = 40;
+
+declare module '../engine/feature.ts' {
+  interface Events {
+    /** Somebody asked to be shown a way: the other of the two takes its own off the map. */
+    'way:asked': 'play' | 'map';
+  }
+}
 
 let update: ((dt: number) => void) | undefined;
 
@@ -33,7 +48,12 @@ const play: Feature = {
   start(ctx) {
     const link = ctx.use('link');
     if (link.state === 'off') return; // built without a server, nothing to play with
-    const send = (cmd: PlayCommand) => link.send({ type: 'play', cmd });
+    /** The way last asked for: an answer about anything else, or one that comes after it was closed, is dropped. */
+    let wanted: Extract<PlayCommand, { type: 'way' }> | undefined;
+    const send = (cmd: PlayCommand) => {
+      if (cmd.type === 'way') wanted = cmd;
+      link.send({ type: 'play', cmd });
+    };
     const t = (key: string, values: Record<string, string | number> = {}) =>
       ctx.find('i18n')?.t(key, values) ?? [key, ...Object.values(values)].join(' ');
 
@@ -47,7 +67,7 @@ const play: Feature = {
     panel.id = 'play';
     panel.hidden = true; // until the server says who we are
     let known = false;
-    const top = add('div', panel);
+    const top = add('div', panel, 'top');
     const money = add('b', top);
     const level = add('span', top);
     const text = add('p', panel);
@@ -60,6 +80,9 @@ const play: Feature = {
     arrow.textContent = '↑';
     const far = add('span', way);
     const left = add('span', way);
+    const stop = add('button', way);
+    stop.type = 'button';
+    stop.textContent = '✕';
     // The panel stays small: the jobs are behind one button, and what can wait behind another. What a button opens
     // follows it in the page, so that Tab goes into it; the style sheet still shows the two buttons side by side.
     const menu = add('div', panel, 'menu');
@@ -101,11 +124,19 @@ const play: Feature = {
 
     let job: Job | undefined;
     let goal: Goal | undefined;
+    /** The way asked for from the album or the friends list; a running job comes before it. */
+    let guide: Guide | undefined;
+    let guideAt = 0;
+    /** Where the way last looked up leads: a friend drives on, and past some distance the way is asked anew. */
+    let ledTo: readonly number[] = [0, 0];
+    /** When the card of an ended job is taken away. */
+    let fadeAt = 0;
     /** Where a newcomer started, and how far they have driven from there. */
     let began: { x: number; z: number } | undefined;
     let moved = 0;
     let deadline = 0;
     const jam = createJam();
+    const remarks = createRemarks();
     let toastUntil = 0;
     const say = (message: string) => {
       toast.textContent = message;
@@ -121,10 +152,18 @@ const play: Feature = {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 60, 12, 1, true), beam);
     post.position.y = 30;
     marker.add(ring, post);
+    /** Where the second parcel of a delivery waits. */
+    const gift = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false, fog: false });
+    gift.color.set(0xffc53d);
+    const second = new THREE.Group();
+    second.add(new THREE.Mesh(ring.geometry, gift), new THREE.Mesh(post.geometry, gift));
+    second.children[0].rotation.x = -Math.PI / 2;
+    second.children[0].position.y = 0.35;
+    second.children[1].position.y = 30;
     const line = new THREE.Mesh(new THREE.BufferGeometry(), road);
     line.frustumCulled = false;
-    marker.visible = line.visible = false;
-    ctx.stage.scene.add(marker, line);
+    marker.visible = line.visible = second.visible = false;
+    ctx.stage.scene.add(marker, line, second);
 
     /** Money waiting in one's buildings: the button that hides "collect" says so, or nobody finds it. */
     let owed = 0;
@@ -134,8 +173,11 @@ const play: Feature = {
     const draw = () => {
       const on = live(job);
       panel.dataset.stage = stageOf(goal?.step, on, moved);
-      marker.visible = line.visible = on;
-      way.hidden = !on;
+      marker.visible = line.visible = on || !!guide;
+      way.hidden = !on && !guide;
+      second.visible = on && !!job!.side && !job!.side.taken;
+      stop.hidden = on;
+      stop.setAttribute('aria-label', t('play.way.stop'));
       cancel.hidden = !on;
       menu.classList.toggle('on', on); // the running job's buttons first, "Yana" after them
       main.hidden = on && job?.state !== 'offered';
@@ -156,6 +198,8 @@ const play: Feature = {
       if (j.stops && j.state !== 'done') note += ` ${t('play.stop', { stop: j.stop ?? 1, stops: j.stops })}`;
       if (j.passengers) note += ` ${t('play.passengers', { passengers: j.passengers })}`;
       if (j.fuel) note += ` ${t('play.fuel', { fuel: j.fuel })}`;
+      if (j.side && j.state === 'picked_up')
+        note += ` ${t(j.side.taken ? 'play.parcel.taken' : 'play.parcel.side', { fare: j.side.fare })}`;
       if (j.state !== 'done') return t(`play.${j.kind}.${j.state}`, { fare: j.fare }) + note;
       // Every number is passed: a translation takes the ones its sentence uses.
       const paid = { fare: j.fare, earned: j.earned ?? 0, tip: j.tip ?? 0 };
@@ -204,10 +248,10 @@ const play: Feature = {
 
     /** Where to go and what to do: the running job, else a newcomer's next step. */
     const point = () => {
-      const to = live(job) ? job : goal;
+      const to = live(job) ? job : (guide ?? goal);
       ctx.find('minimap')?.show(to?.target, to?.route);
       const step = panel.dataset.stage === 'drive' ? 'drive' : goal?.step;
-      const key = !live(job) && step ? `play.goal.${step}` : '';
+      const key = !job && !guide && step ? `play.goal.${step}` : '';
       const said = key ? t(key) : '';
       hint.textContent = said === key ? '' : said; // nothing rather than a bare key, until `ui` has the text
     };
@@ -220,19 +264,32 @@ const play: Feature = {
       // Away from the car, or before its tile has come, the player's own height is the best guess.
       const here = player ? (height(player.position.x, player.position.z) ?? player.position.y - 0.6) : 0;
       // The route ends at the target, so its last height is the target's: the marker stays under a bridge there.
-      if (job)
+      const to = live(job) ? job : guide;
+      if (to)
         marker.position.set(
-          job.target[0],
-          onRoad(height(job.target[0], job.target[1]), job.heights?.at(-1)) ?? here,
-          job.target[1],
+          to.target[0],
+          onRoad(height(to.target[0], to.target[1]), to.heights?.at(-1)) ?? here,
+          to.target[1],
         );
+      const side = live(job) ? job!.side : undefined;
+      if (side) {
+        // On a bridge the road is not the ground under it: the way's own height there says where it is.
+        const [x, z] = side.at;
+        const r = job!.route ?? [];
+        let k = -1;
+        for (let i = 0; i < r.length; i += 2)
+          if (k < 0 || Math.hypot(r[i] - x, r[i + 1] - z) < Math.hypot(r[2 * k] - x, r[2 * k + 1] - z)) k = i / 2;
+        second.position.set(x, onRoad(height(x, z), job!.heights?.[k]) ?? here, z);
+      }
       line.geometry.dispose();
-      line.geometry = ribbon(job?.route ?? [], 1.8, height, here, job?.heights);
+      line.geometry = ribbon(to?.route ?? [], 1.8, height, here, to?.heights);
       layAt = performance.now() + 3000;
     };
 
     const show = (next: Job | undefined) => {
       job = next;
+      if (live(job)) guide = wanted = undefined;
+      fadeAt = performance.now() + 8000;
       deadline = performance.now() + (job?.secondsLeft ?? 0) * 1000;
       if (job) {
         beam.color.set(job.state === 'picked_up' ? 0x3fd07a : 0xffc53d);
@@ -243,12 +300,34 @@ const play: Feature = {
       draw();
     };
 
+    const close = () => {
+      guide = wanted = undefined;
+    };
+    /** Draws the way anew after what is shown has changed. */
+    const lead = () => {
+      draw();
+      lay();
+      point();
+    };
+    // The map's own mark is the newer wish: this way gives way to it.
+    ctx.on('way:asked', (whose) => {
+      if (whose !== 'map' || !(guide || wanted)) return;
+      close();
+      lead();
+    });
+    stop.onclick = () => {
+      stop.blur();
+      close();
+      lead();
+    };
+
     link.on('play', ({ events }) => {
       for (const e of events) {
         if (e.type === 'me') known = true;
         // The server repeats a running job right after `me`; one it no longer knows disappears here.
         if (e.type === 'me') {
           goal = undefined; // said again right after, if there is one
+          close();
           holiday.textContent = ''; // likewise
           show(undefined);
         }
@@ -280,6 +359,33 @@ const play: Feature = {
         }
         if (e.type === 'refused') say(t(`play.refused.${e.code}`));
         if (e.type === 'job') show(e);
+        if (e.type === 'way' && wanted && ('code' in wanted ? e.code === wanted.code : e.friend === wanted.friend)) {
+          const at = ctx.find('player')?.position;
+          const other = guide?.code !== e.code || guide?.friend !== e.friend;
+          if (live(job)) {
+            wanted = undefined;
+            say(t('play.refused.busy'));
+          } else if (other && at && Math.hypot(e.target[0] - at.x, e.target[1] - at.z) < GUIDED) {
+            close(); // it would be taken away in the same breath: say why nothing is drawn
+            say(t('play.way.here'));
+            lead();
+          } else {
+            guide = e;
+            ledTo = e.target;
+            guideAt = performance.now() + 5000;
+            ctx.emit('way:asked', 'play');
+            beam.color.set(0x4da3ff);
+            road.color.copy(beam.color);
+            lead();
+          }
+        }
+        // A friend moves, and one who has gone cannot be led to.
+        if (e.type === 'friends' && guide?.friend !== undefined) {
+          const there = e.list.find((f) => f.id === guide!.friend);
+          if (there) guide = { ...guide, target: [there.x, there.z] };
+          else close();
+          lead();
+        }
         album.hear(e);
         estate.hear(e);
         if (e.type === 'estate') {
@@ -304,7 +410,8 @@ const play: Feature = {
         send({ type: 'me' });
       }
       panel.hidden = !known || link.state !== 'in';
-      album.tick(now, !panel.hidden);
+      const parcel = live(job) && job!.kind === 'delivery' && job!.state === 'picked_up' ? job : undefined;
+      album.tick(now, !panel.hidden, !!parcel);
       estate.tick();
       friends.tick();
       if (toast.textContent && now > toastUntil) toast.textContent = '';
@@ -320,13 +427,40 @@ const play: Feature = {
           point();
         }
       }
-      if (!live(job) || !player) return;
+      // "Delivered" has been read: the card goes, and the next step takes its place.
+      if (job && !live(job) && now > fadeAt) show(undefined);
+      if (player) {
+        const door = parcel
+          ? Math.hypot(parcel.target[0] - player.position.x, parcel.target[1] - player.position.z)
+          : 0;
+        const remark = remarks(parcel, door, now);
+        if (remark) say(t(`play.remark.${remark}`));
+      }
+      const to = live(job) ? job : guide;
+      if (!to || !player) return;
       if (now > layAt) lay();
-      const dx = job!.target[0] - player.position.x;
-      const dz = job!.target[1] - player.position.z;
+      const dx = to.target[0] - player.position.x;
+      const dz = to.target[1] - player.position.z;
       // Positive yaw turns left on screen, positive CSS rotation turns right.
       arrow.style.transform = `rotate(${player.yaw - Math.atan2(dx, dz)}rad)`;
       far.textContent = t('play.distance', { metres: Math.round(Math.hypot(dx, dz)) });
+      if (!live(job)) {
+        left.textContent = '';
+        // The roads may end farther from a place than that: their end is arrival too.
+        const [x, z] = guide!.route.slice(-2);
+        const near = (px: number, pz: number) => Math.hypot(px - player.position.x, pz - player.position.z) < GUIDED;
+        if (near(to.target[0], to.target[1]) || (guide!.route.length > 1 && near(x, z))) {
+          close();
+          lead();
+        } else if (now > guideAt && strayed(guide!.route, ledTo, to.target, player.position)) {
+          // A search costs the server: only when the car has left the line or the friend has moved far.
+          guideAt = now + 5000;
+          send(
+            guide!.friend === undefined ? { type: 'way', code: guide!.code! } : { type: 'way', friend: guide!.friend },
+          );
+        }
+        return;
+      }
       deadline += jam(player.position.x, player.position.z, now, player.onFoot ? undefined : job!.pace);
       // A first job has no limit, and no clock to look at.
       left.textContent =

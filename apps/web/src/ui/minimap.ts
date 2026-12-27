@@ -95,9 +95,10 @@ export function startMap(canvas: HTMLCanvasElement, pictures: () => Iterable<Pic
         g.strokeRect(px - 5, py - 5, 10, 10);
       }
       // the job is drawn last, over the player's own mark
-      for (const [{ target, route }, colour, sides] of [
-        [own, '#2fd4c4', 4],
-        [job, '#ffb100', 0],
+      for (const [target, route, colour, sides] of [
+        [own.target, own.route, '#2fd4c4', 4],
+        // one line on the screen: while the player's own mark has a way, the job shows only its sign
+        [job.target, own.route.length ? [] : job.route, '#ffb100', 0],
       ] as const) {
         if (route.length) {
           g.beginPath();
