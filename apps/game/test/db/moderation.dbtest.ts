@@ -365,7 +365,7 @@ test('a trade lock keeps gifts and sales back, and nothing else', async () => {
   const other = await player(await account());
   other.say({ type: 'play', cmd: { ...gift, id: (await one.welcome()).id } });
   await until(
-    () => other.slow.some((m) => m.type === 'play' && m.events.some((e) => 'code' in e && e.code === 'gift-limit')),
+    () => other.slow.some((m) => m.type === 'play' && m.events.some((e) => 'code' in e && e.code === 'no-friend-near')),
     'nothing reaches the locked one',
   );
   other.ws.close();

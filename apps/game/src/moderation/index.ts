@@ -263,9 +263,11 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
       if (!trade) return undefined;
       if (unread(p.account)) return 'wait';
       if (rules.get(p.account)?.locked) return 'trade-locked';
-      // nor does one reach somebody locked: said as the day's limit, which tells nothing about them
       const to = cmd.type === 'social' && cmd.do === 'gift' && [...inside].find((x) => x.body.id === cmd.id);
-      return to && rules.get(to.account)?.locked ? 'gift-limit' : undefined;
+      if (!to) return undefined;
+      if (unread(to.account)) return 'wait';
+      // nor does one reach somebody locked: said as of a stranger, which tells nobody of the other's sanction
+      return rules.get(to.account)?.locked ? 'no-friend-near' : undefined;
     },
     // a block works both ways; a mute is asked with the speaker as the listener too
     hears(to, from) {
