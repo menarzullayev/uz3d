@@ -10,24 +10,24 @@
     "low": [
       {
         "path": "landmarks/lm-metro-mustaqillik/low-0.glb",
-        "bytes": 321244,
-        "sha256": "b3524a7f53b70119bc5e52c77452e3c2aac78ba7248ab3fdf21267e16d880188",
+        "bytes": 332388,
+        "sha256": "8b9f13ba934c26f200c1f2485a1e06634722f1f99a99b460d2efd8f194360736",
         "triangles": 26321
       }
     ],
     "mid": [
       {
         "path": "landmarks/lm-metro-mustaqillik/low-0.glb",
-        "bytes": 321244,
-        "sha256": "b3524a7f53b70119bc5e52c77452e3c2aac78ba7248ab3fdf21267e16d880188",
+        "bytes": 332388,
+        "sha256": "8b9f13ba934c26f200c1f2485a1e06634722f1f99a99b460d2efd8f194360736",
         "triangles": 26321
       }
     ],
     "high": [
       {
         "path": "landmarks/lm-metro-mustaqillik/low-0.glb",
-        "bytes": 321244,
-        "sha256": "b3524a7f53b70119bc5e52c77452e3c2aac78ba7248ab3fdf21267e16d880188",
+        "bytes": 332388,
+        "sha256": "8b9f13ba934c26f200c1f2485a1e06634722f1f99a99b460d2efd8f194360736",
         "triangles": 26321
       }
     ]

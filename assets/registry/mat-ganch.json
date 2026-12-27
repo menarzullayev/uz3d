@@ -10,24 +10,24 @@
     "low": [
       {
         "path": "materials/mat-ganch/low-0.glb",
-        "bytes": 62064,
-        "sha256": "452bcab3b9ddd659c8fbee49b2e1bf845788f6944da4b5ed203a2ab1e6387b87",
+        "bytes": 61048,
+        "sha256": "df7427cd2361f3bd9e4412032c4bd7f9b2106709f4b99532252dce4106e7a89a",
         "triangles": 2
       }
     ],
     "mid": [
       {
         "path": "materials/mat-ganch/mid-0.glb",
-        "bytes": 78712,
-        "sha256": "77679b06ef42ad52e7c92d652591e4ba25e94c50709fae392edae97e88200b8f",
+        "bytes": 77696,
+        "sha256": "7b59de0200f5af5b411079d64c4b3770d64e8ad44e9debeb681d3b21582cec21",
         "triangles": 2
       }
     ],
     "high": [
       {
         "path": "materials/mat-ganch/mid-0.glb",
-        "bytes": 78712,
-        "sha256": "77679b06ef42ad52e7c92d652591e4ba25e94c50709fae392edae97e88200b8f",
+        "bytes": 77696,
+        "sha256": "7b59de0200f5af5b411079d64c4b3770d64e8ad44e9debeb681d3b21582cec21",
         "triangles": 2
       }
     ]

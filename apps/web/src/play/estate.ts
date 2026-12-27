@@ -2,6 +2,7 @@
 // collects the rent and takings of everything owned. In an owned building a business can be opened, supplied and
 // staffed. The server decides all of it.
 import { BUSINESS, BUSINESS_KINDS, hireFee, TRADE } from '@uz3d/core/rules/business';
+import { HASHAR } from '@uz3d/core/rules/mahalla';
 import type { PlayCommand, PlayEvent } from '@uz3d/core/rules/messages';
 import { distanceTo, PROPERTY } from '@uz3d/core/rules/property';
 import * as THREE from 'three';
@@ -55,6 +56,8 @@ export function createEstateCard(
     send({ type: 'property', do: selling ? 'sell' : 'buy', building: view.id });
   };
   const mahalla = add('p', card);
+  const nearer = add('p', card);
+  const leading = button(card, () => view?.near && send({ type: 'way', building: view.near.id }));
   const looking = button(more, look);
   looking.dataset.folds = '';
   const dealing = button(card, deal);
@@ -75,7 +78,7 @@ export function createEstateCard(
     const kind = mine?.kind;
     trading.textContent =
       mine && kind
-        ? t('play.business.state', {
+        ? t(mine.supplies ? 'play.business.state' : 'play.business.empty', {
             kind: t(`play.business.kind.${kind}`),
             staff: mine.staff,
             supplies: mine.supplies,
@@ -119,8 +122,16 @@ export function createEstateCard(
     // Only somebody with a home has a mahalla.
     mahalla.textContent =
       hashar && estate?.owned.length
-        ? t(hashar.paid ? 'play.mahalla.done' : 'play.mahalla.progress', { done: hashar.done, jobs: hashar.jobs })
+        ? t(hashar.paid ? 'play.mahalla.done' : 'play.mahalla.progress', {
+            done: hashar.done,
+            jobs: hashar.jobs,
+            helpers: HASHAR.helpers,
+            prize: HASHAR.prize,
+          })
         : '';
+    nearer.textContent = view?.near ? t('play.property.near', view.near) : '';
+    leading.hidden = !view?.near;
+    leading.textContent = t('play.way.show');
     looking.textContent = t('play.property.look');
     dealing.hidden = !view || view.owner === 'taken';
     const mine = view?.owner === 'mine';

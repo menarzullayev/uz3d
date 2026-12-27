@@ -27,6 +27,7 @@ export function market(
   deeds: Change['deed'][] = [],
   keepsBusiness = false,
   keepsRenovation = true,
+  city = houses,
 ) {
   const sent: Record<number, PlayEvent[]> = { 1: [], 2: [] };
   const stored: Change[] = [];
@@ -37,7 +38,7 @@ export function market(
     store: (c) => stored.push(c),
     random: () => 0.5,
     newId: () => 'job',
-    buildings: houses,
+    buildings: city,
     deeds: deeds.map((d) => d!),
     keepsBusiness,
     keepsRenovation,

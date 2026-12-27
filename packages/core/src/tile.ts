@@ -84,6 +84,11 @@ export const tileLogic = z
      * walks across it), and the width of that road. Missing in cities built before this field.
      */
     zebras: z.array(z.tuple([z.number(), z.number(), z.number(), z.number(), z.number()])).optional(),
+    /**
+     * Outlines of the ponds, canals and pools drawn in this tile, like a building's, cut at the tile's edges and coarse
+     * (0.5 m); an island counts as water. Missing where there is none, and in older cities.
+     */
+    water: z.array(flat).optional(),
     /** Ground heights on a 17 x 17 grid, row by row from the north-west corner. */
     heights: z.array(z.number()).length(289),
   })

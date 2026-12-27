@@ -238,6 +238,8 @@ table perf_sample | Tezlik o'lchovi: kadr soni, xotira, yuklanish vaqti
   memory_mb int
   load_ms int
   gpu text
+  device text
+  release text
   pk(id,at)
   part(at)
   -time

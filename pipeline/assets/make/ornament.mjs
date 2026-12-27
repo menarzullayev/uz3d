@@ -6,6 +6,7 @@
 //   adras   ikat silk: stripes and figures whose edges feather along the warp
 // Painted as glaze, carved plaster (ganch) or wood: the palette says which, the lines stay.
 import sharp from 'sharp';
+import MATERIALS from '../specs/materials.json' with { type: 'json' };
 import { bumps, tile } from './material.mjs';
 
 const SIZE = 1024;
@@ -14,10 +15,16 @@ export const PALETTES = {
   cobalt: { ground: '#1d3c8c', star: '#1f9fa0', heart: '#caa04a', strap: '#efe9da' },
   sand: { ground: '#c3a57c', star: '#1d3c8c', heart: '#efe9da', strap: '#5b3b26' },
   brick: { ground: '#9a4f36', star: '#c3a57c', heart: '#1f9fa0', strap: '#efe9da' },
-  ganch: { ground: '#a2957c', star: '#d6ccb6', heart: '#a2957c', strap: '#efe8da' },
+  ganch: { ground: '#a2957c', star: '#d6ccb6', heart: '#e2dac8', strap: '#efe8da' },
   wood: { ground: '#1c120c', star: '#1c120c', heart: '#1c120c', strap: '#8a5a32' },
   // The carved skin of a wooden column (ustun.mjs).
   carved: { ground: '#6b4226', star: '#8a5a32', heart: '#a5713f', strap: '#b9854f' },
+  // Colours of single halls: the same lines in their own stone, glaze or wood.
+  ivory: { ground: '#efe6cf', star: '#e2d3ab', heart: '#8c1f2b', strap: '#c49a3f' },
+  mirror: { ground: '#9fb2b8', star: '#f4f2ea', heart: '#c9d6da', strap: '#ffffff' },
+  khiva: { ground: '#17567a', star: '#2f9ea6', heart: '#d4a84a', strap: '#e9f4f2' },
+  alabaster: { ground: '#a5a29a', star: '#d8d6cf', heart: '#b8964e', strap: '#f4f3ee' },
+  window: { ground: '#fff6df', star: '#fff6df', heart: '#fff6df', strap: '#5a3822' },
   silk: ['#8c1c2b', '#e7b93c', '#f2ead8', '#2c6b4f', '#5a2a6b', '#1f4f8c'],
   silkDark: ['#161b3d', '#b8323a', '#efe3c6', '#d98a2b', '#1d6f74', '#161b3d'],
 };
@@ -127,7 +134,8 @@ function islimi({ cells }, colours) {
         return [centre[0] + Math.cos(a) * r, centre[1] + Math.sin(a) * r];
       });
       out.push(stem(roll, size * 0.05));
-      for (let k = 3; k < 40; k += 6) {
+      // Leaves stop before the inner turn: two inside one ring read as eyes.
+      for (let k = 3; k < 28; k += 6) {
         const [from, to] = [roll[k], roll[k + 1]];
         const heading = Math.atan2(to[1] - from[1], to[0] - from[0]);
         const side = k % 12 === 3 ? 1 : -1;
@@ -139,7 +147,7 @@ function islimi({ cells }, colours) {
         (j + 1) * size + Math.cos((k / 24) * Math.PI * 2) * size * 0.08 - size * 0.02,
       ]);
       out.push(stem(wave, size * 0.035));
-      out.push(flower(roll.at(-1), size * 0.17, 8));
+      out.push(flower(roll.at(-1), size * 0.22, 8));
       // A small flower where four scrolls leave a gap.
       out.push(flower([i * size, j * size + size * 0.04], size * 0.11, 6));
     }
@@ -203,6 +211,16 @@ const render = (shapes) =>
     .removeAlpha()
     .png()
     .toBuffer();
+
+/**
+ * A library material as an SVG paint for the painted sheet of a hall, `tile` px to a repeat: put the result in
+ * <defs> and fill with url(#id). `over` changes its spec, mostly the palette.
+ */
+export async function paint(id, code, tile, over) {
+  const { colour } = await ornament({ ...MATERIALS[code], ...over });
+  const png = await sharp(colour).resize(tile, tile).png().toBuffer();
+  return `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${tile}" height="${tile}"><image width="${tile}" height="${tile}" href="data:image/png;base64,${png.toString('base64')}"/></pattern>`;
+}
 
 /** The colour picture of an ornament, and for carved or laid ones the height its relief follows. */
 export async function ornament(spec) {

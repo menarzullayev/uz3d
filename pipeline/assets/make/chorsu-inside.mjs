@@ -2,7 +2,9 @@
 // and the ribbed concrete shell above. It stands inside the outer model (`chorsu.mjs`), in the same frame.
 // One set of numbers gives both the model and the walk data (`place`).
 import * as THREE from 'three';
+import { ornament } from './ornament.mjs';
 import { near, out, rotunda } from './rotunda.mjs';
+import { textured } from './station.mjs';
 
 const FLOOR = 2.7; // above the terrain under the dome, which rises 2.3 m from south to north
 // The inner face. The walking camera trails 4 m behind and must stay inside the outer model's glass (radius 42.6).
@@ -39,7 +41,7 @@ function counters() {
   return all;
 }
 
-export default function chorsuInside(k) {
+export default async function chorsuInside(k) {
   const hall = rotunda(HALL);
   const flat = (...args) => hall.flat(k, ...args);
   const panel = (...args) => hall.panel(k, ...args);
@@ -81,14 +83,23 @@ export default function chorsuInside(k) {
 
   // The gallery on its columns with small stalls along the wall, and the two stairs up to it.
   hall.drawGallery(k, { floor: '#a49b89', under: '#d9d4c6', edge: '#efebe0', rail: '#3d4245', column: '#e3dfd2' });
+  // Every fourth stall up there sells cloth: bolts of adras on it and a length hung behind.
+  const silk = [];
+  const cloth = (w, h, d, a, [x, z], y) =>
+    silk.push({
+      shape: new THREE.BoxGeometry(w, h, d).rotateY(a).translate(x, y + h / 2, z),
+      uv: (u, v) => [u * w, v * Math.max(h, 0.5)],
+    });
   for (let i = 0; i < SIDES; i++) {
     const a = hall.middle(i);
     if (near(a, DOORS, 0.12)) continue;
     const [x, z] = out(a, WALL - 1);
     k.box(2.6, 0.9, 0.9, '#cfc6b0', [x, GALLERY.y, z], [0, a, 0]);
+    if (i % 4 === 1) cloth(2.4, 0.85, 0.04, a, out(a, WALL - 0.05), GALLERY.y + 0.95);
     for (const [j, side] of [-0.8, 0, 0.8].entries()) {
-      const [gx, gz] = out(a, WALL - 1, side);
-      k.box(0.7, 0.25, 0.7, GOODS[(i + j * 2) % GOODS.length], [gx, GALLERY.y + 0.9, gz], [0, a, 0]);
+      const at = out(a, WALL - 1, side);
+      if (i % 4 === 1) cloth(0.7, 0.25, 0.7, a, at, GALLERY.y + 0.9);
+      else k.box(0.7, 0.25, 0.7, GOODS[(i + j * 2) % GOODS.length], [at[0], GALLERY.y + 0.9, at[1]], [0, a, 0]);
     }
   }
   hall.drawStairs(k, ['#b7b1a3', '#a7a193'], '#3d4245');
@@ -168,6 +179,11 @@ export default function chorsuInside(k) {
   // The lantern that closes the top.
   const top = node(0, rings);
   flat(0, Math.hypot(top.x, top.z) + 0.1, top.y, '#fbf6e2', false, columns);
+
+  const doc = k.document();
+  const { colour } = await ornament({ pattern: 'adras', palette: 'silk' });
+  textured(doc, 'paintings', colour, silk);
+  return doc;
 }
 
 export function place(spec) {

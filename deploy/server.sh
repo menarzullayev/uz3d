@@ -306,8 +306,8 @@ case "${1:-}" in
 up)
   tag=$2
   current=$(read_tag current)
-  docker build --target app -t "uz3d-app:$tag" -f "src/$tag/deploy/Dockerfile" "src/$tag"
-  docker build --target web -t "uz3d-web:$tag" -f "src/$tag/deploy/Dockerfile" "src/$tag"
+  docker build --target app --build-arg UZ3D_RELEASE="$tag" -t "uz3d-app:$tag" -f "src/$tag/deploy/Dockerfile" "src/$tag"
+  docker build --target web --build-arg UZ3D_RELEASE="$tag" -t "uz3d-web:$tag" -f "src/$tag/deploy/Dockerfile" "src/$tag"
   secrets "$tag"
   networks
   database "$tag"

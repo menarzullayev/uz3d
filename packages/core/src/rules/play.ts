@@ -57,6 +57,7 @@ import {
   rentDue,
   rentPerDay,
   resaleOf,
+  withinMeans,
 } from './property.ts';
 import { me, type Reward, reward, type XpEntry } from './reward.ts';
 import type { Streets, Way } from './roads.ts';
@@ -67,10 +68,7 @@ import { createSocial, SOCIAL } from './social.ts';
 const BETWEEN_OFFERS = 5000;
 /** ms between two looks for the way to a place or a friend. */
 const BETWEEN_WAYS = 2000;
-/**
- * A search across the whole city takes 9 ms at the median and 70 at the worst, of a tick's 67: so many of them are run
- * in one tick, and the others wait their turn.
- */
+/** A search takes a millisecond or so (router.ts); a belt all the same, so that no crowd can fill a tick with them. */
 const WAYS_PER_TICK = 2;
 
 /** What a player brings back from the database. */
@@ -161,6 +159,8 @@ interface Seat {
   visitor: boolean;
   adult: boolean;
   undeclared: boolean;
+  /** The last search for a building within their means. */
+  offered?: { front: string; at: number; near?: Extract<PlayEvent, { type: 'building' }>['near'] };
   /** The kinds of work ever finished: the first of a kind has no time limit. */
   done: Set<JobKind>;
   /** Had experience when joining: not somebody to be taught again, even where the saves do not say what they did. */
@@ -355,6 +355,31 @@ export function createPlay(o: PlayOptions) {
     return [buildingEvent(seat, b, now), ...(deed?.owner === seat.player ? [businessEvent(deed, now)] : [])];
   };
 
+  /** Too dear, or somebody's: say which other one round about is within their means, or nearest to it. */
+  const affordable = (seat: Seat, events: PlayEvent[], now: number): PlayEvent[] => {
+    const front = events[0] as Extract<PlayEvent, { type: 'building' }>;
+    const money = book.balances.get(seat.player) ?? 0;
+    if (front.owner === 'mine' || (front.owner === 'free' && front.price <= money)) return events;
+    // The search reads the city round about, some milliseconds: pressing again soon gets the same answer.
+    let last = seat.offered;
+    if (!last || last.front !== front.id || now - last.at >= BETWEEN_WAYS) {
+      const { x, z } = seat.car;
+      const free = (b: Building) => b.id !== front.id && !estate.get(b.id);
+      const other = buildings.least(x, z, withinMeans(x, z, money, free));
+      // A dearer one is no help.
+      const help = other && (front.owner === 'taken' || priceOf(other) < front.price);
+      const near = help
+        ? { id: other.id, price: priceOf(other), metres: Math.round(distanceTo(other.outline, x, z)) }
+        : undefined;
+      last = seat.offered = { front: front.id, at: now, near };
+    }
+    if (!last.near) return events;
+    // One that can be bought from where the car stands takes the card itself: there is no way to be shown to it.
+    const other = last.near.price <= money ? buildings.get(last.near.id) : undefined;
+    if (other && distanceTo(other.outline, seat.car.x, seat.car.z) <= PROPERTY.reach) return shown(seat, other, now);
+    return [{ ...front, near: last.near }, ...events.slice(1)];
+  };
+
   const estateOf = (seat: Seat, now: number): PlayEvent => ({
     type: 'estate',
     owned: estate.owned(seat.player).map((d) => {
@@ -418,14 +443,18 @@ export function createPlay(o: PlayOptions) {
   };
   const look = (id: number, seat: Seat, cmd: Extract<PlayCommand, { type: 'way' }>) => {
     // A gate not yet found is a secret: there is no way to it to be had.
+    const building = 'building' in cmd ? buildings.get(cmd.building) : undefined;
     const to =
       'friend' in cmd
         ? social.where(seat, cmd.friend)
-        : PLACES.find((p) => p.code === cmd.code && (p.kind !== 'gate' || seat.album.found.has(p.code)));
+        : 'building' in cmd
+          ? building && footprint(building.outline)
+          : PLACES.find((p) => p.code === cmd.code && (p.kind !== 'gate' || seat.album.found.has(p.code)));
     if (!to) return o.send(id, [{ type: 'refused', code: 'not-found' }]);
     const target: [number, number] = [Math.round(to.x), Math.round(to.z)];
     const way = o.streets.way([seat.car.x, seat.car.z], target);
-    const what = 'friend' in cmd ? { friend: cmd.friend } : { code: cmd.code };
+    const what =
+      'friend' in cmd ? { friend: cmd.friend } : 'building' in cmd ? { building: cmd.building } : { code: cmd.code };
     o.send(id, [{ type: 'way', ...what, target, ...drawn(way) }]);
   };
 
@@ -462,7 +491,9 @@ export function createPlay(o: PlayOptions) {
     const { car, player } = seat;
     if (cmd.do === 'look') {
       const b = buildings.nearest(car.x, car.z);
-      return b ? o.send(id, [...shown(seat, b, now), estateOf(seat, now)]) : refuse('no-building');
+      return b
+        ? o.send(id, [...affordable(seat, shown(seat, b, now), now), estateOf(seat, now)])
+        : refuse('no-building');
     }
     if (cmd.do === 'collect') {
       const events: PlayEvent[] = [];
