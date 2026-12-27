@@ -10,60 +10,60 @@
     "low": [
       {
         "path": "landmarks/lm-chorsu/low-0.glb",
-        "bytes": 56284,
-        "sha256": "290a2014886dccc617d1c4a80d1bf95d1469a93768d65ddaa5a71a012d428089",
+        "bytes": 56164,
+        "sha256": "9c8842f1a44e2906af3dd0f892cb528e1d824258eb1ee1f12d9b0e9627a4bda1",
         "triangles": 7008
       },
       {
         "path": "landmarks/lm-chorsu/low-1.glb",
-        "bytes": 29124,
-        "sha256": "894f0746aeb7c9aa3ba2b19a4b3caf1f96f2537e349bee9153031bd3e987248d",
+        "bytes": 29036,
+        "sha256": "91c121598f7f3b9d95dc2257c26b91b8ad975b90fc0562879fe497351cce8579",
         "triangles": 2944
       },
       {
         "path": "landmarks/lm-chorsu/low-2.glb",
-        "bytes": 5496,
-        "sha256": "70991ef6ab5802ebbfa04fe9dcdea4bcb273b367e1542555b57b5d593b877aa7",
+        "bytes": 5372,
+        "sha256": "8f1948bd14c73eaf98f847d94e5b6e6d9a038439774c38384fbbaab59baec493",
         "triangles": 368
       }
     ],
     "mid": [
       {
         "path": "landmarks/lm-chorsu/low-0.glb",
-        "bytes": 56284,
-        "sha256": "290a2014886dccc617d1c4a80d1bf95d1469a93768d65ddaa5a71a012d428089",
+        "bytes": 56164,
+        "sha256": "9c8842f1a44e2906af3dd0f892cb528e1d824258eb1ee1f12d9b0e9627a4bda1",
         "triangles": 7008
       },
       {
         "path": "landmarks/lm-chorsu/low-1.glb",
-        "bytes": 29124,
-        "sha256": "894f0746aeb7c9aa3ba2b19a4b3caf1f96f2537e349bee9153031bd3e987248d",
+        "bytes": 29036,
+        "sha256": "91c121598f7f3b9d95dc2257c26b91b8ad975b90fc0562879fe497351cce8579",
         "triangles": 2944
       },
       {
         "path": "landmarks/lm-chorsu/low-2.glb",
-        "bytes": 5496,
-        "sha256": "70991ef6ab5802ebbfa04fe9dcdea4bcb273b367e1542555b57b5d593b877aa7",
+        "bytes": 5372,
+        "sha256": "8f1948bd14c73eaf98f847d94e5b6e6d9a038439774c38384fbbaab59baec493",
         "triangles": 368
       }
     ],
     "high": [
       {
         "path": "landmarks/lm-chorsu/low-0.glb",
-        "bytes": 56284,
-        "sha256": "290a2014886dccc617d1c4a80d1bf95d1469a93768d65ddaa5a71a012d428089",
+        "bytes": 56164,
+        "sha256": "9c8842f1a44e2906af3dd0f892cb528e1d824258eb1ee1f12d9b0e9627a4bda1",
         "triangles": 7008
       },
       {
         "path": "landmarks/lm-chorsu/low-1.glb",
-        "bytes": 29124,
-        "sha256": "894f0746aeb7c9aa3ba2b19a4b3caf1f96f2537e349bee9153031bd3e987248d",
+        "bytes": 29036,
+        "sha256": "91c121598f7f3b9d95dc2257c26b91b8ad975b90fc0562879fe497351cce8579",
         "triangles": 2944
       },
       {
         "path": "landmarks/lm-chorsu/low-2.glb",
-        "bytes": 5496,
-        "sha256": "70991ef6ab5802ebbfa04fe9dcdea4bcb273b367e1542555b57b5d593b877aa7",
+        "bytes": 5372,
+        "sha256": "8f1948bd14c73eaf98f847d94e5b6e6d9a038439774c38384fbbaab59baec493",
         "triangles": 368
       }
     ]
