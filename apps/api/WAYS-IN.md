@@ -17,9 +17,13 @@ Sinov serverida (`deploy/server.sh`):
 | `uz3d-backup` (`daily/` ga damp)   | içki                      | hech kim ulanmaydi                                |
 | `uz3d-tunnel` (cloudflared)        | tashqariga va 81-portga   | Cloudflare                                        |
 
-Proksi (`deploy/Caddyfile`): `/ws` va `/health/game` öyin serveriga, `/api/*` hisob xizmatiga; `X-Forwarded-For` ni
+API va öyin serveri bazaga superfoydalanuvçi bölib emas, öz roli bilan ulanadi (`uz3d_api`, `uz3d_game`; `db/README.md`).
+
+Proksi (`deploy/Caddyfile`): `/ws` va `/health/game` (faqat 80-portda) öyin serveriga, `/api/*` hisob xizmatiga; `X-Forwarded-For` ni
 özi yozadi; 81-portda istalgan xususiy manzildan kelgan `Cf-Connecting-Ip` ga işonadi. 81-portda `404`: `/api/mod*`, `/api/staff*`, `/panel*`,
-`/check*`. Faqat uy tarmoğida (80-port) `GET /check/report`
+`/health/game`, `/check*` va kodlangan `/` li (`%2f`) `/api` manzillari. `/mod` va `/staff` uçun ikkinçi devor:
+proksi 80-portdan kelgan sörovga `X-Uz3d-House: 1` qöyadi (81-portda mijoz yozganini olib taşlaydi); proksi ortidagi
+API (`API_TRUST_PROXY` berilgan) busiz bu yöllarga `404` deydi. Faqat uy tarmoğida (80-port) `GET /check/report`
 parolsiz: sörov satri va `User-Agent` `/reports/check.log` ga yoziladi, `deploy/check/iphone.mjs` uni tozalab öqiydi.
 Serverga boşqaruv yöli — SSH: `deploy/staging.mjs` kodni yuklab, öşa yerda bajaradi.
 
@@ -67,7 +71,7 @@ Hammasiga: bitta tarmoqdan daqiqasiga 600 sörov, tana 256 KB, CORS — faqat `A
 
 ## Öyin serveri (`apps/game`)
 
-`GET /health` — ulanişlar, öyinçilar, jismlar, tik vaqti, xatolar soni (tunnel orqali hammaga oçiq).
+`GET /health` — ulanişlar, öyinçilar, jismlar, tik vaqti, xatolar soni (faqat uy tarmoğidan; tunnel orqali `404`).
 
 `WS /ws`: xabar 5 KB gaça; salom (`hello`) 10 s içida; 30 s jim bölsa uziladi (uWebSockets qoidasi; sinalmagan); öqimagan mijozga navbat 64 KB.
 Salomsiz ulanişlar: jami 300; 150 dan oşgandagina manzildan 10, tarmoqdan 60 (3 s muhlat). Salomlilar: çiptasiz manzildan 40, çiptali
