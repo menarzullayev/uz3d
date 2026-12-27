@@ -24,6 +24,8 @@ export default {
   'menu.volume': 'Tovuş balandligi',
   'menu.driving': 'Boşqaruv',
   'help.menu': '`Esc`: menyu',
+  'help.foot': '`G`: maşinadan tuşiş va miniş',
+  'hud.stick.walk': 'Yuriş: bosib turing — oldinga, çapga yoki öngga suring — buriş, pastga torting — orqaga',
   'help.map': '`M`: xarita',
   'map.title': 'Xarita',
   'map.search': 'Joy qidiriş',
