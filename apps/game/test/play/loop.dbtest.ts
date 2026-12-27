@@ -1,5 +1,6 @@
 // A bot plays every loop from an empty account through a real server, socket and database, and no money appears or
-// disappears on the way. The town is a stand-in; the clock runs ten times faster, so the drives take seconds.
+// disappears on the way. The town is a stand-in. The city's time stands still while the bot takes a step: the drives
+// take seconds, and a busy machine cannot make the bot drive in jerks.
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -20,20 +21,34 @@ import { saveFeature } from '../../src/save/index.ts';
 import { openSaves } from '../../src/save/saves.ts';
 import { startServer } from '../../src/server.ts';
 import { checkingKey, signTicket, TICKET_SECONDS } from '../../src/ticket.ts';
-import { connect, until } from '../client.ts';
+import { connect } from '../client.ts';
 
 const url = process.env.TEST_DATABASE_URL!;
 assert.ok(url, 'run through `pnpm test`, which starts the database');
 
-/** How many times faster than the real one the clock runs. */
-const SPEED = 10;
-/** Days skipped, ms: rent is paid by the day. */
+/** How much of the city's time one step of the bot takes, ms. A step costs about one tick of real time. */
+const STEP = 500;
+/** The city's time that the bot's steps have passed, and days skipped on top (rent is paid by the day), ms. */
+let passed = 0;
 let ahead = 0;
-const date = Date.now.bind(Date);
-const perf = performance.now.bind(performance);
-const [born, bornPerf] = [date(), perf()];
-mock.method(Date, 'now', () => Math.round(born + (date() - born) * SPEED + ahead));
-mock.method(performance, 'now', () => bornPerf + (perf() - bornPerf) * SPEED);
+const real = Date.now.bind(Date);
+const [born, bornPerf] = [real(), performance.now()];
+mock.method(Date, 'now', () => born + passed + ahead);
+mock.method(performance, 'now', () => bornPerf + passed);
+/** Between steps, while the bot stands, the city's time runs as usual: the server's loop keeps its pace in it. */
+let stepping = false;
+setInterval(() => {
+  if (!stepping) passed += 50;
+}, 50).unref();
+/** The test helper of the same name reads the city's time, which stands still during a step. */
+async function until<T>(f: () => T | undefined | false, what: string): Promise<T> {
+  for (const end = real() + 20_000; real() < end; ) {
+    const v = f();
+    if (v) return v;
+    await new Promise((r) => setTimeout(r, 1));
+  }
+  throw new Error(`waited too long: ${what}`);
+}
 
 /** The whole city, as the server runs it, in miniature: 1 x 1 km of streets every 100 m. */
 const along = Array.from({ length: 11 }, (_, k) => (k - 5) * 100);
@@ -68,8 +83,6 @@ after(async () => {
 });
 
 const SEED = 500_000_000;
-/** How long to wait for an answer. The test helpers read the fast clock, so this is twenty real seconds. */
-const LONG = 200_000;
 
 test('every loop, from the first place to a sold building, with every soum accounted for', {
   timeout: 240_000,
@@ -93,6 +106,14 @@ test('every loop, from the first place to a sold building, with every soum accou
 
   const pair = generateKeyPairSync('ed25519');
   const key = pair.publicKey.export({ format: 'der', type: 'spki' }).toString('base64');
+  let ticks = 0;
+  const counted = (f: typeof play): typeof play => ({
+    ...f,
+    tick(dt) {
+      ticks++;
+      f.tick!(dt);
+    },
+  });
   const start = (rules: typeof play) =>
     startServer({
       host: '127.0.0.1',
@@ -102,7 +123,7 @@ test('every loop, from the first place to a sold building, with every soum accou
       // Away from every place: one found on arrival would pay before the first balance is read.
       spawn: [-500, 0.6, -500, 0],
       identify: ticketIdentify(checkingKey(key)),
-      features: [saveFeature({ url, file: path.join(dir, 'journal.jsonl') }), rules],
+      features: [saveFeature({ url, file: path.join(dir, 'journal.jsonl') }), counted(rules)],
     });
   let server = await start(play);
   t.after(() => server.stop());
@@ -115,8 +136,9 @@ test('every loop, from the first place to a sold building, with every soum accou
     const expires = Math.floor(Date.now() / 1000) + TICKET_SECONDS;
     const who = { account, player: randomUUID(), name: 'Bot', guest: false, age: 'adult' as const };
     c.hello(signTicket({ ...who, id: randomUUID(), expires }, pair.privateKey));
-    const welcome = await until(() => c.slow.find((m) => m.type === 'welcome'), 'welcome', LONG);
+    const welcome = await until(() => c.slow.find((m) => m.type === 'welcome'), 'welcome');
     assert.ok(welcome.type === 'welcome');
+    const body = () => server.world.bodies.get(welcome.id)!;
     const [x, y, z, yaw] = welcome.spawn;
     const car = { x, z, yaw };
     let seq = 0;
@@ -125,20 +147,31 @@ test('every loop, from the first place to a sold building, with every soum accou
       events()
         .slice(from)
         .filter((e): e is Extract<PlayEvent, { type: T }> => e.type === type);
-    const say = (cmd: PlayCommand) => c.say({ type: 'play', cmd });
+    let spoke = 0;
+    /** The server hears ten commands a second of its own and drops the rest without a word: two ticks for each. */
+    const say = async (cmd: PlayCommand) => {
+      await until(() => ticks >= spoke + 2, 'a turn to speak');
+      spoke = ticks;
+      c.say({ type: 'play', cmd });
+    };
     /** The first event of a kind after `from`. */
     const next = <T extends PlayEvent['type']>(type: T, from: number) =>
-      until(() => all(type, from)[0], type, LONG).catch((e: Error) => {
+      until(() => all(type, from)[0], type).catch((e: Error) => {
         const heard = JSON.stringify(events().slice(from).slice(-4));
-        throw new Error(`${e.message}, at ${Math.round(car.x)},${Math.round(car.z)}, heard ${heard}`);
+        const seen = `${Math.round(body().x)},${Math.round(body().z)} after ${body().refused} refused moves`;
+        throw new Error(`${e.message}, at ${Math.round(car.x)},${Math.round(car.z)} (server: ${seen}), heard ${heard}`);
       });
-    /** Says where the car is, then lets a tenth of a second of the city's time pass. */
+    /** Lets a step of the city's time pass and says where the car is, and waits until the server has lived it. */
     const step = async () => {
+      stepping = true;
+      passed += STEP;
+      const before = ticks;
       c.ws.send(writeInput({ seq: ++seq, x: car.x, y, z: car.z, yaw: car.yaw, gas: 0, steer: 0, flags: 0 }));
-      await new Promise((r) => setTimeout(r, 100 / SPEED));
+      await until(() => body().ack === seq && ticks > before, `step ${seq}`);
+      stepping = false;
     };
     const wait = async (seconds: number) => {
-      for (const end = performance.now() + seconds * 1000; performance.now() < end; ) await step();
+      for (let i = 0; i < (seconds * 1000) / STEP; i++) await step();
     };
     /** Drives along points like a car, gathering speed and braking at 3 m/s2, and stops. */
     async function drive(line: number[], top = 20) {
@@ -146,10 +179,8 @@ test('every loop, from the first place to a sold building, with every soum accou
       for (let i = 0, [px, pz] = [car.x, car.z]; i < line.length; [px, pz] = [line[i]!, line[i + 1]!], i += 2)
         left += Math.hypot(line[i]! - px, line[i + 1]! - pz);
       let speed = 0;
-      let last = performance.now();
+      const seconds = STEP / 1000;
       for (let i = 0; i < line.length; ) {
-        const seconds = Math.min(0.3, (performance.now() - last) / 1000);
-        last = performance.now();
         speed = Math.max(1, Math.min(top, speed + 3 * seconds, Math.sqrt(6 * Math.max(0, left))));
         let travel = speed * seconds;
         while (travel > 0 && i < line.length) {
@@ -169,11 +200,11 @@ test('every loop, from the first place to a sold building, with every soum accou
       }
       await wait(1.5);
     }
-    say({ type: 'me' });
+    await say({ type: 'me' });
     await next('me', 0);
     const balance = async () => {
       const from = events().length;
-      say({ type: 'me' });
+      await say({ type: 'me' });
       return (await next('me', from)).balance;
     };
     connections.push({ all: (type) => all(type) });
@@ -186,7 +217,7 @@ test('every loop, from the first place to a sold building, with every soum accou
   /** Sends a command and hands back what came of it. */
   async function ask<T extends PlayEvent['type']>(cmd: PlayCommand, type: T) {
     const from = bot.events().length;
-    bot.say(cmd);
+    await bot.say(cmd);
     return bot.next(type, from);
   }
 
@@ -199,7 +230,7 @@ test('every loop, from the first place to a sold building, with every soum accou
   );
   bot.car.yaw = Math.atan2(square.x - bot.car.x, square.z - bot.car.z);
   await bot.wait(0.5);
-  bot.say({ type: 'photo' });
+  await bot.say({ type: 'photo' });
   await bot.wait(1);
   const album = await ask({ type: 'me' }, 'album');
   assert.equal(album.places.find((p) => p.code === 'amir-temur')?.photo, true, 'the square is in the album');
@@ -210,7 +241,7 @@ test('every loop, from the first place to a sold building, with every soum accou
     const offer = await ask({ type: 'job', kind, do: 'ask' }, 'job');
     assert.equal(offer.state, 'offered');
     const start = bot.events().length;
-    bot.say({ type: 'job', kind, do: 'accept' });
+    await bot.say({ type: 'job', kind, do: 'accept' });
     let at = await bot.next('job', start);
     const step = (e: typeof at) => `${e.state} ${e.stop} ${e.target}`;
     while (at.state === 'accepted' || at.state === 'picked_up') {
@@ -241,7 +272,7 @@ test('every loop, from the first place to a sold building, with every soum accou
   Object.assign(bot.car, { x: Math.round(square.x), z: Math.round(square.z) });
 
   // Property: drive out to the house and buy it.
-  await bot.drive([500, 100, 2305, 100]);
+  await bot.drive([500, 100, 2305, 100], 40);
   const building = await ask({ type: 'property', do: 'look' }, 'building');
   assert.equal(building.id, 'w1');
   const spend = async (cmd: PlayCommand) => {
@@ -261,8 +292,8 @@ test('every loop, from the first place to a sold building, with every soum accou
   await bot.wait(1);
   const collecting = bot.events().length;
   const asked = Date.now();
-  bot.say({ type: 'property', do: 'collect' });
-  await until(() => bot.all('money', collecting).length >= 2, 'rent and takings', LONG);
+  await bot.say({ type: 'property', do: 'collect' });
+  await until(() => bot.all('money', collecting).length >= 2, 'rent and takings');
   assert.ok(bot.all('money', collecting).every((e) => e.delta > 0));
   // The server does not wait for the database, so the row is looked at until it holds what the collecting left.
   const deed = () =>
