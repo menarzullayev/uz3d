@@ -15,6 +15,8 @@ export interface Area {
   kind: AreaKind;
   /** The outline, then the holes; [x, z, ...] in city metres. */
   rings: number[][];
+  /** Width of the water course the piece belongs to, metres. */
+  width?: number;
 }
 export interface Areas {
   areas: Area[];
@@ -80,7 +82,7 @@ export function read(line: string, out: Areas) {
     // One quad a segment: a whole river as one outline would be slow to cut into the terrain.
     for (let i = 0; i + 1 < edge.length; i++) {
       const ring = [edge[i][0], edge[i + 1][0], edge[i + 1][1], edge[i][1]];
-      out.areas.push({ kind: 'water', rings: [ring.flatMap(([x, , z]) => [round(x), round(z)])] });
+      out.areas.push({ kind: 'water', rings: [ring.flatMap(([x, , z]) => [round(x), round(z)])], width });
     }
     return;
   }
