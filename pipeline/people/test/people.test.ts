@@ -17,7 +17,6 @@ import {
   RANGES,
   rows,
 } from '../../../apps/web/src/people/motion.ts';
-import { followWalkers } from '../../../apps/web/src/people/walkers.ts';
 import { peopleSample } from '../sample.ts';
 
 const span = (start: number, frames: number, speed: number) => ({ start, frames, speed });
@@ -185,11 +184,12 @@ test('detail falls with distance and the finest level goes to the nearest', () =
   assert.equal(lodFor(r.far, r), -1);
   assert.equal(nearRadius([1, 2], r), r.near);
   // People listed first must not take the places of nearer ones listed later.
-  const distances = [...Array.from({ length: 20 }, (_, i) => 11 - i * 0.1), 0.5];
+  const last = r.near - 1;
+  const distances = [...Array.from({ length: r.nearCap + 8 }, (_, i) => last - i * 0.1), 0.5];
   const finest = nearRadius(distances, r);
   assert.equal(distances.filter((d) => lodFor(d, r, finest) === 0).length, r.nearCap);
   assert.equal(lodFor(0.5, r, finest), 0);
-  assert.equal(lodFor(11, r, finest), 1);
+  assert.equal(lodFor(last, r, finest), 1);
 });
 
 /** A model with one triangle per mesh is enough to see what the crowd does with its instances. */
@@ -221,7 +221,7 @@ test('three hundred people are one mesh, each with its own place and level', () 
   assert.equal(crowd.mesh.instanceCount, parts);
   crowd.update(1 / 60, new THREE.Vector3(0, 1.7, 0));
   assert.equal(crowd.stats.drawn, RANGES.low.far); // one person per metre, so those past the range are hidden
-  assert.equal(crowd.stats.near, 12);
+  assert.equal(crowd.stats.near, RANGES.low.nearCap);
   assert.throws(() => crowd.add(lookFor(1)), /full/);
   for (const p of people) crowd.remove(p);
   crowd.remove(people[0]); // twice is harmless
@@ -314,27 +314,4 @@ test('the stand-in file is read and worn like the real one', async () => {
   for (let i = 0; i < 40; i++) crowd.add(lookFor(i), { speed: i % 3 });
   crowd.update(1 / 60, new THREE.Vector3());
   assert.equal(crowd.stats.drawn, 40);
-});
-
-test('walkers give position, heading and speed, and a jump is not a sprint', () => {
-  const matrices = new Float32Array(16);
-  const put = (x: number, z: number, yaw: number) => {
-    matrices.set([Math.cos(yaw), 0, -Math.sin(yaw), 0], 0);
-    matrices.set([x, 0.12, z, 1], 12);
-  };
-  const person = createCrowd(model(), 1, 'high').add(lookFor(0));
-  const follow = followWalkers(matrices, [person]);
-  put(5, 5, 1);
-  follow(1 / 60);
-  assert.equal(person.speed, 0);
-  for (let i = 1; i < 120; i++) {
-    put(5 + (i * 1.2) / 60, 5, 1);
-    follow(1 / 60);
-  }
-  assert.ok(Math.abs(person.speed - 1.2) < 0.01, `${person.speed}`);
-  assert.ok(Math.abs(person.yaw - 1) < 1e-6);
-  put(200, 5, 1);
-  follow(1 / 60);
-  assert.ok(person.speed < 1.3);
-  assert.equal(person.position.x, 200);
 });

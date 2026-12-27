@@ -1,0 +1,44 @@
+{
+  "code": "mat-concrete",
+  "kind": "material",
+  "name": {
+    "uz": "Beton",
+    "ru": "Бетон",
+    "en": "Concrete"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-concrete/low-0.glb",
+        "bytes": 93752,
+        "sha256": "a2edaede96c98a29e4d61d459f64e818e37c3b66633920fcb28569ae55888421",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-concrete/mid-0.glb",
+        "bytes": 247904,
+        "sha256": "41aeaa8f29eba0a81058d545f53e882ebe38bcfc4d253d42701f0cdcd94e5a84",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-concrete/high-0.glb",
+        "bytes": 482912,
+        "sha256": "6c328462042a8f5fde22f28f5d556d049daaad6c3b2499419d4facd8cb9373a1",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [3, 3, 0],
+  "source": [
+    {
+      "title": "Concrete034",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/Concrete034",
+      "date": "2026-12-27"
+    }
+  ]
+}

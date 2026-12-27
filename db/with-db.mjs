@@ -16,7 +16,9 @@ if (!python) throw new Error('Python is needed to apply the migrations');
 const docker = (...a) => execFileSync('docker', a, { encoding: 'utf8' }).trim();
 const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
-const name = `uz3d-srv-test-${process.pid}`;
+// The worktree and a random part: whoever cleans up by name can tell their own containers from another team's.
+const worktree = path.basename(path.join(import.meta.dirname, '..')).replaceAll(/[^a-zA-Z0-9_.-]/g, '');
+const name = `uz3d-${worktree}-test-${randomBytes(4).toString('hex')}`;
 const password = randomBytes(18).toString('base64url');
 docker('build', '-q', '-t', 'uz3d-pg:18', import.meta.dirname);
 process.on('SIGINT', () => {}); // the command gets it too; we stay to remove the container

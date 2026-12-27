@@ -1,0 +1,44 @@
+{
+  "code": "mat-roof-3",
+  "kind": "material",
+  "name": {
+    "uz": "Çerepitsa",
+    "ru": "Черепица",
+    "en": "Clay roof tiles"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-roof-3/low-0.glb",
+        "bytes": 152472,
+        "sha256": "86e5365d185352809335f943c3f4d99fd9cec6a1ca388d070151fef695619bcc",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-roof-3/mid-0.glb",
+        "bytes": 397100,
+        "sha256": "72ca2211a18d4d3e610ca268fa3277f3cdddad85938f758525d701bebf2d1930",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-roof-3/high-0.glb",
+        "bytes": 754964,
+        "sha256": "0c47571efdccb35303859bcd27d3870d9cb50321cffee154bfb83609d59ee2e3",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [2, 2, 0],
+  "source": [
+    {
+      "title": "RoofingTiles012A",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/RoofingTiles012A",
+      "date": "2026-12-27"
+    }
+  ]
+}

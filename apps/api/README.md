@@ -11,7 +11,7 @@
 | `GET /me`                                 | token              | `{code,name,state,age}`                                                         |
 | `POST /me/age`                            | token              | `{birthDate:"YYYY-MM-DD"}` bir marta; `/me` javobi qaytadi, ikkinçi marta `409` |
 | `POST /auth/logout`                       | token              | `204`, shu seans yopiladi                                                       |
-| `POST /game/ticket`                       | token              | `201 {ticket, expiresIn:60}`; kalit yöq bölsa `503`                             |
+| `POST /game/ticket`                       | token              | `201 {ticket, expiresIn:60, guest}`; kalit yöq bölsa `503`                      |
 | `GET /health`                             | hammaga            | `200`, baza javob bermasa yoki migratsiya yetişmasa `503`                       |
 
 Mijoz çiptani öyin serveriga `hello.token` da beradi. Çipta bir marta işlaydi; öyin serveri qayta işga tuşsa,
@@ -49,7 +49,7 @@ yozilgan sanani faqat qöllab-quvvatlaş tuzata oladi (panel keyin).
 ## Brauzer mijozi
 
 Sahifa `VITE_API_URL` bilan qurilsa, mijoz birinçi kirişda mehmon akkaunti oçadi (seans `localStorage` da), har
-ulanişdan oldin çipta oladi. Manzil berilmasa nomsiz mehmon bölib ulanadi; kalitli öyin serveri uni kiritmaydi.
+ulanişdan oldin çipta oladi. Haqiqiy kirişli akkauntning seansi tugasa yangi mehmon oçilmaydi: holat `signed-out`. Manzil berilmasa nomsiz mehmon bölib ulanadi; kalitli öyin serveri uni kiritmaydi.
 
 ## Öyinda saqlaş
 

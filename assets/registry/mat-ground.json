@@ -1,0 +1,44 @@
+{
+  "code": "mat-ground",
+  "kind": "material",
+  "name": {
+    "uz": "Tuproq va mox",
+    "ru": "Земля с мхом",
+    "en": "Mossy earth"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-ground/low-0.glb",
+        "bytes": 238888,
+        "sha256": "03101c4b64c52ee7265a5ce649bb99ced7b20e1c05e73f7dfb664f214a1c57b1",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-ground/mid-0.glb",
+        "bytes": 576928,
+        "sha256": "2257dcfdd3168ea401e5fa2093434ea610c425d921a0ae7fdc026f230e081de5",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-ground/high-0.glb",
+        "bytes": 1253772,
+        "sha256": "6d7cc68f6496e475d317dfec3147abf89a29aa1dac06c2be9aed4ed7bb9d41a5",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [3, 3, 0],
+  "source": [
+    {
+      "title": "Ground037",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/Ground037",
+      "date": "2026-12-27"
+    }
+  ]
+}

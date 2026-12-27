@@ -1,6 +1,7 @@
-// The player's car: keys and touch, the chase camera, and the mixed physics of @uz3d/core.
+// The player's car: keys and touch, the chase camera, and the driving physics of @uz3d/core.
 import { Flag } from '@uz3d/core';
-import { type Input, type Level, type Prop, rapierPhysics } from '@uz3d/core/physics';
+import { drivingPhysics, type Input, type Level, type Prop } from '@uz3d/core/physics';
+import type { VehicleKey } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
 import type { World } from '../world/prototype.ts';
@@ -72,10 +73,9 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
     trafficCount: world.cars.count,
     trafficSize: fleet.size,
   };
-  const physics = await rapierPhysics(level, true);
-
   const asked = ctx.params.get('car') ?? '';
-  let kind = fleet.info[asked] ? asked : 'cobalt';
+  let kind = (fleet.info[asked] ? asked : 'cobalt') as VehicleKey;
+  const physics = await drivingPhysics(level, kind);
   let paint = 0;
   const player = {
     position: new THREE.Vector3(),
@@ -122,10 +122,19 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
     };
   };
   button('car', () => {
-    kind = fleet.kinds[(fleet.kinds.indexOf(kind) + 1) % fleet.kinds.length];
-    choose();
+    // On foot the car is parked in the street: a bus must not appear where the person stands.
+    // Nor is the vehicle swapped while driving: the new one would stand dead.
+    if (player.onFoot || Math.abs(player.speed) > 1) return;
+    // The next vehicle that fits here: with a car's nose to a wall there is no room for a bus.
+    for (let n = 1; n < fleet.kinds.length; n++) {
+      const next = fleet.kinds[(fleet.kinds.indexOf(kind) + n) % fleet.kinds.length] as VehicleKey;
+      if (!physics.use(next)) continue;
+      kind = next;
+      return choose();
+    }
   });
   button('paint', () => {
+    if (player.onFoot) return;
     paint = (paint + 1) % PAINT.length;
     choose();
   });
@@ -177,7 +186,7 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
     const pose = physics.pose();
     const [x, y, z] = pose.p;
     const q = pose.q;
-    fleet.drive(pose, 0.62);
+    fleet.drive(pose, physics.ride);
     player.gas = input.gas - input.brake;
     player.steer = input.steer;
     player.flags = input.brake && pose.speed > 0.5 ? Flag.Brake : 0;

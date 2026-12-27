@@ -1,0 +1,44 @@
+{
+  "code": "mat-wood-2",
+  "kind": "material",
+  "name": {
+    "uz": "Yoğoç taxta",
+    "ru": "Доски",
+    "en": "Planks"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-wood-2/low-0.glb",
+        "bytes": 198848,
+        "sha256": "b8f5a526742b315bee5ac6452d3bf17f05ccc548b69ada87c243d300518c1399",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-wood-2/mid-0.glb",
+        "bytes": 486836,
+        "sha256": "295cc8761d42f4f2e4d4dbfb118a2c1b770c42e1017184a07fa013596939dbd3",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-wood-2/high-0.glb",
+        "bytes": 1030392,
+        "sha256": "cd292d0dba85790140500740e7a0c543c12a482e856c0734d05673335c074c42",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [2, 2, 0],
+  "source": [
+    {
+      "title": "Planks021",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/Planks021",
+      "date": "2026-12-27"
+    }
+  ]
+}
