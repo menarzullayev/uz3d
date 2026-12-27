@@ -41,6 +41,7 @@ import { createHashar, HASHAR, mahallaOf, weekOf } from './mahalla.ts';
 import type { PlayCommand, PlayEvent } from './messages.ts';
 import {
   type Building,
+  type BuildingIndex,
   buildingIndex,
   createEstate,
   type Deed,
@@ -115,7 +116,7 @@ export interface PlayOptions {
   /** A uuid for every job. */
   newId(): string;
   /** The city's buildings, and who owned which when the server started. */
-  buildings?: Building[];
+  buildings?: Building[] | BuildingIndex;
   deeds?: Deed[];
   /** The store keeps colours and box openings; without that accounts cannot buy, and no box opens. */
   keepsItems?: boolean;
@@ -146,7 +147,7 @@ interface Seat {
 
 export function createPlay(o: PlayOptions) {
   const book: Book = newBook();
-  const buildings = buildingIndex(o.buildings ?? []);
+  const buildings = Array.isArray(o.buildings) || !o.buildings ? buildingIndex(o.buildings ?? []) : o.buildings;
   const estate = createEstate(book, o.deeds);
   const seats = new Map<number, Seat>();
   const social = createSocial(book, seats, o);

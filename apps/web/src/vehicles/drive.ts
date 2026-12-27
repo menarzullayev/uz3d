@@ -4,6 +4,8 @@ import type { Input, Level, Prop } from '@uz3d/core/physics';
 import { VEHICLES, type VehicleKey, type VehicleSpec } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
+// For the type of the `wardrobe` service only.
+import type {} from '../play/shop.ts';
 import type { World } from '../world/prototype.ts';
 import type { Fleet } from './fleet.ts';
 import { drawSignals } from './signals.ts';
@@ -92,7 +94,7 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
     await follow(start.x, start.z);
     physics.reset();
   }
-  let paint = 0;
+  let paint = PAINT[0];
   const player = {
     position: new THREE.Vector3(),
     yaw: start.yaw,
@@ -106,7 +108,7 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
   ctx.provide('player', player);
   ctx.provide('ground', (x, z) => physics.ground(x, z)?.y);
   const choose = () => {
-    void fleet.player(kind, PAINT[paint]);
+    void fleet.player(kind, paint);
     byId('car').textContent = fleet.info[kind].name;
     player.car = kind;
     ctx.emit('car:changed', kind);
@@ -127,7 +129,7 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
     // Said again now and then: the server drops what is over its limit without a word, and ignores what it knows.
     if (player.onFoot || (told === `${kind} ${paint}` && performance.now() - toldAt < 30_000)) return;
     const model = `${(VEHICLES[kind] as VehicleSpec).bus ? 'bus' : 'car'}-${kind}`;
-    if (link.send({ type: 'car', model, paint: PAINT[paint] })) {
+    if (link.send({ type: 'car', model, paint })) {
       told = `${kind} ${paint}`;
       toldAt = performance.now();
     }
@@ -172,7 +174,9 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
   });
   button('paint', () => {
     if (player.onFoot) return;
-    paint = (paint + 1) % PAINT.length;
+    // The free colours, then those bought in the shop.
+    const all = [...PAINT, ...(ctx.find('wardrobe')?.paints ?? [])];
+    paint = all[(all.indexOf(paint) + 1) % all.length];
     choose();
   });
   button('reset', reset);
@@ -185,6 +189,8 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
   let lamps = 0;
   addEventListener('keydown', (e) => {
     const k = KEYS[e.code];
+    // A button reached with Tab is pressed with Space. (Clicked ones give up the focus, so Space brakes again.)
+    if (k === ' ' && e.target instanceof Element && e.target.closest('button')) return;
     if (k) {
       keys.add(k);
       e.preventDefault();
