@@ -151,23 +151,30 @@ export async function openSaves(url: string, file: string) {
       if (!owned.rowCount) throw Object.assign(new Error(`${c.deed.building} has another owner`), { code: '23000' });
     }
     if (c.sold) await db.query('delete from game.deed where building_code = $1 and player_id = $2', [c.sold, player]);
-    const other = c.friend ?? c.unfriend;
-    // one row for a pair, whoever asked first
-    if (other && isAccount(other))
+    if (c.unfriend && isAccount(c.unfriend))
       await db.query(
         'delete from social.friendship where (requester_id, addressee_id) in (($1::uuid, $2::uuid), ($2::uuid, $1::uuid))',
-        [c.player, other],
+        [c.player, c.unfriend],
       );
-    // A guest's friendship lasts the visit: kept, it would let the friend follow them from day to day.
-    if (c.friend && isAccount(c.friend))
+    if (c.friend && isAccount(c.friend)) {
+      // what a block of theirs is writing now is waited for, and then seen; in the order of the ids, against deadlock
+      await db.query('select from iam.account where id in ($1, $2) order by id for no key update', [
+        c.player,
+        c.friend,
+      ]);
+      // One row for a pair, whoever asked first. A guest's friendship lasts the visit: kept, it would let the friend
+      // follow them from day to day.
       await db.query(
         `insert into social.friendship (requester_id, addressee_id, state, accepted_at)
          select $1::uuid, $2::uuid, 'accepted', to_timestamp($3::bigint / 1000.0)
          where (select count(*) from iam.account where id in ($1::uuid, $2::uuid) and state in ('active', 'suspended')) = 2
            and not exists (select from iam.block
-             where (account_id, blocked_id) in (($1::uuid, $2::uuid), ($2::uuid, $1::uuid)))`,
+             where (account_id, blocked_id) in (($1::uuid, $2::uuid), ($2::uuid, $1::uuid)))
+           and not exists (select from social.friendship
+             where (requester_id, addressee_id) in (($1::uuid, $2::uuid), ($2::uuid, $1::uuid)))`,
         [c.player, c.friend, at],
       );
+    }
   }
 
   async function apply(e: Entry) {

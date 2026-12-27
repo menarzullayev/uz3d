@@ -126,6 +126,13 @@ test('a block ends a friendship, whichever of the two asked for it', async () =>
     [a.id, b.id, c.id],
   ]);
   assert.deepEqual(left, [{ requester_id: b.id, addressee_id: c.id }]);
+  // by the code of a visit the record stays: who is gone from one's friends would say whose code it was
+  const code = guestCodes(signingKey(process.env.TICKET_PRIVATE_KEY)).seal(c.id, Math.floor(Date.now() / 86_400_000));
+  assert.equal((await post(`/blocks/${code}`, b.token)).status, 204);
+  assert.equal(
+    (await rows('select 1 from social.friendship where requester_id = $1 and addressee_id = $2', [b.id, c.id])).length,
+    1,
+  );
 });
 
 test('blocks: kept, listed and taken back', async () => {

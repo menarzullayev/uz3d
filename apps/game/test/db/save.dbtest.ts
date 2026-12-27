@@ -257,8 +257,18 @@ test('friends are one pair whoever asked, come back to both, and never with a gu
   assert.deepEqual([await friends(a), await friends(c)], [[b], []], 'a block hides them from each other');
   make(a, c);
   assert.deepEqual(await friends(a), [b]);
-  assert.equal(await pairs(), 1, 'and none is made across it');
   saves.store({ player: b, rows: [], unfriend: a });
-  assert.deepEqual([await friends(a), await friends(b), await pairs()], [[], [], 0]);
+  assert.deepEqual([await friends(a), await friends(b), await pairs()], [[], [], 1], 'only the hidden one is left');
+  saves.store({ player: c, rows: [], unfriend: a });
+  await db.query('delete from iam.block where account_id = $1', [c]);
+
+  // a block being written while the friendship is saved: it is waited for, and none is made
+  await db.query('begin');
+  await db.query('select from iam.account where id = $1 for no key update', [c]);
+  await db.query('insert into iam.block (account_id, blocked_id) values ($1, $2)', [c, b]);
+  make(b, c);
+  await new Promise((r) => setTimeout(r, 300));
+  await db.query('commit');
+  assert.deepEqual([await friends(b), await pairs()], [[], 0]);
   await saves.close();
 });

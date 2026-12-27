@@ -13,7 +13,10 @@ const BANS = ['suspension', 'permanent_ban'];
 
 declare module '../feature.ts' {
   interface GameServices {
-    /** By account: whether either of the two has blocked the other. True too while that cannot be said. */
+    /**
+     * By account: whether either of the two has blocked the other. True too while that cannot be said, of anybody who
+     * is not playing for one: hide by it, never end a friendship by it.
+     */
     moderation: { blocked(a: string, b: string): boolean };
   }
 }
