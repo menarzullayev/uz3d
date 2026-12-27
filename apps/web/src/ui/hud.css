@@ -272,11 +272,15 @@ body > #play .toast {
   position: fixed;
   right: 20px;
   bottom: calc(188px + env(safe-area-inset-bottom));
-  gap: 8px;
+  gap: 6px;
+  /* clear of the small map: what does not fit beside it goes a line higher */
+  max-width: calc(100vw - 162px);
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
 }
 
 #lamps button {
-  width: 48px;
+  width: 44px;
   min-height: 44px;
   padding: 8px;
 }
@@ -306,6 +310,14 @@ body > #play .toast {
 
   #top {
     padding: 0 128px;
+  }
+}
+
+/* on the narrowest phones the camera button goes a line above the lamps: the hint stands beside it.
+   Not above: the stick's box cuts off what stands higher */
+@media (orientation: portrait) and (max-width: 355px) {
+  #hint {
+    right: 72px;
   }
 }
 

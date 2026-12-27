@@ -175,6 +175,7 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
     if (time.textContent !== now) time.textContent = now;
     clock.hidden = false;
     // the driving code also lights the head lamps by itself at dusk
-    for (const b of lamps) b.setAttribute('aria-pressed', String((player.flags & bits[b.dataset.lamp!]) !== 0));
+    for (const b of lamps)
+      if (b.dataset.lamp) b.setAttribute('aria-pressed', String((player.flags & bits[b.dataset.lamp!]) !== 0));
   };
 }
