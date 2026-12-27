@@ -174,6 +174,13 @@ export async function startServer(o: Options) {
    */
   const sessions = new Map<string, { ws: Socket; client: Client; over: Promise<void> }>();
   const send = (ws: Socket, m: SlowFromServer) => ws.send(writeSlow(m), true) !== DROPPED;
+  /** Who has left is said before anything about who is there: the number may already be a newcomer's. */
+  const saidGone = (ws: Socket) => {
+    const c = ws.getUserData();
+    if (c.gone.length && !send(ws, { type: 'gone', ids: c.gone })) return false;
+    c.gone = [];
+    return true;
+  };
   const ctx: GameCtx = {
     ...createRegistry<GameServices>(),
     world,
@@ -421,7 +428,7 @@ export async function startServer(o: Options) {
           const { known } = other.getUserData();
           const k = known.get(body.id);
           if (!k || k.body !== body || k.look !== body.lookVersion || k.hidden !== hide) {
-            if (!send(other, { type: 'seen', list: [shown(body, hide)] })) continue;
+            if (!saidGone(other) || !send(other, { type: 'seen', list: [shown(body, hide)] })) continue;
             known.set(body.id, { body, look: body.lookVersion, hidden: hide });
           }
           // one who reads too slowly is not sent it, and so has not heard it
@@ -533,10 +540,8 @@ export async function startServer(o: Options) {
       }
       if (!c.player) continue;
       const me = c.player.body;
-      // What a slow reader did not get is not marked as told, so it is sent again. Who left is said first: the number
-      // may already be a newcomer's.
-      const told = !c.gone.length || send(ws, { type: 'gone', ids: c.gone });
-      if (told) c.gone = [];
+      // What a slow reader did not get is not marked as told, so it is sent again.
+      const told = saidGone(ws);
       // the neighbours of a third of the players are looked up each tick
       if (!c.near || (me.id + ticks) % NEAR_EVERY === 0) {
         c.near = world.near(me).slice();
