@@ -38,6 +38,9 @@ The page is at `http://<the computer's address>:8480`, on the home network only.
 - Before every update the database is dumped to `~/uz3d/dumps`, then the migrations run. A rollback changes the code
   only: the newer tables stay, and `db/README.md` says how to undo a migration.
 - Passwords and ticket keys are made on the server at the first update and stay in `~/uz3d/secrets`.
+- The account server and the game server log in to the database as their own roles (`uz3d_api`, `uz3d_game`), which an
+  update gives new passwords each time; only migrations, dumps and the commands of this file use the superuser. Neither
+  server is started when its login is a superuser's or does not work.
 - Behind this proxy the account service sees one address for everybody, so its request limit is shared. The limit on new
   guests is raised to 300 in ten minutes for the same reason.
 

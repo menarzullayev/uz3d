@@ -27,6 +27,8 @@ for a in "$@"; do case "$a" in uz3d-app:*) if [ "$1" = run ]; then
 fi ;; esac; done
 case "$*" in
   *"exec uz3d-db pg_dump"*) [ -f ${unix(dir)}/no-dump ] && { echo half; exit 1; }; echo dump ;;
+  # who the server's login is: the superuser says so, as the database would
+  "run --rm --network uz3d-int --env-file "*) case "$(cat "$6")" in *//postgres:*) echo t ;; *) echo f ;; esac ;;
   # as with no such container; a stand-in can also be told to fail the address check or the second network
   "stop "*uz3d-tunnel*) exit 1 ;;
   "run --rm -i "*) [ -f ${unix(dir)}/bad-addresses ] && exit 1 ;;
@@ -42,6 +44,8 @@ case "$*" in
   *"container inspect uz3d-db"*) [ -f ${unix(dir)}/no-container ] && exit 1 ;;
   # how many accounts the running database has
   *"exec uz3d-db psql"*) cat ${unix(dir)}/live 2>/dev/null || echo 20 ;;
+  # what is sent to the database by stdin is written down too
+  *"exec -i uz3d-db psql"*) cat >> ${log} ;;
 esac
 exit 0`,
   );
@@ -169,6 +173,49 @@ test('the database is saved before it is changed, and only our containers are to
     [],
   );
   assert.match(calls, /--publish 192\.0\.2\.2:8480:80/);
+});
+
+test('each server logs in to the database as its own role, with a password new at every update', (t) => {
+  const s = server(t);
+  // a server set up before there were roles: its file has no passwords for them
+  fs.mkdirSync(s.file('.'), { recursive: true });
+  fs.writeFileSync(s.file('secrets'), 'password=old\nprivate=k\npublic=p\n');
+  const of = (name) => new RegExp(`^${name}=([0-9a-f]{48})$`, 'm').exec(s.read('secrets'))[1];
+  const passwords = () => [of('api_password'), of('game_password')];
+  const used = () => {
+    const [api, game] = passwords();
+    assert.notEqual(api, game);
+    assert.match(s.read('api.env'), new RegExp(`^DATABASE_URL=postgres://uz3d_api:${api}@uz3d-db:5432/uz3d$`, 'm'));
+    assert.match(s.read('game.env'), new RegExp(`^DATABASE_URL=postgres://uz3d_game:${game}@uz3d-db:5432/uz3d$`, 'm'));
+    assert.match(s.calls(), new RegExp(`^alter role uz3d_api login password '${api}';$`, 'm'));
+    assert.match(s.calls(), new RegExp(`^alter role uz3d_game login password '${game}';$`, 'm'));
+    assert.doesNotMatch(s.calls(), new RegExp(`^docker .*(${api}|${game})`, 'm'), 'no password in a command');
+    return [api, game];
+  };
+  assert.equal(s.run('up', 'aaa').code, 0);
+  const first = used();
+  assert.equal(s.run('up', 'bbb').code, 0);
+  const second = used();
+  assert.ok(!second.includes(first[0]) && !second.includes(first[1]), 'anew each time');
+  assert.equal(s.read('secrets').match(/_password=/g).length, 2, 'the old ones are not left in the file');
+  assert.match(s.read('secrets'), /^password=old$/m, 'what was there stays');
+  assert.equal(s.run('rollback').code, 0, 'a rollback logs in with the passwords of the last update');
+  assert.deepEqual(passwords(), second);
+});
+
+test('a server is not started when it would log in to the database as the superuser', (t) => {
+  const s = server(t);
+  assert.equal(s.run('up', 'aaa').code, 0);
+  for (const [tag, line] of [
+    ['bbb', 'uz3d_game:$game_password'],
+    ['ccc', 'uz3d_api:$api_password'],
+  ]) {
+    s.version(tag, (sh) => sh.replace(line, 'postgres:$password'));
+    const r = s.run('up', tag);
+    assert.notEqual(r.code, 0);
+    assert.match(r.text, /superuser/);
+    assert.deepEqual([s.read('current'), s.running()], ['aaa', 'aaa']);
+  }
 });
 
 test('healthy means a browser can sign in: the account service is told the page’s address', (t) => {
