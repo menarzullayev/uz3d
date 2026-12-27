@@ -27,6 +27,8 @@ export interface Options {
   city: string;
   /** x, y, z, yaw */
   spawn: [number, number, number, number];
+  /** Moves a start that somebody stands on to a free place: `others` are all the bodies in the world. */
+  place?: (wanted: Options['spawn'], others: Iterable<{ x: number; y: number; z: number }>) => Options['spawn'];
   features?: GameFeature[];
   /** Turns the token of `hello` into a person. `undefined` = the token is not valid. Without it everybody is a guest. */
   identify?(token: string | undefined): Promise<Identity | undefined>;
@@ -205,6 +207,8 @@ export async function startServer(o: Options) {
     }
     if ((c.state as Client['state']) === 'closed') return;
     if (players.size >= o.maxPlayers) return refuse(ws, 'full');
+    // nobody appears inside another car; nothing is awaited from here to `add`, so two joins cannot take one place
+    spawn = o.place?.(spawn, world.bodies.values()) ?? spawn;
     const [x, y, z, yaw] = spawn;
     const body = world.add(x, y, z, clock(), {
       name: who.name,
