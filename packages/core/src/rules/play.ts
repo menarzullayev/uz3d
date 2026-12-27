@@ -579,7 +579,8 @@ export function createPlay(o: PlayOptions) {
     fine(id: number, offence: Offence, now: number) {
       const seat = seats.get(id);
       // A race is driven far over the limit and through red lights: nothing is said from the start signal to its end.
-      if (!seat || (seat.job?.kind === 'race' && seat.job.state === 'picked_up')) return;
+      // A first race has no time limit, so the silence ends where the limit of any other would.
+      if (!seat || (seat.job?.kind === 'race' && seat.job.state === 'picked_up' && now < seat.job.deadline)) return;
       const due = fines(seat.player, offence, now, seat.progress.xp);
       if (!due) return;
       const money = due.rows.length ? settled(seat, due, {}) : [];

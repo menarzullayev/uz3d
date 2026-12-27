@@ -97,3 +97,19 @@ test('a first race is not lost: a missed start is made good, and a slow run wins
   assert.equal(t.job().state, 'done');
   assert.ok(t.job().earned! > 0);
 });
+
+test('a first race that is never finished does not leave the driver unfined for good', () => {
+  const t = newcomer();
+  accept(t, 'race');
+  t.drive(t.job().target);
+  t.wait(RACE.countdownMs / 1000 + 1);
+  assert.equal(t.job().state, 'picked_up');
+  const fines = () => t.sent.filter((e) => e.type === 'fine').length;
+  const speed = () => t.play.fine(1, { kind: 'speed', speed: 100, limit: 60 }, t.at());
+  speed();
+  assert.equal(fines(), 0);
+  t.loiter(HOUR);
+  assert.equal(t.job().state, 'picked_up');
+  speed();
+  assert.equal(fines(), 1);
+});

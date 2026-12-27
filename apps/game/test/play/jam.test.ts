@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { newProgress } from '@uz3d/core/rules/level';
-import { createPlay, type PlayEvent } from '@uz3d/core/rules/play';
+import type { PlayEvent } from '@uz3d/core/rules/messages';
+import { createPlay } from '@uz3d/core/rules/play';
 import type { Point, Streets } from '@uz3d/core/rules/roads';
 import { fleet } from '../../src/traffic/index.ts';
 import { type Edge, Roads } from '../../src/traffic/roads.ts';
