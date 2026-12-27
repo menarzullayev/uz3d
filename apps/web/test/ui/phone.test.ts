@@ -58,3 +58,11 @@ test('the window is told of a change, and of nothing else', () => {
   phone.hear([money(1, 13_001)]);
   assert.equal(told, 1);
 });
+
+test('a player is a newcomer while the next step said is a first job, and no longer', () => {
+  const phone = phoneStore();
+  phone.hear([me, { type: 'goal', step: 'job' }]);
+  assert.equal(phone.get().newcomer, true);
+  phone.hear([{ type: 'goal', step: 'find' }]);
+  assert.equal(phone.get().newcomer, false);
+});

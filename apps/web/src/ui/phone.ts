@@ -10,6 +10,8 @@ export interface Phone {
   friends: Of<'friends'>['list'];
   /** Somebody close enough may be asked to be a friend. */
   ask: boolean;
+  /** Not paid yet: the server's next step for this player is still a first job. */
+  newcomer?: boolean;
   /** The job on offer or under way. */
   job?: Of<'job'>;
 }
@@ -22,6 +24,8 @@ function after(phone: Phone, e: PlayEvent): Phone {
     case 'me':
       // said again to a reader that fell behind, too: the job and the friends follow it, the movements do not
       return { ...EMPTY, moves: phone.moves, balance: e.balance, level: e.level };
+    case 'goal':
+      return { ...phone, newcomer: e.step === 'job' };
     case 'level':
       return { ...phone, level: e.level };
     case 'money': {

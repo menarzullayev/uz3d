@@ -140,8 +140,13 @@ const ui: Feature = {
           }),
       );
     const handset = document.getElementById('phone')!;
-    // on the screen once there is somebody in it (hud.css); until then it is in the menu
-    heard.listen(() => handset.toggleAttribute('data-new', heard.get().ask || heard.get().friends.length > 0));
+    heard.listen(() => {
+      const { ask, friends, newcomer } = heard.get();
+      // on the screen once there is somebody in it (hud.css), and it stays: passers-by must not move the row
+      if (ask || friends.length) handset.setAttribute('data-new', '');
+      // until the first pay the pad and the camera are all there is to press
+      document.getElementById('lamps')?.toggleAttribute('data-first', newcomer === true);
+    });
     handset.onclick = (e) => {
       if (e.detail) handset.blur(); // a finger or a mouse; from the keyboard the focus comes back here
       phone();

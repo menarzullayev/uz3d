@@ -122,6 +122,41 @@ body > #play .toast {
   pointer-events: none;
 }
 
+/* a phone held upright: the corner under the left thumb is small. The speed is one line on the map's lower edge */
+@media (orientation: portrait) {
+  #map {
+    bottom: max(12px, env(safe-area-inset-bottom));
+    width: 88px;
+    height: 88px;
+  }
+
+  #info {
+    left: 14px;
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 2px);
+    z-index: 1;
+  }
+
+  #speed {
+    width: 84px;
+    justify-content: center;
+    border-width: 1.5px;
+    box-shadow: none;
+  }
+
+  #speed > * {
+    padding: 0 4px;
+    border-left: 0;
+  }
+
+  #speed b {
+    font-size: 1.15rem;
+  }
+
+  #speed small {
+    font-size: 0.75rem;
+  }
+}
+
 /* wide screens have room for the map in the corner above; the buttons keep out of that corner */
 @media (orientation: landscape) {
   #top {
@@ -343,6 +378,11 @@ body > #play .toast {
   -webkit-touch-callout: none;
 }
 
+/* a newcomer has the pad and the camera: the head lamps come on by themselves at dusk, the rest after the first pay */
+#lamps[data-first] > :not([data-camera]) {
+  display: none;
+}
+
 #lamps svg {
   width: 24px;
   height: 24px;
@@ -375,18 +415,21 @@ body > #play .toast {
   }
 }
 
-/* on the narrowest phones the camera button goes a line above the lamps: the hint stands beside it.
-   Not above: the stick's box cuts off what stands higher */
-@media (orientation: portrait) and (max-width: 355px) {
-  #hint {
-    right: 72px;
+/* the rest of the upright corner, after the rules it replaces */
+@media (orientation: portrait) {
+  #clock {
+    left: 16px;
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 88px - 1.3rem - 4px);
+    font-size: 0.85rem;
   }
-}
 
-/* a narrow phone held upright: the five buttons take two rows, so the hint goes above both */
-@media (orientation: portrait) and (max-width: 405px) {
-  #hint {
-    bottom: calc(294px + env(safe-area-inset-bottom));
+  #street {
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 94px);
+    width: 112px;
+  }
+
+  #lamps {
+    max-width: calc(100vw - 32px);
   }
 }
 
