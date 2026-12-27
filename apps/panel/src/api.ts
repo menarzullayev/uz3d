@@ -135,6 +135,10 @@ export interface GameHealth {
   failures: number;
 }
 export interface Health {
+  /** When this was asked: an old "up" must not pass for a new one. */
+  at: string;
+  /** Neither request got anywhere: the trouble may as well be this device's own network. */
+  away: boolean;
   accounts: boolean;
   /** Missing when the game server does not answer. */
   game?: GameHealth;
@@ -148,12 +152,14 @@ export async function health(api: string, game: string, ask: typeof fetch = fetc
       // a web server with no such route answers with a page: not JSON, so not an answer
       return r.ok ? await r.json() : undefined;
     } catch {
-      return undefined;
+      return null;
     }
   };
   const [accounts, told] = await Promise.all([look(`${api}/health`), look(game)]);
   return {
-    accounts: (accounts as { ok?: boolean } | undefined)?.ok === true,
-    game: typeof (told as GameHealth | undefined)?.players === 'number' ? (told as GameHealth) : undefined,
+    at: new Date().toISOString(),
+    away: accounts === null && told === null,
+    accounts: (accounts as { ok?: boolean } | null | undefined)?.ok === true,
+    game: typeof (told as GameHealth | null | undefined)?.players === 'number' ? (told as GameHealth) : undefined,
   };
 }

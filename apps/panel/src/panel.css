@@ -42,8 +42,14 @@ body {
 /* four of them: two by two on a phone, one row where there is room */
 .panel-tabs {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  grid-template-columns: repeat(2, 1fr);
   max-width: 34rem;
+}
+
+@media (min-width: 36rem) {
+  .panel-tabs {
+    grid-template-columns: repeat(4, 1fr);
+  }
 }
 
 .panel-status {

@@ -309,7 +309,14 @@ function Panel() {
   const list = tab === 'appeals' ? appeals : tab === 'server' ? server : cases;
   // both when a saved decision is followed by a list that cannot be had
   const said = [saved && t('panel.saved'), trouble && t(`panel.${trouble}`)].filter(Boolean).join(' ');
-  const note = said || (list ? '' : t('panel.loading'));
+  // said in the status line, so that a screen reader hears how it went
+  const checked =
+    tab === 'server' &&
+    server &&
+    (server.away
+      ? t('panel.server.away')
+      : `${t('panel.server.checked', { time: when(server.at) })} ${t(server.accounts && server.game ? 'panel.server.fine' : 'panel.server.trouble')}`);
+  const note = said || checked || (list ? '' : t('panel.loading'));
   return (
     <>
       <header className="panel-head">
@@ -428,7 +435,7 @@ function Panel() {
             </div>
           </div>
         )}
-        {tab === 'server' && server && <Server health={server} />}
+        {tab === 'server' && server && !server.away && <Server health={server} />}
         {tab === 'appeals' && appeals && (
           <>
             {!appeals.length && <p>{t('panel.empty.appeals')}</p>}
