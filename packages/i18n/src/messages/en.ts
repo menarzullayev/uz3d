@@ -313,6 +313,8 @@ export default {
   'play.paint.tun': 'Night',
   'play.paint.oltin': 'Gold',
   'play.box.odds': 'In the box: {odds}',
+  'play.box.once': 'A box never gives a colour you have: at most {count} boxes bring all {count} colours.',
+  'play.box.retired': 'no longer sold ({paint})',
   'play.box.limits': 'Spent on boxes: today {day} of {perDay} soum, this month {month} of {perMonth} soum.',
   'play.box.open': 'Open a box: {price} soum',
   'play.box.got': 'The box gave: {paint}!',

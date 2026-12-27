@@ -311,6 +311,8 @@ export default {
   'play.paint.tun': 'Tun',
   'play.paint.oltin': 'Oltin',
   'play.box.odds': 'Qutida: {odds}',
+  'play.box.once': 'Quti sizda bor rangni bermaydi: köpi bilan {count} ta quti {count} ta rangning hammasini beradi.',
+  'play.box.retired': 'sotuvdan çiqqan rang ({paint})',
   'play.box.limits': 'Qutilarga sarflandi: bugun {day} / {perDay} söm, şu oyda {month} / {perMonth} söm.',
   'play.box.open': 'Qutini oçiş: {price} söm',
   'play.box.got': 'Qutidan çiqdi: {paint}!',

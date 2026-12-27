@@ -312,6 +312,8 @@ export default {
   'play.paint.tun': 'Ночной',
   'play.paint.oltin': 'Золотой',
   'play.box.odds': 'В коробке: {odds}',
+  'play.box.once': 'Коробка не выдаёт цвет, который у вас уже есть: не более {count} коробок дают все {count} цветов.',
+  'play.box.retired': 'цвет снят с продажи ({paint})',
   'play.box.limits': 'Потрачено на коробки: сегодня {day} из {perDay} сум, в этом месяце {month} из {perMonth} сум.',
   'play.box.open': 'Открыть коробку: {price} сум',
   'play.box.got': 'Из коробки выпал цвет: {paint}!',
