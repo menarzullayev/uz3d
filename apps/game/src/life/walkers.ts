@@ -187,32 +187,33 @@ export function blocks(streets: Street[]): Block[] {
     type Mark = { d: number; may?: (time: number) => boolean; cross: boolean; paint?: boolean };
     const within = (d: number, margin: number) => Math.min(length - margin, Math.max(margin, d));
     const lit = street.lights ?? [];
-    /** A painted crossing this near a light is that light's. */
-    const near = (a: number, b: number) => Math.abs(a - b) < 30;
+    // A painted crossing belongs to the nearest light within 30 m; a light that gets none keeps a crossing of its own.
+    const paint = (painted ?? []).map((d) => ({
+      d,
+      light: lit.filter((l) => Math.abs(l.at - d) < 30).sort((a, b) => Math.abs(a.at - d) - Math.abs(b.at - d))[0],
+    }));
     const known: Mark[] = [
-      ...(painted ?? []).map((d) => ({
-        d: within(d, 1),
-        may: lit.find((l) => near(l.at, d))?.may,
-        cross: true,
-        paint: true,
-      })),
+      ...paint.map(({ d, light }) => ({ d: within(d, 1), may: light?.may, cross: true, paint: true })),
       ...lit
-        .filter((l) => !painted?.some((d) => near(l.at, d)))
+        .filter((l) => !paint.some((p) => p.light === l))
         .map((l) => ({ d: within(l.at, MARGIN), may: l.may, cross: true })),
-    ].sort((a, b) => a.d - b.d);
-    const marks: Mark[] = [{ d: MARGIN, cross: !painted }];
-    for (const next of [...known, { d: length - MARGIN, cross: !painted } as Mark]) {
-      const last = marks[marks.length - 1];
-      // Two crossings a few steps apart are one, where the paint is.
-      if (next.d - last.d < 15) {
+    ];
+    const cuts = [{ d: MARGIN, cross: !painted }, ...known, { d: length - MARGIN, cross: !painted }];
+    const marks: Mark[] = [];
+    for (const next of cuts.sort((a, b) => a.d - b.d) as Mark[]) {
+      const last = marks.at(-1);
+      // Two crossings a few steps apart are one, where the paint is. A mere cut is left alone: taken into the paint,
+      // the cut at one end and then the other would leave a short street without anybody.
+      if (last && next.d - last.d < 15 && last.cross && next.cross) {
         last.may ??= next.may;
-        last.cross ||= next.cross;
         if (next.paint && !last.paint) Object.assign(last, { d: next.d, paint: true });
         continue;
       }
-      const pieces = Math.max(1, Math.round((next.d - last.d) / 150));
-      const from = last.d;
-      for (let k = 1; k < pieces; k++) marks.push({ d: from + ((next.d - from) * k) / pieces, cross: !painted });
+      if (last) {
+        const pieces = Math.max(1, Math.round((next.d - last.d) / 150));
+        const from = last.d;
+        for (let k = 1; k < pieces; k++) marks.push({ d: from + ((next.d - from) * k) / pieces, cross: !painted });
+      }
       marks.push({ ...next });
     }
     const count = marks.length - 1;
