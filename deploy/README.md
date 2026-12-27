@@ -83,5 +83,22 @@ firewall rule on the server, which is not there.
 
 Open `http://<server>:8480/check/` on the phone, held sideways. The page loads the game, drives for a minute as
 `tools/phone/bench.mjs --drive` does and sends the numbers; `node deploy/staging.mjs iphone` prints what has arrived.
+
+Faults on players' devices (the page sends them to `/api/faults`, kept 30 days): `node deploy/staging.mjs faults`
+prints the thirty most frequent, with the place in the source for the build that is running now.
 The page runs the game as a new guest each time and keeps nothing on the phone. It is for the house network only
 (port 81 answers 404).
+
+## Closed beta
+
+Nobody is invited before the owner says so. The testers get `/sinov/` (deploy/sinov) beside the address of the game;
+that page tells them what is kept about them and for how long.
+
+Once a day, from this computer:
+
+1. `node deploy/staging.mjs reports`: what testers wrote, BLOCKS first. A blocker goes to the owning team the same day.
+2. `node deploy/staging.mjs faults`: what broke without anybody writing. A new one with many meetings is a blocker too.
+3. `node deploy/staging.mjs daily`: players, how far newcomers got in ten minutes, frames by tier. The step where
+   most stop is the next thing to make easier; a `low` tier under 25 frames goes to the performance queue.
+
+Scale: blocks (cannot go on, or loses money or the account), hurts (something does not work), annoys (looks wrong).

@@ -2,8 +2,9 @@
 // collects the rent and takings of everything owned. In an owned building a business can be opened, supplied and
 // staffed. The server decides all of it.
 import { BUSINESS, BUSINESS_KINDS, hireFee, TRADE } from '@uz3d/core/rules/business';
+import { HASHAR } from '@uz3d/core/rules/mahalla';
 import type { PlayCommand, PlayEvent } from '@uz3d/core/rules/messages';
-import { distanceTo, PROPERTY } from '@uz3d/core/rules/property';
+import { deedLimit, distanceTo, PROPERTY } from '@uz3d/core/rules/property';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
 import { createSure } from './ask.ts';
@@ -55,6 +56,8 @@ export function createEstateCard(
     send({ type: 'property', do: selling ? 'sell' : 'buy', building: view.id });
   };
   const mahalla = add('p', card);
+  const nearer = add('p', card);
+  const leading = button(card, () => view?.near && send({ type: 'way', building: view.near.id }));
   const looking = button(more, look);
   looking.dataset.folds = '';
   const dealing = button(card, deal);
@@ -75,15 +78,22 @@ export function createEstateCard(
     const kind = mine?.kind;
     trading.textContent =
       mine && kind
-        ? t('play.business.state', {
+        ? t(mine.supplies ? 'play.business.state' : 'play.business.empty', {
             kind: t(`play.business.kind.${kind}`),
             staff: mine.staff,
             supplies: mine.supplies,
             till: mine.till,
           })
         : '';
+    // At the most: say so, rather than offer what can only be refused.
+    const full = (estate?.businesses ?? 0) >= TRADE.most;
+    if (mine && !kind)
+      trading.textContent = t(full ? 'play.business.full' : 'play.business.count', {
+        count: estate?.businesses ?? 0,
+        most: TRADE.most,
+      });
     for (const o of opening) {
-      o.button.hidden = !mine || !!kind;
+      o.button.hidden = !mine || !!kind || full;
       o.button.textContent = t('play.business.open', {
         kind: t(`play.business.kind.${o.kind}`),
         price: BUSINESS[o.kind].setup,
@@ -119,10 +129,20 @@ export function createEstateCard(
     // Only somebody with a home has a mahalla.
     mahalla.textContent =
       hashar && estate?.owned.length
-        ? t(hashar.paid ? 'play.mahalla.done' : 'play.mahalla.progress', { done: hashar.done, jobs: hashar.jobs })
+        ? t(hashar.paid ? 'play.mahalla.done' : 'play.mahalla.progress', {
+            done: hashar.done,
+            jobs: hashar.jobs,
+            helpers: HASHAR.helpers,
+            prize: HASHAR.prize,
+          })
         : '';
+    nearer.textContent = view?.near ? t('play.property.near', view.near) : '';
+    leading.hidden = !view?.near;
+    leading.textContent = t('play.way.show');
     looking.textContent = t('play.property.look');
-    dealing.hidden = !view || view.owner === 'taken';
+    // No room for one more building: the count above says why there is nothing to press.
+    const noRoom = view?.owner === 'free' && !!estate && estate.owned.length >= estate.limit;
+    dealing.hidden = !view || view.owner === 'taken' || noRoom;
     const mine = view?.owner === 'mine';
     const asked = mine && sure.armed(view!.id, performance.now());
     dealing.textContent = view ? t(asked ? 'play.sure' : mine ? 'play.property.sell' : 'play.property.buy') : '';
@@ -152,6 +172,8 @@ export function createEstateCard(
       if (e.type === 'me') view = undefined;
       else if (e.type === 'building') view = e;
       else if (e.type === 'estate') estate = e;
+      // A new level may make room for one more building: `estate` itself is not sent again for it.
+      else if (e.type === 'level' && estate) estate = { ...estate, limit: deedLimit(e.level) };
       else if (e.type === 'business') shops.set(e.building, e);
       else if (e.type === 'mahalla') hashar = e;
       else return;

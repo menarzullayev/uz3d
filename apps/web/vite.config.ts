@@ -38,6 +38,8 @@ const port = Number(process.env.UZ3D_PORT ?? 4400);
 const page = (name: string) => path.join(import.meta.dirname, `${name}.html`);
 export default defineConfig({
   base: './',
+  // the commit of the build, so that a report of a fault says which code it was (deploy/server.sh)
+  define: { __RELEASE__: JSON.stringify(process.env.UZ3D_RELEASE || 'dev') },
   plugins: [
     {
       name: 'assets',
@@ -60,6 +62,9 @@ export default defineConfig({
   ],
   build: {
     target: 'es2023',
+    // not linked from the scripts: `staging.mjs faults` reads them to say where in the source a fault was. They are
+    // served like any file: the repository is public, so they tell nobody anything new
+    sourcemap: 'hidden',
     assetsDir: 'code',
     chunkSizeWarningLimit: 4000,
     rollupOptions: { input: ['index', 'garage', 'bench'].map(page) },

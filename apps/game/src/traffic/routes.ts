@@ -16,7 +16,9 @@ const STEP = 15,
   ENOUGH = 0.8,
   /** A stop stands this near its road, m; none is put on a road shorter than this. */
   BESIDE = 25,
-  SHORTEST = 25;
+  SHORTEST = 25,
+  /** A line goes no farther than this without a stop where it can help it, m: many routes list only a few of theirs. */
+  LONG = 1500;
 
 /** Any drivable road, by its length: a real route is what it is, quiet streets and all. */
 const byLength = (w: Way) => w.length;
@@ -156,6 +158,29 @@ function place(roads: Roads, own: Map<Way, Piece[]>, ways: Way[], stops: { x: nu
 }
 
 /**
+ * Stops for the stretches a route's own list leaves empty: where the map has a stop of any route beside the line,
+ * then, where there is still none, at the end of a way.
+ */
+function fill(roads: Roads, { ways, stops }: Line, beside: Map<Way, number>) {
+  const before = [0];
+  for (const w of ways) before.push(before.at(-1)! + w.length);
+  const loop = before.at(-1)!,
+    taken = stops.map((s) => before[s.way] + s.at);
+  const apart = (a: number, b: number) => Math.min(Math.abs(a - b), loop - Math.abs(a - b));
+  for (const mapped of [true, false])
+    for (const [way, w] of ways.entries()) {
+      const first = roads.cut(w.from, w.length),
+        end = w.length - roads.cut(w.to, w.length),
+        near = mapped ? beside.get(w) : end - 3;
+      if (near === undefined || end - first < SHORTEST) continue;
+      const at = Math.max(first, Math.min(near, end - 3));
+      if (taken.some((t) => apart(before[way] + at, t) < LONG / 2)) continue;
+      taken.push(before[way] + at);
+      stops.push({ way, at });
+    }
+}
+
+/**
  * The routes as loops: there, and back by the route of the same number where there is one, else by the shortest way.
  * `left` counts what did not fit the graph.
  */
@@ -165,6 +190,14 @@ export function realLines(roads: Roads, transit: Transit) {
     numbers = new Map<string, { ways: Way[]; route: Transit['bus'][number] }[]>(),
     left = { routes: 0, stops: 0, numbers: 0 },
     lines: Line[] = [];
+  /** How far along each way the map has a stop on its own side of the road, of whatever route. */
+  const beside = new Map<Way, number>();
+  for (const { x, z } of transit.stops)
+    for (const p of near(x, z, BESIDE)) {
+      const { away, along } = off(p, x, z);
+      // To the right of the way of travel, or on its line: not the other direction's stop across the road.
+      if (away < BESIDE && (z - p.z) * p.ux - (x - p.x) * p.uz > -1) beside.set(p.way, along);
+    }
   for (const route of transit.bus) {
     const { ways, share } = match(roads, near, route.path);
     if (share < ENOUGH || ways.length < 2) {
@@ -208,10 +241,16 @@ export function realLines(roads: Roads, transit: Transit) {
       if (leg) line.ways.push(...leg.slice(0, -1));
       else joined = false;
     }
-    // In the order of travel, also where both ways put stops on one road.
-    line.stops = line.stops.filter((s) => s.way < line.ways.length).sort((a, b) => a.way - b.way || a.at - b.at);
-    if (joined && line.stops.length >= 2) lines.push(line);
-    else left.numbers++;
+    line.stops = line.stops.filter((s) => s.way < line.ways.length);
+    if (joined && line.stops.length >= 2) {
+      // In the order of travel, also where both ways put stops on one road.
+      const order = (a: Line['stops'][number], b: Line['stops'][number]) => a.way - b.way || a.at - b.at;
+      // The timetable stays with the route's own first stop, whatever is added before it.
+      const [start] = line.stops.sort(order);
+      fill(roads, line, beside);
+      line.start = line.stops.sort(order).indexOf(start);
+      lines.push(line);
+    } else left.numbers++;
   }
   return { lines, left };
 }
