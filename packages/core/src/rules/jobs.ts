@@ -35,7 +35,7 @@ export const JOB = {
 export const TARIFF: Record<JobKind, { base: number; perKm: number; minimum: number }> = {
   taxi: { base: 6000, perKm: 3000, minimum: 12_000 },
   delivery: { base: 5000, perKm: 2500, minimum: 10_000 },
-  bus: { base: 10_000, perKm: 3000, minimum: 20_000 },
+  bus: { base: 5000, perKm: 2000, minimum: 12_000 },
   race: { base: 4000, perKm: 1000, minimum: 5000 },
 };
 /** A bus run and a race: this many legs, each this long by road, metres. */
@@ -45,7 +45,7 @@ export const BUS = {
   boardMs: 3000,
   /** At most this many get on at a stop, and each pays this much. */
   crowd: 8,
-  ticket: 500,
+  ticket: 250,
   /** The timetable: this average speed, m/s, and this long at every stop, s. */
   pace: 7,
   dwell: 15,
