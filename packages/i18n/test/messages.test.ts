@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 import { detectLang, LANGS, translate } from '../src/index.ts';
 import en from '../src/messages/en.ts';
@@ -51,4 +52,12 @@ test('the language is the asked one, then the stored one, then the browser one',
   assert.equal(detectLang(null, null, ['uz-Cyrl-UZ']), 'uz-cyrl');
   assert.equal(detectLang(null, null, ['uz-Latn-UZ']), 'uz');
   assert.equal(detectLang(null, null, ['de']), 'uz');
+});
+
+test('no text is joined with +', () => {
+  // These files are merged by keeping the lines of both sides (.gitattributes). A text changed twice then shows as a doubled
+  // key, which the type check refuses, but halves of a joined text would mix without a word.
+  const folder = new URL('../src/messages/', import.meta.url);
+  for (const file of fs.readdirSync(folder))
+    assert.doesNotMatch(fs.readFileSync(new URL(file, folder), 'utf8'), /['"`]\s*\+\s*['"`]/, file);
 });
