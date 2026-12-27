@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 
-const url = process.env.TEST_API_DATABASE_URL ?? process.env.TEST_DATABASE_URL;
+const url = process.env.TEST_API_DATABASE_URL;
 assert.ok(url, 'run through `pnpm test`, which starts the database');
 Object.assign(process.env, { DATABASE_URL: url, API_TRUST_PROXY: 'loopback' });
 const { createApp } = await import('../dist/app.js');
