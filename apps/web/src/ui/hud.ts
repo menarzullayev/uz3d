@@ -101,8 +101,12 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
     if (listening) return;
     listening = true;
     ctx.find('link')?.on('play', ({ events }) => {
-      for (const e of events)
+      for (const e of events) {
         if (e.type === 'album') found = new Set(e.places.filter((p) => p.found).map((p) => p.code));
+        if (e.type === 'friends') map.friends(e.list.map((f) => [f.x, f.z]));
+        // said again on every join, and friends after it: the marks of before are gone
+        if (e.type === 'me') map.friends([]);
+      }
     });
   });
   const open = () => {

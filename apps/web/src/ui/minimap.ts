@@ -49,6 +49,7 @@ export function startMap(canvas: HTMLCanvasElement, pictures: () => Iterable<Pic
   // two marks that do not disturb each other: the job's (amber circle) and the player's own (turquoise diamond)
   const job: { target?: Point; route: readonly number[] } = { route: [] };
   const own: typeof job = { route: [] };
+  let friends: readonly Point[] = [];
   return {
     show(target?: Point, route: readonly number[] = []) {
       job.target = target;
@@ -57,6 +58,10 @@ export function startMap(canvas: HTMLCanvasElement, pictures: () => Iterable<Pic
     mark(target?: Point, route: readonly number[] = []) {
       own.target = target;
       own.route = route;
+    },
+    /** Where friends who are online are: lilac squares, under every other mark. */
+    friends(list: readonly Point[]) {
+      friends = list;
     },
     draw(x: number, z: number, yaw: number) {
       const size = canvas.clientWidth;
@@ -75,6 +80,14 @@ export function startMap(canvas: HTMLCanvasElement, pictures: () => Iterable<Pic
       for (const { picture, scale, minX, minZ } of pictures())
         g.drawImage(picture, minX - x, minZ - z, picture.width / scale, picture.height / scale);
       g.restore();
+      g.fillStyle = '#c9a6ff';
+      g.strokeStyle = '#0d1b36';
+      g.lineWidth = 2;
+      for (const [fx, fz] of friends) {
+        const [px, py] = toEdge(at(fx, fz), size / 2 - 8);
+        g.fillRect(px - 5, py - 5, 10, 10);
+        g.strokeRect(px - 5, py - 5, 10, 10);
+      }
       // the job is drawn last, over the player's own mark
       for (const [{ target, route }, colour, sides] of [
         [own, '#2fd4c4', 4],
