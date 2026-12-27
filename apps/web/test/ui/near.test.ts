@@ -1,19 +1,38 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Flag } from '@uz3d/core';
 import { isKey } from '@uz3d/i18n';
 import { CATEGORIES, nearby } from '../../src/ui/near.ts';
 
-const seen = (id: number, x: number, kind: string, code?: string) =>
-  ({ id, x, z: 0, look: { name: `n${id}`, kind, code } }) as unknown as Parameters<typeof nearby>[0][number];
+const seen = (id: number, x: number, kind: string, code?: string, z = 0, flags = 0) =>
+  ({ id, x, z, flags, look: { name: `n${id}`, kind, code } }) as unknown as Parameters<typeof nearby>[0][number];
 
 test('only players are listed, nearest first, guests without a code', () => {
-  assert.deepEqual(
-    nearby([seen(1, 40, 'player', 'AB'), seen(2, 5, 'walker'), seen(3, 3, 'player'), seen(4, 1, 'parked', 'CD')], 0, 0),
+  const list = nearby(
     [
-      { id: 3, name: 'n3', code: undefined, metres: 3 },
-      { id: 1, name: 'n1', code: 'AB', metres: 40 },
+      seen(1, 40, 'player', 'AB'),
+      seen(2, 5, 'walker'),
+      seen(3, 3, 'player', undefined, 0, Flag.OnFoot),
+      seen(4, 1, 'parked', 'CD'),
+    ],
+    0,
+    0,
+    0,
+  );
+  assert.deepEqual(
+    list.map((p) => [p.id, p.code, p.metres, p.onFoot]),
+    [
+      [3, undefined, 3, true],
+      [1, 'AB', 40, false],
     ],
   );
+});
+
+test('the side is told from where the player looks', () => {
+  const at = (x: number, z: number, yaw: number) => nearby([seen(1, x, 'player', 'AB', z)], 0, 0, yaw)[0].side;
+  // yaw 0 looks along +z, and the arrow to a job turns by yaw minus the bearing
+  assert.deepEqual([at(0, 9, 0), at(-9, 0, 0), at(0, -9, 0), at(9, 0, 0)], ['ahead', 'right', 'behind', 'left']);
+  assert.equal(at(9, 0, Math.PI / 2), 'ahead');
 });
 
 test('every report category has its words', () => {

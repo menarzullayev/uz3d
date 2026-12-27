@@ -86,7 +86,10 @@ const ui: Feature = {
       if (service && link && player)
         void openOnce(
           () => Promise.all([import('./near.tsx'), import('./near.ts')]),
-          ([m, list]) => m.openNear(lang, service, list.nearby(link.others(), player.position.x, player.position.z)),
+          ([m, list]) => {
+            const { x, z } = player.position;
+            m.openNear(lang, service, list.nearby(link.others(), x, z, player.yaw));
+          },
         );
     };
     const menu = () =>

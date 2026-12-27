@@ -532,6 +532,16 @@ button.uz-row:hover {
   padding-bottom: var(--uz-gap);
 }
 
+.uz-near__paint {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 0.4em;
+  border: 1px solid rgb(0 0 0 / 0.4);
+  /* round: a square reads as a box to tick */
+  border-radius: 50%;
+}
+
 .uz-near li > .uz-btn {
   margin-right: var(--uz-gap);
 }

@@ -1,6 +1,6 @@
 // The players around: report one or block them, and take a block back. Loaded only when somebody opens it.
 import { type Key, type Lang, type Params, translate } from '@uz3d/i18n';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Account } from '../net/account.ts';
 import { type Reply, why } from './my-data.ts';
 import { CATEGORIES, type Neighbour } from './near.ts';
@@ -21,13 +21,17 @@ interface Props {
 function Near({ lang, account, list, onClose }: Props) {
   const t = (key: Key, values?: Params) => translate(lang, key, values);
   const [ready, setReady] = useState(false);
-  const [busy, setBusy] = useState(false);
+  // not `disabled`: a button that is disabled while it has the focus throws it out of the window
+  const sending = useRef(false);
+  const status = useRef<HTMLParagraphElement>(null);
   const [note, setNote] = useState<Key>();
   const [about, setAbout] = useState<number>();
   const [blocked, setBlocked] = useState<Blocked[]>([]);
 
   const fail = (reply: Reply) => {
-    setNote(why(reply));
+    // the list may have changed by nothing: a refusal of its own says why
+    const code = typeof reply === 'string' ? 0 : reply.status;
+    setNote(code === 404 ? 'near.gone' : code === 409 ? 'near.blocks.full' : why(reply));
     // another window changed the account: ask who it is, and the next press counts
     if (reply === 'switched') void start();
   };
@@ -47,44 +51,66 @@ function Near({ lang, account, list, onClose }: Props) {
     void start();
   }, []);
 
-  const block = async (code: string, on: boolean) => {
-    setBusy(true);
-    const reply = await account.request(on ? 'POST' : 'DELETE', `/blocks/${encodeURIComponent(code)}`);
-    if (typeof reply !== 'string' && reply.status === 204) {
+  // one request at a time; its answer takes the focus, so that it is seen and read out
+  const send = async (work: () => Promise<void>) => {
+    if (sending.current) return;
+    sending.current = true;
+    await work();
+    sending.current = false;
+    status.current?.focus();
+  };
+
+  const block = (who: Blocked, on: boolean) =>
+    send(async () => {
+      const reply = await account.request(on ? 'POST' : 'DELETE', `/blocks/${encodeURIComponent(who.code)}`);
+      if (typeof reply === 'string' || reply.status !== 204) return fail(reply);
       setNote(on ? 'near.blocked' : 'near.unblocked');
-      await blocks();
-    } else fail(reply);
-    setBusy(false);
-  };
-  const report = async (player: string, form: FormData) => {
-    const category = String(form.get('category'));
-    const body = String(form.get('body')).trim();
-    setBusy(true);
-    const reply = await account.request('POST', '/reports', {
-      player,
-      // shortcut: where it happened is told apart only for cheating; a choice of its own when there is chat
-      subject: category === 'cheating' ? 'cheating' : 'behaviour',
-      category,
-      ...(body && { body }),
+      // changed here and not asked again: a list that then fails to load must not say the block failed
+      setBlocked((old) => [...(on ? [who] : []), ...old.filter((b) => b.code !== who.code)]);
     });
-    setBusy(false);
-    if (typeof reply !== 'string' && reply.status === 201) {
-      setNote('near.reported');
-      setAbout(undefined);
-    } else if (typeof reply !== 'string' && reply.status === 429) setNote('near.report.many');
-    else fail(reply);
-  };
+  const report = (player: string, form: FormData) =>
+    send(async () => {
+      const category = String(form.get('category'));
+      const body = String(form.get('body')).trim();
+      const reply = await account.request('POST', '/reports', {
+        player,
+        // shortcut: where it happened is told apart only for cheating; a choice of its own when there is chat
+        subject: category === 'cheating' ? 'cheating' : 'behaviour',
+        category,
+        ...(body && { body }),
+      });
+      if (typeof reply === 'string') return fail(reply);
+      if (reply.status === 201) {
+        setNote('near.reported');
+        setAbout(undefined);
+      } else if (reply.status === 429) setNote('near.report.many');
+      else if ((reply.data as { message?: string } | undefined)?.message === 'suspended') setNote('near.report.barred');
+      else fail(reply);
+    });
+  const where = (p: Neighbour) =>
+    [t(p.onFoot ? 'near.foot' : 'near.car'), t(`near.side.${p.side}`), t('near.metres', { metres: p.metres })].join(
+      ', ',
+    );
 
   return (
     <Sheet title={t('near.title')} closeLabel={t('ui.close')} onClose={onClose}>
       <div className="uz-near">
-        <p role="status">{note ? t(note) : ''}</p>
+        <p role="status" ref={status} tabIndex={-1}>
+          {note ? t(note) : ''}
+        </p>
         {!list.length && <p>{t('near.empty')}</p>}
         <ul>
           {list.map((p) => (
             <li key={p.id}>
               <p>
-                <b>{p.name}</b> {t('near.metres', { metres: p.metres })}
+                {p.paint !== undefined && (
+                  <span
+                    className="uz-near__paint"
+                    aria-hidden="true"
+                    style={{ background: `#${p.paint.toString(16).padStart(6, '0')}` }}
+                  />
+                )}
+                <b>{p.name}</b> {where(p)}
               </p>
               {!p.code && <p>{t('near.guest')}</p>}
               {p.code && (
@@ -93,7 +119,7 @@ function Near({ lang, account, list, onClose }: Props) {
                     type="button"
                     className="uz-btn"
                     aria-expanded={about === p.id}
-                    aria-label={`${t('near.report')}: ${p.name}`}
+                    aria-label={`${t('near.report')}: ${p.name}, ${where(p)}`}
                     disabled={!ready}
                     onClick={() => setAbout(about === p.id ? undefined : p.id)}
                   >
@@ -102,9 +128,9 @@ function Near({ lang, account, list, onClose }: Props) {
                   <button
                     type="button"
                     className="uz-btn"
-                    aria-label={`${t('near.block')}: ${p.name}`}
-                    disabled={!ready || busy || blocked.some((b) => b.code === p.code)}
-                    onClick={() => block(p.code!, true)}
+                    aria-label={`${t('near.block')}: ${p.name}, ${where(p)}`}
+                    disabled={!ready || blocked.some((b) => b.code === p.code)}
+                    onClick={() => block({ code: p.code!, name: p.name }, true)}
                   >
                     {t('near.block')}
                   </button>
@@ -134,7 +160,7 @@ function Near({ lang, account, list, onClose }: Props) {
                     {t('near.more')}
                     <textarea className="uz-input" name="body" rows={3} maxLength={1000} />
                   </label>
-                  <button type="submit" className="uz-btn uz-btn--primary" disabled={busy}>
+                  <button type="submit" className="uz-btn uz-btn--primary">
                     {t('near.send')}
                   </button>
                 </form>
@@ -155,8 +181,7 @@ function Near({ lang, account, list, onClose }: Props) {
                     type="button"
                     className="uz-btn"
                     aria-label={`${t('near.unblock')}: ${b.name}`}
-                    disabled={busy}
-                    onClick={() => block(b.code, false)}
+                    onClick={() => block(b, false)}
                   >
                     {t('near.unblock')}
                   </button>
