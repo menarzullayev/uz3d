@@ -4,6 +4,7 @@ import type { Feature } from '../engine/feature.ts';
 import { type Crowd, createCrowd, loadModel } from './crowd.ts';
 import { winterAt } from './looks.ts';
 import { startOnFoot } from './onfoot.ts';
+import { startOthers } from './others.ts';
 import { AROUND, startPedestrians } from './pedestrians.ts';
 
 declare module '../engine/feature.ts' {
@@ -16,6 +17,7 @@ declare module '../engine/feature.ts' {
 const CAPACITY = 800;
 let pedestrians: ((dt: number) => void) | undefined;
 let onFoot: ((dt: number) => void) | undefined;
+let others: (() => void) | undefined;
 
 export const people: Feature = {
   name: 'people',
@@ -35,6 +37,8 @@ export const people: Feature = {
     scene.add(crowd.mesh);
     ctx.provide('people', crowd);
     if (ctx.find('player') && ctx.find('fleet')) onFoot = startOnFoot(ctx, crowd);
+    const winter = winterAt(ctx.params.get('season'), Date.now());
+    others = startOthers(ctx, crowd, winter);
     const world = ctx.find('world');
     if (!world) return;
     // The box people of the prototype city give way to ours.
@@ -49,12 +53,13 @@ export const people: Feature = {
         radius,
         most: Math.min(asked, CAPACITY - 100),
         hour: hour === null ? undefined : Number(hour),
-        winter: winterAt(ctx.params.get('season'), Date.now()),
+        winter,
       });
   },
   update(dt, ctx) {
     pedestrians?.(dt);
     onFoot?.(dt);
+    others?.();
     ctx.find('people')?.update(dt, ctx.stage.camera.position);
   },
 };

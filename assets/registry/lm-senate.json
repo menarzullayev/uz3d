@@ -1,0 +1,91 @@
+{
+  "code": "lm-senate",
+  "kind": "landmark",
+  "name": {
+    "uz": "Senat binosi",
+    "ru": "Здание Сената",
+    "en": "Senate building"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-senate/low-0.glb",
+        "bytes": 66868,
+        "sha256": "79ee78bd8e66800e84ef05af45a7a0a99afd36c0cb8193d2613060f74acdec3f",
+        "triangles": 7552
+      },
+      {
+        "path": "landmarks/lm-senate/low-1.glb",
+        "bytes": 29564,
+        "sha256": "1b98f145f8d2ac01dc98f966c62db576c6322ab7006c122a3428db4a999b9858",
+        "triangles": 2688
+      },
+      {
+        "path": "landmarks/lm-senate/low-2.glb",
+        "bytes": 10364,
+        "sha256": "1c55c355fcb7394ba7efeca3aa89fdbcff66b395cadd853f53e2ecf9aaacce77",
+        "triangles": 668
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-senate/low-0.glb",
+        "bytes": 66868,
+        "sha256": "79ee78bd8e66800e84ef05af45a7a0a99afd36c0cb8193d2613060f74acdec3f",
+        "triangles": 7552
+      },
+      {
+        "path": "landmarks/lm-senate/low-1.glb",
+        "bytes": 29564,
+        "sha256": "1b98f145f8d2ac01dc98f966c62db576c6322ab7006c122a3428db4a999b9858",
+        "triangles": 2688
+      },
+      {
+        "path": "landmarks/lm-senate/low-2.glb",
+        "bytes": 10364,
+        "sha256": "1c55c355fcb7394ba7efeca3aa89fdbcff66b395cadd853f53e2ecf9aaacce77",
+        "triangles": 668
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-senate/low-0.glb",
+        "bytes": 66868,
+        "sha256": "79ee78bd8e66800e84ef05af45a7a0a99afd36c0cb8193d2613060f74acdec3f",
+        "triangles": 7552
+      },
+      {
+        "path": "landmarks/lm-senate/low-1.glb",
+        "bytes": 29564,
+        "sha256": "1b98f145f8d2ac01dc98f966c62db576c6322ab7006c122a3428db4a999b9858",
+        "triangles": 2688
+      },
+      {
+        "path": "landmarks/lm-senate/low-2.glb",
+        "bytes": 10364,
+        "sha256": "1c55c355fcb7394ba7efeca3aa89fdbcff66b395cadd853f53e2ecf9aaacce77",
+        "triangles": 668
+      }
+    ]
+  },
+  "size": [138.303, 147.615, 34.2],
+  "place": {
+    "lon": 69.2722319218379,
+    "lat": 41.307383853727686,
+    "yaw": 0,
+    "replaces": ["w1333893549", "w1333893550", "w1333893554"]
+  },
+  "source": [
+    {
+      "title": "Senate building (own model, pipeline/assets/make/senate.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    }
+  ]
+}

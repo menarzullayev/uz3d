@@ -166,6 +166,12 @@ export const slowFromClient = z.discriminatedUnion('type', [
   z.object({ type: z.literal('hello'), protocol: z.number().int(), token: z.string().max(4096).optional() }),
   z.object({ type: z.literal('chat'), text: z.string().trim().min(1).max(300) }),
   z.object({ type: z.literal('ping'), at: z.number() }),
+  /** The car the player sits in, after `welcome` and after every change. `model` as in `appearance`: `car-<key>` or `bus-<key>`. */
+  z.object({
+    type: z.literal('car'),
+    model: z.string().max(40),
+    paint: z.number().int().min(0).max(0xffffff).optional(),
+  }),
   /** Jobs, property, shops: the commands themselves live in rules/messages.ts. */
   z.object({ type: z.literal('play'), cmd: playCommand }),
 ]);
@@ -183,6 +189,8 @@ export const appearance = z.object({
   model: z.string(),
   paint: z.number().int().optional(),
   plate: z.string().max(12).optional(),
+  /** Public code of the account, for players who have one: to report or block somebody one sees. */
+  code: z.string().max(16).optional(),
 });
 export type Appearance = z.infer<typeof appearance>;
 export const slowFromServer = z.discriminatedUnion('type', [
