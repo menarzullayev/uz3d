@@ -123,6 +123,15 @@ test('the trail of a turn: where its checkers set out and where they stopped', (
     ]),
     [[0], [2, 3]],
   );
+  // Two reach one point and one of them goes on: the other is still there to be seen.
+  assert.deepEqual(
+    marks([
+      [5, 3],
+      [5, 3],
+      [8, 3],
+    ]),
+    [[5], [8, 11]],
+  );
   // Borne off: nowhere to mark as reached.
   assert.deepEqual(marks([[20, 6]]), [[20], []]);
 });

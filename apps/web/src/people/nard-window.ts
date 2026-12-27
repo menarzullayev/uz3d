@@ -31,6 +31,7 @@ margin:0 2px;padding:2px;vertical-align:middle;border:1px solid #7a4a22;border-r
 .uz-die i.on{background:#23262b}
 .uz-die[data-side="1"]{border-color:#000;background:#23262b}
 .uz-die[data-side="1"] i.on{background:#fdf8ee}
+.uz-nard__said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 `;
 
 const PACE = 600; // ms between the keeper's moves, so they can be followed
@@ -80,8 +81,7 @@ export function startNard(t: (key: Key) => string, die = () => 1 + Math.floor(Ma
   const cube = (n: number) => {
     const d = make('span', 'uz-die');
     d.dataset.side = String(by);
-    d.setAttribute('role', 'img');
-    d.setAttribute('aria-label', String(n));
+    d.setAttribute('aria-hidden', 'true');
     for (let i = 0; i < 9; i++) d.append(make('i', PIPS[n].includes(i) ? 'on' : ''));
     return d;
   };
@@ -184,7 +184,10 @@ export function startNard(t: (key: Key) => string, die = () => 1 + Math.floor(Ma
         ? t(winner ? 'nard.lost' : 'nard.won')
         : t(note ?? (keeper ? 'nard.his_turn' : 'nard.your_turn'));
     const who = t(by ? 'nard.him' : 'nard.you');
-    const shown = thrown.length ? [`${who.charAt(0).toUpperCase()}${who.slice(1)}: `, ...thrown.map(cube), '. '] : [];
+    // The numbers in words for who cannot see the dice: a status line reads out text, not pictures.
+    const inWords = make('span', 'uz-nard__said', thrown.join(', '));
+    const whose = `${who.charAt(0).toUpperCase()}${who.slice(1)}: `;
+    const shown = thrown.length ? [whose, inWords, ...thrown.map(cube), '. '] : [];
     state.replaceChildren(`${said} `, ...shown, off);
     // The top row runs 13 to 24, the lower one 12 to 1: the way round the board.
     const focused = [...grid.children].indexOf(document.activeElement as Element);

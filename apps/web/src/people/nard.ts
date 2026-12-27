@@ -142,11 +142,13 @@ export function choose(board: Board, turn: Turn): Move[] {
 /** Where the checkers moved in a turn started and where they ended up, in the mover's own count. */
 export function trail(done: readonly Move[]) {
   const from = new Set<number>();
-  const to = new Set<number>();
+  const to: number[] = []; // one entry for every checker: two may stop at the same point
   for (const m of done) {
     // A checker that goes on from where it has just arrived did not start there.
-    if (!to.delete(m.from)) from.add(m.from);
-    if (m.from + m.die < OFF) to.add(m.from + m.die);
+    const at = to.indexOf(m.from);
+    if (at < 0) from.add(m.from);
+    else to.splice(at, 1);
+    if (m.from + m.die < OFF) to.push(m.from + m.die);
   }
-  return { from, to };
+  return { from, to: new Set(to) };
 }
