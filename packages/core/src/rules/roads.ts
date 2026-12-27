@@ -29,12 +29,26 @@ export interface Streets {
   height?(at: Point): number | undefined;
 }
 
-/** Junctions are only at the ends of a city road, so the points between, laid every few metres, may be thinned. */
-function thinned(line: ArrayLike<number>): number[] {
+/** A road's height may differ this much, m, from the straight piece between the points kept. */
+const BEND = 0.2;
+
+/**
+ * Junctions are only at the ends of a city road, so the points between, laid every few metres, may be thinned: not
+ * where the height bends, or the straight piece would run under the deck of a ramp.
+ */
+function thinned(line: ArrayLike<number>, y?: ArrayLike<number>): number[] {
   const kept = [0];
   for (let i = 1; i < line.length / 2 - 1; i++) {
     const last = kept[kept.length - 1];
-    if (Math.hypot(line[2 * i] - line[2 * last], line[2 * i + 1] - line[2 * last + 1]) >= 30) kept.push(i);
+    const far = (k: number) => Math.hypot(line[2 * k] - line[2 * last], line[2 * k + 1] - line[2 * last + 1]);
+    /** Whether going straight on to the next point would leave the road's height behind. */
+    const bends = () => {
+      if (!y) return false;
+      const rise = (y[i + 1] - y[last]) / (far(i + 1) || 1);
+      for (let k = last + 1; k <= i; k++) if (Math.abs(y[k] - y[last] - rise * far(k)) > BEND) return true;
+      return false;
+    };
+    if (far(i) >= 30 || bends()) kept.push(i);
   }
   kept.push(line.length / 2 - 1);
   return kept;
@@ -46,7 +60,7 @@ export function cityRoads(
 ): Road[] {
   return roads.flatMap(({ drive, lanes: [along, against], line, y }) => {
     if (!drive) return [];
-    const kept = thinned(line);
+    const kept = thinned(line, y);
     // Driven only against the way it is drawn: turned round.
     if (!along) kept.reverse();
     const road: Road = { line: kept.flatMap((i) => [line[2 * i], line[2 * i + 1]]) };

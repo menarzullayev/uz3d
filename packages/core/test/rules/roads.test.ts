@@ -166,3 +166,12 @@ test('a way carries the height of each of its points, the joined one too, where 
   });
   assert.equal(streetsOf([{ line: [0, 0, 100, 0] }]).way([50, 0], [100, 0])!.heights, undefined);
 });
+
+test('thinning keeps the points where the height bends, or a ramp would be cut through', () => {
+  const road = (y: number[]) =>
+    cityRoads([{ drive: true, lanes: [1, 1] as [number, number], line: [0, 0, 15, 0, 30, 0, 45, 0], y }])[0];
+  assert.deepEqual(road([0, 3, 3, 3]).line, [0, 0, 15, 0, 45, 0]);
+  assert.deepEqual(road([0, 3, 3, 3]).y, [0, 3, 3]);
+  // An even slope is one straight piece: the point 30 m on is kept, as on level ground.
+  assert.deepEqual(road([0, 1, 2, 3]).line, [0, 0, 30, 0, 45, 0]);
+});
