@@ -29,6 +29,8 @@ export interface Areas {
   lamps?: number[];
   /** [x, z, name, open all night: 1 or 0] of the shops and services that have a name. */
   shops?: [number, number, string, number][];
+  /** The walls and fences the map has: an open line [x, z, ...] in city metres, how high, and 1 for a fence. */
+  barriers?: { line: number[]; height: number; kind?: number }[];
 }
 
 /** Width of a water course that says nothing about itself, metres. */
@@ -106,6 +108,12 @@ export function read(line: string, out: Areas) {
   }
   if (type === 'LineString') {
     const p = flat(coordinates, false);
+    if (/^(wall|city_wall|fence)$/.test(tags.barrier ?? '')) {
+      const fence = tags.barrier === 'fence';
+      const height = Math.min(Number.parseFloat(tags.height ?? '') || (fence ? 1.2 : 2.2), 4);
+      (out.barriers ??= []).push(fence ? { line: p, height, kind: 1 } : { line: p, height });
+      return;
+    }
     if (tags.natural === 'tree_row') {
       let next = 0;
       for (let i = 2; i < p.length; i += 2) {
@@ -162,6 +170,7 @@ async function main() {
     'nwr/shop',
     'nw/amenity=restaurant,cafe,fast_food,pharmacy,bank,clinic,dentist',
     'w/waterway=riverbank,river,canal,stream,ditch,drain',
+    'w/barrier=wall,city_wall,fence',
   ];
   docker(work, [
     'sh',
