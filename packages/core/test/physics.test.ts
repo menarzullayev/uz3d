@@ -318,3 +318,66 @@ test('a car that turns up crosswise, or in a slot another has just left, does no
     assert.ok(high < 0.8 && Math.hypot(p.pose().p[0], p.pose().p[2]) < 0.1, `${matrix[0]}: ${p.pose().p}`);
   }
 });
+
+test('a car that pushes the player against a wall goes through instead', async () => {
+  for (const speed of [3, 12, 30]) {
+    const traffic = new Float32Array(16);
+    traffic.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -14, 1]);
+    const l = level();
+    l.world.outlines = [[-10, 5.5, 10, 5.5, 10, 14, -10, 14]];
+    const p = await ready('cobalt', { ...l, traffic, trafficCount: 1, trafficSize: new Float32Array([0.9, 1.5, 2.2]) });
+    let steps = 0,
+      far = 0,
+      high = 0,
+      fastest = 0;
+    run(p, 4, idle, () => {
+      traffic[14] = Math.min(0, -14 + (speed * ++steps) / 120);
+      far = Math.max(far, p.pose().p[2]);
+      high = Math.max(high, p.pose().p[1]);
+      fastest = Math.max(fastest, Math.abs(p.pose().speed));
+    });
+    // The wall is at 5.5 and half the car is 2.2 long.
+    assert.ok(far < 3.5 && high < 0.9, `${speed} m/s: went to ${far}, up ${high}`);
+    assert.ok(fastest < speed * 1.5 + 2, `${speed} m/s: thrown at ${fastest}`);
+  }
+});
+
+test('put back onto a car that is already there, the player is not lifted onto it', async () => {
+  const { p, put } = await beside([0, 0, 30]);
+  // Off to one side, then a car comes to stand where the player started, and the player is sent back there.
+  run(p, 4, { ...idle, gas: 0.6, steer: 0.6 });
+  put([0, 0, 0.5]);
+  run(p, 0.5, idle);
+  p.reset();
+  let high = 0;
+  run(p, 2, idle, () => {
+    high = Math.max(high, p.pose().p[1]);
+  });
+  assert.ok(high < 0.8 && Math.hypot(p.pose().p[0], p.pose().p[2]) < 0.1, `${p.pose().p}, up ${high}`);
+});
+
+test('a screen of 144 frames a second does not make the push harder', async () => {
+  const { p, put } = await beside([0, 0, -12]);
+  let z = -12,
+    owed = 0,
+    fastest = 0;
+  for (let frame = 0; frame < 144 * 1.5; frame++) {
+    put([0, 0, (z += 14 / 144)]);
+    for (owed += 1 / 144; owed >= DT; owed -= DT) {
+      p.step(DT, idle);
+      fastest = Math.max(fastest, Math.abs(p.pose().speed));
+    }
+  }
+  assert.ok(fastest > 8 && fastest < 19, `pushed at ${fastest} m/s by a car of 14`);
+});
+
+test('a correction of a few metres puts the car there and sweeps nothing', async () => {
+  const { p, put } = await beside([0, 0, -7]);
+  run(p, 1, idle);
+  put([0, 0, -1.1]);
+  let fastest = 0;
+  run(p, 2, idle, () => {
+    fastest = Math.max(fastest, Math.abs(p.pose().speed));
+  });
+  assert.ok(fastest < 0.5 && Math.hypot(p.pose().p[0], p.pose().p[2]) < 0.1, `${p.pose().p} at ${fastest}`);
+});

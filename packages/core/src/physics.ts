@@ -88,6 +88,8 @@ export interface Physics {
 }
 
 const G = 9.81,
+  /** No car of the game drives faster, m/s: a move that would need more is a jump. */
+  FASTEST = 60,
   clamp = (v: number, l: number, h: number) => Math.min(h, Math.max(l, v));
 const quat = (yaw: number): Pose['q'] => [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
 
@@ -427,11 +429,36 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
     below = false,
     /** Where the car last pointed while it stood on its wheels. */
     heading = L.start.yaw;
+  const on = new Uint8Array(cars.length),
+    // Where every slot was last told to be and how long ago; how far it went in how long lately, the box's speed.
+    told = new Float32Array(cars.length * 3),
+    since = new Float32Array(cars.length),
+    gone = new Float32Array(cars.length),
+    took = new Float32Array(cars.length),
+    whose = new Float64Array(cars.length);
+  /** What stands where the hull of this vehicle, grown by `more` metres, would be at the player's place. */
+  const inTheWay = (spec: VehicleSpec, ride: number, more: number, flags: RAPIER.QueryFilterFlags) => {
+    const at = me.body.translation(),
+      { size, wheel } = spec,
+      half = (size[2] - wheel) / 2;
+    return w.intersectionWithShape(
+      { x: at.x, y: at.y - ride + wheel + half + 0.02, z: at.z },
+      me.body.rotation(),
+      new RAPIER.Cuboid(size[1] / 2 + more, half, size[0] / 2 + more),
+      flags,
+      FIT,
+    );
+  };
   /** Puts the car on the road, standing still; without `y`, the height of its origin, it stands on the ground. */
   const place = (x: number, z: number, yaw: number, y?: number) => {
     const q = quat(yaw),
       road = ground(x, z);
     heading = yaw;
+    // The car has been put somewhere: every box is asked again whether it is on top of it.
+    for (const [k, c] of cars.entries()) {
+      c.setEnabled(false);
+      on[k] = 0;
+    }
     unplaced = y === undefined && !road;
     y ??= (road?.y ?? 0) + me.ride + 0.02;
     me.body.setTranslation({ x, y, z }, true);
@@ -439,12 +466,6 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
     me.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     me.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
   };
-  const on = new Uint8Array(cars.length),
-    // Where every slot was last told to be, how long ago, and how fast its box goes there.
-    told = new Float32Array(cars.length * 3),
-    since = new Float32Array(cars.length),
-    pace = new Float32Array(cars.length),
-    whose = new Float64Array(cars.length);
   let d = 0,
     spin = 0,
     slip = 0;
@@ -502,16 +523,9 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
         q = me.body.rotation(),
         yaw = Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y)),
         road = at.y - me.ride,
-        { size, wheel } = to.spec,
-        half = (size[2] - wheel) / 2;
+        { size, wheel } = to.spec;
       // A longer vehicle may not fit between what stands around: then nothing changes.
-      const blocked = w.intersectionWithShape(
-        { x: at.x, y: road + wheel + half + 0.02, z: at.z },
-        q,
-        new RAPIER.Cuboid(size[1] / 2, half, size[0] / 2),
-        RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC,
-        FIT,
-      );
+      const blocked = inTheWay(to.spec, me.ride, 0, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC);
       if (blocked) return false;
       w.removeVehicleController(me.car);
       w.removeRigidBody(me.body);
@@ -545,6 +559,11 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
       d = steerAngle(v, d, i.steer, u.vf, dt);
       const at = body.translation();
       around(at.x, at.z); // only traffic near the player takes part in physics
+      const [long, wide] = v.spec.size,
+        mine: Rect = [at.x, at.z, Math.atan2(u.f.x, u.f.z), wide / 2, long / 2];
+      /** Whether a box of traffic there would be in the player's car. */
+      const onPlayer = (x: number, y: number, z: number, yaw: number, hw: number, h: number, hl: number) =>
+        Math.abs(at.y - y) < h && overlap([x, z, yaw, hw, hl], mine);
       for (let k = 0; k < cars.length; k++) {
         const m = k * 16,
           t = L.traffic,
@@ -568,16 +587,21 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
           box.setHalfExtents({ x: hw, y: h / 2 - 0.15, z: hl });
           box.setTranslationWrtParent({ x: 0, y: h / 2 + 0.15, z: 0 });
         }
-        const now = cars[k].translation();
-        const id = L.trafficIds?.[k] ?? 0;
-        // A new car in the slot, or a jump no car drives in a frame: it is put there, not driven through what lies between.
-        if (!on[k] || whose[k] !== id || Math.hypot(x - now.x, y - now.y, z - now.z) > 6) {
+        const now = cars[k].translation(),
+          id = L.trafficIds?.[k] ?? 0,
+          told_ = k * 3;
+        since[k] += dt;
+        const moved = Math.hypot(x - told[told_], y - told[told_ + 1], z - told[told_ + 2]);
+        // A new car in the slot, or a move no car makes in that time (the server's correction): it is put there, not
+        // driven through what lies between.
+        // (A car that stood still has been told nothing for long: that time does not count.)
+        const jump = !on[k] || whose[k] !== id || (moved > 1 && moved > FASTEST * Math.min(since[k], 1 / 15));
+        if (jump || Math.hypot(x - now.x, y - now.y, z - now.z) > 6) {
           // Never onto the player: a car that turns up where this one stands is thin air until they are apart.
-          const [long, wide] = v.spec.size,
-            over =
-              Math.abs(at.y - y) < h &&
-              overlap([x, z, yaw, hw, hl], [at.x, at.z, Math.atan2(u.f.x, u.f.z), wide / 2, long / 2]);
           whose[k] = id;
+          told.set([x, y, z], told_);
+          since[k] = gone[k] = took[k] = 0;
+          const over = onPlayer(x, y, z, yaw, hw, h, hl);
           cars[k].setEnabled(!over);
           on[k] = +!over;
           if (over) continue;
@@ -586,29 +610,35 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
           now.x = x;
           now.y = y;
           now.z = z;
-          since[k] = pace[k] = 0;
-          told.set([x, y, z], k * 3);
-        }
-        since[k] += dt;
-        const left = Math.hypot(x - now.x, y - now.y, z - now.z);
-        // The traffic is told once a frame, and a slow frame has many steps: going the whole way in one of them would hit
-        // many times harder than the car drives. So the box goes there at the speed the car was told to move at.
-        if (
-          told[k * 3] !== Math.fround(x) ||
-          told[k * 3 + 1] !== Math.fround(y) ||
-          told[k * 3 + 2] !== Math.fround(z)
-        ) {
-          // As fast as any car of the game drives, and no faster.
-          pace[k] = Math.min(70, left / Math.min(since[k], 0.25));
+        } else if (moved > 1e-3) {
+          // The traffic is told once a frame and the steps are not in time with frames (a slow frame has many, a 144 Hz
+          // screen one in some and none in others): one telling says little, several say the speed.
+          gone[k] = gone[k] * 0.8 + moved;
+          took[k] = took[k] * 0.8 + Math.min(since[k], 0.1);
           since[k] = 0;
-          told.set([x, y, z], k * 3);
+          told.set([x, y, z], told_);
         }
-        const share = left > 0 ? Math.min(1, (pace[k] * dt) / left) : 0;
-        cars[k].setNextKinematicTranslation({
-          x: now.x + (x - now.x) * share,
-          y: now.y + (y - now.y) * share,
-          z: now.z + (z - now.z) * share,
-        });
+        const left = Math.hypot(x - now.x, y - now.y, z - now.z),
+          // a little over the car's own speed, so that a box that fell behind comes up again
+          pace = took[k] > 0 ? Math.min(FASTEST, (gone[k] / took[k]) * 1.1) : 0;
+        const share = left > 0 ? Math.min(1, (pace * dt) / left) : 0,
+          next = {
+            x: now.x + (x - now.x) * share,
+            y: now.y + (y - now.y) * share,
+            z: now.z + (z - now.z) * share,
+          };
+        // A box has no end of force: against a wall it would press the player into it, or through. So it turns to thin
+        // air when it would push a car that has nowhere to go, and is solid again once they are apart.
+        if (
+          share > 0 &&
+          onPlayer(next.x, next.y, next.z, yaw, hw + 0.2, h, hl + 0.2) &&
+          inTheWay(v.spec, me.ride, 0.2 + pace * dt * 2, RAPIER.QueryFilterFlags.ONLY_FIXED)
+        ) {
+          cars[k].setEnabled(false);
+          on[k] = 0;
+          continue;
+        }
+        cars[k].setNextKinematicTranslation(next);
         cars[k].setNextKinematicRotation(turn);
       }
       let touching = 0;
