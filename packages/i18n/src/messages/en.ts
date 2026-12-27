@@ -286,7 +286,7 @@ export default {
   'play.taxi.offered': 'New ride request: the fare is {fare} soum.',
   'play.taxi.accepted': 'Pick up your passenger: stop at the yellow marker.',
   'play.taxi.picked_up': 'Take your passenger there: stop at the green marker.',
-  'play.taxi.done': 'You have arrived! Fare {fare} soum, tip {tip} soum, rating {rating} / 5.',
+  'play.taxi.done': 'You have arrived! {earned} soum (tip {tip} soum), rating {rating} / 5.',
   'play.taxi.cancelled': 'The ride was cancelled.',
   'play.taxi.expired': 'The request has timed out.',
   'play.taxi.too-late': 'You were too late and the passenger left.',
