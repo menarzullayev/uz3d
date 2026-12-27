@@ -1105,6 +1105,7 @@
       [-9.9, -16.2]
     ],
     "domes": [[1, 0, 5.5], [-8, -8, 3], [7, -11, 3], [-6, 4, 2.6], [8, 11, 3]],
+    "door": 5,
     "source": [
       {
         "title": "Blue Domes (own model, pipeline/assets/make/bluedomes.mjs)",
@@ -1269,6 +1270,141 @@
         "author": "Khamirajjj",
         "url": "https://commons.wikimedia.org/wiki/File:%D0%9F%D0%BE%D1%82%D0%BE%D0%BB%D0%BE%D0%BA_%D0%B8_%D0%BB%D1%8E%D1%81%D1%82%D1%80%D0%B0_%D0%B2_%D0%BC%D1%83%D0%B7%D0%B5%D0%B8_%D0%A2%D0%B5%D0%BC%D1%83%D1%80%D0%B8%D0%B4%D0%BE%D0%B2.jpg",
         "date": "2026-12-27"
+      }
+    ]
+  },
+  "lm-metro-navoiy": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Alisher Navoiy bekati",
+      "ru": "Станция метро «Алишер Навоий»",
+      "en": "Alisher Navoiy metro station"
+    },
+    "make": "metro-navoiy",
+    "part": "hall",
+    "budget": [30000],
+    "texture": 1024,
+    "towers": [[-54, 9]],
+    "clock": {
+      "height": 6.7,
+      "out": 0.272,
+      "radius": 0.2
+    },
+    "silent": true,
+    "at": [-2120.4, -968.4],
+    "heading": -94.9,
+    "ground": -13.7,
+    "replaces": [],
+    "source": [
+      {
+        "title": "Alisher Navoiy station (own model, pipeline/assets/make/metro-navoiy.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Platform line and entrances: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      },
+      {
+        "title": "Alisher Navoiy metro bekati.jpg",
+        "author": "ShNajimova",
+        "url": "https://commons.wikimedia.org/wiki/File:Alisher_Navoiy_metro_bekati.jpg",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Alisher Navoiy station on Uzbekistan Line of Tashkent Metro in Tashkent Uzbekistan.jpg",
+        "author": "Tim Adams",
+        "url": "https://commons.wikimedia.org/wiki/File:Alisher_Navoiy_station_on_Uzbekistan_Line_of_Tashkent_Metro_in_Tashkent_Uzbekistan.jpg",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Metrostation Alisher Navoiy in Taschkent 1.jpg",
+        "author": "Schokifaktor",
+        "url": "https://commons.wikimedia.org/wiki/File:Metrostation_Alisher_Navoiy_in_Taschkent_1.jpg",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Metrostation Alisher Navoiy in Taschkent 2.jpg",
+        "author": "Schokifaktor",
+        "url": "https://commons.wikimedia.org/wiki/File:Metrostation_Alisher_Navoiy_in_Taschkent_2.jpg",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "lm-metro-navoiy-kirish": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Alisher Navoiy bekatiga kiriş",
+      "ru": "Вход на станцию «Алишер Навоий»",
+      "en": "Alisher Navoiy station entrance"
+    },
+    "make": "metro-navoiy",
+    "part": "street",
+    "budget": [1500],
+    "texture": 256,
+    "at": [-2141.7, -1022.4],
+    "heading": -94.9,
+    "ground": -5.5,
+    "replaces": [],
+    "source": [
+      {
+        "title": "Alisher Navoiy station (own model, pipeline/assets/make/metro-navoiy.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Platform line and entrances: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      }
+    ]
+  },
+  "lm-blue-domes-inside": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Moviy gumbazlar choyxonasi",
+      "ru": "Чайхана «Голубые купола»",
+      "en": "Blue Domes teahouse"
+    },
+    "make": "bluedomes-inside",
+    "part": "hall",
+    "budget": [30000],
+    "texture": 1024,
+    "silent": true,
+    "at": [-1065.6, 496.3],
+    "heading": 0,
+    "ground": 10.91,
+    "replaces": [],
+    "outline": [
+      [-16.0, 4.5],
+      [-10.3, 6.1],
+      [-11.7, 10.8],
+      [2.3, 14.9],
+      [1.4, 18.0],
+      [9.9, 20.5],
+      [16.1, -0.4],
+      [9.4, -2.3],
+      [13.4, -15.9],
+      [-2.8, -20.6],
+      [-4.6, -14.6],
+      [-9.9, -16.2]
+    ],
+    "domes": [[1, 0, 5.5], [-8, -8, 3], [7, -11, 3], [-6, 4, 2.6], [8, 11, 3]],
+    "door": 5,
+    "source": [
+      {
+        "title": "Blue Domes teahouse inside (own model, pipeline/assets/make/bluedomes-inside.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
       }
     ]
   }

@@ -5,6 +5,7 @@ import { rideOf, VEHICLES, type VehicleKey } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
 import type { Fleet } from './fleet.ts';
+import type { Behind } from './mirror.ts';
 import { createBeams, DUSK, PATCHES } from './night.ts';
 import type { Solid, solidCars } from './solid.ts';
 
@@ -33,6 +34,19 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
     one = new THREE.Vector3(1, 1, 1),
     up = new THREE.Vector3(0, 1, 0);
   let plated: number | undefined;
+  // The welcome may tell the player's own number. `net` starts after this and nothing says when its line is there, but
+  // `net:place` is sent from inside the handling of a welcome, before the line's own listeners are called: one added
+  // then still hears that very welcome.
+  let told: string | undefined,
+    listening = false;
+  ctx.on('net:place', () => {
+    if (listening) return;
+    listening = true;
+    ctx.use('link').on('welcome', (m) => {
+      told = m.plate && isPlate(m.plate) ? m.plate : undefined;
+      plated = undefined;
+    });
+  });
   const beams = createBeams(ctx.stage.scene, ctx.stage.quality.tier !== 'low', (x, z) => ctx.find('ground')?.(x, z));
   /** Cars of the traffic with their head lamps on, this frame. */
   const lit: { kind: string; at: THREE.Matrix4; away: number }[] = [];
@@ -63,7 +77,27 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
     }
   };
 
-  return (dt: number) => {
+  /** The server's cars of the last frame, as the mirror wants them. */
+  let around: Behind[] = [];
+  /** Matrices for the painted cars near the eye, used again every frame. */
+  const pool: THREE.Matrix4[] = [];
+  /** The cars a driver may see behind: the server's, or the painted ones near the eye when alone. */
+  const cars = (): readonly Behind[] => {
+    if (ctx.find('link')?.state === 'in') return around;
+    const { matrices, count } = ctx.use('world').cars,
+      e = ctx.stage.camera.position,
+      night = ctx.stage.day.dark.value > DUSK,
+      near: Behind[] = [];
+    for (let n = 0; n < count; n++) {
+      if (Math.hypot(matrices[n * 16 + 12] - e.x, matrices[n * 16 + 14] - e.z) > 80) continue;
+      const { width, height } = fleet.info[fleet.kindOf(n)];
+      const at = (pool[near.length] ??= new THREE.Matrix4()).fromArray(matrices, n * 16);
+      near.push({ at, width, height, lamps: night });
+    }
+    return near;
+  };
+
+  const update = (dt: number) => {
     lamps.count = 0;
     lit.length = 0;
     const dark = ctx.stage.day.dark.value,
@@ -78,12 +112,13 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
     if (headlit && night && ctx.stage.quality.tier === 'low')
       beams.patch(own, fleet.info[mine!].length, fleet.info[mine!].width);
     const link = ctx.find('link');
-    // The number the others see on this car: it follows from the id the server gave.
+    // The number the others see on this car: the welcome's, else it follows from the id the server gave.
     if (link?.id !== undefined && link.id !== plated) {
       plated = link.id;
-      fleet.plate(plateFor(plated));
+      fleet.plate(told ?? plateFor(plated));
     }
-    const list: Parameters<Fleet['guests']>[0][number][] = [];
+    const list: (Parameters<Fleet['guests']>[0][number] & Behind)[] = [];
+    around = list;
     const seen = new Set<number>(),
       hard: Solid[] = [];
     for (const r of link?.others() ?? []) {
@@ -118,9 +153,12 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
       const plate = r.look.plate && isPlate(r.look.plate) ? r.look.plate : plateFor(r.id);
       const { width, height, length } = fleet.info[kind];
       hard.push({ id: r.id, at: car.elements, half: [width / 2, height, length / 2], speed: r.speed });
-      list.push({ kind, at: car, paint: r.look.paint, plate, spin: wheels.spin, steer: wheels.steer });
       // The server's traffic has no hand to switch its lamps: they are on by night.
       const flags = r.flags | (night && r.look.kind === 'traffic' ? Flag.Lights : 0);
+      const lamped = !!(flags & Flag.Lights) && r.look.kind !== 'parked';
+      const { paint } = r.look,
+        { spin, steer: turn } = wheels;
+      list.push({ kind, at: car, paint, plate, spin, steer: turn, width, height, lamps: lamped });
       if (flags) light(kind, car, flags);
       if (night && flags & Flag.Lights && r.look.kind !== 'parked') lit.push({ kind, at: car, away: away(car) });
     }
@@ -152,4 +190,5 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
     lamps.instanceMatrix.needsUpdate = true;
     if (lamps.instanceColor) lamps.instanceColor.needsUpdate = true;
   };
+  return Object.assign(update, { cars });
 }

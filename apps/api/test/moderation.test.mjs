@@ -135,6 +135,25 @@ test('a block ends a friendship, whichever of the two asked for it', async () =>
   );
 });
 
+test('the decisions are listed newest first, each with when it was made', async () => {
+  const [a, one, two, mod] = [await guest(), await guest(), await guest(), await moderator()];
+  for (const about of [one, two]) await report(a, about, 'insult');
+  const [first, second] = [(await caseOf(one)).id, (await caseOf(two)).id];
+  assert.equal((await decide(mod, first, {})).status, 200);
+  assert.equal((await decide(mod, second, { sanction: { kind: 'warning', reason: 'x' } })).status, 200);
+  const done = (await call('/mod/cases?state=done', mod.token)).body;
+  assert.deepEqual(
+    done.slice(0, 2).map((c) => [c.id, c.state]),
+    [
+      [second, 'decided'],
+      [first, 'closed'],
+    ],
+  );
+  assert.ok(done.every((c, i) => c.at && (i === 0 || c.at <= done[i - 1].at)));
+  assert.deepEqual((await call('/mod/cases?state=done&page=1000', mod.token)).body, []);
+  assert.equal((await call('/mod/cases?state=open', mod.token)).body.at(0)?.at, undefined);
+});
+
 test('blocks: kept, listed and taken back', async () => {
   const [a, b] = [await guest(), await guest()];
   assert.equal((await post(`/blocks/${a.code}`, a.token)).status, 400);
