@@ -179,8 +179,12 @@ test('the chosen car: others see model and paint, unknown models and a change on
   for (const model of ['car-tank', 'yutong', 'car-constructor']) b.say({ type: 'car', model });
   await until(() => refused() === 3, 'three refusals');
   assert.equal(server.world.bodies.get(b.id)!.lookVersion, lookVersion, 'the same car again is told to nobody');
+  b.say({ type: 'car', model: 'bus-yutong', paint: 0x1f3f6e, damage: 2 });
+  await until(() => look()?.damage === 2, 'a sees the dents');
   b.move(11, -20, Flag.OnFoot);
   await until(() => b.snapshot()!.me.flags & Flag.OnFoot, 'on foot');
+  const left = () => a.slow.flatMap((m) => (m.type === 'seen' ? m.list : [])).find((l) => l.kind === 'parked');
+  assert.equal((await until(left, 'a sees the car left behind')).damage, 2, 'it stays dented');
   b.say({ type: 'car', model: 'car-damas' });
   await until(() => refused() === 4, 'refused on foot');
   a.ws.close();

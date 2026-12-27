@@ -380,15 +380,16 @@ export async function startServer(o: Options) {
           const key = /^(?:car|bus)-(.+)$/.exec(m.model)?.[1] ?? '';
           // On foot the car stands parked with the look it had.
           if (body.car || !Object.hasOwn(VEHICLES, key)) return void send(ws, { type: 'error', code: 'no-such-car' });
-          if (body.look.model === m.model && body.look.paint === m.paint) return;
-          const { paint } = m;
+          const { look } = body;
+          const { model, paint, damage = 0 } = m;
+          if (look.model === model && look.paint === paint && (look.damage ?? 0) === damage) return;
           // a colour of the shop is for who has it; a check that fails refuses
           if (
             paint !== undefined &&
             features.some((f) => f.mayPaint && guard(f.name, () => f.mayPaint!(player, paint)) !== true)
           )
             return void send(ws, { type: 'error', code: 'no-such-paint' });
-          world.dress(body, { ...body.look, model: m.model, paint: m.paint });
+          world.dress(body, { ...look, model, paint, damage: damage || undefined });
         };
         // asked for right after the welcome, it waits for what the features load: which colours are theirs
         return c.state === 'joining' ? void c.joined.then(change) : change();
