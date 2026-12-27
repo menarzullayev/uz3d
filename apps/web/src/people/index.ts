@@ -71,12 +71,26 @@ export const people: Feature = {
     const [radius, most] = AROUND[quality.tier];
     const asked = Number(ctx.params.get('walkers') ?? most);
     const hour = ctx.params.get('hour');
+    // The traffic lights go by the server's clock, as team car's do; alone in the city by this device's.
+    let offset = 0;
+    let heard = false;
+    const now = () => {
+      const link = ctx.find('link');
+      if (link && !heard) {
+        heard = true;
+        link.on('pong', (m) => {
+          if (m.server > 1e12) offset = m.server - (m.at + Date.now()) / 2;
+        });
+      }
+      return Date.now() + offset;
+    };
     // In the streamed city only: the prototype has no residential streets of its own.
     if (ground && asked > 0)
       mahalla = startMahalla(scene, crowd, ground, ctx.stage.camera, {
         tier: quality.tier,
         hour: hour === null ? undefined : Number(hour),
         winter,
+        now,
       });
     if (asked > 0)
       pedestrians = startPedestrians(scene, crowd, ground ?? world.streets, ctx.stage.camera, {
@@ -85,6 +99,7 @@ export const people: Feature = {
         hour: hour === null ? undefined : Number(hour),
         day: (ctx.params.get('day') as Day | null) ?? undefined,
         winter,
+        now,
         movers: movers(ctx, () => onFoot?.parked()),
       });
   },

@@ -1,8 +1,9 @@
 // The streamed city under one's feet: ground, bridge decks, walls, trunks and streets of the logic tiles around a place.
 // The heights are those the wheels stand on (team car's physics/terrain.ts), so people and cars share one ground.
-import { tileAt, tileKey } from '@uz3d/core';
+import { type TileLogic, tileAt, tileKey } from '@uz3d/core';
+import { type Junction, junctions, walk as signal } from '@uz3d/core/physics/signals';
 import { bilinear, decks, inside, LIFT, type PhysicsTile, type Sunk, surface } from '@uz3d/core/physics/terrain';
-import type { Street } from '../../../game/src/life/walkers.ts';
+import { type Block, blocks, type Street } from '../../../game/src/life/walkers.ts';
 import { type Box, city, FOOT, type Solids } from './foot.ts';
 
 const CELL = 16;
@@ -13,7 +14,12 @@ type Boxes = (near: (b: Box) => void, x: number, z: number) => void;
 interface Held {
   x: number;
   z: number;
-  t: PhysicsTile;
+  t: PhysicsTile & Partial<Pick<TileLogic, 'signals'>>;
+  /** The roads of the tile where they are in the city. */
+  world: PhysicsTile['roads'];
+  /** Read when first asked for, and again when `lit`, what its lights are like, changes. */
+  walk?: Block[];
+  lit?: string;
   sunk: Sunk[];
   /** Road pieces (x0, z0, x1, z1, half width) and deck triangles (nine numbers), by cell of the city. */
   roads: Map<string, number[][]>;
@@ -32,15 +38,136 @@ function file(grid: Map<string, number[][]>, shape: number[], xs: number[], zs: 
 
 const drivable = (road: PhysicsTile['roads'][number]) => road.lanes[0] > 0 || road.lanes[1] > 0;
 
-/** Whether a road stays on the ground, not on a bridge or in a cutting. */
-const grounded = (t: PhysicsTile, r: PhysicsTile['roads'][number]) =>
-  r.y.every((y, i) => Math.abs(y - bilinear(t.heights, r.line[2 * i], r.line[2 * i + 1])) < BRIDGE);
+/** Whether a road of a held tile, where it is in the city, stays on the ground, not on a bridge or in a cutting. */
+const grounded = ({ x, z, t }: Held, r: PhysicsTile['roads'][number]) =>
+  r.y.every((y, i) => Math.abs(y - bilinear(t.heights, r.line[2 * i] - x, r.line[2 * i + 1] - z)) < BRIDGE);
 
 /** The same number for a road in every client, so that its passers-by stay who they are when tiles come and go. */
 function numberOf(id: string) {
   let h = 0x811c9dc5;
   for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 0x01000193);
   return h >>> 0;
+}
+
+type Road = PhysicsTile['roads'][number];
+/** An end of a road: which road, and whether its first (0) or last (1) point. */
+type End = [number, 0 | 1];
+
+/** The way a road leaves one of its ends, radians. */
+function leaving({ line }: Road, end: 0 | 1) {
+  const n = line.length;
+  return end
+    ? Math.atan2(line[n - 4] - line[n - 2], line[n - 3] - line[n - 1])
+    : Math.atan2(line[2] - line[0], line[3] - line[1]);
+}
+
+/**
+ * The roads of one tile joined into through streets: at every node the two that go straightest on into each other.
+ * Within a tile only, so that a street, and its passers-by, do not change when other tiles come or go.
+ */
+function through(roads: Road[]) {
+  const at = new Map<string, End[]>();
+  roads.forEach((r, i) => {
+    for (const end of [0, 1] as const) at.set(r.nodes[end], [...(at.get(r.nodes[end]) ?? []), [i, end]]);
+  });
+  const next = new Map<string, End>();
+  for (const ends of at.values()) {
+    const pairs: [number, End, End][] = [];
+    for (const [k, a] of ends.entries())
+      for (const b of ends.slice(k + 1)) {
+        const [p, q] = [roads[a[0]], roads[b[0]]];
+        const turn = Math.abs(Math.PI - Math.abs(leaving(p, a[1]) - leaving(q, b[1])));
+        const bend = Math.min(turn, 2 * Math.PI - turn);
+        if (a[0] !== b[0] && bend < 0.6 && Math.abs(p.width - q.width) <= 4) pairs.push([bend, a, b]);
+      }
+    for (const [, a, b] of pairs.sort((x, y) => x[0] - y[0]))
+      if (!next.has(`${a}`) && !next.has(`${b}`)) next.set(`${a}`, b).set(`${b}`, a);
+  }
+  const used = new Set<number>();
+  return roads.flatMap((_, first) => {
+    if (used.has(first)) return [];
+    // Back to where the street begins (or once round a ring), then along it.
+    let start: End = [first, 0];
+    for (let back = next.get(`${start}`), n = 0; back && back[0] !== first && n < roads.length; n++) {
+      start = [back[0], back[1] ? 0 : 1];
+      back = next.get(`${start}`);
+    }
+    const street: End[] = [];
+    for (
+      let here: End | undefined = start;
+      here && !used.has(here[0]);
+      here = next.get(`${here[0]},${here[1] ? 0 : 1}`)
+    ) {
+      used.add(here[0]);
+      street.push(here);
+    }
+    return [street];
+  });
+}
+
+/** The pavements of one tile: beside its roads with traffic, and its footways; on the ground only. */
+function streetsOf(held: Held, lights: Map<string, Junction>): Street[] {
+  const { world } = held;
+  const driven = world.filter((r) => drivable(r) && grounded(held, r));
+  const out: Street[] = through(driven).map((street) => {
+    const p: number[] = [];
+    const lit: { node: string; j: Junction; at: number }[] = [];
+    let length = 0;
+    const node = (id: string) => {
+      const j = lights.get(id);
+      if (j && lit.at(-1)?.node !== id) lit.push({ node: id, j, at: length });
+    };
+    let [width, id] = [0, ''];
+    for (const [i, end] of street) {
+      const r = driven[i];
+      const points: number[] = [];
+      for (let k = 0; k < r.line.length; k += 2) points.push(r.line[k], r.line[k + 1]);
+      if (end) for (let k = 0; k < points.length / 2; k += 2) swap(points, k, points.length - 2 - k);
+      node(r.nodes[end]);
+      for (let k = p.length ? 2 : 0; k < points.length; k += 2) {
+        if (p.length) length += Math.hypot(points[k] - p[p.length - 2], points[k + 1] - p[p.length - 1]);
+        p.push(points[k], points[k + 1]);
+      }
+      node(r.nodes[end ? 0 : 1]);
+      width = Math.max(width, r.width);
+      if (!id || r.id < id) id = r.id;
+    }
+    return {
+      id: numberOf(id),
+      every: true,
+      width,
+      p,
+      lights: lit.map(({ j, at }) => {
+        const [ax, az] = point(p, at - 4);
+        const [bx, bz] = point(p, at + 4);
+        // Who crosses walks square to the street.
+        const yaw = Math.atan2(bx - ax, bz - az) + Math.PI / 2;
+        return { at, may: (time: number) => signal(j, yaw, time) === 'walk' };
+      }),
+    };
+  });
+  for (const r of world)
+    if (!drivable(r) && r.kind !== 'cycleway' && grounded(held, r))
+      out.push({ id: numberOf(r.id), every: true, width: r.width, p: r.line, path: true });
+  return out;
+}
+
+/** Swaps the point at index a with the point at index b of x, z pairs. */
+function swap(p: number[], a: number, b: number) {
+  [p[a], p[a + 1], p[b], p[b + 1]] = [p[b], p[b + 1], p[a], p[a + 1]];
+}
+
+/** Where a line of x, z pairs is after d metres. */
+function point(p: number[], d: number): [number, number] {
+  let left = Math.max(0, d);
+  for (let i = 0; ; i += 2) {
+    const l = Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]);
+    if (left <= l || i + 4 >= p.length) {
+      const f = Math.min(1, left / (l || 1));
+      return [p[i] + (p[i + 2] - p[i]) * f, p[i + 1] + (p[i + 3] - p[i + 1]) * f];
+    }
+    left -= l;
+  }
 }
 
 /** Height of a triangle under a point, or nothing when the point is beside it. */
@@ -104,9 +231,10 @@ export function createGround() {
     get version() {
       return version;
     },
-    add(key: string, x: number, z: number, t: PhysicsTile) {
+    add(key: string, x: number, z: number, t: Held['t']) {
       const { deck, sunk } = decks(x, z, t);
-      const held: Held = { x, z, t, sunk, roads: new Map(), decks: new Map() };
+      const world = t.roads.map((r) => ({ ...r, line: r.line.map((v, i) => v + (i % 2 ? z : x)) }));
+      const held: Held = { x, z, t, world, sunk, roads: new Map(), decks: new Map() };
       for (const road of t.roads.filter(drivable))
         for (let i = 0; i + 3 < road.line.length; i += 2) {
           const [ax, az, bx, bz] = road.line.slice(i, i + 4);
@@ -141,23 +269,33 @@ export function createGround() {
     },
     /** What the tiles held have, for mahalla life: residential streets, and what may be in the way beside them. */
     around() {
-      const roads: { id: string; width: number; line: number[] }[] = [];
-      const homes: typeof roads = [];
-      for (const { x, z, t } of tiles.values())
-        for (const r of t.roads) {
-          const road = { id: r.id, width: r.width, line: r.line.map((v, i) => v + (i % 2 ? z : x)) };
-          roads.push(road);
-          if ((r.kind === 'residential' || r.kind === 'living_street') && grounded(t, r)) homes.push(road);
-        }
-      return { ...standing(), roads, homes };
+      const all = [...tiles.values()];
+      return {
+        ...standing(),
+        roads: all.flatMap((held) => held.world),
+        homes: all.flatMap((held) =>
+          held.world.filter((r) => (r.kind === 'residential' || r.kind === 'living_street') && grounded(held, r)),
+        ),
+      };
     },
-    /** Roads with traffic that stay on the ground: beside them are the pavements. */
-    streets(): Street[] {
-      return [...tiles.values()].flatMap(({ x, z, t }) =>
-        t.roads
-          .filter((r) => drivable(r) && grounded(t, r))
-          .map((r) => ({ id: numberOf(r.id), width: r.width, p: r.line.map((v, i) => v + (i % 2 ? z : x)) })),
+    /** The blocks of pavement and footway of the tiles held, for the passers-by. */
+    blocks(): Block[] {
+      const all = [...tiles.values()];
+      // Lights are made of the roads of every tile held, as the cars see them: a junction on a border has arms in both.
+      const lights = junctions(
+        all.flatMap((held) => held.world),
+        all.flatMap((held) => held.t.signals ?? []),
       );
+      return all.flatMap((held) => {
+        let lit = '';
+        for (const r of held.world)
+          for (const id of r.nodes) {
+            const j = lights.get(id);
+            if (j) lit += `${id} ${j.x.toFixed(1)} ${j.z.toFixed(1)} ${j.axis.toFixed(1)};`;
+          }
+        if (lit !== held.lit) [held.lit, held.walk] = [lit, undefined];
+        return (held.walk ??= blocks(streetsOf(held, lights)));
+      });
     },
   };
 }
