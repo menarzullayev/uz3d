@@ -62,6 +62,16 @@
         "path": "people/voice/guest.help.mp3",
         "bytes": 45453,
         "sha256": "987051031783db06de13822023bb3bd95ea8dfbee679496f3c1ef19a9bb96b55"
+      },
+      {
+        "path": "people/voice/cook.hello.mp3",
+        "bytes": 29613,
+        "sha256": "36935875911f1e8761b55e1985e9fc91901f9dc11e1bc16fbe13c4011874bb1b"
+      },
+      {
+        "path": "people/voice/cook.secret.mp3",
+        "bytes": 37821,
+        "sha256": "fff9cc4efb4f4b0e0b6ab8091624e52c1878314bb9592e9be1e7a6f5da790f19"
       }
     ],
     "mid": [
@@ -119,6 +129,16 @@
         "path": "people/voice/guest.help.mp3",
         "bytes": 45453,
         "sha256": "987051031783db06de13822023bb3bd95ea8dfbee679496f3c1ef19a9bb96b55"
+      },
+      {
+        "path": "people/voice/cook.hello.mp3",
+        "bytes": 29613,
+        "sha256": "36935875911f1e8761b55e1985e9fc91901f9dc11e1bc16fbe13c4011874bb1b"
+      },
+      {
+        "path": "people/voice/cook.secret.mp3",
+        "bytes": 37821,
+        "sha256": "fff9cc4efb4f4b0e0b6ab8091624e52c1878314bb9592e9be1e7a6f5da790f19"
       }
     ],
     "high": [
@@ -176,6 +196,16 @@
         "path": "people/voice/guest.help.mp3",
         "bytes": 45453,
         "sha256": "987051031783db06de13822023bb3bd95ea8dfbee679496f3c1ef19a9bb96b55"
+      },
+      {
+        "path": "people/voice/cook.hello.mp3",
+        "bytes": 29613,
+        "sha256": "36935875911f1e8761b55e1985e9fc91901f9dc11e1bc16fbe13c4011874bb1b"
+      },
+      {
+        "path": "people/voice/cook.secret.mp3",
+        "bytes": 37821,
+        "sha256": "fff9cc4efb4f4b0e0b6ab8091624e52c1878314bb9592e9be1e7a6f5da790f19"
       }
     ]
   },

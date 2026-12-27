@@ -36,9 +36,9 @@ if (todo.length) {
   });
 }
 
-// One model and one sample voice: the three are told apart by depth (the formants move with the pitch, as between a
+// One model and one sample voice: they are told apart by depth (the formants move with the pitch, as between a
 // bigger man and a smaller one). The length of a line stays.
-const DEPTH: Record<(typeof VOICED)[number], number> = { keeper: 1, baker: 0.9, guest: 1.1 };
+const DEPTH: Record<(typeof VOICED)[number], number> = { keeper: 1, baker: 0.9, guest: 1.1, cook: 0.94 };
 
 const files = said().map((key) => {
   const depth = DEPTH[key.split('.')[1] as keyof typeof DEPTH];

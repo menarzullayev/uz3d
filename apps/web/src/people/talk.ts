@@ -4,9 +4,9 @@ import type { Key } from '@uz3d/i18n';
 import type { Person } from './crowd.ts';
 
 /** Those whose lines have a voice: the choyxona keeper, the baker at the tandoor, a guest standing at a wedding. */
-export const VOICED = ['keeper', 'baker', 'guest'] as const;
-/** And the wedding's cook and the guides (guides.ts), in words only for now. */
-export type Role = (typeof VOICED)[number] | 'cook' | 'seller' | 'attendant' | 'gateman';
+export const VOICED = ['keeper', 'baker', 'guest', 'cook'] as const;
+/** And the guides (guides.ts), in words only for now. */
+export type Role = (typeof VOICED)[number] | 'seller' | 'attendant' | 'gateman';
 /** What an answer may open: long nard with the keeper, plov with the cook, a picture together with anybody. */
 export type Game = 'nard' | 'plov' | 'photo';
 export interface Speaker {
