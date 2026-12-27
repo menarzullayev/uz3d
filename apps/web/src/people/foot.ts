@@ -50,6 +50,8 @@ export interface Solids {
   atWall?(x: number, z: number, radius: number): boolean;
   /** Whether walls and houses close the place in all round. */
   shutIn?(x: number, z: number): boolean;
+  /** How far one sees from x, z towards tx, tz before a yard wall: a place on that way. */
+  sight?(x: number, z: number, tx: number, tz: number): [number, number];
 }
 
 export const walker = (x: number, y: number, z: number, yaw: number): Walker => ({
@@ -256,6 +258,26 @@ export function city(
           }
         }
       return false;
+    },
+    sight(x, z, tx, tz) {
+      const [rx, rz] = [tx - x, tz - z];
+      let far = 1;
+      // The way is a few metres long: the cells round its middle hold every wall that could cross it.
+      for (let i = -1; i <= 1; i++)
+        for (let j = -1; j <= 1; j++) {
+          const s = fences.get(key(x + rx / 2 + i * CELL, z + rz / 2 + j * CELL)) ?? [];
+          for (let n = 0; n < s.length; n += 4) {
+            const [qx, qz] = [s[n + 2] - s[n], s[n + 3] - s[n + 1]];
+            const d = rx * qz - rz * qx;
+            if (!d) continue;
+            const t = ((s[n] - x) * qz - (s[n + 1] - z) * qx) / d;
+            const u = ((s[n] - x) * rz - (s[n + 1] - z) * rx) / d;
+            // A little short of the wall, not in it.
+            if (t > 0 && u >= 0 && u <= 1) far = Math.min(far, t - (WALL + 0.1) / (Math.hypot(rx, rz) || 1));
+          }
+        }
+      far = Math.max(0, far);
+      return [x + rx * far, z + rz * far];
     },
     shutIn(x, z) {
       const reach = 60;

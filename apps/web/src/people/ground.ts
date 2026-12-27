@@ -302,6 +302,7 @@ export function createGround(shut?: (x: number, z: number) => boolean) {
         push: (x, z, radius, through) => now().push(x, z, radius, through),
         atWall: (x, z, radius) => now().atWall!(x, z, radius),
         shutIn: (x, z) => now().shutIn!(x, z),
+        sight: (x, z, tx, tz) => now().sight!(x, z, tx, tz),
       };
     },
     /** What the tiles held have, for mahalla life: residential streets, and what may be in the way beside them. */

@@ -67,6 +67,13 @@ test('a yard with a gate keeps its walls, and the gate lets out', () => {
   assert.ok(go(solids, 6, -Math.PI / 2).w.x < -6, 'the gate is shut');
 });
 
+test('the camera stays on this side of a yard wall', () => {
+  const solids = solidsOf([{ line: [-10, -2, 10, -2] }]);
+  const [x, z] = solids.sight!(0, 0, 0, -4);
+  assert.ok(x === 0 && z > -2 + 0.15 && z < -1.5, `behind the wall: ${z}`);
+  assert.deepEqual(solids.sight!(0, 0, 0, 4), [0, 4]);
+});
+
 /** Stretches x0, z0, x1, z1 of a line. */
 const stretches = (line: number[]) =>
   Array.from({ length: line.length / 2 - 1 }, (_, i) => line.slice(2 * i, 2 * i + 4));

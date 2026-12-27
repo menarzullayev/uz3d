@@ -89,6 +89,7 @@ export function startOnFoot(
         porches.push(...streets.push(x, z, radius, through), radius),
       atWall: streets.atWall,
       shutIn: streets.shutIn,
+      sight: streets.sight,
     };
   };
   /** Without the cars: for the door and the camera. */
@@ -530,10 +531,12 @@ export function startOnFoot(
         const stair = inside.solids.highest(x, z, w.y + 2.1);
         want.set(x, Number.isFinite(stair) ? Math.max(high, stair + 1) : high, z);
       } else {
-        // The camera is higher than a yard wall.
-        const [x, z] = walls.push(w.x - Math.sin(w.look) * 4, w.z - Math.cos(w.look) * 4, 0.3, true);
+        // Off the houses, and on this side of a yard wall: nearer then, and higher, to see over one's own head.
+        const [bx, bz] = walls.push(w.x - Math.sin(w.look) * 4, w.z - Math.cos(w.look) * 4, 0.3, true);
+        const [x, z] = walls.sight?.(w.x, w.z, bx, bz) ?? [bx, bz];
+        const nearer = Math.hypot(bx - x, bz - z) / 4;
         // Not inside the hill behind.
-        want.set(x, Math.max(w.y + 2.1, solids.floor(x, z, w.y) + 1), z);
+        want.set(x, Math.max(w.y + 2.1 + nearer, solids.floor(x, z, w.y) + 1), z);
       }
       const reach = 1 - cramped * 0.3;
       gaze.set(w.x + Math.sin(w.look) * reach, w.y + 1.25, w.z + Math.cos(w.look) * reach);
