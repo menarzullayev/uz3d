@@ -84,3 +84,14 @@ test('a shop keeps its name for the sign: a brand as it writes itself, the rest 
     [0, 0, 1],
   );
 });
+
+test('no sign for a name that says what a child should not be sold, whatever the shop is mapped as', () => {
+  const out = empty();
+  const shop = (name: string) => read(feature('Point', [69.28, 41.31], { shop: 'convenience', name }), out);
+  for (const name of ['Alkomarket. Vino-Vodka', 'Shashlik i pivo', 'Silk&Wine 96', 'Кальянная', 'Sigaret', '1xbet'])
+    shop(name);
+  assert.equal(out.shops?.length ?? 0, 0);
+  for (const name of ['Tabaka', 'Tokarniy sex', 'Bez Alkogolya', 'Vinograd', 'Beerloga', 'Winesday', 'TashKalyan'])
+    shop(name);
+  assert.equal(out.shops?.length, 7);
+});
