@@ -5,7 +5,13 @@ import type { Crowd, Person } from './crowd.ts';
 import { lookFor } from './looks.ts';
 import { GESTURES } from './motion.ts';
 
-export function startOthers(ctx: Ctx, crowd: Crowd, winter: boolean) {
+export function startOthers(
+  ctx: Ctx,
+  crowd: Crowd,
+  winter: boolean,
+  /** Whether children play near a place: nobody is seen gesturing there. */
+  children?: (x: number, z: number) => boolean,
+) {
   const shown = new Map<number, Person>();
   /** The gesture last heard of, so that a bow is made once while its number is still coming. */
   const heard = new Map<number, number>();
@@ -20,7 +26,7 @@ export function startOthers(ctx: Ctx, crowd: Crowd, winter: boolean) {
       p.yaw = r.yaw;
       p.speed = Math.abs(r.speed);
       p.airborne = (r.flags & Flag.Air) !== 0;
-      const gesture = gestureOf(r.flags);
+      const gesture = children?.(r.x, r.z) ? 0 : gestureOf(r.flags);
       if (gesture !== (heard.get(r.id) ?? 0)) p.action = GESTURES[gesture];
       heard.set(r.id, gesture);
     }
