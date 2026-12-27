@@ -68,7 +68,8 @@ function game(outlines: number[][] = []) {
       update(1 / 60);
     }
   };
-  return { camera, player, people, carKeys, press, play, events };
+  const send = (e: Event) => void target.dispatchEvent(e);
+  return { camera, player, people, carKeys, press, send, play, events };
 }
 
 test('K changes clothes on foot and not in the car', () => {
@@ -109,6 +110,23 @@ test('getting in puts `player` back into the car', () => {
   assert.deepEqual(g.player.position.toArray(), [0, 0, 0]);
   assert.equal(g.people.size, 0);
   assert.ok([...buttons.values()].every((b) => !b.off));
+});
+
+test('the door takes a moment, and typing is not a command', () => {
+  const g = game();
+  g.press('KeyG');
+  g.play(1);
+  g.press('KeyG');
+  g.play(0.6);
+  g.press('KeyG');
+  assert.equal(g.people.size, 0, 'just sat down');
+  g.play(1.2);
+  const typed = new Key('keydown', { code: 'KeyG' });
+  Object.defineProperty(typed, 'target', { value: { closest: () => ({}) } });
+  g.send(typed);
+  assert.equal(g.people.size, 0);
+  g.press('KeyG');
+  assert.equal(g.people.size, 1);
 });
 
 test('no getting out into a wall or out of a moving car', () => {

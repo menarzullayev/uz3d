@@ -67,6 +67,8 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd) {
   let w = walker(0, 0, 0, 0);
   /** Seconds until the person is out of the car or in it. */
   let wait = 0;
+  /** The server takes one door a second: getting out right after getting in would leave the car at the wrong place. */
+  let shut = 0;
   const held = new Set<keyof Keys>();
 
   const button = document.createElement('button');
@@ -123,6 +125,7 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd) {
     player.yaw = car.yaw;
     player.speed = 0;
     player.onFoot = false;
+    shut = 1.1;
     show();
   }
   /** The person as everybody else is told of them. */
@@ -148,7 +151,7 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd) {
 
   function toggle() {
     if (state === 'car') {
-      if (Math.abs(player.speed) > 0.5) return; // nobody gets out of a moving car
+      if (shut > 0 || Math.abs(player.speed) > 0.5) return; // nobody gets out of a moving car
       const spot = doorSpot(player.position.x, player.position.z, player.yaw, halfWidth());
       if (!reachable(walls, player.position.x, player.position.z, spot)) return; // a wall or a tree at the door
       leave();
@@ -175,6 +178,8 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd) {
 
   // drive.ts hears the same keys and pads, and pays no attention to them while `player.onFoot`.
   addEventListener('keydown', (e) => {
+    // Typing in the map search is not walking.
+    if ((e.target as Element | null)?.closest?.('input, textarea, [contenteditable]')) return;
     if (e.code === 'KeyG' && !e.repeat) toggle();
     if (e.code === 'KeyK' && !e.repeat) change();
     if (state !== 'car' && e.code in KEYS) {
@@ -196,6 +201,7 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd) {
   const want = new THREE.Vector3();
   const gaze = new THREE.Vector3();
   return (dt: number) => {
+    shut -= dt;
     if (state === 'car' || !me) return;
     if (state === 'foot') {
       const keys = Object.fromEntries(Object.values(KEYS).map((k) => [k, held.has(k)])) as unknown as Keys;
