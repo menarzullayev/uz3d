@@ -8,24 +8,24 @@
     "low": [
       {
         "path": "cars/hero-low-taksi.glb",
-        "bytes": 208532,
-        "sha256": "84f1dca65dbf4b5f2041be36460389e03899b3e98269e22437443f17487394a4",
+        "bytes": 208536,
+        "sha256": "053127995ddd9829b217675d3d0e4bd126bbfc5a38f5f39a1dc4c194393c95a2",
         "triangles": 17992
       }
     ],
     "mid": [
       {
         "path": "cars/hero-high-taksi.glb",
-        "bytes": 617676,
-        "sha256": "935586992ae8486dd0e16bba7143ecccf4c8e38f3582b9da346531b629a6e04a",
+        "bytes": 617680,
+        "sha256": "9df1a3f1d1d7e690a736e00e62aee48cefb6aaf1d3e0c9a38e0c7583e425c54f",
         "triangles": 59963
       }
     ],
     "high": [
       {
         "path": "cars/hero-high-taksi.glb",
-        "bytes": 617676,
-        "sha256": "935586992ae8486dd0e16bba7143ecccf4c8e38f3582b9da346531b629a6e04a",
+        "bytes": 617680,
+        "sha256": "9df1a3f1d1d7e690a736e00e62aee48cefb6aaf1d3e0c9a38e0c7583e425c54f",
         "triangles": 59963
       }
     ]

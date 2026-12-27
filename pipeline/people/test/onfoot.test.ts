@@ -50,11 +50,13 @@ function game(outlines: number[][] = [], places: unknown[] = []) {
   const camera = new THREE.PerspectiveCamera();
   const player = { position: new THREE.Vector3(), yaw: 0, speed: 0, car: 'cobalt', onFoot: false, flags: 0 };
   /** One parked car of the city, not there until a test says so. */
-  const cars = { matrices: new Float32Array(16), count: 0 };
+  const cars = { matrices: new Float32Array(16), count: 0, size: new Float32Array([0.87, 1.5, 2.24]) };
   const services: Record<string, unknown> = {
     player,
     world: { outlines, trunks: [], cars },
     fleet: { info: { cobalt: { width: 1.74, length: 4.47 } }, size: new Float32Array([0.87, 1.5, 2.24]) },
+    // What one walks into: here the painted car, the one car there is.
+    solidCars: cars,
   };
   const events = new Map<string, (place?: object) => void>();
   /** What the feature has told the others. */
@@ -118,6 +120,20 @@ test('on foot `player` is the person, the camera follows, and the car keeps its 
   assert.deepEqual(g.player.position.toArray(), me.position.toArray());
   assert.ok(g.camera.position.distanceTo(me.position) < 5, `camera ${g.camera.position.z}`);
   assert.ok([...buttons.values()].every((b) => b.off));
+});
+
+test('somebody on foot walks into the solid cars, not through them', () => {
+  const g = game();
+  // A car across the way, 4 m ahead: the server's, or a painted one; the walker is not told which.
+  g.cars.count = 1;
+  g.cars.matrices.set([0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 4, 1]);
+  g.cars.size.set([0.9, 1.5, 3]);
+  g.press('KeyG');
+  g.play(1);
+  g.press('KeyW');
+  g.play(6);
+  const [me] = g.people;
+  assert.ok(me.position.z > 1 && me.position.z < 3.2, `walked ${me.position.z}`);
 });
 
 test('getting in puts `player` back into the car', () => {

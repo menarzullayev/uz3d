@@ -10,6 +10,7 @@ import {
   readSnapshot,
   type Seen,
   slowFromClient,
+  slowFromServer,
   snapshotBytes,
   writeInput,
   writeSlow,
@@ -79,4 +80,12 @@ test('a gesture is read only from people on foot, and never as a lamp of a car',
   assert.equal(gestureOf(Flag.OnFoot | Flag.Talking), Gesture.None);
   assert.equal(gestureOf(Flag.Lights | Flag.Brake), Gesture.None, 'a car with its lamps on does not dance');
   for (const g of Object.values(Gesture)) assert.ok(g < Flag.OnFoot);
+});
+
+test('a welcome may tell the plate and the version of the city, and need not', () => {
+  const spawn: [number, number, number, number] = [0, 0, 0, 0];
+  const plain = { type: 'welcome' as const, id: 1, city: 'whole', spawn };
+  for (const m of [plain, { ...plain, plate: '01 A 123 BC', tiles: 'tas-261225-10' }])
+    assert.deepEqual(readSlow(slowFromServer, writeSlow(m)), m);
+  assert.equal(readSlow(slowFromServer, writeSlow({ ...plain, tiles: 'x'.repeat(41) })), undefined);
 });

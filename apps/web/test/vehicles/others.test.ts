@@ -43,12 +43,19 @@ test('people and strangers are left out, cars stand on their wheels, lamps follo
     guests: (list: Parameters<Fleet['guests']>[0]) => {
       drawn = list;
     },
+    kindOf: () => 'damas',
   };
+  const day = { dark: { value: 0 } };
+  // One painted car of the small city, 30 m away.
+  const painted = new Float32Array(new THREE.Matrix4().makeTranslation(30, 0, 0).elements);
   const ctx = {
-    stage: { scene, camera: { position: new THREE.Vector3() }, quality: { far: 500 } },
+    stage: { scene, day, camera: { position: new THREE.Vector3() }, quality: { far: 500, tier: 'low' } },
     params: new URLSearchParams(),
-    find: (name: string) => (name === 'player' ? player : { state: 'in', others: () => others }),
+    find: (name: string) =>
+      name === 'player' ? player : name === 'link' ? { state, others: () => others } : undefined,
+    use: (name: string) => (name === 'now' ? () => 0 : { cars: { count: 1, matrices: painted } }),
   };
+  let state = 'in';
   const update = drawOthers(ctx as unknown as Ctx, fleet as unknown as Fleet, solid);
   update(0.016);
   // 2 is a person, 3 a walker, 4 an unknown model, 5 the car this player left and draws itself.
@@ -77,4 +84,28 @@ test('people and strangers are left out, cars stand on their wheels, lamps follo
   others = [car(7, 'traffic', 'car-damas', 10)];
   drawOthers(ctx as unknown as Ctx, fleet as unknown as Fleet, solid)(0.016);
   assert.equal(drawn[0].at.elements[13], 0);
+
+  // Night: the traffic drives with its lamps on and lights the road, a parked car stays dark.
+  day.dark.value = 1;
+  player.flags = 0;
+  others = [car(7, 'traffic', 'car-damas', 10), car(8, 'parked', 'car-damas', 20)];
+  const night = new THREE.Scene();
+  ctx.stage.scene = night;
+  const dusk = drawOthers(ctx as unknown as Ctx, fleet as unknown as Fleet, solid);
+  dusk(0.016);
+  const [lit, patches] = night.children as THREE.InstancedMesh[];
+  assert.equal(lit.count, 4);
+  assert.equal(patches.count, 1);
+  // The player's own lamps: without a real light, a patch too.
+  player.flags = Flag.Lights;
+  dusk(0.016);
+  assert.equal(lit.count, 8);
+  assert.equal(patches.count, 2);
+  // Alone, the painted cars are the traffic.
+  state = 'out';
+  others = [];
+  player.flags = 0;
+  dusk(0.016);
+  assert.equal(lit.count, 4);
+  assert.equal(patches.count, 1);
 });

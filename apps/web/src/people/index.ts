@@ -11,7 +11,7 @@ import { startMahalla } from './mahalla.ts';
 import { startOnFoot } from './onfoot.ts';
 import { startOthers } from './others.ts';
 import { AROUND, startPedestrians } from './pedestrians.ts';
-import type { Place } from './places.ts';
+import { type Place, porchesOf } from './places.ts';
 
 declare module '../engine/feature.ts' {
   interface Services {
@@ -45,8 +45,12 @@ export const people: Feature = {
     }
     scene.add(crowd.mesh);
     ctx.provide('people', crowd);
+    // Kept in the repository, so that the game has them all and asks for nothing that may not be there.
+    const places = Object.values(
+      import.meta.glob<Place>('../../../../assets/places/*.json', { eager: true, import: 'default' }),
+    );
     // The streamed city has real ground. The tiles are followed as the car's physics follows them, around the camera.
-    const ground = ctx.params.get('world') === 'tiles' ? createGround() : undefined;
+    const ground = ctx.params.get('world') === 'tiles' ? createGround(porchesOf(places)) : undefined;
     if (ground) {
       // It only ever calls `add` and `remove`.
       const load = await followTiles(ground as unknown as Parameters<typeof followTiles>[0]);
@@ -59,10 +63,6 @@ export const people: Feature = {
         void load(position.x, position.z);
       };
     }
-    // Kept in the repository, so that the game has them all and asks for nothing that may not be there.
-    const places = Object.values(
-      import.meta.glob<Place>('../../../../assets/places/*.json', { eager: true, import: 'default' }),
-    );
     if (ctx.find('player') && ctx.find('fleet')) {
       const furniture: Parameters<typeof startOnFoot>[3] = (near, x, z) => mahalla?.boxes(near, x, z);
       onFoot = startOnFoot(ctx, crowd, ground, furniture, places);

@@ -3,11 +3,13 @@
 import { MAX_SEEN } from '@uz3d/core';
 import type { Pose } from '@uz3d/core/physics';
 import { STREET_PAINTS } from '@uz3d/core/physics/paints';
+import { plateFor } from '@uz3d/core/physics/plates';
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { SKY } from '../engine/stage.ts';
+import { createPlates, type PlateSpot, plateSpot } from './plates.ts';
 
 type Corner = 'fl' | 'fr' | 'rl' | 'rr';
 /** One entry of vehicles.json, written by pipeline/cars. */
@@ -81,6 +83,8 @@ export async function loadFleet(
     uHurt: { value: -1 },
     uDamage: { value: new THREE.Vector4() },
     uHalf: { value: new THREE.Vector3(1, 1, 2) },
+    /** The player's model's number plates: height and distance from the middle of the front one, then of the rear. */
+    uPlate: { value: new THREE.Vector4() },
   };
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, hurt);
@@ -94,6 +98,10 @@ export async function loadFleet(
           vec4 in_ = uDamage * vec4(
             smoothstep( uHalf.z - .8, uHalf.z, position.z ), smoothstep( uHalf.z - .8, uHalf.z, -position.z ),
             smoothstep( uHalf.x - .4, uHalf.x, position.x ), smoothstep( uHalf.x - .4, uHalf.x, -position.x ) );
+          // the body behind a number plate stays whole: the plate is a mesh of its own and would hang in the air
+          vec2 plate = position.z > 0. ? uPlate.xy : uPlate.zw;
+          in_.xy *= max( max( smoothstep( .3, .42, abs( position.x ) ), smoothstep( .09, .2, abs( position.y - plate.x ) ) ),
+            smoothstep( .15, .3, abs( abs( position.z ) - plate.y ) ) );
           float fold = .55 + .45 * sin( position.x * 9. + position.y * 13. ) * sin( position.z * 11. + position.y * 7. );
           transformed.z += ( in_.y - in_.x ) * .28 * fold;
           transformed.x += ( in_.w - in_.z ) * .16 * fold;
@@ -105,7 +113,7 @@ export async function loadFleet(
       )
       .replace(
         '#include <color_pars_vertex>',
-        '#include <color_pars_vertex>\nattribute vec4 _surf; varying vec4 vSurf; varying vec3 vPaint; varying float vUp;\nuniform int uHurt; uniform vec4 uDamage; uniform vec3 uHalf; varying float vHurt, vBroken; varying vec3 vBody;',
+        '#include <color_pars_vertex>\nattribute vec4 _surf; varying vec4 vSurf; varying vec3 vPaint; varying float vUp;\nuniform int uHurt; uniform vec4 uDamage; uniform vec3 uHalf; uniform vec4 uPlate; varying float vHurt, vBroken; varying vec3 vBody;',
       )
       .replace(
         '#include <color_vertex>',
@@ -114,17 +122,20 @@ export async function loadFleet(
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <color_pars_fragment>',
-        '#include <color_pars_fragment>\nvarying vec4 vSurf; varying vec3 vPaint; varying float vUp; float paint;\nvarying float vHurt, vBroken; varying vec3 vBody; float scar;',
+        '#include <color_pars_fragment>\nvarying vec4 vSurf; varying vec3 vPaint; varying float vUp; float paint;\nvarying float vHurt, vBroken; varying vec3 vBody;',
       )
       .replace(
         '#include <color_fragment>',
         `paint = diffuseColor.a * vColor.a; diffuseColor.rgb *= vColor.rgb * mix( vec3( 1. ), vPaint, paint ); diffuseColor.a = 1.;
-        scar = sin( vBody.x * 23. + 2. * sin( vBody.y * 31. ) ) * sin( vBody.z * 19. + vBody.y * 29. );
-        diffuseColor.rgb *= 1. - vHurt * ( .15 + .35 * step( .7, scar ) );`,
+        // only a dented car pays for its scars, and below for its cracks: every other pixel skips them
+        if ( vHurt > 0. ) {
+          float scar = sin( vBody.x * 23. + 2. * sin( vBody.y * 31. ) ) * sin( vBody.z * 19. + vBody.y * 29. );
+          diffuseColor.rgb *= 1. - vHurt * ( .15 + .35 * step( .7, scar ) );
+        }`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
-        'bool pictured = vSurf.a > .9; float shine = pictured ? smoothstep( .62, .72, vUp ) * ( 1. - smoothstep( .05, .2, dot( diffuseColor.rgb, vec3( .33 ) ) ) ) : vSurf.b; float roughnessFactor = mix( mix( vSurf.r, .06, shine ), .28, paint ); vec2 hole = vec2( vBody.x + ( abs( vBody.x ) > .65 ? vBody.z : 0. ) - .2, vBody.y - 1.15 ); float far_ = length( hole ), turn = atan( hole.y, hole.x ); float spokes = step( abs( fract( turn * 1.75 + .11 * sin( far_ * 37. ) + .06 * sin( far_ * 89. ) ) - .5 ) * far_, .016 ); float rings = step( abs( fract( far_ * 6. + .18 * sin( turn * 11. ) ) - .5 ), .06 ) * step( far_, .42 ); float crack = vBroken > .35 ? shine * max( spokes, rings ) : 0.; diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .5 ), crack ); roughnessFactor = mix( roughnessFactor, .7, crack );',
+        'bool pictured = vSurf.a > .9; float shine = pictured ? smoothstep( .62, .72, vUp ) * ( 1. - smoothstep( .05, .2, dot( diffuseColor.rgb, vec3( .33 ) ) ) ) : vSurf.b; float roughnessFactor = mix( mix( vSurf.r, .06, shine ), .28, paint ); if ( vBroken > .35 && shine > 0. ) { vec2 hole = vec2( vBody.x + ( abs( vBody.x ) > .65 ? vBody.z : 0. ) - .2, vBody.y - 1.15 ); float far_ = length( hole ), turn = atan( hole.y, hole.x ); float spokes = step( abs( fract( turn * 1.75 + .11 * sin( far_ * 37. ) + .06 * sin( far_ * 89. ) ) - .5 ) * far_, .016 ); float rings = step( abs( fract( far_ * 6. + .18 * sin( turn * 11. ) ) - .5 ), .06 ) * step( far_, .42 ); float crack = shine * max( spokes, rings ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .5 ), crack ); roughnessFactor = mix( roughnessFactor, .7, crack ); }',
       )
       .replace(
         '#include <metalnessmap_fragment>',
@@ -209,6 +220,13 @@ export async function loadFleet(
   spot.renderOrder = 1;
   spot.count = count;
   mesh.add(spot);
+  // Each near car's own number. Models without findable plates keep the painted one.
+  const spots = new Map(kinds.map((k) => [k, plateSpot(meshes.get(`${k}_0`)!, info[k].height)])),
+    plates = createPlates(POOL + 1 + MAX_SEEN);
+  mesh.add(plates.mesh);
+  const numbers = cars.map((_, n) => plateFor(1_000_000 + n));
+  let ownPlate = plateFor(0),
+    theirs: [text: string, at: THREE.Matrix4, spot: PlateSpot, away: number][] = [];
   let stills = 0;
   const under = (n: number, k: string, body: THREE.Matrix4) => {
     spot.setMatrixAt(
@@ -268,6 +286,10 @@ export async function loadFleet(
     update(traffic: Float32Array, eye: { x: number; y: number; z: number }, far: number) {
       const before = used;
       used = 0;
+      plates.begin();
+      // The player's own first: it is in the middle of the screen and must not be the one left out in a crowd.
+      const own = spots.get(mineKind);
+      if (mine >= 0 && own) plates.add(ownPlate, mesh.getMatrixAt(mine, M), own);
       for (const [n, c] of cars.entries()) {
         const o = n * 16,
           x = traffic[o + 12],
@@ -298,8 +320,13 @@ export async function loadFleet(
             if (used >= before) mesh.setVisibleAt(pool[used * 4 + i], true);
           });
           used++;
+          const at = spots.get(c.k);
+          if (at) plates.add(numbers[n], B, at);
         }
       }
+      // The others as their last call to `guests` left them.
+      for (const [text, at, spot] of theirs) plates.add(text, at, spot);
+      plates.end();
       for (let k = used; k < before; k++) for (let i = 0; i < 4; i++) mesh.setVisibleAt(pool[k * 4 + i], false);
       spot.instanceMatrix.needsUpdate = true;
     },
@@ -347,13 +374,16 @@ export async function loadFleet(
       hurt.uHurt.value = mine;
       hurt.uDamage.value.set(...p.damage);
       hurt.uHalf.value.set(info[mineKind].width / 2, info[mineKind].height, info[mineKind].length / 2);
+      // A model without plates is dented all over.
+      const at = spots.get(mineKind);
+      hurt.uPlate.value.set(at?.frontY ?? -1e3, at?.front ?? 0, at?.backY ?? -1e3, at?.back ?? 0);
       CORNERS.forEach((c, i) =>
         wheel(POOL * 4 + i, mineKind, `${mineFine}${c}` as Corner, B, p.spin, i < 2 ? p.steer : 0, -p.susp[i]),
       );
     },
     /** Draws the cars of everybody else. Matrices have the wheels on the road at y = 0, as the models do. */
     guests(
-      list: readonly { kind: string; at: THREE.Matrix4; paint?: number; spin: number; steer: number }[],
+      list: readonly { kind: string; at: THREE.Matrix4; paint?: number; plate: string; spin: number; steer: number }[],
       eye: { x: number; y: number; z: number },
       far: number,
     ) {
@@ -363,6 +393,7 @@ export async function loadFleet(
         for (let i = count + (mine < 0 ? 0 : 1); i < count + 1 + MAX_SEEN; i++) spot.setMatrixAt(i, NOTHING);
         spot.count = count + 1 + MAX_SEEN;
       }
+      theirs = [];
       for (let g = 0; g < Math.max(n, shownGuests); g++) {
         const { body, wheels } = (guests[g] ??= guest()),
           car = g < n ? list[g] : undefined,
@@ -379,6 +410,8 @@ export async function loadFleet(
         mesh.setColorAt(body, info[car.kind].paintable ? paints.set(car.paint ?? 0xf3f3f0) : WHITE);
         mesh.setMatrixAt(body, car.at);
         under(count + 1 + g, car.kind, car.at);
+        const at = spots.get(car.kind);
+        if (lod === 0 && at) theirs.push([car.plate, car.at, at, d]);
         if (lod === 0)
           CORNERS.forEach((c, i) => {
             const w = info[car.kind].wheels[c];
@@ -390,8 +423,16 @@ export async function loadFleet(
             mesh.setMatrixAt(wheels[i], M);
           });
       }
+      // Nearest first: in a crowd there are not numbers for all, and the far ones are the ones to go without.
+      theirs.sort((a, b) => a[3] - b[3]);
       shownGuests = n;
       spot.instanceMatrix.needsUpdate = true;
+    },
+    /** Which vehicle the painted car `n` of the traffic is. */
+    kindOf: (n: number) => cars[n].k,
+    /** The number on the player's own car. */
+    plate(text: string) {
+      ownPlate = text;
     },
     /** Where the player's own car is drawn, wheels on the road at y = 0; undefined before there is one. */
     own(out: THREE.Matrix4) {

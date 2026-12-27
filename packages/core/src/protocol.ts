@@ -206,6 +206,10 @@ export const slowFromServer = z.discriminatedUnion('type', [
     city: z.string(),
     /** x, y, z, yaw: the client puts its player there. */
     spawn: z.tuple([z.number(), z.number(), z.number(), z.number()]),
+    /** The number of the player's own car, the one others see in its look. */
+    plate: z.string().max(12).optional(),
+    /** `version` of the city's manifest the server has read. A page with another one has other walls: it reloads. */
+    tiles: z.string().max(40).optional(),
   }),
   z.object({ type: z.literal('seen'), list: z.array(appearance) }),
   z.object({ type: z.literal('gone'), ids: z.array(z.number().int()) }),
