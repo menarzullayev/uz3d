@@ -170,7 +170,7 @@ function AccountWindow({ lang, account, line, onClose }: Props) {
 
         {me && (
           <SanctionList
-            key={me.code}
+            key={`sanctions ${me.code}`}
             lang={lang}
             account={account}
             // not `ask`: it takes the account off the screen, and what was being written with it
@@ -254,7 +254,7 @@ function AccountWindow({ lang, account, line, onClose }: Props) {
           ))}
 
         {me && (
-          <details key={me.code}>
+          <details key={`data ${me.code}`}>
             <summary>{t('account.data')}</summary>
             <button type="button" className="uz-btn" disabled={busy} onClick={download}>
               {t('account.export')}
