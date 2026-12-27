@@ -141,6 +141,9 @@ const play: Feature = {
       }
       line.geometry.dispose();
       line.geometry = ribbon(job?.route ?? [], 1.8, 0.3);
+      // A job that has ended is still `job` for its message, but has nowhere to go to.
+      const to = live(job) ? job : undefined;
+      ctx.find('minimap')?.show(to?.target, to?.route);
       draw();
     };
 
