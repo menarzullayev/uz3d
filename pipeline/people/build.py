@@ -94,6 +94,8 @@ def colour_of(body, rgb):
         return (*rgb, 0)
     base = luminance(hex_rgb(BASE[body][name]))
     shade = max(0.25, min(2.0, (luminance(rgb) + 12) / (base + 12)))
+    if name == 'bottom':
+        shade = max(shade, 0.94)  # the sources paint folds nearly black: seen as bands at the knees and hips
     return (round(shade / 2 * 255), 0, 0, REGIONS[name])
 
 

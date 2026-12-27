@@ -1,11 +1,13 @@
-// Connects the play rules of @uz3d/core to the game server: the streets from the city files, joins, messages, ticks.
+// Connects the play rules of @uz3d/core to the game server: the streets from the city files, the saved state of a
+// player, joins, messages, ticks.
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Building, cityRoads, createPlay, footprint, type Road, streetsOf } from '@uz3d/core/rules/index';
 // @ts-expect-error plain JavaScript helper shared with the command line tools
 import { assetsDir } from '../../../../tools/home.mjs';
-import type { GameCtx, GameFeature } from '../feature.ts';
+import type { GameCtx, GameFeature, Player } from '../feature.ts';
+import type { Saves } from '../save/saves.ts';
 
 /** Drivable streets of the prototype city file: [width, 0 = for cars, points], everything in decimetres. */
 export function prototypeRoads(json: string): Road[] {
@@ -33,39 +35,86 @@ export function prototypeBuildings(json: string): Building[] {
 }
 
 let server: GameCtx;
-let rules: ReturnType<typeof createPlay>;
+/** Nothing until the database has said who owns what: rules made without that would sell owned buildings again. */
+let rules: ReturnType<typeof createPlay> | undefined;
+let open: () => Promise<void>;
+/** Nothing without a database: then nothing is kept and everybody is a newcomer. */
+let saves: Saves | undefined;
+/** By body id: players not seated yet, because their saved state could not be read or their old seat is still taken. */
+const waiting = new Map<number, Player>();
+let tried = 0;
+/** Players a message did not reach (a slow reader): a little later they are told everything again. */
+const behind = new Set<number>();
+
+/** Somebody whose state cannot be read is not seated: taken for a newcomer, they would start with an empty wallet. */
+async function seat(p: Player) {
+  if (!rules) return;
+  const saved = await saves?.load(p.account);
+  const { id } = p.body;
+  if (waiting.get(id) !== p) return; // has left meanwhile, or an earlier try has seated them
+  // Only what was loaded is kept: a guest without a ticket has no account.
+  if (!rules.join(id, p.account, p.body, { ...saved, guest: !saved })) return;
+  waiting.delete(id);
+  rules.command(id, { type: 'me' }, server.now());
+}
+
+const report = (e: unknown) => console.error('play: the database did not answer,', (e as Error).message);
 
 const play: GameFeature = {
   name: 'play',
-  start(ctx) {
+  after: ['save'],
+  async start(ctx) {
     server = ctx;
+    saves = ctx.find('saves');
     const read = (...file: string[]) => readFileSync(path.join(assetsDir() as string, ...file), 'utf8');
     // Jobs must lie on what the client shows: the small prototype, unless the server is started for the whole city.
     const whole = (process.env.GAME_CITY ?? 'prototype') !== 'prototype';
     // shortcut: buildings are still the prototype's; take them from the logic tiles when the whole city is shown.
     const city = read('city', 'prototype', 'scene.json');
-    // shortcut: nothing is stored yet, money lasts as long as the connection; give `store` once db has accounts.
-    rules = createPlay({
-      streets: streetsOf(whole ? cityRoads(read('build', 'city', 'roads.json')) : prototypeRoads(city)),
-      buildings: prototypeBuildings(city),
-      send: (id, events) => ctx.say(id, { type: 'play', events }),
-      random: Math.random,
-      newId: randomUUID,
-    });
+    const streets = streetsOf(whole ? cityRoads(read('build', 'city', 'roads.json')) : prototypeRoads(city));
+    const buildings = prototypeBuildings(city);
+    open = async () => {
+      const deeds = await saves?.deeds();
+      rules ??= createPlay({
+        store: saves?.store,
+        deeds,
+        streets,
+        buildings,
+        send: (id, events) => {
+          if (!ctx.say(id, { type: 'play', events })) behind.add(id);
+        },
+        random: Math.random,
+        newId: randomUUID,
+      });
+    };
+    // A database that is not up yet must not leave the city without the game until the next restart.
+    await open().catch(report);
   },
-  join({ account, body, guest }) {
-    if (rules.join(body.id, account, body, { guest })) rules.command(body.id, { type: 'me' }, server.now());
+  join(p) {
+    waiting.set(p.body.id, p);
+    return seat(p);
   },
   leave({ body }) {
-    rules.leave(body.id);
+    waiting.delete(body.id);
+    rules?.leave(body.id);
+    behind.delete(body.id); // after leave, whose last words reach nobody
   },
   message({ body }, m) {
     if (m.type !== 'play') return false;
-    rules.command(body.id, m.cmd, server.now());
+    rules?.command(body.id, m.cmd, server.now());
     return true;
   },
   tick() {
-    rules.tick(server.now());
+    const now = server.now();
+    rules?.tick(now);
+    if (now - tried < 5000) return;
+    tried = now;
+    if (!rules) return void open().catch(report);
+    for (const p of waiting.values()) seat(p).catch(report);
+    // Whoever still reads too slowly is put back by `send`.
+    const late = [...behind];
+    behind.clear();
+    for (const id of late) rules.command(id, { type: 'me' }, now);
   },
 };
 export default play;

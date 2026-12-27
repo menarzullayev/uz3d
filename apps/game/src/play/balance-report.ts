@@ -1,4 +1,6 @@
-/** Prints what 90 days of made-up players do to the money: `node apps/game/src/play/balance-report.ts`. */
+/**
+ * Prints what 90 days of made-up players do to the money: `node apps/game/src/play/balance-report.ts [players] [days]`.
+ */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { simulate } from '@uz3d/core/rules/balance';
@@ -34,3 +36,4 @@ console.log(
 console.log(`buildings owned: ${r.deeds}; rent pays a building back in ${r.paybackDays} days`);
 console.log(`players with no room for another building: ${(100 * r.full).toFixed(0)} %`);
 console.log(`last ten days: work ${soums(r.last.work)}, rent ${soums(r.last.rent)}, bought ${soums(r.last.bought)}`);
+console.log(`peak memory ${Math.round(process.resourceUsage().maxRSS / 1024)} MB`);

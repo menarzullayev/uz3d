@@ -189,6 +189,8 @@ export const appearance = z.object({
   model: z.string(),
   paint: z.number().int().optional(),
   plate: z.string().max(12).optional(),
+  /** Public code of the account, for players who have one: to report or block somebody one sees. */
+  code: z.string().max(16).optional(),
 });
 export type Appearance = z.infer<typeof appearance>;
 export const slowFromServer = z.discriminatedUnion('type', [
