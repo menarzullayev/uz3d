@@ -59,8 +59,8 @@ def run(base, who, command):
         if not waited or time.monotonic() - said > 60: said = time.monotonic(); print(f'navbat: hozir {holder(info)}, kutildi {said - t0:.0f} s', flush=True); waited = True
         time.sleep(1)
     try:
-        room(float(os.environ.get('UZ3D_NEED_GB', 5)), float(os.environ.get('UZ3D_PATIENCE', 900)))
-        info.write_text(json.dumps(dict(kim=who, pid=os.getpid(), boshlandi=time.strftime('%Y-%m-%d %H:%M:%S'))), encoding='utf-8'); return start(command, f).wait()
+        info.write_text(json.dumps(dict(kim=who, pid=os.getpid(), boshlandi=time.strftime('%Y-%m-%d %H:%M:%S'))), encoding='utf-8')
+        room(float(os.environ.get('UZ3D_NEED_GB', 5)), float(os.environ.get('UZ3D_PATIENCE', 900))); return start(command, f).wait()
     finally:
         try: info.unlink(missing_ok=True)
         except OSError: pass  # somebody is reading it
