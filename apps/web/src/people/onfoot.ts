@@ -45,6 +45,7 @@ export function startOnFoot(
   const player = ctx.use('player');
   const world = ctx.use('world');
   const fleet = ctx.use('fleet');
+  const cars = ctx.use('solidCars');
   const winter = winterAt(ctx.params.get('season'), Date.now());
   // What was worn last time, or what suits the season. ?me=worker wins over both.
   const asked = (ctx.params.get('me') ?? read(LOOK_KEY)) as Kind | null;
@@ -63,7 +64,7 @@ export function startOnFoot(
   const solids = solid((near, x, z) => {
     near(own());
     furniture?.(near, x, z);
-    const { matrices, count } = world.cars;
+    const { matrices, count, size } = cars;
     for (let i = 0; i < count; i++) {
       const m = i * 16;
       if (Math.abs(matrices[m + 12] - x) > 8 || Math.abs(matrices[m + 14] - z) > 8) continue;
@@ -71,8 +72,8 @@ export function startOnFoot(
         x: matrices[m + 12],
         z: matrices[m + 14],
         yaw: Math.atan2(matrices[m + 8], matrices[m + 10]),
-        halfWidth: fleet.size[i * 3],
-        halfLength: fleet.size[i * 3 + 2],
+        halfWidth: size[i * 3],
+        halfLength: size[i * 3 + 2],
       });
     }
   });
