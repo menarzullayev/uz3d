@@ -62,7 +62,8 @@ export default defineConfig({
   ],
   build: {
     target: 'es2023',
-    // not linked from the scripts: `staging.mjs faults` reads them to say where in the source a fault was
+    // not linked from the scripts: `staging.mjs faults` reads them to say where in the source a fault was. They are
+    // served like any file: the repository is public, so they tell nobody anything new
     sourcemap: 'hidden',
     assetsDir: 'code',
     chunkSizeWarningLimit: 4000,

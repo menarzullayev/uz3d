@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createReporter, deviceOf } from '../src/faults.ts';
+import { alsoTell, createReporter, deviceOf } from '../src/faults.ts';
 
 const facts = () => ({ release: 'r1', city: 'tas-1', tier: 'low', device: 'phone Android Chrome 141' });
 function rig() {
@@ -46,6 +46,21 @@ test("what a browser's extension breaks is not told; what is not an Error is", (
   assert.equal(sent.length, 0);
   reporter.fault('a plain word', 'at https://a.example/code/index.js:1:2');
   assert.equal(sent.length, 1);
+});
+
+test('console.error still writes, and an error in it is told; a reporter that fails does not break the caller', () => {
+  const { sent, reporter } = rig();
+  const written: unknown[][] = [];
+  const write = alsoTell((...what) => written.push(what), reporter);
+  write('nothing wrong');
+  write('the sound did not start:', failing('no audio'));
+  assert.equal(written.length, 2);
+  assert.equal(sent.length, 1);
+  const broken = createReporter(() => {
+    throw new Error('no network');
+  }, facts);
+  assert.doesNotThrow(() => alsoTell(() => {}, broken)(failing('x')));
+  assert.doesNotThrow(() => reporter.fault(Object.create(null)));
 });
 
 test('frames are told once, after two minutes on screen: the middle one and the slow ones', () => {

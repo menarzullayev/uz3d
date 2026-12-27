@@ -124,15 +124,19 @@ test('frames are kept with the kind of device and the build', async () => {
   });
 });
 
-test('a full table takes no new fault, and still counts the known ones', async () => {
+test('a full table makes room for a new fault by dropping the least met', async () => {
   await db.query(`insert into ops.client_error (fingerprint, message, last_seen_at)
     select 'full' || n, 'filler', now() from generate_series(1, 2000) n`);
   assert.equal(await fault('Error: one too many'), 204);
   assert.equal(await fault('Error: the same', { stack: `Error\n${frame('Build006')}` }), 204);
-  assert.equal((await rows(`select 1 from ops.client_error where message = 'Error: one too many'`)).length, 0);
+  assert.equal((await rows(`select 1 from ops.client_error where message = 'Error: one too many'`)).length, 1);
+  assert.equal((await rows('select 1 from ops.client_error')).length, 2000);
   const [{ occurrences }] = await rows(`select occurrences from ops.client_error where message = 'Error: the same'`);
   assert.equal(Number(occurrences), 6);
   await db.query(`delete from ops.client_error where message = 'filler'`);
+  await db.query(`delete from ops.client_error_sample s using ops.client_error e
+    where e.id = s.error_id and e.message = 'Error: one too many'`);
+  await db.query(`delete from ops.client_error where message = 'Error: one too many'`);
 });
 
 test('after 30 days faults and frame rates are gone, newer ones stay', async () => {

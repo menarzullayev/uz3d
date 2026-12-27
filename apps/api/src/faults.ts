@@ -11,7 +11,7 @@ import { z } from 'zod';
 import { Db } from './db.ts';
 import { Limit } from './limit.ts';
 
-/** No new fault is written beyond this many, and of one fault only the newest few devices are kept. */
+/** This many faults are kept, the most met ones, and of one fault only the newest few devices are kept. */
 const KEPT = 2000;
 const SAMPLES = 3;
 
@@ -51,28 +51,33 @@ export class FaultsController {
   private readonly all = new Limit(600, 3_600_000);
   constructor(private readonly db: Db) {}
 
-  private allow(req: FastifyRequest) {
-    if (!this.from.take(network(req.ip)) || !this.all.take('')) throw new HttpException('too many reports', 429);
+  /** Each kind has its own share of the hour: a flood of one does not shut out the others. */
+  private allow(req: FastifyRequest, kind: string) {
+    if (!this.from.take(network(req.ip)) || !this.all.take(kind)) throw new HttpException('too many reports', 429);
   }
 
   @Post()
   @HttpCode(204)
   async fault(@Body({ schema: FAULT_BODY }) body: z.infer<typeof FAULT_BODY>, @Req() req: FastifyRequest) {
-    this.allow(req);
+    this.allow(req, 'fault');
     const message = scrub(body.message, FAULT.message).replace(/\s+/g, ' ');
     const stack = scrub(body.stack, FAULT.stack).split('\n').slice(0, FAULT.lines).join('\n');
     const print = fingerprint(message, stack);
+    // room for a new one: the least met, longest ago, goes, so that a flood of made-up ones cannot shut out real ones
+    await sql`
+      with old as (select id from ops.client_error
+          where not exists (select from ops.client_error where fingerprint = ${print})
+          order by occurrences desc, last_seen_at desc offset ${KEPT - 1}),
+        samples as (delete from ops.client_error_sample where error_id in (select id from old))
+      delete from ops.client_error where id in (select id from old)`.execute(this.db.q);
     const { rows } = await sql<{ id: string }>`
       insert into ops.client_error as e
         (fingerprint, message, first_release, last_release, occurrences, sessions, last_seen_at)
-      select ${print}, ${message}, ${body.release}, ${body.release}, 1, 1, now()
-      where (select count(*) from ops.client_error) < ${KEPT}
-        or exists (select from ops.client_error where fingerprint = ${print})
+      values (${print}, ${message}, ${body.release}, ${body.release}, 1, 1, now())
       on conflict (fingerprint) do update set occurrences = e.occurrences + 1, sessions = e.sessions + 1,
         last_release = excluded.last_release, last_seen_at = now(), updated_at = now()
       returning id`.execute(this.db.q);
-    const id = rows[0]?.id;
-    if (!id) return;
+    const [{ id }] = rows;
     const context = JSON.stringify({
       release: body.release,
       city: body.city,
@@ -91,7 +96,7 @@ export class FaultsController {
   @Post('frames')
   @HttpCode(204)
   async frames(@Body({ schema: FRAMES_BODY }) body: z.infer<typeof FRAMES_BODY>, @Req() req: FastifyRequest) {
-    this.allow(req);
+    this.allow(req, 'frames');
     await this.db.q
       .insertInto('ops.perf_sample')
       .values({

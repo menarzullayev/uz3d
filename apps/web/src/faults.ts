@@ -47,16 +47,19 @@ export function createReporter(send: (path: string, body: object) => void, facts
       if (steps.length > FAULT.steps) steps.shift();
     },
     fault(error: unknown, at = '') {
-      const e = error instanceof Error ? error : new Error(String(error));
-      const raw = e.stack || at;
-      // what an extension of the browser breaks is not ours
-      if (/(chrome|moz|safari-web)-extension:/.test(raw)) return;
-      const message = scrub(`${e.name}: ${e.message}`.replace(/\s+/g, ' '), FAULT.message);
-      const stack = scrub(raw.split('\n').slice(0, FAULT.lines).join('\n'), FAULT.stack);
-      const key = `${message}\n${stack.split('\n', 2)[1] ?? ''}`;
-      if (told.size >= MOST || told.has(key)) return;
-      told.add(key);
-      send('faults', { message, stack, ...facts(), steps: [...steps] });
+      // whoever reports must never be what breaks: the game's own console.error comes here
+      try {
+        const e = error instanceof Error ? error : new Error(String(error));
+        const raw = e.stack || at;
+        // what an extension of the browser breaks is not ours
+        if (/(chrome|moz|safari-web)-extension:/.test(raw)) return;
+        const message = scrub(`${e.name}: ${e.message}`.replace(/\s+/g, ' '), FAULT.message);
+        const stack = scrub(raw.split('\n').slice(0, FAULT.lines).join('\n'), FAULT.stack);
+        const key = `${message}\n${stack.split('\n', 2)[1] ?? ''}`;
+        if (told.size >= MOST || told.has(key)) return;
+        told.add(key);
+        send('faults', { message, stack, ...facts(), steps: [...steps] });
+      } catch {}
     },
     /** `ms` since the frame before; only time on screen counts. */
     frame(ms: number, loadMs: number) {
@@ -74,6 +77,15 @@ export function createReporter(send: (path: string, body: object) => void, facts
 }
 
 export type Reporter = ReturnType<typeof createReporter>;
+
+/** `write` as before, and an Error among what is written is told too. */
+export function alsoTell(write: (...what: unknown[]) => void, reporter: Reporter) {
+  return (...what: unknown[]) => {
+    write(...what);
+    const error = what.find((w) => w instanceof Error);
+    if (error) reporter.fault(error);
+  };
+}
 
 declare const __RELEASE__: string | undefined;
 
@@ -112,12 +124,7 @@ export function watchFaults(): Reporter {
   addEventListener('error', (e) => reporter.fault(e.error ?? e.message, `at ${e.filename}:${e.lineno}:${e.colno}`));
   addEventListener('unhandledrejection', (e) => reporter.fault(e.reason));
   // what our own code catches and writes to the console (a feature that failed) is a fault too
-  const write = console.error.bind(console);
-  console.error = (...what: unknown[]) => {
-    write(...what);
-    const error = what.find((w) => w instanceof Error);
-    if (error) reporter.fault(error);
-  };
+  console.error = alsoTell(console.error.bind(console), reporter);
   // the canvas is told, not the window: heard on the way down
   addEventListener('webglcontextlost', () => reporter.fault(new Error('the graphics context was lost')), true);
   // the names of our own buttons, never their words or what is typed
