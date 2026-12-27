@@ -235,7 +235,7 @@ select t.fails('noma''lum yuborish yo''li', '23514', $$insert into iam.notificat
 
 -- 18. Two-step login
 insert into iam.session(id, account_id, refresh_hash, expires_at) values (t.id(1), t.id(1), 'h1', now() + interval '1 day'), (t.id(2), t.id(2), 'h2', now() + interval '1 day');
-insert into iam.permission(id, code, name, mfa_within) values (t.id(1), 'pay.refund', '{"uz":"Pul qaytarish"}', '5 minutes'), (t.id(2), 'poi.edit', '{"uz":"Joy tahriri"}', null);
+insert into iam.permission(id, code, name, mfa_within) values (t.id(1), 'pay.refund', '{"uz":"Pul qaytarish"}', '5 minutes'), (t.id(2), 'poi.edit', '{"uz":"Joy tahriri"}', null) on conflict (code) do nothing;
 select t.fails('kalitsiz kod ilovasi saqlanmaydi', '23514', $$insert into iam.mfa_method(account_id, kind) values (t.id(1), 'totp')$$);
 insert into iam.mfa_method(id, account_id, kind, state, secret_encrypted, enrolled_at) values (t.id(1), t.id(1), 'totp', 'active', '\x01', now()), (t.id(2), t.id(2), 'totp', 'active', '\x02', now());
 select t.ok('tasdiqsiz seansda pul qaytarilmaydi, oddiy amal mumkin', not iam.mfa_ok(t.id(1), 'pay.refund') and iam.mfa_ok(t.id(1), 'poi.edit'));

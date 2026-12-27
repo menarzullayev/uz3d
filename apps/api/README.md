@@ -58,6 +58,49 @@ mulk qoidalar `saves` xizmatidan foydalanganda saqlanadi (`apps/game/src/save`).
 keyin bazaga yoziladi: server öldirilsa, qayta yonganda fayldan yoziladi va ikki marta tölanmaydi. Baza rad etgan
 yozuv `*.failed` faylida qoladi. Hozircha bitta bazaga bitta öyin serveri: hamyon va egalik server xotirasida.
 
+## Dökon va tölov
+
+Faqat öyin buyumlari sotiladi (0001.A3); pulli quti sotilmaydi (yurist xulosasigaça, 0001.A10). Summalar tiyinda.
+
+| Sörov                 | Kimga   | Javob                                                                         |
+| --------------------- | ------- | ----------------------------------------------------------------------------- |
+| `GET /shop`           | hammaga | `{providers, test, items:[{code,name,amount}]}`; yopiq bölsa röyxat böş       |
+| `POST /shop/orders`   | token   | `{item, provider:"click"\|"payme"}` → `201 {order,amount,checkout,expiresAt}` |
+| `GET /me/orders`      | token   | öz buyurtmalari va çek holati                                                 |
+| `POST /pay/click`     | Click   | SHOP API: Prepare va Complete (MD5 imzo bilan); ikkala manzilga şu yoziladi   |
+| `POST /pay/payme`     | Payme   | Merchant API (JSON-RPC, `Authorization: Basic`); hisob maydoni `order_id`     |
+| `POST /staff/refunds` | kassir  | `{order, reason, reference}` → `204`; faqat Click                             |
+
+Sotib oliş uçun: kirgan (mehmon emas), tuğilgan sanasini aytgan, 18 yoşdan katta, jazosiz akkaunt. Ota-ona
+tasdiği bilan bola xaridi hali qurilmagan. Xarajat chegaralari (`pay.spending_limit`) buyurtma paytida
+tekşiriladi. Xarajat buyurtma ochilgan kunga yoziladi (tölov keyingi kunga ötsa ham). Bitta buyum uçun bir vaqtda bitta tölov. Tölanmagan buyurtma 12 soatdan keyin keyingi buyurtmada
+yopiladi. Tölov kelganda buyum `pay.entitlement` ga yoziladi (öyin serveri uni hali öqimaydi), buxgalteriyaga
+ikki tomonlama yozuv va fiskal çek `pending` holatda tuşadi: fiskal terminal hali ulanmagan.
+
+### Yoqiş
+
+`PAY_MODE` berilmasa hammasi yopiq. `PAY_MODE=test` — sinov rejimi. `PAY_MODE=live` hozir rad etiladi: haqiqiy
+pul Click yoki Payme şartnomasidan keyin, `src/pay.ts` dagi `CONTRACT` ni özgartirgan PR bilan oçiladi.
+
+| Özgaruvçi                                                   | Nima                                                                                    |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `PAYME_MERCHANT_ID`, `PAYME_KEY`                            | kassa raqami va **sinov** kaliti (`TEST_KEY`)                                           |
+| `CLICK_SERVICE_ID`, `CLICK_MERCHANT_ID`, `CLICK_SECRET_KEY` | Click bergan qiymatlar                                                                  |
+| `CLICK_TEST_SERVICE`                                        | `1`: bu kalitlar pul olmaydigan sinov xizmatiniki; bösh bölsa sinov rejimida Click öçiq |
+
+Kaliti yöq provayder öçiq va bu logda aytiladi. Sinov rejimida Payme havolasi `test.paycom.uz` ga olib boradi.
+Click ning sinov sahifasi yöq, şuning uçun havola berilmaydi (`checkout: null`): Click ning tekşiruv dasturiga
+buyurtma raqami beriladi. Click da faqat oxirgi `Prepare` tranzaksiyasi yakunlanadi: boşqasi `-6` oladi.
+
+Sinov rejimida ochilgan tölovlar `pay.payment.is_test` bilan belgilanadi; haqiqiy rejim oçilişidan oldin ular
+orqali berilgan buyumlar qaytarib olinadi.
+
+Sotuvga qöyiş (hozir qölda, bazada): `pay.sku` (`kind = 'game_item'`) va unga `UZS` da `pay.price`.
+
+Pul qaytariş: Payme kabinetida qaytarilsa, Payme özi `CancelTransaction` yuboradi. Click kabinetida qaytarilsa,
+kassir `POST /staff/refunds` bilan yozib qöyadi. Kassir — `cashier` roli va oxirgi 5 daqiqada ikkinçi tasdiq
+(`iam.session.mfa_at`); ikki bosqiçli kiriş hali qurilmagan, şuning uçun bu yöl hozir hamma uçun `403`.
+
 ## Şikoyat, blok, jazo
 
 | Sörov                              | Kimga     | Javob                                                                       |
