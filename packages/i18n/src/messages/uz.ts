@@ -205,6 +205,8 @@ export default {
   'play.refused.level': 'Sovğa uçun 3-daraja kerak.',
   'play.refused.gift-limit': 'Bugungi sovğa çegarasi töldi.',
   'play.refused.not-friends': 'Bu öyinçi döstingiz emas.',
+  'play.mahalla.progress': 'Mahalla haşari: {done} / {jobs} iş.',
+  'play.mahalla.done': 'Mahalla haşari bajarildi, rahmat!',
   'place.amir-temur': 'Amir Temur xiyoboni',
   'story.amir-temur': 'Şahar markazi. 1993-yildan xiyobon ortasida Amir Temur haykali turibdi.',
   'place.temurid-museum': 'Temuriylar tarixi muzeyi',
