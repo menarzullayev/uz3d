@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { colour } from '@uz3d/core/physics/signals';
 import { type Edge, Roads } from '../../src/traffic/roads.ts';
-import { createWatch, type Offence } from '../../src/traffic/watch.ts';
+import { createWatch, type Near, type Offence } from '../../src/traffic/watch.ts';
 
 const AT: Record<string, [number, number]> = {
   a: [-400, 0],
@@ -23,6 +23,7 @@ const road = (a: string, b: string, lanes: [number, number]): Edge => ({
   width: (lanes[0] + lanes[1]) * 3.5,
   speed: 60,
   kind: 'primary',
+  y: [0, 0],
 });
 // An east-west avenue with a lit crossroads at b, and a one-way street to the east farther south.
 const roads = new Roads(
@@ -98,4 +99,64 @@ test('crossing the line at red is told, at green it is not', () => {
   const nose = drive(watch, [-140, 5], [10, 0], until, red);
   nose.push(...drive(watch, [1 - cut, 5], [1e-9, 0], 3, red + until + 0.1));
   assert.deepEqual(nose, []);
+});
+
+/** A car driving beside the driver, close enough to touch. */
+const against = (x: number, z: number): Near => ({
+  x,
+  y: 0,
+  z: z + 2,
+  yaw: Math.PI / 2,
+  speed: 10,
+  length: 4.5,
+  width: 1.8,
+});
+
+test('what another car caused is marked, and what follows it is judged again', () => {
+  const watch = createWatch(roads),
+    told: Offence[] = [];
+  // Speeding along the avenue; a car rubs against it from the fifth to the eighth second.
+  for (let i = 0; i <= 148; i++) {
+    const x = -390 + 2.5 * i,
+      around = i > 40 && i < 80 ? [against(x, 5)] : [];
+    told.push(...watch([[1, x, 5, Math.PI / 2]], i / 10, around));
+  }
+  assert.deepEqual(
+    told.map((v) => [v.kind, !!v.pushed]),
+    [
+      ['speed', true],
+      ['speed', false],
+    ],
+  );
+  // A parked car beside, or one a lane away, pushes nobody.
+  for (const other of [{ ...against(0, 5), speed: 0 }, against(0, 6.5)]) {
+    const alone = createWatch(roads),
+      seen: Offence[] = [];
+    for (let i = 0; i <= 120; i++) {
+      const x = -390 + 2.5 * i;
+      seen.push(...alone([[1, x, 5, Math.PI / 2]], i / 10, [{ ...other, x }]));
+    }
+    assert.deepEqual(
+      seen.map((v) => !!v.pushed),
+      [false],
+    );
+  }
+});
+
+test('put somewhere else from a standstill is not driving there, and a flyover is not the street', () => {
+  const light = roads.lights.get('b')!,
+    cut = roads.cut('b', 400),
+    red = Array.from({ length: 120 }, (_, i) => i).find((t) =>
+      [-2, 0, 2].every((d) => colour(light, Math.PI / 2, t + d) === 'red'),
+    )!;
+  const watch = createWatch(roads),
+    told = drive(watch, [-cut - 3, 5], [1e-9, 0], 8, red - 8);
+  // 35 m forward, past the line, at red.
+  told.push(...drive(watch, [32 - cut, 5], [1e-9, 0], 3, red + 0.1));
+  assert.deepEqual(told, []);
+  // Ten metres above the road: nothing of it is this car's.
+  const over = createWatch(roads),
+    seen: Offence[] = [];
+  for (let i = 0; i <= 150; i++) seen.push(...over([[1, -390 + 1.2 * i, -5, Math.PI / 2, 10]], i / 10));
+  assert.deepEqual(seen, []);
 });

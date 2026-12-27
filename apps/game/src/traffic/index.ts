@@ -151,7 +151,7 @@ export function trafficFeature(
     }
     const drivers: Ask['drivers'] = [];
     for (const b of players)
-      if (b.look.kind === 'player' && !(b.flags & Flag.OnFoot)) drivers.push([b.id, b.x, b.z, b.yaw]);
+      if (b.look.kind === 'player' && !(b.flags & Flag.OnFoot)) drivers.push([b.id, b.x, b.z, b.yaw, b.y - RIDE]);
     return { dt, time: ctx.now() / 1000, players: where(), put, others, drivers };
   }
 

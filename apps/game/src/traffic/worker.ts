@@ -6,8 +6,8 @@ import { mainLines } from './buses.ts';
 import { graphOf } from './graph.ts';
 import { Roads } from './roads.ts';
 import { realLines, type Transit } from './routes.ts';
-import { type Model, type Obstacle, Traffic } from './traffic.ts';
-import { createWatch, type Driver } from './watch.ts';
+import { type Model, type Obstacle, Traffic, WIDTH } from './traffic.ts';
+import { createWatch, type Driver, type Near } from './watch.ts';
 
 /** What the server's thread asks for: one step of the traffic with what else is in the city. */
 export interface Ask {
@@ -62,8 +62,15 @@ parentPort!.on('message', (ask: Ask) => {
   traffic.obstacles(ask.others);
   for (const [x, z, length] of ask.put) traffic.vacate(x, z, length);
   traffic.step(ask.dt, ask.time);
-  const offences = watch(ask.drivers, ask.time);
-  if (offences.length) parentPort!.postMessage(offences);
   const cars = traffic.snapshot();
+  // What may have pushed a driver: the traffic's own cars and whatever else is in the city.
+  const around: Near[] = [...ask.others];
+  if (ask.drivers.length)
+    for (let k = 0; k < cars.length; k += WIDTH) {
+      const [, , m, x, y, z, yaw, speed] = cars.subarray(k, k + WIDTH);
+      around.push({ x, y, z, yaw, speed, length: models[m].length, width: models[m].width });
+    }
+  const offences = watch(ask.drivers, ask.time, around);
+  if (offences.length) parentPort!.postMessage(offences);
   parentPort!.postMessage(cars, [cars.buffer]);
 });

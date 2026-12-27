@@ -23,6 +23,9 @@ const byLength = (w: Way) => w.length;
 
 export interface Piece {
   way: Way;
+  /** The points of the edge's line the piece runs between, in the order of the way. */
+  a: number;
+  b: number;
   /** Metres along the way where the piece begins. */
   from: number;
   x: number;
@@ -49,7 +52,7 @@ export function pieces(roads: Roads) {
         dz = line[2 * b + 1] - z,
         length = Math.hypot(dx, dz);
       if (!length) continue;
-      const piece = { way, from, x, z, ux: dx / length, uz: dz / length, length };
+      const piece = { way, a, b, from, x, z, ux: dx / length, uz: dz / length, length };
       own.push(piece);
       from += length;
       for (let cx = Math.floor(Math.min(x, x + dx) / CELL); cx <= Math.floor(Math.max(x, x + dx) / CELL); cx++)
