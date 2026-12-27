@@ -4,3 +4,5 @@
 *.webp binary
 *.wasm binary
 pnpm-lock.yaml -diff merge=binary
+# Every team adds its texts here: keep the lines of both sides. A doubled key is a type error.
+packages/i18n/src/messages/*.ts merge=union

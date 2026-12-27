@@ -1,7 +1,8 @@
-// The small map: the streets are painted once into a picture, which is then turned so that forward is up.
+// The small map: streets painted into pictures (one of the whole prototype, one for each near tile of the city), which
+// are then turned so that forward is up.
 // Places are metres on the ground, x and z; the car looks towards (sin yaw, cos yaw).
+import type { Bounds, Street } from './roads.ts';
 
-type Street = { p: number[]; width: number };
 type Point = readonly [number, number];
 
 /** How many metres the map shows from edge to edge. */
@@ -19,20 +20,15 @@ export function toEdge([x, y]: Point, half: number): [number, number] {
   return out > 1 ? [x / out, y / out] : [x, y];
 }
 
-/** The whole city painted once: the small map turns it, the big one shows it north up. */
-export type City = ReturnType<typeof paint>;
+export interface Picture {
+  picture: HTMLCanvasElement;
+  /** Pixels for a metre, and the place of the picture's top left corner. */
+  scale: number;
+  minX: number;
+  minZ: number;
+}
 
-function paint(streets: Street[]) {
-  let [minX, minZ, maxX, maxZ] = [Infinity, Infinity, -Infinity, -Infinity];
-  for (const { p } of streets)
-    for (let i = 0; i < p.length; i += 2) {
-      minX = Math.min(minX, p[i]);
-      maxX = Math.max(maxX, p[i]);
-      minZ = Math.min(minZ, p[i + 1]);
-      maxZ = Math.max(maxZ, p[i + 1]);
-    }
-  // shortcut: one picture of the whole 4 km prototype (at most 2048 px); paint per tile when the city comes in tiles
-  const scale = Math.min(0.5, 2048 / Math.max(maxX - minX, maxZ - minZ, 1));
+export function paint(streets: readonly Street[], { minX, minZ, maxX, maxZ }: Bounds, scale: number): Picture {
   const picture = document.createElement('canvas');
   picture.width = Math.ceil((maxX - minX) * scale) || 1;
   picture.height = Math.ceil((maxZ - minZ) * scale) || 1;
@@ -48,14 +44,12 @@ function paint(streets: Street[]) {
   return { picture, scale, minX, minZ };
 }
 
-export function startMap(canvas: HTMLCanvasElement, streets: Street[]) {
-  const city = paint(streets);
+export function startMap(canvas: HTMLCanvasElement, pictures: () => Iterable<Picture>) {
   const g = canvas.getContext('2d')!;
   // two marks that do not disturb each other: the job's (amber circle) and the player's own (turquoise diamond)
   const job: { target?: Point; route: readonly number[] } = { route: [] };
   const own: typeof job = { route: [] };
   return {
-    city,
     show(target?: Point, route: readonly number[] = []) {
       job.target = target;
       job.route = route;
@@ -77,8 +71,9 @@ export function startMap(canvas: HTMLCanvasElement, streets: Street[]) {
       g.translate(size / 2, size / 2);
       g.save();
       g.rotate(yaw - Math.PI);
-      g.scale(zoom / city.scale, zoom / city.scale);
-      g.drawImage(city.picture, -(x - city.minX) * city.scale, -(z - city.minZ) * city.scale);
+      g.scale(zoom, zoom);
+      for (const { picture, scale, minX, minZ } of pictures())
+        g.drawImage(picture, minX - x, minZ - z, picture.width / scale, picture.height / scale);
       g.restore();
       // the job is drawn last, over the player's own mark
       for (const [{ target, route }, colour, sides] of [
