@@ -4,14 +4,15 @@
 
 `token` — seans kaliti, `Authorization: Bearer <token>` sarlavhasida yuboriladi.
 
-| Sörov                                     | Kimga              | Javob                                                              |
-| ----------------------------------------- | ------------------ | ------------------------------------------------------------------ |
-| `POST /auth/guest`                        | hammaga            | `201 {token, account:{code,name,state,age}}`; juda köp bölsa `429` |
-| `POST /auth/login/google`, `.../telegram` | hammaga yoki token | `{idToken}` → `200 {token, account}`                               |
-| `GET /me`                                 | token              | `{code,name,state,age}`                                            |
-| `POST /auth/logout`                       | token              | `204`, shu seans yopiladi                                          |
-| `POST /game/ticket`                       | token              | `201 {ticket, expiresIn:60}`; kalit yöq bölsa `503`                |
-| `GET /health`                             | hammaga            | `200`, baza javob bermasa yoki migratsiya yetişmasa `503`          |
+| Sörov                                     | Kimga              | Javob                                                                           |
+| ----------------------------------------- | ------------------ | ------------------------------------------------------------------------------- |
+| `POST /auth/guest`                        | hammaga            | `201 {token, account:{code,name,state,age}}`; juda köp bölsa `429`              |
+| `POST /auth/login/google`, `.../telegram` | hammaga yoki token | `{idToken}` → `200 {token, account}`                                            |
+| `GET /me`                                 | token              | `{code,name,state,age}`                                                         |
+| `POST /me/age`                            | token              | `{birthDate:"YYYY-MM-DD"}` bir marta; `/me` javobi qaytadi, ikkinçi marta `409` |
+| `POST /auth/logout`                       | token              | `204`, shu seans yopiladi                                                       |
+| `POST /game/ticket`                       | token              | `201 {ticket, expiresIn:60}`; kalit yöq bölsa `503`                             |
+| `GET /health`                             | hammaga            | `200`, baza javob bermasa yoki migratsiya yetişmasa `503`                       |
 
 Mijoz çiptani öyin serveriga `hello.token` da beradi. Çipta bir marta işlaydi; öyin serveri qayta işga tuşsa,
 oldin berilgan çiptalar ötmaydi (mijoz yangisini oladi). Yaroqsiz çipta — `bad-token`. Bir akkaunt ikkinçi marta
@@ -36,6 +37,14 @@ yana bittasini qöşiş uçun seans 10 daqiqadan yangi bölişi kerak (`403 sign
 - Token bir marta va berilganidan 5 daqiqa içida qabul qilinadi; API işga tuşguniça berilgani ötmaydi.
 - Faqat provayderdagi doimiy raqam (`sub`) saqlanadi: ism, pocta, rasm, telefon saqlanmaydi.
 - Sirli kalit kerak emas. Telegram da imzo algoritmi `RS256` bölsin (BotFather dagi standart qiymat).
+
+## Yoş
+
+Yoşni öyinçi özi aytadi, bir marta. 12 yoşdan kiçikka çipta berilmaydi (`403 too young`); aytmagan öyinçi 12+
+rejimida. 18 yoşga tölgani öz-özidan hisobga olinadi. `GAME_ADULTS_ONLY=1` li öyin serveri faqat kattalarni
+kiritadi (`adults-only`). Pulli quti özi aytgan yoş bilan oçilmaydi (baza qoidasi).
+Özi aytilgan yoş akkauntga yoziladi, odamga emas: yangi akkaunt oçgan kişi boşqa javob bera oladi. Xato
+yozilgan sanani faqat qöllab-quvvatlaş tuzata oladi (panel keyin).
 
 ## Brauzer mijozi
 

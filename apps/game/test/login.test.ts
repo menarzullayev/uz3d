@@ -83,6 +83,18 @@ test('the game server takes a ticket, not a bare or a used one', async () => {
   await s.stop();
 });
 
+test('an 18+ server lets in adults only', async () => {
+  const s = await startServer({ ...plain, adultsOnly: true, identify: ticketIdentify(publicKey) });
+  const teen = await connect(s.port);
+  teen.hello(sign({ age: 'teen' }));
+  await teen.error('adults-only');
+  const adult = await connect(s.port);
+  adult.hello(sign({ age: 'adult' }));
+  await adult.welcome();
+  assert.equal(s.world.bodies.size, 1);
+  await s.stop();
+});
+
 test('address limits count an IPv6 network, not one of its addresses', async () => {
   assert.equal(network('2001:DB8::1'), '2001:db8:0:0::/64');
   assert.equal(network('2001:db8:1:2::1', 48), '2001:db8:1::/48');
@@ -100,11 +112,13 @@ test('address limits count an IPv6 network, not one of its addresses', async () 
   await s.stop();
 });
 
-test('a broken public key stops the start', () => {
-  const r = spawnSync(process.execPath, [path.join(import.meta.dirname, '../src/main.ts')], {
-    env: { ...process.env, TICKET_PUBLIC_KEY: 'bm90IGEga2V5', GAME_PORT: '0' },
-    encoding: 'utf8',
-    timeout: 10_000,
-  });
-  assert.equal(r.status, 1);
+test('a broken public key or a vague 18+ switch stops the start', () => {
+  for (const env of [{ TICKET_PUBLIC_KEY: 'bm90IGEga2V5' }, { GAME_ADULTS_ONLY: 'true' }]) {
+    const r = spawnSync(process.execPath, [path.join(import.meta.dirname, '../src/main.ts')], {
+      env: { ...process.env, GAME_PORT: '0', ...env },
+      encoding: 'utf8',
+      timeout: 10_000,
+    });
+    assert.equal(r.status, 1, JSON.stringify(env));
+  }
 });
