@@ -305,8 +305,8 @@ test('a report carries what its reporter heard, written by the server', async ()
   const { s } = await city({ url, everySeconds: 0.1 });
   const [one, two] = [await player(speaker, s.port), await player(reporter, s.port)];
   await new Promise((r) => setTimeout(r, 300));
-  one.chat('first, 90 123 45 67');
-  await until(() => two.heard().includes('first, •••'), 'heard');
+  one.chat('first');
+  await until(() => two.heard().includes('first'), 'heard');
   const file = async (by: string) => {
     const r = await db.query(
       `insert into social.report (reporter_id, target_account_id, subject, category) values ($1, $2, 'message', 'insult')
@@ -326,13 +326,13 @@ test('a report carries what its reporter heard, written by the server', async ()
     assert.deepEqual(await lines(id), texts);
   };
   const mine = await file(reporter);
-  await carries(mine, ['first, •••']);
+  await carries(mine, ['first']);
   await breath();
   await one.tell('second');
   await until(() => two.heard().includes('second'), 'heard');
   // said again: what is there stays, what is new joins it once
   await db.query(`select pg_notify('report', $1)`, [mine]);
-  await carries(mine, ['first, •••', 'second']);
+  await carries(mine, ['first', 'second']);
   // who heard nothing sends nothing with a report
   const theirs = await file(away);
   await db.query(`select pg_notify('report', $1)`, [mine]);

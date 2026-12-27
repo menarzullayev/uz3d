@@ -88,7 +88,7 @@ rejimda şaharning yarmi (300); jami 600; akkauntga bitta seans. `Origin` tekşi
 | `play`          | iş, mulk, biznes, döken, döstlik: pulni server hisoblaydi; `social gift` öyinçidan öyinçiga pul beradi (kunlik çegara xotirada) |
 
 `chat`: 300 belgi (eşitiladigani 200); 2 s da 1, 30 s da 5; yoş guruhlari bir-birini eşitmaydi; yoşini aytmagan
-yozmaydi; havola, pochta va telefon niqoblanadi; blok va `text_mute` qöllanadi.
+yozmaydi; matn filtrlanmaydi; blok va `text_mute` qöllanadi.
 
 Jazo va blok bazadan öqiladi: blokni, jazoni va uning bekor qilinişini API `NOTIFY` bilan darhol aytadi (u yetmasa,
 10 s içida öqiladi). Öqilmagan
