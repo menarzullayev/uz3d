@@ -403,5 +403,302 @@
         "date": "2026-12-27"
       }
     ]
+  },
+  "prop-tandir": {
+    "kind": "prop",
+    "name": {
+      "uz": "Tandir va non rastasi",
+      "ru": "Тандыр и прилавок с лепёшками",
+      "en": "Tandir and bread stall"
+    },
+    "make": "tandir",
+    "budget": [3000, 800],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Tandir and bread stall (own model, pipeline/assets/make/tandir.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-tapchan": {
+    "kind": "prop",
+    "name": {
+      "uz": "Tapchan",
+      "ru": "Тапчан",
+      "en": "Teahouse tapchan"
+    },
+    "make": "tapchan",
+    "budget": [2000, 500, 60],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Teahouse tapchan (own model, pipeline/assets/make/tapchan.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-tapchan-2": {
+    "kind": "prop",
+    "name": {
+      "uz": "Soyabonli so'ri",
+      "ru": "Тапчан с навесом",
+      "en": "Roofed tapchan"
+    },
+    "make": "tapchan",
+    "roof": true,
+    "cloth": "blue",
+    "budget": [2000, 500, 60],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Roofed tapchan (own model, pipeline/assets/make/tapchan.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-melon": {
+    "kind": "prop",
+    "name": {
+      "uz": "Tarvuz va qovun uyumi",
+      "ru": "Арбузы и дыни",
+      "en": "Melon stand"
+    },
+    "make": "melon",
+    "budget": [3000, 800, 100],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Melon stand (own model, pipeline/assets/make/melon.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-melon-2": {
+    "kind": "prop",
+    "name": {
+      "uz": "Anor va xurmo uyumi",
+      "ru": "Гранаты и хурма",
+      "en": "Pomegranate stand"
+    },
+    "make": "melon",
+    "season": "autumn",
+    "budget": [3000, 800, 100],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Pomegranate stand (own model, pipeline/assets/make/melon.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-cafe": {
+    "kind": "prop",
+    "name": {
+      "uz": "Yozgi kafe stoli",
+      "ru": "Столик летнего кафе",
+      "en": "Summer cafe table"
+    },
+    "make": "cafe",
+    "budget": [2000, 400, 60],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Summer cafe table (own model, pipeline/assets/make/cafe.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-cafe-2": {
+    "kind": "prop",
+    "name": {
+      "uz": "Yozgi kafe stoli, ko'k",
+      "ru": "Столик кафе, синий",
+      "en": "Summer cafe table, blue"
+    },
+    "make": "cafe",
+    "canvas": "blue",
+    "budget": [2000, 400, 60],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Summer cafe table, blue (own model, pipeline/assets/make/cafe.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-cafe-3": {
+    "kind": "prop",
+    "name": {
+      "uz": "Yozgi kafe stoli, yashil",
+      "ru": "Столик кафе, зелёный",
+      "en": "Summer cafe table, green"
+    },
+    "make": "cafe",
+    "canvas": "green",
+    "budget": [2000, 400, 60],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Summer cafe table, green (own model, pipeline/assets/make/cafe.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-playground": {
+    "kind": "prop",
+    "name": {
+      "uz": "Bolalar maydonchasi: arg'imchoq va sirpanchiq",
+      "ru": "Площадка: качели и горка",
+      "en": "Playground: swings and slide"
+    },
+    "make": "playground",
+    "set": "a",
+    "budget": [3600, 800],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Playground: swings and slide (own model, pipeline/assets/make/playground.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-playground-2": {
+    "kind": "prop",
+    "name": {
+      "uz": "Bolalar maydonchasi: narvon va karusel",
+      "ru": "Площадка: лазалка и карусель",
+      "en": "Playground: frame and roundabout"
+    },
+    "make": "playground",
+    "set": "b",
+    "budget": [3600, 800],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Playground: frame and roundabout (own model, pipeline/assets/make/playground.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-screen": {
+    "kind": "prop",
+    "name": {
+      "uz": "Katta LED ekran",
+      "ru": "Большой LED-экран",
+      "en": "Big LED screen"
+    },
+    "make": "screen",
+    "budget": [300, 60, 12],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Big LED screen (own model, pipeline/assets/make/screen.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-atm": {
+    "kind": "prop",
+    "name": {
+      "uz": "Bankomat",
+      "ru": "Банкомат",
+      "en": "Cash machine"
+    },
+    "make": "atm",
+    "budget": [1000, 150],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Cash machine (own model, pipeline/assets/make/atm.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-atm-2": {
+    "kind": "prop",
+    "name": {
+      "uz": "To'lov terminali",
+      "ru": "Платёжный терминал",
+      "en": "Payment terminal"
+    },
+    "make": "atm",
+    "terminal": true,
+    "budget": [1000, 150],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Payment terminal (own model, pipeline/assets/make/atm.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-ev": {
+    "kind": "prop",
+    "name": {
+      "uz": "Zaryadlash bekati",
+      "ru": "Зарядная станция",
+      "en": "Charging point"
+    },
+    "make": "ev",
+    "budget": [2300, 400],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Charging point (own model, pipeline/assets/make/ev.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-power": {
+    "kind": "prop",
+    "name": {
+      "uz": "Transformator qutisi",
+      "ru": "Трансформаторный шкаф",
+      "en": "Transformer cabinet"
+    },
+    "make": "power",
+    "budget": [400, 80],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Transformer cabinet (own model, pipeline/assets/make/power.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "prop-power-2": {
+    "kind": "prop",
+    "name": {
+      "uz": "Elektr ustuni",
+      "ru": "Электрический столб",
+      "en": "Power pole"
+    },
+    "make": "power",
+    "pole": true,
+    "budget": [400, 80, 16],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Power pole (own model, pipeline/assets/make/power.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
   }
 }

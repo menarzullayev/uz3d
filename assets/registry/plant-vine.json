@@ -1,0 +1,61 @@
+{
+  "code": "plant-vine",
+  "kind": "plant",
+  "name": {
+    "uz": "Tok ishkom",
+    "ru": "Виноградная беседка",
+    "en": "Vine arbour"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "plants/plant-vine/low-0.glb",
+        "bytes": 17552,
+        "sha256": "55f4fca49257e1ed8a5d77704bf2b2d1761a530cf3aed2cf463af9880d22f1f4",
+        "triangles": 1296
+      },
+      {
+        "path": "plants/plant-vine/low-1.glb",
+        "bytes": 7052,
+        "sha256": "18cb140ef52600f5c745668584bc908bb01e3afdd6091a3e2892e563ad37ee4f",
+        "triangles": 396
+      }
+    ],
+    "mid": [
+      {
+        "path": "plants/plant-vine/low-0.glb",
+        "bytes": 17552,
+        "sha256": "55f4fca49257e1ed8a5d77704bf2b2d1761a530cf3aed2cf463af9880d22f1f4",
+        "triangles": 1296
+      },
+      {
+        "path": "plants/plant-vine/low-1.glb",
+        "bytes": 7052,
+        "sha256": "18cb140ef52600f5c745668584bc908bb01e3afdd6091a3e2892e563ad37ee4f",
+        "triangles": 396
+      }
+    ],
+    "high": [
+      {
+        "path": "plants/plant-vine/low-0.glb",
+        "bytes": 17552,
+        "sha256": "55f4fca49257e1ed8a5d77704bf2b2d1761a530cf3aed2cf463af9880d22f1f4",
+        "triangles": 1296
+      },
+      {
+        "path": "plants/plant-vine/low-1.glb",
+        "bytes": 7052,
+        "sha256": "18cb140ef52600f5c745668584bc908bb01e3afdd6091a3e2892e563ad37ee4f",
+        "triangles": 396
+      }
+    ]
+  },
+  "size": [2.917, 3.544, 2.777],
+  "source": [
+    {
+      "title": "Vine arbour (own model, pipeline/assets/make/vine.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

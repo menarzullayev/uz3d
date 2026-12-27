@@ -1,0 +1,79 @@
+{
+  "code": "prop-cafe-2",
+  "kind": "prop",
+  "name": {
+    "uz": "Yozgi kafe stoli, ko'k",
+    "ru": "Столик кафе, синий",
+    "en": "Summer cafe table, blue"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-cafe-2/low-0.glb",
+        "bytes": 9080,
+        "sha256": "de971bc32be5ff8a6091271fa34cf28c80a358ba676db8f3c86015e00ac5fe04",
+        "triangles": 584
+      },
+      {
+        "path": "props/prop-cafe-2/low-1.glb",
+        "bytes": 5320,
+        "sha256": "75faf2465a27159a30c9abb652ebbca1fea23c25344e891365d4dacd7e40187b",
+        "triangles": 240
+      },
+      {
+        "path": "props/prop-cafe-2/low-2.glb",
+        "bytes": 2768,
+        "sha256": "14cc63d11a8bd3cab32035aa68fe93508d3f65c79f713b51a8c0ccaaef507d86",
+        "triangles": 28
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-cafe-2/low-0.glb",
+        "bytes": 9080,
+        "sha256": "de971bc32be5ff8a6091271fa34cf28c80a358ba676db8f3c86015e00ac5fe04",
+        "triangles": 584
+      },
+      {
+        "path": "props/prop-cafe-2/low-1.glb",
+        "bytes": 5320,
+        "sha256": "75faf2465a27159a30c9abb652ebbca1fea23c25344e891365d4dacd7e40187b",
+        "triangles": 240
+      },
+      {
+        "path": "props/prop-cafe-2/low-2.glb",
+        "bytes": 2768,
+        "sha256": "14cc63d11a8bd3cab32035aa68fe93508d3f65c79f713b51a8c0ccaaef507d86",
+        "triangles": 28
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-cafe-2/low-0.glb",
+        "bytes": 9080,
+        "sha256": "de971bc32be5ff8a6091271fa34cf28c80a358ba676db8f3c86015e00ac5fe04",
+        "triangles": 584
+      },
+      {
+        "path": "props/prop-cafe-2/low-1.glb",
+        "bytes": 5320,
+        "sha256": "75faf2465a27159a30c9abb652ebbca1fea23c25344e891365d4dacd7e40187b",
+        "triangles": 240
+      },
+      {
+        "path": "props/prop-cafe-2/low-2.glb",
+        "bytes": 2768,
+        "sha256": "14cc63d11a8bd3cab32035aa68fe93508d3f65c79f713b51a8c0ccaaef507d86",
+        "triangles": 28
+      }
+    ]
+  },
+  "size": [2.7, 2.7, 2.65],
+  "source": [
+    {
+      "title": "Summer cafe table, blue (own model, pipeline/assets/make/cafe.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

@@ -425,5 +425,41 @@
         "date": "2026-12-27"
       }
     ]
+  },
+  "plant-vine": {
+    "kind": "plant",
+    "name": {
+      "uz": "Tok ishkom",
+      "ru": "Виноградная беседка",
+      "en": "Vine arbour"
+    },
+    "make": "vine",
+    "budget": [2000, 400],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Vine arbour (own model, pipeline/assets/make/vine.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "plant-grass": {
+    "kind": "plant",
+    "name": {
+      "uz": "Maysa",
+      "ru": "Пучок травы",
+      "en": "Grass tuft"
+    },
+    "make": "grass",
+    "budget": [40],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Grass tuft (own model, pipeline/assets/make/grass.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
   }
 }

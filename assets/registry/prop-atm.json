@@ -1,0 +1,61 @@
+{
+  "code": "prop-atm",
+  "kind": "prop",
+  "name": {
+    "uz": "Bankomat",
+    "ru": "Банкомат",
+    "en": "Cash machine"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-atm/low-0.glb",
+        "bytes": 5492,
+        "sha256": "fbdc4910922f66dd57df256d4815d3c000f2ec5aa0aca17fb0885f292198cfbf",
+        "triangles": 272
+      },
+      {
+        "path": "props/prop-atm/low-1.glb",
+        "bytes": 2728,
+        "sha256": "26d6947a3bea6b2336f53cbb6167fabb16cbeb6f4395a586cd77a0c6baf47b5a",
+        "triangles": 36
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-atm/low-0.glb",
+        "bytes": 5492,
+        "sha256": "fbdc4910922f66dd57df256d4815d3c000f2ec5aa0aca17fb0885f292198cfbf",
+        "triangles": 272
+      },
+      {
+        "path": "props/prop-atm/low-1.glb",
+        "bytes": 2728,
+        "sha256": "26d6947a3bea6b2336f53cbb6167fabb16cbeb6f4395a586cd77a0c6baf47b5a",
+        "triangles": 36
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-atm/low-0.glb",
+        "bytes": 5492,
+        "sha256": "fbdc4910922f66dd57df256d4815d3c000f2ec5aa0aca17fb0885f292198cfbf",
+        "triangles": 272
+      },
+      {
+        "path": "props/prop-atm/low-1.glb",
+        "bytes": 2728,
+        "sha256": "26d6947a3bea6b2336f53cbb6167fabb16cbeb6f4395a586cd77a0c6baf47b5a",
+        "triangles": 36
+      }
+    ]
+  },
+  "size": [0.89, 0.91, 1.96],
+  "source": [
+    {
+      "title": "Cash machine (own model, pipeline/assets/make/atm.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "code": "prop-playground-2",
+  "kind": "prop",
+  "name": {
+    "uz": "Bolalar maydonchasi: narvon va karusel",
+    "ru": "Площадка: лазалка и карусель",
+    "en": "Playground: frame and roundabout"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-playground-2/low-0.glb",
+        "bytes": 12084,
+        "sha256": "ee3e104baf8d5d758b092ff9900c44c914922ae3b5f6e4727c43dd8de59f0bd6",
+        "triangles": 1340
+      },
+      {
+        "path": "props/prop-playground-2/low-1.glb",
+        "bytes": 5932,
+        "sha256": "192621326fd203893d02ab78ab5aa0ce11a5092d5ff89e1412acd1903d967c62",
+        "triangles": 412
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-playground-2/low-0.glb",
+        "bytes": 12084,
+        "sha256": "ee3e104baf8d5d758b092ff9900c44c914922ae3b5f6e4727c43dd8de59f0bd6",
+        "triangles": 1340
+      },
+      {
+        "path": "props/prop-playground-2/low-1.glb",
+        "bytes": 5932,
+        "sha256": "192621326fd203893d02ab78ab5aa0ce11a5092d5ff89e1412acd1903d967c62",
+        "triangles": 412
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-playground-2/low-0.glb",
+        "bytes": 12084,
+        "sha256": "ee3e104baf8d5d758b092ff9900c44c914922ae3b5f6e4727c43dd8de59f0bd6",
+        "triangles": 1340
+      },
+      {
+        "path": "props/prop-playground-2/low-1.glb",
+        "bytes": 5932,
+        "sha256": "192621326fd203893d02ab78ab5aa0ce11a5092d5ff89e1412acd1903d967c62",
+        "triangles": 412
+      }
+    ]
+  },
+  "size": [3.65, 6.135, 1.835],
+  "source": [
+    {
+      "title": "Playground: frame and roundabout (own model, pipeline/assets/make/playground.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}
