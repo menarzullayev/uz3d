@@ -141,3 +141,9 @@ test('an id that no building of the city has is named', () => {
   const buildings = [{ id: 'w1' }, { id: 'r5.0' }, { id: 'o77-a' }];
   assert.deepEqual(unknown(new Set(['w1', 'r5', 'o77-a', 'w2']), buildings), ['w2']);
 });
+
+test('a painted crossing stands in the one tile that holds its middle, relative to its corner', () => {
+  const tiles = logicTiles([], [], { turns: [], signals: [], zebras: [[300.004, 20, 0.6, 0.8, 7]] });
+  assert.deepEqual(tiles.get('0/1_0')?.zebras, [[44, 20, 0.6, 0.8, 7]]);
+  assert.equal(tiles.size, 1);
+});

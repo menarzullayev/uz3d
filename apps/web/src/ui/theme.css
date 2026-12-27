@@ -510,3 +510,38 @@ button.uz-row:hover {
 .uz-account details > * {
   margin-top: var(--uz-gap);
 }
+
+.uz-sanctions ul {
+  list-style: none;
+  padding: 0;
+}
+
+.uz-sanctions li {
+  border-left: 4px solid var(--uz-apricot);
+  padding-left: var(--uz-gap);
+  margin-bottom: var(--uz-gap);
+}
+
+.uz-near ul {
+  list-style: none;
+  padding: 0;
+}
+
+.uz-near li {
+  border-bottom: 1px solid rgb(0 0 0 / 0.15);
+  padding-bottom: var(--uz-gap);
+}
+
+.uz-near__paint {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 0.4em;
+  border: 1px solid rgb(0 0 0 / 0.4);
+  /* round: a square reads as a box to tick */
+  border-radius: 50%;
+}
+
+.uz-near li > .uz-btn {
+  margin-right: var(--uz-gap);
+}

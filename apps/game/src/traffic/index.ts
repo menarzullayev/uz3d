@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Flag } from '@uz3d/core';
 import { rideOf } from '@uz3d/core/physics';
+import { paintFor } from '@uz3d/core/physics/paints';
 import { LIFT } from '@uz3d/core/physics/terrain';
 import type { VehicleKey } from '@uz3d/core/physics/vehicles';
 import type { GameCtx, GameFeature } from '../feature.ts';
@@ -38,6 +39,8 @@ export function fleet(): Model[] {
 export function trafficFeature(file: string | undefined, count: number): GameFeature {
   const players = new Set<Body>();
   const shown: ({ body: Body; life: number } | undefined)[] = [];
+  /** Where every player was at the tick before. */
+  const places = new WeakMap<Body, [x: number, z: number]>();
   let ctx: GameCtx;
   let traffic: Traffic | undefined;
   let sizes: Map<string, Model>;
@@ -76,6 +79,12 @@ export function trafficFeature(file: string | undefined, count: number): GameFea
         });
       }
       traffic.obstacles(others);
+      for (const b of players) {
+        const last = places.get(b);
+        // Joined, or moved farther than a car gets even after the line stalled for a moment: put down there.
+        if (!last || Math.hypot(b.x - last[0], b.z - last[1]) > 40) traffic.vacate(b.x, b.z);
+        places.set(b, [b.x, b.z]);
+      }
       traffic.step(dt, ctx.now() / 1000);
       for (let i = 0; i < traffic.cars.length; i++) {
         const car = traffic.cars[i];
@@ -92,6 +101,7 @@ export function trafficFeature(file: string | undefined, count: number): GameFea
             name: '',
             kind: 'traffic',
             model: car.model.code,
+            paint: paintFor(i * 1009 + car.life),
           });
           s = shown[i] = { body, life: car.life };
         }

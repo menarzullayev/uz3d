@@ -96,16 +96,48 @@ export function createSocial(
     return best;
   };
 
-  /** Friends online, and whether somebody stands near enough to ask. */
-  const whereabouts = (me: Member): PlayEvent => {
-    const list: { id: number; x: number; z: number }[] = [];
-    for (const [id, other] of members) {
-      if (are(me, other)) list.push({ id, x: Math.round(other.car.x), z: Math.round(other.car.z) });
+  const cell = (v: number) => Math.floor(v / SOCIAL.near);
+  /**
+   * The members by player and by square, made once for a pass over all of them: comparing every one with every other
+   * is too slow with hundreds.
+   */
+  const indexed = () => {
+    const ids = new Map<string, number>();
+    const cells = new Map<string, Member[]>();
+    for (const [id, m] of members) {
+      ids.set(m.player, id);
+      const key = `${cell(m.car.x)}:${cell(m.car.z)}`;
+      const list = cells.get(key);
+      if (list) list.push(m);
+      else cells.set(key, [m]);
     }
-    return { type: 'friends', list, ask: !!nearest(me, stranger(me)) };
+    return { ids, cells };
   };
-  const tell = (id: number, me: Member, always = false) => {
-    const event = whereabouts(me) as Extract<PlayEvent, { type: 'friends' }>;
+  /** Somebody stands near enough to ask: in this square or one beside it. */
+  const askable = (me: Member, cells: Map<string, Member[]>) => {
+    const passes = stranger(me);
+    for (let i = cell(me.car.x) - 1; i <= cell(me.car.x) + 1; i++) {
+      for (let j = cell(me.car.z) - 1; j <= cell(me.car.z) + 1; j++) {
+        for (const other of cells.get(`${i}:${j}`) ?? []) {
+          if (other !== me && apart(me, other) <= SOCIAL.near && passes(other)) return true;
+        }
+      }
+    }
+    return false;
+  };
+
+  /** Friends online, and whether somebody stands near enough to ask. */
+  const whereabouts = (me: Member, { ids, cells } = indexed()) => {
+    const list: { id: number; x: number; z: number }[] = [];
+    for (const player of friends.get(me.player) ?? []) {
+      const id = ids.get(player);
+      const other = id === undefined ? undefined : members.get(id);
+      if (other && are(me, other)) list.push({ id: id!, x: Math.round(other.car.x), z: Math.round(other.car.z) });
+    }
+    return { type: 'friends' as const, list, ask: askable(me, cells) };
+  };
+  const tell = (id: number, me: Member, always = false, index?: ReturnType<typeof indexed>) => {
+    const event = whereabouts(me, index);
     const said = JSON.stringify(event);
     const before = told.get(id);
     if (!always && said === (before ?? JSON.stringify({ type: 'friends', list: [], ask: false }))) return;
@@ -203,7 +235,8 @@ export function createSocial(
       if (now < next) return;
       next = now + SOCIAL.every;
       for (const [key, at] of asked) if (now - at >= SOCIAL.askFor) asked.delete(key);
-      for (const [id, me] of members) tell(id, me);
+      const index = indexed();
+      for (const [id, me] of members) tell(id, me, false, index);
     },
     /** Called while the member is still in the map. */
     leave(id: number) {

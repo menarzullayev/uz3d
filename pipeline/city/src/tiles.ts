@@ -202,12 +202,16 @@ export function roadMeshes(grid: Grid, roads: Road[], level: number, zebras: Zeb
 }
 
 /** Logic of the level 0 tiles: what physics and rules need. */
-export function logicTiles(roads: Road[], buildings: Building[], rules: Pick<Graph, 'turns' | 'signals'>) {
-  type Tile = Pick<TileLogic, 'buildings' | 'roads' | 'turns' | 'signals'>;
+export function logicTiles(
+  roads: Road[],
+  buildings: Building[],
+  rules: Pick<Graph, 'turns' | 'signals'> & Partial<Pick<Graph, 'zebras'>>,
+) {
+  type Tile = Pick<TileLogic, 'buildings' | 'roads' | 'turns' | 'signals'> & { zebras: Zebra[] };
   const tiles = new Map<string, Tile>();
   const of = (key: string) => {
     let t = tiles.get(key);
-    if (!t) tiles.set(key, (t = { buildings: [], roads: [], turns: [], signals: [] }));
+    if (!t) tiles.set(key, (t = { buildings: [], roads: [], turns: [], signals: [], zebras: [] }));
     return t;
   };
   for (const b of buildings) {
@@ -221,6 +225,12 @@ export function logicTiles(roads: Road[], buildings: Building[], rules: Pick<Gra
       height: b.height,
       base: b.base,
     });
+  }
+
+  for (const [zx, zz, ux, uz, width] of rules.zebras ?? []) {
+    const t = tileAt(zx, zz);
+    const { x, z } = tileBounds(t);
+    of(tileKey(t)).zebras.push([round(zx - x), round(zz - z), round(ux), round(uz), width]);
   }
 
   // Names of the pieces, as the contract has them.
@@ -372,7 +382,8 @@ async function main() {
     input: fs.createReadStream(path.join(build, 'buildings.ndjson')),
   }))
     if (line) buildings.push(JSON.parse(line));
-  const { areas, trees: mapped } = JSON.parse(fs.readFileSync(path.join(build, 'areas.json'), 'utf8')) as Areas;
+  const flat = JSON.parse(fs.readFileSync(path.join(build, 'areas.json'), 'utf8')) as Areas;
+  const { areas } = flat;
   const graph = JSON.parse(fs.readFileSync(path.join(build, 'roads.json'), 'utf8')) as Graph & { roads: Road[] };
   const { roads } = graph;
   // The map window of the client wants the whole city's main streets at once.
@@ -384,7 +395,7 @@ async function main() {
     ?.date.replaceAll('-', '')
     .slice(2);
   // The number at the end changes when the format of the files does; new data brings a new date.
-  const version = `tas-${day}-8`;
+  const version = `tas-${day}-9`;
   const city = path.join(assets, 'city');
   // Built aside and swapped in at the end, so that a run that fails leaves the version in use as it was.
   const aside = `${version}.tmp`;
@@ -480,7 +491,7 @@ async function main() {
   const built = covered([...buildings.map((b) => b.rings), ...bare], 2);
   console.log(`Progress: planting trees, elapsed ${elapsed().toFixed(0)} s, ETA about 40 s`);
   const planted = new Map<string, Tree[]>();
-  for (const tree of plant(roads, { areas, trees: mapped }, built, clear(roads))) {
+  for (const tree of plant(roads, flat, built, clear(roads))) {
     const key = tileKey(tileAt(tree.x, tree.z));
     const list = planted.get(key);
     if (list) list.push(tree);
@@ -523,6 +534,7 @@ async function main() {
       roads: own?.roads ?? [],
       turns: own?.turns ?? [],
       signals: own?.signals ?? [],
+      zebras: own?.zebras ?? [],
       heights: tileHeights(grid, t).map(round),
     });
     write(logicPath(t, aside), JSON.stringify(tile));

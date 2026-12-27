@@ -5,10 +5,10 @@
  */
 
 import { foundReward, gatesReward, newAlbum, PLACES, photoReward } from './explore.ts';
-import { BUS, FRAGILE, fareFor, JOB, type Job, type JobKind, jobReward, RACE, TOUR, tipFor } from './jobs.ts';
-import { type Book, newBook, openWallet, type Reason } from './ledger.ts';
+import { BUS, FRAGILE, fareFor, fuelFor, JOB, type Job, type JobKind, jobReward, RACE, TOUR, tipFor } from './jobs.ts';
+import { type Book, newBook, openWallet, type Reason, transfer, worldAccount } from './ledger.ts';
 import { levelOf, newProgress, type Progress } from './level.ts';
-import { type Building, createEstate, deedLimit, PROPERTY, priceOf } from './property.ts';
+import { type Building, createEstate, deedLimit, PROPERTY, priceOf, renovationCost } from './property.ts';
 import { type Reward, reward } from './reward.ts';
 
 /** How people are assumed to play: the share of them, minutes on a day they play, and how often that is. */
@@ -144,10 +144,12 @@ export function simulate(o: SimOptions): Report {
       }
 
       const done = new Map<JobKind, { money: number; xp: number; cap?: number }>();
+      let fuel = 0;
       for (let left = sim.habit.minutes; left > 0; ) {
         const kind = KINDS[Math.floor(random() * KINDS.length)];
         const job = guessJob(kind, sim.skill, random);
         left -= job.minutes;
+        fuel += fuelFor({ kind, routeM: job.metres });
         const r = jobReward({ kind, id: '', state: 'done', earned: job.earned, routeM: job.metres } as Job, sim.player);
         const sum = done.get(kind) ?? { money: 0, xp: 0, cap: r.xp!.dailyCap };
         sum.money += r.money!;
@@ -165,6 +167,10 @@ export function simulate(o: SimOptions): Report {
         });
       }
 
+      // As for the pay: one row a day.
+      const spent = Math.min(fuel, book.balances.get(sim.player)!);
+      if (spent) transfer(book, `fuel:${sim.player}:${day}`, 'refuel', sim.player, worldAccount('refuel'), spent);
+
       for (const deed of estate.owned(sim.player)) {
         const got = estate.collect(sim.player, deed.building, now);
         if (got.ok && late) last.rent += got.amount;
@@ -178,6 +184,12 @@ export function simulate(o: SimOptions): Report {
         // Named after the real building, not after the last copy: names that grow with every sale filled the memory.
         market[i] = { b: { ...b, id: `${b.id.split('+')[0]}+${++copies}` }, price };
         if (late) last.bought += price;
+      }
+      // With no room left, the money goes into what is already owned.
+      if (estate.owned(sim.player).length >= deedLimit(levelOf(sim.progress.xp))) {
+        for (const { building, price } of estate.owned(sim.player)) {
+          while (estate.renovate(sim.player, building, now).ok) if (late) last.bought += renovationCost(price);
+        }
       }
     }
     book.done.clear(); // every key names its day, so none can come again

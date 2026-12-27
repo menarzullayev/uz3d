@@ -1,4 +1,5 @@
 // Getting out of the car and walking: F (or the button at the top), W A S D, Shift runs, space jumps.
+import { Flag } from '@uz3d/core';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
 // The services and events used here are declared by these.
@@ -30,7 +31,13 @@ const PADS: Record<string, keyof Keys> = { w: 'forward', s: 'back', a: 'left', d
 
 const LOOK_KEY = 'uz3d.look';
 
-export function startOnFoot(ctx: Ctx, crowd: Crowd, ground?: Ground) {
+export function startOnFoot(
+  ctx: Ctx,
+  crowd: Crowd,
+  ground?: Ground,
+  /** Whatever else one may walk into round a place. */
+  furniture?: (near: (b: Box) => void, x: number, z: number) => void,
+) {
   const { camera } = ctx.stage;
   const player = ctx.use('player');
   const world = ctx.use('world');
@@ -52,6 +59,7 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd, ground?: Ground) {
   const walls = solid(() => {});
   const solids = solid((near, x, z) => {
     near(own());
+    furniture?.(near, x, z);
     const { matrices, count } = world.cars;
     for (let i = 0; i < count; i++) {
       const m = i * 16;
@@ -151,6 +159,8 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd, ground?: Ground) {
     player.position.set(w.x, w.y, w.z);
     player.yaw = w.yaw;
     player.speed = w.pace;
+    // The car's lamps are still in there from the drive, and on foot those bits mean a gesture.
+    player.flags = w.grounded ? 0 : Flag.Air;
   }
   // The server's word: with `onFoot` the place is the person's, without it the car's (and drive.ts puts it there).
   ctx.on('net:place', (place) => {

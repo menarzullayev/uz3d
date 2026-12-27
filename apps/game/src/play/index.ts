@@ -1,6 +1,6 @@
 // Connects the play rules of @uz3d/core to the game server: the streets from the city files, the saved state of a
 // player, joins, messages, ticks.
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Building, cityRoads, createPlay, footprint, type Road, streetsOf } from '@uz3d/core/rules/index';
@@ -90,7 +90,8 @@ const play: GameFeature = {
         send: (id, events) => {
           if (!ctx.say(id, { type: 'play', events })) behind.add(id);
         },
-        random: Math.random,
+        // A box's content is drawn with this: not a generator that can be guessed.
+        random: () => randomInt(2 ** 32) / 2 ** 32,
         newId: randomUUID,
       });
     };

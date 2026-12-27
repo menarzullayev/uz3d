@@ -35,6 +35,7 @@ test('a bus run takes its stops in order, carries people and pays once', () => {
   run(t, 14);
   const done = t.job();
   assert.equal(done.state, 'done');
+  assert.equal(done.fuel, undefined, "the city's bus burns the city's fuel");
   assert.ok(done.passengers! >= TOUR.legs - 1 && done.passengers! <= (TOUR.legs - 1) * BUS.crowd);
   assert.equal(done.rating, 5, 'on time at every stop');
   assert.equal(done.earned, done.fare + done.passengers! * BUS.ticket + done.tip!);
