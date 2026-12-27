@@ -38,6 +38,7 @@ import { covered, plant, SPECIES, type Tree } from './plant.ts';
 import { area, centroid } from './shapes.ts';
 import type { Source } from './sources.ts';
 import { deck, type Face, junctions, kerbs, trim, type Zebra, zebra } from './street.ts';
+import { clearWay, entranceCircles } from './ways.ts';
 
 /** Which buildings a level still shows: footprint in square metres, height in metres. */
 export const shown = (level: number, size: number, height: number) =>
@@ -410,7 +411,10 @@ async function main() {
   const total = Array.from({ length: LEVELS }, (_, l) => [...tilesOver(grid, l)].length).reduce((a, b) => a + b);
   let done = 0;
   let last = 0;
-  const spans = roads.map((r) => extent(r.line));
+  // As they are drawn: no footway runs over a metro entrance. Who walks still has the whole way, in the logic tiles.
+  const keep = entranceCircles(flat.entrances ?? []);
+  const drawn = roads.flatMap((r) => (r.drive || r.bridge || r.tunnel ? [r] : clearWay(r, keep)));
+  const spans = drawn.map((r) => extent(r.line));
   const flatSpans = areas.map((a) => extent(a.rings[0]));
   const landmarks = replaced(fileURLToPath(new URL('../../../assets/registry/', import.meta.url)));
   console.log(`landmarks stand in for ${landmarks.size} buildings`);
@@ -432,7 +436,7 @@ async function main() {
       const near = ([from, to]: [number, number]) => to > west - 200 && from < west + STRIP + 200;
       const streets = roadMeshes(
         grid,
-        roads.filter((_, i) => near(spans[i])),
+        drawn.filter((_, i) => near(spans[i])),
         level,
         graph.zebras.filter(([x]) => near([x, x])),
       );
