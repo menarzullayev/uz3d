@@ -1,9 +1,11 @@
 /**
  * Traffic on the server: one body in the world for every car. It needs the road graph of the city (GAME_ROADS, the
- * roads.json of pipeline/city); without one the city has no traffic. GAME_TRAFFIC is the number of cars.
+ * roads.json of pipeline/city); without one the city has no traffic. GAME_TRAFFIC is the number of cars. The cars are
+ * driven in a thread of their own (worker.ts); the server is a step behind it.
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { Worker } from 'node:worker_threads';
 import { Flag } from '@uz3d/core';
 import { rideOf } from '@uz3d/core/physics';
 import { paintFor } from '@uz3d/core/physics/paints';
@@ -11,8 +13,8 @@ import { LIFT } from '@uz3d/core/physics/terrain';
 import type { VehicleKey } from '@uz3d/core/physics/vehicles';
 import type { GameCtx, GameFeature } from '../feature.ts';
 import type { Body } from '../world.ts';
-import { Roads } from './roads.ts';
-import { type Model, type Obstacle, Traffic } from './traffic.ts';
+import { type Model, type Obstacle, WIDTH } from './traffic.ts';
+import type { Ask } from './worker.ts';
 
 /** About how far above the road the players report their cars. */
 const RIDE = 0.6;
@@ -39,76 +41,103 @@ export function fleet(): Model[] {
 export function trafficFeature(file: string | undefined, count: number): GameFeature {
   const players = new Set<Body>();
   const shown: ({ body: Body; life: number } | undefined)[] = [];
-  /** Where every player was at the tick before. */
+  /** Where every player was when the traffic was last asked for a step. */
   const places = new WeakMap<Body, [x: number, z: number]>();
   let ctx: GameCtx;
-  let traffic: Traffic | undefined;
+  let worker: Worker | undefined;
+  let models: Model[];
   let sizes: Map<string, Model>;
+  /** The traffic's last answer, not shown yet. */
+  let answer: Float64Array | undefined;
+  /** The time the traffic has not been told of yet, and whether it is still at work. */
+  let due = 0,
+    busy = false;
+
+  /** Makes the bodies of the world what the answer says. */
+  function show(cars: Float64Array) {
+    for (let i = 0, k = 0; i < count; i++) {
+      const on = k < cars.length && cars[k] === i;
+      const [, life, m, x, road, z, yaw, speed, braking, turn] = cars.subarray(k, on ? k + WIDTH : k);
+      let s = shown[i];
+      // A car that started somewhere else is another car for whoever sees it.
+      if (s && (!on || s.life !== life)) {
+        ctx.world.remove(s.body.id);
+        s = shown[i] = undefined;
+      }
+      if (!on) continue;
+      k += WIDTH;
+      const model = models[m].code,
+        y = road + rideHeight(model);
+      if (!s) {
+        const body = ctx.world.add(x, y, z, ctx.now(), {
+          name: '',
+          kind: 'traffic',
+          model,
+          paint: paintFor(i * 1009 + life),
+        });
+        s = shown[i] = { body, life };
+      }
+      Object.assign(s.body, { x, y, z, yaw, speed });
+      s.body.flags = (braking ? Flag.Brake : 0) | (turn < 0 ? Flag.Left : turn > 0 ? Flag.Right : 0);
+    }
+  }
+
+  /** What else is in the city, and where players have been put down. */
+  function ask(dt: number): Ask {
+    const others: Obstacle[] = [];
+    for (const b of ctx.world.bodies.values()) {
+      if (b.look.kind === 'traffic') continue;
+      const car = b.look.kind !== 'walker' && !(b.flags & Flag.OnFoot) ? sizes.get(b.look.model) : undefined;
+      others.push({
+        x: b.x,
+        y: b.y - RIDE,
+        z: b.z,
+        yaw: b.yaw,
+        speed: b.speed,
+        length: car?.length ?? PERSON,
+        width: car?.width ?? PERSON,
+      });
+    }
+    const put: Ask['put'] = [];
+    for (const b of players) {
+      const last = places.get(b);
+      // Joined, or moved farther than a car gets even after the line stalled for a moment: put down there.
+      if (!last || Math.hypot(b.x - last[0], b.z - last[1]) > 40) put.push([b.x, b.z]);
+      places.set(b, [b.x, b.z]);
+    }
+    return { dt, time: ctx.now() / 1000, players: [...players].map((b) => [b.x, b.z]), put, others };
+  }
 
   return {
     name: 'traffic',
     start(c) {
       ctx = c;
       if (!file) return;
-      const graph = JSON.parse(fs.readFileSync(file, 'utf8'));
-      const models = fleet();
+      models = fleet();
       sizes = new Map(models.map((m) => [m.code, m]));
-      traffic = new Traffic({
-        roads: new Roads(graph.roads, graph.turns, graph.signals),
-        models,
-        count,
-        focus: () => [...players].map((b) => [b.x, b.z]),
+      worker = new Worker(new URL('./worker.ts', import.meta.url), { workerData: { file, count, models } });
+      worker.on('message', (cars: Float64Array) => {
+        answer = cars;
+        busy = false;
       });
+      worker.on('error', (e) => console.error('the traffic has stopped:', e));
     },
     join: (p) => void players.add(p.body),
     leave: (p) => void players.delete(p.body),
     tick(dt) {
-      if (!traffic || !players.size) return; // nobody to see it
-      const others: Obstacle[] = [];
-      for (const b of ctx.world.bodies.values()) {
-        if (b.look.kind === 'traffic') continue;
-        const car = b.look.kind !== 'walker' && !(b.flags & Flag.OnFoot) ? sizes.get(b.look.model) : undefined;
-        others.push({
-          x: b.x,
-          y: b.y - RIDE,
-          z: b.z,
-          yaw: b.yaw,
-          speed: b.speed,
-          length: car?.length ?? PERSON,
-          width: car?.width ?? PERSON,
-        });
-      }
-      traffic.obstacles(others);
-      for (const b of players) {
-        const last = places.get(b);
-        // Joined, or moved farther than a car gets even after the line stalled for a moment: put down there.
-        if (!last || Math.hypot(b.x - last[0], b.z - last[1]) > 40) traffic.vacate(b.x, b.z);
-        places.set(b, [b.x, b.z]);
-      }
-      traffic.step(dt, ctx.now() / 1000);
-      for (let i = 0; i < traffic.cars.length; i++) {
-        const car = traffic.cars[i];
-        let s = shown[i];
-        // A car that started somewhere else is another car for whoever sees it.
-        if (s && (!car.on || s.life !== car.life)) {
-          ctx.world.remove(s.body.id);
-          s = shown[i] = undefined;
-        }
-        if (!car.on) continue;
-        const { x, y, z, yaw } = traffic.pose(car);
-        if (!s) {
-          const body = ctx.world.add(x, y + rideHeight(car.model.code), z, ctx.now(), {
-            name: '',
-            kind: 'traffic',
-            model: car.model.code,
-            paint: paintFor(i * 1009 + car.life),
-          });
-          s = shown[i] = { body, life: car.life };
-        }
-        const turn = traffic.signal(car);
-        Object.assign(s.body, { x, y: y + rideHeight(car.model.code), z, yaw, speed: car.speed });
-        s.body.flags = (car.braking ? Flag.Brake : 0) | (turn < 0 ? Flag.Left : turn > 0 ? Flag.Right : 0);
-      }
+      if (!worker || !players.size) return; // nobody to see it
+      if (answer) show(answer);
+      answer = undefined;
+      due += dt;
+      // Still at work, or still reading the roads: the time is kept for the next step.
+      if (busy) return;
+      // A step longer than this would jump cars past what they should stop for.
+      worker.postMessage(ask(Math.min(due, 0.1)));
+      due = 0;
+      busy = true;
+    },
+    async stop() {
+      await worker?.terminate();
     },
   };
 }

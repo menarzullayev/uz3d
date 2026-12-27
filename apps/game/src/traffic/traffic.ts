@@ -34,6 +34,8 @@ export interface Options {
   focus?: () => [x: number, z: number][];
 }
 
+/** Numbers per car in `snapshot`. */
+export const WIDTH = 10;
 /** Distance kept to the car in front when standing, m. */
 const GAP = 2;
 /** Seconds of headway at speed. */
@@ -349,6 +351,20 @@ export class Traffic {
   signal(car: Car) {
     const zone = car.zones[0];
     return zone && zone.from - car.odo < 30 ? zone.side : 0;
+  }
+
+  /**
+   * Every car on the road as numbers, `WIDTH` of them each: index, life, model, x, y, z, yaw, speed, braking (0 or 1),
+   * indicator. In the order of the cars.
+   */
+  snapshot(): Float64Array<ArrayBuffer> {
+    const out: number[] = [];
+    for (const [i, car] of this.cars.entries()) {
+      if (!car.on) continue;
+      const { x, y, z, yaw } = this.pose(car);
+      out.push(i, car.life, this.models.indexOf(car.model), x, y, z, yaw, car.speed, +car.braking, this.signal(car));
+    }
+    return Float64Array.from(out);
   }
 
   private cover(car: Car, odo: number, into: number[]) {
