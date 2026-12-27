@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { LAMPS, lamps } from '../src/lamps.ts';
+import type { Road } from '../src/lift.ts';
+
+const road = (kind: string, line: number[], lanes: [number, number] = [1, 1], width = 7): Road => ({
+  kind,
+  drive: !/foot|path|pedestrian/.test(kind),
+  lanes,
+  width,
+  speed: 60,
+  id: '1:0',
+  a: 'a',
+  b: 'b',
+  line,
+  y: [],
+  bridge: false,
+  tunnel: false,
+  layer: 0,
+});
+const anywhere = () => true;
+const nowhere = () => false;
+const kinds = (list: { kind: number }[]) => [...new Set(list.map((l) => LAMPS[l.kind]))];
+
+test('a street gets posts beside its kerb every 32 m, looking at the road; a crossing gets none', () => {
+  const list = lamps([road('residential', [0, 0, 320, 0])], [], [], anywhere, nowhere);
+  assert.equal(list.length, 10);
+  // Right of who goes east is south (+z); the arm reaches back north.
+  assert.ok(list.every((l) => l.z === 4.5 && l.nx === 0 && l.nz === -1 && LAMPS[l.kind] === 'lamp-road'));
+  const crossed = lamps([road('residential', [0, 0, 320, 0])], [], [[list[3].x, 0, 1, 0, 7]], anywhere, nowhere);
+  assert.equal(crossed.length, 9);
+});
+
+test('a wide two-way street is lit from both sides in turn', () => {
+  const list = lamps([road('primary', [0, 0, 220, 0], [3, 3], 21)], [], [], anywhere, nowhere);
+  assert.deepEqual(
+    [...new Set(list.map((l) => l.z))].sort((a, b) => a - b),
+    [-11.5, 11.5],
+  );
+});
+
+test('two carriageways of an avenue share posts of two arms in the middle', () => {
+  const list = lamps(
+    [road('primary', [0, 7, 320, 7], [3, 0], 10), road('primary', [320, -7, 0, -7], [3, 0], 10)],
+    [],
+    [],
+    anywhere,
+    nowhere,
+  );
+  assert.deepEqual(kinds(list), ['lamp-avenue']);
+  assert.ok(list.length >= 9 && list.length <= 12 && list.every((l) => Math.abs(l.z) < 0.01 && Math.abs(l.nz) === 1));
+});
+
+test('walks are lit in parks only, mapped lamps stand where the map has them and no post crowds them', () => {
+  const walk = [road('footway', [0, 0, 280, 0], [0, 0], 2)];
+  assert.equal(lamps(walk, [], [], anywhere, nowhere).length, 0);
+  assert.deepEqual(kinds(lamps(walk, [], [], anywhere, anywhere)), ['lamp-park']);
+  const [mapped, ...rest] = lamps([road('residential', [0, 0, 320, 0])], [16, -5], [], anywhere, nowhere);
+  assert.deepEqual([mapped.x, mapped.z, mapped.nx, mapped.nz], [16, -5, 0, 1]);
+  assert.ok(rest.every((l) => Math.hypot(l.x - 16, l.z + 5) >= 14));
+});

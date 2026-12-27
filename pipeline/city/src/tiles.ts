@@ -30,6 +30,7 @@ import { assets, project } from './env.ts';
 import { glb, pointsGlb } from './glb.ts';
 import type { Graph } from './graph.ts';
 import { type Grid, loadGrid, sample, tileHeights } from './grid.ts';
+import { LAMPS, type Lamp, lamps } from './lamps.ts';
 import type { Road } from './lift.ts';
 import type { Building } from './merge.ts';
 import { addBuilding, Mesh, meshHeight, PATH, type Point, ROAD, sides, terrainMesh } from './mesh.ts';
@@ -528,28 +529,70 @@ async function main() {
     else planted.set(key, [tree]);
   }
   console.log(`${[...planted.values()].reduce((sum, list) => sum + list.length, 0)} trees`);
-  const from = elapsed();
-  let written = 0;
-  for (const [key, list] of planted) {
-    if (++written % 500 === 0 || written === planted.size) {
-      const eta = ((elapsed() - from) / written) * (planted.size - written);
-      console.log(
-        `Progress: trees ${written}/${planted.size} tiles, elapsed ${elapsed().toFixed(0)} s, ETA ${eta.toFixed(0)} s`,
-      );
-    }
-    const t = parseTileKey(key);
-    const { x, z } = tileBounds(t);
-    const sets = SPECIES.map((name, i): [string, number[]] => [
-      name,
-      list.filter((p) => p.species === i).flatMap((p) => [p.x - x, meshHeight(grid, 0, p.x, p.z), p.z - z]),
-    ]).filter(([, places]) => places.length);
-    const bytes = await pointsGlb(sets);
-    write(drawPath('trees', t, aside), bytes);
-    const heights = sets.flatMap(([, places]) => places.filter((_, i) => i % 3 === 1));
-    // The second number is how many trees, not triangles.
-    const table = (layers.trees ??= {});
-    table[key] = [bytes.length, list.length, round(Math.min(...heights)), round(Math.max(...heights))];
+
+  // Street lamps the same way: places and which way each looks.
+  const offRoad = clear(roads);
+  const walled = covered([...buildings.map((b) => b.rings), ...treeless(areas)], 0.3);
+  const atDoor = (x: number, z: number) => {
+    const steps = flat.entrances!;
+    for (let i = 0; i < steps.length; i += 2) if (Math.hypot(steps[i] - x, steps[i + 1] - z) < 5) return true;
+    return false;
+  };
+  const open = (x: number, z: number) => offRoad(x, z) && !walled(x, z) && !atDoor(x, z);
+  const park = covered(
+    areas.filter((a) => a.kind === 'grass' || a.kind === 'paved').map((a) => a.rings),
+    0,
+  );
+  const lit = new Map<string, Lamp[]>();
+  for (const lamp of lamps(drawn, flat.lamps ?? [], graph.zebras, open, park)) {
+    const key = tileKey(tileAt(lamp.x, lamp.z));
+    const list = lit.get(key);
+    if (list) list.push(lamp);
+    else lit.set(key, [lamp]);
   }
+  console.log(`${[...lit.values()].reduce((sum, list) => sum + list.length, 0)} lamps`);
+
+  /** A layer of places where the client puts team art's models: one set of points for each. */
+  async function points<T extends { x: number; z: number }>(
+    layer: 'trees' | 'props',
+    tiles: Map<string, T[]>,
+    names: readonly string[],
+    which: (place: T) => number,
+    facing?: (place: T) => [number, number],
+  ) {
+    const from = elapsed();
+    let written = 0;
+    for (const [key, list] of tiles) {
+      if (++written % 500 === 0 || written === tiles.size) {
+        const eta = ((elapsed() - from) / written) * (tiles.size - written);
+        console.log(
+          `Progress: ${layer} ${written}/${tiles.size} tiles, elapsed ${elapsed().toFixed(0)} s, ETA ${eta.toFixed(0)} s`,
+        );
+      }
+      const t = parseTileKey(key);
+      const { x, z } = tileBounds(t);
+      const sets = names.flatMap((name, i): [string, number[], number[]?][] => {
+        const own = list.filter((p) => which(p) === i);
+        const places = own.flatMap((p) => [p.x - x, meshHeight(grid, 0, p.x, p.z), p.z - z]);
+        const turned = facing && own.flatMap((p) => [facing(p)[0], 0, facing(p)[1]]);
+        return own.length ? [[name, places, turned]] : [];
+      });
+      const bytes = await pointsGlb(sets);
+      write(drawPath(layer, t, aside), bytes);
+      const heights = sets.flatMap(([, places]) => places.filter((_, i) => i % 3 === 1));
+      // The second number is how many places, not triangles.
+      const table = (layers[layer] ??= {});
+      table[key] = [bytes.length, list.length, round(Math.min(...heights)), round(Math.max(...heights))];
+    }
+  }
+  await points('trees', planted, SPECIES, (p) => p.species);
+  await points(
+    'props',
+    lit,
+    LAMPS,
+    (p) => p.kind,
+    (p) => [p.nx, p.nz],
+  );
 
   const logic = logicTiles(roads, buildings, graph);
   const keys: string[] = [];
@@ -559,8 +602,11 @@ async function main() {
     const { x, z } = tileBounds(t);
     const tile = tileLogic.parse({
       buildings: own?.buildings ?? [],
-      // Trunks, so that nothing drives or walks through a tree.
-      posts: (planted.get(tileKey(t)) ?? []).flatMap((p) => [round(p.x - x), round(p.z - z), 0.3]),
+      // Trunks and lamp posts, so that nothing drives or walks through them.
+      posts: [
+        ...(planted.get(tileKey(t)) ?? []).flatMap((p) => [round(p.x - x), round(p.z - z), 0.3]),
+        ...(lit.get(tileKey(t)) ?? []).flatMap((p) => [round(p.x - x), round(p.z - z), 0.15]),
+      ],
       roads: own?.roads ?? [],
       turns: own?.turns ?? [],
       signals: own?.signals ?? [],
