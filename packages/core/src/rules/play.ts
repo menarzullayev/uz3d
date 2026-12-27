@@ -4,6 +4,7 @@
  */
 
 import { hire, openBusiness, orderSupplies, type Traded, takeTill, worked } from './business.ts';
+import { boosted, eventsAt } from './events.ts';
 import {
   type Album,
   discover,
@@ -127,6 +128,9 @@ export function createPlay(o: PlayOptions) {
   const seats = new Map<number, Seat>();
   /** By player, so that leaving and coming back does not skip the wait. */
   const nextOffer = new Map<string, number>();
+
+  /** The holidays the players were last told of. */
+  let holidays = '';
 
   const report = (seat: Seat, job: Job, now: number): PlayEvent => {
     const target = job.state === 'picked_up' || job.state === 'done' ? job.dropoff : job.pickup;
@@ -381,6 +385,8 @@ export function createPlay(o: PlayOptions) {
    */
   const record = (job: Job, offered: boolean) => (offered || job.kind === 'race' ? undefined : job);
   const ended = (id: number, seat: Seat, job: Job, now: number, offered = job.why === 'expired') => {
+    // A holiday pays more for its kind of work: decided by when the job is finished.
+    if (job.state === 'done') job.earned = boosted(job.kind, job.earned!, now);
     const paid = job.state === 'done' ? reward(book, seat.progress, jobReward(job, seat.player), now) : undefined;
     if (job.state === 'done') seat.worked = true;
     const kept = record(job, offered);
@@ -422,7 +428,9 @@ export function createPlay(o: PlayOptions) {
         const running = job && jobLive(job) ? [report(seat, job, now)] : [];
         const first = goalOf(seat) ? [goalEvent(seat)] : [];
         const state = [me(book, seat.progress, seat.player), albumOf(seat), estateOf(seat, now)];
-        return o.send(id, [...state, ...first, ...running]);
+        const on = eventsAt(now);
+        const holiday: PlayEvent[] = on.length ? [{ type: 'events', on }] : [];
+        return o.send(id, [...state, ...holiday, ...first, ...running]);
       }
       if (cmd.type === 'photo') return photograph(id, seat, now);
       if (cmd.type === 'travel') return travel(id, seat, cmd.code, now);
@@ -448,6 +456,11 @@ export function createPlay(o: PlayOptions) {
     },
     /** Call every server tick with the wall time in ms. */
     tick(now: number) {
+      const on = eventsAt(now);
+      if (on.join() !== holidays) {
+        holidays = on.join();
+        for (const id of seats.keys()) o.send(id, [{ type: 'events', on }]);
+      }
       for (const [id, seat] of seats) {
         explore(id, seat, now);
         if (goalOf(seat) !== seat.goal) o.send(id, [goalEvent(seat)]);

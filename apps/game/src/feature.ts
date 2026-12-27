@@ -20,6 +20,8 @@ export interface Identity {
   guest: boolean;
   /** Empty for a guest: the client writes its own word. */
   name: string;
+  /** What others report or block this player by. Guests have none. */
+  code?: string;
   /** Said to be 18 or older. Boxes and the 18+ groups are closed for everybody else. */
   adult: boolean;
 }

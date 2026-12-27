@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import { BUSINESS_KINDS } from './business.ts';
+import { EVENT_CODES } from './events.ts';
 import { REASONS } from './ledger.ts';
 
 const whole = z.number().int();
@@ -37,6 +38,8 @@ export const playEvent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('money'), delta: whole, balance: whole, reason: z.enum(REASONS) }),
   z.object({ type: z.literal('xp'), gained: whole, total: whole }),
   z.object({ type: z.literal('level'), level: whole }),
+  /** The holidays on now: said when this changes, and with `me` when any is on. */
+  z.object({ type: z.literal('events'), on: z.array(z.enum(EVENT_CODES)) }),
   z.object({
     type: z.literal('job'),
     kind: job,

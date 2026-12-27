@@ -188,12 +188,13 @@ export function blocks(streets: Street[]): Block[] {
 /** A bus stop halfway along every third block, on one side. */
 export const busStop = (b: Block) => (b.id % 3 === 0 ? { d: (b.from + b.to) / 2, side: 1 } : undefined);
 
-export function walkers(b: Block): Walker[] {
+/** `busy`: twice as many, for the streets round a bazaar. */
+export function walkers(b: Block, busy = false): Walker[] {
   const { width } = b.street;
   const both = b.open[0] && b.open[1];
   if (!b.open[0] && !b.open[1]) return [];
   // With one pavement only, half as many, who walk up and down it without crossing.
-  const count = Math.round(((b.to - b.from) / (width >= 9 ? 18 : 40)) * (both ? 1 : 0.5));
+  const count = Math.round(((b.to - b.from) / (width >= 9 ? 18 : 40)) * (both ? 1 : 0.5) * (busy ? 2 : 1));
   return Array.from({ length: count }, (_, i) => {
     const id = b.id * 64 + i;
     const rnd = random(id);
@@ -260,10 +261,30 @@ export function walkerAt(w: Walker, time: number): Step {
 
 /** Share of the people who are out at an hour of the day, 0..24 in Tashkent. */
 const BY_HOUR = [6, 3, 2, 2, 4, 12, 35, 75, 100, 70, 60, 65, 85, 80, 60, 60, 70, 90, 100, 95, 80, 55, 30, 15];
-export function share(hour: number): number {
-  const i = Math.floor(mod(hour, 24));
-  const f = mod(hour, 24) - i;
-  return (BY_HOUR[i] + (BY_HOUR[(i + 1) % 24] - BY_HOUR[i]) * f) / 100;
+export function share(hour: number, day: Day = 'work'): number {
+  const now = mod(hour, 24);
+  // On a day off the morning starts later: up to an hour and a half between 05:00 and 11:00, without a jump.
+  const late = day === 'weekend' ? Math.max(0, Math.min(1, (now - 5) / 2, (11 - now) / 2)) * 1.5 : 0;
+  const at = now - late;
+  const i = Math.floor(at);
+  const usual = (BY_HOUR[i] + (BY_HOUR[(i + 1) % 24] - BY_HOUR[i]) * (at - i)) / 100;
+  // On a holiday everybody who can is out.
+  return day === 'feast' && now >= 9 && now < 23 ? Math.min(1, usual * 1.4) : usual;
+}
+
+export type Day = 'work' | 'friday' | 'weekend' | 'feast';
+/** The fixed holidays, month and day. */
+const HOLIDAYS = ['01-01', '03-08', '03-21', '05-09', '09-01', '10-01', '12-08'];
+// shortcut: the two hayits by the expected new moon, to the end of 2028; the announced day may differ by one. Add years.
+const HAYITS = ['2027-03-10', '2027-05-17', '2028-02-27', '2028-05-05'];
+
+/** What kind of day it is in Tashkent. */
+export function dayOf(ms: number): Day {
+  const local = new Date(ms + 5 * 3_600_000);
+  const date = local.toISOString().slice(0, 10);
+  if (HOLIDAYS.includes(date.slice(5)) || HAYITS.includes(date)) return 'feast';
+  const weekday = local.getUTCDay();
+  return weekday === 5 ? 'friday' : weekday === 0 || weekday === 6 ? 'weekend' : 'work';
 }
 /** Tashkent is five hours ahead of UTC all year. */
 export const tashkentHour = (ms: number) => mod(ms / 3_600_000 + 5, 24);

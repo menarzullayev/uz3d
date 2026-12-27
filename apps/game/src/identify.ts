@@ -17,6 +17,7 @@ export function ticketIdentify(key: KeyObject, clock = () => Date.now() / 1000) 
       for (const [id, expires] of used) if (expires <= now) used.delete(id);
     }
     used.set(t.id, t.expires);
-    return { account: t.account, guest: t.guest, name: t.guest ? '' : t.name, adult: t.age === 'adult' };
+    const code = !t.guest && t.code ? { code: t.code } : {};
+    return { account: t.account, guest: t.guest, name: t.guest ? '' : t.name, ...code, adult: t.age === 'adult' };
   };
 }

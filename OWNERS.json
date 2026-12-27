@@ -50,5 +50,5 @@
     ],
     "qa": ["tests/", "deploy/", ".github/", "tools/phone/", "tools/load/"]
   },
-  "everyone": ["pnpm-lock.yaml", "apps/web/package.json", "apps/game/package.json"]
+  "everyone": ["pnpm-lock.yaml", "apps/web/package.json", "apps/game/package.json", "packages/i18n/src/messages/"]
 }

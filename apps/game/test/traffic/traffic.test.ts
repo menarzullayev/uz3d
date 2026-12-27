@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { colour } from '@uz3d/core/physics/signals';
 import type { GameCtx, Player } from '../../src/feature.ts';
 import { fleet, rideHeight, trafficFeature } from '../../src/traffic/index.ts';
 import { type Edge, Roads } from '../../src/traffic/roads.ts';
@@ -226,4 +227,38 @@ test('turning back at the end of a road is signalled to the left', () => {
     for (const c of t.cars) if (c.on) seen.add(t.signal(c));
   }
   assert.deepEqual([...seen].sort(), [-1, 0]);
+});
+
+test('cars wait at a red light and go at green, without touching anybody', () => {
+  const edges = city(3);
+  const marked = ['1,1'];
+  const roads = new Roads(edges, [], marked);
+  const light = roads.lights.get('1,1')!;
+  assert.ok(Math.hypot(light.x - 150, light.z - 150) < 1e-9 && Math.abs(light.axis) < 1e-9, JSON.stringify(light));
+  const t = new Traffic({ roads, models: fleet(), count: 40, seed: 11 });
+  const inside = new Set(t.cars.filter((c) => c.on && Math.hypot(t.pose(c).x - 150, t.pose(c).z - 150) < 7));
+  let entered = 0,
+    onRed = 0,
+    waited = 0,
+    touched = 0;
+  for (let tick = 1; tick < 15 * 300; tick++) {
+    const now = tick / 15;
+    t.step(1 / 15);
+    if (tick % 15 === 0) touched += collisions(boxes(t));
+    for (const c of t.cars) {
+      const { x, z, yaw } = c.on ? t.pose(c) : { x: 0, z: 0, yaw: 0 };
+      const d = Math.hypot(x - 150, z - 150);
+      if (d >= 9) inside.delete(c);
+      if (c.on && c.speed < 0.3 && d < 40 && colour(light, yaw, now) === 'red') waited++;
+      if (!c.on || d >= 7 || inside.has(c)) continue;
+      inside.add(c);
+      entered++;
+      // Green or yellow when it came to the line, a few seconds before it is in the middle.
+      if ([0, 1, 2, 3, 4, 5].every((back) => colour(light, yaw, now - back) === 'red')) onRed++;
+    }
+  }
+  assert.ok(entered > 15, `${entered} cars crossed`);
+  assert.ok(waited > 100, `${waited}`);
+  assert.equal(onRed, 0, 'cars in the junction long after red');
+  assert.equal(touched, 0, 'collisions');
 });

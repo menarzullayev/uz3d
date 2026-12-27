@@ -1,4 +1,5 @@
 // The big map: find a sight by name, or tap anywhere, and the way there shows on the small map. Loaded when opened.
+import { PLACES, TRAVEL, travelFare } from '@uz3d/core/rules/explore';
 import { type Key, type Lang, type Params, translate } from '@uz3d/i18n';
 import { useEffect, useRef, useState } from 'react';
 import type { City } from './minimap.ts';
@@ -15,16 +16,19 @@ interface Props {
   /** Where the car is and where it looks; the game goes on behind the window, but the player is not driving. */
   car: { x: number; z: number; yaw: number };
   waypoint: Waypoint;
+  /** Undefined when nobody can be taken: off the line, or on foot. `found` are the places the player has been to. */
+  travel: { found: ReadonlySet<string>; go(code: string): void } | undefined;
   onClose(): void;
 }
 
-function CityMap({ lang, city, car, waypoint, onClose }: Props) {
+function CityMap({ lang, city, car, waypoint, travel, onClose }: Props) {
   const t = (key: Key, values?: Params) => translate(lang, key, values);
   const [typed, setTyped] = useState('');
   const [target, setTarget] = useState(waypoint.target);
   const [here, setHere] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const choice = useRef<HTMLDivElement>(null);
   const { picture, scale, minX, minZ } = city;
   // only what is on this map: the small prototype city does not reach every sight
   const places = findPlaces(
@@ -39,6 +43,10 @@ function CityMap({ lang, city, car, waypoint, onClose }: Props) {
     setHere(spot !== undefined && !stands);
   };
   const chosen = (p: { x: number; z: number }) => target?.[0] === p.x && target[1] === p.z;
+  // the chosen sight, when it is far enough to be taken there for a fare
+  const sight = travel && target ? PLACES.find((p) => p.kind === 'sight' && chosen(p)) : undefined;
+  const far = sight ? Math.hypot(sight.x - car.x, sight.z - car.z) : 0;
+  const fare = sight && far >= TRAVEL.near ? travelFare(far) : undefined;
   // north up; `at` gives the pixels of a place on a square of `size`, `k` is pixels for a metre
   const view = (size: number) => {
     const fit = size / Math.max(picture.width, picture.height);
@@ -53,6 +61,12 @@ function CityMap({ lang, city, car, waypoint, onClose }: Props) {
   useEffect(() => {
     if (matchMedia('(pointer:fine)').matches) input.current!.focus();
   }, []);
+
+  // chosen from the list on a phone, the buttons for it are above, out of sight
+  useEffect(() => {
+    // touch only: a keyboard's focus stays in the list. Braces: a browser may return a promise here
+    if (matchMedia('(pointer:coarse)').matches) choice.current?.scrollIntoView({ block: 'nearest' });
+  }, [target]);
 
   useEffect(() => {
     const element = canvas.current!;
@@ -141,16 +155,36 @@ function CityMap({ lang, city, car, waypoint, onClose }: Props) {
           }}
         />
         {target && (
-          <div className="uz-map__go">
+          <div className="uz-map__go" ref={choice}>
             <button type="button" className="uz-btn uz-btn--primary" onClick={onClose}>
               {t('map.go')}
             </button>
             <button type="button" className="uz-btn uz-btn--danger" onClick={() => mark(undefined)}>
               {t('map.clear')}
             </button>
+            {fare && travel!.found.has(sight!.code) && (
+              <button
+                type="button"
+                className="uz-btn"
+                onClick={() => {
+                  travel!.go(sight!.code);
+                  onClose();
+                }}
+              >
+                {t('map.travel', { fare })}
+              </button>
+            )}
           </div>
         )}
-        <p role="status">{here ? t('map.here') : places.length ? '' : t('map.nothing')}</p>
+        <p role="status">
+          {here
+            ? t('map.here')
+            : fare && !travel!.found.has(sight!.code)
+              ? t('play.refused.not-found')
+              : places.length
+                ? ''
+                : t('map.nothing')}
+        </p>
         <ul>
           {places.map((p) => (
             <li key={p.code}>
@@ -170,6 +204,6 @@ function CityMap({ lang, city, car, waypoint, onClose }: Props) {
   );
 }
 
-export function openMap(lang: Lang, city: City, car: Props['car'], waypoint: Waypoint): void {
-  show((close) => <CityMap lang={lang} city={city} car={car} waypoint={waypoint} onClose={close} />);
+export function openMap(props: Omit<Props, 'onClose'>): void {
+  show((close) => <CityMap {...props} onClose={close} />);
 }

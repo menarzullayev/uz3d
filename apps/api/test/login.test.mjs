@@ -349,6 +349,19 @@ test("the menus' account service: sign in keeps the guest, sign out, the other a
   assert.notEqual((await menu.me()).code, guest.code);
   assert.deepEqual(await google('menu-player'), { ok: false, why: 'other-account' });
   assert.equal(kept.signed(), false, 'a refusal leaves a guest a guest');
+  // another sign-in is not taken for the refused one: it is added to this guest
+  const second = kept.get();
+  const added = await google('menu-second');
+  assert.equal(added.me.code, (await menu.me()).code);
+  assert.notEqual(added.me.code, guest.code);
+  assert.equal((await call('/me', { method: 'GET', token: second })).status, 401);
+  await menu.logout();
+  await tickets(url, kept, fetch, locks)();
+  // the game makes a guest right after a sign-out, so signing out first never gets there: pressing again does
+  assert.deepEqual(await google('menu-player'), { ok: false, why: 'other-account' });
+  const left = kept.get();
+  assert.equal((await google('menu-player')).me.code, guest.code);
+  assert.equal((await call('/me', { method: 'GET', token: left })).status, 401, 'the session left is ended');
   await menu.logout();
   const back = await google('menu-player');
   assert.equal(back.me.code, guest.code, 'the account is where it was left');

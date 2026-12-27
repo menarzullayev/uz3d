@@ -7,7 +7,7 @@ import { ticketIdentify } from '../src/identify.ts';
 import { network } from '../src/network.ts';
 import { startServer } from '../src/server.ts';
 import { checkingKey, readTicket, signingKey, signTicket, type Ticket } from '../src/ticket.ts';
-import { connect } from './client.ts';
+import { connect, until } from './client.ts';
 
 const pair = () => generateKeyPairSync('ed25519');
 const { privateKey, publicKey } = pair();
@@ -80,6 +80,19 @@ test('the game server takes a ticket, not a bare or a used one', async () => {
     await c.error('bad-token');
   }
   assert.equal(s.world.bodies.size, 1);
+  await s.stop();
+});
+
+test('others get the public code of a player with an account, and none for a guest', async () => {
+  const s = await startServer({ ...plain, identify: ticketIdentify(publicKey) });
+  const [member, guest] = [await connect(s.port), await connect(s.port)];
+  member.hello(sign({ code: 'MEMBERCODE' }));
+  await member.welcome();
+  guest.hello(sign({ guest: true, code: 'GUESTSCODE' }));
+  await guest.welcome();
+  const seen = (c: typeof member) => () => c.slow.flatMap((m) => (m.type === 'seen' ? m.list : [])).at(0);
+  assert.equal((await until(seen(guest), 'the guest sees the member')).code, 'MEMBERCODE');
+  assert.equal((await until(seen(member), 'the member sees the guest')).code, undefined);
   await s.stop();
 });
 
