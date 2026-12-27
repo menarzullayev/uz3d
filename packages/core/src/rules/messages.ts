@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { BUSINESS_KINDS } from './business.ts';
 import { EVENT_CODES } from './events.ts';
+import { FINE_KINDS } from './fines.ts';
 import { REASONS } from './ledger.ts';
 import { PAINT_CODES } from './shop.ts';
 import { SOCIAL } from './social.ts';
@@ -59,6 +60,11 @@ export const playEvent = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('friend'), state: z.enum(['asked', 'asked-you', 'friends']) }),
   z.object({ type: z.literal('money'), delta: whole, balance: whole, reason: z.enum(REASONS) }),
+  /**
+   * A road offence and what was taken for it, soums: nothing when the day's most is paid or the wallet is empty, or,
+   * with `hint`, when the player is new.
+   */
+  z.object({ type: z.literal('fine'), kind: z.enum(FINE_KINDS), amount: whole, hint: z.boolean().optional() }),
   z.object({ type: z.literal('xp'), gained: whole, total: whole }),
   /** The hashar of one's mahalla this week: jobs done of those needed, and whether it has been shared out. */
   z.object({ type: z.literal('mahalla'), done: whole, jobs: whole, paid: z.boolean() }),
