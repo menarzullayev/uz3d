@@ -8,7 +8,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { after, before, test } from 'node:test';
-import { VEHICLES } from '../../packages/core/src/physics/vehicles.ts';
 import {
   Msg,
   PROTOCOL,
@@ -175,10 +174,7 @@ test('thousands of made up messages: each is answered or ignored, and nothing is
     batches.at(-1)!.push(m);
     cost += c;
   }
-  const watcher = await join();
   let start = Number.NaN;
-  const models = new Set<string>();
-  const names = new Set(Object.keys(VEHICLES));
   for (let i = 0; i < batches.length; i += 40) {
     await Promise.all(
       batches.slice(i, i + 40).map(async (batch) => {
@@ -194,12 +190,45 @@ test('thousands of made up messages: each is answered or ignored, and nothing is
         line.ws.close();
       }),
     );
-    for (const m of watcher.slow) if (m.type === 'seen') for (const s of m.list) models.add(s.model);
   }
   assert.ok(all.length > 800, `only ${all.length} messages were made`);
-  for (const model of models)
-    assert.ok(names.has(model.replace(/^(car|bus)-/, '')), `others are told of a car called ${model}`);
-  watcher.ws.close();
+});
+
+// Without this a server that drops every command of the game would pass everything above.
+test('commands reach the game: one that asks for what is not there is refused aloud', async () => {
+  const line = await join();
+  const asks = [
+    [{ type: 'job', kind: 'taxi', do: 'accept' }, 'no-offer'],
+    [{ type: 'property', do: 'buy', building: 'p:1:1' }, 'no-building'],
+    [{ type: 'business', do: 'hire', building: 'p:1:1' }, 'not-yours'],
+  ] as const;
+  for (const [cmd] of asks) send(line, { type: 'play', cmd });
+  await handled(line, 2);
+  assert.deepEqual(
+    events(line).flatMap((e) => (e.type === 'refused' ? [e.code] : [])),
+    asks.map(([, why]) => why),
+  );
+  line.ws.close();
+});
+
+// Every one is answered at once, to the sender: what the others are told a tick later depends on who is still there.
+test('a car that does not exist is refused to the one who asks for it', async () => {
+  const models = [
+    ...HOSTILE.filter((v): v is string => typeof v === 'string'),
+    'car-',
+    'bus-toString',
+    'car-hasOwnProperty',
+    'tank-cobalt',
+  ];
+  for (let i = 0; i < models.length; i += 8) {
+    const line = await join();
+    const batch = models.slice(i, i + 8);
+    for (const model of batch) send(line, { type: 'car', model });
+    await handled(line, 3);
+    const refused = line.slow.filter((m) => m.type === 'error' && ['no-such-car', 'bad-message'].includes(m.code));
+    assert.equal(refused.length, batch.length, `one of these was taken: ${batch.join(' | ').slice(0, 300)}`);
+    line.ws.close();
+  }
 });
 
 test('raw bytes, odd frames and oversized ones', async () => {
@@ -229,7 +258,7 @@ test('raw bytes, odd frames and oversized ones', async () => {
   await until(() => big.closed, 'the oversized line to be hung up');
 });
 
-test('a claimed jump across the city, into the sky or off the map moves nobody', async () => {
+test('a claimed jump across the city, straight up or off the map moves nobody', async () => {
   const line = await join();
   const me = (await until(() => line.snapshot, 'a snapshot')).me;
   const claims = [
