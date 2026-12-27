@@ -1,7 +1,9 @@
 // People of the city. Service `people`: add, move and remove characters (the player on foot, pedestrians).
 import * as THREE from 'three';
 import type { Feature } from '../engine/feature.ts';
+import { followTiles } from '../vehicles/tiles.ts';
 import { type Crowd, createCrowd, loadModel } from './crowd.ts';
+import { createGround } from './ground.ts';
 import { winterAt } from './looks.ts';
 import { startOnFoot } from './onfoot.ts';
 import { startOthers } from './others.ts';
@@ -18,6 +20,7 @@ const CAPACITY = 800;
 let pedestrians: ((dt: number) => void) | undefined;
 let onFoot: ((dt: number) => void) | undefined;
 let others: (() => void) | undefined;
+let follow: ((dt: number) => void) | undefined;
 
 export const people: Feature = {
   name: 'people',
@@ -36,7 +39,21 @@ export const people: Feature = {
     }
     scene.add(crowd.mesh);
     ctx.provide('people', crowd);
-    if (ctx.find('player') && ctx.find('fleet')) onFoot = startOnFoot(ctx, crowd);
+    // The streamed city has real ground. The tiles are followed as the car's physics follows them, around the camera.
+    const ground = ctx.params.get('world') === 'tiles' ? createGround() : undefined;
+    if (ground) {
+      // It only ever calls `add` and `remove`.
+      const load = await followTiles(ground as unknown as Parameters<typeof followTiles>[0]);
+      const { position } = ctx.stage.camera;
+      await load(position.x, position.z);
+      let since = 0;
+      follow = (dt) => {
+        if ((since += dt) < 0.5) return;
+        since = 0;
+        void load(position.x, position.z);
+      };
+    }
+    if (ctx.find('player') && ctx.find('fleet')) onFoot = startOnFoot(ctx, crowd, ground);
     const winter = winterAt(ctx.params.get('season'), Date.now());
     others = startOthers(ctx, crowd, winter);
     const world = ctx.find('world');
@@ -49,7 +66,7 @@ export const people: Feature = {
     const asked = Number(ctx.params.get('walkers') ?? most);
     const hour = ctx.params.get('hour');
     if (asked > 0)
-      pedestrians = startPedestrians(scene, crowd, world.streets, ctx.stage.camera, {
+      pedestrians = startPedestrians(scene, crowd, ground ?? world.streets, ctx.stage.camera, {
         radius,
         most: Math.min(asked, CAPACITY - 100),
         hour: hour === null ? undefined : Number(hour),
@@ -57,6 +74,7 @@ export const people: Feature = {
       });
   },
   update(dt, ctx) {
+    follow?.(dt);
     pedestrians?.(dt);
     onFoot?.(dt);
     others?.();

@@ -20,11 +20,10 @@ export const AROUND = { low: [90, 24], mid: [150, 100], high: [230, 320] } as co
 const QUIET = 45;
 
 /** White stripes across every crossing, in one draw call. */
-function zebras(all: ReturnType<typeof blocks>) {
+function zebras(all: ReturnType<typeof blocks>, floor?: Floor) {
   const stripes: THREE.Matrix4[] = [];
   const done = new Set<number>();
   const turn = new THREE.Quaternion();
-  const up = new THREE.Vector3(0, 1, 0);
   for (const b of all)
     for (const [id, d] of [
       [b.id, b.from],
@@ -34,11 +33,17 @@ function zebras(all: ReturnType<typeof blocks>) {
       if (done.has(id) || !b.open[0] || !b.open[1]) continue;
       done.add(id);
       const { width } = b.street;
-      // Just above the road as the prototype city lays it.
-      const y = 0.11 + width * 0.002;
       for (let s = -width / 2 + 0.5; s < width / 2; s += 1) {
         const at = place(b, d, s);
-        turn.setFromAxisAngle(up, Math.atan2(at.dx, at.dz));
+        // Just above the road: flat as the prototype city lays it, or leaning with the real ground.
+        let y = 0.11 + width * 0.002;
+        let lean = 0;
+        if (floor) {
+          const end = (m: number) => floor(at.x + at.dx * m, at.z + at.dz * m);
+          y = (end(1.5) + end(-1.5)) / 2 + 0.03;
+          lean = Math.atan2(end(-1.5) - end(1.5), 3);
+        }
+        turn.setFromEuler(new THREE.Euler(lean, Math.atan2(at.dx, at.dz), 0, 'YXZ'));
         stripes.push(new THREE.Matrix4().compose(new THREE.Vector3(at.x, y, at.z), turn, new THREE.Vector3(1, 1, 1)));
       }
     }
@@ -63,22 +68,51 @@ export interface Options {
   winter?: boolean;
 }
 
+type Floor = (x: number, z: number) => number;
+/** Streets that come and go: tiles of the streamed city, with its ground under them. */
+export interface Land {
+  version: number;
+  streets(): Street[];
+  floor: Floor;
+}
+
 export function startPedestrians(
   scene: THREE.Scene,
   crowd: Crowd,
-  streets: Street[],
+  land: Street[] | Land,
   camera: THREE.Camera,
   { radius, most, now = Date.now, hour, winter = isWinter(now()) }: Options,
 ) {
-  const all = blocks(streets);
-  scene.add(zebras(all));
+  const fixed = Array.isArray(land) ? land : undefined;
+  const live = Array.isArray(land) ? undefined : land;
+  const floor = live?.floor;
+  const height = (x: number, z: number) => floor?.(x, z) ?? 0.12;
+  let all: ReturnType<typeof blocks> = [];
+  let stripes: THREE.InstancedMesh | undefined;
+  let built = -1;
   const known = new Map<number, Walker[]>();
-  const shown = new Map<Walker, Person>();
+  /** By the walker's number, which stays when the streets are read again. */
+  const shown = new Map<number, [Walker, Person]>();
+  function read() {
+    const version = live?.version ?? 0;
+    if (version === built) return;
+    built = version;
+    all = blocks(fixed ?? live?.streets() ?? []);
+    known.clear();
+    if (stripes) {
+      scene.remove(stripes);
+      stripes.geometry.dispose();
+      stripes.dispose();
+    }
+    stripes = zebras(all, floor);
+    scene.add(stripes);
+  }
   let due = 0;
   let was: THREE.Vector3 | undefined;
 
   /** Who is out and near: looked over once a second, the nearest first when there are too many. */
   function choose(time: number) {
+    read();
     const out = share(hour ?? tashkentHour(time * 1000));
     const near: [number, Walker][] = [];
     const { x, z } = camera.position;
@@ -92,25 +126,28 @@ export function startPedestrians(
         const at = walkerAt(w, time);
         const d = Math.hypot(at.x - x, at.z - z);
         // Who is there already stays a little farther out, and close by stays whatever the hour says.
-        if (shown.has(w)) {
+        if (shown.has(w.id)) {
           if (d < quiet) near.push([-1, w]);
           else if (w.rank < out && d < radius * 1.15) near.push([d * 0.85, w]);
         } else if (w.rank < out && d >= quiet && d < radius) near.push([d, w]);
       }
     }
     near.sort((a, b) => a[0] - b[0]);
-    const keep = new Set(near.slice(0, most).map(([, w]) => w));
-    for (const [w, p] of shown)
-      if (!keep.has(w)) {
+    const keep = new Map(near.slice(0, most).map(([, w]) => [w.id, w]));
+    for (const [id, [, p]] of shown)
+      if (!keep.has(id)) {
         crowd.remove(p);
-        shown.delete(w);
+        shown.delete(id);
       }
-    for (const w of keep)
-      if (!shown.has(w)) {
+    for (const [id, w] of keep) {
+      const old = shown.get(id);
+      if (old) old[0] = w;
+      else {
         const at = walkerAt(w, time);
-        const position = new THREE.Vector3(at.x, 0.12, at.z);
-        shown.set(w, crowd.add(lookFor(w.id, undefined, winter), { position, yaw: at.yaw, speed: at.speed }));
+        const position = new THREE.Vector3(at.x, height(at.x, at.z), at.z);
+        shown.set(id, [w, crowd.add(lookFor(w.id, undefined, winter), { position, yaw: at.yaw, speed: at.speed })]);
       }
+    }
   }
 
   return (dt: number) => {
@@ -120,9 +157,9 @@ export function startPedestrians(
       due = 1;
       choose(time);
     }
-    for (const [w, p] of shown) {
+    for (const [w, p] of shown.values()) {
       const at = walkerAt(w, time);
-      p.position.set(at.x, 0.12, at.z);
+      p.position.set(at.x, height(at.x, at.z), at.z);
       p.yaw = at.yaw;
       p.speed = at.speed;
       p.onPhone = w.phone && at.speed === 0;
