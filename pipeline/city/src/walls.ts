@@ -225,7 +225,9 @@ function fronts(roads: Road[], buildings: Building[], free: (x: number, z: numbe
           house = next;
         }
         // A bend inwards can fold the line back over itself: such a point is left out.
-        if (next && (!run.length || Math.hypot(x - run[run.length - 2], z - run[run.length - 1]) > 0.5)) run.push(x, z);
+        const gap = run.length ? Math.hypot(x - run[run.length - 2], z - run[run.length - 1]) : STEP;
+        if (next && gap > 2 * STEP) close();
+        if (next && (!run.length || gap > 0.5)) run.push(x, z);
       }
       close();
     }
@@ -246,7 +248,9 @@ export function yardWalls(roads: Road[], buildings: Building[], barriers: Barrie
     ),
   );
   const own = fronts(roads, buildings, (x, z) => free(x, z) && !taken(x, z).some((p) => toPiece(x, z, p) < p[4]));
-  return [...real, ...own];
+  // Between two sampled points a piece may still clip the corner of a way: such a piece is left out.
+  const hit = trespassing(roads);
+  return [...real, ...own].flatMap((wall) => without(wall, hit));
 }
 
 /** Whether two pieces cross: then their distance is nothing. */
@@ -260,36 +264,51 @@ const cross = ([ax, az, bx, bz]: Piece, [cx, cz, dx, dz]: Piece) => {
 };
 
 /**
- * How many pieces of wall come nearer than 1 m to the edge of a carriageway, or onto a footway: measured piece against
- * piece, not at sampled points. The pipeline refuses to write a city where this is not 0.
+ * Whether a straight piece comes nearer than 1 m to the edge of a carriageway, or onto a footway: measured piece against
+ * piece, not at sampled points.
  */
-export function trespass(walls: Wall[], roads: Road[]): number {
+function trespassing(roads: Road[]) {
   const near = lineIndex(ways(roads, 1, 0));
-  let count = 0;
-  for (const { line } of walls)
-    for (let i = 2; i < line.length; i += 2) {
-      const wall: Piece = [line[i - 2], line[i - 1], line[i], line[i + 1], 0];
-      const length = Math.hypot(wall[2] - wall[0], wall[3] - wall[1]);
-      // Ways near any stretch of the piece: it is asked every 50 m, less than a cell.
-      const seen = new Set<Piece>();
-      for (let s = 0; s <= length; s += 50)
-        for (const way of near(
-          wall[0] + ((wall[2] - wall[0]) * s) / length,
-          wall[1] + ((wall[3] - wall[1]) * s) / length,
-        ))
-          seen.add(way);
-      for (const way of near(wall[2], wall[3])) seen.add(way);
-      const hit = [...seen].some(
+  return (ax: number, az: number, bx: number, bz: number) => {
+    const wall: Piece = [ax, az, bx, bz, 0];
+    const length = Math.hypot(bx - ax, bz - az);
+    // Ways near any stretch of the piece: asked every 50 m, less than a cell.
+    const around = [near(bx, bz)];
+    for (let s = 0; s < length; s += 50)
+      around.push(near(ax + ((bx - ax) * s) / length, az + ((bz - az) * s) / length));
+    return around.some((list) =>
+      list.some(
         (way) =>
           cross(wall, way) ||
           Math.min(
-            toPiece(wall[0], wall[1], way),
-            toPiece(wall[2], wall[3], way),
+            toPiece(ax, az, way),
+            toPiece(bx, bz, way),
             toPiece(way[0], way[1], wall),
             toPiece(way[2], way[3], wall),
           ) < way[4],
-      );
-      if (hit) count++;
+      ),
+    );
+  };
+}
+
+/** A wall without the pieces that may not be: what is left of it, each run a wall of its own. */
+function without(wall: Wall, hit: (ax: number, az: number, bx: number, bz: number) => boolean): Wall[] {
+  const { line } = wall;
+  const out: Wall[] = [];
+  let from = 0;
+  for (let i = 2; i <= line.length; i += 2)
+    if (i === line.length || hit(line[i - 2], line[i - 1], line[i], line[i + 1])) {
+      if (i - from >= 4) out.push(from || i < line.length ? { ...wall, line: line.slice(from, i) } : wall);
+      from = i;
     }
+  return out;
+}
+
+/** How many pieces of wall stand where trespassing() says none may. The pipeline writes no city where this is not 0. */
+export function trespass(walls: Wall[], roads: Road[]): number {
+  const hit = trespassing(roads);
+  let count = 0;
+  for (const { line } of walls)
+    for (let i = 2; i < line.length; i += 2) if (hit(line[i - 2], line[i - 1], line[i], line[i + 1])) count++;
   return count;
 }
