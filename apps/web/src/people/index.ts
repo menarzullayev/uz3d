@@ -16,7 +16,8 @@ import { startOnFoot } from './onfoot.ts';
 import { startOthers } from './others.ts';
 import { AROUND, startPedestrians } from './pedestrians.ts';
 import { type Place, porchesOf } from './places.ts';
-import { startTalk } from './talk.ts';
+import { startPlov } from './plov-window.ts';
+import { type Game, startTalk } from './talk.ts';
 
 declare module '../engine/feature.ts' {
   interface Services {
@@ -109,14 +110,14 @@ export const people: Feature = {
     if (ground) guides = startGuides(crowd, places, ctx.stage.camera, ground.floor, winter);
     if (ground) {
       const t = (key: Key) => ctx.find('i18n')?.t(key) ?? key;
-      let nard: (() => void) | undefined;
+      const games: Partial<Record<Game, () => void>> = {};
       talk = startTalk(
         () => ctx.find('player'),
         () => [...(mahalla?.speakers() ?? []), ...guides!.speakers()],
         t,
         () => ctx.find('sound')?.volume ?? 0.7,
-        // The board is made when a game is first asked for.
-        () => (nard ??= startNard(t))(),
+        // A window is made when its game is first asked for.
+        (game) => (games[game] ??= game === 'nard' ? startNard(t) : startPlov(t))(),
       );
     }
     if (asked > 0)

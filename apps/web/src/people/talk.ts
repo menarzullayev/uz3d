@@ -5,8 +5,10 @@ import type { Person } from './crowd.ts';
 
 /** Those whose lines have a voice: the choyxona keeper, the baker at the tandoor, a guest standing at a wedding. */
 export const VOICED = ['keeper', 'baker', 'guest'] as const;
-/** And the guides (guides.ts), in words only for now. */
-export type Role = (typeof VOICED)[number] | 'seller' | 'attendant' | 'gateman';
+/** And the wedding's cook and the guides (guides.ts), in words only for now. */
+export type Role = (typeof VOICED)[number] | 'cook' | 'seller' | 'attendant' | 'gateman';
+/** A game with a window of its own: long nard with the keeper, plov with the cook. */
+export type Game = 'nard' | 'plov';
 export interface Speaker {
   role: Role;
   person: Person;
@@ -14,7 +16,7 @@ export interface Speaker {
 /** What is said, and what one may answer: each answer goes to another line, ends the conversation, or to a game. */
 export interface Line {
   say: Key;
-  answers: readonly (readonly [text: Key, to: number | 'end' | 'nard'])[];
+  answers: readonly (readonly [text: Key, to: number | 'end' | Game])[];
 }
 
 /** A guide greets, tells about the place, and where an old gate stood. */
@@ -101,6 +103,23 @@ export const TALKS: Record<Role, readonly Line[]> = {
     },
     { say: 'talk.guest.help', answers: [['talk.thanks', 'end']] },
   ],
+  cook: [
+    {
+      say: 'talk.cook.hello',
+      answers: [
+        ['talk.cook.ask.plov', 'plov'],
+        ['talk.cook.ask.secret', 1],
+        ['talk.bye', 'end'],
+      ],
+    },
+    {
+      say: 'talk.cook.secret',
+      answers: [
+        ['talk.cook.ask.plov', 'plov'],
+        ['talk.thanks', 'end'],
+      ],
+    },
+  ],
   seller: guide('seller', 'talk.seller.ask.what'),
   attendant: guide('attendant', 'talk.attendant.ask.station'),
   gateman: guide('gateman', 'talk.gateman.ask.place'),
@@ -137,8 +156,8 @@ export function startTalk(
   t: (key: Key) => string,
   /** The game's sound setting, 0 to 1. The voice speaks Uzbek in every language of the text. */
   volume: () => number,
-  /** Opens the board for a game of nard. */
-  nard: () => void = () => {},
+  /** Opens a game's window. */
+  play: (game: Game) => void = () => {},
 ) {
   const voice = new Audio();
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '') => {
@@ -202,7 +221,7 @@ export function startTalk(
       press(t(text), () => {
         if (typeof to === 'number') return show(TALKS[talking!.role][to]);
         close();
-        if (to === 'nard') nard();
+        if (to !== 'end') play(to);
       }),
     );
     answers.replaceChildren(...buttons);

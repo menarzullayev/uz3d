@@ -236,6 +236,8 @@ export function company(s: Spot, winter = false) {
       place(2.5, 0.3, -Math.PI / 2, 'talk', woman()),
       place(2.4, 1.3, -Math.PI * 0.65, 'talk', woman()),
       place(-2.4, 1.3, Math.PI * 0.65, 'talk', man()),
+      // The cook at the qozon, their back to the street.
+      place(-2.6, -0.75, Math.PI, undefined, keeper, 'cook'),
     ];
   }
   // On the two benches: the hips of who sits are 0.33 m behind their feet, over the middle of the bench.
@@ -352,12 +354,30 @@ const play = () =>
     ),
   ])!;
 
-/** A long table under a white cloth with a bench behind, and strings of little flags on four poles. */
+/** A long table under a white cloth with a bench behind, a qozon on its hearth beside it, and strings of little flags
+ * on four poles. */
 const toy = () =>
   mergeGeometries([
     box(4, 0.06, 0.6, 0, 0.72, -0.45, 0xf2f2ee),
     ...[-1.9, 1.9].flatMap((x) => [-0.67, -0.23].map((z) => box(0.07, 0.7, 0.07, x, 0.35, z))),
     box(4, 0.06, 0.32, 0, 0.42, -1.22),
+    disc(0.4, 0.34, -2.6, 0.17, -1.5, 0x8d5a44),
+    part(
+      new THREE.LatheGeometry(
+        [
+          [0.2, 0],
+          [0.42, 0.1],
+          [0.52, 0.26],
+          [0.55, 0.3],
+        ].map(([r, y]) => new THREE.Vector2(r, y)),
+        14,
+      ),
+      0x23231f,
+      -2.6,
+      0.34,
+      -1.5,
+    ),
+    disc(0.49, 0.02, -2.6, 0.6, -1.5, 0xe9c468),
     ...[-1.9, 0, 1.9].map((x) => box(0.08, 0.4, 0.26, x, 0.2, -1.22)),
     ...[-1.5, -0.5, 0.5, 1.5].flatMap((x) => [
       disc(0.15, 0.035, x, 0.768, -0.45, BREAD),
@@ -567,6 +587,8 @@ export function startMahalla(
           // The table and its bench; one may walk in among the dancers.
           const [tx, tz] = at(s, 0, -0.77);
           solid({ x: tx, z: tz, yaw, halfWidth: 2, halfLength: 0.62 });
+          const [qx, qz] = at(s, -2.6, -1.5);
+          solid({ x: qx, z: qz, yaw, halfWidth: 0.5, halfLength: 0.5 });
         } else {
           solid({ x: s.x, z: s.z, yaw, halfWidth: 0.65, halfLength: 0.65 });
           // The tray of bread beside the oven.
