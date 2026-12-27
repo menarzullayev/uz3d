@@ -738,5 +738,81 @@
         "date": "2026-12-28"
       }
     ]
+  },
+  "prop-bazaar-row": {
+    "kind": "prop",
+    "name": {
+      "uz": "Bozor rastasi: meva va sabzavot",
+      "ru": "Торговый ряд: фрукты и овощи",
+      "en": "Bazaar row: fruit and vegetables"
+    },
+    "make": "bazaarrow",
+    "goods": "fruit",
+    "budget": [900, 200, 40],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Bazaar row: fruit and vegetables (own model, pipeline/assets/make/bazaarrow.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-28"
+      }
+    ]
+  },
+  "prop-bazaar-row-2": {
+    "kind": "prop",
+    "name": {
+      "uz": "Bozor rastasi: ziravor va yonğoq",
+      "ru": "Торговый ряд: специи и орехи",
+      "en": "Bazaar row: spices and nuts"
+    },
+    "make": "bazaarrow",
+    "goods": "spices",
+    "budget": [900, 200, 40],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Bazaar row: spices and nuts (own model, pipeline/assets/make/bazaarrow.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-28"
+      }
+    ]
+  },
+  "prop-bazaar-row-3": {
+    "kind": "prop",
+    "name": {
+      "uz": "Bozor rastasi: non",
+      "ru": "Торговый ряд: лепёшки",
+      "en": "Bazaar row: bread"
+    },
+    "make": "bazaarrow",
+    "goods": "bread",
+    "budget": [900, 200, 40],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Bazaar row: bread (own model, pipeline/assets/make/bazaarrow.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-28"
+      }
+    ]
+  },
+  "prop-bazaar-row-4": {
+    "kind": "prop",
+    "name": {
+      "uz": "Bozor rastasi: mato",
+      "ru": "Торговый ряд: ткани",
+      "en": "Bazaar row: cloth"
+    },
+    "make": "bazaarrow",
+    "goods": "cloth",
+    "budget": [900, 200, 40],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Bazaar row: cloth (own model, pipeline/assets/make/bazaarrow.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-28"
+      }
+    ]
   }
 }

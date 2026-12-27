@@ -834,6 +834,8 @@ export default {
   'nard.lost': 'The keeper wins.',
   'nard.point': 'Point',
   'nard.you': 'yours',
+  'nard.came': 'the keeper moved here',
+  'nard.left': 'the keeper moved from here',
   'nard.him': "the keeper's",
   'nard.rules':
     'The light checkers are yours: go from 24 to 1. A held point is closed to you. One checker a turn leaves the head.',

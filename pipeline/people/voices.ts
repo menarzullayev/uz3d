@@ -31,8 +31,8 @@ if (todo.length) {
   execFileSync('python', ['tools/gpu.py', 'life: voices', '--', python, 'pipeline/people/voices.py', lines, source], {
     cwd: root,
     stdio: 'inherit',
-    // The model needs much more than the queue asks for by itself.
-    env: { UZ3D_NEED_GB: '12', ...process.env },
+    // The model takes 5.3 GB at its highest, more than the queue asks for by itself.
+    env: { UZ3D_NEED_GB: '6', ...process.env },
   });
 }
 

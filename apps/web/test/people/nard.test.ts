@@ -10,6 +10,7 @@ import {
   play,
   type Side,
   start,
+  trail,
   turnOf,
   won,
 } from '../../src/people/nard.ts';
@@ -99,4 +100,38 @@ test('whole games by the rules end with a winner, and nobody ever shares a point
     }
     assert.ok(won(b) !== undefined, `game ${seed}: ${turns} turns`);
   }
+});
+
+test('the trail of a turn: where its checkers set out and where they stopped', () => {
+  const marks = (done: [number, number][]) => {
+    const { from, to } = trail(done.map(([f, die]) => ({ from: f, die })));
+    return [[...from], [...to].sort((a, b) => a - b)];
+  };
+  // One checker goes on: only its start and its end.
+  assert.deepEqual(
+    marks([
+      [0, 3],
+      [3, 2],
+    ]),
+    [[0], [5]],
+  );
+  // Two checkers leave the head.
+  assert.deepEqual(
+    marks([
+      [0, 3],
+      [0, 2],
+    ]),
+    [[0], [2, 3]],
+  );
+  // Two reach one point and one of them goes on: the other is still there to be seen.
+  assert.deepEqual(
+    marks([
+      [5, 3],
+      [5, 3],
+      [8, 3],
+    ]),
+    [[5], [8, 11]],
+  );
+  // Borne off: nowhere to mark as reached.
+  assert.deepEqual(marks([[20, 6]]), [[20], []]);
 });

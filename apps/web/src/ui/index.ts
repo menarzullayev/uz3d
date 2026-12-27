@@ -140,6 +140,14 @@ const ui: Feature = {
           }),
       );
     const handset = document.getElementById('phone')!;
+    heard.listen(() => {
+      const { ask, friends, newcomer, balance } = heard.get();
+      // on the screen once there is somebody in it (hud.css), and it stays: passers-by must not move the row
+      if (ask || friends.length) handset.setAttribute('data-new', '');
+      // until the first pay the pad and the camera are all there is to press. A reconnect forgets who the player is
+      // for a moment, and the buttons must not flash meanwhile
+      if (balance !== undefined) document.getElementById('lamps')?.toggleAttribute('data-first', newcomer === true);
+    });
     handset.onclick = (e) => {
       if (e.detail) handset.blur(); // a finger or a mouse; from the keyboard the focus comes back here
       phone();

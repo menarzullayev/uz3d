@@ -162,3 +162,38 @@ test('a broken public key or a vague 18+ switch stops the start', () => {
     assert.equal(r.status, 1, JSON.stringify(env));
   }
 });
+
+test('where others can reach it the server does not start without the key and the database', () => {
+  const start = (env: NodeJS.ProcessEnv) =>
+    spawnSync(process.execPath, [path.join(import.meta.dirname, '../src/main.ts')], {
+      env: { ...process.env, GAME_PORT: '0', TICKET_PUBLIC_KEY: '', DATABASE_URL: '', ...env },
+      encoding: 'utf8',
+      timeout: 60_000,
+    });
+  const both = {
+    TICKET_PUBLIC_KEY: publicKey.export({ format: 'der', type: 'spki' }).toString('base64'),
+    DATABASE_URL: 'postgres://127.0.0.1:1/none',
+  };
+  // An address this machine does not have: a server that got past the check could not listen there either.
+  const elsewhere = '192.0.2.1';
+  for (const [env, named] of [
+    [{}, 'set TICKET_PUBLIC_KEY and DATABASE_URL'],
+    [{ TICKET_PUBLIC_KEY: both.TICKET_PUBLIC_KEY }, 'set DATABASE_URL'],
+    [{ DATABASE_URL: both.DATABASE_URL }, 'set TICKET_PUBLIC_KEY'],
+  ] as const)
+    for (const GAME_HOST of [elsewhere, '', '127.0.0.1.example.org']) {
+      const r = start({ ...env, GAME_HOST });
+      assert.equal(r.status, 1, `${GAME_HOST} ${named}`);
+      assert.match(r.stderr, new RegExp(`can be reached by others: ${named}`));
+    }
+  const r = start({ ...both, GAME_HOST: elsewhere });
+  assert.equal(r.status, 1);
+  assert.doesNotMatch(r.stderr, /can be reached by others/);
+  assert.match(r.stderr, /port 0 is busy/, 'it got as far as listening');
+
+  // a database address that does not parse: no start without the bans, and the address stays out of the log
+  const broken = start({ DATABASE_URL: 'postgres://127.0.0.1:99999999/marker-of-the-address' });
+  assert.equal(broken.status, 1);
+  assert.match(broken.stderr, /moderation did not start/);
+  assert.doesNotMatch(broken.stderr + broken.stdout, /marker-of-the-address/);
+});
