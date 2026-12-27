@@ -136,6 +136,7 @@ export default {
   'map.km': '{n} km',
   'foot.leave': 'Maşinadan tuşiş',
   'foot.enter': 'Maşinaga miniş',
+  'foot.clothes': 'Kiyimni almaştiriş',
   'hud.car': 'Maşina',
   'hud.car.change': 'Maşinani almaştiriş',
   'hud.paint': 'Rang',

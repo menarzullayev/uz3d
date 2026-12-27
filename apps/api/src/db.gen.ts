@@ -33,6 +33,17 @@ export type Numeric = ColumnType<string, number | string, number | string>;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface BizMxikCode {
+  code: string;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  is_active: Generated<boolean>;
+  name: Json;
+  package_codes: Json | null;
+  parent_code: string | null;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface CoreCodeList {
   code: string;
   created_at: Generated<Timestamp>;
@@ -2401,14 +2412,27 @@ export interface PayOrderItem {
 
 export interface PayPayment {
   amount: Int8;
+  cancelled_at: Timestamp | null;
   created_at: Generated<Timestamp>;
   expires_at: Timestamp | null;
   external_id: string | null;
   failure_code: string | null;
   id: Generated<string>;
   idempotency_key: string;
+  /**
+   * Sinov rejimida ochilgan: haqiqiy pul emas
+   */
+  is_test: Generated<boolean>;
   paid_at: Timestamp | null;
+  /**
+   * Click ga qaytariladigan butun son (merchant_prepare_id)
+   */
+  prepare_no: number | null;
   provider_id: string;
+  /**
+   * Provayder tranzaksiyani yaratgan vaqt (Payme)
+   */
+  provider_time: Timestamp | null;
   purchase_id: string;
   state: Generated<string>;
   updated_at: Generated<Timestamp>;
@@ -2861,6 +2885,7 @@ export interface SocialWordRule {
 }
 
 export interface DB {
+  'biz.mxik_code': BizMxikCode;
   'core.code_list': CoreCodeList;
   'core.code_value': CoreCodeValue;
   'core.currency': CoreCurrency;
@@ -3102,4 +3127,4 @@ export interface DB {
 }
 
 /** The migration these types were made from. */
-export const SCHEMA = '0005_moderators';
+export const SCHEMA = '0006_payments';

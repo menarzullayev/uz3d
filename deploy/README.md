@@ -1,0 +1,26 @@
+# Test server
+
+One computer on the home network with Docker. Plain `docker` commands, no compose plugin.
+
+```bash
+export UZ3D_STAGING=<ssh name>        # never written into the repository
+node deploy/staging.mjs assets        # once, and after the heavy files change
+node deploy/staging.mjs up            # the committed HEAD; if it does not answer, the version before comes back
+node deploy/staging.mjs rollback
+node deploy/staging.mjs status        # also: down
+```
+
+The page is at `http://<the computer's address>:8480`, on the home network only.
+
+- Containers `uz3d-db`, `uz3d-game`, `uz3d-api`, `uz3d-web`; volumes `uz3d-db`, `uz3d-saves`; everything else in `~/uz3d`.
+- The database, game and account containers are on `uz3d-int`, which has no way out. The web container is also on
+  `uz3d-front`, which publishes the port and masquerades nothing: replies from other devices cannot come back to it, but
+  its packets can still leave, and it can reach the computer itself. A hard block needs a firewall rule of the computer.
+  The image build has the network, as any build does.
+- The port is bound to the address the computer has at the time of the update: give it a fixed address in the router.
+- Old versions are removed after each update; Docker's build cache is not (`docker builder prune`, for the whole host).
+- Before every update the database is dumped to `~/uz3d/dumps`, then the migrations run. A rollback changes the code
+  only: the newer tables stay, and `db/README.md` says how to undo a migration.
+- Passwords and ticket keys are made on the server at the first update and stay in `~/uz3d/secrets`.
+- Behind this proxy the account service sees one address for everybody, so its request limit is shared. The limit on new
+  guests is raised to 300 in ten minutes for the same reason.
