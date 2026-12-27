@@ -406,7 +406,7 @@ export async function loadFleet(
       hurt.uHurt.value = mine;
       hurt.uDamage.value.set(...p.damage);
       hurt.uHalf.value.set(info[mineKind].width / 2, info[mineKind].height, info[mineKind].length / 2);
-      hurt.uPlate.value.set(...platesOf(mineKind));
+      hurt.uPlate.value.copy(hurt.uPlates.value[kinds.indexOf(mineKind)]);
       CORNERS.forEach((c, i) =>
         wheel(POOL * 4 + i, mineKind, `${mineFine}${c}` as Corner, B, p.spin, i < 2 ? p.steer : 0, -p.susp[i]),
       );
