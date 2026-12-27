@@ -52,7 +52,11 @@ const ui: Feature = {
     ctx.provide('i18n', { t: (key, values) => (isKey(key) ? translate(lang, key, values) : key) });
     hud = startHud(ctx);
     const menu = () => void import('./menu.tsx').then((m) => m.openMenu(lang));
-    document.getElementById('menu')!.onclick = menu;
+    const button = document.getElementById('menu')!;
+    button.onclick = () => {
+      button.blur(); // as the other buttons: otherwise the space bar presses it again instead of braking
+      menu();
+    };
     addEventListener('keydown', (e) => {
       // keys typed inside a window never get here, so Escape in the menu only closes it
       if (e.code === 'Escape' && !e.repeat && !document.querySelector('dialog[open]')) {
