@@ -28,6 +28,8 @@ export default {
   'hud.stick.walk': 'Yuriş: bosib turing — oldinga, çapga yoki öngga suring — buriş, pastga torting — orqaga',
   'help.map': '`M`: xarita',
   'map.travel': 'Darhol öşa yerga: ≈{fare} söm',
+  'map.zoom_in': 'Yaqinlaştiriş',
+  'map.zoom_out': 'Uzoqlaştiriş',
   'map.title': 'Xarita',
   'map.search': 'Joy qidiriş',
   'map.picture': 'Şahar xaritasi. Bosilgan joyga belgi qöyiladi',
