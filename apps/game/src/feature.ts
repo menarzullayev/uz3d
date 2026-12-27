@@ -44,6 +44,8 @@ export interface GameFeature {
   /** Names of features that must start earlier. If one of them fails to start, this one is left out as well. */
   after?: string[];
   start?(ctx: GameCtx): void | Promise<void>;
+  /** Where this one should appear, [x, y, z, yaw], asked before the welcome. Nothing: the city's start. */
+  spawn?(who: Identity): Promise<[number, number, number, number] | undefined>;
   join?(p: Player): void | Promise<void>;
   leave?(p: Player): void | Promise<void>;
   /** A validated slow message the server itself does not handle. Return true, at once, if it is yours. */

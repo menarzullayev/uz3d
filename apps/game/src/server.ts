@@ -188,13 +188,23 @@ export async function startServer(o: Options) {
       if ((c.state as Client['state']) === 'closed') return; // `close` has already called over()
     }
     if (players.size >= o.maxPlayers) return refuse(ws, 'full');
-    const [x, y, z, yaw] = o.spawn;
+    let spawn = o.spawn;
+    const known = who;
+    for (const f of features) {
+      if (f.spawn)
+        await hook(f.name, async () => {
+          spawn = (await f.spawn?.(known)) ?? spawn;
+        });
+    }
+    if ((c.state as Client['state']) === 'closed') return;
+    if (players.size >= o.maxPlayers) return refuse(ws, 'full');
+    const [x, y, z, yaw] = spawn;
     const body = world.add(x, y, z, clock(), { name: who.name, kind: 'player', model: 'car-cobalt' });
     body.yaw = yaw;
     const player: Player = { ...who, body };
     players.set(body.id, ws);
     c.player = player;
-    send(ws, { type: 'welcome', id: body.id, city: o.city, spawn: o.spawn });
+    send(ws, { type: 'welcome', id: body.id, city: o.city, spawn });
     c.joined = (async () => {
       for (const f of features) await hook(f.name, () => f.join?.(player));
       if (c.state === 'joining') c.state = 'in';

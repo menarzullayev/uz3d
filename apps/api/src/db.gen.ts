@@ -403,6 +403,17 @@ export interface GameDailyReward {
   updated_at: Generated<Timestamp>;
 }
 
+export interface GameDeed {
+  bought_at: Timestamp;
+  building_code: string;
+  collected_at: Timestamp;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  player_id: string;
+  price: Int8;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface GameDialogueChoice {
   body: Json;
   condition: Json | null;
@@ -921,6 +932,15 @@ export interface GamePlayerBusiness {
   supplies: Generated<Numeric>;
   till: Generated<Int8>;
   type_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface GamePlayerPlace {
+  code: string;
+  created_at: Generated<Timestamp>;
+  found_at: Timestamp | null;
+  photo_at: Timestamp | null;
+  player_id: string;
   updated_at: Generated<Timestamp>;
 }
 
@@ -2873,6 +2893,7 @@ export interface DB {
   'game.crowd_profile': GameCrowdProfile;
   'game.daily_claim': GameDailyClaim;
   'game.daily_reward': GameDailyReward;
+  'game.deed': GameDeed;
   'game.dialogue_choice': GameDialogueChoice;
   'game.dialogue_node': GameDialogueNode;
   'game.discovery': GameDiscovery;
@@ -2917,6 +2938,7 @@ export interface DB {
   'game.player': GamePlayer;
   'game.player_achievement': GamePlayerAchievement;
   'game.player_business': GamePlayerBusiness;
+  'game.player_place': GamePlayerPlace;
   'game.player_stat': GamePlayerStat;
   'game.player_vehicle': GamePlayerVehicle;
   'game.player_vehicle_upgrade': GamePlayerVehicleUpgrade;
@@ -3080,4 +3102,4 @@ export interface DB {
 }
 
 /** The migration these types were made from. */
-export const SCHEMA = '0003_xp_key';
+export const SCHEMA = '0004_saves';

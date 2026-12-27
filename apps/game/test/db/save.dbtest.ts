@@ -1,0 +1,228 @@
+// Saving against a real database and real sockets, with the process killed in the middle.
+import assert from 'node:assert/strict';
+import { type ChildProcess, spawn } from 'node:child_process';
+import { generateKeyPairSync, randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { after, before, test } from 'node:test';
+import { Flag, writeInput } from '@uz3d/core';
+import type { Job } from '@uz3d/core/rules/jobs';
+import { newBook, openWallet } from '@uz3d/core/rules/ledger';
+import { newProgress, tashkentDay } from '@uz3d/core/rules/level';
+import type { Change } from '@uz3d/core/rules/play';
+import { reward } from '@uz3d/core/rules/reward';
+import pg from 'pg';
+import { openSaves } from '../../src/save/saves.ts';
+import { signTicket } from '../../src/ticket.ts';
+import { connect, until } from '../client.ts';
+
+const url = process.env.TEST_DATABASE_URL!;
+assert.ok(url, 'run through `pnpm test`, which starts the database');
+const dead = 'postgres://127.0.0.1:1/uz3d';
+const data = path.join(import.meta.dirname, '../../data');
+mkdirSync(data, { recursive: true });
+const dir = mkdtempSync(path.join(data, 'test-'));
+const file = (name: string) => path.join(dir, `${name}.jsonl`);
+const db = new pg.Client({ connectionString: url });
+const rows = async (sql: string, values?: unknown[]) => (await db.query(sql, values)).rows;
+const children: ChildProcess[] = [];
+before(() => db.connect());
+after(async () => {
+  for (const c of children) c.kill('SIGKILL');
+  await db.end();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+async function account(): Promise<string> {
+  const [a] = await rows('insert into iam.account (public_code) values ($1) returning id', [randomUUID().slice(0, 12)]);
+  await db.query('insert into game.player (account_id) values ($1)', [a.id]);
+  return a.id;
+}
+/** What the play rules hand over after paying. */
+function paid(player: string, key: string, money = 20_000, xp = 50): Change {
+  const book = newBook();
+  openWallet(book, player);
+  const r = reward(
+    book,
+    newProgress(),
+    { key, player, reason: 'reward', money, xp: { code: 'sight', amount: xp } },
+    Date.now(),
+  );
+  return { player, rows: r.rows, xp: r.xp };
+}
+/** Starts a helper process and waits for its first line. */
+async function start(script: string, ...args: string[]) {
+  const child = spawn(process.execPath, [path.join(import.meta.dirname, script), ...args], {
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  children.push(child);
+  const [line] = await once(child.stdout!, 'data');
+  return { child, line: String(line).trim() };
+}
+const kill = async (child: ChildProcess) => {
+  const gone = once(child, 'exit');
+  child.kill('SIGKILL');
+  await gone;
+};
+
+test('what the rules hand over comes back to them, once however often it is written', async () => {
+  const a = await account();
+  const saves = await openSaves(url, file('once'));
+  const day = tashkentDay(Date.now());
+  assert.deepEqual(await saves.load(a), {
+    balance: 0,
+    progress: { xp: 0, day, today: {} },
+    album: { found: [], photos: [] },
+  });
+  const id = randomUUID();
+  const job: Job = {
+    ...{ id, kind: 'taxi', state: 'done', pickup: [10, 20], dropoff: [-300, 400], routeM: 612.4, fare: 15_000 },
+    ...{ fragile: false, condition: 100, deadline: 0, earned: 15_000, rating: 5, tip: 3000 },
+  } as Job;
+  const deed = { building: 'p:1:2', owner: a, price: 1000, boughtAt: Date.now(), collectedAt: Date.now() };
+  const change: Change = { ...paid(a, `taxi:${id}`), job, found: 'chorsu', photo: 'chorsu', deed };
+  for (let i = 0; i < 3; i++) saves.store(change);
+  assert.deepEqual(await saves.load(a), {
+    balance: 20_000,
+    progress: { xp: 50, day, today: { sight: 50 } },
+    album: { found: ['chorsu'], photos: ['chorsu'] },
+  });
+  assert.deepEqual(await saves.deeds(), [deed]);
+  const [order] = await rows(
+    'select state, fare, tip, route_m, ST_X(dropoff) as lon from game.job_order where id = $1',
+    [id],
+  );
+  assert.deepEqual([order.state, order.fare, order.tip, order.route_m], ['done', '15000', '3000', 612]);
+  assert.ok(order.lon > 69.27 && order.lon < 69.29, `dropoff in the city: ${order.lon}`);
+
+  saves.store({ player: a, rows: [], sold: deed.building });
+  assert.deepEqual(await saves.deeds(), []);
+  await saves.close();
+  assert.equal(readFileSync(file('once'), 'utf8'), '', 'nothing left to repeat');
+});
+
+test('a server killed before the database answered pays after the restart', async () => {
+  const a = await account();
+  const change = paid(a, `found:${a}:kill`);
+  const { child } = await start('writer.ts', dead, file('killed'), JSON.stringify(change));
+  await kill(child);
+  const written = readFileSync(file('killed'), 'utf8');
+  assert.equal((await rows('select 1 from game.player where account_id = $1 and xp > 0', [a])).length, 0);
+
+  // nobody is taken for a newcomer while the database is away
+  const away = await openSaves(dead, file('away'));
+  await assert.rejects(away.load(a));
+  await away.close();
+
+  const saves = await openSaves(url, file('killed'));
+  assert.equal((await saves.load(a))?.balance, 20_000);
+  await saves.close();
+  // killed between the commit and the clearing of the file: the same lines come again
+  writeFileSync(file('killed'), written);
+  const again = await openSaves(url, file('killed'));
+  const got = await again.load(a);
+  assert.deepEqual([got?.balance, got?.progress?.xp], [20_000, 50]);
+  await again.close();
+});
+
+test('a repeat leaves alone what happened since, and a building is not taken from its owner', async () => {
+  const [a, b] = [await account(), await account()];
+  const building = `p:${randomUUID()}`;
+  const deed = (owner: string) => ({ building, owner, price: 1000, boughtAt: Date.now(), collectedAt: Date.now() });
+  const history: Change[] = [
+    { ...paid(a, `buy:${building}:a`), deed: deed(a) },
+    { ...paid(a, `sell:${building}:a`), sold: building },
+    { ...paid(b, `buy:${building}:b`), deed: deed(b) },
+  ];
+  const lines = history.map((change) => JSON.stringify({ at: Date.now(), change }));
+  writeFileSync(file('history'), `${[...lines, ...lines].join('\n')}\n`);
+  const saves = await openSaves(url, file('history'));
+  const owner = async () => (await saves.deeds()).find((d) => d.building === building)?.owner;
+  assert.equal(await owner(), b);
+  assert.equal(existsSync(`${file('history')}.failed`), false);
+
+  saves.store({ ...paid(a, `buy:${building}:again`), deed: deed(a) });
+  assert.equal(await owner(), b);
+  assert.equal((await saves.load(a))?.balance, 40_000, 'nothing of the refused change is written');
+  await saves.close();
+});
+
+test('the newest place is known at once, also while the database is away', async () => {
+  const a = await account();
+  const away = await openSaves(dead, file('places'));
+  away.keep(a, [1, 0, 2, 0]);
+  away.keep(a, [3, 0, 4, 1]);
+  assert.deepEqual(await away.place(a), [3, 0, 4, 1]);
+  await away.close();
+});
+
+test('a half written line and an entry the database refuses do not stop the rest', async () => {
+  const a = await account();
+  const overdraft: Change = {
+    player: a,
+    rows: [{ account: a, delta: -5, balance: 0, reason: 'fine', key: `fine:${randomUUID()}@${a}` }],
+  };
+  writeFileSync(file('bad'), `${JSON.stringify({ at: Date.now(), change: overdraft })}\n{"at":17`);
+  const saves = await openSaves(url, file('bad'));
+  saves.store(paid(a, `found:${a}:after`));
+  saves.store(paid('guest:nobody', 'found:guest'));
+  assert.equal((await saves.load(a))?.balance, 20_000);
+  assert.equal(await saves.load('guest:nobody'), undefined);
+  await saves.close();
+  assert.match(readFileSync(`${file('bad')}.failed`, 'utf8'), /fine:/);
+});
+
+test('the place survives a killed game server', async () => {
+  const pair = generateKeyPairSync('ed25519');
+  const key = pair.publicKey.export({ format: 'der', type: 'spki' }).toString('base64');
+  const a = await account();
+  const enter = async (port: string) => {
+    const c = await connect(Number(port));
+    c.hello(
+      signTicket(
+        {
+          account: a,
+          player: randomUUID(),
+          name: 'Aziz',
+          guest: false,
+          age: 'teen',
+          id: randomUUID(),
+          expires: Math.floor(Date.now() / 1000) + 60,
+        },
+        pair.privateKey,
+      ),
+    );
+    const welcome = await c.welcome();
+    assert.ok(welcome.type === 'welcome');
+    return { c, spawn: welcome.spawn };
+  };
+
+  const first = await start('server.ts', url, file('server'), key);
+  const one = await enter(first.line);
+  assert.deepEqual(one.spawn, [0, 0, 0, 0]);
+  await new Promise((r) => setTimeout(r, 500));
+  const [still] = await rows('select last_position from game.player where account_id = $1', [a]);
+  assert.equal(still.last_position, null, 'standing where one appeared writes nothing');
+  one.c.ws.send(writeInput({ seq: 1, x: 3, y: 0.5, z: -2, yaw: 2, gas: 1, steer: 0, flags: 0 }));
+  let at: { x: number; y: number } | undefined;
+  for (let i = 0; i < 100 && !(at && at.y > 0.4); i++) {
+    await new Promise((r) => setTimeout(r, 50));
+    [at] = await rows(
+      'select ST_X(last_position) as x, ST_Z(last_position) as y from game.player where account_id = $1 and last_position is not null',
+      [a],
+    );
+  }
+  // gets out of the car and walks off: it is the car that is waiting after the restart
+  await new Promise((r) => setTimeout(r, 600)); // the door and the walking store need the time
+  one.c.ws.send(writeInput({ seq: 2, x: 5, y: 0.5, z: -2, yaw: 1, gas: 0, steer: 0, flags: Flag.OnFoot }));
+  await new Promise((r) => setTimeout(r, 500)); // more than the saving interval
+  await kill(first.child);
+
+  const second = await start('server.ts', url, file('server'), key);
+  const two = await enter(second.line);
+  for (const [i, want] of [3, 0.5, -2, 2].entries()) assert.ok(Math.abs(two.spawn[i] - want) < 0.02, `${two.spawn}`);
+  two.c.ws.close();
+  await until(() => two.c.ws.readyState === 3, 'closed');
+  await kill(second.child);
+});
