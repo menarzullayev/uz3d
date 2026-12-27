@@ -1,7 +1,7 @@
 // The player's car: keys and touch, the chase camera, and the driving physics of @uz3d/core.
 import { Flag } from '@uz3d/core';
 import { drivingPhysics, type Input, type Level, type Prop } from '@uz3d/core/physics';
-import type { VehicleKey } from '@uz3d/core/physics/vehicles';
+import { VEHICLES, type VehicleKey, type VehicleSpec } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
 import type { World } from '../world/prototype.ts';
@@ -106,6 +106,20 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
   choose();
   fleet.reflect(scene, start.x, start.z);
 
+  /** The car and colour the server has been told, so that others see them; empty when the line is new. */
+  let told = '';
+  const tell = () => {
+    const link = ctx.find('link');
+    if (link?.state !== 'in') {
+      told = '';
+      return;
+    }
+    // On foot the car stands parked with the look it had, and the server refuses a change.
+    if (player.onFoot || told === `${kind} ${paint}`) return;
+    const model = `${(VEHICLES[kind] as VehicleSpec).bus ? 'bus' : 'car'}-${kind}`;
+    if (link.send({ type: 'car', model, paint: PAINT[paint] })) told = `${kind} ${paint}`;
+  };
+
   let view = 0;
   let look = start.yaw;
   let rest = 0;
@@ -190,6 +204,7 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
   const aim = new THREE.Vector3();
 
   return (dt: number) => {
+    tell();
     if (player.onFoot) {
       // Nothing may push the car: for the server it stands where it was left, and only there one gets in again.
       player.gas = player.steer = player.flags = 0;
