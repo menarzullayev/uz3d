@@ -44,10 +44,12 @@ function game(outlines: number[][] = [], places: unknown[] = []) {
   });
   const camera = new THREE.PerspectiveCamera();
   const player = { position: new THREE.Vector3(), yaw: 0, speed: 0, car: 'cobalt', onFoot: false };
+  /** One parked car of the city, not there until a test says so. */
+  const cars = { matrices: new Float32Array(16), count: 0 };
   const services: Record<string, unknown> = {
     player,
-    world: { outlines, trunks: [], cars: { matrices: new Float32Array(0), count: 0 } },
-    fleet: { info: { cobalt: { width: 1.74, length: 4.47 } }, size: new Float32Array(0) },
+    world: { outlines, trunks: [], cars },
+    fleet: { info: { cobalt: { width: 1.74, length: 4.47 } }, size: new Float32Array([0.87, 1.5, 2.24]) },
   };
   const events = new Map<string, (place?: object) => void>();
   const ctx = {
@@ -80,7 +82,7 @@ function game(outlines: number[][] = [], places: unknown[] = []) {
     }
   };
   const send = (e: Event) => void target.dispatchEvent(e);
-  return { camera, player, people, carKeys, press, send, play, events, made, window, ui };
+  return { camera, player, people, carKeys, cars, press, send, play, events, made, window, ui };
 }
 
 test('K changes clothes on foot and not in the car', () => {
@@ -249,4 +251,12 @@ test('V goes in at a door and out again; inside there is no car to get into', ()
   // On a bridge over the door there is no way in.
   g.events.get('net:place')!({ onFoot: true, x: 1.6, y: 4, z: 0, yaw: 0 } as never);
   assert.equal(button.hidden, true);
+  // A car has stopped right on the door meanwhile: one still gets out, beside it.
+  g.events.get('net:place')!({ onFoot: true, x: 0, y: -8, z: 0, yaw: 0 } as never);
+  g.cars.matrices.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1.6, 0, 0, 1]);
+  g.cars.count = 1;
+  g.press('KeyV');
+  g.play(0.5);
+  assert.equal(g.player.position.y, 0.12);
+  assert.ok(Math.abs(g.player.position.x - 1.6) > 1.16, `${g.player.position.x}`);
 });

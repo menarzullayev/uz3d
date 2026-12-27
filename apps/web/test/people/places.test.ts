@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { type Keys, walk, walker } from '../../src/people/foot.ts';
-import { doorAt, type Place, placeAt, solidsOf } from '../../src/people/places.ts';
+import { FOOT, type Keys, walk, walker } from '../../src/people/foot.ts';
+import { doorAt, type Place, placeAt, REACH, solidsOf } from '../../src/people/places.ts';
 
 /** Two triangles for the ground between x0..x1 and z0..z1, at height a on the z0 side and b on the z1 side. */
 const floor = (x0: number, x1: number, z0: number, z1: number, a: number, b = a) =>
@@ -17,6 +17,55 @@ const hall: Place = {
   walls: [{ y: [-9, -6], outline: [-5, -5, 5, -5, 5, -4.8, -5, -4.8] }],
 };
 const ahead: Keys = { forward: true, back: false, left: false, right: false, run: true, jump: false };
+
+/**
+ * Traps: spots one can walk (or drop) to from a door but cannot walk back to any door from. Inside a place nothing but
+ * its own floor and walls is solid, so a place without them can always be left. Jumps do not count.
+ */
+function traps(place: Place, cell = 0.25) {
+  const solids = solidsOf(place, place.doors[0].inside.y);
+  type Spot = [i: number, k: number, y: number];
+  const id = ([i, k, y]: Spot) => `${i},${k},${y.toFixed(1)}`;
+  /** Every spot reached, with the spots that lead into it. */
+  const into = new Map<string, string[]>();
+  const queue = place.doors.map(
+    ({ inside: d }): Spot => [Math.round(d.x / cell), Math.round(d.z / cell), solids.highest(d.x, d.z, d.y)],
+  );
+  const exits: string[] = [];
+  for (const spot of queue) into.set(id(spot), []);
+  for (let spot = queue.pop(); spot; spot = queue.pop()) {
+    const [i, k, y] = spot;
+    const by = ({ inside: d }: Place['doors'][number]) =>
+      Math.hypot(i * cell - d.x, k * cell - d.z) < REACH && Math.abs(y - d.y) < 1;
+    if (place.doors.some(by)) exits.push(id(spot));
+    for (const [a, b] of [
+      [i + 1, k],
+      [i - 1, k],
+      [i, k + 1],
+      [i, k - 1],
+    ]) {
+      const h = solids.floor(a * cell, b * cell, y);
+      if (!Number.isFinite(h)) continue;
+      const [x, z] = solids.push(a * cell, b * cell, FOOT.radius);
+      if (Math.hypot(x - a * cell, z - b * cell) > 0.01) continue;
+      const next: Spot = [a, b, h];
+      if (!into.has(id(next))) {
+        into.set(id(next), []);
+        queue.push(next);
+      }
+      into.get(id(next))!.push(id(spot));
+    }
+  }
+  const out = new Set(exits);
+  for (const spot of out) for (const from of into.get(spot)!) out.add(from);
+  return into.size - out.size;
+}
+
+test('a pit one cannot climb out of is found', () => {
+  assert.equal(traps(hall), 0);
+  // A drop of a metre and a half beside the hall: a step is 0.45.
+  assert.ok(traps({ ...hall, decks: [...hall.decks, ...floor(5, 8, -5, 5, -9.5)] }) > 0);
+});
 
 test('one walks up the ramp, stops at the edge of the floor and at a wall of this height', () => {
   const solids = solidsOf(hall, -8);
@@ -58,5 +107,6 @@ test('every place in the repository can be come into', () => {
       const [x, z] = solidsOf(place, inside.y).push(inside.x, inside.z, 0.3);
       assert.ok(Math.hypot(x - inside.x, z - inside.z) < 0.01, `${file}: a wall at a door`);
     }
+    assert.equal(traps(place), 0, `${file}: there are spots with no way back to a door`);
   }
 });
