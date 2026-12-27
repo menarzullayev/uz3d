@@ -92,3 +92,29 @@ test('furniture stays, people come and go with the hour and the distance', () =>
   mahalla.boxes((b) => boxes.push(b), spot.x + 1, spot.z);
   assert.equal(boxes.length, 1);
 });
+
+test('spots are looked over a few at a time, the nearest first; the tray of bread is solid too', () => {
+  const streets = Array.from({ length: 30 }, (_, i) => {
+    const z = i * 8 - 120;
+    return { id: `w${i}`, width: 2, line: [-60, z, 60, z] };
+  });
+  const land = { version: 1, around: () => ({ ...empty, homes: streets }), floor: () => 0 };
+  const scene = new THREE.Scene();
+  const crowd = { add: (_: unknown, p: object) => p as never, remove: () => {} };
+  const mahalla = startMahalla(scene, crowd, land, new THREE.PerspectiveCamera(), { tier: 'low' });
+  const drawn = () => (scene.children as THREE.InstancedMesh[]).reduce((n, m) => n + m.count, 0);
+  const all = streets.flatMap((r) => spotOf(r) ?? []);
+  mahalla.update(1);
+  assert.equal(drawn(), 4);
+  for (let i = 0; i < 10; i++) mahalla.update(1);
+  assert.equal(drawn(), all.length);
+  // New tiles: the furniture stays while it is being looked over again.
+  land.version = 2;
+  mahalla.update(1);
+  assert.equal(drawn(), all.length);
+  const bakery = all.find((q) => q.kind === 'tandir')!;
+  const boxes: { x: number; z: number }[] = [];
+  mahalla.boxes((b) => boxes.push(b), bakery.x, bakery.z);
+  const [tx, tz] = at(bakery, -1, 0.15);
+  assert.ok(boxes.some((b) => b.x === tx && b.z === tz));
+});

@@ -33,6 +33,8 @@ export interface Around {
 const FURNITURE = 250;
 const PEOPLE = { low: [60, 3], mid: [100, 6], high: [150, 10] } as const;
 const MOST = 64;
+/** Spots looked over for room in one second: all of them at once would cost a weak phone a frame or more. */
+const CHECKS = 4;
 /** Half of the room a spot needs, along its street and across. */
 const ALONG = 1.4;
 const ACROSS = 1.2;
@@ -136,7 +138,8 @@ export function company(s: Spot, winter = false) {
     return { x, z, yaw: s.yaw + yaw, action, kind };
   };
   // The baker faces the tandoor, their back to the street.
-  if (s.kind === 'tandir') return [place(0, 0.95, Math.PI, 'door', 'man-doppi')];
+  const keeper: Kind = winter ? 'man-winter' : 'man-doppi';
+  if (s.kind === 'tandir') return [place(0, 0.95, Math.PI, 'door', keeper)];
   const man = (): Kind => {
     const r = rnd();
     return r < 0.5 ? 'elder-man' : winter ? 'man-winter' : r < 0.8 ? 'man-doppi' : 'man';
@@ -149,7 +152,7 @@ export function company(s: Spot, winter = false) {
     place(-0.4, 0.45, Math.PI, 'sit', man()),
   ].slice(0, 2 + Math.floor(rnd() * 3));
   // The keeper of the place stands at the end of the table and talks.
-  return [...seats, place(1.25, 0, -Math.PI / 2, 'talk', 'man-doppi')];
+  return [...seats, place(1.25, 0, -Math.PI / 2, 'talk', keeper)];
 }
 
 /** A part of the furniture, in one colour. */
@@ -246,8 +249,8 @@ export function startMahalla(
   let built = -1;
   let spots: Spot[] = [];
   let ground: Around | undefined;
-  /** Whether there is room, by spot: asked only when one comes near, and again when the tiles change. */
-  const room = new Map<number, boolean>();
+  /** Whether there is room, by spot, and as of which tiles: the old answer stands until it is its turn again. */
+  const room = new Map<number, { ok: boolean; of: number }>();
   let near: Spot[] = [];
   const there = new Map<number, Person[]>();
   let due = 0;
@@ -261,18 +264,22 @@ export function startMahalla(
       built = land.version;
       ground = land.around();
       spots = ground.homes.flatMap((road) => spotOf(road) ?? []);
-      room.clear();
     }
     const { x, z } = camera.position;
     const away = (s: Spot) => Math.hypot(s.x - x, s.z - z);
+    let checks = CHECKS;
     near = spots
-      .filter((s) => {
-        if (away(s) > FURNITURE) return false;
-        let ok = room.get(s.id);
-        if (ok === undefined) room.set(s.id, (ok = clear(s, ground!)));
-        return ok;
-      })
+      .filter((s) => away(s) <= FURNITURE)
+      // The nearest are asked first.
       .sort((a, b) => away(a) - away(b))
+      .filter((s) => {
+        let answer = room.get(s.id);
+        if (answer?.of !== built && checks > 0) {
+          checks--;
+          room.set(s.id, (answer = { ok: clear(s, ground!), of: built }));
+        }
+        return answer?.ok;
+      })
       .slice(0, MOST);
     for (const [kind, mesh] of Object.entries(furniture)) {
       let n = 0;
@@ -328,15 +335,17 @@ export function startMahalla(
     },
     /** The furniture round a place, for who walks into it. */
     boxes(solid: (b: Box) => void, x: number, z: number) {
-      for (const s of near)
-        if (Math.abs(s.x - x) < 5 && Math.abs(s.z - z) < 5)
-          solid({
-            x: s.x,
-            z: s.z,
-            yaw: s.yaw,
-            halfWidth: s.kind === 'choyxona' ? 0.85 : 0.65,
-            halfLength: s.kind === 'choyxona' ? 0.95 : 0.65,
-          });
+      for (const s of near) {
+        if (Math.abs(s.x - x) > 5 || Math.abs(s.z - z) > 5) continue;
+        const { yaw } = s;
+        if (s.kind === 'choyxona') solid({ x: s.x, z: s.z, yaw, halfWidth: 0.85, halfLength: 0.95 });
+        else {
+          solid({ x: s.x, z: s.z, yaw, halfWidth: 0.65, halfLength: 0.65 });
+          // The tray of bread beside the oven.
+          const [tx, tz] = at(s, -1, 0.15);
+          solid({ x: tx, z: tz, yaw, halfWidth: 0.28, halfLength: 0.35 });
+        }
+      }
     },
   };
 }

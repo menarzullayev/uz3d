@@ -81,7 +81,7 @@ export const people: Feature = {
     if (asked > 0)
       pedestrians = startPedestrians(scene, crowd, ground ?? world.streets, ctx.stage.camera, {
         radius,
-        most: Math.min(asked, CAPACITY - 100),
+        most: Math.min(asked, CAPACITY - 160),
         hour: hour === null ? undefined : Number(hour),
         day: (ctx.params.get('day') as Day | null) ?? undefined,
         winter,
