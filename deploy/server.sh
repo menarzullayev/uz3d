@@ -395,9 +395,15 @@ tunnel)
   case "${2:-}" in
   on) tunnel_on ;;
   off)
-    touch tunnel-off # for an `on` that is still going
+    # the mark is for an `on` that is still going; that it cannot be written (a full disk) must not keep the tunnel up
+    marked=yes
+    touch tunnel-off || marked=no
     # no `|| true`: "off" is said only when it is (removing what is not there succeeds)
     docker rm -f -v uz3d-tunnel >/dev/null
+    [ "$marked" = yes ] || {
+      echo "the tunnel was removed, but tunnel-off cannot be written: a \`tunnel on\` still going may open it again" >&2
+      exit 1
+    }
     echo "the tunnel is off"
     ;;
   check) addresses "$(read_tag current)" ;;

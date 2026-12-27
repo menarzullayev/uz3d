@@ -42,7 +42,14 @@
 		rewrite * /health
 		reverse_proxy uz3d-game:4500
 	}
+	# The staff's page and routes are for the network of the house: never through the tunnel, login or not. Inside the two
+	# handles, because a `respond` outside them is never reached.
 	handle_path /api/* {
+		@staff {
+			vars {http.request.local.port} 81
+			path /mod /mod/* /staff /staff/*
+		}
+		respond @staff 404
 		reverse_proxy uz3d-api:4600 {
 			header_up X-Forwarded-For {client_ip}
 		}
@@ -71,6 +78,11 @@
 		file_server
 	}
 	handle {
+		@panel {
+			vars {http.request.local.port} 81
+			path /panel /panel/*
+		}
+		respond @panel 404
 		root * /srv
 		@built {
 			path /code/*

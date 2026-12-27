@@ -63,6 +63,7 @@ exit 0`,
   );
   stub('ip', `[ -f ${unix(dir)}/no-network ] || echo "1.1.1.1 via 192.0.2.1 dev eth0 src 192.0.2.2 uid 1000"`);
   stub('sleep', 'exit 0');
+  stub('touch', `[ -f ${unix(dir)}/full-disk ] && exit 1; exec /usr/bin/touch "$@"`);
   const base = path.join(dir, 'uz3d');
   /** The deploy script a version carries, when it is not the one in the repository. */
   const changed = new Map();
@@ -511,6 +512,14 @@ test('off wins over an on that is still going, and a tunnel that cannot be remov
   const early = s.run('tunnel', 'on');
   assert.notEqual(early.code, 0, early.text);
   assert.doesNotMatch(early.text, /the tunnel is on/);
+  // a full disk: the mark cannot be written, the tunnel is removed all the same, and that is not called done
+  s.make('full-disk');
+  const before = s.calls().split('docker rm -f -v uz3d-tunnel').length;
+  const full = s.run('tunnel', 'off');
+  assert.notEqual(full.code, 0, full.text);
+  assert.ok(s.calls().split('docker rm -f -v uz3d-tunnel').length > before, full.text);
+  assert.doesNotMatch(full.text, /the tunnel is off/);
+  fs.rmSync(path.join(s.file('..'), 'full-disk'));
   s.make('no-remove');
   for (const args of [['down'], ['tunnel', 'off']]) {
     const r = s.run(...args);

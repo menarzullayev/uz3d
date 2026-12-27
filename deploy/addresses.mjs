@@ -35,6 +35,16 @@ const claimed = await more(80, 30, (i) => [`203.0.113.${i + 101}`, `192.0.2.${i 
 if (claimed < 1 || claimed >= 30) wrong.push(`on the open port ${claimed} lines of 30 under claimed addresses`);
 for (const socket of lines) socket.close();
 
+// The staff's page and routes are not for the internet. Asked as their users would, so that an open one does not say 404.
+for (const [method, path] of [
+  ['GET', '/panel/'],
+  ['GET', '/api/mod/cases'],
+  ['POST', '/api/staff/refunds'],
+]) {
+  const { status } = await fetch(`http://uz3d-web:81${path}`, { method });
+  if (status !== 404) wrong.push(`through the tunnel's port ${path} is there: ${status}`);
+}
+
 // The account server answers 600 requests a minute from one address, an unknown route too, and that costs it nothing.
 // Twice as many, so that a new minute beginning half way cannot hide the limit.
 const ask = (port, client) =>
