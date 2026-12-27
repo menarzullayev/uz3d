@@ -321,10 +321,11 @@ export async function startDriving(
       fleet.cut(1);
       const ready = cockpit.prepare(camera, fleet.mesh);
       fleet.cut();
-      void ready.catch(console.error).finally(() => {
+      // should compiling fail, the view is not offered
+      void ready.then(() => {
         offered = true;
         if (wanted === 2) view = 2;
-      });
+      }, console.error);
     }
     if (view === 2 && fleet.own(seat)) {
       cockpit.drive(seat, fleet.info[kind], camera, {

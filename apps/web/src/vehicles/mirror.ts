@@ -80,19 +80,21 @@ export function createMirror(
     shapes.count = 0;
     rect(-1, 1, -1, -0.1, 0x0b0d11);
     P.copy(car).invert();
-    const near = cars
-      .map((c) => ({ ...c, p: at.setFromMatrixPosition(c.at).applyMatrix4(P).clone() }))
-      .map((c) => ({ ...c, far: back - c.p.z }))
-      .filter((c) => c.far > 1 && c.far < SEEN && Math.abs(c.p.x) < c.far * ACROSS + c.width)
-      // the nearest are the ones kept, and drawn last: over the farther ones
-      .sort((a, b) => a.far - b.far)
-      .slice(0, CARS)
-      .reverse();
-    for (const { p, far, width, height, lamps } of near) {
-      const u = p.x / (far * ACROSS),
+    const near: { far: number; x: number; y: number; car: Behind }[] = [];
+    for (const c of cars) {
+      at.setFromMatrixPosition(c.at).applyMatrix4(P);
+      const far = back - at.z;
+      if (far > 1 && far < SEEN && Math.abs(at.x) < far * ACROSS + c.width)
+        near.push({ far, x: at.x, y: at.y, car: c });
+    }
+    // the farther first, so that the nearer are drawn over them; past `CARS` the farthest are left out
+    near.sort((a, b) => b.far - a.far);
+    for (const { far, x, y: road, car: c } of near.slice(-CARS)) {
+      const { width, height, lamps } = c,
+        u = x / (far * ACROSS),
         half = (BIG * width) / 2 / (far * ACROSS),
         // the looking line falls 2 cm a metre
-        v = (y: number) => (p.y + BIG * y - (eyes - 0.02 * far)) / (far * UP);
+        v = (y: number) => (road + BIG * y - (eyes - 0.02 * far)) / (far * UP);
       rect(u - half, u + half, v(0.2), v(height), night ? 0x3a414c : 0x8d949e);
       // never so small that a far lamp is lost between two pixels
       const lamp = Math.max(half * 0.22, 0.045),

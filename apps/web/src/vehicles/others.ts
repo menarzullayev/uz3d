@@ -64,8 +64,10 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
     }
   };
 
-  /** The server's cars of this frame, as the mirror wants them. */
+  /** The server's cars of the last frame, as the mirror wants them. */
   let around: Behind[] = [];
+  /** Matrices for the painted cars near the eye, used again every frame. */
+  const pool: THREE.Matrix4[] = [];
   /** The cars a driver may see behind: the server's, or the painted ones near the eye when alone. */
   const cars = (): readonly Behind[] => {
     if (ctx.find('link')?.state === 'in') return around;
@@ -76,7 +78,8 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
     for (let n = 0; n < count; n++) {
       if (Math.hypot(matrices[n * 16 + 12] - e.x, matrices[n * 16 + 14] - e.z) > 80) continue;
       const { width, height } = fleet.info[fleet.kindOf(n)];
-      near.push({ at: new THREE.Matrix4().fromArray(matrices, n * 16), width, height, lamps: night });
+      const at = (pool[near.length] ??= new THREE.Matrix4()).fromArray(matrices, n * 16);
+      near.push({ at, width, height, lamps: night });
     }
     return near;
   };
