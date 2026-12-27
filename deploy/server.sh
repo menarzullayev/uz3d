@@ -9,7 +9,9 @@
 #   server.sh restore <file> [--no-safety]
 #                            put the database back to a dump; what is there now is dumped first, unless it cannot be
 #   server.sh tunnel check|on|off
-#                            the public way in. Off unless turned on; `check` tries what it needs from the web server
+#                            the public way in. Off unless turned on; `check` tries what it needs from the web server.
+#                            Turned on, it comes back after an update and a restart, once it has been checked again
+#   server.sh adults on|off  whether the game server takes adults only, as it must while the tunnel is on
 set -eu
 base=${UZ3D_DIR:-$HOME/uz3d}
 port=${UZ3D_PUBLISH_PORT:-8480}
@@ -18,7 +20,7 @@ ip=$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')
 url="http://$ip:$port"
 # An empty address would publish on every interface there is.
 case "${1:-}" in
-up | back | rollback | restore) [ -n "$ip" ] || { echo "this computer has no network address" >&2; exit 1; } ;;
+up | back | rollback | restore | adults) [ -n "$ip" ] || { echo "this computer has no network address" >&2; exit 1; } ;;
 esac
 mkdir -p "$base/dumps" "$base/daily" "$base/aktivlar"
 cd "$base"
@@ -31,7 +33,7 @@ read_tag() { cat "$base/$1" 2>/dev/null || true; }
 # Closing the way in is the one thing that never waits for another run.
 case "${1:-} ${2:-}" in
 "tunnel off") ;;
-up\ * | rollback\ * | restore\ * | drill\ * | backup\ * | down\ * | tunnel\ *)
+up\ * | rollback\ * | restore\ * | drill\ * | backup\ * | down\ * | tunnel\ * | adults\ *)
   if command -v flock >/dev/null 2>&1; then
     exec 9>"$base/lock"
     flock -n 9 || { echo "another run is going on: try again when it has ended" >&2; exit 1; }
@@ -99,7 +101,9 @@ environment() {
   # each server logs in as its own role, with no more than its work needs; the superuser is for migrations and dumps
   at=@uz3d-db:5432/uz3d
   umask 077
-  printf '%s\n' "DATABASE_URL=postgres://uz3d_game:$game_password$at" GAME_HOST=0.0.0.0 GAME_PORT=4500 GAME_ADDRESS_HEADER=x-forwarded-for "TICKET_PUBLIC_KEY=$public" > game.env
+  adults=0
+  [ ! -e adults-only ] || adults=1
+  printf '%s\n' "DATABASE_URL=postgres://uz3d_game:$game_password$at" "GAME_ADULTS_ONLY=$adults" GAME_HOST=0.0.0.0 GAME_PORT=4500 GAME_ADDRESS_HEADER=x-forwarded-for "TICKET_PUBLIC_KEY=$public" > game.env
   # A browser names the page it posts from, and the account service refuses one it does not know. On the house network
   # the load tools make 500 guests from one address, so the limit on new guests is raised; `tunnel on` sets its own.
   printf '%s\n' "DATABASE_URL=postgres://uz3d_api:$api_password$at" API_HOST=0.0.0.0 API_PORT=4600 "TICKET_PRIVATE_KEY=$private" "API_CORS_ORIGINS=$url${site:+,$site}" \
@@ -270,6 +274,14 @@ remove() {
     { docker rm -f uz3d-web uz3d-api uz3d-game >/dev/null 2>&1 || true; }
 }
 
+# What the gate writes and the web server reads. In memory: after a restart of the computer it is empty, and nobody from
+# outside is let in before the gate has looked again.
+gate_volume() {
+  docker volume inspect uz3d-gate >/dev/null 2>&1 ||
+    docker volume create --driver local --opt type=tmpfs --opt device=tmpfs --opt "o=uid=$(id -u),gid=$(id -g)" \
+      uz3d-gate >/dev/null
+}
+
 # Containers of one version. They hold nothing: what must last is in the volumes.
 # Chained with &&: where it is called in a condition, `set -e` is off.
 start() {
@@ -281,9 +293,11 @@ start() {
       --volume uz3d-saves:/saves "uz3d-app:$1" node apps/game/src/main.ts >/dev/null &&
     docker run -d --name uz3d-api --restart unless-stopped --network uz3d-int --memory 1g \
       --security-opt no-new-privileges --env-file api.env "uz3d-app:$1" node apps/api/dist/main.js >/dev/null &&
+    gate_volume &&
     docker create --name uz3d-web --restart unless-stopped --network uz3d-front --memory 512m \
       --security-opt no-new-privileges \
       --publish "$ip:$port:80" --volume "$base/aktivlar:/heavy/assets:ro" --volume uz3d-reports:/reports \
+      --volume uz3d-gate:/gate:ro \
       "uz3d-web:$1" >/dev/null &&
     docker network connect uz3d-int uz3d-web &&
     docker start uz3d-web >/dev/null
@@ -369,6 +383,8 @@ addresses() {
 not_turned_off() {
   [ ! -e tunnel-off ] && return 0
   docker rm -f -v uz3d-tunnel >/dev/null
+  docker rm -f -v uz3d-gate >/dev/null
+  rm -f tunnel-wanted
   echo "turned off while it was being turned on: the tunnel is off" >&2
   exit 1
 }
@@ -378,10 +394,13 @@ tunnel_on() {
   # whatever is open now closes first: a check that fails must leave nothing open
   rm -f tunnel-off # from here on a `tunnel off` is heard: before the removal, which takes a moment
   docker rm -f -v uz3d-tunnel >/dev/null
+  [ -e adults-only ] ||
+    { echo "the address is open to anybody, so the server takes adults only: first \`adults on\`" >&2; exit 1; }
   grep -q '^TUNNEL_TOKEN=.' tunnel.env 2>/dev/null || { echo "no TUNNEL_TOKEN=… in $base/tunnel.env" >&2; exit 1; }
   grep -q '^https://' public-url 2>/dev/null ||
     { echo "write the public address, https://…, into $base/public-url" >&2; exit 1; }
   current=$(read_tag current)
+  [ -s "src/$current/deploy/gate.mjs" ] || { echo "$current has no gate: the tunnel stays off" >&2; exit 1; }
   drill ""
   # the account server is made anew, to learn the public address and the limit for people told apart by address. Not
   # the service's own 30 in ten minutes: a mobile provider puts hundreds behind one address
@@ -393,9 +412,14 @@ tunnel_on() {
   # and one network shared with the web server alone: from the tunnel there is no way to the database or past the proxy
   docker network inspect uz3d-edge >/dev/null 2>&1 || docker network create --internal uz3d-edge >/dev/null
   docker network connect uz3d-edge uz3d-web
-  # started only once it can reach the web server, so that a failure on the way leaves nothing running. It does not
-  # come back after a restart of the computer: nothing would have been checked
-  docker create --name uz3d-tunnel --restart no --network uz3d-out --memory 256m --env-file tunnel.env \
+  # What opens the way in, now and after every restart of the computer (gate.mjs)
+  docker rm -f -v uz3d-gate >/dev/null
+  docker run -d --name uz3d-gate --restart unless-stopped --network uz3d-int --memory 256m --security-opt no-new-privileges \
+    --user "$(id -u):$(id -g)" --volume uz3d-gate:/gate --volume "$base/daily:/daily:ro" \
+    --volume "$base/src/$current/deploy:/deploy:ro" "uz3d-app:$current" node /deploy/gate.mjs >/dev/null
+  # started only once it can reach the web server, so that a failure on the way leaves nothing running. It comes back
+  # by itself after a restart of the computer, to a web server that lets nothing of it in before the gate has looked
+  docker create --name uz3d-tunnel --restart unless-stopped --network uz3d-out --memory 256m --env-file tunnel.env \
     --security-opt no-new-privileges cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4 \
     tunnel --no-autoupdate run >/dev/null
   docker network connect uz3d-edge uz3d-tunnel
@@ -403,7 +427,52 @@ tunnel_on() {
   not_turned_off
   docker start uz3d-tunnel >/dev/null
   not_turned_off
+  i=0
+  until docker exec uz3d-gate test -e /gate/open; do
+    i=$((i + 1))
+    [ "$i" -lt "${UZ3D_HEALTH_TRIES:-90}" ] || {
+      echo "the way in stays shut: $(docker exec uz3d-gate cat /gate/why 2>/dev/null)" >&2
+      docker rm -f -v uz3d-tunnel >/dev/null
+      exit 1
+    }
+    sleep 2
+  done
+  touch tunnel-wanted
+  not_turned_off
+  rm -f tunnel-why
   echo "the tunnel is on: $(read_tag public-url)"
+}
+
+# A tunnel that was turned on comes back after whatever started the servers anew, by all that `tunnel on` asks; if that
+# fails it is off, and `status` says why. `tunnel off` by hand ends this.
+reopen() {
+  [ -e tunnel-wanted ] || return 0
+  # not in a condition: there `set -e` would be off, and a step that failed would be passed over
+  set +e
+  (
+    set -e
+    tunnel_on
+  ) >tunnel-said 2>&1
+  code=$?
+  set -e
+  cat tunnel-said
+  [ "$code" = 0 ] || {
+    tail -n 3 tunnel-said >tunnel-why
+    echo "THE TUNNEL IS OFF, though it was turned on" >&2
+  }
+  rm -f tunnel-said
+}
+
+way_in() {
+  [ ! -e adults-only ] || echo "takes adults only"
+  [ -e tunnel-wanted ] || return 0
+  if [ "$(docker inspect -f '{{.State.Running}}' uz3d-tunnel 2>/dev/null)" != true ]; then
+    echo "THE TUNNEL IS OFF, though it was turned on. $(cat tunnel-why 2>/dev/null)"
+  elif ! docker exec uz3d-gate test -e /gate/open 2>/dev/null; then
+    echo "THE PUBLIC WAY IN IS SHUT: $(docker exec uz3d-gate cat /gate/why 2>/dev/null)"
+  else
+    echo "the tunnel is on: $(read_tag public-url)"
+  fi
 }
 
 case "${1:-}" in
@@ -424,7 +493,10 @@ up)
     for c in uz3d-game uz3d-api uz3d-web; do echo "--- $c" >&2; docker logs --tail 20 "$c" >&2 || true; done
     if [ -n "$current" ]; then
       # with the script that came with that version: the new one may be what is wrong
-      if sh "$base/server.sh" back "$current"; then echo "back on $current" >&2; else
+      if sh "$base/server.sh" back "$current"; then
+        echo "back on $current" >&2
+        reopen
+      else
         echo "and $current does not answer either" >&2
       fi
     else
@@ -438,6 +510,7 @@ up)
   cp "src/$tag/deploy/server.sh" server.sh
   tidy
   echo "running $tag at $url"
+  reopen
   # The models published before they were packed. The update is done: its lock goes, so that nothing waits for the
   # packing, and the uploads' lock is taken, so that no upload swaps a model meanwhile. `nice`: the game is running.
   # Not with a publish.py from before packing: it would take `--pack aktivlar` for an upload and empty the folder.
@@ -465,6 +538,7 @@ rollback)
   echo "$previous" > current
   echo "$current" > previous
   echo "running $previous at $url"
+  reopen
   ;;
 load) # 500 artificial players against the running version's server, both in one container with no network
   current=$(read_tag current)
@@ -515,6 +589,7 @@ restore)
   [ "$failed" = 1 ] || rm -f daily/kept
   docker start uz3d-backup >/dev/null
   { start "$current" && healthy; } || { echo "$current does not answer after the restore" >&2; exit 1; }
+  reopen
   [ "$failed" = 0 ] || { echo "$file could not be restored: the database is as it was" >&2; exit 1; }
   echo "restored $file${safety:+; what was there before is in $safety}"
   ;;
@@ -525,8 +600,10 @@ tunnel)
     # the mark is for an `on` that is still going; that it cannot be written (a full disk) must not keep the tunnel up
     marked=yes
     touch tunnel-off || marked=no
+    rm -f tunnel-wanted tunnel-why
     # no `|| true`: "off" is said only when it is (removing what is not there succeeds)
     docker rm -f -v uz3d-tunnel >/dev/null
+    docker rm -f -v uz3d-gate >/dev/null
     [ "$marked" = yes ] || {
       echo "the tunnel was removed, but tunnel-off cannot be written: a \`tunnel on\` still going may open it again" >&2
       exit 1
@@ -542,18 +619,38 @@ status)
   docker ps -a --filter name=uz3d- --format '{{.Names}}: {{.Status}} ({{.Image}})'
   curl -fs -m 3 "$url/health/game" || echo "the game server does not answer"
   echo
+  way_in
+  newest=$(ls -t daily/*.dump 2>/dev/null | head -n 1)
+  [ -z "$newest" ] || echo "newest dump: $newest"
+  echo "disk: $(($(df -Pk . | tail -n 1 | tr -s ' ' | cut -d ' ' -f 4) / 1048576)) GB free"
   dumps_said
+  ;;
+adults)
+  current=$(read_tag current)
+  case "${2:-}" in
+  on) touch adults-only ;;
+  off)
+    [ ! -e tunnel-wanted ] ||
+      { echo "the address is open to anybody, so the server takes adults only: first \`tunnel off\`" >&2; exit 1; }
+    rm -f adults-only
+    ;;
+  *) echo "use: server.sh adults on|off" >&2; exit 2 ;;
+  esac
+  { start "$current" && healthy; } || { echo "$current does not answer" >&2; exit 1; }
+  echo "adults only: $2"
+  reopen
   ;;
 dumps)
   dumps_said
   ;;
 down)
   docker rm -f -v uz3d-tunnel >/dev/null
+  docker rm -f -v uz3d-gate >/dev/null
   docker stop uz3d-web uz3d-api uz3d-game uz3d-backup uz3d-db >/dev/null
   echo "stopped; the database and the saves are kept"
   ;;
 *)
-  echo "use: server.sh up <tag> | rollback | status | down | load [seconds] | backup | drill [file] | restore <file> [--no-safety] | tunnel check|on|off" >&2
+  echo "use: server.sh up <tag> | rollback | status | down | load [seconds] | backup | drill [file] | restore <file> [--no-safety] | tunnel check|on|off | adults on|off" >&2
   exit 2
   ;;
 esac

@@ -34,9 +34,17 @@ case "$*" in
   "run --rm -i "*) [ -f ${unix(dir)}/bad-addresses ] && exit 1 ;;
   "network connect uz3d-edge uz3d-tunnel") [ -f ${unix(dir)}/no-connect ] && exit 1 ;;
   "rm -f -v uz3d-tunnel") [ -f ${unix(dir)}/no-remove ] && exit 1
+    rm -f ${unix(dir)}/tunnel-up
     [ -f ${unix(dir)}/off-early ] && { rm ${unix(dir)}/off-early; touch tunnel-off; } ;;
   # as if "tunnel off" came from elsewhere at that very moment
-  "start uz3d-tunnel") [ -f ${unix(dir)}/off-meanwhile ] && touch tunnel-off ;;
+  "start uz3d-tunnel") touch ${unix(dir)}/tunnel-up
+    [ -f ${unix(dir)}/off-meanwhile ] && touch tunnel-off ;;
+  *".State.Running}} uz3d-tunnel") [ -f ${unix(dir)}/tunnel-up ] && echo true ;;
+  # the gate that stays shut, and what it says then
+  # not there yet: made by the first start
+  "volume inspect uz3d-gate") exit 1 ;;
+  "exec uz3d-gate test"*) [ -f ${unix(dir)}/shut ] && exit 1 ;;
+  "exec uz3d-gate cat"*) echo "tunnel check: nope" ;;
   # a dump that does not restore, anywhere or only into the running database
   *"uz3d-drill pg_restore"*) grep -q broken && exit 1 ;;
   *"uz3d-db pg_restore"*) grep -q sick && exit 1 ;;
@@ -503,9 +511,10 @@ test('one run at a time: a second restore, drill or update is turned away', (t) 
   }
 });
 
-/** What the version that runs needs for a tunnel: the address check. */
+/** What the version that runs needs for a tunnel: the address check, the gate, and adults only. */
 function tunnelReady(s) {
-  keep(s, 'src/aaa/deploy/addresses.mjs', '');
+  for (const name of ['addresses.mjs', 'gate.mjs']) keep(s, `src/aaa/deploy/${name}`, 'x');
+  keep(s, 'adults-only');
   keep(s, 'daily/1.dump');
 }
 
@@ -519,6 +528,8 @@ test('the tunnel is off unless it is turned on, and is not turned on before it i
     assert.match(r.text, why);
     assert.doesNotMatch(s.calls(), /uz3d-tunnel tunnel|create --name uz3d-tunnel/);
   };
+  refused(/adults only/);
+  keep(s, 'adults-only');
   refused(/TUNNEL_TOKEN/);
   keep(s, 'tunnel.env', 'TUNNEL_TOKEN=abc\n');
   refused(/https/);
@@ -541,7 +552,17 @@ test('the tunnel reaches the site from inside only, the account server learns th
   assert.match(s.calls(), /docker network connect uz3d-edge uz3d-web/);
   assert.match(s.calls(), /docker network connect uz3d-edge uz3d-tunnel/);
   assert.doesNotMatch(s.calls(), /uz3d-int uz3d-tunnel/, 'no way from the tunnel to the database or past the proxy');
-  assert.match(run, /--restart no /, 'it does not come back unchecked after a restart of the computer');
+  assert.match(run, /--restart unless-stopped /, 'it comes back by itself: the gate decides what it may show');
+  const [gate] = s.calls().match(/docker run -d --name uz3d-gate .*/);
+  assert.match(gate, /--restart unless-stopped --network uz3d-int .*--volume uz3d-gate:\/gate /);
+  assert.match(gate, /\/daily:\/daily:ro .*\/src\/aaa\/deploy:\/deploy:ro uz3d-app:aaa node \/deploy\/gate\.mjs/);
+  assert.doesNotMatch(gate, /--publish|docker\.sock/);
+  assert.match(
+    s.calls(),
+    /docker volume create --driver local --opt type=tmpfs/,
+    'empty after a restart of the computer',
+  );
+  assert.match(s.calls(), /docker create --name uz3d-web .*--volume uz3d-gate:\/gate:ro/);
   assert.match(s.read('api.env'), /^API_GUEST_LIMIT=200$/m, 'hundreds of phones share one address of a provider');
   assert.match(s.read('api.env'), /^API_CORS_ORIGINS=http:\/\/192\.0\.2\.2:8480,https:\/\/game\.example$/m);
   assert.match(s.calls(), /node --input-type=module -/, 'the addresses are checked first');
@@ -574,6 +595,58 @@ test('nothing leaves a tunnel running that was not checked: not a failed `on`, n
   mark = s.calls().length;
   assert.equal(s.run('up', 'bbb').code, 0);
   assert.match(since(), /docker rm -f [^\n]*uz3d-tunnel/, 'a new version is public only after `tunnel on` again');
+});
+
+test('a tunnel that was turned on comes back after an update and a rollback, checked again; `tunnel off` ends it', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  tunnelReady(s);
+  for (const tag of ['bbb', 'ccc'])
+    for (const name of ['addresses.mjs', 'gate.mjs']) keep(s, `src/${tag}/deploy/${name}`, 'x');
+  keep(s, 'tunnel.env', 'TUNNEL_TOKEN=abc\n');
+  keep(s, 'public-url', 'https://game.example\n');
+  let mark = 0;
+  const run = (...args) => {
+    mark = s.calls().length;
+    return s.run(...args);
+  };
+  const made = () => /create --name uz3d-tunnel/.test(s.calls().slice(mark));
+  assert.equal(run('tunnel', 'on').code, 0);
+  assert.match(s.read('game.env'), /^GAME_ADULTS_ONLY=1$/m);
+  const off = run('adults', 'off');
+  assert.notEqual(off.code, 0, 'open to anybody and not adults only');
+  assert.match(off.text, /tunnel off/);
+  let r = run('up', 'bbb');
+  assert.equal(r.code, 0, r.text);
+  assert.match(r.text, /the tunnel is on/);
+  assert.ok(made(), 'back after the update');
+  assert.match(run('status').text, /takes adults only[\s\S]*the tunnel is on[\s\S]*newest dump: daily[\s\S]*GB free/);
+  s.make('shut');
+  assert.match(run('status').text, /THE PUBLIC WAY IN IS SHUT: tunnel check: nope/);
+  r = run('tunnel', 'on');
+  assert.notEqual(r.code, 0, r.text);
+  assert.match(r.text, /the way in stays shut: tunnel check: nope/);
+  assert.match(after(s.calls(), 'docker start uz3d-tunnel'), /docker rm -f -v uz3d-tunnel/);
+  fs.rmSync(path.join(s.file('..'), 'shut'));
+  // the checks do not pass: the update stands, the tunnel is off, and `status` says why
+  s.make('bad-addresses');
+  r = run('up', 'ccc');
+  assert.equal(r.code, 0, r.text);
+  assert.match(r.text, /THE TUNNEL IS OFF/);
+  assert.ok(!made());
+  assert.match(run('status').text, /THE TUNNEL IS OFF, though it was turned on. .*the tunnel stays off/);
+  // and it is tried again the next time the servers are started
+  fs.rmSync(path.join(s.file('..'), 'bad-addresses'));
+  r = run('rollback');
+  assert.equal(r.code, 0, r.text);
+  assert.ok(made(), 'back after the rollback');
+  assert.equal(run('tunnel', 'off').code, 0);
+  assert.match(s.calls().slice(mark), /rm -f -v uz3d-gate/);
+  assert.equal(run('up', 'bbb').code, 0);
+  assert.ok(!made(), 'off by hand stays off');
+  assert.doesNotMatch(run('status').text, /TUNNEL|WAY IN/);
+  assert.equal(run('adults', 'off').code, 0);
+  assert.match(s.read('game.env'), /^GAME_ADULTS_ONLY=0$/m);
 });
 
 test('off wins over an on that is still going, and a tunnel that cannot be removed is never called gone', (t) => {

@@ -24,6 +24,17 @@
 		header Cf-Ray *
 	}
 	error @through_cloudflare 404
+	# The public way in waits for the gate (deploy/gate.mjs): after a restart of the computer nothing has been checked
+	# yet. What the house asks of port 81, `tunnel check` too, carries no mark of Cloudflare and passes.
+	@shut {
+		vars {http.request.local.port} 81
+		header Cf-Ray *
+		not file {
+			root /gate
+			try_files /open
+		}
+	}
+	error @shut 503
 	# What the check page sends (deploy/check): the numbers come in the address, and only these requests are written.
 	log {
 		output file /reports/check.log {

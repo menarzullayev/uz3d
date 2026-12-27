@@ -66,17 +66,18 @@ A model goes out packed: publishing leaves a `.gz` beside each `.glb` (an update
 and the web server hands that out, so no visitor costs the server's processor. A tile shrinks to under 60 %. Send
 assets only from a checkout that does this: an older one leaves the old `.gz` beside a new model until the next update.
 
-## The tunnel (off)
+## The tunnel (off until turned on)
 
-`staging.mjs tunnel on` starts `cloudflared` on the server; nothing else does. It opens no port: the tunnel connects
-out, and reaches the web server from inside at `http://uz3d-web:81`. Before turning it on:
+`staging.mjs tunnel on` starts `cloudflared` on the server. It opens no port: the tunnel connects out, and reaches the
+web server from inside at `http://uz3d-web:81`. The address is open to whoever knows it (nothing lists it: `noindex`),
+so the game server takes adults only: `staging.mjs adults on` first. Before turning it on:
 
 1. The security review is passed and the permission to use the network is written down (who, when).
 2. The open security points (kept by the team, not in this repository) are read and accepted or closed.
 3. In Cloudflare: one public hostname, its service `http://uz3d-web:81` and nothing else (not `:80`, no private
-   network), "Always Use HTTPS" on, an Access policy that lets in only the invited, and the Cache Rule above.
-   **No script can see what is set there.** Look in Cloudflare before every `on`: the route names port 81, and the
-   Access policy covers the hostname. Should the route name `:80`, the proxy answers `404` to whatever carries Cloudflare's mark.
+   network), "Always Use HTTPS" on, and the Cache Rule above. **No script can see what is set there.** Look in
+   Cloudflare before every `on`: the route names port 81. Should it name `:80`, the proxy answers `404` to whatever
+   carries Cloudflare's mark.
 4. On the server: `TUNNEL_TOKEN=…` in `~/uz3d/tunnel.env`, the public address in `~/uz3d/public-url`.
 5. `staging.mjs tunnel check` passes: both servers tell players apart through port 81 and believe no claimed address on port 80; and port 81
    has no `/panel/`, `/health/game`, `/api/mod/*` or `/api/staff/*` (moderators work from the house network).
@@ -87,10 +88,22 @@ out, and reaches the web server from inside at `http://uz3d-web:81`. Before turn
    without the tunnel it is 300 here), because a mobile provider puts hundreds of phones behind one address. The limit
    for everybody together (3000) is as it was.
 8. After it is on, from outside: the answer carries `Strict-Transport-Security`, `Content-Security-Policy` and
-   `X-Robots-Tag: noindex`, and `http://` goes to `https://`. It is off again after a restart of the server.
+   `X-Robots-Tag: noindex`, and `http://` goes to `https://`.
 
-`tunnel on` itself refuses without the token and an https address, when the newest backup does not restore or is old, or when step 5 fails. `tunnel off` stops it,
-also while something else runs; every update, rollback, restore and `down` turns it off too.
+`tunnel on` itself refuses without adults only, the token and an https address, when the newest backup does not restore
+or is old, or when step 5 fails. `tunnel off` stops it, also while something else runs, and it stays off.
+
+Turned on, it comes back by itself, and only checked:
+
+- **After an update, a rollback, a restore or `adults on`** it is closed first, and `tunnel on` is run again at the end.
+  Should that fail, the tunnel is off and `status` says why; the next of these tries again.
+- **After a restart of the server** the containers start by themselves, the tunnel too, but the web server answers `503`
+  to everything from Cloudflare until `uz3d-gate` has seen that the servers answer, that a daily dump of the last
+  26 hours is there and that the address check passes. `status` says `THE PUBLIC WAY IN IS SHUT` and why; the gate looks
+  again every minute. (The gate has no way to Docker or out of the house: it only writes the file the web server looks
+  for, in memory, so a restart takes it away.)
+
+`down` stops everything; the next `up` brings the tunnel back.
 The `cloudflared` container has a way out, so it can also reach devices in the house network; stopping that takes a
 firewall rule on the server, which is not there.
 
@@ -104,9 +117,9 @@ prints the thirty most frequent, with the place in the source for the build that
 The page runs the game as a new guest each time and keeps nothing on the phone. It is for the house network only
 (port 81 answers 404).
 
-## Closed beta
+## While people play
 
-Nobody is invited before the owner says so. The testers get `/sinov/` (deploy/sinov) beside the address of the game;
+The owner gives the address out. Whoever gets it gets `/sinov/` (deploy/sinov) beside the address of the game;
 that page tells them what is kept about them and for how long.
 
 Once a day, from this computer:
@@ -114,7 +127,9 @@ Once a day, from this computer:
 1. `node deploy/staging.mjs reports`: what testers wrote, BLOCKS first, 50 to a page (`reports 2`), with how many are open.
    A blocker goes to the owning team the same day. What is dealt with is closed: `reports close <number> <why>`.
 2. `node deploy/staging.mjs faults`: what broke without anybody writing. A new one with many meetings is a blocker too.
-3. `node deploy/staging.mjs daily`: players, how far newcomers got in ten minutes, frames by tier. The step where
+3. `node deploy/staging.mjs status`: that the way in is open, the newest dump, the free disk; `NO DAILY DUMP` in capitals
+   when the loop has made none.
+4. `node deploy/staging.mjs daily`: players, how far newcomers got in ten minutes, frames by tier. The step where
    most stop is the next thing to make easier; a `low` tier under 25 frames goes to the performance queue.
 
 Scale: blocks (cannot go on, or loses money or the account), hurts (something does not work), annoys (looks wrong).

@@ -12,6 +12,7 @@
 //   node deploy/staging.mjs reports [page] [dir]  what testers wrote, the worst first, 50 to a page; pictures into dir
 //   node deploy/staging.mjs reports close <number> <why>
 //   node deploy/staging.mjs tunnel check|on|off    the public way in, off unless turned on (deploy/README.md)
+//   node deploy/staging.mjs adults on|off          whether only adults are let into the city
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -92,6 +93,8 @@ if (command === 'up') {
   await ssh(`sh uz3d/server.sh ${command} ${wanted ?? ''}${unsafe}`);
 } else if (command === 'tunnel' && ['check', 'on', 'off'].includes(wanted)) {
   await ssh(`sh uz3d/server.sh tunnel ${wanted}`);
+} else if (command === 'adults' && ['on', 'off'].includes(wanted)) {
+  await ssh(`sh uz3d/server.sh adults ${wanted}`);
 } else if (command === 'iphone') {
   // the rotated files too: whoever fills the live one must not push the others out of sight
   const files = 'cat /reports/check.log; zcat /reports/check-*.log.gz; true';
@@ -145,7 +148,7 @@ if (command === 'up') {
   await ssh(`sh uz3d/server.sh load ${seconds}`);
 } else {
   console.error(
-    'use: node deploy/staging.mjs up [commit] | rollback | status | down | load [seconds] | backup | drill [dump] | restore <dump> [--no-safety] | assets | cache | tunnel check|on|off | iphone | faults | reports [dir] | daily',
+    'use: node deploy/staging.mjs up [commit] | rollback | status | down | load [seconds] | backup | drill [dump] | restore <dump> [--no-safety] | assets | cache | tunnel check|on|off | adults on|off | iphone | faults | reports [dir] | daily',
   );
   process.exit(2);
 }
