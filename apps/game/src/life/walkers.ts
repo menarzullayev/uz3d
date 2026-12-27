@@ -6,6 +6,14 @@
 export interface Street {
   p: number[];
   width: number;
+  /** A number that stays when streets come and go; without it the place in the list counts. */
+  id?: number;
+  /** For people only: they walk on it, not beside it, and cross nothing. */
+  path?: boolean;
+  /** Passers-by here too though it is narrow or short, as every pavement of the tile city. */
+  every?: boolean;
+  /** Traffic lights, by the metres along the street: whether who crosses there may set off at a time, seconds. */
+  lights?: { at: number; may: (time: number) => boolean }[];
 }
 /** A stretch of street between two crossings. Crossing `id` is at `from`, crossing `id + 1` at `to` (metres along it). */
 export interface Block {
@@ -17,6 +25,8 @@ export interface Block {
   to: number;
   /** Whether the pavement to the right (+1) and to the left (-1) is clear of other roads. */
   open: [boolean, boolean];
+  /** The traffic light at `from` and at `to`, where there is one. */
+  may: [((time: number) => boolean)?, ((time: number) => boolean)?];
   /** A circle that holds everybody of this block. */
   x: number;
   z: number;
@@ -128,25 +138,63 @@ function roads(streets: Street[]) {
 
 export function blocks(streets: Street[]): Block[] {
   const out: Block[] = [];
-  const onRoad = roads(streets);
+  const onRoad = roads(streets.filter((street) => !street.path));
   streets.forEach((street, i) => {
-    if (street.width < 6) return;
+    const [narrowest, shortest] = street.every ? [3, 25] : [6, 40];
+    if (!street.path && street.width < narrowest) return;
     const { p } = street;
     const run = [0];
     for (let j = 2; j + 1 < p.length; j += 2)
       run.push(run[run.length - 1] + Math.hypot(p[j] - p[j - 2], p[j + 1] - p[j - 1]));
     const length = run[run.length - 1];
-    if (length < 40) return;
-    const count = Math.max(1, Math.round((length - 2 * MARGIN) / 150));
-    const size = (length - 2 * MARGIN) / count;
-    const half = street.width / 2;
+    if (length < shortest) return;
     const probe = { street, run } as Block;
-    // A zebra that would lie inside a junction moves along until it is clear of the crossing road.
-    const zebras = Array.from({ length: count + 1 }, (_, k) => {
-      let d = MARGIN + k * size;
+    const add = (k: number, from: number, to: number, open: Block['open'], may: Block['may']) => {
+      const [x, z] = along(street, run, (from + to) / 2);
+      const id = (street.id ?? i) * 1000 + k;
+      out.push({ id, street, run, from, to, open, may, x, z, r: (to - from) / 2 + street.width });
+    };
+    if (street.path) {
+      // Only what is clear of every carriageway is walked: there is no light for whoever would cross one here.
+      const clear = (d: number) => {
+        const at = place(probe, d, 0);
+        return [false, true].every((beside) => !onRoad(at.x, at.z, street, at.dx, at.dz, beside));
+      };
+      for (let from = 1, k = 0; from < length - 1; from += 2) {
+        if (!clear(from)) continue;
+        let to = from;
+        while (to + 2 < length && clear(to + 2)) to += 2;
+        if (to - from >= 10) add(k++, from, to, [false, false], [undefined, undefined]);
+        from = to;
+      }
+      return;
+    }
+    // Where the street is crossed: its two ends, every light, and in between so that no walk is much over 150 m.
+    const marks: { d: number; may?: (time: number) => boolean }[] = [{ d: MARGIN }];
+    const lit = (street.lights ?? []).map((l) => ({
+      d: Math.min(length - MARGIN, Math.max(MARGIN, l.at)),
+      may: l.may,
+    }));
+    for (const next of [...lit.sort((a, b) => a.d - b.d), { d: length - MARGIN, may: undefined }]) {
+      const last = marks[marks.length - 1];
+      // Two crossings a few steps apart are one.
+      if (next.d - last.d < 15) {
+        last.may ??= next.may;
+        continue;
+      }
+      const pieces = Math.max(1, Math.round((next.d - last.d) / 150));
+      const from = last.d;
+      for (let k = 1; k < pieces; k++) marks.push({ d: from + ((next.d - from) * k) / pieces });
+      marks.push({ ...next });
+    }
+    const count = marks.length - 1;
+    const half = street.width / 2;
+    // A zebra that would lie inside a junction, or whose waiting people would stand on the crossing road, moves along
+    // until both are clear of it.
+    const zebras = marks.map(({ d }, k) => {
       for (let tries = 0; tries < 12; tries++, d += k === count ? -2 : 2)
         if (
-          ![-half, 0, half].some((s) => {
+          ![-half - 1.5, -half, 0, half, half + 1.5].some((s) => {
             const at = place(probe, d, s);
             return onRoad(at.x, at.z, street, at.dx, at.dz, false);
           })
@@ -156,6 +204,8 @@ export function blocks(streets: Street[]): Block[] {
     });
     for (let k = 0; k < count; k++) {
       const [from, to] = [zebras[k], zebras[k + 1]];
+      // All of it lies in junctions.
+      if (to - from < 5) continue;
       // Two carriageways side by side, say: the pavement between them would be in the other one.
       const open = [1, -1].map((side) => {
         let taken = 0;
@@ -165,9 +215,8 @@ export function blocks(streets: Street[]): Block[] {
           if (onRoad(at.x, at.z, street, at.dx, at.dz, true)) taken++;
         }
         return taken <= all / 20;
-      }) as [boolean, boolean];
-      const [x, z] = along(street, run, (from + to) / 2);
-      out.push({ id: i * 1000 + k, street, run, from, to, open, x, z, r: (to - from) / 2 + street.width });
+      }) as Block['open'];
+      add(k, from, to, open, [marks[k].may, marks[k + 1].may]);
     }
   });
   return out;
@@ -176,12 +225,14 @@ export function blocks(streets: Street[]): Block[] {
 /** A bus stop halfway along every third block, on one side. */
 export const busStop = (b: Block) => (b.id % 3 === 0 ? { d: (b.from + b.to) / 2, side: 1 } : undefined);
 
-export function walkers(b: Block): Walker[] {
-  const { width } = b.street;
+/** `busy`: twice as many, for the streets round a bazaar. */
+export function walkers(b: Block, busy = false): Walker[] {
+  const { width, path } = b.street;
   const both = b.open[0] && b.open[1];
-  if (!b.open[0] && !b.open[1]) return [];
-  // With one pavement only, half as many, who walk up and down it without crossing.
-  const count = Math.round(((b.to - b.from) / (width >= 9 ? 18 : 40)) * (both ? 1 : 0.5));
+  if (!path && !b.open[0] && !b.open[1]) return [];
+  // With one pavement only, half as many, who walk up and down it without crossing; on a path of their own, the same.
+  const per = path || width < 9 ? 40 : 18;
+  const count = Math.round(((b.to - b.from) / per) * (both || path ? 1 : 0.5) * (busy ? 2 : 1));
   return Array.from({ length: count }, (_, i) => {
     const id = b.id * 64 + i;
     const rnd = random(id);
@@ -197,7 +248,7 @@ export function walkers(b: Block): Walker[] {
       legs.push({ end: t, d0, d1, s0, s1 });
     };
     const walk = (d0: number, d1: number, s: number) => {
-      const stop = busStop(b);
+      const stop = path ? undefined : busStop(b);
       if (stop && Math.sign(s) === stop.side && rnd() < 0.6) {
         leg(Math.abs(stop.d - d0) / speed, d0, stop.d, s, s);
         leg(20 + rnd() * 60, stop.d, stop.d, s, s);
@@ -206,14 +257,21 @@ export function walkers(b: Block): Walker[] {
     };
     const cross = (end: 'from' | 'to', s: number) => {
       const d = b[end];
-      const at = t - phase + (b.id + (end === 'to' ? 1 : 0)) * 17;
+      const may = b.may[end === 'to' ? 1 : 0];
+      const at = t - phase + (may ? 0 : (b.id + (end === 'to' ? 1 : 0)) * 17);
       // Those who had to stand set off a moment after the light, not all at once.
-      const wait = mod(at, LIGHT.cycle) < LIGHT.start - 1 ? 0 : LIGHT.cycle - mod(at, LIGHT.cycle) + 0.2 + rnd() * 2;
+      let wait = 0;
+      if (may) {
+        // The light is asked, half a second at a time: its cycle is its own business.
+        while (wait < LIGHT.cycle && !(may(at + wait) && may(at + wait + 2))) wait += 0.5;
+        if (wait) wait += rnd() * 2;
+      } else if (mod(at, LIGHT.cycle) >= LIGHT.start - 1) wait = LIGHT.cycle - mod(at, LIGHT.cycle) + 0.2 + rnd() * 2;
       leg(wait, d, d, s, s);
       leg((2 * off) / speed, d, d, s, -s);
     };
     const [first, last] = forward ? (['from', 'to'] as const) : (['to', 'from'] as const);
-    const near = b.open[0] ? off : -off;
+    // On a path: somewhere across its width, not beside it.
+    const near = path ? off - width / 2 - 1.55 : b.open[0] ? off : -off;
     walk(b[first], b[last], near);
     if (both) cross(last, near);
     else leg(5 + rnd() * 20, b[last], b[last], near, near);
@@ -248,10 +306,30 @@ export function walkerAt(w: Walker, time: number): Step {
 
 /** Share of the people who are out at an hour of the day, 0..24 in Tashkent. */
 const BY_HOUR = [6, 3, 2, 2, 4, 12, 35, 75, 100, 70, 60, 65, 85, 80, 60, 60, 70, 90, 100, 95, 80, 55, 30, 15];
-export function share(hour: number): number {
-  const i = Math.floor(mod(hour, 24));
-  const f = mod(hour, 24) - i;
-  return (BY_HOUR[i] + (BY_HOUR[(i + 1) % 24] - BY_HOUR[i]) * f) / 100;
+export function share(hour: number, day: Day = 'work'): number {
+  const now = mod(hour, 24);
+  // On a day off the morning starts later: up to an hour and a half between 05:00 and 11:00, without a jump.
+  const late = day === 'weekend' ? Math.max(0, Math.min(1, (now - 5) / 2, (11 - now) / 2)) * 1.5 : 0;
+  const at = now - late;
+  const i = Math.floor(at);
+  const usual = (BY_HOUR[i] + (BY_HOUR[(i + 1) % 24] - BY_HOUR[i]) * (at - i)) / 100;
+  // On a holiday everybody who can is out.
+  return day === 'feast' && now >= 9 && now < 23 ? Math.min(1, usual * 1.4) : usual;
+}
+
+export type Day = 'work' | 'friday' | 'weekend' | 'feast';
+/** The fixed holidays, month and day. */
+const HOLIDAYS = ['01-01', '03-08', '03-21', '05-09', '09-01', '10-01', '12-08'];
+// shortcut: the two hayits by the expected new moon, to the end of 2028; the announced day may differ by one. Add years.
+const HAYITS = ['2027-03-10', '2027-05-17', '2028-02-27', '2028-05-05'];
+
+/** What kind of day it is in Tashkent. */
+export function dayOf(ms: number): Day {
+  const local = new Date(ms + 5 * 3_600_000);
+  const date = local.toISOString().slice(0, 10);
+  if (HOLIDAYS.includes(date.slice(5)) || HAYITS.includes(date)) return 'feast';
+  const weekday = local.getUTCDay();
+  return weekday === 5 ? 'friday' : weekday === 0 || weekday === 6 ? 'weekend' : 'work';
 }
 /** Tashkent is five hours ahead of UTC all year. */
 export const tashkentHour = (ms: number) => mod(ms / 3_600_000 + 5, 24);

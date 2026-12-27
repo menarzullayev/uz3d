@@ -1,7 +1,11 @@
 // People of the city. Service `people`: add, move and remove characters (the player on foot, pedestrians).
 import * as THREE from 'three';
+import type { Day } from '../../../game/src/life/walkers.ts';
 import type { Feature } from '../engine/feature.ts';
+import { followTiles } from '../vehicles/tiles.ts';
 import { type Crowd, createCrowd, loadModel } from './crowd.ts';
+import { movers } from './dodge.ts';
+import { createGround } from './ground.ts';
 import { winterAt } from './looks.ts';
 import { startOnFoot } from './onfoot.ts';
 import { startOthers } from './others.ts';
@@ -16,11 +20,13 @@ declare module '../engine/feature.ts' {
 /** Room for everyone on the street and the players around. */
 const CAPACITY = 800;
 let pedestrians: ((dt: number) => void) | undefined;
-let onFoot: ((dt: number) => void) | undefined;
+let onFoot: ReturnType<typeof startOnFoot> | undefined;
 let others: (() => void) | undefined;
+let follow: ((dt: number) => void) | undefined;
 
 export const people: Feature = {
   name: 'people',
+  late: true,
   // After the car, so that on foot the camera and `player` are the person's.
   after: ['world', 'vehicles'],
   async start(ctx) {
@@ -36,7 +42,21 @@ export const people: Feature = {
     }
     scene.add(crowd.mesh);
     ctx.provide('people', crowd);
-    if (ctx.find('player') && ctx.find('fleet')) onFoot = startOnFoot(ctx, crowd);
+    // The streamed city has real ground. The tiles are followed as the car's physics follows them, around the camera.
+    const ground = ctx.params.get('world') === 'tiles' ? createGround() : undefined;
+    if (ground) {
+      // It only ever calls `add` and `remove`.
+      const load = await followTiles(ground as unknown as Parameters<typeof followTiles>[0]);
+      const { position } = ctx.stage.camera;
+      await load(position.x, position.z);
+      let since = 0;
+      follow = (dt) => {
+        if ((since += dt) < 0.5) return;
+        since = 0;
+        void load(position.x, position.z);
+      };
+    }
+    if (ctx.find('player') && ctx.find('fleet')) onFoot = startOnFoot(ctx, crowd, ground);
     const winter = winterAt(ctx.params.get('season'), Date.now());
     others = startOthers(ctx, crowd, winter);
     const world = ctx.find('world');
@@ -44,19 +64,36 @@ export const people: Feature = {
     // The box people of the prototype city give way to ours.
     for (const o of scene.children)
       if (o instanceof THREE.InstancedMesh && o.instanceMatrix.array === world.people.matrices) o.visible = false;
-    // ?walkers=0 leaves the streets empty, ?hour=18 shows the city at that hour.
+    // ?walkers=0 leaves the streets empty, ?hour=18 shows the city at that hour, ?day=feast or friday on such a day.
     const [radius, most] = AROUND[quality.tier];
     const asked = Number(ctx.params.get('walkers') ?? most);
     const hour = ctx.params.get('hour');
+    // The traffic lights go by the server's clock, as team car's do; alone in the city by this device's.
+    let offset = 0;
+    let heard = false;
+    const now = () => {
+      const link = ctx.find('link');
+      if (link && !heard) {
+        heard = true;
+        link.on('pong', (m) => {
+          if (m.server > 1e12) offset = m.server - (m.at + Date.now()) / 2;
+        });
+      }
+      return Date.now() + offset;
+    };
     if (asked > 0)
-      pedestrians = startPedestrians(scene, crowd, world.streets, ctx.stage.camera, {
+      pedestrians = startPedestrians(scene, crowd, ground ?? world.streets, ctx.stage.camera, {
         radius,
         most: Math.min(asked, CAPACITY - 100),
         hour: hour === null ? undefined : Number(hour),
+        day: (ctx.params.get('day') as Day | null) ?? undefined,
         winter,
+        now,
+        movers: movers(ctx, () => onFoot?.parked()),
       });
   },
   update(dt, ctx) {
+    follow?.(dt);
     pedestrians?.(dt);
     onFoot?.(dt);
     others?.();

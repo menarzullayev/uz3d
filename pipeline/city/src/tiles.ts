@@ -27,12 +27,14 @@ import {
 import type { Areas } from './areas.ts';
 import { areaMeshes } from './drape.ts';
 import { assets, project } from './env.ts';
-import { glb } from './glb.ts';
+import { glb, pointsGlb } from './glb.ts';
 import type { Graph } from './graph.ts';
 import { type Grid, loadGrid, sample, tileHeights } from './grid.ts';
 import type { Road } from './lift.ts';
 import type { Building } from './merge.ts';
 import { addBuilding, Mesh, meshHeight, PATH, type Point, ROAD, sides, terrainMesh } from './mesh.ts';
+import { writeOverview } from './overview.ts';
+import { covered, plant, SPECIES, type Tree } from './plant.ts';
 import { area, centroid } from './shapes.ts';
 import type { Source } from './sources.ts';
 import { deck, type Face, junctions, kerbs, trim, type Zebra, zebra } from './street.ts';
@@ -297,6 +299,40 @@ export function extent(line: number[]): [number, number] {
   return [west, east];
 }
 
+/** How far around the start of the game the packed file reaches, metres: the physics is built from it once. */
+const START = 1500;
+// shortcut: of the trunks only the near ones, as the whole start area would add some 40,000 to the file the first
+// picture waits for; further walkers pass through trees until walking reads tiles.
+const TRUNKS = 500;
+
+export interface StartArea {
+  outlines: number[][];
+  trunks: number[];
+  streets: { p: number[]; width: number }[];
+}
+
+/**
+ * The walls, trunks and streets around the start, in city metres: the client takes this one file instead of over a
+ * hundred logic files. Whatever stands in several tiles is taken once.
+ */
+export function startArea(tiles: Iterable<[TileId, TileLogic]>): StartArea {
+  const out: StartArea = { outlines: [], trunks: [], streets: [] };
+  const seen = new Set<string>();
+  const fresh = (id: string) => !seen.has(id) && !!seen.add(id);
+  for (const [t, logic] of tiles) {
+    const { x, z, size } = tileBounds(t);
+    if (Math.hypot(Math.max(x, 0, -x - size), Math.max(z, 0, -z - size)) >= START) continue;
+    const moved = (line: number[]) => line.map((v, i) => round(v + (i % 2 ? z : x)));
+    for (const b of logic.buildings) if (fresh(b.id)) out.outlines.push(moved(b.outline));
+    for (let i = 0; i < logic.posts.length; i += 3) {
+      const [px, pz] = [logic.posts[i] + x, logic.posts[i + 1] + z];
+      if (Math.hypot(px, pz) < TRUNKS) out.trunks.push(round(px), round(pz));
+    }
+    for (const r of logic.roads) if (fresh(r.id)) out.streets.push({ p: moved(r.line), width: r.width });
+  }
+  return out;
+}
+
 /**
  * OSM buildings that a landmark model stands in for (`place.replaces` in the asset registry): the tiles do not draw
  * them, the logic keeps them, so their walls and names still count.
@@ -308,6 +344,15 @@ export function replaced(registry: string): Set<string> {
       .filter((name) => name.startsWith('lm-') && name.endsWith('.json'))
       .flatMap((name) => JSON.parse(fs.readFileSync(path.join(registry, name), 'utf8')).place?.replaces ?? []),
   );
+}
+
+/**
+ * The ids of `replaced` that no building of the city has: a slip in one of the two lists, and the model would stand
+ * inside the house it was to take the place of.
+ */
+export function unknown(replaced: Set<string>, buildings: { id: string }[]): string[] {
+  const known = new Set(buildings.map((b) => b.id.split('.')[0]));
+  return [...replaced].filter((id) => !known.has(id));
 }
 
 /** Every tile of a level over the grid. */
@@ -327,9 +372,11 @@ async function main() {
     input: fs.createReadStream(path.join(build, 'buildings.ndjson')),
   }))
     if (line) buildings.push(JSON.parse(line));
-  const { areas } = JSON.parse(fs.readFileSync(path.join(build, 'areas.json'), 'utf8')) as Areas;
+  const { areas, trees: mapped } = JSON.parse(fs.readFileSync(path.join(build, 'areas.json'), 'utf8')) as Areas;
   const graph = JSON.parse(fs.readFileSync(path.join(build, 'roads.json'), 'utf8')) as Graph & { roads: Road[] };
   const { roads } = graph;
+  // The map window of the client wants the whole city's main streets at once.
+  writeOverview(roads);
 
   const list: Source[] = JSON.parse(fs.readFileSync(path.join(project, 'sources.json'), 'utf8'));
   const day = list
@@ -337,7 +384,7 @@ async function main() {
     ?.date.replaceAll('-', '')
     .slice(2);
   // The number at the end changes when the format of the files does; new data brings a new date.
-  const version = `tas-${day}-5`;
+  const version = `tas-${day}-8`;
   const city = path.join(assets, 'city');
   // Built aside and swapped in at the end, so that a run that fails leaves the version in use as it was.
   const aside = `${version}.tmp`;
@@ -356,6 +403,8 @@ async function main() {
   const flatSpans = areas.map((a) => extent(a.rings[0]));
   const landmarks = replaced(fileURLToPath(new URL('../../../assets/registry/', import.meta.url)));
   console.log(`landmarks stand in for ${landmarks.size} buildings`);
+  const lost = unknown(landmarks, buildings);
+  if (lost.length) throw new Error(`assets/registry replaces buildings the city does not have: ${lost.join(', ')}`);
   for (let level = 0; level < LEVELS; level++) {
     const byTile = new Map<string, Building[]>();
     for (const b of buildings) {
@@ -425,13 +474,52 @@ async function main() {
     }
   }
 
+  // Trees: places only, the client draws team art's models there.
+  // Water, pitches and car parks stay open.
+  const bare = areas.filter((a) => a.kind !== 'grass' && a.kind !== 'wood').map((a) => a.rings);
+  const built = covered([...buildings.map((b) => b.rings), ...bare], 2);
+  console.log(`Progress: planting trees, elapsed ${elapsed().toFixed(0)} s, ETA about 40 s`);
+  const planted = new Map<string, Tree[]>();
+  for (const tree of plant(roads, { areas, trees: mapped }, built, clear(roads))) {
+    const key = tileKey(tileAt(tree.x, tree.z));
+    const list = planted.get(key);
+    if (list) list.push(tree);
+    else planted.set(key, [tree]);
+  }
+  console.log(`${[...planted.values()].reduce((sum, list) => sum + list.length, 0)} trees`);
+  const from = elapsed();
+  let written = 0;
+  for (const [key, list] of planted) {
+    if (++written % 500 === 0 || written === planted.size) {
+      const eta = ((elapsed() - from) / written) * (planted.size - written);
+      console.log(
+        `Progress: trees ${written}/${planted.size} tiles, elapsed ${elapsed().toFixed(0)} s, ETA ${eta.toFixed(0)} s`,
+      );
+    }
+    const t = parseTileKey(key);
+    const { x, z } = tileBounds(t);
+    const sets = SPECIES.map((name, i): [string, number[]] => [
+      name,
+      list.filter((p) => p.species === i).flatMap((p) => [p.x - x, meshHeight(grid, 0, p.x, p.z), p.z - z]),
+    ]).filter(([, places]) => places.length);
+    const bytes = await pointsGlb(sets);
+    write(drawPath('trees', t, aside), bytes);
+    const heights = sets.flatMap(([, places]) => places.filter((_, i) => i % 3 === 1));
+    // The second number is how many trees, not triangles.
+    const table = (layers.trees ??= {});
+    table[key] = [bytes.length, list.length, round(Math.min(...heights)), round(Math.max(...heights))];
+  }
+
   const logic = logicTiles(roads, buildings, graph);
   const keys: string[] = [];
+  const all: [TileId, TileLogic][] = [];
   for (const t of tilesOver(grid, 0)) {
     const own = logic.get(tileKey(t));
+    const { x, z } = tileBounds(t);
     const tile = tileLogic.parse({
       buildings: own?.buildings ?? [],
-      posts: [],
+      // Trunks, so that nothing drives or walks through a tree.
+      posts: (planted.get(tileKey(t)) ?? []).flatMap((p) => [round(p.x - x), round(p.z - z), 0.3]),
       roads: own?.roads ?? [],
       turns: own?.turns ?? [],
       signals: own?.signals ?? [],
@@ -439,7 +527,9 @@ async function main() {
     });
     write(logicPath(t, aside), JSON.stringify(tile));
     keys.push(tileKey(t));
+    all.push([t, tile]);
   }
+  write(`city/${aside}/start.json`, JSON.stringify(startArea(all)));
 
   const manifest = cityManifest.parse({
     format: 1,

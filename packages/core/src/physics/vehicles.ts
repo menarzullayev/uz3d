@@ -7,6 +7,8 @@
  * (Labo, Matiz, Nexia 3, the buses and the truck under load).
  */
 export interface VehicleSpec {
+  /** Its asset code starts with `bus-`, not `car-`. */
+  bus?: boolean;
   /** Kerb mass plus driver; buses and the truck half loaded. kg */
   mass: number;
   /** Speed (km/h) and the seconds it takes from standing. */
@@ -37,7 +39,7 @@ export interface VehicleSpec {
 
 const car = { brake: 9.3, grip: 1.05, drag: 0.65, front: 0.6 };
 const small = { brake: 8.6, grip: 1, drag: 0.66, front: 0.6 };
-const bus = { brake: 6, grip: 0.82, drag: 4.8, front: 0.37, launch: 1.2 };
+const bus = { bus: true, brake: 6, grip: 0.82, drag: 4.8, front: 0.37, launch: 1.2 };
 
 // biome-ignore format: one vehicle per line reads as a table
 export const VEHICLES = {
@@ -102,3 +104,12 @@ export function lock(spec: VehicleSpec) {
   const rear = Math.sqrt((spec.circle / 2) ** 2 - base ** 2) - spec.track / 2; // radius the middle of the rear axle runs on
   return Math.atan(base / rear);
 }
+
+/** The suspension: travel to rest in metres, the springs, and how far the car's weight presses them in. */
+export const REST = 0.3,
+  STIFFNESS = 34,
+  SAG = 9.81 / (4 * STIFFNESS);
+
+/** Height of the body origin of a vehicle above the road at standstill: what a position sent to others includes. */
+export const rideFor = (wheel: number) => 0.05 + REST - SAG + wheel;
+export const rideOf = (model: VehicleKey) => rideFor(VEHICLES[model].wheel);

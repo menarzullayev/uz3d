@@ -47,16 +47,31 @@ const COLOURS = (
 const WHITE = new THREE.Color(1, 1, 1),
   NOTHING = new THREE.Matrix4().makeScale(0, 0, 0);
 
-/** big = computer: finer player cars, larger texture, a real clear coat. */
-export async function loadFleet(renderer: THREE.WebGLRenderer, big: boolean, count: number, base = 'assets/cars/') {
+/**
+ * Starts fetching everything the fleet is made of; `hero` names the car whose fine version is wanted at once. big =
+ * computer: finer player cars, larger texture, a real clear coat.
+ */
+export function fetchFleet(renderer: THREE.WebGLRenderer, big: boolean, hero?: string, base = 'assets/cars/') {
   const manager = new KTX2Loader().setTranscoderPath('basis/').detectSupport(renderer);
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),
-    [info, gltf, map] = await Promise.all([
-      fetch(`${base}vehicles.json`).then((r) => r.json()) as Promise<Record<string, CarInfo>>,
-      loader.loadAsync(`${base}fleet.glb`),
-      manager.loadAsync(`${base}plates-${big ? 4096 : 2048}.ktx2`),
-    ]);
-  manager.dispose();
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const fine = (kind: string) => loader.loadAsync(`${base}hero-${big ? 'high' : 'low'}-${kind}.glb`);
+  const first = hero ? { kind: hero, file: fine(hero) } : undefined;
+  first?.file.catch(() => {}); // told when the car is put in place
+  const all = Promise.all([
+    fetch(`${base}vehicles.json`).then((r) => r.json()) as Promise<Record<string, CarInfo>>,
+    loader.loadAsync(`${base}fleet.glb`),
+    manager.loadAsync(`${base}plates-${big ? 4096 : 2048}.ktx2`),
+  ]).finally(() => manager.dispose());
+  return { big, all, fine, first };
+}
+
+export async function loadFleet(
+  renderer: THREE.WebGLRenderer,
+  big: boolean,
+  count: number,
+  files = fetchFleet(renderer, big),
+) {
+  const [info, gltf, map] = await files.all;
   map.anisotropy = 4;
   const meshes = new Map<string, THREE.BufferGeometry>();
   gltf.scene.traverse((o) => {
@@ -206,7 +221,9 @@ export async function loadFleet(renderer: THREE.WebGLRenderer, big: boolean, cou
   const fetchFine = async (kind: string) => {
     wanted = kind;
     if (id.has(`${kind}_h`)) return true;
-    const g = await loader.loadAsync(`${base}hero-${big ? 'high' : 'low'}-${kind}.glb`),
+    const early = files.first?.kind === kind ? files.first.file : undefined;
+    files.first = undefined;
+    const g = await (early ?? files.fine(kind)),
       list: [string, THREE.BufferGeometry][] = [];
     g.scene.traverse((o) => {
       if (o instanceof THREE.Mesh) list.push([o.name, o.geometry]);

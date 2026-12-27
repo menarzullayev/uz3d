@@ -7,7 +7,11 @@ const ASSETS = 'assets/';
 const RETRY = 5000;
 const TIMEOUT = 20_000;
 
-export async function followTiles(physics: Physics) {
+export async function followTiles(
+  physics: Pick<Physics, 'add' | 'remove'>,
+  /** Told of every tile that comes (with its data) and goes. */
+  changed?: (key: string, x: number, z: number, tile?: TileLogic) => void,
+) {
   const response = await fetch(`${ASSETS}city/manifest.json`);
   if (!response.ok) throw new Error('no city tiles: pnpm --filter @uz3d/pipeline-city tiles');
   const manifest = cityManifest.parse(await response.json());
@@ -21,8 +25,10 @@ export async function followTiles(physics: Physics) {
     try {
       const file = await fetch(ASSETS + logicPath(t, manifest.version), { signal: AbortSignal.timeout(TIMEOUT) });
       if (!file.ok) throw new Error(`${file.status}`);
-      physics.add(key, t.ix * TILE, t.iz * TILE, (await file.json()) as TileLogic);
+      const tile = (await file.json()) as TileLogic;
+      physics.add(key, t.ix * TILE, t.iz * TILE, tile);
       held.set(key, t);
+      changed?.(key, t.ix * TILE, t.iz * TILE, tile);
     } catch (e) {
       failed.set(key, performance.now() + RETRY);
       console.error(`logic tile ${key}`, e);
@@ -48,6 +54,7 @@ export async function followTiles(physics: Physics) {
       if (Math.max(Math.abs(t.ix - ix), Math.abs(t.iz - iz)) > 2) {
         physics.remove(key);
         held.delete(key);
+        changed?.(key, t.ix * TILE, t.iz * TILE);
       }
     return Promise.all(waits);
   };

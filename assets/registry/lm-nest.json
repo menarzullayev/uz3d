@@ -1,0 +1,107 @@
+{
+  "code": "lm-nest",
+  "kind": "landmark",
+  "name": {
+    "uz": "Nest One",
+    "ru": "Nest One",
+    "en": "Nest One"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-nest/low-0.glb",
+        "bytes": 49568,
+        "sha256": "b9f69b3aea55c07b0dc261d471e6493322d145cbb5ef7f2261fa33d6c5572968",
+        "triangles": 4624
+      },
+      {
+        "path": "landmarks/lm-nest/low-1.glb",
+        "bytes": 13500,
+        "sha256": "3f7039ea345d32c4fd87b6100a4affec1e828d8cb2cf2047ed38a5643971b657",
+        "triangles": 984
+      },
+      {
+        "path": "landmarks/lm-nest/low-2.glb",
+        "bytes": 5808,
+        "sha256": "044a0ed49269ca468751b8bde6452b651718ec3db40624612d190021744364e9",
+        "triangles": 288
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-nest/low-0.glb",
+        "bytes": 49568,
+        "sha256": "b9f69b3aea55c07b0dc261d471e6493322d145cbb5ef7f2261fa33d6c5572968",
+        "triangles": 4624
+      },
+      {
+        "path": "landmarks/lm-nest/low-1.glb",
+        "bytes": 13500,
+        "sha256": "3f7039ea345d32c4fd87b6100a4affec1e828d8cb2cf2047ed38a5643971b657",
+        "triangles": 984
+      },
+      {
+        "path": "landmarks/lm-nest/low-2.glb",
+        "bytes": 5808,
+        "sha256": "044a0ed49269ca468751b8bde6452b651718ec3db40624612d190021744364e9",
+        "triangles": 288
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-nest/low-0.glb",
+        "bytes": 49568,
+        "sha256": "b9f69b3aea55c07b0dc261d471e6493322d145cbb5ef7f2261fa33d6c5572968",
+        "triangles": 4624
+      },
+      {
+        "path": "landmarks/lm-nest/low-1.glb",
+        "bytes": 13500,
+        "sha256": "3f7039ea345d32c4fd87b6100a4affec1e828d8cb2cf2047ed38a5643971b657",
+        "triangles": 984
+      },
+      {
+        "path": "landmarks/lm-nest/low-2.glb",
+        "bytes": 5808,
+        "sha256": "044a0ed49269ca468751b8bde6452b651718ec3db40624612d190021744364e9",
+        "triangles": 288
+      }
+    ]
+  },
+  "size": [76.144, 188.946, 269.4],
+  "place": {
+    "lon": 69.25198946559742,
+    "lat": 41.31206561986334,
+    "yaw": 0,
+    "replaces": [
+      "w878651867",
+      "w897512593",
+      "w897512594",
+      "w897512595",
+      "w897512597",
+      "w985496259",
+      "w1042608519",
+      "w1042608520",
+      "w1042608521",
+      "w1042608522",
+      "w1330692191",
+      "w1330692192",
+      "w1330692193",
+      "w1330692194",
+      "w1330692195"
+    ]
+  },
+  "source": [
+    {
+      "title": "Nest One (own model, pipeline/assets/make/nest.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    }
+  ]
+}

@@ -34,8 +34,8 @@ export interface Keys {
   jump: boolean;
 }
 export interface Solids {
-  /** Height of what one stands on. */
-  floor(x: number, z: number): number;
+  /** Height of what one stands on. `y` is where the feet are now: a bridge above the head is walked under. */
+  floor(x: number, z: number, y?: number): number;
   /** The nearest free place for a circle that wants to be at x, z. */
   push(x: number, z: number, radius: number): [number, number];
 }
@@ -69,10 +69,10 @@ function substep(w: Walker, keys: Keys, solids: Solids, dt: number) {
   if (moving) w.yaw += turnTo(w.yaw, w.look + (keys.back ? Math.PI : 0)) * Math.min(1, dt * 14);
 
   let [x, z] = solids.push(w.x + Math.sin(w.yaw) * w.speed * dt, w.z + Math.cos(w.yaw) * w.speed * dt, FOOT.radius);
-  let floor = solids.floor(x, z);
+  let floor = solids.floor(x, z, w.y);
   if (floor - w.y > FOOT.step) {
     [x, z] = [w.x, w.z];
-    floor = solids.floor(x, z);
+    floor = solids.floor(x, z, w.y);
   }
   w.pace = Math.hypot(x - w.x, z - w.z) / dt;
   w.x = x;

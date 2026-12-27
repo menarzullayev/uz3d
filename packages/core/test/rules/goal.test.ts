@@ -1,0 +1,47 @@
+// A newcomer's first steps: a place, a picture, a job; then nothing.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { PLACES, type PlayEvent } from '../../src/rules/index.ts';
+import { ride, town } from './town.ts';
+
+type Goal = Extract<PlayEvent, { type: 'goal' }>;
+const SQUARE = PLACES.find((p) => p.code === 'amir-temur')!;
+const goals = (sent: PlayEvent[]) => sent.filter((e): e is Goal => e.type === 'goal');
+
+test('a newcomer is led to the square, then to the camera, then to a job, then left alone', () => {
+  const t = town({ found: [], photos: [] });
+  t.car.x = 600;
+  t.car.z = 600;
+  t.me();
+  const first = goals(t.sent).at(-1)!;
+  assert.equal(first.step, 'find');
+  assert.deepEqual(first.target, [Math.round(SQUARE.x), Math.round(SQUARE.z)]);
+  assert.ok(first.route!.length >= 4);
+  const paid = t.me().balance;
+  assert.equal(paid, 0);
+
+  t.drive([Math.round(SQUARE.x), Math.round(SQUARE.z)]);
+  assert.equal(goals(t.sent).at(-1)!.step, 'photo');
+  t.car.yaw = Math.atan2(SQUARE.x - t.car.x, SQUARE.z - t.car.z);
+  t.play.command(1, { type: 'photo' }, t.at());
+  t.wait(0.1);
+  assert.equal(goals(t.sent).at(-1)!.step, 'job');
+
+  ride(t);
+  t.wait(0.1);
+  assert.equal(goals(t.sent).at(-1)!.step, undefined);
+  // Said once for each change, and not again to somebody who is through.
+  const said = goals(t.sent).length;
+  t.wait(5);
+  t.me();
+  assert.equal(goals(t.sent).length, said);
+});
+
+test('somebody who has been around is not told anything', () => {
+  const t = town({ found: ['amir-temur'], photos: ['amir-temur'] });
+  t.command('ask');
+  ride(t);
+  const t2 = town({ found: ['amir-temur'], photos: [] });
+  t2.me();
+  assert.equal(goals(t2.sent).at(-1)!.step, 'photo');
+});

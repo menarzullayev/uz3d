@@ -1,15 +1,18 @@
 // The player's car: keys and touch, the chase camera, and the driving physics of @uz3d/core.
 import { Flag } from '@uz3d/core';
-import { drivingPhysics, type Input, type Level, type Prop } from '@uz3d/core/physics';
-import type { VehicleKey } from '@uz3d/core/physics/vehicles';
+import type { Input, Level, Prop } from '@uz3d/core/physics';
+import { VEHICLES, type VehicleKey, type VehicleSpec } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
 import type { World } from '../world/prototype.ts';
 import type { Fleet } from './fleet.ts';
+import { drawSignals } from './signals.ts';
 import { followTiles } from './tiles.ts';
 
 declare module '../engine/feature.ts' {
   interface Services {
+    /** Height of the ground at a place, metres; undefined where its tile is not there (yet). */
+    ground: (x: number, z: number) => number | undefined;
     player: {
       position: THREE.Vector3;
       yaw: number;
@@ -79,8 +82,12 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
   };
   const asked = ctx.params.get('car') ?? '';
   let kind = (fleet.info[asked] ? asked : 'cobalt') as VehicleKey;
+  // The physics engine is 4.5 MB: loaded on demand, so that nothing else waits for it.
+  const { drivingPhysics } = await import('@uz3d/core/physics');
   const physics = await drivingPhysics(level, kind);
-  const follow = tiled ? await followTiles(physics) : undefined;
+  // Lights stand where the streamed city has them; the small first city has none.
+  const signals = tiled ? drawSignals(ctx) : undefined;
+  const follow = signals ? await followTiles(physics, signals.tile) : undefined;
   if (follow) {
     await follow(start.x, start.z);
     physics.reset();
@@ -97,6 +104,7 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
     onFoot: false,
   };
   ctx.provide('player', player);
+  ctx.provide('ground', (x, z) => physics.ground(x, z)?.y);
   const choose = () => {
     void fleet.player(kind, PAINT[paint]);
     byId('car').textContent = fleet.info[kind].name;
@@ -105,6 +113,25 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
   };
   choose();
   fleet.reflect(scene, start.x, start.z);
+
+  /** The car and colour the server has been told, so that others see them; empty when the line is new. */
+  let told = '',
+    toldAt = 0;
+  const tell = () => {
+    const link = ctx.find('link');
+    if (link?.state !== 'in') {
+      told = '';
+      return;
+    }
+    // On foot the car stands parked with the look it had, and the server refuses a change.
+    // Said again now and then: the server drops what is over its limit without a word, and ignores what it knows.
+    if (player.onFoot || (told === `${kind} ${paint}` && performance.now() - toldAt < 30_000)) return;
+    const model = `${(VEHICLES[kind] as VehicleSpec).bus ? 'bus' : 'car'}-${kind}`;
+    if (link.send({ type: 'car', model, paint: PAINT[paint] })) {
+      told = `${kind} ${paint}`;
+      toldAt = performance.now();
+    }
+  };
 
   let view = 0;
   let look = start.yaw;
@@ -190,9 +217,12 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
   const aim = new THREE.Vector3();
 
   return (dt: number) => {
+    tell();
+    signals?.update();
     if (player.onFoot) {
       // Nothing may push the car: for the server it stands where it was left, and only there one gets in again.
-      player.gas = player.steer = player.flags = 0;
+      // The flags of somebody on foot are written by `people`.
+      player.gas = player.steer = 0;
       return;
     }
     input.gas = +keys.has('w');

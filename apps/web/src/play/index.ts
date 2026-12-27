@@ -1,6 +1,7 @@
 // The jobs on screen: money and level, the order panel, the way on the road and the place to go to.
 // It only shows what the server says and sends what the player asks; every rule is decided on the server.
 
+import { EVENTS } from '@uz3d/core/rules/events';
 import { JOB } from '@uz3d/core/rules/jobs';
 import type { PlayCommand, PlayEvent } from '@uz3d/core/rules/messages';
 import * as THREE from 'three';
@@ -8,8 +9,10 @@ import type { Feature } from '../engine/feature.ts';
 import { createAlbum } from './album.ts';
 import { createEstateCard } from './estate.ts';
 import { ribbon } from './ribbon.ts';
+import { createFriendsCard } from './social.ts';
 
 type Job = Extract<PlayEvent, { type: 'job' }>;
+type Goal = Extract<PlayEvent, { type: 'goal' }>;
 const live = (job?: Job) => !!job && ['offered', 'accepted', 'picked_up'].includes(job.state);
 
 const CSS = `#play{position:fixed;left:16px;top:64px;width:min(280px,calc(100vw - 32px));background:rgba(10,30,36,.74);
@@ -44,6 +47,8 @@ const play: Feature = {
     const level = add('span', top);
     const text = add('p', panel);
     text.setAttribute('aria-live', 'polite');
+    const hint = add('p', panel);
+    const holiday = add('p', panel);
     const way = add('p', panel, 'way');
     const arrow = add('span', way);
     arrow.setAttribute('aria-hidden', 'true');
@@ -60,6 +65,7 @@ const play: Feature = {
     main.type = parcel.type = bus.type = race.type = cancel.type = 'button';
 
     let job: Job | undefined;
+    let goal: Goal | undefined;
     let deadline = 0;
     let toastUntil = 0;
     const say = (message: string) => {
@@ -141,20 +147,39 @@ const play: Feature = {
 
     const album = createAlbum(ctx, panel, t, send, say);
     const estate = createEstateCard(ctx, panel, t, send);
+    const friends = createFriendsCard(ctx, panel, t, send, say);
+
+    /** Where to go and what to do: the running job, else a newcomer's next step. */
+    const point = () => {
+      const to = live(job) ? job : goal;
+      ctx.find('minimap')?.show(to?.target, to?.route);
+      const key = !live(job) && goal?.step ? `play.goal.${goal.step}` : '';
+      const said = key ? t(key) : '';
+      hint.textContent = said === key ? '' : said; // nothing rather than a bare key, until `ui` has the text
+    };
+
+    /** Puts marker and route on the ground. Only the tiles around the player know their height, so this is done again and again. */
+    let layAt = 0;
+    const lay = () => {
+      const player = ctx.find('player');
+      const height = ctx.find('ground') ?? (() => undefined);
+      // Away from the car, or before its tile has come, the player's own height is the best guess.
+      const here = player ? (height(player.position.x, player.position.z) ?? player.position.y - 0.6) : 0;
+      if (job) marker.position.set(job.target[0], height(job.target[0], job.target[1]) ?? here, job.target[1]);
+      line.geometry.dispose();
+      line.geometry = ribbon(job?.route ?? [], 1.8, height, here);
+      layAt = performance.now() + 3000;
+    };
 
     const show = (next: Job | undefined) => {
       job = next;
       deadline = performance.now() + (job?.secondsLeft ?? 0) * 1000;
       if (job) {
-        marker.position.set(job.target[0], 0, job.target[1]);
         beam.color.set(job.state === 'picked_up' ? 0x3fd07a : 0xffc53d);
         road.color.copy(beam.color);
       }
-      line.geometry.dispose();
-      line.geometry = ribbon(job?.route ?? [], 1.8, 0.3);
-      // A job that has ended is still `job` for its message, but has nowhere to go to.
-      const to = live(job) ? job : undefined;
-      ctx.find('minimap')?.show(to?.target, to?.route);
+      lay();
+      point(); // a job that has ended is still `job` for its message, but has nowhere to go to
       draw();
     };
 
@@ -162,7 +187,23 @@ const play: Feature = {
       for (const e of events) {
         if (e.type === 'me') known = true;
         // The server repeats a running job right after `me`; one it no longer knows disappears here.
-        if (e.type === 'me') show(undefined);
+        if (e.type === 'me') {
+          goal = undefined; // said again right after, if there is one
+          holiday.textContent = ''; // likewise
+          show(undefined);
+        }
+        if (e.type === 'events') {
+          const texts = e.on.map((code) => {
+            const key = `play.event.${code}`;
+            const said = t(key, { percent: EVENTS[code].percent });
+            return said.startsWith(key) ? '' : said; // nothing rather than a bare key, until `ui` has the text
+          });
+          holiday.textContent = texts.filter(Boolean).join(' ');
+        }
+        if (e.type === 'goal') {
+          goal = e;
+          point();
+        }
         if (e.type === 'refused' && (e.code === 'no-job' || e.code === 'no-offer')) show(undefined);
         if (e.type === 'me') level.textContent = ` · ${t('play.level', { level: e.level })}`;
         if (e.type === 'me' || e.type === 'money') money.textContent = t('play.money', { amount: e.balance });
@@ -175,20 +216,32 @@ const play: Feature = {
         if (e.type === 'job') show(e);
         album.hear(e);
         estate.hear(e);
+        friends.hear(e);
       }
     });
     show(undefined); // the server introduces the player when the connection is made, and again after every reconnect
+    // Its first words may have come while this feature was still waiting for the cars, and nobody heard them.
+    if (link.state === 'in') send({ type: 'me' });
 
+    // Its first words may have come while this feature was still waiting for the cars, and a question asked before
+    // the server has finished the join is refused: ask until heard.
+    let askAt = 0;
     update = () => {
       const now = performance.now();
+      if (!known && link.state === 'in' && now >= askAt) {
+        askAt = now + 2000;
+        send({ type: 'me' });
+      }
       panel.hidden = !known || link.state !== 'in';
       album.tick(now, !panel.hidden);
       estate.tick();
+      friends.tick();
       if (toast.textContent && now > toastUntil) toast.textContent = '';
       // Without a line the job is not known to be running; the server says so again after a reconnect.
       if (job && link.state !== 'in') show(undefined);
       const player = ctx.find('player');
       if (!live(job) || !player) return;
+      if (now > layAt) lay();
       const dx = job!.target[0] - player.position.x;
       const dz = job!.target[1] - player.position.z;
       // Positive yaw turns left on screen, positive CSS rotation turns right.

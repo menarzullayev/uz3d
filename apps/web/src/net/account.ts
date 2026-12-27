@@ -12,7 +12,8 @@ export interface Me {
   declared: boolean;
 }
 /**
- * other-account: that sign-in has an account of its own (to use it: `logout`, then sign in). already-linked: this
+ * other-account: that sign-in has an account of its own (to use it: sign in with it again; this session is left, and
+ * a guest's progress with it). already-linked: this
  * account has another sign-in of that provider. stale: sign in again before adding one. age-given: it is given once.
  * switched: another window changed the account since `me()`; show it again and ask again.
  */
@@ -36,6 +37,17 @@ export interface Account {
   google(parent: HTMLElement, done: (r: Result) => void): Promise<void>;
   /** Gets ready and returns what the menu's button calls. It must be called straight from the click. */
   telegram(done: (r: Result) => void): Promise<() => void>;
+  /**
+   * Any other call of the service as the player the menu shows: reports, blocks, sanctions, sign-ins, export, removal
+   * (apps/api/README.md). `data` is the JSON answer, its `message` on a refusal. status 401: nobody is signed in any
+   * more. Ask `me` first: otherwise 'switched'. After a call that ends the session (removal, logout-all) call
+   * `logout`. Encode codes put into `path`; signing in does not go through here.
+   */
+  request(
+    method: 'GET' | 'POST' | 'DELETE',
+    path: `/${string}`,
+    body?: unknown,
+  ): Promise<{ status: number; data: unknown } | 'switched' | 'unreached'>;
 }
 
 interface Google {
@@ -79,6 +91,15 @@ const base64url = (b: ArrayBuffer | Uint8Array) =>
     .replaceAll('+', '-')
     .replaceAll('/', '_')
     .replaceAll('=', '');
+/** Who the provider says it is, only to tell one sign-in from another: the service checks the token. */
+function subject(idToken: string): string {
+  try {
+    const claims = idToken.split('.')[1].replaceAll('-', '+').replaceAll('_', '/');
+    return String(JSON.parse(atob(claims)).sub);
+  } catch {
+    return idToken;
+  }
+}
 /** The provider signs the hash of a secret only this page knows: its token is useless to whoever else sees it. */
 async function secret() {
   const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
@@ -125,11 +146,17 @@ export function account(o: {
     return { ok: false, why };
   };
 
+  /** The sign-in just refused as another account's, and to whom: the same again from there means "go there". */
+  let other: { who: string; session: string | undefined } | undefined;
   const signIn = (provider: Provider, idToken: string, verifier: string) =>
     locked(locks, async (): Promise<Result> => {
       if (switched()) return { ok: false, why: 'switched' };
       try {
-        const token = kept.get();
+        const old = kept.get();
+        const who = `${provider} ${subject(idToken)}`;
+        // signing out first would not get there: the game makes a new guest at once
+        // only from the session that was told so: another one has not been warned
+        const token = other?.who === who && other.session === old ? undefined : old;
         const route = `/auth/login/${provider}`;
         const was = kept.signed();
         // if the answer is lost, the guest session may be gone already: then no new guest, but signing in again
@@ -140,11 +167,16 @@ export function account(o: {
         if (r.status === 401 && token) r = await call(route, undefined, { idToken, verifier });
         if (!r.ok) {
           kept.mark(was);
-          return await refused(r, 'already-linked');
+          const no = await refused(r, 'already-linked');
+          other = !no.ok && no.why === 'other-account' ? { who, session: old } : undefined;
+          return no;
         }
         const made = (await r.json()) as { token: string; account: Me };
         kept.set(made.token);
         kept.mark(true);
+        other = undefined;
+        // the session left behind is ended, not only forgotten
+        if (old && !token) await call('/auth/logout', old).catch(() => {});
         shown = made.token;
         changed();
         return { ok: true, me: made.account };
@@ -202,6 +234,20 @@ export function account(o: {
         shown = undefined;
         changed();
         return told ? 'out' : 'unreached';
+      }),
+    request: (method, path, body) =>
+      locked(locks, async () => {
+        if (switched()) return 'switched';
+        const token = kept.get();
+        if (!token) return { status: 401, data: undefined };
+        // only on the account `me` last gave: asked again after 'switched', it still is not that one
+        if (token !== shown) return 'switched';
+        try {
+          const r = await call(path, token, body, method);
+          return { status: r.status, data: await r.json().catch(() => undefined) };
+        } catch {
+          return 'unreached';
+        }
       }),
     async google(parent, done) {
       const id = need('google');

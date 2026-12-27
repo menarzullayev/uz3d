@@ -58,6 +58,75 @@ mulk qoidalar `saves` xizmatidan foydalanganda saqlanadi (`apps/game/src/save`).
 keyin bazaga yoziladi: server öldirilsa, qayta yonganda fayldan yoziladi va ikki marta tölanmaydi. Baza rad etgan
 yozuv `*.failed` faylida qoladi. Hozircha bitta bazaga bitta öyin serveri: hamyon va egalik server xotirasida.
 
+## Dökon va tölov
+
+Faqat öyin buyumlari sotiladi (0001.A3); pulli quti sotilmaydi (yurist xulosasigaça, 0001.A10). Summalar tiyinda.
+
+| Sörov                 | Kimga   | Javob                                                                         |
+| --------------------- | ------- | ----------------------------------------------------------------------------- |
+| `GET /shop`           | hammaga | `{providers, test, items:[{code,name,amount}]}`; yopiq bölsa röyxat böş       |
+| `POST /shop/orders`   | token   | `{item, provider:"click"\|"payme"}` → `201 {order,amount,checkout,expiresAt}` |
+| `GET /me/orders`      | token   | öz buyurtmalari va çek holati                                                 |
+| `POST /pay/click`     | Click   | SHOP API: Prepare va Complete (MD5 imzo bilan); ikkala manzilga şu yoziladi   |
+| `POST /pay/payme`     | Payme   | Merchant API (JSON-RPC, `Authorization: Basic`); hisob maydoni `order_id`     |
+| `POST /staff/refunds` | kassir  | `{order, reason, reference}` → `204`; faqat Click                             |
+
+Sotib oliş uçun: kirgan (mehmon emas), tuğilgan sanasini aytgan, 18 yoşdan katta, jazosiz akkaunt. Ota-ona
+tasdiği bilan bola xaridi hali qurilmagan. Xarajat chegaralari (`pay.spending_limit`) buyurtma paytida
+tekşiriladi. Xarajat buyurtma ochilgan kunga yoziladi (tölov keyingi kunga ötsa ham). Bitta buyum uçun bir vaqtda bitta tölov. Tölanmagan buyurtma 12 soatdan keyin keyingi buyurtmada
+yopiladi. Tölov kelganda buyum `pay.entitlement` ga yoziladi (öyin serveri uni hali öqimaydi), buxgalteriyaga
+ikki tomonlama yozuv va fiskal çek `pending` holatda tuşadi: fiskal terminal hali ulanmagan.
+
+### Yoqiş
+
+`PAY_MODE` berilmasa hammasi yopiq. `PAY_MODE=test` — sinov rejimi. `PAY_MODE=live` hozir rad etiladi: haqiqiy
+pul Click yoki Payme şartnomasidan keyin, `src/pay.ts` dagi `CONTRACT` ni özgartirgan PR bilan oçiladi.
+
+| Özgaruvçi                                                   | Nima                                                                                    |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `PAYME_MERCHANT_ID`, `PAYME_KEY`                            | kassa raqami va **sinov** kaliti (`TEST_KEY`)                                           |
+| `CLICK_SERVICE_ID`, `CLICK_MERCHANT_ID`, `CLICK_SECRET_KEY` | Click bergan qiymatlar                                                                  |
+| `CLICK_TEST_SERVICE`                                        | `1`: bu kalitlar pul olmaydigan sinov xizmatiniki; bösh bölsa sinov rejimida Click öçiq |
+
+Kaliti yöq provayder öçiq va bu logda aytiladi. Sinov rejimida Payme havolasi `test.paycom.uz` ga olib boradi.
+Click ning sinov sahifasi yöq, şuning uçun havola berilmaydi (`checkout: null`): Click ning tekşiruv dasturiga
+buyurtma raqami beriladi. Click da faqat oxirgi `Prepare` tranzaksiyasi yakunlanadi: boşqasi `-6` oladi.
+
+Sinov rejimida ochilgan tölovlar `pay.payment.is_test` bilan belgilanadi; haqiqiy rejim oçilişidan oldin ular
+orqali berilgan buyumlar qaytarib olinadi.
+
+Sotuvga qöyiş (hozir qölda, bazada): `pay.sku` (`kind = 'game_item'`) va unga `UZS` da `pay.price`.
+
+Pul qaytariş: Payme kabinetida qaytarilsa, Payme özi `CancelTransaction` yuboradi. Click kabinetida qaytarilsa,
+kassir `POST /staff/refunds` bilan yozib qöyadi. Kassir — `cashier` roli va oxirgi 5 daqiqada ikkinçi tasdiq
+(`iam.session.mfa_at`); ikki bosqiçli kiriş hali qurilmagan, şuning uçun bu yöl hozir hamma uçun `403`.
+
+## Şikoyat, blok, jazo
+
+| Sörov                              | Kimga     | Javob                                                                       |
+| ---------------------------------- | --------- | --------------------------------------------------------------------------- |
+| `POST /reports`                    | token     | `{player, subject, category, body?}` → `201 {id}`; 10 daqiqada 10 ta, `429` |
+| `GET`, `POST`, `DELETE /blocks...` | token     | röyxat; `POST /blocks/:code`, `DELETE /blocks/:code` → `204`                |
+| `GET /me/sanctions`                | token     | `[{id,kind,reason,from,until,revokedAt,appeal}]`                            |
+| `POST /me/sanctions/:id/appeal`    | token     | `{body}` → `201`, ikkinçi marta `409`                                       |
+| `GET /mod/cases?state=open&page=0` | nazoratçi | ochiq işlar, şoşilinçi birinçi                                              |
+| `GET /mod/cases/:id`               | nazoratçi | şikoyatlar va oldingi jazolar                                               |
+| `POST /mod/cases/:id`              | nazoratçi | `{}` = rad; `{sanction:{kind,reason,hours?}}`                               |
+| `GET /mod/appeals`                 | nazoratçi | kutayotgan arizalar                                                         |
+| `POST /mod/appeals/:id`            | nazoratçi | `{state:"upheld"\|"overturned"}` → `204`                                    |
+
+`player` va `code` — öyinçining ochiq kodi. Avtomatik filtr yöq (0003.A26): hammasini odam köradi. `suspension` va
+`permanent_ban` amal qilayotgan akkauntga çipta berilmaydi (`403 suspended`), öyindagisi 10 soniyada uziladi;
+seans qoladi, sababni körib ariza berişi mumkin. `text_mute` va blok öyin chatiga ta'sir qiladi. `voice_mute`,
+`trade_lock` yozib qöyiladi, hali qöllanmaydi.
+
+Nazoratçi rolini faqat baza egasi qölda beradi (mehmon bölmagan, ochiq akkauntga):
+
+```sql
+insert into iam.account_role (account_id, role_id)
+select a.id, r.id from iam.account a, iam.role r where a.public_code = '<kod>' and r.code = 'moderator';
+```
+
 ## Menyular uçun akkaunt xizmati
 
 `ctx.find('account')` (`apps/web/src/net/account.ts`): `me()`, `declareAge()`, `logout()`, `google(element, done)`,
@@ -65,6 +134,31 @@ yozuv `*.failed` faylida qoladi. Hozircha bitta bazaga bitta öyin serveri: hamy
 (`providers` da yöq). Provayder kutubxonasi faqat kiriş soralganda yuklanadi: sahifada CSP bölsa
 `accounts.google.com` va `oauth.telegram.org` ga ruxsat, `Cross-Origin-Opener-Policy` esa `same-origin` bölmasligi
 kerak.
+
+## Şaxsiy ma'lumot
+
+| Sörov                             | Javob                                                                                   |
+| --------------------------------- | --------------------------------------------------------------------------------------- |
+| `GET /me/export`                  | o'yinçi haqida saqlangan hamma narsa (JSON); soatiga 3 marta                            |
+| `POST /me/delete`                 | `{confirm:"<öz kodi>"}` → `{due}`: hamma seans yopiladi                                 |
+| `GET /me/identities`              | kiriş usullari                                                                          |
+| `DELETE /me/identities/:provider` | `204`; oxirgisini va jazo amal qilayotganda uzib bölmaydi; boşqa seanslar yopiladi      |
+| `POST /auth/logout-all`           | `204`, hamma joydan çiqiş                                                               |
+| `GET /me/consents`                | har turdagi eng yangi matn va rozilik                                                   |
+| `POST`, `DELETE /me/consents/:id` | rozilik berildi / qaytarib olindi; bolalar roziligini (`minor`) bu yerda berib bölmaydi |
+
+Export, öçiriş va uziş uçun kirgan akkauntda seans 10 daqiqadan yangi bölişi kerak (`403 sign in again first`).
+
+**Öçiriş.** Kirgan o'yinçida 14 kun muhlat: şu muddatda yana kirsa, bekor böladi (javobda `restored:true`).
+Mehmonda 1 soat. Keyin: kiriş usullari, seanslar, ism, tuğilgan sana, bloklar, turgan joyi va mulki öçiriladi,
+yoş tekşiruvi va ariza matnlari tozalanadi. Akkaunt qatori nomsiz qoladi: pul yozuvlari, roziliklar, şikoyat va
+jazolar unga bog'langan. Jazo amalda bölsa, kiriş usuli jazo tugaguncha saqlanadi.
+
+**Muddatlar** (API har soatda özi bajaradi): öynamagan va 30 kun kelmagan mehmon öçiriladi; tugagan seans 30
+kundan keyin; yopilgan şikoyat va ariza matni 1 yildan keyin. Pul, tajriba va amallar jurnali saqlanadi.
+
+Rozilik matnlari hali yöq (yuridik matnni egasi beradi): `iam.consent_document` ga çop etilgani qöşilguncha
+röyxat böş.
 
 ## Sozlamalar
 
@@ -80,6 +174,8 @@ kerak.
 | `API_REQUEST_LIMIT`    | API       | bitta tarmoqdan daqiqasiga sörov, odatda 600            |
 | `API_GUEST_LIMIT`      | API       | bitta tarmoqdan 10 daqiqada yangi mehmon, odatda 30     |
 | `API_GUEST_LIMIT_ALL`  | API       | hammadan 10 daqiqada, odatda 3000                       |
+| `API_REPORT_LIMIT`     | API       | bitta akkauntdan 10 daqiqada şikoyat, odatda 10         |
+| `API_EXPORT_LIMIT`     | API       | bitta akkauntdan soatiga export, odatda 3               |
 | `API_PORT`, `API_HOST` | API       | odatda 4600, 127.0.0.1                                  |
 
 Kalit juftini yasaş (ekranga çiqmaydi, faylga qoşiladi):

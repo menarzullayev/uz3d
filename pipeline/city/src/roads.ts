@@ -3,8 +3,10 @@
  *   pnpm --filter @uz3d/pipeline-city roads
  * Reads the frozen OSM clip and <assets>/build/city/terrain.*, writes <assets>/build/city/roads.json. Needs Docker.
  */
+
 import fs from 'node:fs';
 import path from 'node:path';
+import { encodeRoads } from '@uz3d/core/roadfile';
 import { assets, docker, sourceFile } from './env.ts';
 import { buildGraph, connected, length } from './graph.ts';
 import { loadGrid, sample } from './grid.ts';
@@ -57,6 +59,8 @@ fs.writeFileSync(
   path.join(out, 'roads.json'),
   JSON.stringify({ stats, turns: graph.turns, signals: graph.signals, zebras: graph.zebras, roads }),
 );
+// The same roads for the game server, without the cost of parsing them.
+fs.writeFileSync(path.join(out, 'roads.bin'), encodeRoads({ roads, turns: graph.turns, signals: graph.signals }));
 fs.rmSync(work, { recursive: true, force: true });
 console.log(stats);
 console.log(`done in ${((performance.now() - start) / 1000).toFixed(0)} s`);
