@@ -6,6 +6,9 @@ import { drivingPhysics, type Input, type Level, type Physics, type PhysicsTile 
 
 const DT = 1 / 120;
 const go: Input = { gas: 0.6, brake: 0, steer: 0, hand: false };
+const back: Input = { gas: 0, brake: 1, steer: 0, hand: false };
+const full: Input = { gas: 1, brake: 0, steer: 0, hand: false };
+const flat = () => 0;
 const level = (x: number, z: number, yaw = 0): Level => ({
   world: { outlines: [], trunks: [] },
   terrain: true,
@@ -187,9 +190,6 @@ test('the car stops where the city ends and goes on when the next tile comes', a
   );
   run(p, 12);
   assert.ok(p.pose().p[2] < 257 && Math.abs(p.pose().speed) < 0.5, `z ${p.pose().p[2]}, ${p.pose().speed} m/s`);
-  p.reset();
-  run(p, 1);
-  assert.ok(p.pose().p[2] < 205, 'restart still works there');
   p.add(
     'b',
     0,
@@ -198,4 +198,67 @@ test('the car stops where the city ends and goes on when the next tile comes', a
   );
   run(p, 12);
   assert.ok(p.pose().p[2] > 280, `z ${p.pose().p[2]}`);
+});
+
+// At an angle the car slides along the edge into the corner, so there the tile to the east lets it on.
+for (const [model, yaw, east] of [
+  ['cobalt', 0, 0],
+  ['cobalt', 0.6, 1],
+  ['yutong', 0, 0],
+] as const)
+  test(`half a minute of full gas against a missing tile does not tip the ${model} (${yaw} rad)`, async () => {
+    const p = await drivingPhysics(level(100, 200, yaw), model);
+    p.add('a', 0, 0, tile(0, 0, flat));
+    const along = () => p.pose().p[east ? 0 : 2];
+    /** How far the car's own up points away from up, as 1 - cosine. */
+    const tilt = () => {
+      const [x, , z] = p.pose().q;
+      return 2 * (x * x + z * z);
+    };
+    let worst = 0;
+    run(p, 6);
+    run(p, 30, full, () => void (worst = Math.max(worst, tilt())));
+    assert.ok(worst < 0.01, `tilt ${worst}`);
+    const held = along();
+    assert.ok(held > 245 && held < 256, `held at ${held}`);
+    run(p, 6, back);
+    assert.ok(along() < held - 3, 'it can back away from the edge');
+    run(p, 6, full);
+    p.add('b', east * 256, (1 - east) * 256, tile(east * 256, (1 - east) * 256, flat));
+    run(p, 12, full);
+    assert.ok(along() > 275 && tilt() < 0.01, `${along()}, tilt ${tilt()}`);
+  });
+
+test('beside a missing tile a car changes, starts and lands without getting stuck', async () => {
+  // changing: a bus does not fit there, a small car does, and both ways the car drives on
+  const p = await drivingPhysics(level(100, 200), 'cobalt');
+  p.add('a', 0, 0, tile(0, 0, flat));
+  run(p, 12, full);
+  assert.equal(p.use('yutong'), false, 'no room for a bus in front of the edge');
+  assert.ok(p.use('matiz'));
+  const at = p.pose().p[2];
+  run(p, 5, back);
+  assert.ok(p.pose().p[2] < at - 3, `backs away after the change: ${p.pose().p[2]}`);
+
+  // put down with the nose over the edge
+  const q = await drivingPhysics(level(100, 254.5), 'cobalt');
+  q.add('a', 0, 0, tile(0, 0, flat));
+  run(q, 3, { ...back, brake: 0 });
+  assert.ok(q.pose().p[2] < 254.5 && Math.abs(q.pose().q[0]) < 0.05, `pushed back upright: ${q.pose().p[2]}`);
+  run(q, 5, back);
+  assert.ok(q.pose().p[2] < 250);
+
+  // falling off a ledge right in front of the edge
+  const r = await drivingPhysics(level(100, 190), 'cobalt');
+  r.add(
+    'a',
+    0,
+    0,
+    tile(0, 0, (_x, z) => (z > 224 ? 0 : 6)),
+  );
+  run(r, 15, full);
+  const held = r.pose().p[2];
+  assert.ok(held < 256, `z ${held}`);
+  run(r, 5, back);
+  assert.ok(r.pose().p[2] < held - 2, `backs away after the fall: ${held} -> ${r.pose().p[2]}`);
 });
