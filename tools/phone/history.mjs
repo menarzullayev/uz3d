@@ -28,7 +28,7 @@ const median = (v) => {
   const s = [...v].sort((a, b) => a - b);
   return (s[Math.floor((s.length - 1) / 2)] + s[Math.ceil((s.length - 1) / 2)]) / 2;
 };
-const same = (a, b) => ['device', 'tier', 'frames', 'screen'].every((k) => a[k] === b[k]);
+const same = (a, b) => ['device', 'tier', 'frames', 'screen', 'query'].every((k) => a[k] === b[k]);
 
 /**
  * Why this run is bad news (`warnings`, empty when it is fine) and whether it is slower than it used to be.
@@ -66,7 +66,7 @@ export function week(date) {
 export function weekly(history) {
   const groups = new Map();
   for (const r of history) {
-    const key = `${r.device} ${r.tier} ${r.screen} n=${r.frames}`;
+    const key = `${r.device} ${r.tier} ${r.screen} n=${r.frames}${r.query ? ` ${r.query}` : ''}`;
     const weeks = groups.get(key) ?? groups.set(key, new Map()).get(key);
     const list = weeks.get(week(r.date)) ?? weeks.set(week(r.date), []).get(week(r.date));
     list.push(r.fps);
