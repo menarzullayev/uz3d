@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { type Point, type Road, type Streets, streetsOf } from '../../src/rules/index.ts';
+import { cityRoads, type Point, type Road, type Streets, streetsOf } from '../../src/rules/index.ts';
 
 const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
 
@@ -119,4 +119,42 @@ test('no streets, no places', () => {
   assert.equal(s.way([0, 0], [10, 10]), undefined);
   // Far from the last street there is none either.
   assert.equal(streetsOf([{ line: [0, 0, 100, 0] }]).way([0, 0], [1_000_000, 0]), undefined);
+});
+
+test('a car joins the street it is on, not the carriageway across, and only forwards on a one-way one', () => {
+  // Two one-way carriageways 12 m apart with their points out of step, closed into a ring at both ends.
+  const s = streetsOf([
+    { line: [0, 0, 30, 0, 60, 0], oneWay: true },
+    { line: [60, 0, 60, 12], oneWay: true },
+    { line: [60, 12, 45, 12, 15, 12, 0, 12], oneWay: true },
+    { line: [0, 12, 0, 0], oneWay: true },
+  ]);
+  const way = s.way([15, 0.3], [60, 0])!;
+  close(way.metres, 45);
+  assert.deepEqual(way.line, [15, 0, 30, 0, 60, 0]);
+  // Just past the goal: all the way round, not backwards.
+  close(s.way([45, 0], [30, 0])!.metres, 15 + 12 + 60 + 12 + 30);
+  // A two-way street is taken either way from the middle of it.
+  const two = streetsOf([{ line: [0, 0, 100, 0] }]);
+  close(two.way([30, 2], [0, 0])!.metres, 30);
+  close(two.way([30, 2], [100, 0])!.metres, 70);
+});
+
+test('the city file: only drivable roads, lanes give the direction, junctions survive thinning', () => {
+  const road = (drive: boolean, lanes: [number, number], line: number[]) => ({ drive, lanes, line });
+  const roads = cityRoads(
+    JSON.stringify({
+      roads: [
+        road(true, [1, 0], [0, 0, 10, 0, 40, 0, 50, 0, 100, 0]), // forwards
+        road(true, [0, 2], [0, 0, 100, 0]), // drawn 0 to 100, driven back
+        road(true, [1, 1], [0, 0, 0, 5]), // two-way, shorter than the thinning step
+        road(false, [0, 0], [0, 5, 100, 0]),
+      ],
+    }),
+  );
+  assert.deepEqual(roads, [
+    { line: [0, 0, 40, 0, 100, 0], oneWay: true },
+    { line: [100, 0, 0, 0], oneWay: true },
+    { line: [0, 0, 0, 5] },
+  ]);
 });

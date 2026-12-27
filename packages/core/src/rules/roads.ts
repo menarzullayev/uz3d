@@ -23,6 +23,33 @@ export interface Streets {
   way(from: Point, to: Point): Way | undefined;
 }
 
+/** Junctions are only at the ends of a city road, so the points between, laid every few metres, may be thinned. */
+function thinned(line: number[]): number[] {
+  const out = [line[0], line[1]];
+  for (let i = 2; i < line.length - 2; i += 2) {
+    if (Math.hypot(line[i] - out[out.length - 2], line[i + 1] - out[out.length - 1]) >= 30)
+      out.push(line[i], line[i + 1]);
+  }
+  out.push(line[line.length - 2], line[line.length - 1]);
+  return out;
+}
+
+/**
+ * The drivable streets of the whole city, `<assets>/build/city/roads.json` from the map team: lines in metres with
+ * lanes along and against them.
+ */
+export function cityRoads(json: string): Road[] {
+  const { roads } = JSON.parse(json) as { roads: { drive: boolean; lanes: [number, number]; line: number[] }[] };
+  return roads.flatMap(({ drive, lanes: [along, against], line: full }) => {
+    if (!drive) return [];
+    const line = thinned(full);
+    if (along && against) return [{ line }];
+    // Driven only against the way it is drawn: turned round.
+    const turned = () => Array.from({ length: line.length }, (_, i) => line[line.length - 2 - i + 2 * (i % 2)]);
+    return [{ line: along ? line : turned(), oneWay: true }];
+  });
+}
+
 /** Stopping places are kept in squares of this side, metres. */
 const CELL = 128;
 /** Farther than this from any street there is no street. */
@@ -111,12 +138,21 @@ function mainPart(g: Graph): number[] {
   return best;
 }
 
-/** The shortest way between two points of the graph (A*). */
-function shortest(g: Graph, from: number, to: number): Way | undefined {
+/** Where a way may begin: the point of a street a car is at, and how far the node ahead of it still is. */
+interface Start {
+  node: number;
+  metres: number;
+  x: number;
+  z: number;
+}
+
+/** The shortest way from any of the starts to a node (A*). */
+function shortest(g: Graph, starts: Start[], to: number): Way | undefined {
   const left = (i: number) => Math.hypot(g.x[i] - g.x[to], g.z[i] - g.z[to]);
-  const dist = new Map<number, number>([[from, 0]]);
+  const dist = new Map<number, number>();
+  const first = new Map<number, Start>();
   const prev = new Map<number, number>();
-  const heap: [number, number][] = [[left(from), from]];
+  const heap: [number, number][] = [];
   const closed = new Set<number>();
   const push = (item: [number, number]) => {
     let i = heap.push(item) - 1;
@@ -137,11 +173,23 @@ function shortest(g: Graph, from: number, to: number): Way | undefined {
     }
     return top;
   };
+  for (const s of starts) {
+    if (s.metres >= (dist.get(s.node) ?? Number.POSITIVE_INFINITY)) continue;
+    dist.set(s.node, s.metres);
+    first.set(s.node, s);
+    push([s.metres + left(s.node), s.node]);
+  }
   while (heap.length) {
     const [, at] = pop();
     if (at === to) {
       const line = [g.x[to], g.z[to]];
-      for (let i = prev.get(to); i !== undefined; i = prev.get(i)) line.unshift(g.x[i], g.z[i]);
+      let i = to;
+      for (let up = prev.get(i); up !== undefined; up = prev.get(i)) {
+        i = up;
+        line.unshift(g.x[i], g.z[i]);
+      }
+      const { x, z } = first.get(i)!;
+      if (Math.hypot(x - g.x[i], z - g.z[i]) > 0.5) line.unshift(x, z);
       return { metres: dist.get(to)!, line };
     }
     if (closed.has(at)) continue;
@@ -162,7 +210,13 @@ function shortest(g: Graph, from: number, to: number): Way | undefined {
 export function streetsOf(roads: Road[]): Streets {
   const g = build(roads);
   const cells = new Map<string, number[]>();
-  for (const i of mainPart(g)) {
+  const part = mainPart(g);
+  const inMain = new Uint8Array(g.x.length);
+  for (const i of part) inMain[i] = 1;
+  /** The longest piece between two points: how far round a car a street passing it may have its ends. */
+  let longest = 0;
+  for (const i of part) for (const [to, m] of g.next[i]) if (inMain[to] && m > longest) longest = m;
+  for (const i of part) {
     const key = `${Math.floor(g.x[i] / CELL)}:${Math.floor(g.z[i] / CELL)}`;
     const cell = cells.get(key);
     if (cell) cell.push(i);
@@ -188,6 +242,31 @@ export function streetsOf(roads: Road[]): Streets {
       });
     }
     return best;
+  };
+  /**
+   * Where a car at a point joins the network: the nearest street, not the nearest node, which may be on the
+   * carriageway across. A two-way street is joined in both directions, a one-way one only forwards.
+   */
+  const join = ([px, pz]: Point) => {
+    const node = nearest([px, pz]);
+    let starts: Start[] = [];
+    if (node < 0) return starts;
+    let best = Number.POSITIVE_INFINITY;
+    each(px, pz, Math.hypot(g.x[node] - px, g.z[node] - pz) + longest, (a) => {
+      for (const [b, m] of g.next[a]) {
+        if (!inMain[b]) continue;
+        const [dx, dz] = [g.x[b] - g.x[a], g.z[b] - g.z[a]];
+        const t = Math.max(0, Math.min(1, ((px - g.x[a]) * dx + (pz - g.z[a]) * dz) / (m * m)));
+        const [x, z] = [g.x[a] + dx * t, g.z[a] + dz * t];
+        const off = Math.hypot(px - x, pz - z);
+        if (off < best - 0.5) {
+          best = off;
+          starts = [];
+        }
+        if (off <= best + 0.5) starts.push({ node: b, metres: m * (1 - t), x, z });
+      }
+    });
+    return starts;
   };
   return {
     pick(x, z, near, far, random) {
@@ -221,9 +300,9 @@ export function streetsOf(roads: Road[]): Streets {
       return n === undefined ? undefined : [g.x[n], g.z[n]];
     },
     way(from, to) {
-      const a = nearest(from);
-      const b = nearest(to);
-      return a < 0 || b < 0 ? undefined : shortest(g, a, b);
+      const starts = join(from);
+      const goal = nearest(to);
+      return !starts.length || goal < 0 ? undefined : shortest(g, starts, goal);
     },
   };
 }

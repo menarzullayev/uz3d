@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { type Building, createPlay, footprint, type Road, streetsOf } from '@uz3d/core/rules/index';
+import { type Building, cityRoads, createPlay, footprint, type Road, streetsOf } from '@uz3d/core/rules/index';
 // @ts-expect-error plain JavaScript helper shared with the command line tools
 import { assetsDir } from '../../../../tools/home.mjs';
 import type { GameCtx, GameFeature } from '../feature.ts';
@@ -13,33 +13,6 @@ export function prototypeRoads(json: string): Road[] {
   return roads
     .filter(([width, onFoot]) => !onFoot && width >= 50)
     .map(([, , points]) => ({ line: points.map((v) => v / 10) }));
-}
-
-/** Junctions are only at the ends of a road, so the points between, laid every few metres, may be thinned. */
-function thinned(line: number[]): number[] {
-  const out = [line[0], line[1]];
-  for (let i = 2; i < line.length - 2; i += 2) {
-    if (Math.hypot(line[i] - out[out.length - 2], line[i + 1] - out[out.length - 1]) >= 30)
-      out.push(line[i], line[i + 1]);
-  }
-  out.push(line[line.length - 2], line[line.length - 1]);
-  return out;
-}
-
-/**
- * The drivable streets of the whole city, `<assets>/build/city/roads.json` from the map team: lines in metres with
- * lanes along and against them.
- */
-export function cityRoads(json: string): Road[] {
-  const { roads } = JSON.parse(json) as { roads: { drive: boolean; lanes: [number, number]; line: number[] }[] };
-  return roads.flatMap(({ drive, lanes: [along, against], line: full }) => {
-    if (!drive) return [];
-    const line = thinned(full);
-    if (along && against) return [{ line }];
-    // Driven only against the way it is drawn: turned round.
-    const turned = () => Array.from({ length: line.length }, (_, i) => line[line.length - 2 - i + 2 * (i % 2)]);
-    return [{ line: along ? line : turned(), oneWay: true }];
-  });
 }
 
 /**
