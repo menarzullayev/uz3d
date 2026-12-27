@@ -183,6 +183,23 @@ test("the browser client's account: kept between visits, renewed when ended, not
   await enter(await windows[1]());
   assert.equal(saved.get('uz3d.session'), second, 'the other window takes the new session, not one of its own');
 
+  // the session of a real sign-in ends: no guest takes its place, or money and home would seem gone
+  await db.query(
+    "update iam.account set state = 'active' where id = (select account_id from iam.session where id = $1)",
+    [sessionId(second)],
+  );
+  await enter(await visit());
+  await db.query('update iam.session set revoked_at = now() where id = $1', [sessionId(second)]);
+  const people = async () => (await rows('select count(*)::int as n from iam.account'))[0].n;
+  const known = await people();
+  assert.equal(await visit(), false);
+  assert.equal(await windows[0](), false, 'also the next time');
+  assert.equal(await people(), known);
+  // signing in again puts a session back
+  await db.query('update iam.session set revoked_at = null where id = $1', [sessionId(second)]);
+  saved.set('uz3d.session', second);
+  await enter(await visit());
+
   await db.query(
     "update iam.account set state = 'suspended' where id = (select account_id from iam.session where id = $1)",
     [sessionId(second)],
