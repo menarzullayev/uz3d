@@ -253,12 +253,15 @@ export function createPlay(o: PlayOptions) {
     o.send(id, [...events, ...(b ? [buildingEvent(seat, b, now)] : []), estateOf(seat, now)]);
   };
 
-  /** Somebody's race near this car that has not started yet. */
+  /**
+   * A race near this car whose countdown is running, so somebody is on its line. Before that a passer-by could start
+   * the countdown of a race whose owner is still on the way.
+   */
   const openRace = (car: Car, now: number) => {
     for (const { job } of seats.values()) {
       if (job?.kind !== 'race' || !jobLive(job) || job.state === 'picked_up') continue;
       const { startAt } = job.grid!;
-      if ((startAt && now >= startAt) || Math.hypot(car.x - job.pickup[0], car.z - job.pickup[1]) > RACE.join) continue;
+      if (!startAt || now >= startAt || Math.hypot(car.x - job.pickup[0], car.z - job.pickup[1]) > RACE.join) continue;
       return job;
     }
   };

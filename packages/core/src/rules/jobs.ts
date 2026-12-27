@@ -268,6 +268,8 @@ export function offerJob(
 
 export function acceptJob(job: Job, car: Car, now: number): boolean {
   if (job.state !== 'offered' || now >= job.deadline) return false;
+  // A race that has started takes nobody any more, however long ago it was offered.
+  if (job.grid?.startAt && now >= job.grid.startAt) return false;
   job.state = 'accepted';
   job.seen = sighting(car, now);
   // A minute to get going and the straight distance at 14 km/h: generous, streets are never straight.

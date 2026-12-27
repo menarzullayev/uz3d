@@ -109,3 +109,39 @@ test('a message that comes late does not skip a gate', () => {
   assert.equal(stepJob(job, car, 3000), true);
   assert.equal(job.leg, 1);
 });
+
+test('somebody passing does not start the countdown of a race whose owner is still away', () => {
+  const t = town();
+  const other = t.enter();
+  t.wait(5);
+  const d = one(t);
+  const say = (who: Driver, what: 'ask' | 'accept') =>
+    t.play.command(who.id, { type: 'job', kind: 'race', do: what }, t.at());
+  say(d, 'ask');
+  say(d, 'accept');
+  const start = jobOf(d).target;
+  [other.car.x, other.car.z] = start;
+  line(t, other);
+  t.wait(RACE.countdownMs / 1000 + 1);
+  t.drive(jobOf(d).target, 12, 0, d.car);
+  t.wait(RACE.countdownMs / 1000);
+  assert.equal(jobOf(d).state, 'picked_up');
+});
+
+test('an offer to join is worthless once the race has started', () => {
+  const t = town();
+  const late = t.enter();
+  t.wait(5);
+  const d = one(t);
+  line(t, d);
+  late.car.x = d.car.x;
+  late.car.z = d.car.z;
+  t.play.command(late.id, { type: 'job', kind: 'race', do: 'ask' }, t.at());
+  assert.deepEqual(jobOf(late).target, jobOf(d).target);
+  t.wait(RACE.countdownMs / 1000 + 1);
+  t.play.command(late.id, { type: 'job', kind: 'race', do: 'accept' }, t.at());
+  t.wait(2);
+  assert.equal(late.sent.at(-1)!.type, 'refused');
+  lap(t, d, 30);
+  assert.equal(jobOf(d).tip, 0);
+});
