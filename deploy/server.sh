@@ -3,6 +3,7 @@
 #   server.sh up <tag>      build the source in ~/uz3d/src/<tag> and switch to it; back to the old one if it does not answer
 #   server.sh rollback      back to the version before this one (the database keeps its newer tables)
 #   server.sh status|down
+#   server.sh load [seconds] 500 artificial players on the running version's code, on this computer
 set -eu
 base=${UZ3D_DIR:-$HOME/uz3d}
 port=${UZ3D_PUBLISH_PORT:-8480}
@@ -166,6 +167,15 @@ rollback)
   echo "$current" > previous
   echo "running $previous at $url"
   ;;
+load) # 500 artificial players against the running version's server, both in one container with no network
+  current=$(read_tag current)
+  result=0
+  docker run --rm --name uz3d-load --network none --volume "$base/aktivlar:/aktivlar:ro" "uz3d-app:$current" \
+    node tools/load/load.mjs --players 500 --seconds "${2:-600}" || result=$?
+  # last, so that a report that keeps only the end of this says which code was measured
+  echo "that was version $current"
+  exit "$result"
+  ;;
 status)
   echo "current $(read_tag current), before it $(read_tag previous), at $url"
   docker ps -a --filter name=uz3d- --format '{{.Names}}: {{.Status}} ({{.Image}})'
@@ -177,7 +187,7 @@ down)
   echo "stopped; the database and the saves are kept"
   ;;
 *)
-  echo "use: server.sh up <tag> | rollback | status | down" >&2
+  echo "use: server.sh up <tag> | rollback | status | down | load [seconds]" >&2
   exit 2
   ;;
 esac

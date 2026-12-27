@@ -1,8 +1,10 @@
-// The player's account: who is playing, the age question, signing in and out. Loaded only when somebody opens it.
+// The player's account: who is playing, the age question, signing in and out, their data and its removal. Loaded only
+// when somebody opens it.
 import { type Key, type Lang, translate } from '@uz3d/i18n';
 import { useEffect, useRef, useState } from 'react';
 import type { Account, Me, Result } from '../net/account.ts';
 import type { Link } from '../net/index.ts';
+import { type Reply, saveFile, why } from './my-data.ts';
 import { Sheet, show } from './sheet.tsx';
 
 /** A button for what cannot be taken back: the first press asks, the second does it. */
@@ -49,7 +51,11 @@ interface Props {
 }
 
 function AccountWindow({ lang, account, line, onClose }: Props) {
-  const t = (key: Key) => translate(lang, key);
+  /** Days until an account asked to be removed is gone. */
+  const [days, setDays] = useState(0);
+  const t = (key: Key) => translate(lang, key, { days });
+  /** What the data section has to say, next to its buttons. */
+  const [note, setNote] = useState<Key>();
   // null: still asking the service
   const [me, setMe] = useState<Me | undefined | null>(null);
   const [said, setSaid] = useState<Key>();
@@ -61,6 +67,8 @@ function AccountWindow({ lang, account, line, onClose }: Props) {
   // the old account and its buttons go away first: nothing is pressed for an account that is not on the screen
   const ask = () => {
     setMe(null);
+    // said about the account that was shown
+    setNote(undefined);
     void account.me().then(setMe);
   };
   const hear = (r: Result) => {
@@ -77,6 +85,45 @@ function AccountWindow({ lang, account, line, onClose }: Props) {
     setSaid(how === 'out' ? 'account.out' : how === 'unreached' ? 'account.unreached' : 'account.why.switched');
     setMe(null);
     // shortcut: the line needs a moment to make the next guest; if it is slower, "try again" is on the screen
+    setTimeout(ask, 1500);
+  };
+
+  const fail = (reply: Reply) => {
+    setBusy(false);
+    // another window changed the account, or the session has ended: the section goes, so it is said at the top
+    if (reply === 'switched' || (typeof reply !== 'string' && reply.status === 401)) {
+      setSaid(why(reply));
+      ask();
+    } else setNote(why(reply));
+  };
+  const download = async () => {
+    setBusy(true);
+    const reply = await account.request('GET', '/me/export');
+    // a file too long for the line arrives as no data: that is not a download
+    if (typeof reply === 'string' || reply.status !== 200 || reply.data === undefined) return fail(reply);
+    setBusy(false);
+    saveFile(reply.data);
+    setNote('account.export.done');
+  };
+  const remove = async ({ code, state }: Me) => {
+    setBusy(true);
+    const reply = await account.request('POST', '/me/delete', { confirm: code });
+    // no answer: it may have been done, and saying it failed could cost the account
+    if (reply === 'unreached') {
+      setBusy(false);
+      setSaid(state === 'guest' ? 'account.delete.unknown.guest' : 'account.delete.unknown');
+      return ask();
+    }
+    if (typeof reply === 'string' || reply.status !== 200) return fail(reply);
+    // the service has ended every session: this device forgets its own
+    await account.logout();
+    setBusy(false);
+    // 14 days is the service's wait for a signed-in account, should the answer's body be lost
+    const due = Date.parse((reply.data as { due?: string } | undefined)?.due ?? '');
+    setDays(due ? Math.round((due - Date.now()) / 86_400_000) : 14);
+    setSaid(state === 'guest' ? 'account.delete.done.guest' : 'account.delete.done');
+    setNote(undefined);
+    setMe(null);
     setTimeout(ask, 1500);
   };
 
@@ -167,6 +214,25 @@ function AccountWindow({ lang, account, line, onClose }: Props) {
               {t('account.logout')}
             </button>
           ))}
+
+        {me && (
+          <details key={me.code}>
+            <summary>{t('account.data')}</summary>
+            <button type="button" className="uz-btn" disabled={busy} onClick={download}>
+              {t('account.export')}
+            </button>
+            {/* under the first button: in sight on a phone */}
+            <p role="status">{note ? t(note) : ''}</p>
+            <p>{t(me.state === 'guest' ? 'account.delete.note.guest' : 'account.delete.note')}</p>
+            <Twice
+              label={t('account.delete')}
+              sure={t('account.delete.sure')}
+              danger
+              off={busy}
+              act={() => remove(me)}
+            />
+          </details>
+        )}
       </div>
     </Sheet>
   );
