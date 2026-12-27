@@ -239,6 +239,7 @@ test('N goes in at a door and out again; inside there is no car to get into', ()
   g.play(0.1);
   assert.equal(g.player.position.y, -8);
   assert.deepEqual(g.sent, [['place:change', 'room']]);
+  assert.ok(Math.abs(g.player.position.z - 1.2) < 0.01, `a step into the room: ${g.player.position.z}`);
   const veil = g.made.at(-1) as { style?: { opacity?: string } };
   assert.ok(Number(veil.style!.opacity) > 0.5, `dark as one steps through: ${veil.style!.opacity}`);
   g.play(0.5);
@@ -259,6 +260,12 @@ test('N goes in at a door and out again; inside there is no car to get into', ()
   g.press('KeyW', 'keyup');
   assert.ok(g.player.position.z > 4 && g.player.position.z < 4.8, `${g.player.position.z}`);
   assert.equal(button.hidden, true);
+  // Backed flat against a wall, the head is still in the picture.
+  g.events.get('net:place')!({ x: 0, y: -8, z: -4.7, yaw: 0, onFoot: true });
+  g.play(1);
+  g.camera.updateMatrixWorld();
+  const head = new THREE.Vector3(0, -8 + 1.65, -4.7).project(g.camera);
+  assert.ok(Math.abs(head.x) < 1 && Math.abs(head.y) < 1 && head.z < 1, `${head.toArray()}`);
   // The server puts the player back by the door: still inside.
   g.events.get('net:place')!({ onFoot: true, x: 0, y: -8, z: 0, yaw: 0 } as never);
   g.press('KeyN');

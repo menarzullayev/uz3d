@@ -211,8 +211,16 @@ export function startOnFoot(
       w = walker(x, solids.floor(x, z), z, yaw);
     } else {
       const { x, y, z, yaw } = door.inside;
-      setInside({ place, solids: solidsOf(place, y) });
+      const solids = solidsOf(place, y);
+      setInside({ place, solids });
       w = walker(x, y, z, yaw);
+      // A step or two in, so that the camera has room behind; the way out stays within reach (REACH).
+      for (let d = 0.2; d <= 1.2; d += 0.2) {
+        const [px, pz] = [x + Math.sin(yaw) * d, z + Math.cos(yaw) * d];
+        const [qx, qz] = solids.push(px, pz, 0.3);
+        if (Math.hypot(qx - px, qz - pz) > 0.01) break;
+        [w.x, w.z] = [px, pz];
+      }
     }
     cut = true;
     dark = 1;
@@ -386,7 +394,7 @@ export function startOnFoot(
           if (Math.hypot(qx - px, qz - pz) > 0.01) break;
           [x, z] = [px, pz];
         }
-        // A wall close behind, as just inside a door: a little higher and looking farther, into the hall.
+        // A wall close behind: higher up, looking down at the person.
         cramped = Math.max(0, 2 - Math.hypot(x - w.x, z - w.z));
         const high = w.y + 2.1 + cramped * 0.4;
         // Over the stairs behind, not under them.
@@ -397,8 +405,8 @@ export function startOnFoot(
         // Not inside the hill behind.
         want.set(x, Math.max(w.y + 2.1, solids.floor(x, z, w.y) + 1), z);
       }
-      const far = 1 + cramped * 2;
-      gaze.set(w.x + Math.sin(w.look) * far, w.y + 1.25, w.z + Math.cos(w.look) * far);
+      const reach = 1 - cramped * 0.3;
+      gaze.set(w.x + Math.sin(w.look) * reach, w.y + 1.25, w.z + Math.cos(w.look) * reach);
     }
     const near = cut ? 1 : 1 - Math.exp(-dt * 10);
     cut = false;
