@@ -105,7 +105,9 @@ export async function openSaves(url: string, file: string) {
     return id;
   }
 
-  async function change(db: pg.PoolClient, at: number, c: Change) {
+  async function change(db: pg.PoolClient, stored: number, c: Change) {
+    // A box by the moment the rules drew it, which its key holds too: two never share it, so `load` pairs them right.
+    const at = c.opening?.at ?? stored;
     const player = await playerOf(db, c.player);
     if (!player) return; // the account has been deleted since
     // A change is one transaction: if one of its keys is there, all of it is, and a repeat must not touch what
@@ -361,7 +363,7 @@ export async function openSaves(url: string, file: string) {
       openings: boxes.rows.map((r) => ({
         at: r.created_at.getTime(),
         price: -Number(r.delta),
-        ...(r.code && { table: r.table_hash, roll: Number(r.roll), pool: r.pool, code: r.code }),
+        ...(r.table_hash && r.pool && { table: r.table_hash, roll: Number(r.roll), pool: r.pool, code: r.code }),
       })),
       friends: friends.rows.map((r) => r.id),
       balance: Number(wallet?.balance ?? 0),
