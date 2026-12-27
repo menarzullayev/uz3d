@@ -49,6 +49,7 @@ let caseFile = {
 let refusal: string | undefined;
 let full = false;
 let bare = false;
+let many = false;
 let away = false;
 let game: object | undefined = { ok: true, lines: 3, players: 2, bodies: 9, tickMs: 4.5, failures: 0 };
 let machine: object | undefined;
@@ -74,7 +75,9 @@ Object.assign(globalThis, {
       : path.startsWith('/mod/appeals')
         ? [appeal('a1', true), appeal('a2', false)]
         : !path.includes('state=done')
-          ? [row]
+          ? many && path.endsWith('page=0')
+            ? Array.from({ length: 100 }, (_, i) => ({ ...row, id: `o${i}` }))
+            : [row]
           : full && path.endsWith('page=0')
             ? Array.from({ length: 100 }, (_, i) => ({ ...row, id: `d${i}`, at: AT }))
             : bare && path.endsWith('page=1')
@@ -183,6 +186,19 @@ test('the chosen tab keeps its list, and a page past the last one hands the focu
   await press(en('panel.page.older'));
   assert.equal(all('.panel-row').length, 0);
   assert.equal(document.activeElement?.textContent, en('panel.page.newer'));
+});
+
+test('open cases go on page by page: none is out of reach behind a full page', async () => {
+  many = true;
+  await press(en('panel.cases'), '.panel-tabs button');
+  assert.equal(asked.at(-1), '/mod/cases?page=0');
+  assert.equal(all('.panel-row').length, 100);
+  await press(en('panel.page.next'));
+  assert.equal(asked.at(-1), '/mod/cases?page=1');
+  assert.equal(all('.panel-row').length, 1);
+  await press(en('panel.page.prev'));
+  assert.equal(all('.panel-row').length, 100);
+  many = false;
 });
 
 test('the server section says who is in the game and that a silent game server is down', async () => {

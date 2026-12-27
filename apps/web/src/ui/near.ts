@@ -54,6 +54,31 @@ export const nearby = (others: readonly Remote[], x: number, z: number, yaw: num
     })
     .sort((a, b) => a.metres - b.metres);
 
+/**
+ * Who a chat line is from, to name it and to report or block its sender: the message's own word when it has one
+ * (`name`, `code`), else whoever of that number is in sight, else was in the last minutes.
+ */
+export function spoke(
+  m: { from: number; name?: string; code?: string },
+  inSight: readonly Neighbour[],
+  recall: (id: number) => Neighbour | undefined,
+): Neighbour | undefined {
+  const seen = inSight.find((p) => p.id === m.from);
+  const known = seen?.code ? seen : (recall(m.from) ?? seen);
+  if (!m.code) return known;
+  // never seen: the window says when they spoke, not where they are (`ago`)
+  const unseen: Neighbour = {
+    id: m.from,
+    name: '',
+    code: m.code,
+    metres: 0,
+    side: 'ahead',
+    onFoot: false,
+    paint: undefined,
+  };
+  return { ...unseen, ...(known?.code === m.code ? known : {}), name: m.name ?? '' };
+}
+
 /** Who hits somebody and drives off can still be reported this long, ms. */
 export const REMEMBER = 5 * 60_000;
 
@@ -79,6 +104,8 @@ export function memory() {
       .map((m) => ({ ...m.player, ago: Math.floor((now - m.at) / 60_000) }));
     return [...inSight, ...gone];
   };
+  /** Who had this number, of those seen in the last minutes: the server counts up, so one comes round only after 65536. */
+  see.find = (id: number) => [...met.values()].find((m) => m.player.id === id)?.player;
   /** A new line to the server may number the cars anew (a restart): the numbers are forgotten, the people are not. */
   see.renumbered = () => {
     for (const m of met.values()) m.player = { ...m.player, id: -1 };

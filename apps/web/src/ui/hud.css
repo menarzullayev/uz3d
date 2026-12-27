@@ -563,7 +563,7 @@ body > #play .toast {
 
 /* a line that can be reported or blocked: a button that looks like any line, big enough for a thumb */
 #chat-log button {
-  min-height: 40px;
+  min-height: 44px;
   border: 0;
   border-radius: inherit;
   background: none;

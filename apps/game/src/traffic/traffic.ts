@@ -195,8 +195,8 @@ class Space {
       entry.at.push(s.at[i], s.at[i + 1], s.at[i + 2]);
     }
   }
-  /** Somebody else whose circles touch this one. */
-  hit(x: number, y: number, z: number, radius: number, self: Car): Car | undefined {
+  /** Somebody else whose circles touch this one; `past` names those that do not count. */
+  hit(x: number, y: number, z: number, radius: number, self: Car, past?: (other: Car) => boolean): Car | undefined {
     const reach = radius + this.widest,
       k1 = Math.floor((z - reach) / CELL),
       k2 = Math.floor((z + reach) / CELL);
@@ -205,7 +205,7 @@ class Space {
         const cell = this.cells[Space.key(i, k)];
         for (let e = 0; e < cell.length; e++) {
           const { car, at } = cell[e];
-          if (car === self) continue;
+          if (car === self || past?.(car)) continue;
           const touch = (radius + cell[e].radius) * (radius + cell[e].radius);
           for (let c = 0; c < at.length; c += 3) {
             const dx = at[c] - x,
@@ -216,6 +216,20 @@ class Space {
       }
     return undefined;
   }
+}
+
+/**
+ * Whether `other`, a car of the traffic going much the same way, is the farther back of the two: it is beside or behind,
+ * and nothing `car` drives into. Their middles are compared along the heading between theirs, so that of any two only one
+ * says so of the other.
+ */
+function behind(other: Car, car: Car) {
+  if (!other.model || Math.cos(other.yaw - car.yaw) < 0.7) return false;
+  const a = car.body.at,
+    b = other.body.at,
+    x = b[0] + b[b.length - 3] - a[0] - a[a.length - 3],
+    z = b[2] + b[b.length - 1] - a[2] - a[a.length - 1];
+  return x * (Math.sin(car.yaw) + Math.sin(other.yaw)) + z * (Math.cos(car.yaw) + Math.cos(other.yaw)) < 0;
 }
 
 export class Traffic {
@@ -520,20 +534,23 @@ export class Traffic {
       // In a sharp bend the turning lanes cross as well, so it is taken like a junction.
       if (light || this.roads.junction(last.way.to) || Math.abs(angle) > 0.6) {
         const size = this.end(car) - from;
+        // Short of the node where other roads run into this one; but not back into a junction already taken.
+        const before = car.zones.at(-1),
+          short = this.roads.short(last.way, car.model.width),
+          back = before?.held && from - short - before.to < car.model.length + GAP + 2 ? 0 : short;
         const zone: Zone = {
-            from: from - 0.5,
-            to: this.end(car) + 0.5,
-            // 2.5 m/s² sideways in the turn.
-            speed: Math.abs(angle) > 0.35 ? Math.max(3, Math.sqrt((2.5 * size) / Math.abs(angle))) : 30,
-            // x east, z south: a positive cross product turns to the right.
-            // Turning back is to the left, whichever way the rounding of an angle of 180 degrees falls.
-            side: Math.cos(angle) < -0.9 ? -1 : angle > 0.5 ? 1 : angle < -0.5 ? -1 : 0,
-            major: busy(last.way.edge.kind),
-            held: false,
-            light,
-            at: [],
-          },
-          before = car.zones.at(-1);
+          from: from - 0.5 - back,
+          to: this.end(car) + 0.5,
+          // 2.5 m/s² sideways in the turn.
+          speed: Math.abs(angle) > 0.35 ? Math.max(3, Math.sqrt((2.5 * size) / Math.abs(angle))) : 30,
+          // x east, z south: a positive cross product turns to the right.
+          // Turning back is to the left, whichever way the rounding of an angle of 180 degrees falls.
+          side: Math.cos(angle) < -0.9 ? -1 : angle > 0.5 ? 1 : angle < -0.5 ? -1 : 0,
+          major: busy(last.way.edge.kind),
+          held: false,
+          light,
+          at: [],
+        };
         // A car that cannot stand between two junctions takes them as one, or it would block the first.
         if (before && !before.held && zone.from - before.to < car.model.length + GAP + 2) {
           before.to = zone.to;
@@ -671,8 +688,9 @@ export class Traffic {
     car.body.at.length = 0;
   }
 
-  private clear(car: Car, at: number[], radius: number) {
-    for (let i = 0; i < at.length; i += 3) if (this.bodies.hit(at[i], at[i + 1], at[i + 2], radius, car)) return false;
+  private clear(car: Car, at: number[], radius: number, past?: (other: Car) => boolean) {
+    for (let i = 0; i < at.length; i += 3)
+      if (this.bodies.hit(at[i], at[i + 1], at[i + 2], radius, car, past)) return false;
     return true;
   }
 
@@ -886,7 +904,8 @@ export class Traffic {
       if (move > 0.001) {
         const body: number[] = [];
         const radius = this.cover(car, car.odo + move, body);
-        if (this.clear(car, body, radius)) {
+        // Two side by side whose lanes run together would each wait for the other: the one farther along goes.
+        if (this.clear(car, body, radius, (other) => behind(other, car))) {
           this.bodies.remove(car);
           car.body.at = body;
           car.body.radius = radius;
