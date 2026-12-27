@@ -164,7 +164,9 @@ export function named(line: string): Found | undefined {
   const own = <T extends string | undefined>(s: T) => (kind === 'metro' ? (s?.replace(/ \(.*\)$/, '') as T) : s);
   // A language mark typed into the name itself.
   const bare = name.replace(/^(uz|ru|en):\s*/, '');
-  const latin = own(cyrillic(bare) ? fromCyrillic(bare) : newLatin(bare));
+  // Latin first: a name may be written in both scripts.
+  const spelt = newLatin(bare);
+  const latin = own(cyrillic(spelt) ? fromCyrillic(spelt) : spelt);
   return {
     name: SPELT[latin] ?? latin,
     ru: own(tags['name:ru'] ?? (tags.name && cyrillic(tags.name) ? tags.name : undefined)),

@@ -101,4 +101,5 @@ test('a suburb is no district, and a language mark in a name is dropped', () => 
   assert.equal(one({ place: 'suburb', name: 'Chilonzor' })?.kind, 'mahalla');
   assert.equal(one({ place: 'district', name: 'Chilonzor tumani' })?.kind, 'district');
   assert.equal(one({ tourism: 'museum', name: 'uz:Galereya' })?.name, 'Galereya');
+  assert.equal(one({ tourism: 'museum', name: "Sho'r ул. Мирзо" })?.name, 'Şör Mirzo köçasi');
 });
