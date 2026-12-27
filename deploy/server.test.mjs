@@ -41,11 +41,11 @@ case "$*" in
     [ -f ${unix(dir)}/off-meanwhile ] && touch tunnel-off ;;
   *".State.Status}} uz3d-tunnel") [ -f ${unix(dir)}/crashing ] && { echo restarting; exit 0; }
     [ -f ${unix(dir)}/tunnel-up ] && echo running ;;
-  # the gate that stays shut, and what it says then
-  # not there yet: made by the first start
-  "volume inspect uz3d-gate") exit 1 ;;
-  "exec uz3d-gate test"*) [ -f ${unix(dir)}/shut ] && exit 1 ;;
-  "exec uz3d-gate cat"*) echo "tunnel check: nope" ;;
+  # what the gate says: open, or what keeps it shut
+  "exec uz3d-gate node /deploy/gate.mjs ask") [ -f ${unix(dir)}/shut ] && { echo "tunnel check: nope"; exit 1; }
+    echo open ;;
+  "exec uz3d-tunnel cloudflared tunnel --metrics localhost:2000 ready") [ -f ${unix(dir)}/unreached ] && exit 1 ;;
+  "logs uz3d-game") echo "traffic: 200 cars" ;;
   # a dump that does not restore, anywhere or only into the running database
   *"uz3d-drill pg_restore"*) grep -q broken && exit 1 ;;
   *"uz3d-db pg_restore"*) grep -q sick && exit 1 ;;
@@ -72,7 +72,7 @@ echo "$PGUSER $PGPASSWORD" >> ${unix(dir)}/asked
     `echo "curl $*" >> ${log}
 grep -qx "$(cat ${unix(dir)}/running)" ${unix(dir)}/bad 2>/dev/null && exit 22
 case "$*" in *"-X POST"*) grep -q API_CORS_ORIGINS api.env || exit 22 ;; esac
-echo '{"failures":0}'`,
+case "$*" in *"-o /dev/null"*) ;; *) echo '{"players":3,"tickMs":1.5,"failures":0}' ;; esac`,
   );
   // `newer-tables`: the database has what this code does not know. `bad-migrate`: a migration that fails.
   stub(
@@ -91,7 +91,7 @@ exit 0`,
   /** The deploy script a version carries, when it is not the one in the repository. */
   const changed = new Map();
   const version = (tag, change) => changed.set(tag, change(fs.readFileSync(script, 'utf8')));
-  const run = (...args) => {
+  const fed = (input, ...args) => {
     // as staging.mjs does: an update runs the script it brought, everything else the one the server keeps
     let file = path.join(base, 'server.sh');
     if (args[0] === 'up') {
@@ -105,9 +105,11 @@ exit 0`,
       cwd: dir,
       env: { ...process.env, UZ3D_DIR: unix(base), UZ3D_HEALTH_TRIES: '2' },
       encoding: 'utf8',
+      input,
     });
     return { code: r.status, text: r.stdout + r.stderr };
   };
+  const run = (...args) => fed('', ...args);
   const read = (file) => {
     try {
       return fs.readFileSync(path.join(base, file), 'utf8').trim();
@@ -143,7 +145,7 @@ exit 0`,
   const holds = (n) => fs.writeFileSync(path.join(dir, 'accounts'), `${n}\n`);
   /** How many accounts the running database has. */
   const has = (n) => fs.writeFileSync(path.join(dir, 'live'), `${n}\n`);
-  return { run, read, bad, calls, running, version, make, holds, has, dumps, file, backupLoop, locked };
+  return { run, fed, read, bad, calls, running, version, make, holds, has, dumps, file, backupLoop, locked };
 }
 
 test('an update packs the models already there, and is not undone when that fails', (t) => {
@@ -512,11 +514,16 @@ test('one run at a time: a second restore, drill or update is turned away', (t) 
   }
 });
 
-/** What the version that runs needs for a tunnel: the address check, the gate, and adults only. */
+const TUNNEL = '6f9a2b10-0000-4000-8000-000000000001';
+const KEY = JSON.stringify({ AccountTag: 'a', TunnelSecret: 's3cret', TunnelID: TUNNEL });
+
+/** What the version that runs needs for a tunnel: the address check, the gate, the key, the address and adults only. */
 function tunnelReady(s) {
   for (const name of ['addresses.mjs', 'gate.mjs']) keep(s, `src/aaa/deploy/${name}`, 'x');
   keep(s, 'adults-only');
   keep(s, 'daily/1.dump');
+  keep(s, 'tunnel.json', KEY);
+  keep(s, 'public-url', 'https://example.org\n');
 }
 
 test('the tunnel is off unless it is turned on, and is not turned on before it is safe', (t) => {
@@ -531,10 +538,7 @@ test('the tunnel is off unless it is turned on, and is not turned on before it i
   };
   refused(/adults only/);
   keep(s, 'adults-only');
-  refused(/TUNNEL_TOKEN/);
-  keep(s, 'tunnel.env', 'TUNNEL_TOKEN=abc\n');
-  refused(/https/);
-  keep(s, 'public-url', 'https://game.example\n');
+  refused(/tunnel key/);
   tunnelReady(s);
   daysAgo(s.file('daily/1.dump'), 5);
   refused(/older than 26 hours/);
@@ -544,28 +548,42 @@ test('the tunnel reaches the site from inside only, the account server learns th
   const s = server(t);
   s.run('up', 'aaa');
   tunnelReady(s);
-  keep(s, 'tunnel.env', 'TUNNEL_TOKEN=abc\n');
-  keep(s, 'public-url', 'https://game.example\n');
   const r = s.run('tunnel', 'on');
   assert.equal(r.code, 0, r.text);
   const [run] = s.calls().match(/docker create --name uz3d-tunnel .*/);
-  assert.doesNotMatch(run, /--publish|abc/, 'no port is opened, and the token is not on the command line');
+  assert.doesNotMatch(run, /--publish|s3cret/, 'no port is opened, and the key is not on the command line');
+  assert.match(
+    run,
+    /--user \d+:\d+ .*tunnel-config\.yml:\/etc\/cloudflared\/config\.yml:ro .*tunnel\.json:\/etc\/cloudflared\/tunnel\.json:ro /,
+  );
+  assert.match(run, /tunnel --no-autoupdate --config \/etc\/cloudflared\/config\.yml --metrics localhost:2000 run$/);
+  assert.equal(
+    s.read('tunnel-config.yml'),
+    [
+      `tunnel: ${TUNNEL}`,
+      'credentials-file: /etc/cloudflared/tunnel.json',
+      'ingress:',
+      '  - hostname: example.org',
+      '    service: http://uz3d-web:81',
+      '  - service: http_status:404',
+    ].join('\n'),
+    'the route is the script’s own, and there is no other',
+  );
   assert.match(s.calls(), /docker network connect uz3d-edge uz3d-web/);
   assert.match(s.calls(), /docker network connect uz3d-edge uz3d-tunnel/);
   assert.doesNotMatch(s.calls(), /uz3d-int uz3d-tunnel/, 'no way from the tunnel to the database or past the proxy');
   assert.match(run, /--restart unless-stopped /, 'it comes back by itself: the gate decides what it may show');
+  for (const line of s
+    .calls()
+    .split('\n')
+    .filter((l) => l.includes('tunnel.json')))
+    assert.match(line, /^docker create --name uz3d-tunnel /, 'the key is mounted into the tunnel alone');
   const [gate] = s.calls().match(/docker run -d --name uz3d-gate .*/);
-  assert.match(gate, /--restart unless-stopped --network uz3d-int .*--volume uz3d-gate:\/gate /);
+  assert.match(gate, /--restart unless-stopped --network uz3d-int /);
   assert.match(gate, /\/daily:\/daily:ro .*\/src\/aaa\/deploy:\/deploy:ro uz3d-app:aaa node \/deploy\/gate\.mjs/);
   assert.doesNotMatch(gate, /--publish|docker\.sock/);
-  assert.match(
-    s.calls(),
-    /docker volume create --driver local --opt type=tmpfs/,
-    'empty after a restart of the computer',
-  );
-  assert.match(s.calls(), /docker create --name uz3d-web .*--volume uz3d-gate:\/gate:ro/);
   assert.match(s.read('api.env'), /^API_GUEST_LIMIT=200$/m, 'hundreds of phones share one address of a provider');
-  assert.match(s.read('api.env'), /^API_CORS_ORIGINS=http:\/\/192\.0\.2\.2:8480,https:\/\/game\.example$/m);
+  assert.match(s.read('api.env'), /^API_CORS_ORIGINS=http:\/\/192\.0\.2\.2:8480,https:\/\/example\.org$/m);
   assert.match(s.calls(), /node --input-type=module -/, 'the addresses are checked first');
   const down = s.run('down');
   assert.equal(down.code, 0, down.text);
@@ -577,8 +595,6 @@ test('nothing leaves a tunnel running that was not checked: not a failed `on`, n
   const s = server(t);
   s.run('up', 'aaa');
   tunnelReady(s);
-  keep(s, 'tunnel.env', 'TUNNEL_TOKEN=abc\n');
-  keep(s, 'public-url', 'https://game.example\n');
   const since = () => s.calls().slice(mark);
   let mark = s.calls().length;
   // the checks fail: a tunnel that was already on must not stay
@@ -604,8 +620,6 @@ test('a tunnel that was turned on comes back after an update and a rollback, che
   tunnelReady(s);
   for (const tag of ['bbb', 'ccc'])
     for (const name of ['addresses.mjs', 'gate.mjs']) keep(s, `src/${tag}/deploy/${name}`, 'x');
-  keep(s, 'tunnel.env', 'TUNNEL_TOKEN=abc\n');
-  keep(s, 'public-url', 'https://game.example\n');
   let mark = 0;
   const run = (...args) => {
     mark = s.calls().length;
@@ -633,6 +647,14 @@ test('a tunnel that was turned on comes back after an update and a rollback, che
   assert.match(after(s.calls(), 'docker start uz3d-tunnel'), /docker rm -f -v uz3d-tunnel/);
   assert.match(run('status').text, /THE TUNNEL IS OFF, though it was turned on. the way in stays shut/);
   fs.rmSync(path.join(s.file('..'), 'shut'));
+  // the program runs and the servers are well, but Cloudflare has no line to it: that is not on
+  assert.equal(run('tunnel', 'on').code, 0);
+  s.make('unreached');
+  assert.match(run('status').text, /THE PUBLIC WAY IN IS SHUT: the tunnel does not reach Cloudflare/);
+  r = run('tunnel', 'on');
+  assert.notEqual(r.code, 0, r.text);
+  assert.match(r.text, /the way in stays shut: the tunnel does not reach Cloudflare/);
+  fs.rmSync(path.join(s.file('..'), 'unreached'));
   // the checks do not pass: the update stands, the tunnel is off, and `status` says why
   s.make('bad-addresses');
   r = run('up', 'ccc');
@@ -645,12 +667,6 @@ test('a tunnel that was turned on comes back after an update and a rollback, che
   r = run('rollback');
   assert.equal(r.code, 0, r.text);
   assert.ok(made(), 'back after the rollback');
-  // what the gate of before wrote is gone before the new gate is believed
-  const since = s.calls().slice(mark);
-  assert.ok(
-    since.indexOf('rm -f /gate/open') > 0 &&
-      since.indexOf('rm -f /gate/open') < since.indexOf('run -d --name uz3d-gate'),
-  );
   // a rollback that does not answer goes back, and the tunnel with it
   s.bad(s.read('previous'));
   r = run('rollback');
@@ -665,13 +681,59 @@ test('a tunnel that was turned on comes back after an update and a rollback, che
   assert.match(s.read('game.env'), /^GAME_ADULTS_ONLY=0$/m);
 });
 
+test('the tunnel’s key comes by stdin and is never printed; anything else is not kept', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  for (const [input, address] of [
+    ['-----BEGIN ARGO TUNNEL TOKEN-----\ns3cret\n', 'https://example.org'],
+    [KEY, 'http://example.org'],
+    [KEY, 'https://example.org/$(id)'],
+  ]) {
+    const r = s.fed(input, 'tunnel', 'key', address);
+    assert.notEqual(r.code, 0, r.text);
+    assert.doesNotMatch(r.text, /s3cret/);
+    assert.equal(s.read('tunnel.json') + s.read('public-url'), '');
+  }
+  const r = s.fed(KEY, 'tunnel', 'key', 'https://example.org');
+  assert.equal(r.code, 0, r.text);
+  assert.doesNotMatch(r.text + s.calls(), /s3cret/);
+  assert.equal(s.read('tunnel.json'), KEY);
+  assert.equal(s.read('public-url'), 'https://example.org');
+  if (process.platform !== 'win32') assert.equal(fs.statSync(s.file('tunnel.json')).mode & 0o077, 0);
+  assert.doesNotMatch(s.calls(), /tunnel\.json/, 'keeping the key starts nothing');
+  // the next version's page is built with the address
+  assert.equal(s.run('up', 'bbb').code, 0);
+  assert.match(s.calls(), /docker build --target web .*--build-arg UZ3D_SITE=https:\/\/example\.org /);
+});
+
+test('the cars are kept over an update; `now` and `wrong` say how the city is', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  assert.doesNotMatch(s.read('game.env'), /GAME_TRAFFIC/);
+  assert.notEqual(s.run('traffic', 'many').code, 0);
+  assert.equal(s.run('traffic', '200').code, 0);
+  assert.equal(s.run('up', 'bbb').code, 0);
+  assert.match(s.read('game.env'), /^GAME_TRAFFIC=200$/m);
+  const now = s.run('now');
+  assert.equal(now.code, 0, now.text);
+  assert.match(now.text, /in the city: 3 · cars: 200 · tick: 1\.5 of 67 ms · .*10 min: 20 kinds · .*start: 0/);
+  keep(s, 'daily/1.dump');
+  let wrong = s.run('wrong');
+  assert.equal(wrong.code, 0, wrong.text);
+  assert.equal(wrong.text, '');
+  tunnelReady(s);
+  for (const name of ['addresses.mjs', 'gate.mjs']) keep(s, `src/bbb/deploy/${name}`, 'x');
+  assert.equal(s.run('tunnel', 'on').code, 0);
+  s.make('shut');
+  wrong = s.run('wrong');
+  assert.match(wrong.text, /^THE PUBLIC WAY IN IS SHUT: tunnel check: nope$/m);
+});
+
 test('off wins over an on that is still going, and a tunnel that cannot be removed is never called gone', (t) => {
   const s = server(t);
   s.run('up', 'aaa');
   assert.match(s.read('api.env'), /^API_GUEST_LIMIT=300$/m);
   tunnelReady(s);
-  keep(s, 'tunnel.env', 'TUNNEL_TOKEN=abc\n');
-  keep(s, 'public-url', 'https://game.example\n');
   s.make('off-meanwhile');
   const on = s.run('tunnel', 'on');
   assert.notEqual(on.code, 0, on.text);
@@ -744,7 +806,7 @@ test('a dump that is not made is said in capitals, until one is', (t) => {
   const without = s.run('status').text;
   assert.match(without, /NO DAILY DUMP: pg_dump failed/);
   assert.match(without, /NO DAILY DUMP IN THE LAST 26 HOURS/);
-  assert.equal(s.run('dumps').text.match(/NO DAILY DUMP/g).length, 2, 'what `staging.mjs daily` shows');
+  assert.equal(s.run('wrong').text.match(/NO DAILY DUMP/g).length, 2, 'what `staging.mjs daily` shows');
   fs.rmSync(s.file('../no-dump'));
   s.backupLoop(folder);
   assert.doesNotMatch(s.run('status').text, /NO DAILY DUMP/);

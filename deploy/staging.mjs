@@ -8,18 +8,21 @@
 //   node deploy/staging.mjs cache         check what a cache in front of the site may keep
 //   node deploy/staging.mjs iphone        what phones sent from the check page
 //   node deploy/staging.mjs faults        what went wrong on players' devices, the most frequent first
-//   node deploy/staging.mjs daily         the beta's daily figures: players, newcomers, faults, frames
+//   node deploy/staging.mjs daily         the daily figures; the last line is GOOD, or what is not
+//   node deploy/staging.mjs now           who is in the city, the cars, the tick, the faults of the last ten minutes
 //   node deploy/staging.mjs reports [page] [dir]  what testers wrote, the worst first, 50 to a page; pictures into dir
 //   node deploy/staging.mjs reports close <number> <why>
 //   node deploy/staging.mjs tunnel check|on|off    the public way in, off unless turned on (deploy/README.md)
+//   node deploy/staging.mjs tunnel key <credentials.json> <https://address>  send the tunnel's key and the address
 //   node deploy/staging.mjs adults on|off          whether only adults are let into the city
+//   node deploy/staging.mjs traffic <cars>         how many cars drive in the city
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { assetsDir } from '../tools/home.mjs';
 import { check } from './cache.mjs';
-import { QUERY as DAY, format as formatDay } from './daily.mjs';
+import { QUERY as DAY, format as formatDay, verdict } from './daily.mjs';
 import { closing, format, formatPage, QUERY, reportsQuery } from './faults.mjs';
 import { reports } from './iphone.mjs';
 import { roadsToSend } from './roads.mjs';
@@ -93,6 +96,22 @@ if (command === 'up') {
   await ssh(`sh uz3d/server.sh ${command} ${wanted ?? ''}${unsafe}`);
 } else if (command === 'tunnel' && ['check', 'on', 'off'].includes(wanted)) {
   await ssh(`sh uz3d/server.sh tunnel ${wanted}`);
+} else if (command === 'tunnel' && wanted === 'key') {
+  const [file, site] = process.argv.slice(4);
+  // the address goes into a command line on the server
+  if (!/^https:\/\/[a-z0-9.-]+$/.test(site ?? '')) throw new Error('use: tunnel key <credentials.json> https://<name>');
+  const key = fs.readFileSync(file, 'utf8');
+  // nothing of the file is printed, a parser's complaint neither: it would quote it
+  let found;
+  try {
+    found = JSON.parse(key);
+  } catch {
+    found = {};
+  }
+  if (!found?.TunnelID || !found.TunnelSecret) throw new Error("that is not a tunnel's credentials file");
+  process.stdout.write(ask(`sh uz3d/server.sh tunnel key ${site}`, key));
+} else if (command === 'traffic' && /^\d{1,4}$/.test(wanted ?? '')) {
+  await ssh(`sh uz3d/server.sh traffic ${wanted}`);
 } else if (command === 'adults' && ['on', 'off'].includes(wanted)) {
   await ssh(`sh uz3d/server.sh adults ${wanted}`);
 } else if (command === 'iphone') {
@@ -135,12 +154,13 @@ if (command === 'up') {
 } else if (command === 'daily') {
   const day = JSON.parse(ask('docker exec -i uz3d-db psql -U postgres -d uz3d -At -v ON_ERROR_STOP=1', DAY));
   console.log(formatDay(day));
-  process.stdout.write(ask('sh uz3d/server.sh dumps'));
+  const server = ask('sh uz3d/server.sh wrong').split('\n').filter(Boolean);
+  console.log(verdict(server, day));
 } else if (command === 'cache') {
   const wrong = await check(address());
   console.log(wrong.length ? wrong.join('\n') : 'cache rules hold');
   process.exit(wrong.length ? 1 : 0);
-} else if (['rollback', 'status', 'down', 'backup'].includes(command)) {
+} else if (['rollback', 'status', 'down', 'backup', 'now'].includes(command)) {
   await ssh(`sh uz3d/server.sh ${command}`);
 } else if (command === 'load') {
   const seconds = Number(wanted ?? 600);
@@ -148,7 +168,7 @@ if (command === 'up') {
   await ssh(`sh uz3d/server.sh load ${seconds}`);
 } else {
   console.error(
-    'use: node deploy/staging.mjs up [commit] | rollback | status | down | load [seconds] | backup | drill [dump] | restore <dump> [--no-safety] | assets | cache | tunnel check|on|off | adults on|off | iphone | faults | reports [dir] | daily',
+    'use: node deploy/staging.mjs up [commit] | rollback | status | down | load [seconds] | backup | drill [dump] | restore <dump> [--no-safety] | assets | cache | tunnel check|on|off|key | adults on|off | traffic <cars> | now | iphone | faults | reports [dir] | daily',
   );
   process.exit(2);
 }

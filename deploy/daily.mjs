@@ -1,4 +1,4 @@
-// The daily look of the closed beta: players, faults, frames, and how far newcomers get in their first ten minutes.
+// The daily look: players, faults, frames, how far newcomers get in their first ten minutes, and what waits for somebody.
 // All of it from what the game keeps anyway; nothing more is recorded for it.
 //   node deploy/staging.mjs daily
 
@@ -26,8 +26,21 @@ export const QUERY = `select json_build_object(
       percentile_cont(0.5) within group (order by fps_p50) as fps,
       percentile_cont(0.5) within group (order by fps_p5) as slow,
       percentile_cont(0.5) within group (order by load_ms) as load
-    from ops.perf_sample where at > now() - interval '24 hours' group by quality_code order by quality_code) t)
+    from ops.perf_sample where at > now() - interval '24 hours' group by quality_code order by quality_code) t),
+  'waiting', (select row_to_json(t) from (select
+      (select count(*) from ops.support_ticket where topic = 'bug' and account_id is null and state = 'open'
+        and priority = 1) as blockers,
+      (select count(*) from social.moderation_case where state in ('open', 'assigned')) as cases) t)
 ) as daily;`;
+
+/** The last line of the daily look: GOOD, or what is not. `server` is what `server.sh wrong` found. */
+export function verdict(server, { faults, waiting }) {
+  const wrong = [...server];
+  if (waiting.cases) wrong.push(`${waiting.cases} reports about players wait in the panel`);
+  if (waiting.blockers) wrong.push(`${waiting.blockers} blocking reports of testers are open`);
+  if (faults.new) wrong.push(`${faults.new} new kinds of faults`);
+  return wrong.length ? `NOT GOOD: ${wrong.join('; ')}` : 'GOOD';
+}
 
 export function format({ players, newcomers, faults, frames }) {
   const steps = [

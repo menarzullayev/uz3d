@@ -24,17 +24,32 @@
 		header Cf-Ray *
 	}
 	error @through_cloudflare 404
-	# The public way in waits for the gate (deploy/gate.mjs): after a restart of the computer nothing has been checked
-	# yet. What the house asks of port 81, `tunnel check` too, carries no mark of Cloudflare and passes.
-	@shut {
+	# The public way in asks the gate (deploy/gate.mjs) about everything from Cloudflare: it answers well only while it
+	# has seen the servers well in the last two minutes. What the house asks of port 81, `tunnel check` too, carries no
+	# mark of Cloudflare and passes.
+	@public_in {
 		vars {http.request.local.port} 81
 		header Cf-Ray *
-		not file {
-			root /gate
-			try_files /open
+	}
+	forward_auth @public_in uz3d-gate:8090 {
+		uri /
+		header_up -Connection
+		header_up -Upgrade
+		# a gate that hangs is a gate that is not there
+		transport http {
+			dial_timeout 2s
+			response_header_timeout 3s
 		}
 	}
-	error @shut 503
+	# a gate that is not there shuts too: the same page, by the web server itself
+	handle_errors 502 503 504 {
+		root * /srv
+		rewrite * /shut.html
+		header Cache-Control no-store
+		file_server {
+			status 503
+		}
+	}
 	# What the check page sends (deploy/check): the numbers come in the address, and only these requests are written.
 	log {
 		output file /reports/check.log {
