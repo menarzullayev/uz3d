@@ -107,6 +107,7 @@ const play: Feature = {
       let note = j.fragile ? ` ${t('play.condition', { condition: j.condition ?? 100 })}` : '';
       if (j.stops && j.state !== 'done') note += ` ${t('play.stop', { stop: j.stop ?? 1, stops: j.stops })}`;
       if (j.passengers) note += ` ${t('play.passengers', { passengers: j.passengers })}`;
+      if (j.fuel) note += ` ${t('play.fuel', { fuel: j.fuel })}`;
       if (j.state !== 'done') return t(`play.${j.kind}.${j.state}`, { fare: j.fare }) + note;
       // Every number is passed: a translation takes the ones its sentence uses.
       const paid = { fare: j.fare, earned: j.earned ?? 0, tip: j.tip ?? 0 };

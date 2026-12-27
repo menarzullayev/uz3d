@@ -50,6 +50,7 @@ export function createEstateCard(
   const looking = button(card, look);
   const dealing = button(card, deal);
   const collecting = button(card, collect);
+  const renovating = button(card, () => view && send({ type: 'property', do: 'renovate', building: view.id }));
   const trading = add('p', card);
   trading.setAttribute('aria-live', 'polite');
   const opening = BUSINESS_KINDS.map((kind) => {
@@ -101,6 +102,7 @@ export function createEstateCard(
           t('play.property.price', { price: view.owner === 'mine' ? view.resale : view.price }),
           t('play.property.rent', { rent: view.rentPerDay }),
           estate ? t('play.property.count', { count: estate.owned.length, limit: estate.limit }) : '',
+          view.level ? t('play.property.level', { level: view.level }) : '',
         ].join(' ')
       : '';
     // Only somebody with a home has a mahalla.
@@ -111,6 +113,10 @@ export function createEstateCard(
     looking.textContent = t('play.property.look');
     dealing.hidden = !view || view.owner === 'taken';
     dealing.textContent = view ? t(view.owner === 'mine' ? 'play.property.sell' : 'play.property.buy') : '';
+    renovating.hidden = !view?.renovate;
+    renovating.textContent = view?.renovate
+      ? t('play.property.renovate', { price: view.renovate, level: (view.level ?? 0) + 1 })
+      : '';
     collecting.hidden = !estate?.owned.length;
     collecting.textContent = t('play.property.collect', { due });
     mark.visible = !!view;

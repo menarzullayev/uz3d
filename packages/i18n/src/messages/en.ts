@@ -298,6 +298,11 @@ export default {
   'play.refused.box-month': 'The monthly limit for boxes is reached.',
   'play.mahalla.progress': 'Mahalla hashar: {done} of {jobs} jobs.',
   'play.mahalla.done': 'The mahalla hashar is done, thank you!',
+  'play.fuel': 'Fuel: −{fuel} soum.',
+  'play.property.renovate': 'Renovate (level {level}): {price} soum',
+  'play.property.level': 'Renovation level: {level}.',
+  'play.refused.renovated': 'The building is fully renovated.',
+  'play.refused.repair-not-yet': 'Renovation cannot be kept on your account yet.',
   'place.amir-temur': 'Amir Temur Square',
   'story.amir-temur':
     'The centre of the city. A statue of Amir Temur has stood in the middle of the square since 1993.',

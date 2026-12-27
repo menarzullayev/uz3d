@@ -34,7 +34,7 @@ export const playCommand = z.union([
   z.object({ type: z.literal('travel'), code: z.string().max(40) }),
   /** The building the car stands by. */
   z.object({ type: z.literal('property'), do: z.literal('look') }),
-  z.object({ type: z.literal('property'), do: z.enum(['buy', 'sell']), building: z.string().max(40) }),
+  z.object({ type: z.literal('property'), do: z.enum(['buy', 'sell', 'renovate']), building: z.string().max(40) }),
   /** The rent and the takings of everything owned. */
   z.object({ type: z.literal('property'), do: z.literal('collect') }),
   /** In an owned building: supplies for the hours shown, one more pair of hands, or a business of a kind. */
@@ -90,6 +90,8 @@ export const playEvent = z.discriminatedUnion('type', [
     /** The way there by road from where the car was, x, z, x, z, ... */
     route: z.array(z.number()),
     fare: whole,
+    /** Paid for fuel, when done. */
+    fuel: whole.optional(),
     secondsLeft: whole,
     /** Parcels only: fragile ones pay more and break sooner. `condition` is percent. */
     fragile: z.boolean().optional(),
@@ -144,6 +146,9 @@ export const playEvent = z.discriminatedUnion('type', [
     resale: whole,
     due: whole,
     owner: z.enum(['free', 'mine', 'taken']),
+    /** Times renovated, and in an owned building what the next time costs. */
+    level: whole.optional(),
+    renovate: whole.optional(),
   }),
   /** Everything owned, and how much more may be. */
   z.object({
