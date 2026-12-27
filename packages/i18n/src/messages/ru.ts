@@ -286,7 +286,7 @@ export default {
   'play.taxi.offered': 'Новый заказ: оплата {fare} сум.',
   'play.taxi.accepted': 'Заберите пассажира: остановитесь у жёлтой метки.',
   'play.taxi.picked_up': 'Довезите пассажира: остановитесь у зелёной метки.',
-  'play.taxi.done': 'Приехали! Оплата {fare} сум, чаевые {tip} сум, оценка {rating} из 5.',
+  'play.taxi.done': 'Приехали! {earned} сум (чаевые {tip} сум), оценка {rating} из 5.',
   'play.taxi.cancelled': 'Заказ отменён.',
   'play.taxi.expired': 'Время заказа истекло.',
   'play.taxi.too-late': 'Вы опоздали, пассажир уехал.',

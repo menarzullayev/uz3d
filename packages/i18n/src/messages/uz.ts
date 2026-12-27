@@ -284,7 +284,7 @@ export default {
   'play.taxi.offered': 'Buyurtma keldi: yöl haqi {fare} söm.',
   'play.taxi.accepted': 'Yölovçini oling: sariq belgida töxtang.',
   'play.taxi.picked_up': 'Manzilga eltib qöying: yaşil belgida töxtang.',
-  'play.taxi.done': 'Yetib keldik! Haq {fare} söm, çoyçaqa {tip} söm, baho {rating} / 5.',
+  'play.taxi.done': 'Yetib keldik! {earned} söm (çoyçaqa {tip} söm), baho {rating} / 5.',
   'play.taxi.cancelled': 'Buyurtma bekor qilindi.',
   'play.taxi.expired': 'Buyurtma muddati ötdi.',
   'play.taxi.too-late': 'Keç qoldingiz, yölovçi ketdi.',
