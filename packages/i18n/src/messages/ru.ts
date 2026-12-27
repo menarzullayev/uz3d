@@ -310,6 +310,8 @@ export default {
   'play.box.limits': 'Потрачено на коробки: сегодня {day} из {perDay} сум, в этом месяце {month} из {perMonth} сум.',
   'play.box.open': 'Открыть коробку: {price} сум',
   'play.box.got': 'Из коробки выпал цвет: {paint}!',
+  'play.box.history': 'Открытые вами коробки',
+  'play.box.opened': '{when}: {paint}, {price} сум. Число {roll}, таблица {table}, могло выпасть: {pool}',
   'play.refused.owned': 'У вас это уже есть.',
   'play.refused.shop-not-yet': 'Пока купить нельзя: покупки ещё не сохраняются.',
   'play.refused.box-age': 'Коробки только для тех, кому есть 18.',

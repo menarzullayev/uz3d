@@ -311,6 +311,8 @@ export default {
   'play.box.limits': 'Spent on boxes: today {day} of {perDay} soum, this month {month} of {perMonth} soum.',
   'play.box.open': 'Open a box: {price} soum',
   'play.box.got': 'The box gave: {paint}!',
+  'play.box.history': 'Your opened boxes',
+  'play.box.opened': '{when}: {paint}, {price} soum. Number {roll}, table {table}, could have come out: {pool}',
   'play.refused.owned': 'You already have it.',
   'play.refused.shop-not-yet': 'Nothing can be bought yet: purchases are not kept.',
   'play.refused.box-age': 'Boxes are only for players of 18 and over.',

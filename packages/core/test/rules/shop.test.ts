@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   BOX,
+  BOX_TABLE,
   boxOdds,
   type Change,
   createPlay,
@@ -161,4 +162,59 @@ test('a box is closed to anybody not said to be 18, to an unkept account and whe
   assert.equal(counter({ keepsItems: false }).box(), 'shop-not-yet');
   assert.equal(counter({ guest: true }).box(), 'shop-not-yet', 'a guest who comes back is somebody new');
   assert.equal(counter({ items: [...PAINT_CODES] }).box(), 'box-empty');
+});
+
+/** The draw done again from what is kept, as anybody may. */
+const again = (o: { pool?: string[]; roll?: number }) =>
+  drawBox(new Set(PAINT_CODES.filter((code) => !o.pool!.includes(code))), o.roll!);
+
+test('every opening is kept with the numbers that prove it', () => {
+  const c = counter();
+  const first = c.box(0.123456789012345) as (typeof PAINT_CODES)[number];
+  const kept = c.stored.at(-1)!.opening!;
+  assert.deepEqual(kept, {
+    at: START + 1,
+    price: BOX.price,
+    table: BOX_TABLE,
+    roll: 0.12345678901,
+    pool: [...PAINT_CODES],
+    code: first,
+  });
+  assert.match(BOX_TABLE, /^[0-9a-f]{8}$/);
+  c.box(0.5);
+  const second = c.stored.at(-1)!.opening!;
+  assert.ok(!second.pool!.includes(first), 'a box never gives what the buyer has');
+  assert.equal(again(kept), kept.code);
+  assert.equal(again(second), second.code);
+});
+
+test('the number kept is the one drawn with, at every edge between two colours', () => {
+  const all = PAINT_CODES.reduce((sum, code) => sum + PAINTS[code].weight, 0);
+  let edge = 0;
+  for (const code of PAINT_CODES) {
+    edge += PAINTS[code].weight;
+    for (const r of [edge / all - 1e-13, Math.min(edge / all, 1 - 1e-13)]) {
+      const c = counter();
+      const got = c.box(r);
+      const kept = c.stored.at(-1)!.opening!;
+      assert.equal(kept.code, got);
+      // As a column of 11 places gives it back.
+      assert.equal(again({ ...kept, roll: Number(kept.roll!.toFixed(11)) }), got, `${code} at ${r}`);
+    }
+  }
+});
+
+test('the buyer sees their own openings with the numbers, stored ones too', () => {
+  const old = {
+    at: START - 40 * DAY,
+    price: BOX.price,
+    table: BOX_TABLE,
+    roll: 0.5,
+    pool: [...PAINT_CODES],
+    code: 'qovun' as const,
+  };
+  // One stored without numbers counts for the limits and has nothing to show.
+  const c = counter({ openings: [old, { at: START - 41 * DAY, price: BOX.price }], items: ['qovun'] });
+  c.box();
+  assert.deepEqual(c.shelf().box.history, [old, c.stored.at(-1)!.opening]);
 });

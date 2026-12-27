@@ -309,6 +309,8 @@ export default {
   'play.box.limits': 'Qutilarga sarflandi: bugun {day} / {perDay} söm, şu oyda {month} / {perMonth} söm.',
   'play.box.open': 'Qutini oçiş: {price} söm',
   'play.box.got': 'Qutidan çiqdi: {paint}!',
+  'play.box.history': 'Oçgan qutilaringiz',
+  'play.box.opened': '{when}: {paint}, {price} söm. Son {roll}, jadval {table}, çiqişi mumkin edi: {pool}',
   'play.refused.owned': 'Bu buyum sizda bor.',
   'play.refused.shop-not-yet': 'Hozirça xarid qilib bölmaydi: xaridlar hali saqlanmaydi.',
   'play.refused.box-age': 'Qutilar faqat 18 yoşdan kattalar uçun.',
