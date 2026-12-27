@@ -550,7 +550,10 @@ export class Traffic {
       if (stop.way === i) {
         // And not before the whole bus is out of the junction behind it.
         const clear = Math.min(leg.from + car.model.length + GAP + 4, leg.to - 3);
-        route.halts.push({ at: Math.max(clear, leg.to - Math.max(0, end - stop.at)), first: n === 0 });
+        route.halts.push({
+          at: Math.max(clear, leg.to - Math.max(0, end - stop.at)),
+          first: n === (route.line.start ?? 0),
+        });
       }
     return true;
   }
