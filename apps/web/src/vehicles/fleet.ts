@@ -85,6 +85,8 @@ export async function loadFleet(
     uHalf: { value: new THREE.Vector3(1, 1, 2) },
     /** The player's model's number plates: height and distance from the middle of the front one, then of the rear. */
     uPlate: { value: new THREE.Vector4() },
+    /** Seen from inside, the player's own car is drawn no higher than this. */
+    uCut: { value: 1000 },
   };
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, hurt);
@@ -92,8 +94,9 @@ export async function loadFleet(
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-        vHurt = 0.; vBroken = 0.; vBody = position;
+        vHurt = 0.; vBroken = 0.; vBody = position; vCut = -1.;
         if ( int( getIndirectIndex( gl_DrawID ) ) == uHurt ) {
+          vCut = position.y - uCut;
           // how deep in a crumpled end or side the point is
           vec4 in_ = uDamage * vec4(
             smoothstep( uHalf.z - .8, uHalf.z, position.z ), smoothstep( uHalf.z - .8, uHalf.z, -position.z ),
@@ -113,7 +116,7 @@ export async function loadFleet(
       )
       .replace(
         '#include <color_pars_vertex>',
-        '#include <color_pars_vertex>\nattribute vec4 _surf; varying vec4 vSurf; varying vec3 vPaint; varying float vUp;\nuniform int uHurt; uniform vec4 uDamage; uniform vec3 uHalf; uniform vec4 uPlate; varying float vHurt, vBroken; varying vec3 vBody;',
+        '#include <color_pars_vertex>\nattribute vec4 _surf; varying vec4 vSurf; varying vec3 vPaint; varying float vUp;\nuniform int uHurt; uniform vec4 uDamage; uniform vec3 uHalf; uniform vec4 uPlate; uniform float uCut; varying float vCut, vHurt, vBroken; varying vec3 vBody;',
       )
       .replace(
         '#include <color_vertex>',
@@ -122,11 +125,15 @@ export async function loadFleet(
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <color_pars_fragment>',
-        '#include <color_pars_fragment>\nvarying vec4 vSurf; varying vec3 vPaint; varying float vUp; float paint;\nvarying float vHurt, vBroken; varying vec3 vBody;',
+        '#include <color_pars_fragment>\nvarying vec4 vSurf; varying vec3 vPaint; varying float vUp; float paint;\nvarying float vCut, vHurt, vBroken; varying vec3 vBody;',
       )
       .replace(
         '#include <color_fragment>',
-        `paint = diffuseColor.a * vColor.a; diffuseColor.rgb *= vColor.rgb * mix( vec3( 1. ), vPaint, paint ); diffuseColor.a = 1.;
+        `// compiled in only while somebody sits inside: a discard costs a phone its early depth test
+        #ifdef CUT
+        if ( vCut > 0. ) discard;
+        #endif
+        paint = diffuseColor.a * vColor.a; diffuseColor.rgb *= vColor.rgb * mix( vec3( 1. ), vPaint, paint ); diffuseColor.a = 1.;
         // only a dented car pays for its scars, and below for its cracks: every other pixel skips them
         if ( vHurt > 0. ) {
           float scar = sin( vBody.x * 23. + 2. * sin( vBody.y * 31. ) ) * sin( vBody.z * 19. + vBody.y * 29. );
@@ -380,6 +387,18 @@ export async function loadFleet(
       CORNERS.forEach((c, i) =>
         wheel(POOL * 4 + i, mineKind, `${mineFine}${c}` as Corner, B, p.spin, i < 2 ? p.steer : 0, -p.susp[i]),
       );
+    },
+    /**
+     * Leaves out the player's own car above this height, for the view from the driver's seat: the pillars, the roof
+     * and what stands on it are the cockpit's to draw. Without a height the car is whole.
+     */
+    cut(y?: number) {
+      if (y !== undefined) hurt.uCut.value = y;
+      material.defines ??= {};
+      if ((y !== undefined) === 'CUT' in material.defines) return;
+      if (y === undefined) delete material.defines.CUT;
+      else material.defines.CUT = '';
+      material.needsUpdate = true;
     },
     /** Draws the cars of everybody else. Matrices have the wheels on the road at y = 0, as the models do. */
     guests(

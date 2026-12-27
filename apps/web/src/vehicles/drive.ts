@@ -8,6 +8,7 @@ import type { Ctx } from '../engine/feature.ts';
 // For the type of the `wardrobe` service only.
 import type {} from '../play/shop.ts';
 import type { World } from '../world/prototype.ts';
+import { cowlOf, createCockpit } from './cockpit.ts';
 import type { Fleet } from './fleet.ts';
 import { DUSK } from './night.ts';
 import { drawSignals } from './signals.ts';
@@ -145,7 +146,10 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet, solid: 
     }
   };
 
-  let view = 0;
+  // `?view=2` starts behind the wheel: for pictures and measurements.
+  let view = Number(ctx.params.get('view')) % 3 || 0;
+  const cockpit = createCockpit(scene, ctx.stage.renderer, ctx.stage.quality.tier === 'low'),
+    seat = new THREE.Matrix4();
   let look = start.yaw;
   let rest = 0;
   let placed = false;
@@ -254,6 +258,9 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet, solid: 
       // The bits of the lamps mean a gesture on foot. Only once: from then on `people` writes them.
       if (!outside) player.flags = 0;
       outside = true;
+      cockpit.hide();
+      fleet.cut();
+      camera.up.set(0, 1, 0);
       // Nothing may push the car: for the server it stands where it was left, and only there one gets in again.
       // The flags of somebody on foot are written by `people`.
       player.gas = player.steer = 0;
@@ -285,23 +292,32 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet, solid: 
     const { length, height } = fleet.info[kind];
     const long = Math.max(0, length - 4.7);
     const tall = Math.max(0, height - 1.6);
-    const inside = view === 2;
-    const back =
-      [6.2 + long * 0.9, 9.5 + long * 0.9, long ? -length / 2 : 0.1][view] +
-      (inside ? 0 : Math.abs(pose.speed) * 0.045);
-    const up = [2.3 + tall * 1.3, 4.2 + tall * 1.3, 0.75 + tall * 0.5][view];
-    want.set(x - Math.sin(look) * back, y + up, z - Math.cos(look) * back);
-    // Above the ground behind the car, unless the car itself is under it, in a tunnel.
-    if (y > (physics.ground(x, z)?.y ?? 0) - 1) want.y = Math.max(want.y, (physics.ground(want.x, want.z)?.y ?? 0) + 1);
-    else want.y = y + Math.min(up, 2);
-    if (!placed || inside) eye.copy(want);
-    placed = true;
-    eye.lerp(want, 1 - Math.exp(-dt * 14));
-    const reach = 5 + long / 2;
-    aim.set(x + Math.sin(look) * reach, y + (inside ? 0.6 : 0.9) + tall * 0.5, z + Math.cos(look) * reach);
-    camera.position.copy(eye);
-    camera.lookAt(aim);
-    const fov = 60 + Math.min(Math.abs(pose.speed), 45) * 0.28;
+    let fov = 60 + Math.min(Math.abs(pose.speed), 45) * 0.28;
+    if (view === 2 && fleet.own(seat)) {
+      cockpit.drive(seat, fleet.info[kind], pose.steer, pose.speed, camera);
+      // The side mirrors stay, a hand above the windscreen's foot.
+      fleet.cut(cowlOf(fleet.info[kind]).y + 0.08);
+      fov += 8;
+      placed = false;
+    } else {
+      cockpit.hide();
+      fleet.cut();
+      camera.up.set(0, 1, 0);
+      const back = [6.2 + long * 0.9, 9.5 + long * 0.9][view % 2] + Math.abs(pose.speed) * 0.045;
+      const up = [2.3 + tall * 1.3, 4.2 + tall * 1.3][view % 2];
+      want.set(x - Math.sin(look) * back, y + up, z - Math.cos(look) * back);
+      // Above the ground behind the car, unless the car itself is under it, in a tunnel.
+      if (y > (physics.ground(x, z)?.y ?? 0) - 1)
+        want.y = Math.max(want.y, (physics.ground(want.x, want.z)?.y ?? 0) + 1);
+      else want.y = y + Math.min(up, 2);
+      if (!placed) eye.copy(want);
+      placed = true;
+      eye.lerp(want, 1 - Math.exp(-dt * 14));
+      const reach = 5 + long / 2;
+      aim.set(x + Math.sin(look) * reach, y + 0.9 + tall * 0.5, z + Math.cos(look) * reach);
+      camera.position.copy(eye);
+      camera.lookAt(aim);
+    }
     if (Math.abs(camera.fov - fov) > 0.2) {
       camera.fov = fov;
       camera.updateProjectionMatrix();
