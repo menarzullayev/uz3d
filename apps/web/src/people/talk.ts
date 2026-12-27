@@ -1,0 +1,220 @@
+// Talking with grown-ups of the mahalla: walk up, press E or the button, choose what to say. Each conversation is a
+// small tree; its words are keys of packages/i18n. Children are never spoken to.
+import type { Key } from '@uz3d/i18n';
+import type { Person } from './crowd.ts';
+
+/** The choyxona keeper, the baker at the tandoor, a guest standing at a wedding. */
+export type Role = 'keeper' | 'baker' | 'guest';
+export interface Speaker {
+  role: Role;
+  person: Person;
+}
+/** What is said, and what one may answer: each answer goes to another line, or ends the conversation. */
+export interface Line {
+  say: Key;
+  answers: readonly (readonly [text: Key, to: number | 'end'])[];
+}
+
+export const TALKS: Record<Role, readonly Line[]> = {
+  keeper: [
+    {
+      say: 'talk.keeper.hello',
+      answers: [
+        ['talk.keeper.ask.brew', 1],
+        ['talk.keeper.ask.see', 2],
+        ['talk.bye', 'end'],
+      ],
+    },
+    {
+      say: 'talk.keeper.brew',
+      answers: [
+        ['talk.keeper.ask.thrice', 3],
+        ['talk.thanks', 'end'],
+      ],
+    },
+    {
+      say: 'talk.keeper.see',
+      answers: [
+        ['talk.keeper.ask.brew', 1],
+        ['talk.thanks', 'end'],
+      ],
+    },
+    { say: 'talk.keeper.thrice', answers: [['talk.thanks', 'end']] },
+  ],
+  baker: [
+    {
+      say: 'talk.baker.hello',
+      answers: [
+        ['talk.baker.ask.bake', 1],
+        ['talk.baker.ask.patir', 2],
+        ['talk.baker.ask.upside', 3],
+        ['talk.bye', 'end'],
+      ],
+    },
+    {
+      say: 'talk.baker.bake',
+      answers: [
+        ['talk.baker.ask.patir', 2],
+        ['talk.thanks', 'end'],
+      ],
+    },
+    {
+      say: 'talk.baker.patir',
+      answers: [
+        ['talk.baker.ask.upside', 3],
+        ['talk.thanks', 'end'],
+      ],
+    },
+    { say: 'talk.baker.upside', answers: [['talk.thanks', 'end']] },
+  ],
+  guest: [
+    {
+      say: 'talk.guest.hello',
+      answers: [
+        ['talk.guest.ask.bless', 1],
+        ['talk.guest.ask.help', 2],
+        ['talk.bye', 'end'],
+      ],
+    },
+    {
+      say: 'talk.guest.bless',
+      answers: [
+        ['talk.guest.ask.help', 2],
+        ['talk.thanks', 'end'],
+      ],
+    },
+    { say: 'talk.guest.help', answers: [['talk.thanks', 'end']] },
+  ],
+};
+
+/** Everything said to the player: what has a voice (pipeline/people/voices.ts). */
+export const said = () => Object.values(TALKS).flatMap((lines) => lines.map((line) => line.say));
+/** Where its voice lies under `assets/`. */
+export const voiceFile = (key: Key) => `people/voice/${key.slice('talk.'.length)}.mp3`;
+
+/** Metres: close enough to start, and so far that the conversation is over. */
+export const REACH = 2.4;
+export const LEAVE = 4;
+
+export function speakerNear(speakers: readonly Speaker[], x: number, z: number): Speaker | undefined {
+  const away = (s: Speaker) => Math.hypot(s.person.position.x - x, s.person.position.z - z);
+  return speakers.filter((s) => away(s) <= REACH).sort((a, b) => away(a) - away(b))[0];
+}
+
+export interface Walking {
+  position: { x: number; z: number };
+  onFoot?: boolean;
+}
+
+/** `speakers`: who can be spoken to now. Returns what has to be done each frame. */
+export function startTalk(
+  player: () => Walking | undefined,
+  speakers: () => Speaker[],
+  t: (key: Key) => string,
+  /** The game's sound setting, 0 to 1. The voice speaks Uzbek in every language of the text. */
+  volume: () => number,
+) {
+  const voice = new Audio();
+  const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '') => {
+    const e = document.createElement(tag);
+    if (className) e.className = className;
+    return e;
+  };
+  const press = (label: string, action: () => void) => {
+    const b = make('button', 'uz-btn');
+    b.type = 'button';
+    b.textContent = label;
+    b.onclick = action;
+    return b;
+  };
+  const offer = press('', () => open());
+  offer.hidden = true;
+  document.getElementById('top')?.append(offer);
+  // Not a modal window: the street goes on. While it is open the person does not walk (onfoot.ts).
+  const panel = make('dialog', 'uz-talk');
+  panel.style.cssText =
+    'position:fixed;inset:auto 0 max(12px,env(safe-area-inset-bottom));margin:auto;box-sizing:border-box;' +
+    'width:min(34rem,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;' +
+    'border:0;border-radius:14px;padding:14px;background:var(--uz-cotton);color:var(--uz-ink);' +
+    'font-family:var(--uz-text);box-shadow:var(--uz-lift);z-index:5';
+  const name = make('strong');
+  name.id = 'uz-talk-name';
+  const words = make('p');
+  words.setAttribute('role', 'status'); // read out when it changes
+  words.id = 'uz-talk-words'; // and with the name when the panel opens
+  panel.setAttribute('aria-describedby', words.id);
+  const answers = make('div');
+  answers.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px';
+  panel.setAttribute('aria-labelledby', name.id);
+  panel.append(name, words, answers);
+  document.body.append(panel);
+
+  let near: Speaker | undefined;
+  let talking: (Speaker & { yaw: number; action: Person['action'] }) | undefined;
+
+  function close() {
+    if (!talking) return;
+    talking.person.yaw = talking.yaw;
+    talking.person.action = talking.action;
+    talking = undefined;
+    voice.pause();
+    panel.close();
+  }
+  function show(line: Line) {
+    words.textContent = t(line.say);
+    voice.src = `assets/${voiceFile(line.say)}`;
+    voice.volume = volume();
+    // With no sound the words are still there to read.
+    voice.play().catch(() => {});
+    const buttons = line.answers.map(([text, to]) =>
+      press(t(text), () => (to === 'end' ? close() : show(TALKS[talking!.role][to]))),
+    );
+    answers.replaceChildren(...buttons);
+    buttons[0].focus();
+  }
+  function open() {
+    const me = player();
+    if (talking || !near || !me) return;
+    const { person, role } = near;
+    talking = { person, role, yaw: person.yaw, action: person.action };
+    person.yaw = Math.atan2(me.position.x - person.position.x, me.position.z - person.position.z);
+    person.action = 'talk';
+    name.textContent = t(`talk.${role}.name`);
+    offer.hidden = true;
+    panel.show();
+    show(TALKS[role][0]);
+  }
+
+  addEventListener(
+    'keydown',
+    (e) => {
+      if (e.repeat) return;
+      // A window opened over the talk (the menu, the map) closes first.
+      if (e.code === 'Escape' && talking && !document.querySelector('dialog[open]:not(.uz-talk)')) {
+        e.preventDefault();
+        e.stopImmediatePropagation(); // or the same press opens the menu
+        close();
+      } else if (e.code === 'KeyE' && !talking && !offer.hidden && !document.querySelector('dialog[open]')) open();
+    },
+    true,
+  );
+
+  let due = 0;
+  return (dt: number) => {
+    if ((due -= dt) > 0) return;
+    due = 0.2;
+    const me = player();
+    const all = me?.onFoot ? speakers() : [];
+    if (talking) {
+      const { person } = talking;
+      const gone =
+        !all.some((s) => s.person === person) ||
+        Math.hypot(person.position.x - me!.position.x, person.position.z - me!.position.z) > LEAVE;
+      if (gone) close();
+      return;
+    }
+    near = me?.onFoot ? speakerNear(all, me.position.x, me.position.z) : undefined;
+    offer.hidden = !near;
+    if (near) offer.textContent = `💬 ${t('talk.start')}`;
+  };
+}

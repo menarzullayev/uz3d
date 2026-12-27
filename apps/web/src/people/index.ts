@@ -12,6 +12,7 @@ import { startOnFoot } from './onfoot.ts';
 import { startOthers } from './others.ts';
 import { AROUND, startPedestrians } from './pedestrians.ts';
 import { type Place, porchesOf } from './places.ts';
+import { startTalk } from './talk.ts';
 
 declare module '../engine/feature.ts' {
   interface Services {
@@ -25,6 +26,7 @@ let pedestrians: ((dt: number) => void) | undefined;
 let onFoot: ReturnType<typeof startOnFoot> | undefined;
 let others: (() => void) | undefined;
 let mahalla: ReturnType<typeof startMahalla> | undefined;
+let talk: ((dt: number) => void) | undefined;
 let follow: ((dt: number) => void) | undefined;
 
 export const people: Feature = {
@@ -89,6 +91,14 @@ export const people: Feature = {
         now,
         movers: movers(ctx, () => onFoot?.parked()),
       });
+    const table = mahalla;
+    if (table)
+      talk = startTalk(
+        () => ctx.find('player'),
+        () => table.speakers(),
+        (key) => ctx.find('i18n')?.t(key) ?? key,
+        () => ctx.find('sound')?.volume ?? 0.7,
+      );
     if (asked > 0)
       pedestrians = startPedestrians(scene, crowd, ground ?? world.streets, ctx.stage.camera, {
         radius,
@@ -105,6 +115,7 @@ export const people: Feature = {
     follow?.(dt);
     pedestrians?.(dt);
     mahalla?.update(dt);
+    talk?.(dt);
     onFoot?.(dt);
     others?.();
     ctx.find('people')?.update(dt, ctx.stage.camera.position);
