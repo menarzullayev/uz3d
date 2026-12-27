@@ -14,6 +14,7 @@ export default {
   'menu.quality.low': 'Low',
   'menu.quality.mid': 'Medium',
   'menu.quality.high': 'High',
+  'menu.volume': 'Volume',
   'menu.driving': 'Controls',
   'help.menu': '`Esc`: menu',
   'hud.car': 'Car',
