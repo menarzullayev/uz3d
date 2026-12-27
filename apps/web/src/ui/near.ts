@@ -18,6 +18,10 @@ export interface Neighbour {
   ago?: number;
 }
 
+/** How somebody is shown: a guest has no name, only the code of their visit, so its start tells guests apart. */
+export const called = (name: string, code: string | undefined, guest: string) =>
+  name || (code ? `${guest} ·${code.slice(0, 4)}` : guest);
+
 /** What the service sorts reports by (apps/api/src/moderation.ts), the urgent ones first. */
 export const CATEGORIES = [
   'child_safety',

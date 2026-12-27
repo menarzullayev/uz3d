@@ -1,22 +1,24 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
 import { type ChatParts, createChat } from '../../src/ui/chat.ts';
+import { called } from '../../src/ui/near.ts';
 
-const setup = (online = true) => {
+const setup = () => {
   const page = new Window();
   page.document.body.innerHTML =
-    '<div id="box"><button type="button" hidden></button><div></div><form hidden><input><button></button></form></div>';
+    '<div id="box"><button type="button" hidden></button><div id="log"></div><form hidden><input><button></button></form><div id="note"></div></div>';
   const q = (s: string) => page.document.querySelector(s) as unknown as never;
   const parts: ChatParts = {
     box: q('#box'),
     button: q('button'),
-    log: q('div div'),
+    log: q('#log'),
     form: q('form'),
     input: q('input'),
+    note: q('#note'),
   };
   const sent: string[] = [];
-  let line = online;
+  let line = true;
   const chat = createChat(
     parts,
     (text) => line && sent.push(text) > 0,
@@ -29,17 +31,29 @@ const setup = (online = true) => {
     return e;
   };
   const submit = () => parts.form.dispatchEvent(new page.Event('submit', { cancelable: true }) as unknown as Event);
-  const lines = () => [...parts.log.children].map((li) => li.textContent);
-  return { page, parts, chat, sent, key, submit, lines, cut: () => (line = false) };
+  const say = (text: string) => {
+    key(page.document.body, 'Enter');
+    parts.input.value = text;
+    submit();
+  };
+  const lines = () => [...parts.log.children].map((p) => p.textContent);
+  const old = () => parts.log.querySelectorAll('p[data-old]').length;
+  return { page, parts, chat, sent, key, submit, say, lines, old, cut: () => (line = false) };
 };
 
-test('what is heard is shown as text with the name, and only the last lines stay', () => {
-  const { parts, chat, lines } = setup();
+test('what is heard is shown as text; six in the street, ten minutes in the window', (t: TestContext) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { parts, chat, lines, old } = setup();
   chat.hear('Ali', '<img src=x onerror=alert(1)>');
   assert.equal(parts.log.querySelector('img'), null);
   assert.equal(lines()[0], 'Ali: <img src=x onerror=alert(1)>');
-  for (let i = 0; i < 8; i++) chat.note(String(i));
-  assert.deepEqual(lines(), ['2', '3', '4', '5', '6', '7']);
+  for (let i = 0; i < 8; i++) chat.hear('Ali', String(i));
+  assert.equal(lines().length, 9);
+  assert.equal(old(), 3);
+  t.mock.timers.tick(12_000);
+  assert.equal(old(), 9);
+  t.mock.timers.tick(10 * 60_000);
+  assert.equal(lines().length, 0);
 });
 
 test('Enter opens the line and sending closes it', () => {
@@ -81,16 +95,59 @@ test('Escape on Send closes the chat, and its keys reach neither the car nor the
 });
 
 test('without a line there is no chat, and words that did not go stay in the field', () => {
-  const { page, parts, chat, key, submit, lines, cut } = setup();
-  key(page.document.body, 'Enter');
+  const { page, parts, chat, key, say, lines, cut } = setup();
   cut();
-  parts.input.value = 'salom';
-  submit();
+  say('salom');
   assert.equal(parts.input.value, 'salom');
-  assert.deepEqual(lines(), ['no line']);
+  assert.equal(parts.note.textContent, 'no line');
+  assert.deepEqual(lines(), []);
   chat.available(false);
   assert.equal(parts.button.hidden, true);
   assert.equal(parts.form.hidden, true);
   key(page.document.body, 'Enter');
   assert.equal(parts.form.hidden, true);
+});
+
+test('what the server will not take comes back, with the reason outside the list and a way on', () => {
+  const { parts, chat, say, lines } = setup();
+  let asked = 0;
+  say('salom');
+  chat.refuse('age first', { label: 'say it', act: () => asked++ });
+  assert.equal(parts.form.hidden, false);
+  assert.equal(parts.input.value, 'salom');
+  assert.ok(parts.note.textContent.startsWith('age first'));
+  assert.deepEqual(lines(), []);
+  parts.note.querySelector('button')!.click();
+  assert.equal(asked, 1);
+
+  // what came back to us was taken: a later refusal, of a friend request say, brings nothing back
+  say('again');
+  chat.hear('You', 'again', { mine: true });
+  chat.refuse('age first');
+  assert.equal(parts.input.value, '');
+  assert.equal(parts.form.hidden, true);
+  assert.equal(parts.note.textContent, 'age first');
+});
+
+test("a line that can be reported is a button, out of the Tab key's way once it is out of sight", (t: TestContext) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { page, parts, chat, key } = setup();
+  let pressed = 0;
+  chat.hear('Ali', 'salom', { act: () => pressed++, title: 'report' });
+  chat.hear('Vali', 'no code');
+  assert.equal(parts.log.querySelectorAll('button').length, 1);
+  const line = parts.log.querySelector('button')!;
+  line.click();
+  assert.equal(pressed, 1);
+  assert.equal(line.tabIndex, 0);
+  t.mock.timers.tick(12_000);
+  assert.equal(line.tabIndex, -1);
+  key(page.document.body, 'Enter');
+  assert.equal(line.tabIndex, 0);
+});
+
+test('a guest without a name is told apart by the code of the visit', () => {
+  assert.equal(called('', 'Qx7_abcdef', 'Mehmon'), 'Mehmon ·Qx7_');
+  assert.equal(called('Ali', 'Qx7_abcdef', 'Mehmon'), 'Ali');
+  assert.equal(called('', undefined, 'Mehmon'), 'Mehmon');
 });

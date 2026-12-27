@@ -2,7 +2,7 @@
 import { detectLang, HTML_LANG, isKey, isLang, type Key, type Lang, type Params, translate } from '@uz3d/i18n';
 import type { Feature } from '../engine/feature.ts';
 import { startHud } from './hud.ts';
-import { memory, nearby } from './near.ts';
+import { memory, type Neighbour, nearby } from './near.ts';
 import { openOnce } from './open.ts';
 import { LANG_KEY, read, TIER_KEY, withTier, write } from './settings.ts';
 
@@ -68,7 +68,7 @@ const ui: Feature = {
     ctx.provide('i18n', { t: (key, values) => (isKey(key) ? translate(lang, key, values) : key) });
     // the style sheets leave the soft shadows out on a weak phone
     document.documentElement.dataset.tier = ctx.stage.quality.tier;
-    hud = startHud(ctx, lang);
+    hud = startHud(ctx, lang, { report: (who) => near(who), age: () => account() });
     // fetched while it still exists: after a release the server may no longer have this build's files
     ctx.on('ready', () => {
       if (ctx.find('link')?.state !== 'off') void import('./notice.tsx');
@@ -96,12 +96,13 @@ const ui: Feature = {
       due = 1;
       around();
     };
-    const near = () => {
+    /** Everybody around, or the one whose chat line was pressed. */
+    const near = (line?: Neighbour) => {
       const service = ctx.find('account');
       if (service)
         void openOnce(
           () => import('./near.tsx'),
-          (m) => m.openNear(lang, service, around()),
+          (m) => m.openNear(lang, service, line ? [line] : around(), line !== undefined),
         );
     };
     const menu = () =>
@@ -113,7 +114,7 @@ const ui: Feature = {
             ctx.find('sound'),
             ctx.find('player')?.onFoot === true,
             ctx.find('account') && account,
-            ctx.find('account') && ctx.find('link')?.state === 'in' ? near : undefined,
+            ctx.find('account') && ctx.find('link')?.state === 'in' ? () => near() : undefined,
           ),
       );
     const button = document.getElementById('menu')!;

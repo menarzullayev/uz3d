@@ -1,8 +1,13 @@
-// Chat with those nearby: Enter or the button opens a line, and what is heard stands under the top bar for a while.
+// Chat with those nearby: Enter or the button opens a line to write in. What is heard stands under the top bar for a
+// while and stays in the open window for ten minutes, in memory only. The game's own words have a place of their own,
+// under the field and outside the list, so that no player can write something that passes for them.
 
-/** Lines kept, and how long one stays on screen while nothing is being written, ms. */
-const LINES = 6;
+/** How long a line stays on screen while nothing is being written, and how long the open window keeps it, ms. */
 const FADE = 12_000;
+const KEPT = 10 * 60_000;
+/** The most lines on screen while nothing is being written, and the most kept at all. */
+const LINES = 6;
+const MOST = 200;
 
 export interface ChatParts {
   box: HTMLElement;
@@ -10,42 +15,122 @@ export interface ChatParts {
   log: HTMLElement;
   form: HTMLFormElement;
   input: HTMLInputElement;
+  note: HTMLElement;
+}
+
+export interface Line {
+  /** One's own: on the other side of the list. */
+  mine?: boolean;
+  /** What pressing the line does, and how that is called. A line without it is not a button. */
+  act?: () => void;
+  title?: string;
+}
+
+/** A button under the game's words. */
+export interface Offer {
+  label: string;
+  act(): void;
 }
 
 /** `send` answers whether there was a line to send on; `lost` is said when there was none. */
 export function createChat(parts: ChatParts, send: (text: string) => boolean, lost: () => string) {
-  const { box, button, log, form, input } = parts;
+  const { box, button, log, form, input, note } = parts;
   const doc = box.ownerDocument;
   /** Where the focus was taken from, to give it back: the button, for one who opened with the keyboard. */
   let from: HTMLButtonElement | undefined;
+  /** What was sent and has not come back: a refusal puts it in the field again. */
+  let pending = '';
+  let forgetting: ReturnType<typeof setTimeout> | undefined;
 
-  const line = (who: string, text: string) => {
+  const later = (ms: number, what: () => void) => {
+    const timer = setTimeout(what, ms);
+    timer.unref?.(); // a test need not wait for it
+    return timer;
+  };
+  const opened = () => !form.hidden;
+  const latest = () => {
+    log.scrollTop = log.scrollHeight;
+  };
+  /** A pointer is done with a button once it is pressed: afterwards the space bar brakes instead of pressing it. */
+  const press = (b: HTMLButtonElement, act: () => void) =>
+    b.addEventListener('click', (e) => {
+      if (e.detail) b.blur();
+      act();
+    });
+  /** A line out of sight must not take the focus from the Tab key either. */
+  const reach = (line: Element) => {
+    const b = line.querySelector('button');
+    if (b) b.tabIndex = !opened() && line.hasAttribute('data-old') ? -1 : 0;
+  };
+  const fade = (line: Element) => {
+    line.setAttribute('data-old', '');
+    reach(line);
+  };
+
+  const hear = (who: string, text: string, { mine, act, title }: Line = {}) => {
     const said = doc.createElement('p');
-    if (who) said.appendChild(doc.createElement('b')).textContent = `${who}: `;
+    const words = said.appendChild(doc.createElement(act ? 'button' : 'span'));
+    if (act) {
+      const b = words as HTMLButtonElement;
+      b.type = 'button';
+      b.title = title ?? '';
+      b.setAttribute('aria-haspopup', 'dialog');
+      press(b, act);
+    }
+    words.appendChild(doc.createElement('b')).textContent = `${who}: `;
     // as text: what somebody wrote is never markup
-    said.appendChild(doc.createTextNode(text));
+    words.appendChild(doc.createTextNode(text));
+    if (mine) {
+      said.dataset.mine = '';
+      pending = '';
+    }
+    // one who has scrolled up to read is not pulled down by a new line
+    const below = !opened() || log.scrollHeight - log.scrollTop - log.clientHeight < 40;
     log.appendChild(said);
-    while (log.children.length > LINES) log.firstElementChild!.remove();
-    setTimeout(() => {
-      said.dataset.old = '';
-    }, FADE).unref?.();
+    if (log.children.length > MOST) log.firstElementChild!.remove();
+    const past = log.children[log.children.length - 1 - LINES];
+    if (past) fade(past);
+    later(FADE, () => fade(said));
+    later(KEPT, () => said.remove());
+    if (below) latest();
+  };
+
+  /** The game's words. Those with a button stay longer: there is something to read and to press. */
+  const tell = (text: string, offer?: Offer) => {
+    clearTimeout(forgetting);
+    note.textContent = text;
+    if (!text) return;
+    if (offer) {
+      const b = note.appendChild(doc.createElement('button'));
+      b.type = 'button';
+      b.className = 'uz-btn';
+      b.textContent = offer.label;
+      press(b, offer.act);
+    }
+    forgetting = later(offer ? 5 * FADE : FADE, () => tell(''));
+  };
+
+  const show = (open: boolean) => {
+    form.hidden = !open;
+    if (open) box.dataset.open = '';
+    else delete box.dataset.open;
+    for (const line of log.children) reach(line);
+    latest();
   };
   const close = () => {
-    if (form.hidden) return;
-    form.hidden = true;
-    delete box.dataset.open;
+    if (!opened()) return;
+    show(false);
+    tell('');
     input.blur();
     from?.focus();
   };
   const open = () => {
     if (button.hidden) return;
-    form.hidden = false;
-    box.dataset.open = '';
+    show(true);
     input.focus();
   };
 
   button.addEventListener('click', (e) => {
-    // a finger or a mouse: afterwards the space bar brakes again instead of pressing the button
     from = e.detail ? undefined : button;
     if (e.detail) button.blur();
     open();
@@ -62,8 +147,9 @@ export function createChat(parts: ChatParts, send: (text: string) => boolean, lo
   input.addEventListener('keyup', (e) => {
     if (e.key === 'Escape') close();
   });
-  // Send is a button: its keys are the chat's too, not the car's, and Escape does not open the menu
-  form.addEventListener('keydown', (e) => {
+  // while the window is open its buttons' keys are the chat's too, not the car's, and Escape does not open the menu
+  box.addEventListener('keydown', (e) => {
+    if (!opened()) return;
     e.stopPropagation();
     if (e.key !== 'Escape') return;
     e.preventDefault();
@@ -72,15 +158,28 @@ export function createChat(parts: ChatParts, send: (text: string) => boolean, lo
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const text = input.value.trim();
-    // not sent: the words stay in the field
-    if (text && !send(text)) return line('', lost());
+    if (text) {
+      pending = text;
+      // not sent: the words stay in the field
+      if (!send(text)) return tell(lost());
+    }
     input.value = '';
     close();
   });
 
   return {
-    hear: line,
-    note: (text: string) => line('', text),
+    hear,
+    /** The game has nothing more to say: the line to the server is a new one. */
+    hush: () => tell(''),
+    /** The server would not take what was said: it says why, and the words come back to the field. */
+    refuse(why: string, offer?: Offer) {
+      if (pending) {
+        if (!input.value) input.value = pending;
+        pending = '';
+        open();
+      }
+      tell(why, offer);
+    },
     /** Without a line to the server there is no chat. */
     available(on: boolean) {
       if (button.hidden !== on) return;
