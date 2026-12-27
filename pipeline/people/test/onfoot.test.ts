@@ -22,12 +22,20 @@ class Key extends Event {
 
 function game(outlines: number[][] = []) {
   const target = new EventTarget();
+  /** The buttons made by the feature, and whether a window is open over the game. */
+  const made: { label?: string }[] = [];
+  const window = { open: false };
   Object.assign(globalThis, {
     addEventListener: target.addEventListener.bind(target),
     dispatchEvent: target.dispatchEvent.bind(target),
     KeyboardEvent: Key,
     document: {
-      createElement: () => ({ blur() {} }),
+      createElement: () => {
+        const b = { label: '', blur() {}, setAttribute: (_: string, value: string) => void (b.label = value) };
+        made.push(b);
+        return b;
+      },
+      querySelector: () => (window.open ? {} : null),
       getElementById: (id: string) => buttons.get(id) ?? null,
       addEventListener() {},
     },
@@ -44,6 +52,7 @@ function game(outlines: number[][] = []) {
     stage: { camera },
     params: new URLSearchParams(),
     use: (name: string) => services[name],
+    find: (name: string) => (name === 'i18n' ? { t: (key: string) => key } : undefined),
     on: (name: string, f: (place?: object) => void) => void events.set(name, f),
   };
   const people = new Set<{ position: THREE.Vector3 }>();
@@ -69,7 +78,7 @@ function game(outlines: number[][] = []) {
     }
   };
   const send = (e: Event) => void target.dispatchEvent(e);
-  return { camera, player, people, carKeys, press, send, play, events };
+  return { camera, player, people, carKeys, press, send, play, events, made, window };
 }
 
 test('K changes clothes on foot and not in the car', () => {
@@ -156,4 +165,29 @@ test('the server decides: moved by car one sits, placed on foot one stands there
   g.play(0.1);
   assert.equal(g.people.size, 1);
   assert.deepEqual([g.player.position.x, g.player.position.z], [8, 9]);
+});
+
+test('the buttons have names that follow what they do', () => {
+  const g = game();
+  assert.deepEqual(
+    g.made.map((b) => b.label),
+    ['foot.leave', 'foot.clothes'],
+  );
+  g.press('KeyG');
+  g.play(1);
+  assert.equal(g.made[0].label, 'foot.enter');
+});
+
+test('while a window is open the keys are its own', () => {
+  const g = game();
+  g.window.open = true;
+  g.press('KeyG');
+  assert.equal(g.people.size, 0);
+  g.window.open = false;
+  g.press('KeyG');
+  g.play(1);
+  g.window.open = true;
+  const space = new Key('keydown', { code: 'Space' });
+  g.send(space);
+  assert.equal(space.defaultPrevented, false, 'Space still presses the focused button');
 });

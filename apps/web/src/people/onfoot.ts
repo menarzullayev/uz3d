@@ -79,12 +79,19 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd, ground?: Ground) {
   button.type = 'button';
   button.textContent = '🚶';
   document.getElementById('top')?.append(button);
-  // shortcut: pictures only, the button gets a name for screen readers when `packages/i18n` has a key for it.
   const clothes = document.createElement('button');
   clothes.type = 'button';
   clothes.textContent = '👕';
   clothes.hidden = true;
   document.getElementById('top')?.append(clothes);
+  /** The buttons are pictures: this is what a screen reader says. */
+  const name = (b: HTMLButtonElement, key: string) => {
+    // Not typed by `ui`'s own declaration: it brings .tsx along, which the pipeline's tests do not compile.
+    const text = (ctx.find('i18n' as never) as { t(key: string): string } | undefined)?.t(key);
+    if (text) b.setAttribute('aria-label', text);
+  };
+  name(button, 'foot.leave');
+  name(clothes, 'foot.clothes');
   function change() {
     if (state !== 'foot' || !me) return;
     kind = WARDROBE[(WARDROBE.indexOf(kind) + 1) % WARDROBE.length];
@@ -100,7 +107,9 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd, ground?: Ground) {
 
   /** The buttons that would change or move the car are off while nobody is in it. */
   function show() {
-    button.textContent = state === 'car' || state === 'entering' ? '🚶' : '🚗';
+    const sitting = state === 'car' || state === 'entering';
+    button.textContent = sitting ? '🚶' : '🚗';
+    name(button, sitting ? 'foot.leave' : 'foot.enter');
     clothes.hidden = state === 'car';
     for (const id of ['car', 'paint', 'reset'])
       document.getElementById(id)?.toggleAttribute('disabled', state !== 'car');
@@ -185,6 +194,8 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd, ground?: Ground) {
   addEventListener('keydown', (e) => {
     // Typing in the map search is not walking.
     if ((e.target as Element | null)?.closest?.('input, textarea, [contenteditable]')) return;
+    // A window that is open has the keys to itself: Space presses its buttons.
+    if (document.querySelector('dialog[open]')) return;
     if (e.code === 'KeyG' && !e.repeat) toggle();
     if (e.code === 'KeyK' && !e.repeat) change();
     if (state !== 'car' && e.code in KEYS) {
