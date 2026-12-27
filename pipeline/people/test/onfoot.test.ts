@@ -43,7 +43,7 @@ function game(outlines: number[][] = [], places: unknown[] = []) {
     },
   });
   const camera = new THREE.PerspectiveCamera();
-  const player = { position: new THREE.Vector3(), yaw: 0, speed: 0, car: 'cobalt', onFoot: false };
+  const player = { position: new THREE.Vector3(), yaw: 0, speed: 0, car: 'cobalt', onFoot: false, flags: 0 };
   /** One parked car of the city, not there until a test says so. */
   const cars = { matrices: new Float32Array(16), count: 0 };
   const services: Record<string, unknown> = {
@@ -259,4 +259,19 @@ test('V goes in at a door and out again; inside there is no car to get into', ()
   g.play(0.5);
   assert.equal(g.player.position.y, 0.12);
   assert.ok(Math.abs(g.player.position.x - 1.6) > 1.16, `${g.player.position.x}`);
+});
+
+test("on foot the flags are the person's: none of the car's lamps, and the air while jumping", () => {
+  const g = game();
+  // Lamps and an indicator left on by the drive.
+  g.player.flags = 4 | 8;
+  g.press('KeyG');
+  g.play(2);
+  assert.equal(g.player.flags, 0);
+  g.press('Space');
+  g.play(0.2);
+  assert.equal(g.player.flags, 64);
+  g.press('Space', 'keyup');
+  g.play(2);
+  assert.equal(g.player.flags, 0);
 });
