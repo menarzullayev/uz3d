@@ -176,7 +176,7 @@ export default {
   'play.found': 'Kaşf etildi: {place}.',
   'play.warm.1': 'Yaqin atrofda nimadir bor...',
   'play.warm.2': 'Juda yaqinsiz!',
-  'play.property.look': 'Binoni köriş (`E`)',
+  'play.property.look': 'Binoni köriş (`I`)',
   'play.property.free': 'Bino boş.',
   'play.property.mine': 'Sizning binongiz.',
   'play.property.taken': 'Bu binoning egasi bor.',
