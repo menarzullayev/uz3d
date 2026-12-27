@@ -5,7 +5,8 @@
 //   --views    seven places of the flight, each drawn once everything it needs has arrived (`world=tiles`)
 //   --page=src/people/preview.html          any page of apps/web that sets window.ready and has measure(frames)
 //   UZ3D_ROOT=<folder> measures another checkout of the repository
-//   --weekly   the flight, the minute's drive, a crowd and the tile city, when the last flight is a week old
+//   --weekly   the flight, the minute's drive, a crowd and the tile city, each when its last one is a week old
+//   --days=<n> with --weekly: how old is old enough (0.5 for every night)
 //   --accept   this speed is the new normal
 //   --no-save  measure only                                           --table    print the weekly table
 // Exit 0 is fine, 1 is below the floor of the goal, 2 is slower than it used to be.
@@ -169,11 +170,12 @@ if (flag('weekly')) {
     ['--views', 'world=tiles', 'tier=low'],
   ];
   // Each line is due by itself, so one that failed is measured again the next night.
+  const days = Number(args.find((a) => a.startsWith('--days='))?.slice('--days='.length) ?? 6.5);
   const due = lines.filter(
-    (line) => !history.some((r) => r.query === queryOf(line) && Date.now() - Date.parse(r.date) < 6.5 * 86_400_000),
+    (line) => !history.some((r) => r.query === queryOf(line) && Date.now() - Date.parse(r.date) < days * 86_400_000),
   );
   if (!due.length) {
-    console.log('measured less than a week ago, not due yet');
+    console.log(`measured less than ${days} days ago, not due yet`);
     process.exit(0);
   }
   const kept = args.filter((a) => a === '--accept' || a === '--no-save');
