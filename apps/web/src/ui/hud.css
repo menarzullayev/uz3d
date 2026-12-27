@@ -9,6 +9,7 @@ body {
   color: #fff;
   user-select: none;
   -webkit-user-select: none;
+  touch-action: manipulation; /* a quick second tap on any panel does not zoom; pinching still does */
 }
 
 /* 15px at the browser's usual size, and more when the player asks the browser for larger text */
@@ -35,7 +36,6 @@ button {
   color: var(--uz-cotton);
   font: 600 1.1rem / 1.1 var(--uz-figures);
   cursor: pointer;
-  touch-action: manipulation; /* a quick second tap presses, it does not zoom */
 }
 
 button:focus-visible {
