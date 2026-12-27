@@ -59,7 +59,13 @@ const frame = (t: number, dt: number) => {
 };
 frame(0, 0);
 const loaded = performance.now() - begun;
-for (let t = 0; t <= 60; t += 2) frame(t, 0); // shaders and buffers of the whole path are prepared first
+ctx.emit('ready', undefined); // some things, such as the trees, come only now
+// Twice slowly along the whole path, so that shaders and buffers are ready and what is fetched on the way has come.
+for (let k = 0; k < 2; k++)
+  for (let t = 0; t <= 60; t += 1) {
+    frame(t, 0.25);
+    await new Promise((next) => setTimeout(next, 30));
+  }
 const n = Number(params.get('n') ?? 240);
 const ms: number[] = [];
 let calls = 0;
