@@ -46,6 +46,8 @@ export interface Body extends Seen {
   filled: number;
   /** The car this player got out of. While there is one the player is on foot. */
   car?: Body;
+  /** Of a parked car: the player who got out of it. */
+  owner?: Body;
   /** When the player last got in or out. */
   door: number;
   /** Since when the client has been saying that it sits while its car is out of reach. */
@@ -138,6 +140,7 @@ export class World {
       const { model, paint, plate } = b.look;
       // The number stays with the car: without one, it is the one the others saw on it while it was driven.
       b.car = this.add(b.x, b.y, b.z, now, { name: '', kind: 'parked', model, paint, plate: plate ?? plateFor(b.id) });
+      b.car.owner = b;
       b.car.yaw = b.yaw;
     }
     b.insists = undefined;

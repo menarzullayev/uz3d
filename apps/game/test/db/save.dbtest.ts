@@ -255,6 +255,9 @@ test('friends are one pair whoever asked, come back to both, and never with a gu
   assert.deepEqual([await friends(b), await friends(guest), await pairs()], [[a], [], 2]);
   await db.query('insert into iam.block (account_id, blocked_id) values ($1, $2)', [c, a]);
   assert.deepEqual([await friends(a), await friends(c)], [[b], []], 'a block hides them from each other');
+  await db.query(`update iam.block set guest_code = 'sealed' where account_id = $1`, [c]);
+  assert.deepEqual(await friends(c), [a], 'not one by the code of a visit: it would say whose code it was');
+  await db.query(`update iam.block set guest_code = '' where account_id = $1`, [c]);
   make(a, c);
   assert.deepEqual(await friends(a), [b]);
   saves.store({ player: b, rows: [], unfriend: a });

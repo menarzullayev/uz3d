@@ -249,12 +249,14 @@ export async function openSaves(url: string, file: string) {
     const found = await pool.query('select code, found_at, photo_at from game.player_place where player_id = $1', [
       p.id,
     ]);
-    // a block hides a friend even where one made before it is still on record
+    // A block hides a friend even where one made before it is still on record; one by the code of a guest's visit
+    // does not (see the moderation feature).
     const friends = await pool.query(
       `select a.id from social.friendship f
        join iam.account a on a.id = case when f.requester_id = $1 then f.addressee_id else f.requester_id end
        where $1 in (f.requester_id, f.addressee_id) and f.state = 'accepted' and a.state in ('active', 'suspended')
-         and not exists (select from iam.block b where (b.account_id, b.blocked_id) in (($1, a.id), (a.id, $1)))`,
+         and not exists (select from iam.block b
+           where b.guest_code = '' and (b.account_id, b.blocked_id) in (($1, a.id), (a.id, $1)))`,
       [account],
     );
     return {

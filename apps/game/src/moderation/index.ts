@@ -6,8 +6,12 @@ import { isAccount } from '../save/saves.ts';
 interface Rules {
   banned: boolean;
   muted: boolean;
-  /** Accounts this one does not want to meet in chat. */
+  /** Accounts this one does not want to meet. */
   blocked: Set<string>;
+  /** Of those, the ones blocked by their own code, not by the code of one visit of a guest. */
+  named: Set<string>;
+  /** When what is here was asked of the database, ms. */
+  at: number;
 }
 const BANS = ['suspension', 'permanent_ban'];
 
@@ -21,25 +25,32 @@ declare module '../feature.ts' {
   }
 }
 
-export function moderationFeature(o: { url?: string; everySeconds?: number } = {}): GameFeature {
+export function moderationFeature(o: { url?: string; everySeconds?: number; staleSeconds?: number } = {}): GameFeature {
   let pool: pg.Pool | undefined;
+  let listener: pg.Client | undefined;
   let ctx: GameCtx;
   const inside = new Set<Player>();
   const rules = new Map<string, Rules>();
   const every = o.everySeconds ?? 10;
+  const stale = (o.staleSeconds ?? 60) * 1000;
   let since = 0;
   let busy = false;
 
   const read = async (accounts: string[]) => {
     if (!pool || !accounts.length) return;
+    const at = ctx.now();
     const [sanctions, blocks, gone] = await Promise.all([
       pool.query<{ account_id: string; kind: string }>(
         `select account_id, kind from social.sanction
          where account_id = any($1::uuid[]) and revoked_at is null and active @> now()`,
         [accounts],
       ),
-      pool.query<{ account_id: string; blocked_id: string }>(
-        'select account_id, blocked_id from iam.block where account_id = any($1::uuid[])',
+      // By the code of a visit, a block does not act on a friend: the friend gone silent and out of sight would say
+      // whose code it was. A friend is blocked by their own code.
+      pool.query<{ account_id: string; blocked_id: string; named: boolean }>(
+        `select account_id, blocked_id, guest_code = '' as named from iam.block b where account_id = any($1::uuid[])
+         and (guest_code = '' or not exists (select from social.friendship f
+           where (f.requester_id, f.addressee_id) in ((b.account_id, b.blocked_id), (b.blocked_id, b.account_id))))`,
         [accounts],
       ),
       // the owner has asked for the account to be removed: whoever still plays on it stops
@@ -48,22 +59,58 @@ export function moderationFeature(o: { url?: string; everySeconds?: number } = {
         [accounts],
       ),
     ]);
-    for (const a of accounts) rules.set(a, { banned: false, muted: false, blocked: new Set() });
+    // an answer asked for earlier that comes later says nothing new
+    const fresh = new Map<string, Rules>();
+    for (const a of accounts)
+      if (!((rules.get(a)?.at ?? 0) > at))
+        fresh.set(a, { banned: false, muted: false, blocked: new Set(), named: new Set(), at });
+    for (const [a, r] of fresh) rules.set(a, r);
     for (const { account_id, kind } of sanctions.rows) {
-      const r = rules.get(account_id)!;
+      const r = fresh.get(account_id);
+      if (!r) continue;
       r.banned ||= BANS.includes(kind);
       r.muted ||= kind === 'text_mute';
     }
-    for (const b of blocks.rows) rules.get(b.account_id)!.blocked.add(b.blocked_id);
-    for (const { id } of gone.rows) rules.get(id)!.banned = true;
+    for (const b of blocks.rows) {
+      const r = fresh.get(b.account_id);
+      r?.blocked.add(b.blocked_id);
+      if (b.named) r?.named.add(b.blocked_id);
+    }
+    for (const { id } of gone.rows) {
+      const r = fresh.get(id);
+      if (r) r.banned = true;
+    }
   };
   /** The line is closed; asking for a new ticket then says that the account may not play. */
   const enforce = () => {
     for (const p of [...inside]) if (rules.get(p.account)?.banned) ctx.kick(p.body.id, 'banned');
   };
 
-  // rules that could not be read yet keep people apart: the next refresh tries again
-  const unread = (account: string) => pool !== undefined && isAccount(account) && !rules.has(account);
+  const report = (e: Error) => console.error('moderation database:', e.message);
+  /** The API says who has changed their blocks, so it holds at once; the refresh below is what is left if it cannot. */
+  const listen = () => {
+    if (!o.url || listener) return;
+    const client = new pg.Client({ connectionString: o.url, connectionTimeoutMillis: 3000 });
+    listener = client;
+    const lost = (e?: Error) => {
+      if (listener !== client) return;
+      listener = undefined;
+      if (e) report(e);
+      client.end().catch(report);
+    };
+    client.on('error', lost);
+    client.on('end', () => lost());
+    client.on('notification', ({ payload }) => {
+      if (payload && rules.has(payload)) read([payload]).then(enforce, report);
+    });
+    client
+      .connect()
+      .then(() => client.query('listen moderation'))
+      .catch(lost);
+  };
+  // Rules that could not be read yet, or not for a while, keep people apart: the next refresh tries again.
+  const unread = (account: string) =>
+    pool !== undefined && isAccount(account) && !(ctx.now() - (rules.get(account)?.at ?? -Infinity) < stale);
   const blocked = (a: string, b: string) =>
     unread(a) || unread(b) || !!rules.get(a)?.blocked.has(b) || !!rules.get(b)?.blocked.has(a);
 
@@ -75,7 +122,8 @@ export function moderationFeature(o: { url?: string; everySeconds?: number } = {
       if (!o.url) return console.warn('DATABASE_URL is not set: bans, mutes and blocks are not applied');
       // without a limit one query that never answers would end the refreshing for good
       pool = new pg.Pool({ connectionString: o.url, max: 2, connectionTimeoutMillis: 3000, query_timeout: 3000 });
-      pool.on('error', (e) => console.error('moderation database:', e.message));
+      pool.on('error', report);
+      listen();
     },
     // asked before the welcome: a muted player has no moment to speak in
     async spawn(who) {
@@ -95,18 +143,31 @@ export function moderationFeature(o: { url?: string; everySeconds?: number } = {
     hears(to, from) {
       return !rules.get(from.account)?.muted && !blocked(from.account, to.account);
     },
+    // Whether `to` is not told the name, number and code of `of`. Those of a guest are of one visit only, and leaving
+    // them out would mark every later visit; so would leaving out, to the blocker, who they blocked by a visit's code.
+    hides(of, to) {
+      if (of.guest || !isAccount(of.account)) return false;
+      if (unread(of.account) || unread(to.account)) return true;
+      return !!rules.get(of.account)?.blocked.has(to.account) || !!rules.get(to.account)?.named.has(of.account);
+    },
     tick(dt) {
       since += dt;
       if (since < every || busy) return;
       since = 0;
+      listen();
       busy = true;
       read([...new Set([...inside].map((p) => p.account).filter(isAccount))])
-        .then(enforce, (e: Error) => console.error('moderation database:', e.message))
+        .then(enforce, report)
         .finally(() => {
           busy = false;
         });
     },
-    stop: async () => pool?.end(),
+    async stop() {
+      const client = listener;
+      listener = undefined;
+      await client?.end().catch(report);
+      await pool?.end();
+    },
   };
 }
 
