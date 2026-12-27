@@ -14,6 +14,7 @@ import {
   weld,
 } from '@gltf-transform/functions';
 import { assetEntry, TIERS } from '@uz3d/core/assets';
+import { toLonLat } from '@uz3d/core/geo';
 import { encodeToKTX2 } from 'ktx2-encoder';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
@@ -378,7 +379,9 @@ export async function buildAsset(code, spec, { assets, registry }) {
       files[tier].push({ path: `${folder}/${written.get(hash)[0]}`, bytes: bytes.length, sha256: hash, triangles });
     }
   }
-  const entry = { code, kind: spec.kind, name: spec.name, files, size: bases[0].size, source: spec.source };
+  // Landmarks stand at `at` (world metres, x east, z south), turned `heading` degrees about the up axis.
+  const place = spec.at && { ...toLonLat(...spec.at), yaw: spec.heading ?? 0, replaces: spec.replaces ?? [] };
+  const entry = { code, kind: spec.kind, name: spec.name, files, size: bases[0].size, place, source: spec.source };
   assetEntry.parse(entry);
 
   const out = path.join(assets, folder);

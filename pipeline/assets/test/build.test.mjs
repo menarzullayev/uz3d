@@ -211,12 +211,14 @@ test('every code-made model builds within its budgets and matches its registry e
 });
 
 /** Every part of a model must touch the ground, or a part that does (bounding boxes, 2 cm of slack). */
-test('no part of a code-made prop floats in the air', async () => {
+test('no part of a code-made prop or landmark floats in the air', async () => {
   const touches = (a, b) => ['x', 'y', 'z'].every((i) => a.min[i] <= b.max[i] + 0.02 && b.min[i] <= a.max[i] + 0.02);
-  for (const [code, s] of Object.entries(loadSpecs()).filter(([, s]) => s.make && s.kind === 'prop'))
+  for (const [code, s] of Object.entries(loadSpecs()).filter(
+    ([, s]) => s.make && ['prop', 'landmark'].includes(s.kind),
+  ))
     for (let level = 0; level < s.budget.length; level++) {
       const solids = kit();
-      (await import(`../make/${s.make}.mjs`)).default(solids, level);
+      (await import(`../make/${s.make}.mjs`)).default(solids, level, s);
       const held = solids.parts.filter((part) => part.min.y <= 0.02);
       const loose = solids.parts.filter((part) => part.min.y > 0.02);
       // `held` grows while it is walked, so the support spreads from part to part.

@@ -1,0 +1,61 @@
+// Stands every landmark of the registry at its real place. Buildings of the city data that a landmark replaces are
+// listed in its registry entry (`place.replaces`); the world does not draw those.
+import type { AssetEntry } from '@uz3d/core';
+import type { Feature } from '../engine/feature.ts';
+import { createBell, createHands, type Dials } from './clock.ts';
+import { createLibrary } from './library.ts';
+import { placeLandmark } from './place.ts';
+
+const entries = Object.values(
+  import.meta.glob<AssetEntry>('../../../../assets/registry/lm-*.json', { eager: true, import: 'default' }),
+);
+const specs = Object.values(
+  import.meta.glob<Record<string, Partial<Dials> & { ground: number }>>(
+    '../../../../pipeline/assets/specs/landmarks.json',
+    {
+      eager: true,
+      import: 'default',
+    },
+  ),
+)[0];
+
+const clocks: { hands: ReturnType<typeof createHands>; at: { x: number; z: number }; hour?: number }[] = [];
+let ring: (loudness: number) => void;
+
+const landmarks: Feature = {
+  name: 'landmarks',
+  start(ctx) {
+    const { scene, renderer, quality } = ctx.stage;
+    const library = createLibrary(renderer);
+    ring = createBell();
+    // Not awaited: the game starts at once and each landmark appears when its files have arrived.
+    for (const entry of entries)
+      library
+        .load(entry, quality.tier)
+        .then((levels) => {
+          // The prototype world is flat; the tiled one has terrain, and the spec knows its height here.
+          const ground = ctx.params.get('world') === 'tiles' ? (specs?.[entry.code]?.ground ?? 0) : 0;
+          const lod = placeLandmark(entry, levels, quality.tier, ground);
+          const { towers, clock } = specs?.[entry.code] ?? {};
+          if (towers && clock) {
+            const hands = createHands({ towers, clock });
+            lod.add(hands.group);
+            clocks.push({ hands, at: lod.position });
+          }
+          scene.add(lod);
+        })
+        .catch((e) => console.error(`${entry.code}:`, e));
+  },
+  update(_dt, ctx) {
+    const eye = ctx.stage.camera.position;
+    for (const c of clocks) {
+      const hour = c.hands.set(Date.now());
+      if (c.hour !== undefined && hour !== c.hour) {
+        const near = 1 - Math.hypot(eye.x - c.at.x, eye.z - c.at.z) / 600;
+        ring(near * (ctx.find('sound')?.volume ?? 1));
+      }
+      c.hour = hour;
+    }
+  },
+};
+export default landmarks;

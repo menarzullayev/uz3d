@@ -1,0 +1,91 @@
+{
+  "code": "lm-chimes",
+  "kind": "landmark",
+  "name": {
+    "uz": "Toşkent kurantlari",
+    "ru": "Ташкентские куранты",
+    "en": "Tashkent chimes"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-chimes/low-0.glb",
+        "bytes": 29184,
+        "sha256": "df376f9f573383a7a91c17b835d91f8dc19cb221741da76c50d6a686ce688918",
+        "triangles": 2832
+      },
+      {
+        "path": "landmarks/lm-chimes/low-1.glb",
+        "bytes": 9164,
+        "sha256": "b5a27eced0119a730545d5817aa08e515425f90f89b85dfe13cd436207db1d53",
+        "triangles": 848
+      },
+      {
+        "path": "landmarks/lm-chimes/low-2.glb",
+        "bytes": 5504,
+        "sha256": "88a78645bd0ba19118d7cbc112c86530cb3897ff89fea4d37b8a24625550d3f8",
+        "triangles": 248
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-chimes/low-0.glb",
+        "bytes": 29184,
+        "sha256": "df376f9f573383a7a91c17b835d91f8dc19cb221741da76c50d6a686ce688918",
+        "triangles": 2832
+      },
+      {
+        "path": "landmarks/lm-chimes/low-1.glb",
+        "bytes": 9164,
+        "sha256": "b5a27eced0119a730545d5817aa08e515425f90f89b85dfe13cd436207db1d53",
+        "triangles": 848
+      },
+      {
+        "path": "landmarks/lm-chimes/low-2.glb",
+        "bytes": 5504,
+        "sha256": "88a78645bd0ba19118d7cbc112c86530cb3897ff89fea4d37b8a24625550d3f8",
+        "triangles": 248
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-chimes/low-0.glb",
+        "bytes": 29184,
+        "sha256": "df376f9f573383a7a91c17b835d91f8dc19cb221741da76c50d6a686ce688918",
+        "triangles": 2832
+      },
+      {
+        "path": "landmarks/lm-chimes/low-1.glb",
+        "bytes": 9164,
+        "sha256": "b5a27eced0119a730545d5817aa08e515425f90f89b85dfe13cd436207db1d53",
+        "triangles": 848
+      },
+      {
+        "path": "landmarks/lm-chimes/low-2.glb",
+        "bytes": 5504,
+        "sha256": "88a78645bd0ba19118d7cbc112c86530cb3897ff89fea4d37b8a24625550d3f8",
+        "triangles": 248
+      }
+    ]
+  },
+  "size": [16.2, 97.8, 29],
+  "place": {
+    "lon": 69.2802755896938,
+    "lat": 41.30964323626729,
+    "yaw": 0,
+    "replaces": ["w252339710", "w252339711", "w83581462"]
+  },
+  "source": [
+    {
+      "title": "Tashkent chimes (own model, pipeline/assets/make/chimes.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    }
+  ]
+}
