@@ -4661,8 +4661,9 @@ create table iam.notification_channel (
 create table iam.block (
   account_id uuid not null,
   blocked_id uuid not null,
+  guest_code text default '' not null,
   created_at timestamptz default now() not null,
-  primary key (account_id, blocked_id),
+  primary key (account_id, blocked_id, guest_code),
   check (account_id <> blocked_id)
 );
 create table iam.audit (
@@ -6415,6 +6416,7 @@ create table social.report (
   body text,
   location geometry(Point,4326),
   case_id uuid,
+  as_guest boolean default false not null,
   created_at timestamptz default now() not null,
   updated_at timestamptz default now() not null,
   primary key (id)
@@ -10165,6 +10167,7 @@ comment on table iam.data_request is 'Ma''lumotni olish yoki o''chirish so''rovi
 comment on table iam.setting is 'Foydalanuvchi sozlamalari';
 comment on table iam.notification is 'Xabarnoma';
 comment on table iam.notification_channel is 'Xabar olish yo''li: butunlay yoqish yoki o''chirish';
+comment on column iam.block.guest_code is 'Blok mehmonning bir tashrifdagi muhrlangan kodi bilan qo''yilgan bo''lsa o''sha kod; aks holda bo''sh';
 comment on table iam.block is 'Bloklangan foydalanuvchi';
 comment on table iam.audit is 'Muhim amallar jurnali, o''zgartirilmaydi';
 comment on table game.mode is 'O''yin rejimi: 12+ va 18+';
@@ -10312,6 +10315,7 @@ comment on column social.voice_room.server_region is 'Ovoz oqimi O''zbekistondag
 comment on table social.voice_room is 'Ovozli xona';
 comment on table social.voice_presence is 'Ovozli xonada bo''lish: kim va qachon, ovozning o''zi yozilmaydi';
 comment on table social.voice_mute is 'Boshqa o''yinchining ovozini o''chirish';
+comment on column social.report.as_guest is 'Shikoyat mehmonning muhrlangan kodi bilan qilingan: eksportda kimligi aytilmaydi';
 comment on table social.report is 'Shikoyat';
 comment on table social.voice_clip is 'Shikoyat paytida saqlangan oxirgi 60 soniya, 30 kundan keyin o''chiriladi';
 comment on table social.moderation_case is 'Nazorat ishi';

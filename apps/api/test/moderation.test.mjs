@@ -73,14 +73,16 @@ test('reports: checked, gathered in one case for each player, urgent ones first'
   assert.equal((await report(a, c, 'insult', 'x'.repeat(1001))).status, 400);
 
   const first = await report(a, c, 'insult', 'rude in the street');
-  assert.equal(first.status, 201);
-  assert.equal((await report(a, c)).body.id, first.body.id, 'the same thing said twice is one report');
+  assert.deepEqual([first.status, first.body], [201, undefined]);
+  assert.deepEqual(await report(a, c), first, 'the same thing said twice is answered alike');
   assert.equal((await caseOf(c)).priority, 3);
   assert.equal((await report(b, c, 'child_safety')).status, 201);
   const found = await caseOf(c);
   assert.equal(found.priority, 1);
   assert.ok(found.due_at - Date.now() < 25 * 3_600_000, 'a day, not a week');
-  const counted = await rows('select case_id from social.report where target_account_id = $1', [c.id]);
+  const counted = await rows('select case_id from social.report where target_account_id = $1 and case_id is not null', [
+    c.id,
+  ]);
   assert.deepEqual([counted.length, new Set(counted.map((r) => r.case_id)).size], [2, 1]);
 
   // many at the same moment make one case
@@ -108,9 +110,10 @@ test('blocks: kept, listed and taken back', async () => {
   assert.equal((await post('/blocks/%27%20or%201', a.token)).status, 404);
   assert.equal((await post(`/blocks/${b.code}`, a.token)).status, 204);
   assert.equal((await post(`/blocks/${b.code}`, a.token)).status, 204);
-  const listed = (await call('/blocks', a.token)).body;
-  assert.equal(listed.length, 1);
-  assert.deepEqual([listed[0].name, listed[0].guest], ['Mehmon', true]);
+  assert.deepEqual(
+    (await call('/blocks', a.token)).body.map((x) => x.code),
+    [b.code],
+  );
   assert.deepEqual((await call('/blocks', b.token)).body, []);
   assert.equal((await call(`/blocks/${b.code}`, a.token, undefined, 'DELETE')).status, 204);
   assert.deepEqual((await call('/blocks', a.token)).body, []);
@@ -250,11 +253,14 @@ test('a guest is reported and muted like anybody, and may log out', async () => 
   const [reporter, bad] = [await guest(), await guest()];
   const mod = await moderator();
   // the same words again are one report; new words are added to the open case
-  const first = await report(reporter, bad, 'insult', 'rude once');
-  assert.equal(first.status, 201);
-  assert.equal((await report(reporter, bad, 'insult', 'rude once')).body.id, first.body.id);
-  assert.equal((await report(reporter, bad, 'insult')).body.id, first.body.id);
-  assert.notEqual((await report(reporter, bad, 'insult', 'and again later')).body.id, first.body.id);
+  const count = async () =>
+    (await rows('select 1 from social.report where target_account_id = $1 and case_id is not null', [bad.id])).length;
+  assert.equal((await report(reporter, bad, 'insult', 'rude once')).status, 201);
+  await report(reporter, bad, 'insult', 'rude once');
+  await report(reporter, bad, 'insult');
+  assert.equal(await count(), 1);
+  await report(reporter, bad, 'insult', 'and again later');
+  assert.equal(await count(), 2);
   const { id } = await caseOf(bad);
   const said = (await call(`/mod/cases/${id}`, mod.token)).body.reports.map((r) => r.body).sort();
   assert.deepEqual(said, ['and again later', 'rude once']);
@@ -267,7 +273,6 @@ test('a guest is reported and muted like anybody, and may log out', async () => 
   await db.query(`update social.report set created_at = now() - interval '2 days' where target_account_id = $1`, [
     bad.id,
   ]);
-  const count = async () => (await rows('select 1 from social.report where target_account_id = $1', [bad.id])).length;
   assert.equal(await count(), 5);
   assert.equal((await report(reporter, bad, 'insult', 'six')).status, 201);
   assert.equal(await count(), 5);
@@ -288,7 +293,7 @@ test('a guest is reported and muted like anybody, and may log out', async () => 
   assert.equal((await post('/auth/logout', bad.token)).status, 204);
 });
 
-test('who stands near a guest gets a new code every visit, and it leads to them also after they sign in', async () => {
+test('nothing tells that two codes are one person, or whose they were after signing in', async () => {
   const [me, them] = [await guest(), await guest()];
   const visit = async () => {
     const { ticket } = (await post('/game/ticket', them.token)).body;
@@ -298,28 +303,42 @@ test('who stands near a guest gets a new code every visit, and it leads to them 
   assert.match(first, SEALED);
   assert.notEqual(first, second);
   assert.ok(!first.includes(them.code));
+  const joined = async () =>
+    (await rows('select 1 from social.report where target_account_id = $1 and case_id is not null', [them.id])).length;
+  const exported = async () => (await call('/me/export', me.token)).body;
 
+  // the second visit is one person to the moderators, and looks like any other to the reporter
   const reported = await report(me, { code: first }, 'insult', 'rude');
-  assert.equal(reported.status, 201);
-  assert.equal((await report(me, { code: second }, 'insult', 'rude')).body.id, reported.body.id, 'one person');
-  assert.ok(await caseOf(them));
+  assert.deepEqual(await report(me, { code: second }, 'insult', 'rude'), reported);
+  assert.equal(await joined(), 1);
+  assert.equal((await exported()).reports.length, 2);
+
+  // a block for each code, and the public code reaches neither
   assert.equal((await post(`/blocks/${first}`, me.token)).status, 204);
   assert.equal((await post(`/blocks/${second}`, me.token)).status, 204);
-
-  // signed in later: what was made about the guest still tells nothing
-  await db.query(`update iam.account set state = 'active' where id = $1`, [them.id]);
-  await db.query(
-    `insert into iam.identity (account_id, provider, subject, created_at) values ($1, 'google', $2, now())`,
-    [them.id, randomUUID()],
+  assert.equal((await post(`/blocks/${second}`, me.token)).status, 204);
+  assert.equal((await call(`/blocks/${them.code}`, me.token, undefined, 'DELETE')).status, 204);
+  const listed = async () => (await call('/blocks', me.token)).body;
+  assert.deepEqual(
+    (await listed()).map((b) => [b.name, b.code]),
+    [
+      ['Mehmon', second],
+      ['Mehmon', first],
+    ],
   );
-  const list = (await call('/blocks', me.token)).body;
-  assert.equal(list.length, 1);
-  const out = (await call('/me/export', me.token)).body;
-  assert.deepEqual([list[0].name, out.blocks[0].code, out.reports[0].about], ['Mehmon', null, null]);
-  assert.ok(!JSON.stringify([list, out]).includes(them.code));
-  assert.notEqual(list[0].code, first);
-  assert.equal((await call(`/blocks/${list[0].code}`, me.token, undefined, 'DELETE')).status, 204);
-  assert.deepEqual((await call('/blocks', me.token)).body, []);
+
+  // signed in later, then taken back and blocked again with the old code: still nothing
+  await db.query(`update iam.account set state = 'active' where id = $1`, [them.id]);
+  await db.query(`insert into iam.identity (account_id, provider, subject) values ($1, 'google', $2)`, [
+    them.id,
+    randomUUID(),
+  ]);
+  assert.equal((await call(`/blocks/${first}`, me.token, undefined, 'DELETE')).status, 204);
+  assert.equal((await post(`/blocks/${first}`, me.token)).status, 204);
+  await report(me, { code: first }, 'spam', 'again');
+  const out = await exported();
+  assert.ok(!JSON.stringify([await listed(), out]).includes(them.code));
+  assert.deepEqual(new Set([...out.reports.map((r) => r.about), ...out.blocks.map((b) => b.code)]), new Set([null]));
 
   const codes = guestCodes(signingKey(process.env.TICKET_PRIVATE_KEY));
   const old = codes.seal(them.id, Math.floor(Date.now() / 86_400_000) - 31);
@@ -328,16 +347,29 @@ test('who stands near a guest gets a new code every visit, and it leads to them 
     assert.equal((await report(me, { code })).status, 400, code);
     assert.equal((await post(`/blocks/${code}`, me.token)).status, 400, code);
   }
+  // a block outlives its code: the entry can still be taken back
+  await db.query('update iam.block set guest_code = $2 where guest_code = $1', [second, old]);
+  assert.equal((await call(`/blocks/${old}`, me.token, undefined, 'DELETE')).status, 204);
+  assert.equal((await call(`/blocks/${first}`, me.token, undefined, 'DELETE')).status, 204);
+  assert.deepEqual(await listed(), []);
 });
 
 test('nobody floods one player with reports, and nothing tells a blocked player', async () => {
   const [a, b] = [await guest(), await guest()];
-  const statuses = [];
-  for (const category of ['insult', 'spam', 'hate', 'threat', 'fraud'])
-    statuses.push((await report(a, b, category)).status);
-  assert.deepEqual(statuses, [201, 201, 201, 429, 429]);
-  assert.equal((await rows('select 1 from social.report where target_account_id = $1', [b.id])).length, 3);
-  assert.equal((await report(a, b, 'insult')).status, 201, 'what was already said is not counted again');
+  const joined = async () =>
+    (await rows('select 1 from social.report where target_account_id = $1 and case_id is not null', [b.id])).length;
+  // past three a day nothing joins the case, except a danger not yet told of
+  for (const category of ['insult', 'spam', 'hate', 'fraud', 'threat', 'other'])
+    assert.equal((await report(a, b, category)).status, 201, category);
+  assert.equal(await joined(), 4);
+  assert.equal((await caseOf(b)).priority, 1);
+  await report(a, b, 'insult');
+  assert.equal(await joined(), 4, 'what was already said is not counted again');
+  // closing the case does not give the day's reports anew
+  await db.query(`update social.moderation_case set state = 'closed' where target_account_id = $1`, [b.id]);
+  await report(a, b, 'threat', 'again');
+  await report(a, b, 'insult', 'again');
+  assert.equal(await joined(), 4);
 
   await post(`/blocks/${b.code}`, a.token);
   assert.deepEqual((await call('/blocks', b.token)).body, []);

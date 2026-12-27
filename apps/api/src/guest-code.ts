@@ -1,7 +1,6 @@
 // What the players nearby get of a guest instead of the account's code: the account and the day, sealed, a new one on
 // every visit. Nobody can follow the person by it, and only this service can tell whom a report means.
 import { createCipheriv, createDecipheriv, hkdfSync, type KeyObject, randomBytes } from 'node:crypto';
-import { sql } from 'kysely';
 
 /** A code in an old screenshot stops working. */
 const DAYS = 30;
@@ -38,8 +37,3 @@ export function guestCodes(ticketKey: KeyObject) {
   };
 }
 export type GuestCodes = ReturnType<typeof guestCodes>;
-
-/** Whether `account` had no sign-in yet at `when` (column names): what was said of a guest stays said of a guest. */
-export const wasGuest = (account: string, when: string) =>
-  sql<boolean>`not exists (select from iam.identity gi
-    where gi.account_id = ${sql.ref(account)} and gi.created_at <= ${sql.ref(when)})`;

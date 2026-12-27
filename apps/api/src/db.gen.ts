@@ -1692,6 +1692,10 @@ export interface IamBlock {
   account_id: string;
   blocked_id: string;
   created_at: Generated<Timestamp>;
+  /**
+   * Blok mehmonning bir tashrifdagi muhrlangan kodi bilan qo'yilgan bo'lsa o'sha kod; aks holda bo'sh
+   */
+  guest_code: Generated<string>;
 }
 
 export interface IamConsent {
@@ -2797,6 +2801,10 @@ export interface SocialQuickPhrase {
 }
 
 export interface SocialReport {
+  /**
+   * Shikoyat mehmonning muhrlangan kodi bilan qilingan: eksportda kimligi aytilmaydi
+   */
+  as_guest: Generated<boolean>;
   body: string | null;
   case_id: string | null;
   category: string;
@@ -3135,4 +3143,4 @@ export interface DB {
 }
 
 /** The migration these types were made from. */
-export const SCHEMA = '0007_deed_business';
+export const SCHEMA = '0008_guest_marks';
