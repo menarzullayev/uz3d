@@ -208,6 +208,12 @@ kundan keyin; yopilgan şikoyat va ariza matni 1 yildan keyin. Pul, tajriba va a
 Rozilik matnlari hali yöq (yuridik matnni egasi beradi): `iam.consent_document` ga çop etilgani qöşilguncha
 röyxat böş.
 
+## Xatolar (yopiq sinov)
+
+Öyinçi qurilmasidagi xato `POST /faults` ga, kadr tezligi `POST /faults/frames` ga keladi: akkauntsiz, manzil
+yozilmaydi, audit jurnaliga tuşmaydi. Matn va stek sahifada ham, serverda ham tozalanadi (`@uz3d/core/faults`),
+bir manzildan 10 daqiqada 20 tadan köp olinmaydi, 30 kundan keyin öçiriladi. Öqiş: `node deploy/staging.mjs faults`.
+
 ## Sozlamalar
 
 | Özgaruvçi              | Qayerda   | Nima                                                                                                                                                             |

@@ -7,6 +7,8 @@ ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 CI=1
 RUN corepack enable
 COPY . .
 RUN pnpm install --frozen-lockfile
+# the commit, so that a report of a fault says which code it was
+ARG UZ3D_RELEASE
 RUN VITE_GAME_URL=/ws VITE_API_URL=/api pnpm --filter @uz3d/web build && pnpm --filter @uz3d/api build && pnpm --filter @uz3d/panel build && node deploy/alone.ts apps/web/dist
 
 FROM build AS app

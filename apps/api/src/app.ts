@@ -6,6 +6,7 @@ import { network } from '@uz3d/game/network';
 import { Auth, AuthController, SessionGuard } from './auth.ts';
 import { ClickController } from './click.ts';
 import { Db } from './db.ts';
+import { FaultsController } from './faults.ts';
 import { Limit } from './limit.ts';
 import { Moderation, ModerationController } from './moderation.ts';
 import { Pay, PayController } from './pay.ts';
@@ -34,6 +35,7 @@ class HealthController {
     PayController,
     ClickController,
     PaymeController,
+    FaultsController,
   ],
   providers: [Db, Auth, SessionGuard, Moderation, Privacy, Pay],
 })

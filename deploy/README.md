@@ -83,5 +83,8 @@ firewall rule on the server, which is not there.
 
 Open `http://<server>:8480/check/` on the phone, held sideways. The page loads the game, drives for a minute as
 `tools/phone/bench.mjs --drive` does and sends the numbers; `node deploy/staging.mjs iphone` prints what has arrived.
+
+Faults on players' devices (the page sends them to `/api/faults`, kept 30 days): `node deploy/staging.mjs faults`
+prints the thirty most frequent, with the place in the source for the build that is running now.
 The page runs the game as a new guest each time and keeps nothing on the phone. It is for the house network only
 (port 81 answers 404).
