@@ -44,3 +44,8 @@ test('Cyrillic: names with C or W stay, a typed apostrophe is the tutuq belgisi'
   assert.equal(toCyrillic('Click va WiFi, Cobalt'), 'Click ва WiFi, Cobalt');
   assert.equal(toCyrillic("aʼzo e’lon a'lo"), 'аъзо эълон аъло');
 });
+
+test('the name of the game is written the same in every alphabet', () => {
+  assert.equal(toCyrillic('UzLife'), 'UzLife');
+  assert.equal(toOldLatin('UzLife'), 'UzLife');
+});

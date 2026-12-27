@@ -2,6 +2,8 @@
 const METRO = 'Toşkent metrosi 1977-yilda oçilgan; bu uning bekatlaridan biri.';
 
 export default {
+  'app.name': 'UzLife',
+  'app.tagline': 'Brauzerdagi jonli Toşkent',
   'app.title': 'Toşkent',
   'load.wait': 'Toşkent yuklanmoqda',
   'city.renewed': 'Şahar yangilandi. Töxtaganingizda sahifa qayta yuklanadi.',

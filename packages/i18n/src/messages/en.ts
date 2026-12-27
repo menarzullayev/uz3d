@@ -3,6 +3,8 @@ import type uz from './uz.ts';
 const METRO = 'The Tashkent metro opened in 1977; this is one of its stations.';
 
 export default {
+  'app.name': 'UzLife',
+  'app.tagline': 'A living Tashkent in your browser',
   'app.title': 'Tashkent',
   'load.wait': 'Loading Tashkent',
   'city.renewed': 'The city was renewed. The page will reload when you stop.',
