@@ -43,11 +43,16 @@ export default {
   'account.delete': 'Delete my account',
   'account.delete.sure': 'Yes, delete it',
   'account.delete.note':
-    'You are signed out everywhere. Sign in again within 14 days to call it off; after that your personal data and what you have gathered are erased.',
+    'You are signed out everywhere; sign in again within 14 days to call it off. Then your name, date of birth, sign-ins and property are erased. Records of money, experience, consents, reports and sanctions stay without your name; while a sanction holds, the sign-in is kept too.',
   'account.delete.note.guest':
     'A guest account is deleted with everything you have gathered, and it cannot be brought back.',
   'account.delete.done': 'The account will be deleted in {days} days. Sign in before then to call it off.',
-  'account.delete.done.guest': 'The guest account will be deleted within an hour.',
+  'account.delete.done.guest': 'The guest account will be deleted within about two hours.',
+  'account.delete.unknown':
+    'No answer came. The account may already be set for deletion: signing in again calls that off.',
+  'account.delete.unknown.guest': 'No answer came. The guest account may already be set for deletion.',
+  'account.data.ended': 'The session has ended.',
+  'account.too-fast': 'Too many requests. Try again in a minute.',
   'account.done': 'Done.',
   'account.out': 'You have signed out.',
   'account.unreached': 'Signed out on this device, but the server could not be told.',

@@ -44,10 +44,15 @@ export default {
   'account.delete': 'Hisobni öçiriş',
   'account.delete.sure': 'Ha, öçirilsin',
   'account.delete.note':
-    'Hisob öçirilsa, hamma qurilmada çiqasiz. 14 kun içida yana kirsangiz, bekor böladi; keyin şaxsiy maʼlumot va yiğğanlaringiz öçiriladi.',
+    'Hisob öçirilsa, hamma qurilmada çiqasiz; 14 kun içida yana kirsangiz, bekor böladi. Keyin ism, tuğilgan sana, kiriş usullari va mulkingiz öçiriladi. Pul, tajriba, rozilik, şikoyat va jazo yozuvlari nomsiz qoladi; jazo amalda bölsa, kiriş usuli u tugagunça saqlanadi.',
   'account.delete.note.guest': 'Mehmon hisobi öçirilsa, yiğğanlaringiz yöqoladi va ularni qaytarib bölmaydi.',
   'account.delete.done': 'Hisob {days} kundan keyin öçiriladi. Şu muddatda yana kirsangiz, bekor böladi.',
-  'account.delete.done.guest': 'Mehmon hisobi bir soat içida öçiriladi.',
+  'account.delete.done.guest': 'Mehmon hisobi taxminan ikki soat içida öçiriladi.',
+  'account.delete.unknown':
+    'Javob kelmadi. Hisob öçirişga allaqaçon qöyilgan bölişi mumkin: yana kirsangiz, öçiriş bekor böladi.',
+  'account.delete.unknown.guest': 'Javob kelmadi. Mehmon hisobi öçirişga allaqaçon qöyilgan bölişi mumkin.',
+  'account.data.ended': 'Seans tugagan.',
+  'account.too-fast': 'Sörovlar juda köp. Bir daqiqadan keyin urinib köring.',
   'account.done': 'Tayyor.',
   'account.out': 'Çiqdingiz.',
   'account.unreached': 'Bu qurilmada çiqdingiz, lekin serverga xabar yetmadi.',

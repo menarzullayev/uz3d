@@ -7,6 +7,8 @@ test('each refusal of the account service has its own words', () => {
   assert.equal(said('switched'), 'account.why.switched');
   assert.equal(said('unreached'), 'account.why.failed');
   assert.equal(said({ status: 403, data: { message: 'sign in again first' } }), 'account.data.stale');
-  assert.equal(said({ status: 429, data: undefined }), 'account.export.many');
+  assert.equal(said({ status: 401, data: undefined }), 'account.data.ended');
+  assert.equal(said({ status: 429, data: { message: 'too many exports' } }), 'account.export.many');
+  assert.equal(said({ status: 429, data: undefined }), 'account.too-fast');
   assert.equal(said({ status: 500, data: undefined }), 'account.why.failed');
 });

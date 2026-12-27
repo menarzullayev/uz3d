@@ -67,6 +67,8 @@ function AccountWindow({ lang, account, line, onClose }: Props) {
   // the old account and its buttons go away first: nothing is pressed for an account that is not on the screen
   const ask = () => {
     setMe(null);
+    // said about the account that was shown
+    setNote(undefined);
     void account.me().then(setMe);
   };
   const hear = (r: Result) => {
@@ -88,14 +90,17 @@ function AccountWindow({ lang, account, line, onClose }: Props) {
 
   const fail = (reply: Reply) => {
     setBusy(false);
-    setNote(why(reply));
-    // another window changed the account, or the session has ended: show who it is now
-    if (reply === 'switched' || (typeof reply !== 'string' && reply.status === 401)) ask();
+    // another window changed the account, or the session has ended: the section goes, so it is said at the top
+    if (reply === 'switched' || (typeof reply !== 'string' && reply.status === 401)) {
+      setSaid(why(reply));
+      ask();
+    } else setNote(why(reply));
   };
   const download = async () => {
     setBusy(true);
     const reply = await account.request('GET', '/me/export');
-    if (typeof reply === 'string' || reply.status !== 200) return fail(reply);
+    // a file too long for the line arrives as no data: that is not a download
+    if (typeof reply === 'string' || reply.status !== 200 || reply.data === undefined) return fail(reply);
     setBusy(false);
     saveFile(reply.data);
     setNote('account.export.done');
@@ -103,11 +108,19 @@ function AccountWindow({ lang, account, line, onClose }: Props) {
   const remove = async ({ code, state }: Me) => {
     setBusy(true);
     const reply = await account.request('POST', '/me/delete', { confirm: code });
+    // no answer: it may have been done, and saying it failed could cost the account
+    if (reply === 'unreached') {
+      setBusy(false);
+      setSaid(state === 'guest' ? 'account.delete.unknown.guest' : 'account.delete.unknown');
+      return ask();
+    }
     if (typeof reply === 'string' || reply.status !== 200) return fail(reply);
     // the service has ended every session: this device forgets its own
     await account.logout();
     setBusy(false);
-    setDays(Math.round((Date.parse((reply.data as { due: string }).due) - Date.now()) / 86_400_000));
+    // 14 days is the service's wait for a signed-in account, should the answer's body be lost
+    const due = Date.parse((reply.data as { due?: string } | undefined)?.due ?? '');
+    setDays(due ? Math.round((due - Date.now()) / 86_400_000) : 14);
     setSaid(state === 'guest' ? 'account.delete.done.guest' : 'account.delete.done');
     setNote(undefined);
     setMe(null);
