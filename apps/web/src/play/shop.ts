@@ -76,6 +76,20 @@ export function createShopCard(
     b.textContent = t('play.box.open', { price: box.price });
     b.disabled = !!box.closed;
     if (box.closed) add('p', inside).textContent = t(`play.refused.${box.closed}`);
+    // The buyer's own openings, newest first, with the numbers each can be checked by.
+    if (!box.history?.length) return;
+    add('p', inside).textContent = t('play.box.history');
+    for (const o of [...box.history].reverse()) {
+      add('p', inside).textContent = t('play.box.opened', {
+        // Tashkent's time, as the limits count.
+        when: new Date(o.at + 5 * 3_600_000).toISOString().slice(0, 16).replace('T', ' '),
+        paint: paint(o.code),
+        price: o.price,
+        roll: o.roll.toFixed(11),
+        table: o.table,
+        pool: o.pool.map(paint).join(', '),
+      });
+    }
   };
 
   addEventListener('keydown', (e) => {

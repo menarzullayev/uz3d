@@ -25,11 +25,30 @@ export const PAINT_CODES = Object.keys(PAINTS) as [PaintCode, ...PaintCode[]];
 /** A box, and how much may go on boxes in one Tashkent day and one calendar month. */
 export const BOX = { price: 150_000, perDay: 450_000, perMonth: 1_500_000 } as const;
 
-/** A row of game.loot_opening, as far as the limits need it. */
+/**
+ * A row of game.loot_opening. The rules hand over all of it, so that an opening can be proved: `drawBox` over `pool`
+ * with `roll` gives `code` again. A stored one may carry only what the limits need.
+ */
 export interface Opening {
   at: number;
   price: number;
+  /** The odds table drawn from, `BOX_TABLE` of that time. */
+  table?: string;
+  /** The number drawn, from 0 up to 1, to 11 places. */
+  roll?: number;
+  /** What could come out, in the table's order: a box never gives what the buyer has. */
+  pool?: PaintCode[];
+  code?: PaintCode;
 }
+
+/** FNV-1a: a short name for a text, not a signature. */
+const hash = (text: string) => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+  return h.toString(16).padStart(8, '0');
+};
+/** Names the odds table: it changes with any colour or weight. */
+export const BOX_TABLE = hash(PAINT_CODES.map((code) => `${code}:${PAINTS[code].weight}`).join());
 
 const month = (ms: number) => new Date(ms + 5 * 3_600_000).toISOString().slice(0, 7);
 export const boxSpent = (openings: readonly Opening[], now: number) => {
@@ -56,6 +75,8 @@ interface Member {
   player: string;
   adult: boolean;
   guest: boolean;
+  /** A guest, with a ticket or without. */
+  visitor: boolean;
 }
 type Command = Extract<PlayCommand, { type: 'shop' }>;
 interface Change {
@@ -64,7 +85,7 @@ interface Change {
   /** game.inventory: a colour got, bought or from a box. */
   item?: PaintCode;
   /** game.loot_opening */
-  opening?: Opening;
+  opening?: Required<Opening>;
 }
 
 export function createShop(
@@ -86,7 +107,7 @@ export function createShop(
   const closed = (me: Member, now: number) => {
     if (!me.adult) return 'box-age';
     // A limit that a restart or coming back forgets is no limit.
-    if (!o.keepsItems || me.guest) return 'shop-not-yet';
+    if (!o.keepsItems || me.visitor) return 'shop-not-yet';
     if (!left(owned(me.player)).length) return 'box-empty';
     const spent = boxSpent(openings.get(me.player) ?? [], now);
     if (spent.day + BOX.price > BOX.perDay) return 'box-day';
@@ -104,7 +125,17 @@ export function createShop(
         price: PAINTS[code].price,
         owned: have.has(code),
       })),
-      box: { ...BOX, odds: boxOdds(have), spentDay: spent.day, spentMonth: spent.month, closed: closed(me, now) },
+      box: {
+        ...BOX,
+        odds: boxOdds(have),
+        spentDay: spent.day,
+        spentMonth: spent.month,
+        closed: closed(me, now),
+        // Only a whole record is shown: a stored one may carry what the limits need and no more.
+        history: (openings.get(me.player) ?? []).filter(
+          (o): o is Required<Opening> => !!(o.code && o.table && o.pool) && o.roll !== undefined,
+        ),
+      },
     };
   };
 
@@ -139,8 +170,11 @@ export function createShop(
     if (why) return why;
     const rows = pay(id, me, `box:${me.player}:${now}`, 'loot_box', BOX.price);
     if (typeof rows === 'string') return rows;
-    const code = drawBox(owned(me.player), o.random())!;
-    const opening = { at: now, price: BOX.price };
+    // Cut to what the record holds before it is used, so that the draw can be done again from the record.
+    const roll = Math.floor(o.random() * 1e11) / 1e11;
+    const pool = left(owned(me.player));
+    const code = drawBox(owned(me.player), roll)!;
+    const opening = { at: now, price: BOX.price, table: BOX_TABLE, roll, pool, code };
     openings.set(me.player, [...(openings.get(me.player) ?? []), opening]);
     give(me, code);
     o.store?.({ player: me.player, rows, item: code, opening });
