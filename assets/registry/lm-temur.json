@@ -10,9 +10,9 @@
     "low": [
       {
         "path": "landmarks/lm-temur/low-0.glb",
-        "bytes": 28980,
-        "sha256": "bf2d17b2f848141a21bfcaa2d4d14a785c9d15170ff5e3903102cc4317c7a1fe",
-        "triangles": 3626
+        "bytes": 31812,
+        "sha256": "0debeb019ecb99f668b31c8207e389ffa53b58f4341f14e58f8dcf7141a20b53",
+        "triangles": 4038
       },
       {
         "path": "landmarks/lm-temur/low-1.glb",
@@ -30,9 +30,9 @@
     "mid": [
       {
         "path": "landmarks/lm-temur/low-0.glb",
-        "bytes": 28980,
-        "sha256": "bf2d17b2f848141a21bfcaa2d4d14a785c9d15170ff5e3903102cc4317c7a1fe",
-        "triangles": 3626
+        "bytes": 31812,
+        "sha256": "0debeb019ecb99f668b31c8207e389ffa53b58f4341f14e58f8dcf7141a20b53",
+        "triangles": 4038
       },
       {
         "path": "landmarks/lm-temur/low-1.glb",
@@ -50,9 +50,9 @@
     "high": [
       {
         "path": "landmarks/lm-temur/low-0.glb",
-        "bytes": 28980,
-        "sha256": "bf2d17b2f848141a21bfcaa2d4d14a785c9d15170ff5e3903102cc4317c7a1fe",
-        "triangles": 3626
+        "bytes": 31812,
+        "sha256": "0debeb019ecb99f668b31c8207e389ffa53b58f4341f14e58f8dcf7141a20b53",
+        "triangles": 4038
       },
       {
         "path": "landmarks/lm-temur/low-1.glb",
@@ -86,6 +86,12 @@
       "author": "OpenStreetMap contributors",
       "url": "https://www.openstreetmap.org/copyright",
       "date": "2026-12-25"
+    },
+    {
+      "title": "Pedestal inscription as photographed: Equestrian statue of Timur in Tashkent.jpg",
+      "author": "შალვა მინდაძე 11",
+      "url": "https://commons.wikimedia.org/wiki/File:Equestrian_statue_of_Timur_in_Tashkent.jpg",
+      "date": "2026-12-27"
     }
   ]
 }

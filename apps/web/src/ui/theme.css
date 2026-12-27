@@ -510,3 +510,14 @@ button.uz-row:hover {
 .uz-account details > * {
   margin-top: var(--uz-gap);
 }
+
+.uz-sanctions ul {
+  list-style: none;
+  padding: 0;
+}
+
+.uz-sanctions li {
+  border-left: 4px solid var(--uz-apricot);
+  padding-left: var(--uz-gap);
+  margin-bottom: var(--uz-gap);
+}

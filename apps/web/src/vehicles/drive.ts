@@ -214,6 +214,7 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet, solid: 
   if (ctx.params.has('debug')) Object.assign(window, { uz3dDrive: { keys, physics, player, place } });
 
   const input: Input = { gas: 0, brake: 0, steer: 0, hand: false };
+  let outside = false;
   const eye = new THREE.Vector3();
   const want = new THREE.Vector3();
   const aim = new THREE.Vector3();
@@ -222,11 +223,15 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet, solid: 
     tell();
     signals?.update();
     if (player.onFoot) {
+      // The bits of the lamps mean a gesture on foot. Only once: from then on `people` writes them.
+      if (!outside) player.flags = 0;
+      outside = true;
       // Nothing may push the car: for the server it stands where it was left, and only there one gets in again.
       // The flags of somebody on foot are written by `people`.
       player.gas = player.steer = 0;
       return;
     }
+    outside = false;
     input.gas = +keys.has('w');
     input.brake = +keys.has('s');
     input.steer = +keys.has('a') - +keys.has('d');

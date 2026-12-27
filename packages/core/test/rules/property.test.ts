@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { deedLimit, distanceTo, PROPERTY, priceOf, rentDue } from '../../src/rules/index.ts';
+import { deedLimit, distanceTo, PROPERTY, priceOf, renovationCost, rentDue, resaleOf } from '../../src/rules/index.ts';
 import { DAY, house, houses, market, START } from './market.ts';
 
 test('the price grows with the floor area, the floors and nearness to the centre', () => {
@@ -45,6 +45,33 @@ test('it is bought from in front of it, with enough money, up to the limit of th
     if (i < 2) rich.buy(1, id);
     else assert.equal(rich.refused(1, { type: 'property', do: 'buy', building: id }), 'too-many');
   }
+});
+
+test('renovating costs money, raises the rent three times at most and gives nothing back on sale', () => {
+  const unkept = market(undefined, [], false, false);
+  unkept.buy(1, 'a');
+  assert.equal(unkept.refused(1, { type: 'property', do: 'renovate', building: 'a' }), 'repair-not-yet');
+  const m = market();
+  const price = priceOf(houses[0]);
+  m.buy(1, 'a');
+  m.pass(2 * DAY);
+  const before = m.of(m.say(1, { type: 'property', do: 'look' }), 'building');
+  assert.equal(before.renovate, renovationCost(price));
+  const events = m.say(1, { type: 'property', do: 'renovate', building: 'a' });
+  assert.deepEqual([m.of(events, 'money').delta, m.of(events, 'money').reason], [-renovationCost(price), 'repair']);
+  const after = m.of(events, 'building');
+  assert.equal(after.level, 1);
+  assert.equal(after.rentPerDay, Math.floor(price * PROPERTY.rentPerDay * 1.1));
+  assert.ok(after.due <= before.due && before.due - after.due <= 1, 'what had gathered stays');
+  for (const level of [2, 3]) {
+    m.pass(1);
+    assert.equal(m.of(m.say(1, { type: 'property', do: 'renovate', building: 'a' }), 'building').level, level);
+  }
+  assert.equal(m.refused(1, { type: 'property', do: 'renovate', building: 'a' }), 'renovated');
+  assert.equal(m.refused(2, { type: 'property', do: 'renovate', building: 'a' }), 'not-yours');
+  assert.equal(m.of(m.say(1, { type: 'property', do: 'look' }), 'building').renovate, undefined);
+  const sold = m.say(1, { type: 'property', do: 'sell', building: 'a' });
+  assert.ok(m.of(sold, 'money').delta < resaleOf(price) + before.due * 2, 'what was spent is gone');
 });
 
 test('selling makes room under the limit', () => {

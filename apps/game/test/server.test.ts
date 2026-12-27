@@ -14,6 +14,7 @@ import {
   writeInput,
   writeSlow,
 } from '@uz3d/core';
+import { startPlaces } from '../src/city.ts';
 import { findFeatures, type GameCtx, type GameFeature } from '../src/feature.ts';
 import { startServer } from '../src/server.ts';
 
@@ -406,4 +407,26 @@ test('a feature that never answers holds neither the player nor the shutdown', a
   await s.stop();
   assert.ok(performance.now() - t < 1000);
   assert.deepEqual(seen, ['join', 'leave', 'stop']);
+});
+
+test('those who come to one place are told places apart, and are put there', async () => {
+  const road = { drive: true, bridge: false, tunnel: false, kind: 'primary', lanes: [1, 1], width: 8 } as const;
+  const s = await startServer({
+    ...plain,
+    spawn: [0, 0.7, 2, Math.PI / 2],
+    place: startPlaces([{ ...road, lanes: [1, 1], line: [-200, 0, 200, 0] }]),
+  });
+  const places: [number, number, number, number][] = [];
+  for (let i = 0; i < 4; i++) {
+    const c = await connect(s.port);
+    c.say({ type: 'hello', protocol: PROTOCOL });
+    const w = await until(() => c.slow.find((m) => m.type === 'welcome'), 'welcome');
+    places.push(w.spawn);
+    const me = await until(() => c.snapshot(), 'a snapshot');
+    assert.ok(Math.hypot(me.me.x - w.spawn[0], me.me.z - w.spawn[2]) < 0.1, 'stands where it was told');
+  }
+  assert.deepEqual(places[0], [0, 0.7, 2, Math.PI / 2], 'the first gets the place itself');
+  for (const [i, a] of places.entries())
+    for (const b of places.slice(i + 1)) assert.ok(Math.hypot(a[0] - b[0], a[2] - b[2]) >= 8, `${a} and ${b}`);
+  await s.stop();
 });
