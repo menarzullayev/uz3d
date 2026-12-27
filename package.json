@@ -15,7 +15,8 @@
     "test": "pnpm -r --parallel --if-present test",
     "secrets": "node tools/secrets.mjs",
     "owners": "node tools/owners.mjs",
-    "check": "pnpm secrets && pnpm lint && pnpm types && pnpm test && pnpm build",
+    "check": "pnpm secrets && pnpm lint && python tools/gpu.py --tekshiruv check -- pnpm check:heavy",
+    "check:heavy": "pnpm types && pnpm test && pnpm build",
     "prepare": "node tools/prepare.mjs"
   },
   "devDependencies": {

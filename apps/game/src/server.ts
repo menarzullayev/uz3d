@@ -365,7 +365,7 @@ export async function startServer(o: Options) {
       if (m.type === 'chat') {
         c.slowLeft -= CHAT_COST - 1;
         const hears = (to: Player) =>
-          !to.undeclared && features.every((f) => guard(f.name, () => f.hears?.(to, player)) !== false);
+          !to.undeclared && features.every((f) => !f.hears || guard(f.name, () => f.hears!(to, player)) === true);
         if (!hears(player)) return void send(ws, { type: 'error', code: 'muted' });
         const packet = writeSlow({ type: 'chat', from: player.body.id, text: m.text });
         ws.send(packet, true);
@@ -428,10 +428,14 @@ export async function startServer(o: Options) {
   });
 
   /** Whether `me` is not told who drives, or parked, this body. */
+  const hiding = features.filter((f) => f.hides);
   const hidden = (b: Body, me: Player) => {
-    const of = players.get((b.owner ?? b).id)?.getUserData().player;
+    const driver = b.owner ?? b;
+    // for all but the few with a block this ends it: two fields read for every body in sight
+    if (me.body.plain && driver.plain) return false;
+    const of = players.get(driver.id)?.getUserData().player;
     if (!of || of === me) return false;
-    return features.some((f) => f.hides && guard(f.name, () => f.hides!(of, me)) !== false);
+    return hiding.some((f) => guard(f.name, () => f.hides!(of, me)) !== false);
   };
 
   let ticks = 0;
@@ -440,6 +444,10 @@ export async function startServer(o: Options) {
     const time = clock();
     const fresh = ++ticks % TICK === 0;
     for (const f of features) guard(f.name, () => f.tick?.(1 / TICK));
+    for (const ws of sockets) {
+      const p = ws.getUserData().player;
+      if (p) p.body.plain = hiding.every((f) => guard(f.name, () => f.plain?.(p)) === true);
+    }
     world.index();
     // Found once, when a body leaves: looking through all that everybody knows, every tick, grew with the city.
     for (const b of world.takeLeft())

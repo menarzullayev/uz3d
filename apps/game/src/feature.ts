@@ -62,6 +62,8 @@ export interface GameFeature {
   mayPaint?(p: Player, paint: number): boolean;
   /** True: `to` is not told the name, number plate and code of `of`; the car itself is seen. Anything but false hides. */
   hides?(of: Player, to: Player): boolean;
+  /** True: nothing is hidden between this player and another who is also true. Asked once a tick, so `hides` is not. */
+  plain?(p: Player): boolean;
   /** 15 times a second, dt in seconds. Not awaited. */
   tick?(dt: number): void;
   /** The server is going down: save what must not be lost. Everybody has left before. */

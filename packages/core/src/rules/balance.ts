@@ -4,6 +4,16 @@
  * Not exported from the index: nothing of the game needs it.
  */
 
+import {
+  BUSINESS,
+  BUSINESS_KINDS,
+  hire,
+  openBusiness,
+  orderSupplies,
+  TRADE,
+  type Traded,
+  takeTill,
+} from './business.ts';
 import { foundReward, gatesReward, newAlbum, PLACES, photoReward } from './explore.ts';
 import { BUS, FRAGILE, fareFor, fuelFor, JOB, type Job, type JobKind, jobReward, RACE, TOUR, tipFor } from './jobs.ts';
 import { type Book, newBook, openWallet, type Reason, transfer, worldAccount } from './ledger.ts';
@@ -80,8 +90,11 @@ export interface Report {
   perHour: Record<JobKind, number>;
   /** Days of rent that pay a building back. */
   paybackDays: number;
-  /** Gross sums of the last ten days: what work and places paid, what rent paid, what went into buildings. */
-  last: { work: number; rent: number; bought: number };
+  /**
+   * Sums of the last ten days: what work and places paid, what rent paid, what businesses brought over their supplies,
+   * what went into buildings.
+   */
+  last: { work: number; rent: number; trade: number; bought: number };
   deeds: number;
   /** Share of players who own as many buildings as their level allows: they have nothing left to spend on. */
   full: number;
@@ -126,7 +139,7 @@ export function simulate(o: SimOptions): Report {
 
   const everything = newAlbum({ found: PLACES.map((p) => p.code), photos: [] });
   const snapshots: Snapshot[] = [];
-  const last = { work: 0, rent: 0, bought: 0 };
+  const last = { work: 0, rent: 0, trade: 0, bought: 0 };
   for (let day = 1; day <= o.days; day++) {
     const now = start + (day - 1) * 86_400_000;
     for (const sim of sims) {
@@ -174,6 +187,23 @@ export function simulate(o: SimOptions): Report {
       for (const deed of estate.owned(sim.player)) {
         const got = estate.collect(sim.player, deed.building, now);
         if (got.ok && late) last.rent += got.amount;
+      }
+      // Businesses, the dearest the money reaches, fully staffed and supplied once a visit.
+      for (let deed of estate.owned(sim.player)) {
+        const act = (deal: Traded) => {
+          if (deal.ok) estate.keep((deed = deal.deed));
+          return deal;
+        };
+        if (!deed.business) {
+          const money = book.balances.get(sim.player)!;
+          const kind = BUSINESS_KINDS.findLast((k) => BUSINESS[k].setup <= money);
+          if (!kind || !act(openBusiness(book, deed, kind, estate.owned(sim.player), now)).ok) continue;
+        }
+        for (let i = 0; i < TRADE.hands; i++) act(hire(book, deed, now));
+        // Opening and hiring are investments, not part of what a business brings.
+        for (const deal of [act(takeTill(book, deed, now)), act(orderSupplies(book, deed, TRADE.order, now))]) {
+          if (deal.ok && late) for (const row of deal.rows) last.trade += row.delta;
+        }
       }
       // An investor: while there is room, buys the dearest building the money reaches.
       while (estate.owned(sim.player).length < deedLimit(levelOf(sim.progress.xp))) {

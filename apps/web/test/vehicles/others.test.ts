@@ -87,6 +87,27 @@ test('people and strangers are left out, cars stand on their wheels, lamps follo
   update(0.016);
   assert.equal(drawn.length, 0);
   assert.equal(lamps.count, 4, 'own headlights and tail lamps');
+  // A bus with both indicators on stands at a stop: its two doors open (four boxes each) and nothing blinks.
+  player.flags = 0;
+  others = [car(9, 'traffic', 'bus-man', 10, Flag.Left | Flag.Right)];
+  update(0.4);
+  assert.equal(lamps.count, 8);
+  const leaf = (n: number) => {
+    const m = new THREE.Matrix4();
+    lamps.getMatrixAt(n, m);
+    return [m.elements[12] - 10, m.elements[14]];
+  };
+  const half = leaf(2);
+  update(0.4);
+  const open = leaf(2);
+  assert.ok(open[0] < -0.9, 'on the right side');
+  assert.ok(open[1] < half[1], 'the rear leaf slides on to the rear');
+  others = [car(9, 'traffic', 'bus-man', 10)];
+  update(0.4);
+  assert.equal(lamps.count, 8, 'still closing');
+  update(0.5);
+  assert.equal(lamps.count, 0);
+  player.flags = Flag.Lights;
   // In the small flat city a car stands on the ground, whatever height the server has for it.
   ctx.params.set('world', 'prototype');
   others = [car(7, 'traffic', 'car-damas', 10)];

@@ -48,6 +48,8 @@ export interface Body extends Seen {
   car?: Body;
   /** Of a parked car: the player who got out of it. */
   owner?: Body;
+  /** Of a player, as of this tick: `GameFeature.plain` of every feature that hides. */
+  plain?: boolean;
   /** When the player last got in or out. */
   door: number;
   /** Since when the client has been saying that it sits while its car is out of reach. */

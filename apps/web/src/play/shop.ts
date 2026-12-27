@@ -68,6 +68,15 @@ export function createShopCard(
       b.textContent = p.owned ? t('play.shop.owned') : t('play.shop.price', { price: p.price });
       b.disabled = p.owned;
     }
+    // Said here so that a racer knows what a gold medal is for.
+    for (const p of shelf.prizes) {
+      const line = add('p', inside);
+      const swatch = add('span', line);
+      swatch.textContent = '■ ';
+      swatch.style.color = `#${p.color.toString(16).padStart(6, '0')}`;
+      swatch.setAttribute('aria-hidden', 'true');
+      add('span', line).textContent = `${paint(p.code)}: ${t(p.owned ? 'play.shop.owned' : 'play.prize.how')}`;
+    }
     const { box } = shelf;
     const odds = box.odds.map(([code, percent]) => `${paint(code)} ${percent}%`).join(', ');
     add('p', inside).textContent = t('play.box.odds', { odds });
@@ -108,9 +117,11 @@ export function createShopCard(
       if (e.type === 'me')
         send({ type: 'shop', do: 'look' }); // for the colours already owned
       else if (e.type === 'paint') say(t('play.box.got', { paint: paint(e.code) }));
+      else if (e.type === 'prize') say(t('play.prize.got', { paint: paint(e.code) }));
       else if (e.type === 'shop') {
         shelf = e;
-        wardrobe.paints.splice(0, wardrobe.paints.length, ...e.paints.filter((p) => p.owned).map((p) => p.color));
+        const mine = [...e.paints, ...e.prizes].filter((p) => p.owned);
+        wardrobe.paints.splice(0, wardrobe.paints.length, ...mine.map((p) => p.color));
         draw();
       }
     },

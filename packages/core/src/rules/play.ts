@@ -395,7 +395,7 @@ export function createPlay(o: PlayOptions) {
     if (cmd.do === 'open' && !seat.guest && !o.keepsBusiness) return refuse('not-yet');
     const deal =
       cmd.do === 'open'
-        ? openBusiness(book, deed, cmd.kind, now)
+        ? openBusiness(book, deed, cmd.kind, estate.owned(seat.player), now)
         : cmd.do === 'hire'
           ? hire(book, deed, now)
           : orderSupplies(book, deed, cmd.hours, now);
@@ -488,6 +488,8 @@ export function createPlay(o: PlayOptions) {
     );
     o.send(id, [report(seat, job, now), ...(paid?.events ?? []), ...spent]);
     if (job.state === 'done') together(seat, now);
+    // A gold medal: the money is small, the colour is not sold anywhere.
+    if (job.kind === 'race' && job.state === 'done' && job.rating === 3) shop.award(id, 'chempion', now);
   };
 
   /** Driving a job took fuel. Somebody with less than that in the wallet drives on what is in the tank. */
