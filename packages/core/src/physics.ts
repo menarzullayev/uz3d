@@ -419,6 +419,7 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
     const q = quat(yaw),
       road = ground(x, z);
     heading = yaw;
+    spot = undefined;
     unplaced = y === undefined && !road;
     y ??= (road?.y ?? 0) + me.ride + 0.02;
     me.body.setTranslation({ x, y, z }, true);
@@ -572,8 +573,12 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
             spot = speed < 0.1 ? { x: at.x, z: at.z } : undefined;
           const dx = spot ? at.x - spot.x : 0,
             dz = spot ? at.z - spot.z : 0;
-          x = v.spec.mass * (G * u.f.y - clamp(u.vf * 8 + (dx * u.f.x + dz * u.f.z) * 16, -3, 3));
-          y = v.spec.mass * (G * u.s.y - clamp(u.vl * 10 + (dx * u.s.x + dz * u.s.z) * 25, -3, 3));
+          // The hand brake is as strong as ever, a slide is stopped as hard as tyres stop one, and a car still turning
+          // keeps the sideways speed its wheels give it.
+          const most = i.hand ? 4.4 : 3,
+            side = u.vl - ((u.vf * Math.tan(d)) / (v.a + v.b)) * v.b;
+          x = v.spec.mass * (G * u.f.y - clamp(u.vf * 8 + (dx * u.f.x + dz * u.f.z) * 16, -most, most));
+          y = v.spec.mass * (G * u.s.y - clamp(side * 10 + (dx * u.s.x + dz * u.s.z) * 25, -9, 9));
         } else spot = undefined;
         body.applyImpulse(
           { x: (u.f.x * x + u.s.x * y) * k, y: (u.f.y * x + u.s.y * y) * k, z: (u.f.z * x + u.s.z * y) * k },
