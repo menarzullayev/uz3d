@@ -6,6 +6,7 @@ import type { Ctx } from '../engine/feature.ts';
 import { followTiles } from '../vehicles/tiles.ts';
 import { clockText, type Picture, paint, startMap } from './minimap.ts';
 import { openOnce } from './open.ts';
+import { createRenewal } from './renew.ts';
 import { boundsOf, overview, tileStreets } from './roads.ts';
 import { bindStick } from './stick.ts';
 import { createWaypoint } from './waypoint.ts';
@@ -114,9 +115,20 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
   // Listened to from the moment the server places the player, which comes before the album. This starts before the line
   // does (`net` waits for the cars), so the greeting cannot go by unheard.
   let listening = false;
+  // the version of the city the server has read
+  let served: string | undefined;
+  const renewal = createRenewal(
+    () => {
+      byId('renewed').textContent = translate(lang, 'city.renewed');
+    },
+    () => location.reload(),
+  );
   ctx.on('net:place', () => {
     if (listening) return;
     listening = true;
+    ctx.find('link')?.on('welcome', (m) => {
+      served = m.tiles;
+    });
     ctx.find('link')?.on('play', ({ events }) => {
       for (const e of events) {
         if (e.type === 'album') found = new Set(e.places.filter((p) => p.found).map((p) => p.code));
@@ -163,6 +175,9 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
     show();
     waited += dt;
     const player = ctx.find('player');
+    // still: not moving, and not in the middle of typing into a window
+    const still = () => Math.abs(player?.speed ?? 0) < 0.5 && !document.querySelector('dialog[open]');
+    renewal(served, ctx.find('cityManifest')?.version, still, dt);
     if (waited < every || !player) return;
     waypoint.move(waited, player.position.x, player.position.z);
     help.hidden = (toldFor[Number(walking)] -= waited) < 0;

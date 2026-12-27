@@ -14,6 +14,7 @@ import {
   writeInput,
   writeSlow,
 } from '@uz3d/core';
+import { isPlate } from '@uz3d/core/physics/plates';
 import { startPlaces } from '../src/city.ts';
 import { findFeatures, type GameCtx, type GameFeature } from '../src/feature.ts';
 import { startServer } from '../src/server.ts';
@@ -304,6 +305,38 @@ test('an async mistake is counted; a feature that cannot start is left out toget
   await until(() => heard.length, 'the healthy feature works');
   const health = (await (await fetch(`http://127.0.0.1:${s.port}/health`)).json()) as { failures: number };
   assert.deepEqual([heard, health.failures], [['fine'], 3]);
+  await s.stop();
+});
+
+test('welcome names the city read and the own number: an account keeps it, a guest has a new one each visit', async () => {
+  const s = await startServer({
+    ...plain,
+    tiles: 'v7',
+    identify: async (token) => ({ account: token!, guest: token === 'mehmon', name: '', adult: true }),
+  });
+  const visit = async (token: string) => {
+    const c = await connect(s.port);
+    c.say({ type: 'hello', protocol: PROTOCOL, token });
+    const w = await until(() => c.slow.find((m) => m.type === 'welcome'), 'welcome');
+    assert.equal(w.tiles, 'v7');
+    assert.ok(isPlate(w.plate!), w.plate);
+    return { ...c, id: w.id, plate: w.plate };
+  };
+  const other = await visit('watching');
+  const plates: Record<string, (string | undefined)[]> = {};
+  for (const token of ['ali', 'mehmon', 'ali', 'mehmon']) {
+    const c = await visit(token);
+    const seen = await until(
+      () => other.slow.flatMap((m) => (m.type === 'seen' ? m.list : [])).find((l) => l.id === c.id),
+      'the others see the car',
+    );
+    assert.equal(seen.plate, c.plate, 'the number the others read is the own one');
+    (plates[token] ??= []).push(c.plate);
+    c.ws.close();
+    await until(() => s.world.bodies.size === 1, 'gone');
+  }
+  assert.equal(plates.ali![0], plates.ali![1]);
+  assert.notEqual(plates.mehmon![0], plates.mehmon![1]);
   await s.stop();
 });
 

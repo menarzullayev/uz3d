@@ -1,7 +1,8 @@
 // What the server runs on when it is not told, decided from the files that are there; and where somebody without a
 // last place starts in the whole city.
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { cityManifest } from '@uz3d/core';
 
 export type Spawn = [x: number, y: number, z: number, yaw: number];
 
@@ -19,6 +20,15 @@ export function cityDefaults(env: NodeJS.ProcessEnv, assets: string | undefined,
   say(`roads: ${env.GAME_ROADS || 'none'}`);
   say(`traffic: ${env.GAME_ROADS ? env.GAME_TRAFFIC : 0} cars`);
   return roads;
+}
+
+/** The `version` of the city's manifest, or nothing when it cannot be read: then no page is asked to reload. */
+export function cityVersion(assets: string, say: (line: string) => void): string | undefined {
+  try {
+    return cityManifest.parse(JSON.parse(readFileSync(path.join(assets, 'city', 'manifest.json'), 'utf8'))).version;
+  } catch (e) {
+    say(`city: the manifest is not readable, ${(e as Error).message}`);
+  }
 }
 
 interface Street {

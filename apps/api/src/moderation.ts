@@ -97,7 +97,8 @@ const DECIDE = z.strictObject({
 });
 const OUTCOME = z.strictObject({ state: z.enum(['upheld', 'overturned']) });
 const LIFT = z.strictObject({ reason: words(1000) });
-const CASES = z.enum(['open', 'assigned', 'decided', 'appealed', 'closed']).default('open');
+/** `done` is what was decided or closed, the newest first. */
+const CASES = z.enum(['open', 'assigned', 'decided', 'appealed', 'closed', 'done']).default('open');
 const PAGE = z.coerce.number().int().min(0).max(100_000).default(0);
 const PER_PAGE = 100;
 
@@ -388,40 +389,44 @@ export class Moderation {
     await may(this.db.q, s, 'moderation.read');
     // looking is logged as well: these are other people's quarrels
     await this.audit(this.db.q, s, 'moderation.list', 'moderation_case', null, { state, page }, ip);
-    return (
-      this.db.q
-        .selectFrom('social.moderation_case as c')
-        .innerJoin('iam.account as a', 'a.id', 'c.target_account_id')
-        .innerJoin('iam.profile as p', 'p.account_id', 'a.id')
-        .select((e) => [
-          'c.id',
-          'c.priority',
-          'c.state',
-          'c.due_at as due',
-          'a.public_code as player',
-          'p.display_name as name',
-          e
-            .selectFrom('social.report')
-            .select(({ fn }) => fn.countAll<string>().as('n'))
-            .whereRef('case_id', '=', 'c.id')
-            .as('reports'),
-        ])
-        .where('c.state', '=', state)
-        // who reported a moderator, and what they said, is for somebody else to read
-        .where(sql<boolean>`c.target_account_id is distinct from ${s.account}`)
-        .orderBy('c.priority')
-        // guest accounts cost nothing: what somebody who signed in says comes first
-        .orderBy(
-          sql`exists (select 1 from social.report r join iam.account x on x.id = r.reporter_id
+    const done = state === 'done';
+    const list = this.db.q
+      .selectFrom('social.moderation_case as c')
+      .innerJoin('iam.account as a', 'a.id', 'c.target_account_id')
+      .innerJoin('iam.profile as p', 'p.account_id', 'a.id')
+      .select((e) => [
+        'c.id',
+        'c.priority',
+        'c.state',
+        'c.due_at as due',
+        'a.public_code as player',
+        'p.display_name as name',
+        e
+          .selectFrom('social.report')
+          .select(({ fn }) => fn.countAll<string>().as('n'))
+          .whereRef('case_id', '=', 'c.id')
+          .as('reports'),
+      ])
+      .where('c.state', 'in', done ? ['decided', 'closed'] : [state])
+      // who reported a moderator, and what they said, is for somebody else to read
+      .where(sql<boolean>`c.target_account_id is distinct from ${s.account}`);
+    // the last change of a case that is done is what made it so: a decision, or the end of an appeal
+    const sorted = done
+      ? list.select('c.updated_at as at').orderBy('c.updated_at', 'desc')
+      : list
+          .orderBy('c.priority')
+          // guest accounts cost nothing: what somebody who signed in says comes first
+          .orderBy(
+            sql`exists (select 1 from social.report r join iam.account x on x.id = r.reporter_id
           where r.case_id = c.id and x.state <> 'guest')`,
-          'desc',
-        )
-        .orderBy('c.due_at')
-        .orderBy('c.id')
-        .limit(PER_PAGE)
-        .offset(page * PER_PAGE)
-        .execute()
-    );
+            'desc',
+          )
+          .orderBy('c.due_at');
+    return sorted
+      .orderBy('c.id')
+      .limit(PER_PAGE)
+      .offset(page * PER_PAGE)
+      .execute();
   }
 
   async one(s: Session, id: string, ip: string) {
