@@ -21,7 +21,7 @@ const LIMIT = 300_000;
 type Point = [x: number, z: number];
 
 /** Douglas-Peucker: the fewest of the points that stay within `far` of all of them; both ends stay. */
-function simple(points: Point[], far: number): Point[] {
+export function simple(points: Point[], far: number): Point[] {
   if (points.length < 3) return points;
   const [[ax, az], [bx, bz]] = [points[0], points[points.length - 1]];
   const length2 = (bx - ax) ** 2 + (bz - az) ** 2;

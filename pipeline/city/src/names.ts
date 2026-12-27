@@ -96,7 +96,7 @@ function kindOf(tags: Record<string, string>, type: string): Kind | undefined {
 }
 
 /** Station names the map spells wrong. */
-const SPELT: Record<string, string> = { Qipçok: 'Qipçoq', Tolarik: 'Tolariq' };
+export const SPELT: Record<string, string> = { Qipçok: 'Qipçoq', Tolarik: 'Tolariq' };
 
 const cyrillic = (s: string) => /\p{Script=Cyrillic}/u.test(s);
 
