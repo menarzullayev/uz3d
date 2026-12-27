@@ -10,60 +10,60 @@
     "low": [
       {
         "path": "landmarks/lm-nest/low-0.glb",
-        "bytes": 49704,
-        "sha256": "47cbc359bb7370857a9d0fa48d73d1ce36063123e0b7fa9e1b66141ed1188c2b",
+        "bytes": 49568,
+        "sha256": "b9f69b3aea55c07b0dc261d471e6493322d145cbb5ef7f2261fa33d6c5572968",
         "triangles": 4624
       },
       {
         "path": "landmarks/lm-nest/low-1.glb",
-        "bytes": 13376,
-        "sha256": "52d95309adab9bc609f29fab6f9cb50525d654dc3fe7d64ab2fdef9cbbc27e3e",
+        "bytes": 13500,
+        "sha256": "3f7039ea345d32c4fd87b6100a4affec1e828d8cb2cf2047ed38a5643971b657",
         "triangles": 984
       },
       {
         "path": "landmarks/lm-nest/low-2.glb",
-        "bytes": 5712,
-        "sha256": "808371245929fe9b2c1ea233c5199266a49d5f7eb9bdb4471de96897d6ef6006",
+        "bytes": 5808,
+        "sha256": "044a0ed49269ca468751b8bde6452b651718ec3db40624612d190021744364e9",
         "triangles": 288
       }
     ],
     "mid": [
       {
         "path": "landmarks/lm-nest/low-0.glb",
-        "bytes": 49704,
-        "sha256": "47cbc359bb7370857a9d0fa48d73d1ce36063123e0b7fa9e1b66141ed1188c2b",
+        "bytes": 49568,
+        "sha256": "b9f69b3aea55c07b0dc261d471e6493322d145cbb5ef7f2261fa33d6c5572968",
         "triangles": 4624
       },
       {
         "path": "landmarks/lm-nest/low-1.glb",
-        "bytes": 13376,
-        "sha256": "52d95309adab9bc609f29fab6f9cb50525d654dc3fe7d64ab2fdef9cbbc27e3e",
+        "bytes": 13500,
+        "sha256": "3f7039ea345d32c4fd87b6100a4affec1e828d8cb2cf2047ed38a5643971b657",
         "triangles": 984
       },
       {
         "path": "landmarks/lm-nest/low-2.glb",
-        "bytes": 5712,
-        "sha256": "808371245929fe9b2c1ea233c5199266a49d5f7eb9bdb4471de96897d6ef6006",
+        "bytes": 5808,
+        "sha256": "044a0ed49269ca468751b8bde6452b651718ec3db40624612d190021744364e9",
         "triangles": 288
       }
     ],
     "high": [
       {
         "path": "landmarks/lm-nest/low-0.glb",
-        "bytes": 49704,
-        "sha256": "47cbc359bb7370857a9d0fa48d73d1ce36063123e0b7fa9e1b66141ed1188c2b",
+        "bytes": 49568,
+        "sha256": "b9f69b3aea55c07b0dc261d471e6493322d145cbb5ef7f2261fa33d6c5572968",
         "triangles": 4624
       },
       {
         "path": "landmarks/lm-nest/low-1.glb",
-        "bytes": 13376,
-        "sha256": "52d95309adab9bc609f29fab6f9cb50525d654dc3fe7d64ab2fdef9cbbc27e3e",
+        "bytes": 13500,
+        "sha256": "3f7039ea345d32c4fd87b6100a4affec1e828d8cb2cf2047ed38a5643971b657",
         "triangles": 984
       },
       {
         "path": "landmarks/lm-nest/low-2.glb",
-        "bytes": 5712,
-        "sha256": "808371245929fe9b2c1ea233c5199266a49d5f7eb9bdb4471de96897d6ef6006",
+        "bytes": 5808,
+        "sha256": "044a0ed49269ca468751b8bde6452b651718ec3db40624612d190021744364e9",
         "triangles": 288
       }
     ]

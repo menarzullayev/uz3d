@@ -9,7 +9,8 @@ export default function tvtower(k, level) {
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2;
     const out = (r, y) => [Math.sin(a) * r, y, Math.cos(a) * r];
-    k.tube([out(48, 0), out(26, 44), out(12, 76), out(5, 98)], [4.6, 3.4, 2.8, 2], [10, 6, 3][level], WHITE);
+    // The leaning tube ends square to its own axis, so it starts under the ground for the whole foot to stand.
+    k.tube([out(49.5, -3), out(26, 44), out(12, 76), out(5, 98)], [4.6, 3.4, 2.8, 2], [10, 6, 3][level], WHITE);
   }
   k.cylinder(4.6, 7, 100, sides, WHITE);
   /** A round gallery: a flared floor, a band of windows and a sloping roof. */

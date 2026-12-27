@@ -13,6 +13,6 @@ export default function nbu(k, level, { outline }) {
   k.prism(offset(outline, -5), 91.4, 5, GLASS);
   k.prism(offset(outline, -5.5), 96.4, 1, WHITE);
   const front = Math.max(...outline.map(([, z]) => z));
-  k.box(7, 100, 3, WHITE, [0, 0, front - 0.5]);
+  k.box(7, 100, 4, WHITE, [0, 0, front - 1]);
   if (level === 0) k.cylinder(0.25, 0.4, 9, 6, WHITE, [0, 97.4, 0]);
 }
