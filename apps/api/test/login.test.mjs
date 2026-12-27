@@ -125,21 +125,6 @@ test('a guest keeps the account, gets a new token and can add both providers', a
   assert.equal((await identities(g.account.code)).length, 2);
 });
 
-test('a guest under a sanction cannot sign in, which would let them log out of it', async () => {
-  await signIn(idToken('g-held-owner'));
-  const g = await guest();
-  await db.query(
-    `insert into social.sanction (account_id, kind, reason, active)
-     select id, 'text_mute', '{"uz":"x"}', tstzrange(now(), now() + interval '1 day')
-     from iam.account where public_code = $1`,
-    [g.account.code],
-  );
-  assert.equal((await signIn(idToken('g-held'), { token: g.token })).status, 423);
-  // not told that the sign-in is another account's either: the menu would then leave this guest and go there
-  assert.equal((await signIn(idToken('g-held-owner'), { token: g.token })).status, 423);
-  assert.equal((await rows('select 1 from iam.identity where subject = $1', ['g-held'])).length, 0);
-});
-
 test('a sign-in is never moved between accounts, and there is one per provider', async () => {
   const owner = await signIn(idToken('g-3'));
   const g = await guest();

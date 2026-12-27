@@ -120,10 +120,16 @@ kassir `POST /staff/refunds` bilan yozib qöyadi. Kassir — `cashier` roli va o
 seans qoladi, sababni körib ariza berişi mumkin. `text_mute` va blok öyin chatiga ta'sir qiladi. `voice_mute`,
 `trade_lock` yozib qöyiladi, hali qöllanmaydi.
 
-Çipta bilan kirgan mehmonning ham ochiq kodi bor: uni boşqalar koradi, şikoyat qiladi va bloklaydi, nazoratçi
-jazolaydi. Jazo (ogohlantirişdan boşqa) amal qilayotgan mehmon çiqa olmaydi, öçirişni soray olmaydi va Google yoki Telegram ni ulay olmaydi (`423`):
-uni brauzeriga bog'laydigan yagona narsa — seansi, barmoq izi olinmaydi. Brauzer xotirasini tozalagan odam yangi
-mehmon boladi. Oçiq işga şu odamdan yangi matn kelsa qoşiladi, takrori qoşilmaydi (kuniga 3 ta); bitta odamdan 5 tadan keyin faqat yangi turdagi şikoyat qöşiladi.
+Mehmonning ochiq kodi serverdan boşqalarga çiqmaydi (`code` chiptada va yaqindagilarda — har taşrifda yangi,
+akkaunt va kun muhrlangan 62 belgi; 30 kundan eski yoki buzilgani `400`). Şu kod bilan `POST /reports` va
+`/blocks` ishlaydi, hammasi akkaunt boyiça saqlanadi. Mehmonligida bloklangan yoki şikoyat qilingan odam
+royxatda va eksportda keyin ham mehmon boladi (`Mehmon`, sana; kod faqat blokdan çiqariş uçun). Oçiq işga
+şu odamdan yangi matn kelsa qoşiladi, takrori qoşilmaydi (kuniga 3 ta); bitta odamdan 5 tadan keyin faqat
+yangi turdagi şikoyat qoşiladi.
+
+Jazo mehmonning çiqişiga va öçirtirişiga toşqinlik qilmaydi. Öçirilgan mehmondan jazo yozuvi (tur, sabab,
+muddat) qoladi, muddatsizi bir yildan keyin tugaydi va öçadi. Oyinga kirmagan mehmon 30 kundan keyin
+tozalanadi, faqat oçiq işi yoki amaldagi jazosi bolsa qoladi.
 
 Nazoratçi rolini faqat baza egasi qölda beradi (mehmon bölmagan, ochiq akkauntga):
 

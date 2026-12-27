@@ -24,8 +24,9 @@ import { network } from '@uz3d/game/network';
 import type { FastifyRequest } from 'fastify';
 import { type Kysely, sql } from 'kysely';
 import { z } from 'zod';
-import { activeSanction, Current, may, type Session, SessionGuard } from './auth.ts';
+import { Auth, activeSanction, Current, may, type Session, SessionGuard } from './auth.ts';
 import { Db, type Tables } from './db.ts';
+import { SEALED, wasGuest } from './guest-code.ts';
 import { Limit } from './limit.ts';
 
 /** How soon somebody should look: 1 within a day, 2 within three, 3 within a week. */
@@ -63,7 +64,8 @@ const words = (most: number) =>
     .max(most)
     .refine((s) => !s.includes('\0'));
 const REPORT = z.strictObject({
-  player: CODE,
+  // a public code, or the sealed code of a guest's visit
+  player: z.union([CODE, z.string().regex(SEALED)]),
   subject: z.enum(SUBJECTS),
   category: z.enum(Object.keys(PRIORITY) as [keyof typeof PRIORITY]),
   body: words(1000).optional(),
@@ -82,14 +84,20 @@ const PER_PAGE = 100;
 
 @Injectable()
 export class Moderation {
-  constructor(private readonly db: Db) {}
+  constructor(
+    private readonly db: Db,
+    private readonly auth: Auth,
+  ) {}
 
   private async player(q: Kysely<Tables>, code: string): Promise<string> {
-    if (!CODE.safeParse(code).success) throw new NotFoundException('no such player');
+    const sealed = SEALED.test(code);
+    const id = sealed ? this.auth.codes?.open(code) : undefined;
+    if (sealed && !id) throw new BadRequestException('that code does not work any more');
+    if (!sealed && !CODE.safeParse(code).success) throw new NotFoundException('no such player');
     const a = await q
       .selectFrom('iam.account')
       .select('id')
-      .where('public_code', '=', code)
+      .where(id ? 'id' : 'public_code', '=', id ?? code)
       .where('state', '<>', 'deleted')
       .executeTakeFirst();
     if (!a) throw new NotFoundException('no such player');
@@ -165,15 +173,23 @@ export class Moderation {
     });
   }
 
-  blocks(s: Session) {
-    return this.db.q
+  /**
+   * Somebody blocked as a guest stays a guest here, also after signing in: the entry leads to nobody. Its code is made
+   * anew each time, to take the block back with and not to show.
+   */
+  async blocks(s: Session) {
+    const list = await this.db.q
       .selectFrom('iam.block as b')
       .innerJoin('iam.account as a', 'a.id', 'b.blocked_id')
       .innerJoin('iam.profile as p', 'p.account_id', 'a.id')
-      .select(['a.public_code as code', 'p.display_name as name'])
+      .select(['a.id', 'a.public_code as code', 'p.display_name as name', 'b.created_at as since'])
+      .select(wasGuest('a.id', 'b.created_at').as('guest'))
       .where('b.account_id', '=', s.account)
       .orderBy('b.created_at', 'desc')
       .execute();
+    return list.map(({ id, code, name, guest, since }) =>
+      guest ? { code: this.auth.codes?.seal(id) ?? '', name: 'Mehmon', guest, since } : { code, name },
+    );
   }
 
   block(s: Session, code: string): Promise<void> {
@@ -348,6 +364,15 @@ export class Moderation {
   decide(s: Session, id: string, d: z.infer<typeof DECIDE>, ip: string): Promise<{ sanction?: string }> {
     return this.db.q.transaction().execute(async (q) => {
       await may(q, s, 'moderation.decide');
+      // the account first, as a report and a removal do: a removal under way must not miss the sanction made here
+      await q
+        .selectFrom('iam.account as a')
+        .select('a.id')
+        .where('a.id', '=', (e) =>
+          e.selectFrom('social.moderation_case').select('target_account_id').where('id', '=', id),
+        )
+        .forNoKeyUpdate()
+        .execute();
       // only one of two moderators deciding at once gets the row
       const c = await q
         .updateTable('social.moderation_case')

@@ -27,6 +27,7 @@ import type { FastifyRequest } from 'fastify';
 import { type Kysely, sql } from 'kysely';
 import { z } from 'zod';
 import { Db, type Tables } from './db.ts';
+import { type GuestCodes, guestCodes } from './guest-code.ts';
 import { Limit } from './limit.ts';
 import { IdTokens, type Provider } from './providers.ts';
 
@@ -57,26 +58,6 @@ export async function fresh(q: Kysely<Tables>, s: Session): Promise<void> {
   if (!r) throw new UnauthorizedException();
   if (r.state !== 'guest' && r.created_at.getTime() < Date.now() - RECENT)
     throw new ForbiddenException('sign in again first');
-}
-
-/**
- * A guest's session is all that holds a ban or a mute to their browser, so it is not ended while one lasts: asking to
- * log out or be removed would be a way out of it. A warning holds nothing.
- */
-export async function held(q: Kysely<Tables>, account: string): Promise<void> {
-  const s = await q
-    .selectFrom('social.sanction as s')
-    .innerJoin('iam.account as a', 'a.id', 's.account_id')
-    .select('s.id')
-    .where('s.account_id', '=', account)
-    .where('a.state', '=', 'guest')
-    .where('s.kind', '<>', 'warning')
-    .where('s.revoked_at', 'is', null)
-    .where(sql<boolean>`s.active @> now()`)
-    .limit(1)
-    .executeTakeFirst();
-  // its own status: the menu keeps the session for this and for no other refusal
-  if (s) throw new HttpException('a sanction is in force', 423);
 }
 
 /** A ban that holds now: the account keeps its session, to read why and appeal, but gets no ticket. */
@@ -129,10 +110,14 @@ export interface Me {
 @Injectable()
 export class Auth {
   private readonly key?: KeyObject;
+  /** There when login to the game is on. */
+  readonly codes?: GuestCodes;
   constructor(private readonly db: Db) {
     const key = process.env.TICKET_PRIVATE_KEY;
-    if (key) this.key = signingKey(key);
-    else console.warn('TICKET_PRIVATE_KEY is not set: login to the game is off');
+    if (key) {
+      this.key = signingKey(key);
+      this.codes = guestCodes(this.key);
+    } else console.warn('TICKET_PRIVATE_KEY is not set: login to the game is off');
   }
 
   /** Account, public profile and player together; call it inside a transaction. */
@@ -291,8 +276,6 @@ export class Auth {
       .forUpdate()
       .executeTakeFirstOrThrow();
     if (CLOSED.includes(state)) throw new ForbiddenException('account is closed');
-    // signing in would make a guest an account that may log out, sanction and all
-    await held(q, session.account);
     // a token is replaced once: a logout or another addition since it was checked wins
     const old = await q
       .updateTable('iam.session')
@@ -331,7 +314,6 @@ export class Auth {
   }
 
   async logout(s: Session): Promise<void> {
-    await held(this.db.q, s.account);
     await this.db.q.updateTable('iam.session').set({ revoked_at: new Date() }).where('id', '=', s.id).execute();
   }
 
@@ -400,7 +382,7 @@ export class Auth {
 
   /** A short pass for the game server, good for one entry. */
   async ticket(s: Session): Promise<{ ticket: string; expiresIn: number; guest: boolean }> {
-    if (!this.key) throw new ServiceUnavailableException('login to the game is off: no ticket key');
+    if (!this.key || !this.codes) throw new ServiceUnavailableException('login to the game is off: no ticket key');
     const p = await this.profile(s.account);
     if (p.years !== null && p.years < YOUNGEST) throw new ForbiddenException('too young');
     if (await activeSanction(this.db.q, s.account)) throw new ForbiddenException('suspended');
@@ -409,7 +391,8 @@ export class Auth {
         account: s.account,
         player: p.player,
         name: p.display_name.slice(0, 40),
-        code: p.public_code,
+        // a guest's own code stays here: whoever stands near could follow them by it for months
+        code: p.state === 'guest' ? this.codes.seal(s.account) : p.public_code,
         guest: p.state === 'guest',
         age: this.describe(p).age,
         id: randomUUID(),

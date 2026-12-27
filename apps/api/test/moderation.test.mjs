@@ -2,8 +2,10 @@
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
+import { signingKey } from '@uz3d/game/ticket';
 import pg from 'pg';
 import { createApp } from '../dist/app.js';
+import { guestCodes, SEALED } from '../dist/guest-code.js';
 
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
 assert.ok(process.env.DATABASE_URL, 'run through `pnpm test`, which starts the database');
@@ -106,10 +108,9 @@ test('blocks: kept, listed and taken back', async () => {
   assert.equal((await post('/blocks/%27%20or%201', a.token)).status, 404);
   assert.equal((await post(`/blocks/${b.code}`, a.token)).status, 204);
   assert.equal((await post(`/blocks/${b.code}`, a.token)).status, 204);
-  assert.deepEqual(
-    (await call('/blocks', a.token)).body.map((x) => x.code),
-    [b.code],
-  );
+  const listed = (await call('/blocks', a.token)).body;
+  assert.equal(listed.length, 1);
+  assert.deepEqual([listed[0].name, listed[0].guest], ['Mehmon', true]);
   assert.deepEqual((await call('/blocks', b.token)).body, []);
   assert.equal((await call(`/blocks/${b.code}`, a.token, undefined, 'DELETE')).status, 204);
   assert.deepEqual((await call('/blocks', a.token)).body, []);
@@ -245,7 +246,7 @@ test('the block list has an end, also for requests sent together', async () => {
   assert.deepEqual(statuses.sort(), [204, 409, 409]);
 });
 
-test('a guest is reported and muted like anybody, and cannot log out of it', async () => {
+test('a guest is reported and muted like anybody, and may log out', async () => {
   const [reporter, bad] = [await guest(), await guest()];
   const mod = await moderator();
   // the same words again are one report; new words are added to the open case
@@ -273,17 +274,60 @@ test('a guest is reported and muted like anybody, and cannot log out of it', asy
   await report(reporter, bad, 'threat', 'worse');
   assert.equal(await count(), 6);
 
-  // a guest under a sanction cannot sign in either: that would make an account that may log out
-  const muted = await post(`/mod/cases/${id}`, mod.token, { sanction: { kind: 'text_mute', hours: 24, reason: 'x' } });
-  assert.equal(muted.status, 200);
-  assert.equal((await post('/auth/logout', bad.token)).status, 423);
-  assert.equal((await post('/auth/logout-all', bad.token)).status, 423);
-  assert.equal((await post('/me/delete', bad.token, { confirm: bad.code })).status, 423);
-  assert.equal((await call('/me', bad.token)).status, 200, 'the session stands');
-  assert.equal((await rows('select 1 from iam.data_request where account_id = $1', [bad.id])).length, 0);
-  // somebody who has signed in can come back and is still muted, so they may leave
-  await db.query(`update iam.account set state = 'active' where id = $1`, [bad.id]);
-  assert.ok((await post('/auth/logout', bad.token)).status < 300);
+  // a removal holds the account's row: the decision waits for it and does not slip past
+  await db.query('begin');
+  await db.query('select 1 from iam.account where id = $1 for update', [bad.id]);
+  let decided = false;
+  const muted = post(`/mod/cases/${id}`, mod.token, { sanction: { kind: 'text_mute', hours: 24, reason: 'x' } });
+  void muted.then(() => (decided = true));
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(decided, false);
+  await db.query('rollback');
+  assert.equal((await muted).status, 200);
+  // nobody is kept signed in: on a shared computer the next child would get the sanction
+  assert.equal((await post('/auth/logout', bad.token)).status, 204);
+});
+
+test('who stands near a guest gets a new code every visit, and it leads to them also after they sign in', async () => {
+  const [me, them] = [await guest(), await guest()];
+  const visit = async () => {
+    const { ticket } = (await post('/game/ticket', them.token)).body;
+    return JSON.parse(Buffer.from(ticket.split('.')[0], 'base64url')).code;
+  };
+  const [first, second] = [await visit(), await visit()];
+  assert.match(first, SEALED);
+  assert.notEqual(first, second);
+  assert.ok(!first.includes(them.code));
+
+  const reported = await report(me, { code: first }, 'insult', 'rude');
+  assert.equal(reported.status, 201);
+  assert.equal((await report(me, { code: second }, 'insult', 'rude')).body.id, reported.body.id, 'one person');
+  assert.ok(await caseOf(them));
+  assert.equal((await post(`/blocks/${first}`, me.token)).status, 204);
+  assert.equal((await post(`/blocks/${second}`, me.token)).status, 204);
+
+  // signed in later: what was made about the guest still tells nothing
+  await db.query(`update iam.account set state = 'active' where id = $1`, [them.id]);
+  await db.query(
+    `insert into iam.identity (account_id, provider, subject, created_at) values ($1, 'google', $2, now())`,
+    [them.id, randomUUID()],
+  );
+  const list = (await call('/blocks', me.token)).body;
+  assert.equal(list.length, 1);
+  const out = (await call('/me/export', me.token)).body;
+  assert.deepEqual([list[0].name, out.blocks[0].code, out.reports[0].about], ['Mehmon', null, null]);
+  assert.ok(!JSON.stringify([list, out]).includes(them.code));
+  assert.notEqual(list[0].code, first);
+  assert.equal((await call(`/blocks/${list[0].code}`, me.token, undefined, 'DELETE')).status, 204);
+  assert.deepEqual((await call('/blocks', me.token)).body, []);
+
+  const codes = guestCodes(signingKey(process.env.TICKET_PRIVATE_KEY));
+  const old = codes.seal(them.id, Math.floor(Date.now() / 86_400_000) - 31);
+  const changed = `${first.slice(0, 20)}${first[20] === 'A' ? 'B' : 'A'}${first.slice(21)}`;
+  for (const code of [old, changed, 'A'.repeat(62)]) {
+    assert.equal((await report(me, { code })).status, 400, code);
+    assert.equal((await post(`/blocks/${code}`, me.token)).status, 400, code);
+  }
 });
 
 test('nobody floods one player with reports, and nothing tells a blocked player', async () => {

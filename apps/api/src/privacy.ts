@@ -22,8 +22,9 @@ import {
 } from '@nestjs/common';
 import { type Kysely, sql } from 'kysely';
 import { z } from 'zod';
-import { Current, fresh, held, type Session, SessionGuard } from './auth.ts';
+import { Current, fresh, type Session, SessionGuard } from './auth.ts';
 import { Db, type Tables } from './db.ts';
+import { wasGuest } from './guest-code.ts';
 import { Limit } from './limit.ts';
 import { ordersOf } from './pay.ts';
 
@@ -46,7 +47,10 @@ const sanctioned = (q: Kysely<Tables>, account: string) =>
     .where(sql<boolean>`active @> now()`)
     .limit(1)
     .executeTakeFirst();
-/** A guest who never played, has not come for long, and whom nothing else points to; `a` account, `p` player. */
+/** The code of the other account `t`, which is not told of somebody who was a guest at `when`. */
+const codeUnlessGuest = (when: string) =>
+  sql<string | null>`case when ${wasGuest('t.id', when)} then null else t.public_code end`;
+/** A guest who never played, has not come for long, and whom nothing still needs; `a` account, `p` player. */
 const idle = sql<boolean>`a.state = 'guest' and p.last_position is null
   and coalesce(a.last_seen_at, a.created_at) < ${days(IDLE_DAYS)}
   and not exists (select from iam.identity i where i.account_id = a.id)
@@ -54,8 +58,10 @@ const idle = sql<boolean>`a.state = 'guest' and p.last_position is null
   and not exists (select from game.xp_entry x where x.player_id = p.id)
   and not exists (select from game.deed d where d.player_id = p.id)
   and not exists (select from game.player_place l where l.player_id = p.id)
-  and not exists (select from social.report r where a.id in (r.reporter_id, r.target_account_id))
-  and not exists (select from social.sanction s where s.account_id = a.id)
+  and not exists (select from social.report r left join social.moderation_case c on c.id = r.case_id
+    where a.id in (r.reporter_id, r.target_account_id) and coalesce(c.state, 'open') not in ('closed', 'decided'))
+  and not exists (select from social.sanction s where s.account_id = a.id and s.revoked_at is null
+    and (upper_inf(s.active) or upper(s.active) > now()))
   and not exists (select from iam.data_request r where r.account_id = a.id)
   and not exists (select from iam.account_role r where r.account_id = a.id)`;
 
@@ -64,9 +70,8 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
   private timers: NodeJS.Timeout[] = [];
   constructor(private readonly db: Db) {}
 
-  async logoutAll(s: Session): Promise<void> {
-    await held(this.db.q, s.account);
-    await this.endSessions(this.db.q, s.account);
+  logoutAll(s: Session): Promise<void> {
+    return this.endSessions(this.db.q, s.account);
   }
 
   onApplicationBootstrap() {
@@ -146,7 +151,8 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
         q
           .selectFrom('social.report as r')
           .leftJoin('iam.account as t', 't.id', 'r.target_account_id')
-          .select(['t.public_code as about', 'r.subject', 'r.category', 'r.body', 'r.created_at as at'])
+          .select(['r.subject', 'r.category', 'r.body', 'r.created_at as at'])
+          .select(codeUnlessGuest('r.created_at').as('about'))
           .where('r.reporter_id', '=', me)
           .execute(),
         q
@@ -166,7 +172,8 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       q
         .selectFrom('iam.block as b')
         .innerJoin('iam.account as t', 't.id', 'b.blocked_id')
-        .select(['t.public_code as code', 'b.created_at as at'])
+        .select('b.created_at as at')
+        .select(codeUnlessGuest('b.created_at').as('code'))
         .where('b.account_id', '=', me)
         .execute(),
       q
@@ -223,7 +230,6 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
         .executeTakeFirstOrThrow();
       if (code !== a.public_code) throw new BadRequestException('that is not your code');
       await fresh(q, s);
-      await held(q, s.account);
       // a guest cannot come back anyway; the hour lets the game server close their line and save first
       const due = new Date(Date.now() + (a.state === 'guest' ? HOUR : GRACE_DAYS * 24 * HOUR));
       await q.updateTable('iam.account').set({ state: 'deletion_requested' }).where('id', '=', s.account).execute();
@@ -334,6 +340,19 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       sql`delete from iam.identity i using iam.account a where a.id = i.account_id and a.state = 'deleted'
         and not exists (select from social.sanction s where s.account_id = a.id and s.revoked_at is null
           and s.active @> now())`.execute(this.db.q),
+    );
+    // Nothing can enforce what hangs on a removed account without a sign-in: it gets an end, and goes with it.
+    await this.step('sanctions of removed guests', () =>
+      sql`update social.sanction s set active = tstzrange(lower(s.active), now() + make_interval(days => ${WORDS_DAYS}))
+        from iam.account a where a.id = s.account_id and a.state = 'deleted' and upper_inf(s.active)
+          and not exists (select from iam.identity i where i.account_id = a.id)`.execute(this.db.q),
+    );
+    await this.step('ended sanctions of removed accounts', () =>
+      sql`with gone as (select s.id from social.sanction s join iam.account a on a.id = s.account_id
+          where a.state = 'deleted' and upper(s.active) < now()
+            and not exists (select from iam.identity i where i.account_id = a.id)),
+        words as (delete from social.appeal where sanction_id in (select id from gone))
+        delete from social.sanction where id in (select id from gone)`.execute(this.db.q),
     );
     await this.step('old report words', () =>
       sql`update social.report r set body = null from social.moderation_case c
@@ -475,6 +494,12 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       const { rows } = await sql`select 1 from iam.account a join game.player p on p.account_id = a.id
         where a.id = ${id} and ${idle}`.execute(q);
       if (!rows.length) return;
+      const past = await sql`select 1
+        where exists (select from social.report r where ${id} in (r.reporter_id, r.target_account_id))
+          or exists (select from social.sanction s where s.account_id = ${id})
+          or exists (select from social.moderation_case c where c.target_account_id = ${id})`.execute(q);
+      // records point to the row: it stays without a name, like that of anybody who is removed
+      if (past.rows.length) return this.erase(q, id);
       await q
         .deleteFrom('iam.block')
         .where((e) => e.or([e('account_id', '=', id), e('blocked_id', '=', id)]))

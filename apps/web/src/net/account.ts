@@ -30,10 +30,9 @@ export interface Account {
   declareAge(birthDate: string): Promise<Result>;
   /**
    * A guest who signs out cannot come back to that account: the menu asks first. unreached: forgotten here, but the
-   * service could not be told, so the session lives on there. switched: nothing was done, as for `Why`. closed:
-   * nothing was done either, the service refuses a guest under a sanction.
+   * service could not be told, so the session lives on there. switched: nothing was done, as for `Why`.
    */
-  logout(): Promise<'out' | 'unreached' | 'switched' | 'closed'>;
+  logout(): Promise<'out' | 'unreached' | 'switched'>;
   /** Puts Google's own button into `parent`; `done` hears how it went after the player has used it. */
   google(parent: HTMLElement, done: (r: Result) => void): Promise<void>;
   /** Gets ready and returns what the menu's button calls. It must be called straight from the click. */
@@ -143,7 +142,6 @@ export function account(o: {
     let why: Why = 'failed';
     if (r.status === 400) why = 'invalid';
     if (r.status === 403) why = message === 'sign in again first' ? 'stale' : 'closed';
-    if (r.status === 423) why = 'closed';
     if (r.status === 409) why = message === 'this sign-in belongs to another account' ? 'other-account' : conflict;
     return { ok: false, why };
   };
@@ -226,13 +224,10 @@ export function account(o: {
         let told = true;
         if (token) {
           // forgotten here even if the service cannot be told; 401: it had ended already
-          const status = await call('/auth/logout', token).then(
-            (r) => r.status,
-            () => 0,
+          told = await call('/auth/logout', token).then(
+            (r) => r.ok || r.status === 401,
+            () => false,
           );
-          // kept: a guest under a sanction stays who they are until it ends
-          if (status === 423) return 'closed';
-          told = (status >= 200 && status < 300) || status === 401;
           kept.drop(token);
         }
         kept.mark(false);
