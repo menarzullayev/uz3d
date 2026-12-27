@@ -7,7 +7,7 @@ import { FACADES as CLIENT } from '../../../apps/web/src/world/atlas.ts';
 import { glb } from '../src/glb.ts';
 import type { Grid } from '../src/grid.ts';
 import type { Building } from '../src/merge.ts';
-import { addBuilding, FACADES, Mesh, meshHeight, type Point, sides, terrainMesh } from '../src/mesh.ts';
+import { addBuilding, addWall, FACADES, Mesh, meshHeight, type Point, sides, terrainMesh } from '../src/mesh.ts';
 import { area, minRect, simplify } from '../src/shapes.ts';
 
 /** Every triangle of the mesh: its corners and which way its front faces. */
@@ -225,4 +225,16 @@ test('a mahalla house has one gate, in its longest wall', () => {
   assert.equal(gate.length, 4);
   assert.ok(gate.every((u) => u >= 0 && u <= 5));
   assert.deepEqual(house(2), []);
+});
+
+test('a yard wall is two faces and no top, with a picture that packs well', () => {
+  const mesh = new Mesh(true);
+  addWall(mesh, { line: [0, 0, 7, 0], height: 2.2, tone: 0 }, 0, 0, () => 5);
+  assert.equal(mesh.triangles, 4);
+  assert.ok(
+    mesh.normal.every((v, i) => i % 3 !== 1 || v === 0),
+    'no face looks up',
+  );
+  assert.ok(mesh.position.every((v, i) => i % 3 !== 2 || Math.abs(v) === 0.02));
+  assert.deepEqual([...new Set(mesh.uv)].sort(), [-0.125, 0, 1, 2.25]);
 });
