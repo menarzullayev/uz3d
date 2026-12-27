@@ -1,0 +1,69 @@
+// Who of the others is drawn as a car, where, and with which lamps.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Flag } from '@uz3d/core';
+import { rideOf } from '@uz3d/core/physics';
+import * as THREE from 'three';
+import type { Ctx } from '../../src/engine/feature.ts';
+import type { Fleet } from '../../src/vehicles/fleet.ts';
+import { drawOthers } from '../../src/vehicles/others.ts';
+
+const car = (id: number, kind: string, model: string, x: number, flags = 0) => ({
+  id,
+  x,
+  y: 1,
+  z: 0,
+  yaw: 0,
+  speed: 0,
+  flags,
+  look: { id, name: '', kind, model },
+});
+
+test('people and strangers are left out, cars stand on their wheels, lamps follow the flags', () => {
+  let drawn: Parameters<Fleet['guests']>[0] = [];
+  const scene = new THREE.Scene(),
+    player = { onFoot: true, flags: 0 };
+  let others = [
+    car(1, 'player', 'car-damas', 10, Flag.Brake | Flag.Left),
+    car(2, 'player', 'car-damas', 20, Flag.OnFoot),
+    car(3, 'walker', 'car-damas', 30),
+    car(4, 'traffic', 'car-unheard-of', 40),
+    car(5, 'parked', 'car-cobalt', 0.5),
+    car(6, 'parked', 'bus-man', 60),
+  ];
+  const info = { length: 4, width: 1.8, height: 1.5, wheelRadius: 0.3 };
+  const fleet = {
+    info: { damas: info, cobalt: info, man: info },
+    own: (out: THREE.Matrix4) => {
+      out.identity();
+      return 'cobalt';
+    },
+    guests: (list: Parameters<Fleet['guests']>[0]) => {
+      drawn = list;
+    },
+  };
+  const ctx = {
+    stage: { scene, camera: { position: new THREE.Vector3() }, quality: { far: 500 } },
+    find: (name: string) => (name === 'player' ? player : { others: () => others }),
+  };
+  const update = drawOthers(ctx as unknown as Ctx, fleet as unknown as Fleet);
+  update(0.016);
+  // 2 is a person, 3 a walker, 4 an unknown model, 5 the car this player left and draws itself.
+  assert.deepEqual(
+    drawn.map((d) => [d.kind, d.at.elements[12]]),
+    [
+      ['damas', 10],
+      ['man', 60],
+    ],
+  );
+  assert.ok(Math.abs(drawn[0].at.elements[13] - (1 - rideOf('damas'))) < 1e-9);
+  const lamps = scene.children[0] as THREE.InstancedMesh;
+  // Two brake lamps and, while the indicator blinks on, one amber lamp at each end.
+  assert.equal(lamps.count, 4);
+  others = [];
+  player.onFoot = false;
+  player.flags = Flag.Lights;
+  update(0.016);
+  assert.equal(drawn.length, 0);
+  assert.equal(lamps.count, 4, 'own headlights and tail lamps');
+});

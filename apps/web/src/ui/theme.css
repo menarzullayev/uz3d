@@ -22,8 +22,6 @@
   --uz-tap: 48px;
   --uz-gap: 12px;
   --uz-lift: 0 4px 14px rgb(8 20 40 / 35%);
-  /* the sign's edge: its own colour, then a white line */
-  --uz-keyline: inset 0 0 0 3px var(--uz-face), inset 0 0 0 4.5px var(--uz-cotton);
 }
 
 .uz {
@@ -42,6 +40,9 @@
 .uz-sign,
 .uz-btn {
   --uz-face: var(--uz-sign);
+  /* the sign's edge: its own colour, then a white line. Declared here: on :root there is no face colour, and the
+     whole shadow would be thrown away */
+  --uz-keyline: inset 0 0 0 3px var(--uz-face), inset 0 0 0 4.5px var(--uz-cotton);
   background: var(--uz-face);
   color: var(--uz-cotton);
   /* transparent borders stay visible in forced colours */
@@ -371,6 +372,15 @@ button.uz-row:hover {
   color: var(--uz-ink);
   /* 16px or more, or phones zoom in on focus */
   font: 400 max(16px, 1rem) var(--uz-text);
+}
+
+/* A weak phone: no large blurred shadows over the picture (a clear one, not `none`, so it can stay in a list). */
+:root[data-tier="low"] {
+  --uz-lift: 0 0 #0000;
+}
+
+:root[data-tier="low"] .uz-sheet {
+  box-shadow: none;
 }
 
 /* ---- the city map window ---- */

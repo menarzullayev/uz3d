@@ -229,11 +229,14 @@ export function createPlay(o: PlayOptions) {
     }
     if (cmd.do === 'collect') {
       const events: PlayEvent[] = [];
+      // Money waits but cannot be taken yet: say so, not that there is none.
+      let early = false;
       for (const d of estate.owned(player)) {
         const deal = estate.collect(player, d.building, now);
         if (deal.ok) events.push(...settled(seat, deal, { deed: deal.deed }));
+        else if (deal.why === 'too-soon' && rentDue(d, now)) early = true;
       }
-      return events.length ? o.send(id, [...events, estateOf(seat, now)]) : refuse('nothing-due');
+      return events.length ? o.send(id, [...events, estateOf(seat, now)]) : refuse(early ? 'too-soon' : 'nothing-due');
     }
     const b = buildings.get(cmd.building);
     if (cmd.do === 'buy') {
@@ -266,9 +269,17 @@ export function createPlay(o: PlayOptions) {
     }
   };
 
-  const ended = (id: number, seat: Seat, job: Job, now: number) => {
+  /**
+   * What of a job goes to the database: an order never taken is not worth a row, and job_order has no kind for a
+   * race, so it would take the pay down with it.
+   */
+  const record = (job: Job, offered: boolean) => (offered || job.kind === 'race' ? undefined : job);
+  const ended = (id: number, seat: Seat, job: Job, now: number, offered = job.why === 'expired') => {
     const paid = job.state === 'done' ? reward(book, seat.progress, jobReward(job, seat.player), now) : undefined;
-    o.store?.({ player: seat.player, rows: paid?.rows ?? [], xp: paid?.xp, job });
+    const kept = record(job, offered);
+    if (paid?.rows.length || paid?.xp || kept) {
+      o.store?.({ player: seat.player, rows: paid?.rows ?? [], xp: paid?.xp, job: kept });
+    }
     o.send(id, [report(seat, job, now), ...(paid?.events ?? [])]);
   };
 
@@ -285,7 +296,9 @@ export function createPlay(o: PlayOptions) {
     leave(id: number) {
       const seat = seats.get(id);
       if (!seat) return;
-      if (seat.job && cancelJob(seat.job)) o.store?.({ player: seat.player, rows: [], job: seat.job });
+      const offered = seat.job?.state === 'offered';
+      const left = seat.job && cancelJob(seat.job) ? record(seat.job, offered) : undefined;
+      if (left) o.store?.({ player: seat.player, rows: [], job: left });
       if (seat.guest) {
         for (const sold of estate.release(seat.player)) o.store?.({ player: seat.player, rows: [], sold });
       }
@@ -318,8 +331,9 @@ export function createPlay(o: PlayOptions) {
         if (!job || !acceptJob(job, seat.car, now)) return refuse('no-offer');
         return o.send(id, [report(seat, job, now)]);
       }
+      const offered = job?.state === 'offered';
       if (!job || !cancelJob(job)) return refuse('no-job');
-      ended(id, seat, job, now);
+      ended(id, seat, job, now, offered);
     },
     /** Call every server tick with the wall time in ms. */
     tick(now: number) {

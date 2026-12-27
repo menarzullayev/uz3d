@@ -1,6 +1,6 @@
 // What lies over the game while driving: the small map and the thumb pad. The speed itself is written by the driving
 // code into #kmh; jobs and money are drawn by the play team.
-import type { Lang } from '@uz3d/i18n';
+import { type Lang, translate } from '@uz3d/i18n';
 import type { Ctx } from '../engine/feature.ts';
 import { startMap } from './minimap.ts';
 import { openOnce } from './open.ts';
@@ -22,12 +22,23 @@ const byId = (id: string) => document.getElementById(id)!;
 /** Returns what to call before every frame. */
 export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
   const pad = byId('stick');
-  bindStick(pad, byId('ring'), byId('knob'));
-  // The smoke test presses [data-key="w"]. Named only now, so that the driving code, which gives every such element
-  // its own handlers for any finger, has already looked and does not fight the pad.
+  const ring = byId('ring');
+  bindStick(pad, ring, byId('knob'));
+  // The smoke test presses the middle of [data-key="w"]. It names the ring, which lets the finger through to the pad:
+  // on the pad itself the walking code would take every touch for "forward" and the pad could not turn or step back.
+  // Named only now, so that the driving code, which gives every such element its own handlers, has already looked.
   ctx.on('ready', () => {
-    pad.dataset.key = 'w';
+    ring.dataset.key = 'w';
   });
+  // out of the car: no speed plate, and the pad says it walks
+  let walking = false;
+  const show = () => {
+    const now = ctx.find('player')?.onFoot === true;
+    if (now === walking) return;
+    walking = now;
+    byId('info').hidden = walking;
+    pad.setAttribute('aria-label', translate(lang, walking ? 'hud.stick.walk' : 'hud.stick'));
+  };
   const world = ctx.find('world');
   if (!world) return () => {};
   const map = startMap(byId('map') as HTMLCanvasElement, world.streets);
@@ -54,11 +65,14 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
       open();
     }
   });
-  let waited = EVERY;
+  // a weak phone draws the small map half as often
+  const every = ctx.stage.quality.tier === 'low' ? EVERY * 2 : EVERY;
+  let waited = every;
   return (dt) => {
+    show();
     waited += dt;
     const player = ctx.find('player');
-    if (waited < EVERY || !player) return;
+    if (waited < every || !player) return;
     waypoint.move(waited, player.position.x, player.position.z);
     waited = 0;
     map.draw(player.position.x, player.position.z, player.yaw);
