@@ -5,9 +5,10 @@ import path from 'node:path';
 import test from 'node:test';
 import { colour } from '@uz3d/core/physics/signals';
 import type { GameCtx, Player } from '../../src/feature.ts';
+import { lineThrough } from '../../src/traffic/buses.ts';
 import { fleet, rideHeight, trafficFeature } from '../../src/traffic/index.ts';
 import { type Edge, Roads } from '../../src/traffic/roads.ts';
-import { type Obstacle, slide, Traffic } from '../../src/traffic/traffic.ts';
+import { type Obstacle, slide, Traffic, WIDTH } from '../../src/traffic/traffic.ts';
 import { World } from '../../src/world.ts';
 
 /** A straight road from one node to another, through a point in the middle. */
@@ -385,4 +386,92 @@ test('a traffic thread that dies or hangs is replaced three times, and /health i
       assert.ok(said.length > 3 && said.every((m) => m === again), `${said.length} ${said.at(-1)}`);
     else assert.deepEqual(said, [again, again, again, 'the traffic is gone'], how);
   }
+});
+
+test('buses keep to their line, stop with open doors and leave the first stop by the clock', () => {
+  const roads = new Roads(city());
+  const line = lineThrough(roads, [
+    [0, 0],
+    [600, 600],
+  ])!;
+  // A loop: every way leads to the next, the last to the first.
+  for (const [i, way] of line.ways.entries()) assert.equal(way.to, line.ways[(i + 1) % line.ways.length].from);
+  assert.ok(line.stops.length >= 3, `${line.stops.length} stops`);
+  const t = new Traffic({ roads, models: fleet(), count: 60, seed: 5, lines: [line] });
+  const buses = t.cars.filter((c) => c.route);
+  assert.ok(buses.length >= 2, `${buses.length} buses`);
+  assert.ok(
+    t.cars.every((c) => c.model.bus === !!c.route),
+    'buses drive the lines, and only they',
+  );
+  const dt = 1 / 15;
+  let touched = 0,
+    served = 0,
+    timed = 0,
+    time = 0;
+  const open = new Set<number>();
+  for (let tick = 0; tick < 15 * 600; tick++) {
+    const before = buses.map((b) => ({ halt: b.route!.halts[0], waited: b.route!.waited, life: b.life }));
+    // A server whose steps come late: the clock runs ahead of what each step is told.
+    time += 2.5 * dt;
+    t.step(dt, time);
+    for (const [i, b] of buses.entries()) {
+      const { halt, waited, life } = before[i];
+      if (b.route!.waited > 0) {
+        assert.ok(b.speed < 0.3, 'doors open only while standing');
+        assert.ok(!b.zones.some((z) => z.held), 'no junction is held while standing');
+        open.add(i);
+      }
+      // Gone from the stop it was waiting at, and not because it was put elsewhere.
+      if (waited > 0 && b.life === life && b.route!.halts[0] !== halt) {
+        served++;
+        assert.ok(waited + dt >= 12, `left after ${waited.toFixed(1)} s`);
+        if (halt!.first) {
+          timed++;
+          assert.ok(time % 40 < 2.5 * dt + 1e-6, `left the first stop at ${time.toFixed(2)} s`);
+          // At the first turn of the clock after its twelve seconds: none is slept through.
+          assert.ok(waited < 12 + 40 / 2.5 + 1, `waited ${waited.toFixed(1)} s`);
+        }
+      }
+    }
+    if (tick % 3 === 0) touched += collisions(boxes(t));
+  }
+  assert.equal(touched, 0, 'collisions');
+  assert.ok(served > 10 && timed > 1, `${served} stops served, ${timed} times from the first one`);
+  assert.equal(open.size, buses.length, 'every bus opened its doors');
+  const doors = t.snapshot().filter((_, n) => n % WIDTH === 10);
+  assert.ok(doors.every((d) => d === 0 || d === 1));
+});
+
+test('a bus drives round a car left in its lane and is back at the kerb for its stop', () => {
+  const at = { a: [0, 0], b: [800, 0] };
+  const roads = new Roads([road('a', 'b', at, [2, 2], 'primary')]);
+  const [out, back] = ['a', 'b'].map((from) => roads.ways.find((w) => w.from === from)!);
+  const line = { ways: [out, back], stops: [{ way: 0, at: 600 }] };
+  const t = new Traffic({ roads, models: fleet(), count: 5, seed: 3, lines: [line] });
+  const bus = t.cars.find((c) => c.route)!,
+    kerb = roads.lane(out, 1)[0][2],
+    life = bus.life;
+  const left: Obstacle = { x: 300, y: 0, z: kerb, yaw: Math.PI / 2, speed: 0, length: 4.5, width: 1.8 };
+  t.obstacles([left]);
+  let touched = 0,
+    passed = 0,
+    stops = 0,
+    last = t.pose(bus);
+  for (let tick = 0; tick < 15 * 600; tick++) {
+    const waited = bus.route!.waited;
+    t.step(1 / 15);
+    const p = t.pose(bus),
+      east = Math.sin(p.yaw) > 0.9;
+    for (const b of boxes(t)) if (overlap(b, left)) touched++;
+    if (east && last.x < left.x && p.x >= left.x) passed++;
+    if (bus.route!.waited > 0 && !waited) {
+      stops++;
+      assert.ok(Math.abs(p.z - kerb) < 0.3, `stopped ${Math.abs(p.z - kerb).toFixed(1)} m from the kerb lane`);
+    }
+    last = p;
+  }
+  assert.equal(touched, 0);
+  assert.equal(bus.life, life, 'never taken away and put elsewhere');
+  assert.ok(passed >= 3 && stops >= 3, `passed ${passed} times, ${stops} stops`);
 });

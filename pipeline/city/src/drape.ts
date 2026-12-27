@@ -3,7 +3,7 @@ import { TILE, tileAt, tileBounds, tileKey } from '@uz3d/core';
 import earcut from 'earcut';
 import type { Area, AreaKind } from './areas.ts';
 import type { Grid } from './grid.ts';
-import { type Color, Mesh, meshHeight, type Point, rgb } from './mesh.ts';
+import { type Color, halfKey, Mesh, meshHeight, type Point, rgb } from './mesh.ts';
 import { area } from './shapes.ts';
 
 type Flat = [x: number, z: number];
@@ -100,6 +100,7 @@ export function drape(rings: number[][], level: number, height: (x: number, z: n
 /**
  * Colour and height above the ground of each kind. All stay under the roads. A higher one covers a lower one: the client
  * paints them in the order they have in the file, because from afar the depth buffer cannot tell these heights apart.
+ * Where one covers a whole triangle of the ground, that triangle takes its colour instead (see `areaMeshes`).
  */
 const LOOK: Record<AreaKind, [Color, number]> = {
   // The lowest of all: a lawn or a pool inside a square lies over its stones.
@@ -111,6 +112,10 @@ const LOOK: Record<AreaKind, [Color, number]> = {
   water: [rgb('4a7086'), 0.11],
 };
 
+/** What covers what, from the ground up: the `lift` of each kind. The roads go over all of them (`ROAD_LIFT`). */
+const LIFT: Record<AreaKind, number> = { paved: 1, grass: 2, wood: 3, pitch: 4, parking: 4, water: 5 };
+export const ROAD_LIFT = 6;
+
 /** Farther levels keep water and green ground only, and only what is large enough to be seen. */
 export function showsArea(level: number, { kind, rings, width }: Area) {
   if (level < 2) return true;
@@ -120,26 +125,52 @@ export function showsArea(level: number, { kind, rings, width }: Area) {
   return Math.abs(area(rings[0])) >= [1000, 1000, 3000, 20_000, 100_000][level];
 }
 
-/** The areas of one level as meshes by tile. */
-export function areaMeshes(grid: Grid, areas: Area[], level: number) {
-  const meshes = new Map<string, Mesh>();
+/**
+ * The areas of one level as meshes by tile. With `floor`, a triangle of the ground that one area covers whole is put there
+ * in its colour (for `terrainMesh`), and neither that area nor those under it are drawn over it: the phone paints the
+ * ground once, and large areas cost no triangles of their own.
+ */
+export function areaMeshes(grid: Grid, areas: Area[], level: number, floor?: Map<string, Color>) {
+  const step = (TILE * 2 ** level) / 16;
   const height = (x: number, z: number) => meshHeight(grid, level, x, z);
-  for (const one of areas.toSorted((a, b) => LOOK[a.kind][1] - LOOK[b.kind][1])) {
+  const pieces: { triangle: Point[]; color: Color; lift: number; rank: number; half: string }[] = [];
+  /** How high up in the order the area is that covers a triangle of the ground whole. */
+  const covered = new Map<string, number>();
+  for (const [rank, one] of areas.toSorted((a, b) => LOOK[a.kind][1] - LOOK[b.kind][1]).entries()) {
     if (!showsArea(level, one)) continue;
     const [color, above] = LOOK[one.kind];
+    const taken = new Map<string, number>();
     // Seen from farther off the depth is coarser, so the gaps widen with the level.
     for (const triangle of drape(one.rings, level, height, Math.min(above * (1 + level / 3), 0.19))) {
       const [a, b, c] = triangle;
-      const t = tileAt((a[0] + b[0] + c[0]) / 3, (a[2] + b[2] + c[2]) / 3, level);
-      let mesh = meshes.get(tileKey(t));
-      if (!mesh) meshes.set(tileKey(t), (mesh = new Mesh()));
-      const { x, z } = tileBounds(t);
-      mesh.face(
-        triangle.map(([px, py, pz]): Point => [px - x, py, pz - z]),
-        [0, 1, 0],
-        color,
-      );
+      const [x, z] = [(a[0] + b[0] + c[0]) / 3 / step, (a[2] + b[2] + c[2]) / 3 / step];
+      const [i, j] = [Math.floor(x), Math.floor(z)];
+      const half = halfKey(i, j, z - j >= x - i ? 0 : 1);
+      pieces.push({ triangle, color, lift: LIFT[one.kind], rank, half });
+      const size = Math.abs((b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0])) / 2;
+      taken.set(half, (taken.get(half) ?? 0) + size);
     }
+    if (floor)
+      for (const [half, size] of taken)
+        if (size > (0.999 * step * step) / 2) {
+          floor.set(half, color);
+          covered.set(half, rank);
+        }
+  }
+  const meshes = new Map<string, Mesh>();
+  for (const { triangle, color, lift, rank, half } of pieces) {
+    if (rank <= (covered.get(half) ?? -1)) continue;
+    const [a, b, c] = triangle;
+    const t = tileAt((a[0] + b[0] + c[0]) / 3, (a[2] + b[2] + c[2]) / 3, level);
+    let mesh = meshes.get(tileKey(t));
+    if (!mesh) meshes.set(tileKey(t), (mesh = new Mesh()));
+    const { x, z } = tileBounds(t);
+    mesh.lift = lift;
+    mesh.face(
+      triangle.map(([px, py, pz]): Point => [px - x, py, pz - z]),
+      [0, 1, 0],
+      color,
+    );
   }
   return meshes;
 }

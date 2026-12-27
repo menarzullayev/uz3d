@@ -1,10 +1,11 @@
 // Streams the tiles of the city around the camera and provides what driving needs from the logic files.
-import { type CityManifest, cityManifest, drawPath, type Layer, type TileId, tileBounds, tileKey } from '@uz3d/core';
+import { drawPath, type Layer, type TileId, tileBounds, tileKey } from '@uz3d/core';
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { readCity } from '../engine/city.ts';
 import type { Ctx } from '../engine/feature.ts';
-import { roadMaterial } from './asphalt.ts';
+import { groundMaterial, roadMaterial } from './asphalt.ts';
 import { facadeMaterial } from './facades.ts';
 import type { Instances, Mesh, World } from './prototype.ts';
 import { distance, evict, plan, type View } from './select.ts';
@@ -16,9 +17,9 @@ const DRAWN = ['terrain', 'water', 'buildings', 'roads'] as const satisfies Laye
 /** The ground first, the flat areas on it next, everything that stands on them after. */
 const ORDER = { terrain: -2, water: -1, buildings: 0, roads: 0 };
 /** Per tier: how early tiles are split, and how much graphics memory the city may hold, bytes. */
-const TIERS = { low: [1, 250e6], mid: [1.3, 600e6], high: [1.6, 1500e6] } as const;
+const TIERS = { low: [0.7, 250e6], mid: [1.3, 600e6], high: [1.6, 1500e6] } as const;
 /** Two vertices and three indices a triangle; a wall's and a road's vertex also says what is drawn there. */
-const BYTES_PER_TRIANGLE = { terrain: 60, water: 60, roads: 76, buildings: 76 };
+const BYTES_PER_TRIANGLE = { terrain: 76, water: 60, roads: 76, buildings: 76 };
 const AT_ONCE = 6;
 /** A tile that did not arrive is asked for again after this many seconds. */
 const RETRY = 15;
@@ -38,9 +39,9 @@ interface Loaded {
 
 export async function startStreaming(ctx: Ctx) {
   const { scene, camera, quality } = ctx.stage;
-  const response = await fetch(`${ASSETS}city/manifest.json`);
-  if (!response.ok) throw new Error('no city tiles: pnpm --filter @uz3d/pipeline-city tiles');
-  const manifest: CityManifest = cityManifest.parse(await response.json());
+  const listed = await readCity();
+  // The lamps of team art read where the props tiles are.
+  ctx.provide('cityIndex', listed);
   // Unpacking off the main thread, so that a tile that arrives does not hold up a frame.
   MeshoptDecoder.useWorkers(2);
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -57,6 +58,15 @@ export async function startStreaming(ctx: Ctx) {
     water: ctx.stage.surface({ vertexColors: true, roughness: 0.9 }),
     roads: roadMaterial(ctx.stage.surface({ vertexColors: true, roughness: 0.95 })),
   };
+  // The ground of a tile with squares, lawns or water painted into it; older cities have it in one colour.
+  const painted = ctx.stage.surface({ vertexColors: true, roughness: 1 });
+  // The newest cities have the roads and flat areas in the ground's own mesh, and no `roads` or `water` files.
+  const ground = groundMaterial(ctx.stage.surface({ vertexColors: true, roughness: 0.95 }));
+  const materialOf = (layer: (typeof DRAWN)[number], geometry: THREE.BufferGeometry) => {
+    if (layer !== 'terrain') return materials[layer];
+    if (geometry.getAttribute('_layer')) return ground;
+    return geometry.getAttribute('color') ? painted : materials.terrain;
+  };
   // Drawn over the ground it lies on.
   Object.assign(materials.roads, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   // The flat areas lie centimetres apart, too little for the depth buffer from afar: they are painted over the terrain
@@ -68,7 +78,7 @@ export async function startStreaming(ctx: Ctx) {
     depthWrite: false,
   });
   const [detail, budget] = TIERS[quality.tier];
-  const exists = (t: TileId) => !!manifest.layers.terrain?.[tileKey(t)];
+  const exists = (t: TileId) => listed.has('terrain', t);
   const loaded = new Map<string, Loaded>();
   const coming = new Map<string, Promise<void>>();
   /** When each tile that failed may be tried again. */
@@ -90,19 +100,18 @@ export async function startStreaming(ctx: Ctx) {
     let bytes = 0;
     await Promise.all(
       DRAWN.map(async (layer) => {
-        const row = manifest.layers[layer]?.[key];
-        if (!row) return;
-        const file = await (await get(drawPath(layer, t, manifest.version))).arrayBuffer();
+        if (!listed.has(layer, t)) return;
+        const file = await (await get(drawPath(layer, t, listed.version))).arrayBuffer();
         const gltf = await loader.parseAsync(file, '');
         gltf.scene.traverse((o) => {
           if (!(o instanceof THREE.Mesh)) return;
-          o.material = materials[layer];
+          o.material = materialOf(layer, o.geometry);
           o.renderOrder = ORDER[layer];
           o.castShadow = layer === 'buildings' && t.level === 0;
           o.receiveShadow = t.level <= 1;
         });
         group.add(gltf.scene);
-        bytes += row[1] * BYTES_PER_TRIANGLE[layer];
+        bytes += listed.triangles(layer, t) * BYTES_PER_TRIANGLE[layer];
       }),
     );
     group.visible = false;
@@ -175,7 +184,7 @@ export async function startStreaming(ctx: Ctx) {
     pump();
   }
 
-  const start = get(`city/${manifest.version}/start.json`).then((r) => r.json() as Promise<Start>);
+  const start = get(`city/${listed.version}/start.json`).then((r) => r.json() as Promise<Start>);
   // The first picture waits for the ground around the middle of the city.
   // shortcut: driving may place the car a few hundred metres away, where detail arrives a moment later.
   camera.position.set(0, 30, 0);
@@ -192,7 +201,7 @@ export async function startStreaming(ctx: Ctx) {
   ctx.on('ready', () => {
     starting = false;
     pump();
-    trees = startTrees(ctx, manifest, ASSETS);
+    trees = startTrees(ctx, listed, ASSETS);
   });
 
   let since = 0;

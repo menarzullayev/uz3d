@@ -1,5 +1,5 @@
 import uWS from 'uWebSockets.js';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomInt, randomUUID } from 'node:crypto';
 import {
   createRegistry,
   inOrder,
@@ -15,6 +15,7 @@ import {
   writeSlow,
   writeSnapshot,
 } from '@uz3d/core';
+import { plateFor } from '@uz3d/core/physics/plates';
 import { VEHICLES } from '@uz3d/core/physics/vehicles';
 import type { GameCtx, GameFeature, GameServices, Identity, Player } from './feature.ts';
 import { network } from './network.ts';
@@ -25,6 +26,8 @@ export interface Options {
   port: number;
   maxPlayers: number;
   city: string;
+  /** `version` of the city's manifest the server has read, told in `welcome`: a page with another one reloads. */
+  tiles?: string;
   /** x, y, z, yaw */
   spawn: [number, number, number, number];
   /** Moves a start that somebody stands on to a free place: `others` are all the bodies in the world. */
@@ -66,7 +69,7 @@ interface Client {
   /** Who is near, as last asked: it is asked every `NEAR_EVERY` ticks, their places are sent every tick. */
   near?: Body[];
   /** Whom this client already knows by name, and in which look. */
-  known: Map<number, { body: Body; look: number }>;
+  known: Map<number, { body: Body; look: number; hidden: boolean }>;
   /** Of those, who has left and this client has not been told of yet. */
   gone: number[];
   /** Left in this second. */
@@ -260,17 +263,22 @@ export async function startServer(o: Options) {
     // nobody appears inside another car; nothing is awaited from here to `add`, so two joins cannot take one place
     spawn = o.place?.(spawn, world.bodies.values()) ?? spawn;
     const [x, y, z, yaw] = spawn;
+    // The number of the player's own car. A guest's is of this visit only, like the code: one that came back with them
+    // would let somebody follow them from day to day.
+    const of = who.guest ? randomInt(2 ** 31) : createHash('sha256').update(who.account).digest().readUInt32BE();
+    const plate = plateFor(of);
     const body = world.add(x, y, z, clock(), {
       name: who.name,
       code: who.code,
       kind: 'player',
       model: 'car-cobalt',
+      plate,
     });
     body.yaw = yaw;
     const player: Player = { ...who, body };
     players.set(body.id, ws);
     c.player = player;
-    send(ws, { type: 'welcome', id: body.id, city: o.city, spawn });
+    send(ws, { type: 'welcome', id: body.id, city: o.city, spawn, plate, tiles: o.tiles });
     c.joined = (async () => {
       for (const f of features) await hook(f.name, () => f.join?.(player));
       if (c.state === 'joining') c.state = 'in';
@@ -351,9 +359,13 @@ export async function startServer(o: Options) {
       const { player } = c;
       if (!player) return void send(ws, { type: 'error', code: 'hello-first' });
       if (m.type === 'ping') return void send(ws, { type: 'pong', at: m.at, server: Date.now() });
+      // whoever has not said their age talks to nobody, is talked to by nobody, and asks no one to be a friend
+      const social = m.type === 'chat' || (m.type === 'play' && m.cmd.type === 'social' && m.cmd.do !== 'unfriend');
+      if (social && player.undeclared) return void send(ws, { type: 'error', code: 'say-age-first' });
       if (m.type === 'chat') {
         c.slowLeft -= CHAT_COST - 1;
-        const hears = (to: Player) => features.every((f) => guard(f.name, () => f.hears?.(to, player)) !== false);
+        const hears = (to: Player) =>
+          !to.undeclared && features.every((f) => !f.hears || guard(f.name, () => f.hears!(to, player)) === true);
         if (!hears(player)) return void send(ws, { type: 'error', code: 'muted' });
         const packet = writeSlow({ type: 'chat', from: player.body.id, text: m.text });
         ws.send(packet, true);
@@ -366,12 +378,25 @@ export async function startServer(o: Options) {
         return;
       }
       if (m.type === 'car') {
-        const { body } = player;
-        const key = /^(?:car|bus)-(.+)$/.exec(m.model)?.[1] ?? '';
-        // On foot the car stands parked with the look it had.
-        if (body.car || !Object.hasOwn(VEHICLES, key)) return void send(ws, { type: 'error', code: 'no-such-car' });
-        if (body.look.model === m.model && body.look.paint === m.paint) return;
-        return world.dress(body, { ...body.look, model: m.model, paint: m.paint });
+        const change = () => {
+          if ((c.state as Client['state']) === 'closed') return;
+          const { body } = player;
+          const key = /^(?:car|bus)-(.+)$/.exec(m.model)?.[1] ?? '';
+          // On foot the car stands parked with the look it had.
+          if (body.car || !Object.hasOwn(VEHICLES, key)) return void send(ws, { type: 'error', code: 'no-such-car' });
+          const { look } = body;
+          const { model, paint, damage = 0 } = m;
+          if (look.model === model && look.paint === paint && (look.damage ?? 0) === damage) return;
+          // a colour of the shop is for who has it; a check that fails refuses
+          if (
+            paint !== undefined &&
+            features.some((f) => f.mayPaint && guard(f.name, () => f.mayPaint!(player, paint)) !== true)
+          )
+            return void send(ws, { type: 'error', code: 'no-such-paint' });
+          world.dress(body, { ...look, model, paint, damage: damage || undefined });
+        };
+        // asked for right after the welcome, it waits for what the features load: which colours are theirs
+        return c.state === 'joining' ? void c.joined.then(change) : change();
       }
       if (c.state !== 'in') return void send(ws, { type: 'error', code: 'not-ready' });
       if (!features.some((f) => guard(f.name, () => f.message?.(player, m)) === true))
@@ -402,12 +427,27 @@ export async function startServer(o: Options) {
     },
   });
 
+  /** Whether `me` is not told who drives, or parked, this body. */
+  const hiding = features.filter((f) => f.hides);
+  const hidden = (b: Body, me: Player) => {
+    const driver = b.owner ?? b;
+    // for all but the few with a block this ends it: two fields read for every body in sight
+    if (me.body.plain && driver.plain) return false;
+    const of = players.get(driver.id)?.getUserData().player;
+    if (!of || of === me) return false;
+    return hiding.some((f) => guard(f.name, () => f.hides!(of, me)) !== false);
+  };
+
   let ticks = 0;
   const tick = () => {
     const t = performance.now();
     const time = clock();
     const fresh = ++ticks % TICK === 0;
     for (const f of features) guard(f.name, () => f.tick?.(1 / TICK));
+    for (const ws of sockets) {
+      const p = ws.getUserData().player;
+      if (p) p.body.plain = hiding.every((f) => guard(f.name, () => f.plain?.(p)) === true);
+    }
     world.index();
     // Found once, when a body leaves: looking through all that everybody knows, every tick, grew with the city.
     for (const b of world.takeLeft())
@@ -438,12 +478,19 @@ export async function startServer(o: Options) {
       // the neighbours of a third of the players are looked up each tick
       if (!c.near || (me.id + ticks) % NEAR_EVERY === 0) {
         c.near = world.near(me).slice();
-        const news = c.near.filter((b) => {
+        const news: [Body, boolean][] = [];
+        for (const b of c.near) {
+          const hide = hidden(b, c.player);
           const k = c.known.get(b.id);
-          return !k || k.body !== b || k.look !== b.lookVersion;
+          if (!k || k.body !== b || k.look !== b.lookVersion || k.hidden !== hide) news.push([b, hide]);
+        }
+        const list = news.map(([b, hide]) => {
+          if (!hide) return { id: b.id, ...b.look };
+          const { plate, code, ...look } = b.look;
+          return { ...look, id: b.id, name: '' };
         });
-        if (told && news.length && send(ws, { type: 'seen', list: news.map((b) => ({ id: b.id, ...b.look })) }))
-          for (const b of news) c.known.set(b.id, { body: b, look: b.lookVersion });
+        if (told && news.length && send(ws, { type: 'seen', list }))
+          for (const [b, hide] of news) c.known.set(b.id, { body: b, look: b.lookVersion, hidden: hide });
       }
       const n = writeSnapshot(out, { time, ack: me.ack, me, others: c.near });
       // a view, not a copy: what cannot be written at once is copied by the library

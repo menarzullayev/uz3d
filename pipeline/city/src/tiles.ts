@@ -2,7 +2,7 @@
  * Cuts the city into the tiles of packages/core/src/tile.ts.
  *   pnpm --filter @uz3d/pipeline-city tiles
  * Reads terrain.*, buildings.ndjson, roads.json and areas.json of <assets>/build/city, writes <assets>/city/<version>/ (drawn GLB
- * files of five levels, logic JSON of level 0), <assets>/city/manifest.json and <assets>/build/city/tiles.stats.json.
+ * files of five levels, logic JSON of level 0), <assets>/city/manifest.json, <assets>/city/<version>/index.bin and <assets>/build/city/tiles.stats.json.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,9 +12,11 @@ import { fileURLToPath } from 'node:url';
 import {
   cityManifest,
   drawPath,
+  indexPath,
   type Layer,
   LEVELS,
   logicPath,
+  packIndex,
   parseTileKey,
   TILE,
   type TileId,
@@ -25,14 +27,26 @@ import {
   tileLogic,
 } from '@uz3d/core';
 import type { Areas } from './areas.ts';
-import { areaMeshes } from './drape.ts';
+import { areaMeshes, ROAD_LIFT } from './drape.ts';
 import { assets, project } from './env.ts';
 import { glb, pointsGlb } from './glb.ts';
 import type { Graph } from './graph.ts';
 import { type Grid, loadGrid, sample, tileHeights } from './grid.ts';
+import { LAMPS, type Lamp, lamps } from './lamps.ts';
 import type { Road } from './lift.ts';
 import type { Building } from './merge.ts';
-import { addBuilding, Mesh, meshHeight, PATH, type Point, ROAD, sides, terrainMesh } from './mesh.ts';
+import {
+  addBuilding,
+  type Color,
+  joined,
+  Mesh,
+  meshHeight,
+  PATH,
+  type Point,
+  ROAD,
+  sides,
+  terrainMesh,
+} from './mesh.ts';
 import { writeOverview } from './overview.ts';
 import { covered, plant, SPECIES, type Tree, treeless } from './plant.ts';
 import { area, centroid } from './shapes.ts';
@@ -115,6 +129,30 @@ export function clear(roads: Road[]) {
   };
 }
 
+/**
+ * A line without the points that add nothing from far off: those within `flat` metres on the map and `rise` metres in
+ * height of the straight run that replaces them. A road seen from level 1 or 2 keeps a fifth to a third of its triangles.
+ */
+export function straightened(points: Point[], flat: number, rise: number): Point[] {
+  const out = points.slice(0, 1);
+  const near = (from: number, to: number) => {
+    const [a, b] = [points[from], points[to]];
+    const [vx, vz] = [b[0] - a[0], b[2] - a[2]];
+    const square = vx * vx + vz * vz || 1;
+    return points.slice(from + 1, to).every(([x, y, z]) => {
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (z - a[2]) * vz) / square));
+      return Math.hypot(x - a[0] - vx * t, z - a[2] - vz * t) <= flat && Math.abs(y - a[1] - (b[1] - a[1]) * t) <= rise;
+    });
+  };
+  for (let i = 0; i + 1 < points.length; ) {
+    let j = i + 1;
+    while (j + 1 < points.length && near(i, j + 1)) j++;
+    out.push(points[j]);
+    i = j;
+  }
+  return out;
+}
+
 /** The roads of one level as meshes by tile and layer. */
 export function roadMeshes(grid: Grid, roads: Road[], level: number, zebras: Zebra[] = []) {
   const meshes = new Map<string, Mesh>();
@@ -124,7 +162,10 @@ export function roadMeshes(grid: Grid, roads: Road[], level: number, zebras: Zeb
     const t = tileAt(px, pz, level);
     const name = `${layer} ${tileKey(t)}`;
     let mesh = meshes.get(name);
-    if (!mesh) meshes.set(name, (mesh = new Mesh(level < 2)));
+    if (!mesh) {
+      meshes.set(name, (mesh = new Mesh(level < 2)));
+      if (layer === 'roads') mesh.lift = ROAD_LIFT;
+    }
     const { x, z } = tileBounds(t);
     return { mesh, move: ([cx, cy, cz]: Point): Point => [cx - x, cy, cz - z] };
   };
@@ -142,10 +183,12 @@ export function roadMeshes(grid: Grid, roads: Road[], level: number, zebras: Zeb
     if (!showsRoad(level, road.kind, road.drive)) continue;
     const layer: Layer = road.tunnel ? 'underground' : 'roads';
     // Kept as high above the ground of this level as it is above the real ground; paths just under the streets.
-    const points = road.y.map((y, i): Point => {
+    const all = road.y.map((y, i): Point => {
       const [x, z] = [road.line[i * 2], road.line[i * 2 + 1]];
       return [x, y - sample(grid, x, z) + ground(x, z) + (road.drive ? 0.2 : 0.12), z];
     });
+    // Half the height a street lies above its ground, at most: a run that replaced the points must stay above it.
+    const points = level ? straightened(all, 2 ** level / 4, Math.min(0.05 * level, 0.1)) : all;
     let edge = sides(points, road.width);
     // On a cross slope each edge follows its own ground, or the hill would cover half the road.
     if (!road.bridge && !road.tunnel)
@@ -359,6 +402,16 @@ export function outlines(places: string): Ring[] {
   });
 }
 
+/** Where each of those doors stands on the street, [x, z, ...]. */
+export function doorSteps(places: string): number[] {
+  return fs.readdirSync(places).flatMap((name) => {
+    const { doors } = JSON.parse(fs.readFileSync(path.join(places, name), 'utf8')) as {
+      doors: { street: { x: number; z: number } }[];
+    };
+    return doors.flatMap(({ street: { x, z } }) => [x, z]);
+  });
+}
+
 /**
  * OSM buildings that a landmark model stands in for (`place.replaces` in the asset registry): the tiles do not draw
  * them, the logic keeps them, so their walls and names still count.
@@ -411,7 +464,7 @@ async function main() {
     ?.date.replaceAll('-', '')
     .slice(2);
   // The number at the end changes when the format of the files does; new data brings a new date.
-  const version = `tas-${day}-10`;
+  const version = `tas-${day}-15`;
   const city = path.join(assets, 'city');
   // Built aside and swapped in at the end, so that a run that fails leaves the version in use as it was.
   const aside = `${version}.tmp`;
@@ -427,10 +480,10 @@ async function main() {
   let done = 0;
   let last = 0;
   // As they are drawn: no footway runs over a metro entrance. Who walks still has the whole way, in the logic tiles.
-  const keep = entranceRings(
-    flat.entrances ?? [],
-    outlines(fileURLToPath(new URL('../../../assets/places/', import.meta.url))),
-  );
+  const places = fileURLToPath(new URL('../../../assets/places/', import.meta.url));
+  // Every door one walks through is an entrance: no footway and no tree right before it.
+  flat.entrances = [...(flat.entrances ?? []), ...doorSteps(places)];
+  const keep = entranceRings(flat.entrances, outlines(places));
   const drawn = roads.flatMap((r) => (r.drive || r.bridge || r.tunnel ? [r] : clearWay(r, keep)));
   const spans = drawn.map((r) => extent(r.line));
   const flatSpans = areas.map((a) => extent(a.rings[0]));
@@ -458,19 +511,19 @@ async function main() {
         level,
         graph.zebras.filter(([x]) => near([x, x])),
       );
+      const floor = new Map<string, Color>();
       const flats = areaMeshes(
         grid,
         areas.filter((_, i) => near(flatSpans[i])),
         level,
+        floor,
       );
       for (const t of tilesOver(grid, level)) {
         if (tileBounds(t).x < west || tileBounds(t).x >= west + STRIP) continue;
         const key = tileKey(t);
         const meshes: [Layer, Mesh | undefined][] = [
-          ['terrain', terrainMesh(grid, t)],
-          // Water, green ground and parking share one layer: flat areas over the ground.
-          ['water', flats.get(key)],
-          ['roads', streets.get(`roads ${key}`)],
+          // The whole ground in one mesh, one draw call: the terrain, the flat areas over it and the roads over those.
+          ['terrain', joined([terrainMesh(grid, t, floor), flats.get(key), streets.get(`roads ${key}`)])],
           ['underground', streets.get(`underground ${key}`)],
         ];
         const own = byTile.get(key);
@@ -511,46 +564,94 @@ async function main() {
   const built = covered([...buildings.map((b) => b.rings), ...treeless(areas)], 2);
   console.log(`Progress: planting trees, elapsed ${elapsed().toFixed(0)} s, ETA about 40 s`);
   const planted = new Map<string, Tree[]>();
+  // Map data reaches past the ground; a tree or a lamp out there would float, and widen the list of tiles.
+  const ground = new Set([...tilesOver(grid, 0)].map(tileKey));
   for (const tree of plant(roads, flat, built, clear(roads))) {
     const key = tileKey(tileAt(tree.x, tree.z));
+    if (!ground.has(key)) continue;
     const list = planted.get(key);
     if (list) list.push(tree);
     else planted.set(key, [tree]);
   }
   console.log(`${[...planted.values()].reduce((sum, list) => sum + list.length, 0)} trees`);
-  const from = elapsed();
-  let written = 0;
-  for (const [key, list] of planted) {
-    if (++written % 500 === 0 || written === planted.size) {
-      const eta = ((elapsed() - from) / written) * (planted.size - written);
-      console.log(
-        `Progress: trees ${written}/${planted.size} tiles, elapsed ${elapsed().toFixed(0)} s, ETA ${eta.toFixed(0)} s`,
-      );
-    }
-    const t = parseTileKey(key);
-    const { x, z } = tileBounds(t);
-    const sets = SPECIES.map((name, i): [string, number[]] => [
-      name,
-      list.filter((p) => p.species === i).flatMap((p) => [p.x - x, meshHeight(grid, 0, p.x, p.z), p.z - z]),
-    ]).filter(([, places]) => places.length);
-    const bytes = await pointsGlb(sets);
-    write(drawPath('trees', t, aside), bytes);
-    const heights = sets.flatMap(([, places]) => places.filter((_, i) => i % 3 === 1));
-    // The second number is how many trees, not triangles.
-    const table = (layers.trees ??= {});
-    table[key] = [bytes.length, list.length, round(Math.min(...heights)), round(Math.max(...heights))];
+
+  // Street lamps the same way: places and which way each looks.
+  const offRoad = clear(roads);
+  const walled = covered([...buildings.map((b) => b.rings), ...treeless(areas)], 0.3);
+  const atDoor = (x: number, z: number) => {
+    const steps = flat.entrances!;
+    for (let i = 0; i < steps.length; i += 2) if (Math.hypot(steps[i] - x, steps[i + 1] - z) < 5) return true;
+    return false;
+  };
+  const open = (x: number, z: number) => offRoad(x, z) && !walled(x, z) && !atDoor(x, z);
+  const park = covered(
+    areas.filter((a) => a.kind === 'grass' || a.kind === 'paved').map((a) => a.rings),
+    0,
+  );
+  const lit = new Map<string, Lamp[]>();
+  for (const lamp of lamps(drawn, flat.lamps ?? [], graph.zebras, open, park)) {
+    const key = tileKey(tileAt(lamp.x, lamp.z));
+    if (!ground.has(key)) continue;
+    const list = lit.get(key);
+    if (list) list.push(lamp);
+    else lit.set(key, [lamp]);
   }
+  console.log(`${[...lit.values()].reduce((sum, list) => sum + list.length, 0)} lamps`);
+
+  /** A layer of places where the client puts team art's models: one set of points for each. */
+  async function points<T extends { x: number; z: number }>(
+    layer: 'trees' | 'props',
+    tiles: Map<string, T[]>,
+    names: readonly string[],
+    which: (place: T) => number,
+    facing?: (place: T) => [number, number],
+  ) {
+    const from = elapsed();
+    let written = 0;
+    for (const [key, list] of tiles) {
+      if (++written % 500 === 0 || written === tiles.size) {
+        const eta = ((elapsed() - from) / written) * (tiles.size - written);
+        console.log(
+          `Progress: ${layer} ${written}/${tiles.size} tiles, elapsed ${elapsed().toFixed(0)} s, ETA ${eta.toFixed(0)} s`,
+        );
+      }
+      const t = parseTileKey(key);
+      const { x, z } = tileBounds(t);
+      const sets = names.flatMap((name, i): [string, number[], number[]?][] => {
+        const own = list.filter((p) => which(p) === i);
+        const places = own.flatMap((p) => [p.x - x, meshHeight(grid, 0, p.x, p.z), p.z - z]);
+        const turned = facing && own.flatMap((p) => [facing(p)[0], 0, facing(p)[1]]);
+        return own.length ? [[name, places, turned]] : [];
+      });
+      const bytes = await pointsGlb(sets);
+      write(drawPath(layer, t, aside), bytes);
+      const heights = sets.flatMap(([, places]) => places.filter((_, i) => i % 3 === 1));
+      // The second number is how many places, not triangles.
+      const table = (layers[layer] ??= {});
+      table[key] = [bytes.length, list.length, round(Math.min(...heights)), round(Math.max(...heights))];
+    }
+  }
+  await points('trees', planted, SPECIES, (p) => p.species);
+  await points(
+    'props',
+    lit,
+    LAMPS,
+    (p) => p.kind,
+    (p) => [p.nx, p.nz],
+  );
 
   const logic = logicTiles(roads, buildings, graph);
-  const keys: string[] = [];
   const all: [TileId, TileLogic][] = [];
   for (const t of tilesOver(grid, 0)) {
     const own = logic.get(tileKey(t));
     const { x, z } = tileBounds(t);
     const tile = tileLogic.parse({
       buildings: own?.buildings ?? [],
-      // Trunks, so that nothing drives or walks through a tree.
-      posts: (planted.get(tileKey(t)) ?? []).flatMap((p) => [round(p.x - x), round(p.z - z), 0.3]),
+      // Trunks and lamp posts, so that nothing drives or walks through them.
+      posts: [
+        ...(planted.get(tileKey(t)) ?? []).flatMap((p) => [round(p.x - x), round(p.z - z), 0.3]),
+        ...(lit.get(tileKey(t)) ?? []).flatMap((p) => [round(p.x - x), round(p.z - z), 0.15]),
+      ],
       roads: own?.roads ?? [],
       turns: own?.turns ?? [],
       signals: own?.signals ?? [],
@@ -558,18 +659,26 @@ async function main() {
       heights: tileHeights(grid, t).map(round),
     });
     write(logicPath(t, aside), JSON.stringify(tile));
-    keys.push(tileKey(t));
     all.push([t, tile]);
   }
   write(`city/${aside}/start.json`, JSON.stringify(startArea(all)));
+  // Which tiles there are and how heavy: the triangles of each, in steps, instead of a list of names.
+  const counts = Object.fromEntries(
+    Object.entries(layers).map(([layer, rows]) => [
+      layer,
+      Object.fromEntries(Object.entries(rows).map(([key, row]) => [key, row[1]])),
+    ]),
+  );
+  const { grid: span, layers: levels, bytes: index } = packIndex(counts);
+  write(indexPath(aside), index);
 
   const manifest = cityManifest.parse({
-    format: 1,
+    format: 2,
     version,
     created: new Date().toISOString(),
     sources: list.map(({ name, date, url }) => ({ name, date, url })),
-    layers,
-    logic: keys,
+    grid: span,
+    layers: levels,
   });
   // Only what this script wrote before under the same name.
   fs.rmSync(path.join(city, version), { recursive: true, force: true });

@@ -1,11 +1,12 @@
 // What lies over the game while driving: the small map and the thumb pad. The speed itself is written by the driving
 // code into #kmh; jobs and money are drawn by the play team.
-import { TILE } from '@uz3d/core';
+import { Flag, TILE } from '@uz3d/core';
 import { type Lang, translate } from '@uz3d/i18n';
 import type { Ctx } from '../engine/feature.ts';
 import { followTiles } from '../vehicles/tiles.ts';
 import { clockText, type Picture, paint, startMap } from './minimap.ts';
 import { openOnce } from './open.ts';
+import { createRenewal } from './renew.ts';
 import { boundsOf, overview, tileStreets } from './roads.ts';
 import { bindStick } from './stick.ts';
 import { createWaypoint } from './waypoint.ts';
@@ -41,6 +42,18 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
   ctx.on('ready', () => {
     ring.dataset.key = 'w';
   });
+  // the car's own code listens to these; here they only show what is on
+  const bits: Record<string, number> = { lights: Flag.Lights, left: Flag.Left, right: Flag.Right };
+  const lamps = [...byId('lamps').querySelectorAll('button')];
+  for (const b of lamps) {
+    b.addEventListener('click', (e) => {
+      if (e.detail) b.blur(); // a finger or a mouse: the space bar goes back to braking
+    });
+    // the browser gives no click to a second thumb while the first one drives
+    b.addEventListener('pointerup', (e) => {
+      if (!e.isPrimary) b.click();
+    });
+  }
   // out of the car: no speed plate, and the pad says it walks
   let walking = false;
   const show = () => {
@@ -48,6 +61,7 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
     if (now === walking) return;
     walking = now;
     byId('info').hidden = walking;
+    byId('lamps').hidden = walking;
     byId('help-car').hidden = walking;
     byId('help-foot').hidden = !walking;
     // of no use on foot: the driving code only greys them
@@ -101,12 +115,25 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
   // Listened to from the moment the server places the player, which comes before the album. This starts before the line
   // does (`net` waits for the cars), so the greeting cannot go by unheard.
   let listening = false;
+  // the version of the city the server has read
+  let served: string | undefined;
+  const renewal = createRenewal(
+    () => {
+      byId('renewed').textContent = translate(lang, 'city.renewed');
+    },
+    () => location.reload(),
+  );
   ctx.on('net:place', () => {
     if (listening) return;
     listening = true;
+    ctx.find('link')?.on('welcome', (m) => {
+      served = m.tiles;
+    });
     ctx.find('link')?.on('play', ({ events }) => {
       for (const e of events) {
         if (e.type === 'album') found = new Set(e.places.filter((p) => p.found).map((p) => p.code));
+        // one reached just now shows on the map without joining again
+        if (e.type === 'found') found = new Set([...found, e.code]);
         if (e.type === 'friends') map.friends(e.list.map((f) => [f.x, f.z]));
         // said again on every join, and friends after it: the marks of before are gone
         if (e.type === 'me') map.friends([]);
@@ -120,11 +147,11 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
     const link = ctx.find('link');
     const travel =
       link?.state === 'in' && !player.onFoot
-        ? { found, go: (code: string) => link.send({ type: 'play', cmd: { type: 'travel', code } }) }
+        ? { go: (code: string) => link.send({ type: 'play', cmd: { type: 'travel', code } }) }
         : undefined;
     void openOnce(
       () => import('./map.tsx'),
-      (m) => m.openMap({ lang, streets, car, waypoint, travel }),
+      (m) => m.openMap({ lang, streets, car, waypoint, been: found, travel }),
     );
   };
   const button = byId('map-open');
@@ -150,6 +177,9 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
     show();
     waited += dt;
     const player = ctx.find('player');
+    // still: not moving, and not in the middle of typing into a window
+    const still = () => Math.abs(player?.speed ?? 0) < 0.5 && !document.querySelector('dialog[open]');
+    renewal(served, ctx.find('cityIndex')?.version, still, dt);
     if (waited < every || !player) return;
     waypoint.move(waited, player.position.x, player.position.z);
     help.hidden = (toldFor[Number(walking)] -= waited) < 0;
@@ -161,5 +191,8 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
     const now = clockText(ctx.stage.day.hour);
     if (time.textContent !== now) time.textContent = now;
     clock.hidden = false;
+    // the driving code also lights the head lamps by itself at dusk
+    for (const b of lamps)
+      if (b.dataset.lamp) b.setAttribute('aria-pressed', String((player.flags & bits[b.dataset.lamp!]) !== 0));
   };
 }

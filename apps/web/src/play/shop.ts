@@ -46,7 +46,12 @@ export function createShopCard(
   opening.dataset.folds = ''; // what it unfolds is further down the panel
   const inside = add('div', card);
 
-  const paint = (code: string) => t(`play.paint.${code}`);
+  /** A colour's name; one sold no more has none, and is said so with its code. */
+  const paint = (code: string) => {
+    const key = `play.paint.${code}`;
+    const name = t(key);
+    return name === key ? t('play.box.retired', { paint: code }) : name;
+  };
   const draw = () => {
     opening.textContent = t('play.shop.open');
     opening.setAttribute('aria-expanded', String(open));
@@ -66,6 +71,7 @@ export function createShopCard(
     const { box } = shelf;
     const odds = box.odds.map(([code, percent]) => `${paint(code)} ${percent}%`).join(', ');
     add('p', inside).textContent = t('play.box.odds', { odds });
+    add('p', inside).textContent = t('play.box.once', { count: shelf.paints.length });
     add('p', inside).textContent = t('play.box.limits', {
       day: box.spentDay,
       perDay: box.perDay,
@@ -76,6 +82,20 @@ export function createShopCard(
     b.textContent = t('play.box.open', { price: box.price });
     b.disabled = !!box.closed;
     if (box.closed) add('p', inside).textContent = t(`play.refused.${box.closed}`);
+    // The buyer's own openings, newest first, with the numbers each can be checked by.
+    if (!box.history?.length) return;
+    add('p', inside).textContent = t('play.box.history');
+    for (const o of [...box.history].reverse()) {
+      add('p', inside).textContent = t('play.box.opened', {
+        // Tashkent's time, as the limits count.
+        when: new Date(o.at + 5 * 3_600_000).toISOString().slice(0, 16).replace('T', ' '),
+        paint: paint(o.code),
+        price: o.price,
+        roll: o.roll.toFixed(11),
+        table: o.table,
+        pool: o.pool.map(paint).join(', '),
+      });
+    }
   };
 
   addEventListener('keydown', (e) => {

@@ -27,7 +27,7 @@ export function hull(points: Ring): Ring {
 
 /**
  * The outlines footways keep off. `named` are the entrances that have a model of their own (assets/places): the plain
- * pavilion is not put at theirs. `entrances` is [x, z, ...].
+ * pavilion is not put at theirs. `entrances` is [x, z, ...]: the metro's and the step of every door of a place.
  */
 export function entranceRings(entrances: number[], named: Ring[]): Ring[] {
   const middles = named.map((ring) => {

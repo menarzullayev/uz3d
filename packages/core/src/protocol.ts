@@ -168,6 +168,8 @@ export function readSnapshot(b: ArrayBuffer): Snapshot | undefined {
 }
 
 /** Slow messages. Every feature adds its own `type`; the server validates each one before use. */
+/** How battered a car looks: 0 whole, 1 scratched, 2 dented, 3 wrecked. For the eye only, so the client is believed. */
+const DAMAGE = z.number().int().min(0).max(3);
 export const slowFromClient = z.discriminatedUnion('type', [
   z.object({ type: z.literal('hello'), protocol: z.number().int(), token: z.string().max(4096).optional() }),
   z.object({ type: z.literal('chat'), text: z.string().trim().min(1).max(300) }),
@@ -177,6 +179,7 @@ export const slowFromClient = z.discriminatedUnion('type', [
     type: z.literal('car'),
     model: z.string().max(40),
     paint: z.number().int().min(0).max(0xffffff).optional(),
+    damage: DAMAGE.optional(),
   }),
   /** Jobs, property, shops: the commands themselves live in rules/messages.ts. */
   z.object({ type: z.literal('play'), cmd: playCommand }),
@@ -195,6 +198,7 @@ export const appearance = z.object({
   model: z.string(),
   paint: z.number().int().optional(),
   plate: z.string().max(12).optional(),
+  damage: DAMAGE.optional(),
   /** Code of the account, a sealed one for guests (62 characters): to report or block somebody one sees. */
   code: z.string().max(80).optional(),
 });
@@ -206,6 +210,10 @@ export const slowFromServer = z.discriminatedUnion('type', [
     city: z.string(),
     /** x, y, z, yaw: the client puts its player there. */
     spawn: z.tuple([z.number(), z.number(), z.number(), z.number()]),
+    /** The number of the player's own car, the one others see in its look. */
+    plate: z.string().max(12).optional(),
+    /** `version` of the city's manifest the server has read. A page with another one has other walls: it reloads. */
+    tiles: z.string().max(40).optional(),
   }),
   z.object({ type: z.literal('seen'), list: z.array(appearance) }),
   z.object({ type: z.literal('gone'), ids: z.array(z.number().int()) }),

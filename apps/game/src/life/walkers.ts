@@ -143,7 +143,9 @@ function roads(streets: Street[]) {
   };
 }
 
-export function blocks(streets: Street[]): Block[] {
+/** `shut`: where no footway is walked, whatever the map draws there. */
+// shortcut: pavements beside a carriageway ignore it, until a place has its entrance on one.
+export function blocks(streets: Street[], shut: (x: number, z: number) => boolean = () => false): Block[] {
   const out: Block[] = [];
   const onRoad = roads(streets.filter((street) => !street.path));
   streets.forEach((street, i) => {
@@ -172,7 +174,7 @@ export function blocks(streets: Street[]): Block[] {
       // Only what is clear of every carriageway is walked: there is no light for whoever would cross one here.
       const clear = (d: number) => {
         const at = place(probe, d, 0);
-        return [false, true].every((beside) => !onRoad(at.x, at.z, street, at.dx, at.dz, beside));
+        return !shut(at.x, at.z) && [false, true].every((beside) => !onRoad(at.x, at.z, street, at.dx, at.dz, beside));
       };
       for (let from = 1, k = 0; from < length - 1; from += 2) {
         if (!clear(from)) continue;

@@ -114,7 +114,7 @@ if (process.argv[1] === import.meta.filename) {
         [python, 'tools/gpu.py', '--sinov'],
         ['node', 'tools/owners.mjs', '--self-test'],
         ['node', 'tools/secrets.mjs', '--self-test'],
-        ['node', '--test', 'tools/phone/history.test.mjs', 'deploy/server.test.mjs'],
+        ['node', '--test', 'tools/phone/history.test.mjs', 'deploy/server.test.mjs', 'deploy/publish.test.mjs'],
         [python, 'db/generate.py', '--check'],
         ['bash', 'db/test.sh'],
       ],
@@ -129,8 +129,20 @@ if (process.argv[1] === import.meta.filename) {
         : ['node', 'tools/load/load.mjs', '--players', players, '--seconds', seconds],
       skip: unless('load'),
     },
+    // the newest backup is restored for real, into a database that is thrown away
+    {
+      name: 'restore drill',
+      command: ['node', 'deploy/staging.mjs', 'drill'],
+      skip: unless('drill') || (!staging && 'no test server'),
+    },
     // every line each night, not once a week
     { name: 'phone', command: ['node', 'tools/phone/bench.mjs', '--weekly', '--days=0'], skip: phone },
+    // what a cache may keep, on the running test server
+    {
+      name: 'cache rules',
+      command: ['node', 'deploy/staging.mjs', 'cache'],
+      skip: unless('cache') || (!staging && 'no test server'),
+    },
     { name: 'script size', check: () => scripts(dist, budget.scriptKB), skip: skip.includes('check') && 'not built' },
     {
       name: 'downloads',

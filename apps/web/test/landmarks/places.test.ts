@@ -69,14 +69,32 @@ function stopped(from: [number, number], to: [number, number]): [number, number]
   return [Math.cos(turn) * dx - Math.sin(turn) * dz, Math.sin(turn) * dx + Math.cos(turn) * dz];
 }
 
-test('from the door to the far end of the platform', () => {
-  const solids = solidsFrom(door.y);
-  const w = walker(door.x, door.y, door.z, door.yaw);
-  w.grounded = true;
-  assert.ok(Math.abs(solids.floor(door.x, door.z, door.y) - door.y) < 1e-6, 'the spot inside stands on a floor');
-  const route = [world(-53.25, 14), world(-53.25, 8), world(-53.25, 0), world(-51, 0), world(-42, 0), world(46, 1)];
-  for (const [i, spot] of route.entries()) assert.ok(go(w, solids, spot) <= 0.25, `waypoint ${i} was not reached`);
-  assert.ok(Math.abs(w.y - platform) < 0.05, `on the platform, not at ${w.y}`);
+/** Where each station's hall lies and how it is turned: both are laid out by the same maker. */
+const STATIONS: [code: string, x: number, z: number, heading: number][] = [
+  ['metro-kosmonavtlar', -1254.5, 681.6, -21.8],
+  ['metro-navoiy', -2120.4, -968.4, -94.9],
+  ['metro-mustaqillik', -702.9, -462.2, -20.1],
+];
+
+test('from each station door to the far end of its platform', () => {
+  for (const [code, x, z, heading] of STATIONS) {
+    const station = read(code);
+    const inside = station.doors[0].inside;
+    const angle = (heading * Math.PI) / 180;
+    const at = (u: number, v: number): [number, number] => [
+      x + Math.cos(angle) * u + Math.sin(angle) * v,
+      z - Math.sin(angle) * u + Math.cos(angle) * v,
+    ];
+    const solids = solidsFrom(inside.y, station);
+    const w = walker(inside.x, inside.y, inside.z, inside.yaw);
+    w.grounded = true;
+    assert.ok(Math.abs(solids.floor(inside.x, inside.z, inside.y) - inside.y) < 1e-6, `${code}: no floor inside`);
+    const route = [at(-53.25, 14), at(-53.25, 8), at(-53.25, 0), at(-51, 0), at(-42, 0), at(46, 1)];
+    for (const [i, spot] of route.entries())
+      assert.ok(go(w, solids, spot) <= 0.25, `${code}: waypoint ${i} was not reached`);
+    const floor = Math.min(...station.decks.filter((_, i) => i % 3 === 1));
+    assert.ok(Math.abs(w.y - floor) < 0.05, `${code}: on the platform, not at ${w.y}`);
+  }
 });
 
 test('neither platform edge, the stair side nor a column can be walked through', () => {
@@ -154,8 +172,34 @@ test('Temurids museum: from the portal to the Quran stand, up the east stair and
   assert.ok(stand > 1.6 && stand < 2.2, `the stand stops the walker, at ${stand}`);
 });
 
+test('the choyxona: from its door to the samovar, not through the pool or out of the wall', () => {
+  const hall = read('blue-domes-inside');
+  const inside = hall.doors[0].inside;
+  // Metres from the cafe's own middle, as its outline is given.
+  const at = (x: number, z: number): [number, number] => [-1065.6 + x, 496.3 + z];
+  const solids = solidsFrom(inside.y, hall);
+  const w = walker(inside.x, inside.y, inside.z, inside.yaw);
+  w.grounded = true;
+  for (const [i, spot] of [at(7, 6), at(0, 7), at(-7, 1), at(-8, -8), at(-8.5, -11)].entries())
+    assert.ok(go(w, solids, spot) <= 0.25, `waypoint ${i} was not reached`);
+  assert.ok(go(w, solids, at(-9, -12.5), 10) > 0.6, 'the counter stops the walker');
+  const by = walker(...[at(1, 6)[0], inside.y, at(1, 6)[1]], 0);
+  by.grounded = true;
+  go(by, solidsFrom(inside.y, hall), at(1, 0), 10);
+  assert.ok(Math.hypot(by.x - at(1, 0)[0], by.z - at(1, 0)[1]) > 1.9, 'the pool stops the walker');
+  go(by, solidsFrom(inside.y, hall), at(1, 40), 30);
+  assert.ok(by.z < 496.3 + 20, `the wall stops the walker, at ${by.z - 496.3}`);
+});
+
 test('at every door one stands on a floor, clear of the walls', () => {
-  for (const each of [place, read('chorsu-inside'), read('temurids-inside')])
+  for (const each of [
+    place,
+    read('metro-navoiy'),
+    read('blue-domes-inside'),
+    read('chorsu-inside'),
+    read('temurids-inside'),
+    read('tsum-inside'),
+  ])
     for (const { inside } of each.doors) {
       const solids = solidsFrom(inside.y, each);
       assert.ok(Math.abs(solids.floor(inside.x, inside.z, inside.y) - inside.y) < 1e-6, 'a floor inside');
@@ -175,6 +219,7 @@ test('a hall above the ground is not drawn for someone standing in front of it',
   for (const [code, cx, cz] of [
     ['chorsu-inside', -3733, -1720],
     ['temurids-inside', -59.7, -264.6],
+    ['blue-domes-inside', -1065.6, 496.3],
   ] as const) {
     const hall = read(code);
     for (const { street, inside } of hall.doors) {
@@ -205,4 +250,27 @@ test('every column under a round gallery stops a walker, those beside the stairs
       assert.ok(go(w, solidsFrom(y, hall), at(r), 5) > 0.4, `${code}: column ${i} is walked through`);
     }
   }
+});
+
+test('TsUM: in at the door, up the escalator and round the gallery; the counter and the rail stop the walker', () => {
+  const hall = read('tsum-inside');
+  const inside = hall.doors[0].inside;
+  // The store's own frame (x along the front, z inwards), as the maker lays it out.
+  const h = (-18.4 * Math.PI) / 180;
+  const at = (x: number, z: number): [number, number] => [
+    -864.95 + Math.cos(h) * x + Math.sin(h) * z,
+    291.25 - Math.sin(h) * x + Math.cos(h) * z,
+  ];
+  const solids = solidsFrom(inside.y, hall);
+  const w = walker(inside.x, inside.y, inside.z, inside.yaw);
+  w.grounded = true;
+  for (const [i, spot] of [at(4, 9), at(4, 18), at(4, 31), at(4, 33), at(11, 33), at(11, 21)].entries())
+    assert.ok(go(w, solids, spot) <= 0.25, `waypoint ${i} was not reached`);
+  assert.ok(Math.abs(w.y - inside.y - 5) < 0.2, `on the first floor, at ${w.y - inside.y}`);
+  assert.ok(go(w, solids, at(0, 21), 10) > 1.5, 'the rail round the atrium stops the walker');
+  const by = walker(inside.x, inside.y, inside.z, inside.yaw);
+  by.grounded = true;
+  const ground = solidsFrom(inside.y, hall);
+  go(by, ground, at(0, 9), 10);
+  assert.ok(go(by, ground, at(0, 17), 10) > 2, 'the counter in the middle stops the walker');
 });

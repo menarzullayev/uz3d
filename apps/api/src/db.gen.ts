@@ -740,6 +740,10 @@ export interface GameLootBoxVersion {
   id: Generated<string>;
   loot_box_id: string;
   published_at: Timestamp | null;
+  /**
+   * Ehtimollar jadvalining xeshi: shu jadval bo'yicha ochilishlar shu versiyaga yoziladi
+   */
+  table_hash: string | null;
   updated_at: Generated<Timestamp>;
   version: number;
 }
@@ -762,8 +766,15 @@ export interface GameLootOpening {
   id: Generated<string>;
   order_item_id: string | null;
   player_id: string;
+  /**
+   * Shu ochilishda chiqishi mumkin bo'lganlar: egasida yo'q ranglar
+   */
+  pool: string[] | null;
   roll: Numeric;
-  server_seed_hash: string;
+  /**
+   * Server urug'i oldindan e'lon qilinmaguncha bo'sh
+   */
+  server_seed_hash: Generated<string>;
 }
 
 export interface GameMapMarker {
@@ -1692,6 +1703,10 @@ export interface IamBlock {
   account_id: string;
   blocked_id: string;
   created_at: Generated<Timestamp>;
+  /**
+   * Blok mehmonning bir tashrifdagi muhrlangan kodi bilan qo'yilgan bo'lsa o'sha kod; aks holda bo'sh
+   */
+  guest_code: Generated<string>;
 }
 
 export interface IamConsent {
@@ -1958,6 +1973,10 @@ export interface IamPermission {
    */
   mfa_within: Interval | null;
   name: Json;
+  /**
+   * Bu amal uchun shu vaqt ichida qayta kirgan bo'lishi kerak
+   */
+  signed_in_within: Interval | null;
   updated_at: Generated<Timestamp>;
 }
 
@@ -2632,8 +2651,10 @@ export interface SchemaMigration {
 export interface SocialAppeal {
   body: string;
   created_at: Generated<Timestamp>;
+  decided_at: Timestamp | null;
   decided_by: string | null;
   id: Generated<string>;
+  round: Generated<number>;
   sanction_id: string;
   state: Generated<string>;
   updated_at: Generated<Timestamp>;
@@ -2800,11 +2821,23 @@ export interface SocialReport {
   body: string | null;
   case_id: string | null;
   category: string;
+  /**
+   * Ishga qo'shilgan vaqt; bo'sh bo'lsa nazoratchiga ko'rinmaydi va 30 kundan keyin o'chiriladi
+   */
+  counted_at: Timestamp | null;
   created_at: Generated<Timestamp>;
+  /**
+   * Shikoyat mehmonning muhrlangan kodi bilan qilingan bo'lsa o'sha kod: eksportda kimligi aytilmaydi
+   */
+  guest_code: Generated<string>;
   id: Generated<string>;
   location: string | null;
   message_id: string | null;
   message_sent_at: Timestamp | null;
+  /**
+   * Shu so'zlar shu kod bilan yana necha marta yuborilgan
+   */
+  repeats: Generated<number>;
   reporter_id: string;
   subject: string;
   target_account_id: string | null;
@@ -3135,4 +3168,4 @@ export interface DB {
 }
 
 /** The migration these types were made from. */
-export const SCHEMA = '0007_deed_business';
+export const SCHEMA = '0010_box_openings';

@@ -1,6 +1,7 @@
 // The traffic's own thread. The city's road graph keeps some 200 MB alive, and collecting garbage beside that stops a
 // thread for up to a third of a second: here it holds up the traffic for a moment, not the whole city.
 import { parentPort, workerData } from 'node:worker_threads';
+import { mainLines } from './buses.ts';
 import { graphOf } from './graph.ts';
 import { Roads } from './roads.ts';
 import { type Model, type Obstacle, Traffic } from './traffic.ts';
@@ -28,7 +29,8 @@ const { file, count, models, ...start } = workerData as {
   players: Ask['players'];
 };
 let players = start.players;
-const traffic = new Traffic({ roads: roads(file), models, count, focus: () => players });
+const city = roads(file);
+const traffic = new Traffic({ roads: city, models, count, focus: () => players, lines: mainLines(city) });
 
 parentPort!.postMessage(null); // ready: the roads are read
 parentPort!.on('message', (ask: Ask) => {

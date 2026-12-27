@@ -1,0 +1,55 @@
+{
+  "code": "lm-metro-navoiy-kirish",
+  "kind": "landmark",
+  "name": {
+    "uz": "Alisher Navoiy bekatiga kiriş",
+    "ru": "Вход на станцию «Алишер Навоий»",
+    "en": "Alisher Navoiy station entrance"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-metro-navoiy-kirish/low-0.glb",
+        "bytes": 6324,
+        "sha256": "ea7e0aa087bd0ec4402184d8839741807328fbf785e817a39eb9832a831614a6",
+        "triangles": 404
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-metro-navoiy-kirish/low-0.glb",
+        "bytes": 6324,
+        "sha256": "ea7e0aa087bd0ec4402184d8839741807328fbf785e817a39eb9832a831614a6",
+        "triangles": 404
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-metro-navoiy-kirish/low-0.glb",
+        "bytes": 6324,
+        "sha256": "ea7e0aa087bd0ec4402184d8839741807328fbf785e817a39eb9832a831614a6",
+        "triangles": 404
+      }
+    ]
+  },
+  "size": [7.46, 5.93, 4.25],
+  "place": {
+    "lon": 69.25412022701268,
+    "lat": 41.32050299193395,
+    "yaw": -94.9,
+    "replaces": []
+  },
+  "source": [
+    {
+      "title": "Alisher Navoiy station (own model, pipeline/assets/make/metro-navoiy.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Platform line and entrances: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    }
+  ]
+}

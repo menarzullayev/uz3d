@@ -19,6 +19,13 @@ export class Mesh {
    * the building's own. A carriageway: lanes forward plus 16 times lanes backward where they are painted.
    */
   readonly code: number[] = [];
+  /**
+   * Which of the things lying on one another a vertex of the ground belongs to: the client draws a higher one a hair
+   * nearer, so that from afar, where their centimetres are lost, it still covers. 0 is the ground itself.
+   */
+  readonly lifts: number[] = [];
+  /** The lift of the vertices added from now on. */
+  lift = 0;
   readonly index: number[] = [];
   private readonly textured: boolean;
   constructor(textured = false) {
@@ -30,6 +37,7 @@ export class Mesh {
   vertex(p: Point, n: Point, color?: Color, uv: Uv = [0, 0], layer = 0) {
     this.position.push(...p);
     this.normal.push(...n);
+    this.lifts.push(this.lift);
     if (color) this.color.push(...color);
     if (this.textured) {
       this.uv.push(...uv);
@@ -291,8 +299,36 @@ export function meshHeight(grid: Grid, level: number, x: number, z: number): num
     : h(0, 0) + u * (h(1, 0) - h(0, 0)) + v * (h(1, 1) - h(1, 0));
 }
 
-/** The ground of a tile, with a skirt that hides the seam to a neighbour of another level. */
-export function terrainMesh(grid: Grid, t: TileId): Mesh {
+/** What shows of the ground where nothing lies on it. */
+const EARTH = rgb('8f8a74');
+/** One of the two triangles of a cell of the ground, by the cell's place in the grid of its level. */
+export const halfKey = (i: number, j: number, half: 0 | 1) => `${i} ${j} ${half}`;
+
+/** Several meshes of one tile as one, which the client draws in one call. */
+export function joined(meshes: (Mesh | undefined)[]): Mesh {
+  const all = meshes.filter((m) => m !== undefined);
+  const textured = all.some((m) => m.uv.length > 0);
+  const out = new Mesh(textured);
+  for (const m of all) {
+    const first = out.position.length / 3;
+    const vertices = m.position.length / 3;
+    for (const v of m.position) out.position.push(v);
+    for (const v of m.normal) out.normal.push(v);
+    for (const v of m.color) out.color.push(v);
+    for (const v of m.lifts) out.lifts.push(v);
+    for (const i of m.index) out.index.push(first + i);
+    if (!textured) continue;
+    for (let i = 0; i < 2 * vertices; i++) out.uv.push(m.uv[i] ?? 0);
+    for (let i = 0; i < vertices; i++) out.code.push(m.code[i] ?? 0);
+  }
+  return out;
+}
+
+/**
+ * The ground of a tile, with a skirt that hides the seam to a neighbour of another level. `floor` gives the colour of the
+ * triangles a flat area covers whole: they are that area, so that nothing is drawn twice.
+ */
+export function terrainMesh(grid: Grid, t: TileId, floor: ReadonlyMap<string, Color> = new Map()): Mesh {
   const mesh = new Mesh();
   const { x, z, size } = tileBounds(t);
   const step = size / CELLS;
@@ -302,16 +338,31 @@ export function terrainMesh(grid: Grid, t: TileId): Mesh {
       const dx = (sample(grid, wx - step, wz) - sample(grid, wx + step, wz)) / (2 * step);
       const dz = (sample(grid, wx, wz - step) - sample(grid, wx, wz + step)) / (2 * step);
       const length = Math.hypot(dx, 1, dz);
-      mesh.vertex([i * step, sample(grid, wx, wz), j * step], [dx / length, 1 / length, dz / length]);
+      mesh.vertex([i * step, sample(grid, wx, wz), j * step], [dx / length, 1 / length, dz / length], EARTH);
     }
   const at = (i: number, j: number) => j * (CELLS + 1) + i;
+  const point = (k: number) => mesh.position.slice(k * 3, k * 3 + 3) as Point;
+  /** A corner of the grid once more for each colour it has. */
+  const painted = new Map<string, number>();
+  const paint = (k: number, color: Color) => {
+    const key = `${k} ${color}`;
+    let v = painted.get(key);
+    if (v === undefined)
+      painted.set(key, (v = mesh.vertex(point(k), mesh.normal.slice(k * 3, k * 3 + 3) as Point, color)));
+    return v;
+  };
   for (let j = 0; j < CELLS; j++)
     for (let i = 0; i < CELLS; i++) {
       const [a, b, c, d] = [at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)];
-      mesh.index.push(a, b, c, a, c, d);
+      for (const [half, three] of [
+        [0, [a, b, c]],
+        [1, [a, c, d]],
+      ] as const) {
+        const color = floor.get(halfKey(x / step + i, z / step + j, half));
+        mesh.index.push(...(color ? three.map((k) => paint(k, color)) : three));
+      }
     }
   const depth = 4 * 2 ** t.level;
-  const point = (k: number) => mesh.position.slice(k * 3, k * 3 + 3) as Point;
   const sides: [(k: number) => number, Point][] = [
     [(k) => at(k, 0), [0, 0, -1]],
     [(k) => at(k, CELLS), [0, 0, 1]],
@@ -324,7 +375,8 @@ export function terrainMesh(grid: Grid, t: TileId): Mesh {
       // The skirt keeps the ground's normal, so that it is lit like the ground it stands in for.
       const n = mesh.normal.slice(vertex(k) * 3, vertex(k) * 3 + 3) as Point;
       const first = mesh.position.length / 3;
-      for (const p of [a, b, [b[0], b[1] - depth, b[2]], [a[0], a[1] - depth, a[2]]] as Point[]) mesh.vertex(p, n);
+      for (const p of [a, b, [b[0], b[1] - depth, b[2]], [a[0], a[1] - depth, a[2]]] as Point[])
+        mesh.vertex(p, n, EARTH);
       // Which way round the corners go depends on the direction the side runs in.
       const flip = (b[0] - a[0]) * out[2] - (b[2] - a[2]) * out[0] > 0;
       mesh.index.push(first, first + (flip ? 2 : 1), first + (flip ? 1 : 2));

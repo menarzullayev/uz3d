@@ -4549,6 +4549,7 @@ create table iam.permission (
   code text not null,
   name core.i18n not null,
   mfa_within interval,
+  signed_in_within interval,
   created_at timestamptz default now() not null,
   updated_at timestamptz default now() not null,
   primary key (id),
@@ -4661,8 +4662,9 @@ create table iam.notification_channel (
 create table iam.block (
   account_id uuid not null,
   blocked_id uuid not null,
+  guest_code text default '' not null,
   created_at timestamptz default now() not null,
-  primary key (account_id, blocked_id),
+  primary key (account_id, blocked_id, guest_code),
   check (account_id <> blocked_id)
 );
 create table iam.audit (
@@ -4924,10 +4926,12 @@ create table game.loot_box_version (
   version integer not null,
   published_at timestamptz,
   guarantee_after smallint,
+  table_hash text,
   created_at timestamptz default now() not null,
   updated_at timestamptz default now() not null,
   primary key (id),
-  unique (loot_box_id, version)
+  unique (loot_box_id, version),
+  unique (loot_box_id, table_hash)
 );
 create table game.loot_drop (
   id uuid default uuidv7() not null,
@@ -4949,8 +4953,9 @@ create table game.loot_opening (
   box_version_id uuid not null,
   drop_id uuid not null,
   order_item_id uuid,
-  server_seed_hash text not null,
+  server_seed_hash text default '' not null,
   roll numeric(12,11) not null,
+  pool text[],
   created_at timestamptz default now() not null,
   primary key (id)
 );
@@ -6415,6 +6420,9 @@ create table social.report (
   body text,
   location geometry(Point,4326),
   case_id uuid,
+  guest_code text default '' not null,
+  counted_at timestamptz,
+  repeats integer default 0 not null,
   created_at timestamptz default now() not null,
   updated_at timestamptz default now() not null,
   primary key (id)
@@ -6469,10 +6477,13 @@ create table social.appeal (
   state text default 'pending' not null,
   constraint appeal_state_ck check (state in ('pending', 'upheld', 'overturned')),
   decided_by uuid,
+  round smallint default 1 not null,
+  decided_at timestamptz,
   created_at timestamptz default now() not null,
   updated_at timestamptz default now() not null,
   primary key (id),
-  unique (sanction_id)
+  unique (sanction_id, round),
+  check (round between 1 and 2)
 );
 create table social.post (
   id uuid default uuidv7() not null,
@@ -10154,6 +10165,7 @@ comment on table iam.session is 'Kirish seansi';
 comment on table iam.device is 'Qurilma';
 comment on table iam.role is 'Rol';
 comment on column iam.permission.mfa_within is 'Bu amal uchun ikkinchi bosqich shu vaqt ichida tasdiqlangan bo''lishi kerak';
+comment on column iam.permission.signed_in_within is 'Bu amal uchun shu vaqt ichida qayta kirgan bo''lishi kerak';
 comment on table iam.permission is 'Ruxsat';
 comment on table iam.role_permission is 'Rolga berilgan ruxsatlar';
 comment on table iam.account_role is 'Akkauntga berilgan rollar, hudud bilan cheklash mumkin';
@@ -10165,6 +10177,7 @@ comment on table iam.data_request is 'Ma''lumotni olish yoki o''chirish so''rovi
 comment on table iam.setting is 'Foydalanuvchi sozlamalari';
 comment on table iam.notification is 'Xabarnoma';
 comment on table iam.notification_channel is 'Xabar olish yo''li: butunlay yoqish yoki o''chirish';
+comment on column iam.block.guest_code is 'Blok mehmonning bir tashrifdagi muhrlangan kodi bilan qo''yilgan bo''lsa o''sha kod; aks holda bo''sh';
 comment on table iam.block is 'Bloklangan foydalanuvchi';
 comment on table iam.audit is 'Muhim amallar jurnali, o''zgartirilmaydi';
 comment on table game.mode is 'O''yin rejimi: 12+ va 18+';
@@ -10190,8 +10203,11 @@ comment on table game.trade_item is 'Almashishdagi buyumlar';
 comment on column game.loot_box.age_mode is 'Haqiqiy pulga faqat 18+';
 comment on table game.loot_box is 'Tasodifiy quti';
 comment on column game.loot_box_version.guarantee_after is 'Necha ochishda noyob buyum kafolatlanadi';
+comment on column game.loot_box_version.table_hash is 'Ehtimollar jadvalining xeshi: shu jadval bo''yicha ochilishlar shu versiyaga yoziladi';
 comment on table game.loot_box_version is 'Ehtimollar jadvalining versiyasi: e''lon qilingandan keyin o''zgarmaydi';
 comment on table game.loot_drop is 'Qutidan chiqishi mumkin bo''lgan narsa va ehtimoli';
+comment on column game.loot_opening.server_seed_hash is 'Server urug''i oldindan e''lon qilinmaguncha bo''sh';
+comment on column game.loot_opening.pool is 'Shu ochilishda chiqishi mumkin bo''lganlar: egasida yo''q ranglar';
 comment on table game.loot_opening is 'Quti ochilishi: natija serverda tanlanadi va isbotlanadi';
 comment on table game.vehicle_model is 'Transport modeli: mashina, mototsikl, avtobus, vertolyot';
 comment on table game.vehicle_spec is 'Haydash xususiyatlari';
@@ -10312,6 +10328,9 @@ comment on column social.voice_room.server_region is 'Ovoz oqimi O''zbekistondag
 comment on table social.voice_room is 'Ovozli xona';
 comment on table social.voice_presence is 'Ovozli xonada bo''lish: kim va qachon, ovozning o''zi yozilmaydi';
 comment on table social.voice_mute is 'Boshqa o''yinchining ovozini o''chirish';
+comment on column social.report.guest_code is 'Shikoyat mehmonning muhrlangan kodi bilan qilingan bo''lsa o''sha kod: eksportda kimligi aytilmaydi';
+comment on column social.report.counted_at is 'Ishga qo''shilgan vaqt; bo''sh bo''lsa nazoratchiga ko''rinmaydi va 30 kundan keyin o''chiriladi';
+comment on column social.report.repeats is 'Shu so''zlar shu kod bilan yana necha marta yuborilgan';
 comment on table social.report is 'Shikoyat';
 comment on table social.voice_clip is 'Shikoyat paytida saqlangan oxirgi 60 soniya, 30 kundan keyin o''chiriladi';
 comment on table social.moderation_case is 'Nazorat ishi';

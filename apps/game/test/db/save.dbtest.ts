@@ -74,6 +74,9 @@ test('what the rules hand over comes back to them, once however often it is writ
     balance: 0,
     progress: { xp: 0, day, today: {} },
     album: { found: [], photos: [] },
+    friends: [],
+    items: [],
+    openings: [],
   });
   const id = randomUUID();
   const job: Job = {
@@ -87,6 +90,9 @@ test('what the rules hand over comes back to them, once however often it is writ
     balance: 20_000,
     progress: { xp: 50, day, today: { sight: 50 } },
     album: { found: ['chorsu'], photos: ['chorsu'] },
+    friends: [],
+    items: [],
+    openings: [],
   });
   assert.deepEqual(await saves.deeds(), [deed]);
   // what runs in the building and its renovations are part of the deed, and each change replaces them whole
@@ -231,4 +237,118 @@ test('the place survives a killed game server', async () => {
   two.c.ws.close();
   await until(() => two.c.ws.readyState === 3, 'closed');
   await kill(second.child);
+});
+
+test('friends are one pair whoever asked, come back to both, and never with a guest or across a block', async () => {
+  const [a, b, c, guest] = [await account(), await account(), await account(), await account()];
+  await db.query(`update iam.account set state = 'active' where id = any($1)`, [[a, b, c]]);
+  const saves = await openSaves(url, file('friends'));
+  const make = (player: string, friend: string) => saves.store({ player, rows: [], friend });
+  const friends = async (of: string) => (await saves.load(of))!.friends!.toSorted();
+  const pairs = async () =>
+    (await rows('select 1 from social.friendship where requester_id = any($1)', [[a, b, c, guest]])).length;
+  for (const [from, to] of [
+    [a, b],
+    [b, a],
+    [a, c],
+    [a, guest],
+    [guest, b],
+  ] as const)
+    make(from, to);
+  assert.deepEqual(await friends(a), [b, c].toSorted());
+  assert.deepEqual([await friends(b), await friends(guest), await pairs()], [[a], [], 2]);
+  await db.query('insert into iam.block (account_id, blocked_id) values ($1, $2)', [c, a]);
+  assert.deepEqual([await friends(a), await friends(c)], [[b], []], 'a block hides them from each other');
+  await db.query(`update iam.block set guest_code = 'sealed' where account_id = $1`, [c]);
+  assert.deepEqual(await friends(c), [a], 'not one by the code of a visit: it would say whose code it was');
+  await db.query(`update iam.block set guest_code = '' where account_id = $1`, [c]);
+  make(a, c);
+  assert.deepEqual(await friends(a), [b]);
+  saves.store({ player: b, rows: [], unfriend: a });
+  assert.deepEqual([await friends(a), await friends(b), await pairs()], [[], [], 1], 'only the hidden one is left');
+  saves.store({ player: c, rows: [], unfriend: a });
+  await db.query('delete from iam.block where account_id = $1', [c]);
+  // a block by the code of a visit does not leave a later friendship unkept, which would tell who that guest was
+  await db.query(`insert into iam.block (account_id, blocked_id, guest_code) values ($1, $2, 'sealed')`, [c, a]);
+  make(a, c);
+  assert.deepEqual(await friends(a), [c]);
+  saves.store({ player: c, rows: [], unfriend: a });
+  await db.query('delete from iam.block where account_id = $1', [c]);
+
+  // a block being written while the friendship is saved: it is waited for, and none is made
+  await db.query('begin');
+  await db.query('select from iam.account where id = $1 for no key update', [c]);
+  await db.query('insert into iam.block (account_id, blocked_id) values ($1, $2)', [c, b]);
+  make(b, c);
+  await new Promise((r) => setTimeout(r, 300));
+  await db.query('commit');
+  assert.deepEqual([await friends(b), await pairs()], [[], 0]);
+  await saves.close();
+});
+
+test('colours and boxes are kept: a colour once, a box counted by the money it took', async () => {
+  const a = await account();
+  const saves = await openSaves(url, file('shop'));
+  saves.store(paid(a, `found:${a}:shop`, 1_000_000));
+  const spend = (reason: 'purchase' | 'loot_box', price: number, key: string) => [
+    { account: a, delta: -price, balance: 0, reason, key: `${key}@${a}` },
+  ];
+  const bought: Change = { player: a, rows: spend('purchase', 150_000, 'paint:anor'), item: 'anor' };
+  // a box carries its own time, a purchase gets the time it is stored: this one is opened after it
+  const opening = { at: Date.now() + 1000, price: 150_000 };
+  const box: Change = { player: a, rows: spend('loot_box', 150_000, 'box:1'), item: 'tun', opening };
+  for (const c of [bought, bought, box, box]) saves.store(c);
+  saves.store({ player: a, rows: spend('loot_box', 150_000, 'box:2'), item: 'tun', opening });
+  const got = (await saves.load(a))!;
+  assert.deepEqual(got.items, ['anor', 'tun']);
+  assert.deepEqual(
+    got.openings!.map((o) => o.price),
+    [150_000, 150_000],
+  );
+  assert.ok(got.openings!.every((o) => Math.abs(o.at - Date.now()) < 60_000));
+  assert.equal(got.balance, 550_000);
+  const player = 'select id from game.player where account_id = $1';
+  assert.deepEqual(
+    await rows(`select origin from game.inventory where player_id = (${player}) order by created_at`, [a]),
+    [{ origin: 'bought_coin' }, { origin: 'loot_box' }],
+  );
+  assert.equal((await rows(`select 1 from game.inventory_log where player_id = (${player})`, [a])).length, 2);
+  await saves.close();
+});
+
+test('a box opening is written with what it was drawn from, once, under the published odds of its table', async () => {
+  const [a, b] = [await account(), await account()];
+  await db.query(`update iam.account set state = 'active' where id = any($1)`, [[a, b]]);
+  const saves = await openSaves(url, file('boxes'));
+  assert.equal(saves.keepsOpenings, true);
+  const open = (player: string, code: 'anor' | 'tun', opening: object) => {
+    const key = `box:${player}:${randomUUID()}`;
+    const rows = [
+      { account: player, delta: 1000, balance: 1000, reason: 'reward' as const, key: `${key}:start` },
+      { account: player, delta: -150, balance: 850, reason: 'loot_box' as const, key },
+    ];
+    const change = { player, rows, item: code, opening: { at: Date.now(), price: 150, ...opening } };
+    saves.store(change);
+    return change;
+  };
+  const drawn = { table: 'aaaa0001', roll: 0.25, pool: ['anor', 'tun'], code: 'anor' };
+  const first = open(a, 'anor', drawn);
+  saves.store(first);
+  open(b, 'tun', { ...drawn, roll: 0.99999999999, code: 'tun' });
+  const got = (await saves.load(a))!.openings!;
+  assert.deepEqual(got, [{ at: got[0].at, price: 150, ...drawn }]);
+  assert.equal((await saves.load(b))!.openings![0].price, 150);
+  const [odds] = await rows(
+    `select count(distinct v.id)::int as versions, sum(d.probability)::text as total, bool_and(v.published_at is not null) as out,
+            (select count(*)::int from game.loot_opening o join game.loot_box_version w on w.id = o.box_version_id
+             where w.table_hash = 'aaaa0001') as openings
+     from game.loot_box_version v join game.loot_drop d on d.box_version_id = v.id where v.table_hash = 'aaaa0001'`,
+    [],
+  );
+  assert.deepEqual(odds, { versions: 1, total: '1.00000000', out: true, openings: 2 });
+  // as the rules of today hand it over, without the draw: the money and the colour are kept, no opening is made up
+  open(a, 'tun', {});
+  const after = (await saves.load(a))!;
+  assert.deepEqual([after.items!.toSorted(), after.openings!.length], [['anor', 'tun'], 2]);
+  await saves.close();
 });

@@ -1,7 +1,7 @@
 // The menu: language, picture quality and how to drive. Loaded only when somebody opens it.
 import { type Key, LANG_NAMES, LANGS, type Lang, translate } from '@uz3d/i18n';
 import type { Services } from '../engine/feature.ts';
-import { chosenQuery, QUALITY_CHOICES, read, TIER_KEY, write } from './settings.ts';
+import { chosenQuery, QUALITY_CHOICES, read, STEADY_KEY, TIER_KEY, write } from './settings.ts';
 import { Sheet, show } from './sheet.tsx';
 
 /** Nothing when the game runs without sound. */
@@ -48,7 +48,7 @@ function Menu({ lang, sound, account, near, onFoot, onClose }: MenuProps) {
   const tier = new URLSearchParams(location.search).get('tier') ?? read(TIER_KEY) ?? 'auto';
   const moving: Key[] = onFoot
     ? ['help.walk', 'help.run', 'help.jump', 'help.car', 'help.door', 'help.clothes']
-    : ['help.drive', 'help.handbrake', 'help.keys', 'help.foot'];
+    : ['help.drive', 'help.handbrake', 'help.keys', 'help.lamps', 'help.foot'];
   const keys: Key[] = matchMedia('(pointer:coarse)').matches
     ? [onFoot ? 'hud.stick.walk' : 'hud.stick']
     : [...moving, 'help.map', 'help.menu'];
@@ -107,6 +107,18 @@ function Menu({ lang, sound, account, near, onFoot, onClose }: MenuProps) {
           ),
       )}
       <h3>{t('menu.driving')}</h3>
+      {/* the car reads this while it drives: no restart */}
+      <label className="uz-row">
+        <span>{t('menu.steady')}</span>
+        <input
+          type="checkbox"
+          // biome-ignore lint/a11y/useAriaPropsForRole: a native checkbox carries its own checked state
+          role="switch"
+          className="uz-switch"
+          defaultChecked={read(STEADY_KEY) === '1'}
+          onChange={(e) => write(STEADY_KEY, e.target.checked ? '1' : null)}
+        />
+      </label>
       {keys.map((key) => (
         <p key={key}>{t(key).replaceAll('`', '')}</p>
       ))}

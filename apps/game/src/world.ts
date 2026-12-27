@@ -1,5 +1,6 @@
 // Where everybody is, and who sees whom. No network code here, so it can be tested and measured alone.
 import { type Appearance, Flag, type InputMsg, MAX_SEEN, type Seen, SIGHT } from '@uz3d/core';
+import { plateFor } from '@uz3d/core/physics/plates';
 
 /** Faster than any vehicle in the game, m/s. */
 const TOP_SPEED = 75;
@@ -45,6 +46,10 @@ export interface Body extends Seen {
   filled: number;
   /** The car this player got out of. While there is one the player is on foot. */
   car?: Body;
+  /** Of a parked car: the player who got out of it. */
+  owner?: Body;
+  /** Of a player, as of this tick: `GameFeature.plain` of every feature that hides. */
+  plain?: boolean;
   /** When the player last got in or out. */
   door: number;
   /** Since when the client has been saying that it sits while its car is out of reach. */
@@ -134,8 +139,11 @@ export class World {
       b.car = undefined;
     } else {
       if (this.bodies.size >= MOST) return;
-      const { model, paint, plate } = b.look;
-      b.car = this.add(b.x, b.y, b.z, now, { name: '', kind: 'parked', model, paint, plate });
+      const { model, paint, plate, damage } = b.look;
+      // The number stays with the car: without one, it is the one the others saw on it while it was driven.
+      const look = { model, paint, plate: plate ?? plateFor(b.id), ...(damage && { damage }) };
+      b.car = this.add(b.x, b.y, b.z, now, { name: '', kind: 'parked', ...look });
+      b.car.owner = b;
       b.car.yaw = b.yaw;
     }
     b.insists = undefined;
