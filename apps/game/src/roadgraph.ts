@@ -1,7 +1,7 @@
 // The road graph of the whole city for everybody on the server who asks: read once.
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { readRoads, type ServerGraph } from '@uz3d/core/roadfile';
+import { readRoads, type ServerGraph, type ServerRoad } from '@uz3d/core/roadfile';
 
 let held: { file: string; graph: ServerGraph } | undefined;
 
@@ -20,7 +20,11 @@ export function roadGraph(file: string): ServerGraph {
       made !== undefined && made >= (written(file) ?? 0)
         ? readRoads(readFileSync(compact))
         : JSON.parse(readFileSync(file, 'utf8'));
-    held = { file, graph: { ...graph, roads: graph.roads.filter((r) => r.drive) } };
+    // roads.json names the streets, which nobody on the server asks for; roads.bin carries no names.
+    const roads = (graph.roads as (ServerRoad & { name?: string; nameRu?: string; nameEn?: string })[])
+      .filter((r) => r.drive)
+      .map(({ name, nameRu, nameEn, ...road }) => road);
+    held = { file, graph: { ...graph, roads } };
     const kept = held;
     setTimeout(() => {
       if (held === kept) held = undefined;

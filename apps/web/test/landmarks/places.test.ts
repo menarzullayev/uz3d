@@ -74,6 +74,7 @@ const STATIONS: [code: string, x: number, z: number, heading: number][] = [
   ['metro-kosmonavtlar', -1254.5, 681.6, -21.8],
   ['metro-navoiy', -2120.4, -968.4, -94.9],
   ['metro-mustaqillik', -702.9, -462.2, -20.1],
+  ['metro-paxtakor', -2033.9, -708.2, -5.9],
 ];
 
 test('from each station door to the far end of its platform', () => {
@@ -195,6 +196,7 @@ test('at every door one stands on a floor, clear of the walls', () => {
   for (const each of [
     place,
     read('metro-navoiy'),
+    read('metro-paxtakor'),
     read('blue-domes-inside'),
     read('chorsu-inside'),
     read('temurids-inside'),

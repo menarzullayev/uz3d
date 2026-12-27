@@ -8,6 +8,7 @@ import type { GameCtx, Player } from '../../src/feature.ts';
 import { lineThrough } from '../../src/traffic/buses.ts';
 import { fleet, rideHeight, trafficFeature } from '../../src/traffic/index.ts';
 import { type Edge, Roads } from '../../src/traffic/roads.ts';
+import { realLines } from '../../src/traffic/routes.ts';
 import { type Obstacle, slide, Traffic, WIDTH } from '../../src/traffic/traffic.ts';
 import { World } from '../../src/world.ts';
 
@@ -149,12 +150,17 @@ test('the server shows the traffic around its players as bodies', async (t) => {
   const file = path.join(os.tmpdir(), `uz3d-roads-${process.pid}.json`);
   // As pipeline/city writes it: every road says whether it is driven on.
   fs.writeFileSync(file, JSON.stringify({ roads: city().map((r) => ({ ...r, drive: true })), turns: [] }));
+  // A broken list of bus routes must not take the traffic with it.
+  process.env.GAME_TRANSIT = `${file}.transit`;
+  fs.writeFileSync(process.env.GAME_TRANSIT, '{"bus": [{}]}');
   const world = new World();
   const feature = trafficFeature(file, 80);
   const ctx = { world, now: () => 0 } as unknown as GameCtx;
   t.after(async () => {
     await feature.stop!(); // also when an assertion fails: a live thread would keep the test from ending
     fs.rmSync(file);
+    fs.rmSync(`${file}.transit`);
+    delete process.env.GAME_TRANSIT;
   });
   await feature.start!(ctx);
   await assert.rejects(async () => trafficFeature(`${file}.missing`, 5).start!(ctx), /ENOENT/);
@@ -474,4 +480,40 @@ test('a bus drives round a car left in its lane and is back at the kerb for its 
   assert.equal(touched, 0);
   assert.equal(bus.life, life, 'never taken away and put elsewhere');
   assert.ok(passed >= 3 && stops >= 3, `passed ${passed} times, ${stops} stops`);
+});
+
+test('real routes become loops on the roads with their stops in order; what does not fit is left out', () => {
+  const roads = new Roads(city());
+  // East along the street at z = 150 and back the same way, as two routes of one number; a third one crosses no road.
+  const route = (ref: string, path: number[], stops: string[]) => ({ ref, path, stops });
+  const transit = {
+    stops: [
+      { id: 'n1', x: 100, z: 160 },
+      { id: 'n2', x: 400, z: 160 },
+      { id: 'n3', x: 400, z: 140 },
+      { id: 'n4', x: 100, z: 140 },
+      { id: 'n5', x: 75, z: 75 },
+    ],
+    bus: [
+      route('7', [10, 150, 590, 150], ['n1', 'n2', 'n5']),
+      route('7', [590, 150, 10, 150], ['n3', 'n4']),
+      route('9', [75, 40, 75, 120], ['n1', 'n2']),
+    ],
+  };
+  const { lines, left } = realLines(roads, transit);
+  assert.equal(lines.length, 1);
+  assert.deepEqual(left, { routes: 1, stops: 1, numbers: 0 });
+  // A broken number is passed over, not walked along.
+  const broken = realLines(roads, { stops: [], bus: [route('1', [10, 150, 1e300, 150], [])] });
+  assert.deepEqual([broken.lines.length, broken.left.routes], [0, 1]);
+  const [{ ways, stops }] = lines;
+  for (const [i, way] of ways.entries()) assert.equal(way.to, ways[(i + 1) % ways.length].from, `way ${i}`);
+  const x = stops.map(({ way, at }) => {
+    const { line } = ways[way].edge,
+      from = ways[way].forward ? line[0] : line[line.length - 2];
+    return from + (ways[way].forward ? at : -at);
+  });
+  assert.equal(x.length, 4);
+  assert.ok(x[0] < x[1] && x[2] > x[3], `${x}`);
+  for (const [i, at] of x.entries()) assert.ok(Math.abs(at - [100, 400, 400, 100][i]) < 30, `stop ${i} at ${at}`);
 });

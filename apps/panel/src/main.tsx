@@ -23,6 +23,8 @@ import { lang, t } from './words.ts';
 // Chrome writes Uzbek dates like English ones; Russian writes them as Uzbek does
 const date = new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'ru', { dateStyle: 'short', timeStyle: 'short' });
 const when = (at: string) => date.format(new Date(at));
+// lines of a chat stand seconds apart
+const clock = new Intl.DateTimeFormat('ru', { timeStyle: 'medium' });
 /** Guests share their names: a question says the code as well. */
 const who = (name: string, code: string) => `${name} (${code})`;
 const call = client(import.meta.env.VITE_API_URL ?? '/api', storedSession);
@@ -51,6 +53,19 @@ function Reports({ reports, fresh }: { reports: Report[]; fresh?: ReadonlySet<st
             <b>{t(`near.category.${r.category}`)}</b>, {t(`panel.subject.${r.subject}`)}
           </p>
           {r.body ? <blockquote>{r.body}</blockquote> : <p className="panel-meta">{t('panel.nobody')}</p>}
+          {r.heard?.length ? (
+            // not the reporter's words: apart from them, and said to be the server's
+            <figure className="panel-heard">
+              <figcaption>{t('panel.heard')}</figcaption>
+              <ol>
+                {r.heard.map((line) => (
+                  <li key={`${line.at} ${line.text}`}>
+                    <time dateTime={line.at}>{clock.format(new Date(line.at))}</time> {line.text}
+                  </li>
+                ))}
+              </ol>
+            </figure>
+          ) : null}
           <p className="panel-meta">{t('panel.from', { code: r.reporter, date: when(r.at) })}</p>
         </li>
       ))}

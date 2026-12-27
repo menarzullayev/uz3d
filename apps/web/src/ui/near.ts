@@ -59,8 +59,14 @@ export const REMEMBER = 5 * 60_000;
  */
 export function memory() {
   const met = new Map<string, { player: Neighbour; at: number }>();
-  return (inSight: Neighbour[], now: number): Neighbour[] => {
+  const see = (seen: Neighbour[], now: number): Neighbour[] => {
     for (const [code, m] of met) if (now - m.at > REMEMBER) met.delete(code);
+    // In a block with us one comes without name and code: by the number of their car they are still who they were,
+    // or blocking first would be a way to escape a report.
+    const inSight = seen.map((p) => {
+      const was = !p.code && [...met.values()].find((m) => m.player.id === p.id)?.player;
+      return was ? { ...p, code: was.code, name: was.name } : p;
+    });
     const here = new Set(inSight.map((p) => p.code));
     for (const player of inSight) if (player.code) met.set(player.code, { player, at: now });
     const gone = [...met.values()]
@@ -69,4 +75,9 @@ export function memory() {
       .map((m) => ({ ...m.player, ago: Math.floor((now - m.at) / 60_000) }));
     return [...inSight, ...gone];
   };
+  /** A new line to the server may number the cars anew (a restart): the numbers are forgotten, the people are not. */
+  see.renumbered = () => {
+    for (const m of met.values()) m.player = { ...m.player, id: -1 };
+  };
+  return see;
 }

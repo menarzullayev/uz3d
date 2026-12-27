@@ -12,6 +12,7 @@ const report = (reporter: string, body: string) => ({
   body,
   at: '2026-12-27T10:00:00Z',
   reporter,
+  heard: undefined as { at: string; text: string }[] | undefined,
 });
 const sanction = {
   id: 's1',
@@ -102,13 +103,19 @@ test('a newer report stops "no breach": it stands first and the case stays open'
   await press(en('panel.dismiss'));
   assert.ok(all('.panel-sure legend')[0].textContent?.includes('(CODE1)'));
   refusal = 'a newer report';
-  caseFile = { ...caseFile, latest: 'r2', reports: [...caseFile.reports, report('R2', 'new words')] };
+  const heard = [{ at: '2026-12-27T09:59:00Z', text: '<img src=x> salom' }];
+  caseFile = { ...caseFile, latest: 'r2', reports: [...caseFile.reports, { ...report('R2', 'new words'), heard }] };
   await press(en('panel.confirm'));
 
   assert.deepEqual(posted.at(-1), ['/mod/cases/c1', { seen: 'r1' }]);
   assert.ok(host.textContent?.includes(en('panel.newer')));
   const [first] = all('article .panel-item');
   assert.ok(first.textContent?.includes('new words') && first.querySelector('.panel-new'), first.textContent ?? '');
+  // what the server heard stands apart from what the reporter wrote, as text
+  const written = first.querySelector('.panel-heard')!;
+  assert.ok(written.textContent?.includes(en('panel.heard')) && written.textContent.includes('<img src=x> salom'));
+  assert.equal(written.querySelector('img'), null);
+  assert.equal(first.querySelector('blockquote')?.textContent, 'new words');
   refusal = undefined;
 });
 
