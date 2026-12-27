@@ -1,7 +1,7 @@
 // The big map: find a place by name, or tap anywhere, and the way there shows on the small map. Loaded when opened.
 import { TRAVEL, travelFare } from '@uz3d/core/rules/explore';
 import { type Key, type Lang, type Params, translate } from '@uz3d/i18n';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type CityPlace, findCity, findPlaces, labelled, loadCity, SHOWN } from './places.ts';
 import { boundsOf, type Street } from './roads.ts';
 import { Sheet, show } from './sheet.tsx';
@@ -47,8 +47,12 @@ function CityMap({ lang, streets, car, waypoint, been, travel, onClose }: Props)
     void loadCity(lang).then(setCity);
   }, [lang]);
   // only what is on this map: the small prototype city does not reach every sight
-  const inside = (p: { x: number; z: number }) =>
-    p.x >= box.minX && p.x <= box.maxX && p.z >= box.minZ && p.z <= box.maxZ;
+  const inside = useCallback(
+    (p: { x: number; z: number }) => p.x >= box.minX && p.x <= box.maxX && p.z >= box.minZ && p.z <= box.maxZ,
+    [box],
+  );
+  // thousands of names are searched when what is typed changes, not on every step of a drag
+  const found = useMemo(() => findCity(city ?? [], typed, car.x, car.z, inside), [city, typed, car.x, car.z, inside]);
   const places = findPlaces(typed, car.x, car.z, inside);
   const stations = SHOWN.filter((p) => p.kind === 'metro' && inside(p));
   const rows = [
@@ -61,7 +65,7 @@ function CityMap({ lang, streets, car, waypoint, been, travel, onClose }: Props)
       reach: p.reach as number | undefined,
       metres: p.metres,
     })),
-    ...findCity(city ?? [], typed, car.x, car.z, inside).map((p) => ({
+    ...found.map((p) => ({
       key: `${p.kind} ${p.name} ${p.x} ${p.z}`,
       name: p.name,
       note: t(`map.kind.${p.kind}`),

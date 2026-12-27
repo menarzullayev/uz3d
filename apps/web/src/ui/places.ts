@@ -49,14 +49,22 @@ export interface CityPlace {
 
 const isKind = (v: unknown): v is CityKind => CITY_KINDS.includes(v as CityKind);
 const SAME = 100;
+/** Milliseconds of preparing before the page gets its turn: the car keeps driving while the list is made. */
+const SLICE = 4;
 
-/** The file's places in the language of the page, in its order: the better known first. */
-export function readCity(json: unknown, lang: Lang): CityPlace[] {
+/** The file's places in the language of the page, in its order (the better known first), made piece by piece. */
+export async function readCity(json: unknown, lang: Lang): Promise<CityPlace[]> {
   const list = (json as { places?: unknown } | undefined)?.places;
-  if (!Array.isArray(list)) return [];
-  return list.flatMap((p) => {
+  const city: CityPlace[] = [];
+  if (!Array.isArray(list)) return city;
+  let until = performance.now() + SLICE;
+  for (const p of list) {
+    if (performance.now() > until) {
+      await new Promise((go) => setTimeout(go));
+      until = performance.now() + SLICE;
+    }
     // metro stations are not among the kinds: the game has its own fifty
-    if (typeof p?.name !== 'string' || !isKind(p.kind) || !Number.isFinite(p.x) || !Number.isFinite(p.z)) return [];
+    if (typeof p?.name !== 'string' || !isKind(p.kind) || !Number.isFinite(p.x) || !Number.isFinite(p.z)) continue;
     // nor what the game already has at that spot: a sight mapped as one, or anything of the same name
     const word = fold(p.name);
     const had = NAMES.some(
@@ -64,15 +72,16 @@ export function readCity(json: unknown, lang: Lang): CityPlace[] {
         Math.hypot(place.x - p.x, place.z - p.z) < SAME &&
         ((p.kind === 'sight' && place.kind === 'sight') || names.includes(word)),
     );
-    if (had) return [];
+    if (had) continue;
     const own: unknown = lang === 'ru' ? p.ru : lang === 'en' ? p.en : undefined;
     const name = typeof own === 'string' && own ? own : inScript(lang, p.name);
     const folded = [p.name, toCyrillic(p.name), p.ru, p.en].flatMap((n) => (typeof n === 'string' ? [fold(n)] : []));
-    return [{ kind: p.kind, name, x: p.x, z: p.z, folded }];
-  });
+    city.push({ kind: p.kind, name, x: p.x, z: p.z, folded });
+  }
+  return city;
 }
 
-/** The first `most` of the city's places whose name has what was typed; nothing typed, none. */
+/** The city's `most` nearest places whose name has what was typed; nothing typed, none. */
 export function findCity(
   city: readonly CityPlace[],
   typed: string,
@@ -82,27 +91,32 @@ export function findCity(
   most = 20,
 ) {
   const wanted = fold(typed.trim());
-  const found: (CityPlace & { metres: number })[] = [];
-  if (!wanted) return found;
-  for (const p of city) {
-    if (found.length === most) break;
-    if (inside(p) && p.folded.some((n) => n.includes(wanted)))
-      found.push({ ...p, metres: Math.hypot(p.x - x, p.z - z) });
-  }
-  return found;
+  if (!wanted) return [];
+  return city
+    .filter((p) => inside(p) && p.folded.some((n) => n.includes(wanted)))
+    .map((p) => [Math.hypot(p.x - x, p.z - z), p] as const)
+    .sort((a, b) => a[0] - b[0])
+    .slice(0, most)
+    .map(([metres, p]) => ({ ...p, metres }));
 }
 
-let fetched: Promise<unknown> | undefined;
+const ready = new Map<Lang, Promise<CityPlace[]>>();
 
-/** Asked for when the map is first opened. Without the file the map is as it was. */
+/** Asked for when the map is first opened, made once and kept. Without the file the map is as it was. */
 export function loadCity(lang: Lang): Promise<CityPlace[]> {
-  // shortcut: the whole file (0.8 MB), split it by kind if phones feel it
-  fetched ??= fetch('assets/city/places.json')
-    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-    .catch(() => {
-      fetched = undefined; // tried again at the next opening
-    });
-  return fetched.then((json) => readCity(json, lang));
+  let city = ready.get(lang);
+  if (!city) {
+    // shortcut: the whole file (0.8 MB), split it by kind if phones feel it
+    city = fetch('assets/city/places.json')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((json) => readCity(json, lang))
+      .catch(() => {
+        ready.delete(lang); // tried again at the next opening
+        return [];
+      });
+    ready.set(lang, city);
+  }
+  return city;
 }
 
 /** A name is written only when the view is at most this wide, metres. */
