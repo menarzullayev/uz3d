@@ -108,7 +108,15 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
     const accounts = [...changed];
     changed.clear();
     read(accounts)
-      .then(enforce, report)
+      .then(enforce, (e: Error) => {
+        report(e);
+        // what is known to be out of date is not trusted until the next look answers
+        for (const account of accounts) {
+          const r = rules.get(account);
+          if (r) r.at = -Infinity;
+          clear.delete(account);
+        }
+      })
       .finally(() => {
         reading = false;
         reread();
