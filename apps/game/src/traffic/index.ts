@@ -51,7 +51,7 @@ export function trafficFeature(file: string | undefined, count: number): GameFea
       const models = fleet();
       sizes = new Map(models.map((m) => [m.code, m]));
       traffic = new Traffic({
-        roads: new Roads(graph.roads, graph.turns),
+        roads: new Roads(graph.roads, graph.turns, graph.signals),
         models,
         count,
         focus: () => [...players].map((b) => [b.x, b.z]),
@@ -76,7 +76,7 @@ export function trafficFeature(file: string | undefined, count: number): GameFea
         });
       }
       traffic.obstacles(others);
-      traffic.step(dt);
+      traffic.step(dt, ctx.now() / 1000);
       for (let i = 0; i < traffic.cars.length; i++) {
         const car = traffic.cars[i];
         let s = shown[i];

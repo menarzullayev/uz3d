@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
 import type { World } from '../world/prototype.ts';
 import type { Fleet } from './fleet.ts';
+import { drawSignals } from './signals.ts';
 import { followTiles } from './tiles.ts';
 
 declare module '../engine/feature.ts' {
@@ -80,7 +81,9 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
   const asked = ctx.params.get('car') ?? '';
   let kind = (fleet.info[asked] ? asked : 'cobalt') as VehicleKey;
   const physics = await drivingPhysics(level, kind);
-  const follow = tiled ? await followTiles(physics) : undefined;
+  // Lights stand where the streamed city has them; the small first city has none.
+  const signals = tiled ? drawSignals(ctx) : undefined;
+  const follow = signals ? await followTiles(physics, signals.tile) : undefined;
   if (follow) {
     await follow(start.x, start.z);
     physics.reset();
@@ -190,6 +193,7 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
   const aim = new THREE.Vector3();
 
   return (dt: number) => {
+    signals?.update();
     if (player.onFoot) {
       // Nothing may push the car: for the server it stands where it was left, and only there one gets in again.
       player.gas = player.steer = player.flags = 0;
