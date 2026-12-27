@@ -46,9 +46,10 @@ export function createAlbum(
   };
   add('style', document.head, CSS);
   const hint = add('p', panel);
+  hint.className = 'later';
   hint.setAttribute('role', 'status');
   const story = add('p', panel);
-  story.className = 'story';
+  story.className = 'story later';
   story.setAttribute('role', 'status');
   const list = add('section', document.body);
   list.id = 'album';
@@ -112,6 +113,7 @@ export function createAlbum(
   };
   const camera = button(panel, 'play.photo.shoot', shoot);
   camera.hidden = true; // until the car stands where there is something to photograph
+  camera.classList.add('later');
   button(more, 'play.album.open', toggle).dataset.folds = '';
   addEventListener('keydown', (e) => {
     if (e.repeat) return;
@@ -143,6 +145,8 @@ export function createAlbum(
     tick(now: number, online: boolean) {
       const player = ctx.find('player');
       camera.hidden = !(player && album && atPhotoSpot(album.places, player.position.x, player.position.z));
+      // A newcomer's story waits until it can be seen, after their first pay.
+      if (panel.dataset.stage !== 'all') storyUntil = now + 15_000;
       if (story.textContent && now > storyUntil) story.textContent = '';
       if (!online) list.hidden = true;
       if (!list.hidden && now - measured > 1000) {

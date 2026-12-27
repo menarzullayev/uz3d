@@ -241,6 +241,7 @@ export function createSocial(
   };
 
   return {
+    has: (player: string) => !!friends.get(player)?.size,
     /** Friends as they were stored: what the store says replaces what was held. */
     join(player: string, saved?: readonly string[]) {
       if (!saved) return;
