@@ -381,7 +381,7 @@ export default {
     '2015-yilda oçilgan muzey avtomobil tarixiga bağişlangan: ğildirak ixtirosidan Özbekistonda yiğilgan «Spark»gaça. Eski «Moskviç-400»ni ham izlang.',
   'place.assumption-cathedral': 'Uspenskiy sobori',
   'story.assumption-cathedral':
-    '1877-1878-yillarda harbiy gospital qabristoni yonidagi çerkov sifatida qurilgan. 1933-yilda yopilib, 1945-yilgaça sanitariya ombori bölgan, keyin soborga aylangan.',
+    '1877-yilda harbiy gospital qabristoni yonidagi çerkov sifatida qurila boşlagan. 1933-yilda yopilib, 1945-yilgaça sanitariya ombori bölgan, keyin soborga aylangan.',
   'place.courage-monument': 'Jasorat monumenti',
   'story.courage-monument':
     '1976-yilda 1966-yilgi zilzila xotirasiga örnatilgan. Qora toş kubni yoriq kesib ötgan: bir tomonida 26-aprel sanasi, boşqasida zilzila paytida töxtagan soat.',
@@ -390,10 +390,10 @@ export default {
     'Balandligi 375 metr bölgan minora 6 yil qurilib, 1985-yilda işga tuşgan. Qiziği: uning loyihasi dastlab Bağdod uçun tayyorlangan edi.',
   'place.minor-mosque': 'Minor masjidi',
   'story.minor-mosque':
-    'Anhor böyidagi masjid 2014-yil 1-oktyabrda, Qurbon hayitida oçilgan. Ikki minora va osmonrang gumbazga qarang; içiga 2400 dan ortiq kişi siğadi.',
+    'Anhor böyidagi masjid 2014-yil 1-oktabrda, Qurbon hayiti arafasida oçilgan. Ikki minora va osmonrang gumbazga qarang; içiga 2400 dan ortiq kişi siğadi.',
   'place.chorsu-bazaar': 'Çorsu bozori',
   'story.chorsu-bazaar':
-    'Çorsu — «tört yöl» degani. Bu yerdagi savdo örta asrlardayoq maʼlum bölgan; hozirgi ulkan boş gumbaz va uning atrofidagi kiçik gumbazlar 1990-yillar boşida qurib bitkazilgan.',
+    'Çorsu — «tört tomon» degani. Bu yerdagi savdo örta asrlardayoq maʼlum bölgan; hozirgi ulkan boş gumbaz va uning atrofidagi kiçik gumbazlar 1990-yillar boşida qurib bitkazilgan.',
   'place.kukeldash': 'Kökaldoş madrasasi',
   'story.kukeldash':
     'XVI asr madrasasi qadimiy şahar devori qoldiqlari ustidagi tepalikda turibdi. XVIII asrda karvonsaroyga aylangan, zilzilalarda peştoqi vayron bölib, qayta tiklangan.',
@@ -405,22 +405,22 @@ export default {
     'Şayx Xovandi Tohur XIV asr örtalarida vafot etgan, şu asrda qabri ustiga maqbara qurilgan. Atrofidagi qabristonda keyinroq Toşkentning köp taniqli kişilari dafn etilgan.',
   'place.railway-museum': 'Temiryöl texnikasi muzeyi',
   'story.railway-museum':
-    'Oçiq osmon ostida 13 ta parovoz, teplovozlar va eski vagonlar turibdi; muzey 1989-yilda oçilgan. Eng keksalaridan biri — 1914-yilda yasalgan «Ov» parovozini izlang.',
+    'Oçiq osmon ostida 13 ta parovoz, teplovozlar va eski vagonlar turibdi; muzey 1989-yilda oçilgan. Eng qadimgi eksponatlardan biri — 1914-yilda yasalgan «Ov» parovozini izlang.',
   'place.gate-kokand': 'Qöqon darvozasi',
   'story.gate-kokand':
-    'Qöqon darvozasi taxminan şu atrofda, hozirgi Istiqlol köçasida turgan. Undan Farğona vodiysiga yöl ketgan; 1865-yilgi hujumda rus qöşini çalğituvçi zarbani şu tomonga bergan.',
+    'Qöqon darvozasi taxminan şu atrofda, hozirgi Istiqlol köçasida turgan. Undan Farğona vodiysiga yöl ketgan. Darvoza saqlanmagan.',
   'place.gate-koymas': 'Qöymas darvozasi',
   'story.gate-koymas':
-    'Qöymas darvozasi Anhor böyida, Ördadan janubda turgan; uni Qatağon darvozasi ham deyişgan. 1865-yilda uning röparasida, daryoning narigi tomonida rus qalʼasi qurildi.',
+    'Qöymas darvozasi Anhor böyida, Ördadan janubda turgan; uni Qatağon darvozasi ham deyişgan. 1865-yilda uning röparasida rus qalʼasi qurildi.',
   'place.gate-kashgar': 'Qaşqar darvozasi',
   'story.gate-kashgar':
-    'Qaşqar darvozasidan Niyozbek qalʼasiga yöl çiqqan. 1865-yilda rus qöşini uni ham egallagan, taslim bölgan kuni esa şahar himoyaçilarining söngi bölinmalari şu yerdan çiqib ketgan.',
+    'Qaşqar darvozasidan Niyozbek qalʼasiga yöl ketgan. 1865-yilda, şahar taslim bölgan kuni, himoyaçilarning söngi bölinmalari şu va Qöqon darvozasi orqali çiqib ketgan.',
   'place.gate-labzak': 'Labzak darvozasi',
   'story.gate-labzak':
-    'Labzak darvozasi Anhor kanalining öng qirğoğida turgan. Darvozaning özi yöq, ammo nomi va unga olib borgan köçaning izi hozirgi şahar xaritasida ham saqlangan.',
+    'Labzak darvozasi Anhor kanalining öng qirğoğida turgan. Darvozaning özi yöq, ammo unga olib borgan köçani bugungi şahar xaritasida ham kuzatsa böladi.',
   'place.gate-takhtapul': 'Taxtapul darvozasi',
   'story.gate-takhtapul':
-    'Taxtapul darvozasi Kalkovus arıği ustidagi köprikdan sal şimolda turgan. Şahar devori bilan birga buzilgan, lekin Taxtapul nomi köçalarda haligaça yaşaydi.',
+    'Taxtapul darvozasi Kalkovus arıği ustidagi köprikdan sal şimolda turgan. Şahar devori bilan birga buzilgan, lekin Taxtapul nomi köça nomlarida haligaça yaşaydi.',
   'place.gate-karasaroy': 'Qorasaroy darvozasi',
   'story.gate-karasaroy':
     'Qorasaroy darvozasi qadimgi şaharning eng şimoliy nuqtasi bölgan. 1865-yilgi janglarda rus otryadi şu darvozagaça yetib kelib, keyin şahar içiga burilgan.',
@@ -438,7 +438,7 @@ export default {
     'Nomi aytib turibdi: bu darvozadan Samarqandga olib boradigan uzoq yöl boşlangan. U hozirgi Samarqand Darvoza köçasida turgan, özi esa saqlanmagan.',
   'place.gate-kamalan': 'Kamolon darvozasi',
   'story.gate-kamalan':
-    '1865-yil iyunda Çernyaev qöşini Toşkentga asosiy zarbani aynan Kamolon darvozasiga berdi va tunda hujum boşladi. Darvoza hozirgi Kamolon köçasi atrofida turgan.',
+    '1865-yil iyunda Çernyaev qöşini Toşkentga hujumni tunda, aynan Kamolon darvozasidan boşlagan. Darvoza hozirgi Kamolon köçasi atrofida turgan.',
   'place.gate-beshagach': 'Beşyoğoç darvozasi',
   'story.gate-beshagach':
     'Beşyoğoç darvozasi qadimgi Toşkentning janubida turgan — hozirgi Beşyoğoç maydonida, Magic City boğining boş kiriş joyi yaqinida. Darvoza saqlanmagan.',
@@ -464,7 +464,7 @@ export default {
     '«Humo Arena» 2019-yilda oçilgan. Bino baxt va erkinlik ramzi bölgan afsonaviy Humo quşining qanoti şaklida — uning egri çiziqlariga qarang.',
   'place.mourning-mother': 'Motamsaro ona va Abadiy alanga',
   'story.mourning-mother':
-    '«Motamsaro ona» haykalini Ilhom Jabborov yaratgan; u öz onasidan andoza olgan — katta öğli uruşda bedarak ketgan. Oldida mangu olov yonadi.',
+    '«Motamsaro ona» haykalini yaratgan Ilhom Jabborov uning qiyofasini öz onasidan olgan: onaning katta öğli uruşda bedarak ketgan edi. Oldida mangu olov yonadi.',
   'place.national-bank': 'Milliy bank minorasi',
   'story.national-bank':
     'Milliy bankning 26 qavatli, 108 metrlik binosi 1997-yilda qurib bitkazilgan. Başingizni kötarib, qavatlarini sanab köring.',
@@ -480,17 +480,17 @@ export default {
   'story.metro-abdulla-qodiriy': METRO,
   'place.metro-alisher-navoiy': 'Alişer Navoiy bekati',
   'story.metro-alisher-navoiy':
-    'Bekat Navoiyga atalgan haykalsiz yodgorlikdek: 48 ta gumbazning naqşi takrorlanmaydi, devorlarda esa Çingiz Ahmarov «Xamsa» dostonlari asosida işlagan lavhalar.',
+    'Bekat Navoiyga öziga xos yodgorlik sifatida yaratilgan: 48 ta gumbazning naqşi takrorlanmaydi, devorlarni esa «Xamsa» dostonlari asosida Çingiz Ahmarov işlagan lavhalar bezaydi.',
   'place.metro-amir-temur-xiyoboni': 'Amir Temur xiyoboni bekati',
   'story.metro-amir-temur-xiyoboni':
-    '1977-yilda «Oktyabr inqilobi» nomi bilan oçilgan bekat. Şiftga qarang: gançkor kvadrat tokçalar gumbazlar qatoriga öxşab, balandlik tuyğusini beradi.',
+    '1977-yilda «Oktabr inqilobi» nomi bilan oçilgan bekat. Şiftga qarang: gançkor kvadrat tokçalar gumbazlar qatoriga öxşab, balandlik tuyğusini beradi.',
   'place.metro-beruniy': 'Beruniy bekati',
   'story.metro-beruniy': METRO,
   'place.metro-bodomzor': 'Bodomzor bekati',
   'story.metro-bodomzor': METRO,
   'place.metro-buyuk-ipak-yoli': 'Buyuk Ipak Yöli bekati',
   'story.metro-buyuk-ipak-yoli':
-    '1997-yilgaça bekat Maksim Gorkiy nomida bölgan — yon devorlardagi bronza börtmalar şundan. Gumbazlardagi naqşni usta M. Usmonov öygan.',
+    '1997-yilgaça bekat Maksim Gorkiy nomida bölgan — zalning ikki uçidagi devorlarda joylaşgan bronza börtmalar şundan. Gumbazlardagi naqşni usta M. Usmonov öygan.',
   'place.metro-chilonzor': 'Çilonzor bekati',
   'story.metro-chilonzor':
     '1977-yilda oçilgan ilk liniya bekati. Yöl devoridagi ravoqsimon tokçalarda rangli sopol börtmalar özbek xalqi hayoti va mehnatini tasvirlaydi.',
@@ -498,7 +498,7 @@ export default {
   'story.metro-chinor': METRO,
   'place.metro-chorsu': 'Çorsu bekati',
   'story.metro-chorsu':
-    '1989-yilda oçilgan bekat bozor maydoni oçib qurilgan. Oq Ğozğon marmari fonida Y. Kimning «Ekologiya» va «Zamonlar aloqasi» börtmalarini toping.',
+    '1989-yilda oçilgan bekat bozor maydonini qazib, oçiq usulda qurilgan. Oq Ğozğon marmari fonida Y. Kimning «Ekologiya» va «Zamonlar aloqasi» börtmalarini toping.',
   'place.metro-choshtepa': 'Çoştepa bekati',
   'story.metro-choshtepa': METRO,
   'place.metro-dostlik': 'Döstlik bekati',
@@ -518,7 +518,7 @@ export default {
   'story.metro-matonat': METRO,
   'place.metro-milliy-bog': 'Milliy boğ bekati',
   'story.metro-milliy-bog':
-    '1977-yilda «Komsomol» nomi bilan oçilgan bekat endi Milliy boğ deb ataladi. Puştirang Ğozğon marmari qoplangan ustunlar va gançkor ravoqlarga qarang.',
+    '1977-yilda «Komsomol» nomi bilan oçilgan bekat endi Milliy boğ deb ataladi. Puştirang Ğozğon marmari bilan qoplangan ustunlar va gançkor ravoqlarga qarang.',
   'place.metro-mingorik': 'Mingörik bekati',
   'story.metro-mingorik': METRO,
   'place.metro-minor': 'Minor bekati',
@@ -541,15 +541,15 @@ export default {
     '1984-yilda oçilgan bekat yozuvçi Oybek nomida. Zinalar yonidagi lavhalar kitob sahifalari şaklida: ularda Oybek asarlari, birida esa adibning özi.',
   'place.metro-ozbekiston': 'Özbekiston bekati',
   'story.metro-ozbekiston':
-    '1984-yilda oçilgan bekat. Çiroqlariga qarang: ular oçilgan paxta körağiga öxşaydi, devordagi sopol naqşlarda esa suv oqimi tasvirlangan.',
+    '1984-yilda oçilgan bekat. Çiroqlariga qarang: ular oçilgan paxta çanoğiga öxşaydi, devordagi sopol naqşlarda esa suv oqimi tasvirlangan.',
   'place.metro-ozgarish': 'Özgariş bekati',
   'story.metro-ozgarish': METRO,
   'place.metro-paxtakor': 'Paxtakor bekati',
   'story.metro-paxtakor':
-    '1977-yilda oçilgan bekat. Yöl böyidagi sopol mozaikada paxta köraklarini, zina tepasida esa yugurayotgan olimpiyaçini toping.',
+    '1977-yilda oçilgan bekat. Yöl devoridagi sopol mozaikada paxta kösaklarini, zina tepasida esa yugurayotgan olimpiyaçini toping.',
   'place.metro-pushkin': 'Puşkin bekati',
   'story.metro-pushkin':
-    '1980-yilda oçilgan bekat. Ustunlar tepasidagi çiroqlar şam guldastalariga öxşaydi, devorlardagi bronza lavhalardan birida Puşkinning özi.',
+    '1980-yilda oçilgan bekat. Ustunlar tepasidagi çiroqlar şamlar şodasiga öxşaydi, devorlardagi bronza lavhalardan birida Puşkinning özi.',
   'place.metro-qipchoq': 'Qipçoq bekati',
   'story.metro-qipchoq': METRO,
   'place.metro-qiyot': 'Qiyot bekati',

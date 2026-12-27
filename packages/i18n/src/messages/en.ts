@@ -374,7 +374,7 @@ export default {
     'The palace of Grand Duke Nicholas Konstantinovich, exiled to Tashkent. Architects Heinzelmann and Benois built it of yellowish brick; note the round towers on its flanks.',
   'place.art-gallery': 'Fine Arts Gallery',
   'story.art-gallery':
-    'Founded in 1994 under the National Bank, the gallery moved into this purpose-built home in 2004. It holds over a thousand works dating from the early XX century on.',
+    'Founded in 1994 under the National Bank, the gallery moved into this purpose-built home in 2004. It holds over a thousand works dating from the early 20th century on.',
   'place.art-museum': 'Museum of Arts of Uzbekistan',
   'story.art-museum':
     'The museum grew from Grand Duke Romanov’s collection, nationalised in 1918. Its cube-shaped home of 1974 is clad in anodised aluminium panels.',
@@ -398,28 +398,28 @@ export default {
     'Chorsu means “four directions”. A market was known here in the Middle Ages; the huge central dome and the smaller domes around it were finished by the early 1990s.',
   'place.kukeldash': 'Kukeldash Madrasa',
   'story.kukeldash':
-    'This XVI century madrasa stands on the remains of an ancient city rampart. It served as a caravanserai in the XVIII century; its quake-wrecked portal was rebuilt later.',
+    'This 16th-century madrasa stands on the remains of an ancient city rampart. It served as a caravanserai in the 18th century; its quake-wrecked portal was rebuilt later.',
   'place.baraqkhan': 'Barak Khan Madrasa',
   'story.baraqkhan':
-    'This XVI century madrasa grew around two earlier mausoleums. Study the carved brick and mosaic of its portal; its great blue dome fell in the 1868 earthquake.',
+    'This 16th-century madrasa grew around two earlier mausoleums. Study the carved brick and mosaic of its portal; its great blue dome fell in the 1868 earthquake.',
   'place.sheikhantaur': 'Sheikhantaur Complex',
   'story.sheikhantaur':
-    'Sheikh Khovendi at-Tahur died in the mid-XIV century, and a mausoleum rose over his grave that same century. Many notable Tashkent people were later buried around it.',
+    'Sheikh Khovendi at-Tahur died in the mid-14th century, and a mausoleum rose over his grave that same century. Many notable Tashkent people were later buried around it.',
   'place.railway-museum': 'Railway Equipment Museum',
   'story.railway-museum':
-    'Steam and diesel locomotives and old carriages stand under the open sky here since 1989. Find one of the oldest exhibits, an Ov-class steam engine built in 1914.',
+    'Steam and diesel locomotives and old carriages have stood here under the open sky since 1989. Find one of the oldest exhibits, an Ov-class steam engine built in 1914.',
   'place.gate-kokand': 'Kokand Gate',
   'story.gate-kokand':
     'The Kokand Gate stood about here, on today’s Istiqlol Street, at the start of the road to the Fergana Valley. Nothing of the gate survives.',
   'place.gate-koymas': 'Koymas Gate',
   'story.gate-koymas':
-    'The Koymas (or Katagan) Gate stood by the Ankhor canal. In 1865, facing it from the other bank, the Russian general Chernyaev built a fortress.',
+    'The Koymas (or Katagan) Gate stood by the Ankhor canal. In 1865 the Russians built a fortress directly facing it.',
   'place.gate-kashgar': 'Kashgar Gate',
   'story.gate-kashgar':
     'A road ran from the Kashgar Gate to the Niyazbek fortress. In 1865, on the day Tashkent surrendered, the last of its garrison left through this gate and the Kokand Gate.',
   'place.gate-labzak': 'Labzak Gate',
   'story.gate-labzak':
-    'The Labzak Gate stood on the right bank of the Ankhor canal. The gate is long gone, but its name lives on in Labzak Street.',
+    'The Labzak Gate stood on the right bank of the Ankhor canal. The gate is long gone, but the street that led to it can still be traced on today’s city map.',
   'place.gate-takhtapul': 'Takhtapul Gate',
   'story.gate-takhtapul':
     'The Takhtapul Gate stood just north of the bridge over the Kalkovus ditch. It was pulled down with the city wall, but streets still carry the Takhtapul name.',
@@ -431,7 +431,7 @@ export default {
     'The road heading north from Chorsu Bazaar left the city through the Sagban Gate. The gate is gone; it stood near today’s Sagban Street.',
   'place.gate-chigatoy': 'Chigatai Gate',
   'story.gate-chigatoy':
-    'The Chagatay Gate stood where Farabi and Chigatoy Darvoza streets now meet, with the Kalkovus ditch flowing nearby. Nothing of the gate survives.',
+    'The Chigatai Gate stood where Farabi and Chigatoy Darvoza streets now meet, with the Kalkovus ditch flowing nearby. Nothing of the gate survives.',
   'place.gate-kukcha': 'Kukcha Gate',
   'story.gate-kukcha':
     'The Kukcha Gate stood here, on today’s Kukcha Street. In 1865, after the city fell, people left with their families through this gate and the Samarkand Gate.',
@@ -506,10 +506,10 @@ export default {
   'story.metro-dostlik': METRO,
   'place.metro-gafur-gulom': 'Gafur Gulyam station',
   'story.metro-gafur-gulom':
-    'Opened in 1989 and named for the poet Gafur Gulom. Saparniyaz Sultanmuratov created its decorative ceramics; notice the many-faceted columns too.',
+    'Opened in 1989 and named for the poet Gafur Gulyam. Saparniyaz Sultanmuratov created its decorative ceramics; notice the many-faceted columns too.',
   'place.metro-hamid-olimjon': 'Hamid Alimjan station',
   'story.metro-hamid-olimjon':
-    'Opened in 1980: eight openwork ceramic arches with floral patterns span the vault. In the vestibule, find the relief of the poet Hamid Olimjon.',
+    'Opened in 1980: eight openwork ceramic arches with floral patterns span the vault. In the vestibule, find the relief of the poet Hamid Alimjan.',
   'place.metro-kosmonavtlar': 'Cosmonauts station',
   'story.metro-kosmonavtlar':
     'This 1984 station is all about space: the walls fade from azure to deep blue, and the medallions show Ulugh Beg, Icarus, Gagarin and Tereshkova.',
@@ -547,7 +547,7 @@ export default {
   'story.metro-ozgarish': METRO,
   'place.metro-paxtakor': 'Pakhtakor station',
   'story.metro-paxtakor':
-    'Paxtakor means “cotton grower”. In this 1977 station, find the cotton bolls in the ceramic mosaic along the tracks and the running athlete above the stairs.',
+    'Pakhtakor means “cotton grower”. In this 1977 station, find the cotton bolls in the ceramic mosaic along the tracks and the running athlete above the stairs.',
   'place.metro-pushkin': 'Pushkin station',
   'story.metro-pushkin':
     'Opened in 1980: the lamps on the columns look like garlands of candles, and one of the bronze panels shows Pushkin himself.',
