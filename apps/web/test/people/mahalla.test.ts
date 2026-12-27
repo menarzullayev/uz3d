@@ -189,7 +189,7 @@ test('a wedding is an evening thing: two dance, the rest look on, and all of it 
   for (const winter of [false, true]) {
     const people = company(spot, winter);
     assert.equal(people.filter((p) => p.action === 'dance').length, 2);
-    assert.equal(people.length, 10);
+    assert.equal(people.length, 11);
     for (const p of people) assert.ok(Math.hypot(p.x - spot.x, p.z - spot.z) < Math.hypot(3, 2.2), `${p.x} ${p.z}`);
   }
   assert.ok(clear(spot, { ...empty, roads: [road] }));

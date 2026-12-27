@@ -5,8 +5,10 @@ import type { Person } from './crowd.ts';
 
 /** Those whose lines have a voice: the choyxona keeper, the baker at the tandoor, a guest standing at a wedding. */
 export const VOICED = ['keeper', 'baker', 'guest'] as const;
-/** And the guides (guides.ts), in words only for now. */
-export type Role = (typeof VOICED)[number] | 'seller' | 'attendant' | 'gateman';
+/** And the wedding's cook and the guides (guides.ts), in words only for now. */
+export type Role = (typeof VOICED)[number] | 'cook' | 'seller' | 'attendant' | 'gateman';
+/** What an answer may open: long nard with the keeper, plov with the cook, a picture together with anybody. */
+export type Game = 'nard' | 'plov' | 'photo';
 export interface Speaker {
   role: Role;
   person: Person;
@@ -14,7 +16,7 @@ export interface Speaker {
 /** What is said, and what one may answer: each answer goes to another line, ends the conversation, or to a game. */
 export interface Line {
   say: Key;
-  answers: readonly (readonly [text: Key, to: number | 'end' | 'nard'])[];
+  answers: readonly (readonly [text: Key, to: number | 'end' | Game])[];
 }
 
 /** A guide greets, tells about the place, and where an old gate stood. */
@@ -23,12 +25,14 @@ function guide(role: 'seller' | 'attendant' | 'gateman', about: Key): Line[] {
   return [
     {
       say: `talk.${role}.hello`,
-      answers: [[about, 1], gate, ['talk.bye', 'end']],
+      answers: [[about, 1], gate, photo, ['talk.bye', 'end']],
     },
     { say: `talk.${role}.about`, answers: [gate, ['talk.thanks', 'end']] },
     { say: `talk.${role}.gate`, answers: [['talk.thanks', 'end']] },
   ];
 }
+
+const photo = ['talk.ask.photo', 'photo'] as const;
 
 export const TALKS: Record<Role, readonly Line[]> = {
   keeper: [
@@ -38,6 +42,7 @@ export const TALKS: Record<Role, readonly Line[]> = {
         ['talk.keeper.ask.brew', 1],
         ['talk.keeper.ask.see', 2],
         ['talk.keeper.ask.nard', 'nard'],
+        photo,
         ['talk.bye', 'end'],
       ],
     },
@@ -64,6 +69,7 @@ export const TALKS: Record<Role, readonly Line[]> = {
         ['talk.baker.ask.bake', 1],
         ['talk.baker.ask.patir', 2],
         ['talk.baker.ask.upside', 3],
+        photo,
         ['talk.bye', 'end'],
       ],
     },
@@ -86,11 +92,7 @@ export const TALKS: Record<Role, readonly Line[]> = {
   guest: [
     {
       say: 'talk.guest.hello',
-      answers: [
-        ['talk.guest.ask.bless', 1],
-        ['talk.guest.ask.help', 2],
-        ['talk.bye', 'end'],
-      ],
+      answers: [['talk.guest.ask.bless', 1], ['talk.guest.ask.help', 2], photo, ['talk.bye', 'end']],
     },
     {
       say: 'talk.guest.bless',
@@ -100,6 +102,19 @@ export const TALKS: Record<Role, readonly Line[]> = {
       ],
     },
     { say: 'talk.guest.help', answers: [['talk.thanks', 'end']] },
+  ],
+  cook: [
+    {
+      say: 'talk.cook.hello',
+      answers: [['talk.cook.ask.plov', 'plov'], ['talk.cook.ask.secret', 1], photo, ['talk.bye', 'end']],
+    },
+    {
+      say: 'talk.cook.secret',
+      answers: [
+        ['talk.cook.ask.plov', 'plov'],
+        ['talk.thanks', 'end'],
+      ],
+    },
   ],
   seller: guide('seller', 'talk.seller.ask.what'),
   attendant: guide('attendant', 'talk.attendant.ask.station'),
@@ -137,8 +152,8 @@ export function startTalk(
   t: (key: Key) => string,
   /** The game's sound setting, 0 to 1. The voice speaks Uzbek in every language of the text. */
   volume: () => number,
-  /** Opens the board for a game of nard. */
-  nard: () => void = () => {},
+  /** Opens a game's window, or takes the picture with the one spoken to. */
+  play: (game: Game, other: Person) => void = () => {},
 ) {
   const voice = new Audio();
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '') => {
@@ -201,8 +216,9 @@ export function startTalk(
     const buttons = line.answers.map(([text, to]) =>
       press(t(text), () => {
         if (typeof to === 'number') return show(TALKS[talking!.role][to]);
+        const { person } = talking!;
         close();
-        if (to === 'nard') nard();
+        if (to !== 'end') play(to, person);
       }),
     );
     answers.replaceChildren(...buttons);

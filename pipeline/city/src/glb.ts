@@ -27,7 +27,8 @@ export async function glb(mesh: Mesh): Promise<Uint8Array> {
   if (mesh.lifts.some((lift) => lift > 0)) primitive.setAttribute('_LAYER', data('SCALAR', new Uint8Array(mesh.lifts)));
   doc.createScene().addChild(doc.createNode().setMesh(doc.createMesh().addPrimitive(primitive)));
   // 14 bits would be 25 cm on the largest tiles, more than a road lies above its ground.
-  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 16 }));
+  // A normal in a byte a part is fine enough for flat walls and soft ground, and packs a tenth smaller.
+  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 16, quantizeNormal: 8 }));
   return io.writeBinary(doc);
 }
 

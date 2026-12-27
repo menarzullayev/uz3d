@@ -13,7 +13,7 @@ test('every conversation can be read in full, always ends, and has its words', (
     const reached = new Set([0]);
     for (const i of reached)
       for (const [, to] of lines[i].answers) {
-        if (to === 'end' || to === 'nard') continue;
+        if (typeof to !== 'number') continue;
         assert.ok(lines[to], `${role}: line ${to}`);
         reached.add(to);
       }
@@ -30,8 +30,9 @@ test('every conversation can be read in full, always ends, and has its words', (
   }
 });
 
-test('the keeper offers a game of nard', () => {
+test('the keeper offers a game of nard, the cook plov', () => {
   assert.ok(TALKS.keeper[0].answers.some(([, to]) => to === 'nard'));
+  assert.ok(TALKS.cook[0].answers.some(([, to]) => to === 'plov'));
 });
 
 test('one grown-up of each place can be spoken to, and nobody where children play', () => {
@@ -42,7 +43,8 @@ test('one grown-up of each place can be spoken to, and nobody where children pla
       const spot: Spot = { id, kind, x: 0, z: 0, yaw: 0 };
       for (const winter of [false, true]) {
         const speakers = company(spot, winter).filter((c) => c.role);
-        assert.equal(speakers.length, kind === 'play' ? 0 : 1, kind);
+        // At a wedding the cook as well as a guest.
+        assert.equal(speakers.length, kind === 'play' ? 0 : kind === 'toy' ? 2 : 1, kind);
         for (const { kind: who, role } of speakers) {
           assert.ok(grown.includes(who), who);
           roles.add(role!);
