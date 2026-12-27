@@ -15,6 +15,9 @@ test('what gives a person away is not heard', () => {
     ['9 0 1 2 3 4 5', '•••'],
     ['９０１２３４５', '•••'],
     ['90\u200b12\u00ad34\u202e5', '•••'],
+    ['@\ufe0fali va t.m\ufe0fe/ali', '••• va •••'],
+    ['tg://resolve?domain=ali', '•••'],
+    ['youtu.be/x va linktr.ee/ali', '••• va •••'],
     // and what gives nothing away is left as it was said
     ['uyim 45-12, soat 18:30', 'uyim 45-12, soat 18:30'],
     ['Keldik.Biz boramiz.Yur', 'Keldik.Biz boramiz.Yur'],
@@ -26,8 +29,10 @@ test('what gives a person away is not heard', () => {
 test('turned, unseen and empty signs are taken out, and a line has an end', () => {
   assert.equal(fit('  salom \n\t dunyo  '), 'salom dunyo');
   assert.equal(fit('a\u202eb\u200bc\u2066d\ufeffe\u{e0041}'), 'abcde');
-  for (const nothing of ['   ', '\u200b\u200b', '\u3164 \u2800', '\u202e']) assert.equal(fit(nothing), '');
+  for (const nothing of ['   ', '\ufe0f', '\u200b\u200b', '\u3164 \u2800', '\u202e']) assert.equal(fit(nothing), '');
   assert.equal([...fit('😀'.repeat(300))].length, 200);
+  // one sign that is six letters written out does not make the work six times longer
+  assert.equal([...fit('\u3316'.repeat(300))].length, 200);
 });
 
 test('one line in two seconds and five in half a minute; what is kept is gone in ten minutes', () => {

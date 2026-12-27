@@ -148,7 +148,8 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
   /** Reports made while nobody listened, as long as their lines can still be here. */
   const missed = async () => {
     const { rows } = await pool!.query<{ id: string }>(
-      `select id from social.report where greatest(created_at, counted_at) > now() - interval '10 minutes' limit 500`,
+      `select id from social.report where greatest(created_at, counted_at) > now() - interval '10 minutes'
+       order by greatest(created_at, counted_at) desc limit 500`,
     );
     // one after another: the pool is small
     for (const { id } of rows) await evidence(id);
@@ -179,7 +180,8 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
       .then(() => {
         for (const account of rules.keys()) changed.add(account);
         reread();
-        return missed();
+        // a failure here must not take the listener down
+        missed().catch(report);
       })
       .catch(lost);
   };

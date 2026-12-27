@@ -761,9 +761,11 @@ test('a report is told to the game server, and the moderator sees what that wrot
   await listener.query('listen report');
   await report(a, c, 'insult', 'rude');
   await report(a, c, 'insult', 'rude');
-  const [row] = await rows('select id from social.report where target_account_id = $1', [c.id]);
-  for (let i = 0; told.length < 2 && i < 300; i++) await new Promise((r) => setTimeout(r, 10));
-  assert.deepEqual(told, [row.id, row.id], 'also when the same words are said again');
+  // without words: already in the case, so it joins none, and what was heard goes to the one a moderator reads
+  await report(a, c, 'insult');
+  const [row] = await rows('select id from social.report where target_account_id = $1 and case_id is not null', [c.id]);
+  for (let i = 0; told.length < 3 && i < 300; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(told, [row.id, row.id, row.id], 'also when the same words, or none, are said again');
   const line = { at: '2026-12-27T10:00:00.000Z', text: 'what was said' };
   await db.query('update social.report set heard = $2 where id = $1', [row.id, JSON.stringify([line])]);
   const found = await caseOf(c);

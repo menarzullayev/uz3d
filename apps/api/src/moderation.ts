@@ -199,8 +199,20 @@ export class Moderation {
           })
           .returning('id')
           .executeTakeFirstOrThrow());
-      // the game server adds what the reporter heard the reported player say
-      await sql`select pg_notify('report', ${id})`.execute(q);
+      // What the reporter heard the reported player say is added by the game server, to a report a moderator will read:
+      // one that joined no case goes to the reporter's own in the open case, if there is one.
+      const read =
+        !counted && found
+          ? await q
+              .selectFrom('social.report')
+              .select('id')
+              .where('case_id', '=', found.id)
+              .where('reporter_id', '=', s.account)
+              .orderBy('counted_at', 'desc')
+              .limit(1)
+              .executeTakeFirst()
+          : undefined;
+      await sql`select pg_notify('report', ${read?.id ?? id})`.execute(q);
     });
   }
 
