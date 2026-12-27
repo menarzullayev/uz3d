@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Day } from '../../../game/src/life/walkers.ts';
 import type { Feature } from '../engine/feature.ts';
 import { followTiles } from '../vehicles/tiles.ts';
+import { startAnimals } from './animals.ts';
 import { type Crowd, createCrowd, loadModel } from './crowd.ts';
 import { movers } from './dodge.ts';
 import { createGround } from './ground.ts';
@@ -28,6 +29,7 @@ let others: (() => void) | undefined;
 let mahalla: ReturnType<typeof startMahalla> | undefined;
 let talk: ((dt: number) => void) | undefined;
 let follow: ((dt: number) => void) | undefined;
+let animals: ReturnType<typeof startAnimals> | undefined;
 
 export const people: Feature = {
   name: 'people',
@@ -91,6 +93,14 @@ export const people: Feature = {
         now,
         movers: movers(ctx, () => onFoot?.parked()),
       });
+    // ?animals=0 leaves them out, to see what the city costs without.
+    if (ground && ctx.params.get('animals') !== '0')
+      animals = startAnimals(scene, ground, ctx.stage.camera, {
+        tier: quality.tier,
+        hour,
+        movers: movers(ctx, () => onFoot?.parked()),
+        material: () => ctx.stage.surface({ roughness: 0.9, vertexColors: true }),
+      });
     const table = mahalla;
     if (table)
       talk = startTalk(
@@ -116,6 +126,7 @@ export const people: Feature = {
     pedestrians?.(dt);
     mahalla?.update(dt);
     talk?.(dt);
+    animals?.update(dt);
     onFoot?.(dt);
     others?.();
     ctx.find('people')?.update(dt, ctx.stage.camera.position);

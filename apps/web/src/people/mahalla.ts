@@ -48,7 +48,7 @@ const ROOM = { choyxona: [1.4, 1.2, 1.8], tandir: [1.4, 1.2, 1.8], toy: [3, 2.2,
 /** What the passers-by keep to beside a road with traffic, past its kerb (game/src/life/walkers.ts). */
 const PAVEMENT = 2.3;
 
-const number = (id: string) => {
+export const number = (id: string) => {
   let h = 0x811c9dc5;
   for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 0x01000193);
   return h >>> 0;
@@ -88,7 +88,7 @@ export function spotOf({ id, width, line }: Road): Spot | undefined {
   };
 }
 
-function within(x: number, z: number, ring: number[]) {
+export function within(x: number, z: number, ring: number[]) {
   let inside = false;
   for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2)
     if (
@@ -99,7 +99,7 @@ function within(x: number, z: number, ring: number[]) {
   return inside;
 }
 
-function onRoad(x: number, z: number, { line, width, lanes }: Road) {
+export function onRoad(x: number, z: number, { line, width, lanes }: Road) {
   const beside = lanes?.[0] || lanes?.[1] ? PAVEMENT : 0.4;
   for (let i = 0; i + 3 < line.length; i += 2) {
     const [ex, ez] = [line[i + 2] - line[i], line[i + 3] - line[i + 1]];
@@ -112,7 +112,7 @@ function onRoad(x: number, z: number, { line, width, lanes }: Road) {
 const bounds = new WeakMap<number[], [number, number, number, number]>();
 
 /** Whether a line of x, z pairs may come within r of a place, by the box round it, worked out once. */
-function close(line: number[], x: number, z: number, r: number) {
+export function close(line: number[], x: number, z: number, r: number) {
   let b = bounds.get(line);
   if (!b) {
     b = [Infinity, Infinity, -Infinity, -Infinity];
