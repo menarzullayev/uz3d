@@ -390,7 +390,7 @@ export function createPlay(o: PlayOptions) {
     if (cmd.do === 'open' && !seat.guest && !o.keepsBusiness) return refuse('not-yet');
     const deal =
       cmd.do === 'open'
-        ? openBusiness(book, deed, cmd.kind, now)
+        ? openBusiness(book, deed, cmd.kind, estate.owned(seat.player), now)
         : cmd.do === 'hire'
           ? hire(book, deed, now)
           : orderSupplies(book, deed, cmd.hours, now);
