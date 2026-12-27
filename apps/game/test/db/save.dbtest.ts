@@ -268,6 +268,12 @@ test('friends are one pair whoever asked, come back to both, and never with a gu
   assert.deepEqual([await friends(a), await friends(b), await pairs()], [[], [], 1], 'only the hidden one is left');
   saves.store({ player: c, rows: [], unfriend: a });
   await db.query('delete from iam.block where account_id = $1', [c]);
+  // a block by the code of a visit does not leave a later friendship unkept, which would tell who that guest was
+  await db.query(`insert into iam.block (account_id, blocked_id, guest_code) values ($1, $2, 'sealed')`, [c, a]);
+  make(a, c);
+  assert.deepEqual(await friends(a), [c]);
+  saves.store({ player: c, rows: [], unfriend: a });
+  await db.query('delete from iam.block where account_id = $1', [c]);
 
   // a block being written while the friendship is saved: it is waited for, and none is made
   await db.query('begin');
