@@ -1,0 +1,91 @@
+{
+  "code": "lm-forums",
+  "kind": "landmark",
+  "name": {
+    "uz": "Forumlar saroyi",
+    "ru": "Дворец международных форумов",
+    "en": "International Forums Palace"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-forums/low-0.glb",
+        "bytes": 74340,
+        "sha256": "c338cbd268d00543a3ed5611f1142b5c8418e02f5327f5e7acf8bce69c001064",
+        "triangles": 5936
+      },
+      {
+        "path": "landmarks/lm-forums/low-1.glb",
+        "bytes": 19780,
+        "sha256": "8c3b235a201db50233cf432e2cf289485cc4ee96589284dc3a90f53239132322",
+        "triangles": 1572
+      },
+      {
+        "path": "landmarks/lm-forums/low-2.glb",
+        "bytes": 12216,
+        "sha256": "c1f60d5b7a829e2e2197de15f0b10808f9eef453891fdf4f65fd886caced997f",
+        "triangles": 708
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-forums/low-0.glb",
+        "bytes": 74340,
+        "sha256": "c338cbd268d00543a3ed5611f1142b5c8418e02f5327f5e7acf8bce69c001064",
+        "triangles": 5936
+      },
+      {
+        "path": "landmarks/lm-forums/low-1.glb",
+        "bytes": 19780,
+        "sha256": "8c3b235a201db50233cf432e2cf289485cc4ee96589284dc3a90f53239132322",
+        "triangles": 1572
+      },
+      {
+        "path": "landmarks/lm-forums/low-2.glb",
+        "bytes": 12216,
+        "sha256": "c1f60d5b7a829e2e2197de15f0b10808f9eef453891fdf4f65fd886caced997f",
+        "triangles": 708
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-forums/low-0.glb",
+        "bytes": 74340,
+        "sha256": "c338cbd268d00543a3ed5611f1142b5c8418e02f5327f5e7acf8bce69c001064",
+        "triangles": 5936
+      },
+      {
+        "path": "landmarks/lm-forums/low-1.glb",
+        "bytes": 19780,
+        "sha256": "8c3b235a201db50233cf432e2cf289485cc4ee96589284dc3a90f53239132322",
+        "triangles": 1572
+      },
+      {
+        "path": "landmarks/lm-forums/low-2.glb",
+        "bytes": 12216,
+        "sha256": "c1f60d5b7a829e2e2197de15f0b10808f9eef453891fdf4f65fd886caced997f",
+        "triangles": 708
+      }
+    ]
+  },
+  "size": [146.093, 151.725, 45.125],
+  "place": {
+    "lon": 69.28257913812095,
+    "lat": 41.30954055438707,
+    "yaw": 0,
+    "replaces": ["w44351799"]
+  },
+  "source": [
+    {
+      "title": "International Forums Palace (own model, pipeline/assets/make/forums.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    }
+  ]
+}

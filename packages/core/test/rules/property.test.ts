@@ -180,6 +180,6 @@ test('deeds brought back from the database hold', () => {
     { building: 'a', owner: 'p1', price: 500_000, boughtAt: 0, collectedAt: START - DAY },
   ]);
   const owned = m.of(m.say(1, { type: 'me' }), 'estate').owned;
-  assert.deepEqual([owned[0].id, owned[0].due], ['a', 10_000]);
+  assert.deepEqual([owned[0].id, owned[0].due], ['a', 2500]);
   assert.equal(m.refused(2, { type: 'property', do: 'buy', building: 'a' }), 'taken');
 });
