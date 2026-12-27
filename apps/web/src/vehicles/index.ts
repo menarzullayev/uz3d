@@ -1,3 +1,4 @@
+import type * as THREE from 'three';
 import type { Feature } from '../engine/feature.ts';
 import { startDriving } from './drive.ts';
 import { type Fleet, fetchFleet, loadFleet } from './fleet.ts';
@@ -28,6 +29,7 @@ export const vehicles: Feature = {
     const world = ctx.use('world');
     const fleet = await loadFleet(renderer, quality.tier !== 'low', world.cars.count, files);
     scene.add(fleet.mesh);
+    ctx.stage.day.mirrors.add(fleet.mesh.material as THREE.MeshStandardMaterial);
     ctx.provide('fleet', fleet);
     others = drawOthers(ctx, fleet);
     if (!ctx.params.has('still')) drive = await startDriving(ctx, world, fleet);

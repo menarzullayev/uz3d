@@ -1,4 +1,5 @@
 import { inOrder } from '@uz3d/core';
+import { createClock } from './engine/clock.ts';
 import { createCtx, type Feature, startAll } from './engine/feature.ts';
 import { createPace } from './engine/pace.ts';
 import { chooseTier, createStage } from './engine/stage.ts';
@@ -18,7 +19,9 @@ const wait = document.getElementById('wait')!;
 try {
   const stage = createStage(document.getElementById('view') as HTMLCanvasElement, chooseTier(params));
   const ctx = createCtx(stage, params);
+  const clock = createClock(ctx);
   const started = await startAll(features, ctx);
+  clock.listen();
   ctx.emit('ready', undefined);
   wait.hidden = true;
   // A computer that is slow for a moment should not blur the picture; phones may.
@@ -29,6 +32,7 @@ try {
     const sharpness = last ? pace?.frame(t - last) : undefined;
     if (sharpness) stage.sharpen(sharpness);
     last = t;
+    clock.frame(t);
     for (const f of started.running) f.update?.(dt, ctx);
     stage.render();
   });
