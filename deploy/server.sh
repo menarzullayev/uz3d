@@ -239,6 +239,8 @@ drill() {
     --env POSTGRES_HOST_AUTH_METHOD=trust uz3d-pg:18 >/dev/null
   ready uz3d-drill postgres
   docker exec uz3d-drill createdb -U postgres -T template0 uz3d
+  # a dump of one database carries grants but not the roles they are given to
+  docker exec uz3d-drill psql -U postgres -qc 'create role uz3d_api; create role uz3d_game;'
   docker exec -i uz3d-drill pg_restore -U postgres -d uz3d --exit-on-error < "$file" ||
     { echo "$file does not restore" >&2; exit 1; }
   found=$(docker exec uz3d-drill psql -U postgres -d uz3d -v ON_ERROR_STOP=1 -Atc "select
