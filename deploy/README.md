@@ -25,6 +25,8 @@ The page is at `http://<the computer's address>:8480`, on the home network only.
 - Old versions are removed after each update; Docker's build cache is not (`docker builder prune`, for the whole host).
 - A restore is first tried in a throw-away database with no network, then what is there now is dumped, so it can be
   taken back. Accounts erased and sessions ended after the dump was made come back with it: erase them again.
+- Only one of restore, drill, update, rollback, backup and down runs at a time. A drill of the newest dump fails when
+  the daily backup is older than two days.
 - Daily dumps are kept for 14 days and the 10 newest from updates; all of them lie on the same disk as the database,
   so a dead disk takes both. A copy elsewhere needs a place to put it.
 - Before every update the database is dumped to `~/uz3d/dumps`, then the migrations run. A rollback changes the code

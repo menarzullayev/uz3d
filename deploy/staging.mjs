@@ -53,7 +53,8 @@ if (command === 'up') {
   if (wanted !== undefined && !/^(daily|dumps)\/[\w.-]+\.dump$/.test(wanted))
     throw new Error('a dump is named as the server names it: daily/<name>.dump or dumps/<name>.dump');
   if (command === 'restore' && !wanted) throw new Error('say which dump to restore');
-  await ssh(`sh uz3d/server.sh ${command} ${wanted ?? ''}`);
+  const unsafe = process.argv[4] === '--no-safety' ? ' --no-safety' : '';
+  await ssh(`sh uz3d/server.sh ${command} ${wanted ?? ''}${unsafe}`);
 } else if (['rollback', 'status', 'down', 'backup'].includes(command)) {
   await ssh(`sh uz3d/server.sh ${command}`);
 } else if (command === 'load') {
@@ -62,7 +63,7 @@ if (command === 'up') {
   await ssh(`sh uz3d/server.sh load ${seconds}`);
 } else {
   console.error(
-    'use: node deploy/staging.mjs up [commit] | rollback | status | down | load [seconds] | backup | drill [dump] | restore <dump> | assets',
+    'use: node deploy/staging.mjs up [commit] | rollback | status | down | load [seconds] | backup | drill [dump] | restore <dump> [--no-safety] | assets',
   );
   process.exit(2);
 }
