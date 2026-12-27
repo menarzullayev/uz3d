@@ -119,6 +119,17 @@ test('an 18+ server lets in adults only', async () => {
   await s.stop();
 });
 
+test('players with tickets are not held to the address limit of those without, only to half the city', async () => {
+  const s = await startServer({ ...plain, maxPlayers: 8, maxPerAddress: 2, identify: ticketIdentify(publicKey) });
+  for (let i = 0; i < 4; i++) {
+    const c = await connect(s.port);
+    c.hello(sign());
+    await c.welcome();
+  }
+  await assert.rejects(connect(s.port), 'one address does not get the whole city');
+  await s.stop();
+});
+
 test('address limits count an IPv6 network, not one of its addresses', async () => {
   assert.equal(network('2001:DB8::1'), '2001:db8:0:0::/64');
   assert.equal(network('2001:db8:1:2::1', 48), '2001:db8:1::/48');

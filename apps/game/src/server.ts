@@ -41,7 +41,11 @@ export interface Options {
   identify?(token: string | undefined): Promise<Identity | undefined>;
   /** The 18+ group: only people said to be adults come in. */
   adultsOnly?: boolean;
-  /** Lines from one address that have said hello. A school, or a whole provider, shares one, so not one per person. */
+  /**
+   * Lines without a ticket from one address that have said hello, 40. With `identify` every line that gets in is one
+   * account's ticket, and a mobile provider puts hundreds of players behind one address: then half of `maxPlayers`, if
+   * that is more. Not the whole city: guest accounts are free.
+   */
   maxPerAddress?: number;
   /**
    * Lines that have not said hello yet, from one address, one network (/24, IPv6 /48) and everybody. Below half of
@@ -100,7 +104,8 @@ const guest = async (): Promise<Identity> => ({
 
 export async function startServer(o: Options) {
   const identify = o.identify ?? guest;
-  const maxPerAddress = o.maxPerAddress ?? 40;
+  const untold = o.maxPerAddress ?? 40;
+  const maxPerAddress = o.identify ? Math.max(untold, o.maxPlayers >> 1) : untold;
   const share = { address: 10, network: 60, all: 300, grace: 3000, ...o.silent };
   const helloWithin = o.helloWithin ?? 10_000;
   const hookWithin = o.hookWithin ?? 5000;
