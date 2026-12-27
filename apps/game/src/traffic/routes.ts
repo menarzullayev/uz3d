@@ -82,7 +82,8 @@ function match(roads: Roads, cells: Map<string, Piece[]>, points: number[]) {
     const ax = points[i - 2],
       az = points[i - 1],
       size = Math.hypot(points[i] - ax, points[i + 1] - az);
-    if (!size) continue;
+    // No piece of a city's route is this long: a broken number must not keep the server reading it for ever.
+    if (!(size > 0 && size < 100_000)) continue;
     const hx = (points[i] - ax) / size,
       hz = (points[i + 1] - az) / size;
     for (let d = 0; d < size; d += STEP) {

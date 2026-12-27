@@ -150,12 +150,17 @@ test('the server shows the traffic around its players as bodies', async (t) => {
   const file = path.join(os.tmpdir(), `uz3d-roads-${process.pid}.json`);
   // As pipeline/city writes it: every road says whether it is driven on.
   fs.writeFileSync(file, JSON.stringify({ roads: city().map((r) => ({ ...r, drive: true })), turns: [] }));
+  // A broken list of bus routes must not take the traffic with it.
+  process.env.GAME_TRANSIT = `${file}.transit`;
+  fs.writeFileSync(process.env.GAME_TRANSIT, '{"bus": [{}]}');
   const world = new World();
   const feature = trafficFeature(file, 80);
   const ctx = { world, now: () => 0 } as unknown as GameCtx;
   t.after(async () => {
     await feature.stop!(); // also when an assertion fails: a live thread would keep the test from ending
     fs.rmSync(file);
+    fs.rmSync(`${file}.transit`);
+    delete process.env.GAME_TRANSIT;
   });
   await feature.start!(ctx);
   await assert.rejects(async () => trafficFeature(`${file}.missing`, 5).start!(ctx), /ENOENT/);
@@ -498,6 +503,9 @@ test('real routes become loops on the roads with their stops in order; what does
   const { lines, left } = realLines(roads, transit);
   assert.equal(lines.length, 1);
   assert.deepEqual(left, { routes: 1, stops: 1, numbers: 0 });
+  // A broken number is passed over, not walked along.
+  const broken = realLines(roads, { stops: [], bus: [route('1', [10, 150, 1e300, 150], [])] });
+  assert.deepEqual([broken.lines.length, broken.left.routes], [0, 1]);
   const [{ ways, stops }] = lines;
   for (const [i, way] of ways.entries()) assert.equal(way.to, ways[(i + 1) % ways.length].from, `way ${i}`);
   const x = stops.map(({ way, at }) => {

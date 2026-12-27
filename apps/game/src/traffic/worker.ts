@@ -36,12 +36,19 @@ let players = start.players;
 const city = roads(file);
 /** The city's real bus routes, matched to its roads once, here. */
 function busLines() {
-  if (!transit || !existsSync(transit)) return mainLines(city);
-  const { lines, left } = realLines(city, JSON.parse(readFileSync(transit, 'utf8')) as Transit);
-  console.log(
-    `bus lines: ${lines.length} from ${transit}; left out: ${left.routes} routes, ${left.numbers} numbers, ${left.stops} stops`,
-  );
-  return lines.length ? lines : mainLines(city);
+  try {
+    if (transit && existsSync(transit)) {
+      const { lines, left } = realLines(city, JSON.parse(readFileSync(transit, 'utf8')) as Transit);
+      console.log(
+        `bus lines: ${lines.length} from ${transit}; left out: ${left.routes} routes, ${left.numbers} numbers, ${left.stops} stops`,
+      );
+      if (lines.length) return lines;
+    }
+  } catch (e) {
+    // A broken file costs the city its real routes, not its traffic.
+    console.error(`bus lines: ${transit}: ${(e as Error).message}`);
+  }
+  return mainLines(city);
 }
 const traffic = new Traffic({ roads: city, models, count, focus: () => players, lines: busLines() });
 
