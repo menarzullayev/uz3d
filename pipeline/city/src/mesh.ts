@@ -19,6 +19,13 @@ export class Mesh {
    * the building's own. A carriageway: lanes forward plus 16 times lanes backward where they are painted.
    */
   readonly code: number[] = [];
+  /**
+   * Which of the things lying on one another a vertex of the ground belongs to: the client draws a higher one a hair
+   * nearer, so that from afar, where their centimetres are lost, it still covers. 0 is the ground itself.
+   */
+  readonly lifts: number[] = [];
+  /** The lift of the vertices added from now on. */
+  lift = 0;
   readonly index: number[] = [];
   private readonly textured: boolean;
   constructor(textured = false) {
@@ -30,6 +37,7 @@ export class Mesh {
   vertex(p: Point, n: Point, color?: Color, uv: Uv = [0, 0], layer = 0) {
     this.position.push(...p);
     this.normal.push(...n);
+    this.lifts.push(this.lift);
     if (color) this.color.push(...color);
     if (this.textured) {
       this.uv.push(...uv);
@@ -295,6 +303,26 @@ export function meshHeight(grid: Grid, level: number, x: number, z: number): num
 const EARTH = rgb('8f8a74');
 /** One of the two triangles of a cell of the ground, by the cell's place in the grid of its level. */
 export const halfKey = (i: number, j: number, half: 0 | 1) => `${i} ${j} ${half}`;
+
+/** Several meshes of one tile as one, which the client draws in one call. */
+export function joined(meshes: (Mesh | undefined)[]): Mesh {
+  const all = meshes.filter((m) => m !== undefined);
+  const textured = all.some((m) => m.uv.length > 0);
+  const out = new Mesh(textured);
+  for (const m of all) {
+    const first = out.position.length / 3;
+    const vertices = m.position.length / 3;
+    for (const v of m.position) out.position.push(v);
+    for (const v of m.normal) out.normal.push(v);
+    for (const v of m.color) out.color.push(v);
+    for (const v of m.lifts) out.lifts.push(v);
+    for (const i of m.index) out.index.push(first + i);
+    if (!textured) continue;
+    for (let i = 0; i < 2 * vertices; i++) out.uv.push(m.uv[i] ?? 0);
+    for (let i = 0; i < vertices; i++) out.code.push(m.code[i] ?? 0);
+  }
+  return out;
+}
 
 /**
  * The ground of a tile, with a skirt that hides the seam to a neighbour of another level. `floor` gives the colour of the

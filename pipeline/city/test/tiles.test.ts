@@ -5,7 +5,18 @@ import path from 'node:path';
 import test from 'node:test';
 import type { Grid } from '../src/grid.ts';
 import type { Road } from '../src/lift.ts';
-import { clear, extent, logicTiles, pieces, replaced, roadMeshes, shown, showsRoad, unknown } from '../src/tiles.ts';
+import {
+  clear,
+  extent,
+  logicTiles,
+  pieces,
+  replaced,
+  roadMeshes,
+  shown,
+  showsRoad,
+  straightened,
+  unknown,
+} from '../src/tiles.ts';
 
 test('a road is cut where it leaves a tile and both sides share a node', () => {
   const road = { id: '7:0', a: 'a', b: 'b', line: [240, 10, 250, 10, 264, 10, 270, 10, 264, 10] } as Road;
@@ -146,4 +157,29 @@ test('a painted crossing stands in the one tile that holds its middle, relative 
   const tiles = logicTiles([], [], { turns: [], signals: [], zebras: [[300.004, 20, 0.6, 0.8, 7]] });
   assert.deepEqual(tiles.get('0/1_0')?.zebras, [[44, 20, 0.6, 0.8, 7]]);
   assert.equal(tiles.size, 1);
+});
+
+test('far off a road loses the points it does not need and keeps its bends and humps', () => {
+  const line: [number, number, number][] = [
+    [0, 0, 0],
+    [10, 0, 0.2],
+    [20, 0, 0],
+    [30, 0.03, 0],
+    [40, 0, 0],
+  ];
+  assert.deepEqual(straightened(line, 0.5, 0.05), [line[0], line[4]]);
+  // A hump higher than the road lies above its ground stays, and so does a corner.
+  const hump: [number, number, number][] = [
+    [0, 0, 0],
+    [10, 0.3, 0],
+    [20, 0, 0],
+  ];
+  assert.deepEqual(straightened(hump, 0.5, 0.05), hump);
+  const corner: [number, number, number][] = [
+    [0, 0, 0],
+    [10, 0, 0],
+    [10, 0, 10],
+  ];
+  assert.deepEqual(straightened(corner, 0.5, 0.05), corner);
+  assert.deepEqual(straightened(line.slice(0, 2), 0.5, 0.05), line.slice(0, 2));
 });

@@ -11,6 +11,7 @@
     "test": "node --test \"test/**/*.test.ts\"",
     "areas": "python ../../tools/gpu.py \"map: areas\" -- node src/areas.ts",
     "names": "python ../../tools/gpu.py \"map: names\" -- node src/names.ts",
+    "transit": "python ../../tools/gpu.py \"map: transit\" -- node src/transit.ts",
     "tiles": "python ../../tools/gpu.py \"map: tiles\" -- node src/tiles.ts"
   },
   "devDependencies": {

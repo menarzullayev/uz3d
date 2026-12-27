@@ -4,6 +4,7 @@
  * No network code here, so it can be tested and measured alone.
  */
 import { colour, type Junction } from '@uz3d/core/physics/signals';
+import type { Line } from './buses.ts';
 import { busy, type Point, type Roads, type Way } from './roads.ts';
 
 export interface Model {
@@ -32,10 +33,20 @@ export interface Options {
   seed?: number;
   /** Where the players are: cars live around them. Without players they live anywhere. */
   focus?: () => [x: number, z: number][];
+  /** Bus lines. Some of the cars are their buses, which stay on them wherever the players are. */
+  lines?: Line[];
 }
 
 /** Numbers per car in `snapshot`. */
-export const WIDTH = 10;
+export const WIDTH = 11;
+/** A bus for about this much of a line, m, and never more than this share of all cars. */
+const BUS_EVERY = 1500,
+  BUS_SHARE = 0.2;
+/** A bus stands this long at a stop, and leaves the first one of its line on every `EVERY` seconds of the clock. s */
+const DWELL = 12,
+  EVERY = 40;
+/** How far short of a car left in its lane a bus stops, when there is a lane beside: room to pull out. m */
+const PULL_OUT = 10;
 /** Distance kept to the car in front when standing, m. */
 const GAP = 2;
 /** Seconds of headway at speed. */
@@ -131,6 +142,11 @@ export interface Car {
   want: Shape;
   /** Placed on the road. A car that found no free place waits for the next tick. */
   on: boolean;
+  /**
+   * A bus of a line: the way of the line its path goes on with, where on the path it next stops (as `odo` counts), and
+   * for how long it has stood there with its doors open.
+   */
+  route?: { line: Line; next: number; halts: { at: number; first: boolean }[]; waited: number };
 }
 
 interface Entry {
@@ -202,6 +218,9 @@ export class Traffic {
   readonly cars: Car[] = [];
   private readonly roads: Roads;
   private readonly models: Model[];
+  /** Those that drive where they like, and those that drive the lines. */
+  private readonly free: Model[];
+  private readonly buses: Model[];
   private readonly focus: () => [number, number][];
   private readonly bodies = new Space((c) => c.body);
   private readonly claims = new Space((c) => c.claim);
@@ -239,6 +258,15 @@ export class Traffic {
       }
     }
     if (!this.starts.length) throw new Error('no road long enough to drive on');
+    this.buses = this.models.filter((m) => m.bus);
+    const lines = this.buses.length ? (o.lines ?? []) : [];
+    this.free = lines.length ? this.models.filter((m) => !m.bus) : this.models;
+    // Spread evenly along every line.
+    const routes = lines.flatMap((line) => {
+      const each = Math.ceil(line.ways.reduce((sum, w) => sum + w.length, 0) / BUS_EVERY);
+      return Array.from({ length: each }, (_, n) => ({ line, next: Math.floor((n * line.ways.length) / each) }));
+    });
+    routes.length = Math.min(routes.length, Math.floor(o.count * BUS_SHARE));
     for (let i = 0; i < o.count; i++) {
       const car = {
         life: 0,
@@ -253,6 +281,7 @@ export class Traffic {
         want: { at: [], radius: 0, cells: [] },
         on: false,
       } as unknown as Car;
+      if (routes[i]) car.route = { ...routes[i], halts: [], waited: 0 };
       this.cars.push(car);
       this.spawn(car);
     }
@@ -355,14 +384,27 @@ export class Traffic {
 
   /**
    * Every car on the road as numbers, `WIDTH` of them each: index, life, model, x, y, z, yaw, speed, braking (0 or 1),
-   * indicator. In the order of the cars.
+   * indicator, doors open (0 or 1). In the order of the cars.
    */
   snapshot(): Float64Array<ArrayBuffer> {
     const out: number[] = [];
     for (const [i, car] of this.cars.entries()) {
       if (!car.on) continue;
       const { x, y, z, yaw } = this.pose(car);
-      out.push(i, car.life, this.models.indexOf(car.model), x, y, z, yaw, car.speed, +car.braking, this.signal(car));
+      const doors = +!!car.route?.waited;
+      out.push(
+        i,
+        car.life,
+        this.models.indexOf(car.model),
+        x,
+        y,
+        z,
+        yaw,
+        car.speed,
+        +car.braking,
+        this.signal(car),
+        doors,
+      );
     }
     return Float64Array.from(out);
   }
@@ -464,10 +506,33 @@ export class Traffic {
     return [dx / l, dz / l];
   }
 
+  /** Appends the next way of a bus's line to its path, with the stops on it. */
+  private onto(car: Car) {
+    const route = car.route!,
+      i = route.next % route.line.ways.length,
+      way = route.line.ways[i],
+      last = car.legs.at(-1),
+      // The outer lane, or as far from it as before: a bus that has pulled out goes back by a lane change of its own.
+      out = last ? last.way.lanes - 1 - last.lane : 0;
+    if (!this.follow(car, way, Math.max(0, way.lanes - 1 - out))) return false;
+    route.next = i + 1;
+    const leg = car.legs[car.legs.length - 1],
+      end = way.length - this.roads.cut(way.to, way.length);
+    // From where the lane ends: on a bend a lane is shorter or longer than its road.
+    for (const [n, stop] of route.line.stops.entries())
+      if (stop.way === i)
+        route.halts.push({ at: Math.max(leg.from, leg.to - Math.max(0, end - stop.at)), first: n === 0 });
+    return true;
+  }
+
   /** Keeps enough path ahead and drops what is far behind. */
   private extend(car: Car) {
     // At most a few dozen pieces at once: roads of no length must not keep this busy for ever.
     for (let n = 0; n < 40 && this.end(car) - car.odo < 120; n++) {
+      if (car.route) {
+        if (!this.onto(car)) return;
+        continue;
+      }
       const last = car.legs[car.legs.length - 1];
       let ways = this.roads.onward(last.way);
       const fits = ways.filter((w) => (car.model.bus ? busy(w.edge.kind) >= 2 : w.edge.kind !== 'busway'));
@@ -506,22 +571,27 @@ export class Traffic {
     car.on = false;
     car.life++;
     const players = this.focus(),
-      home = players[Math.floor(this.random() * players.length)];
-    for (let attempt = 0; attempt < (home ? 8 : 40); attempt++) {
-      const way = this.somewhere(home);
+      home = players[Math.floor(this.random() * players.length)],
+      route = car.route;
+    // A bus starts on its line: the first time at its own place, later anywhere on it.
+    const from = !route ? 0 : car.life > 1 ? Math.floor(this.random() * route.line.ways.length) : route.next;
+    for (let attempt = 0; attempt < (home && !route ? 8 : 40); attempt++) {
+      const way = route ? route.line.ways[(from + attempt) % route.line.ways.length] : this.somewhere(home);
       if (!way) return;
-      const model = this.pick(this.models, (m) => m.share);
-      if (model.bus ? busy(way.edge.kind) < 2 : way.edge.kind === 'busway') continue;
+      const model = this.pick(route ? this.buses : this.free, (m) => m.share);
+      if (!route && (model.bus ? busy(way.edge.kind) < 2 : way.edge.kind === 'busway')) continue;
       car.model = model;
       for (const list of [car.x, car.y, car.z, car.d, car.legs, car.zones]) list.length = 0;
-      const lane = Math.floor(this.random() * way.lanes);
-      if (!this.follow(car, way, lane) || this.end(car) < model.length + 1) continue;
+      if (route) Object.assign(route, { next: from + attempt, waited: 0, halts: [] });
+      const started = route ? this.onto(car) : this.follow(car, way, Math.floor(this.random() * way.lanes));
+      if (!started || this.end(car) < model.length + 1) continue;
       car.odo = model.length + this.random() * (this.end(car) - model.length);
+      if (route) route.halts = route.halts.filter((h) => h.at > car.odo + GAP);
       const [x, , z] = this.point(car, car.odo);
       if (players.length) {
         const near = Math.min(...players.map(([px, pz]) => Math.hypot(px - x, pz - z)));
-        // Far enough not to appear before somebody's eyes, near enough to be seen at all.
-        if (near < NEAR || near > FAR) continue;
+        // Far enough not to appear before somebody's eyes, near enough to be seen at all: a bus is wherever its line is.
+        if (near < NEAR || (!route && near > FAR)) continue;
       }
       car.body.radius = this.cover(car, car.odo, car.body.at);
       let free = this.clear(car, car.body.at, car.body.radius);
@@ -650,15 +720,15 @@ export class Traffic {
     }
   }
 
-  /** Passes a slower car if the lane beside is free. */
-  private overtake(car: Car) {
+  /** Passes a slower car if the lane beside is free; `to` names the lane for a bus that goes back to the kerb. */
+  private overtake(car: Car, to?: number) {
     car.changed = 1; // not again at once, whether it works out or not
     const leg = car.legs.findLast((l) => l.from <= car.odo);
     const change = Math.max(14, car.speed * 2);
     if (!leg || leg.way.lanes < 2 || car.zones.some((z) => z.held || z.from < car.odo + change + 10)) return;
     if (leg.to - car.odo < change + 10) return;
     const along = leg.along + car.odo - leg.from;
-    for (const lane of [leg.lane - 1, leg.lane + 1]) {
+    for (const lane of to === undefined ? [leg.lane - 1, leg.lane + 1] : [to]) {
       if (lane < 0 || lane >= leg.way.lanes) continue;
       const start = this.roads.cut(leg.way.from, leg.way.length) + along,
         old = this.roads.lane(leg.way, leg.lane, start),
@@ -691,17 +761,32 @@ export class Traffic {
       for (const list of [car.d, car.x, car.y, car.z]) list.length = keep;
       this.push(car, here);
       for (const p of path.slice(1)) this.push(car, p);
-      car.legs.length = car.legs.indexOf(leg) + 1;
+      const { route } = car,
+        kept = car.legs.indexOf(leg) + 1,
+        end = leg.to;
+      // The ways beyond are appended again: a bus goes back in its line by as many.
+      if (route) {
+        const n = route.line.ways.length;
+        route.next = (route.next - (car.legs.length - kept) + n) % n;
+      }
+      car.legs.length = kept;
       car.zones.length = 0;
       // A light not yet reached is put back with its zone.
       if (car.lit && car.lit.at > car.odo) car.lit = undefined;
       Object.assign(leg, { lane, along, from: car.odo, to: this.end(car) });
+      // Stops on this way keep their distance from the end of its lane; those beyond come again with their ways.
+      if (route)
+        route.halts = route.halts.flatMap((h) =>
+          h.at > end ? [] : [{ ...h, at: Math.max(car.odo, h.at + leg.to - end) }],
+        );
       car.changed = 6;
       this.extend(car);
       return;
     }
   }
   step(dt: number, time = this.time + dt) {
+    // The clock, not `dt`: a late step must not jump over the moment a bus leaves its first stop.
+    const before = this.time;
     this.time = time;
     // Who has waited longest, then who comes on the bigger road, gets the junction first.
     const rank = (c: Car) => c.waiting * 2 + (c.zones[0]?.major ?? 0);
@@ -721,8 +806,18 @@ export class Traffic {
       const zone = car.zones[0];
       if (zone) want = Math.min(want, Math.sqrt(zone.speed ** 2 + 2 * BRAKE * Math.max(0, zone.from - car.odo)));
       want = Math.max(want, 2);
-      const reach = (car.speed * car.speed) / (2 * BRAKE) + car.speed * HEADWAY + GAP + 6;
-      const { free, lead } = this.look(car, reach);
+      const route = car.route,
+        halt = route?.halts[0],
+        // Once its doors are open it stands where it is.
+        toHalt = halt ? (route.waited ? 0 : Math.max(0, halt.at - car.odo)) : Number.POSITIVE_INFINITY;
+      // No farther than its next stop: a junction taken beyond it would stand empty while the bus waits.
+      const room = route && leg.way.lanes > 1 ? PULL_OUT : 0,
+        reach = Math.min((car.speed * car.speed) / (2 * BRAKE) + car.speed * HEADWAY + GAP + 6 + room, toHalt);
+      let { free, lead } = this.look(car, reach);
+      if (toHalt < free) [free, lead] = [toHalt, 0];
+      // A player's car or a player standing in a bus's lane, with a lane beside: it goes round them.
+      const blocked = room > 0 && !!car.by && car.by.speed < 0.3 && this.others.includes(car.by);
+      if (blocked) free = Math.max(0, free - PULL_OUT);
       // The "intelligent driver" rule: pull towards the wished speed, push away from what is ahead.
       const wished =
           GAP + Math.max(0, car.speed * HEADWAY + (car.speed * (car.speed - lead)) / (2 * Math.sqrt(most * BRAKE))),
@@ -749,7 +844,23 @@ export class Traffic {
       car.still = car.speed < 0.3 ? car.still + dt : 0;
       car.waiting = car.zones[0] && !car.zones[0].held && car.speed < 1 ? car.waiting + dt : 0;
       car.changed = Math.max(0, car.changed - dt);
-      if (!car.changed && lead < want * 0.6 && free < reach && car.speed > 1 && passes-- > 0) this.overtake(car);
+      if (route && halt && car.speed < 0.3 && halt.at - car.odo < GAP + 1.5) {
+        route.waited += dt;
+        car.still = 0;
+        car.braking = true;
+        // From the first stop buses leave by the timetable.
+        const due = !halt.first || Math.floor(time / EVERY) > Math.floor(before / EVERY);
+        if (route.waited >= DWELL && due) {
+          route.halts.shift();
+          route.waited = 0;
+        }
+      }
+      const slower = !route && lead < want * 0.6 && free < reach && car.speed > 1;
+      if (!car.changed && (slower || blocked) && passes-- > 0) this.overtake(car);
+      // A bus that has pulled out goes back to the kerb as soon as there is room.
+      // shortcut: if the kerb lane stays taken as far as the stop, it opens its doors from the lane it is in.
+      else if (route && !car.changed && leg.lane < leg.way.lanes - 1 && car.speed > 1 && passes-- > 0)
+        this.overtake(car, leg.way.lanes - 1);
 
       while (car.zones[0] && car.odo - model.length > car.zones[0].to) {
         if (car.zones.shift()!.held) this.claim(car);
@@ -760,7 +871,7 @@ export class Traffic {
       else if (car.still > PATIENCE || (car.still > DEADLOCK && car.by?.by === car)) {
         this.stuck++;
         this.spawn(car);
-      } else if (players.length) {
+      } else if (players.length && !route) {
         const [x, , z] = this.point(car, car.odo);
         if (players.every(([px, pz]) => Math.hypot(px - x, pz - z) > FAR + 50) && spawns-- > 0) this.spawn(car);
       }
