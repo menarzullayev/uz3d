@@ -6,6 +6,8 @@
 export interface Street {
   p: number[];
   width: number;
+  /** A number that stays when streets come and go; without it the place in the list counts. */
+  id?: number;
 }
 /** A stretch of street between two crossings. Crossing `id` is at `from`, crossing `id + 1` at `to` (metres along it). */
 export interface Block {
@@ -167,7 +169,17 @@ export function blocks(streets: Street[]): Block[] {
         return taken <= all / 20;
       }) as [boolean, boolean];
       const [x, z] = along(street, run, (from + to) / 2);
-      out.push({ id: i * 1000 + k, street, run, from, to, open, x, z, r: (to - from) / 2 + street.width });
+      out.push({
+        id: (street.id ?? i) * 1000 + k,
+        street,
+        run,
+        from,
+        to,
+        open,
+        x,
+        z,
+        r: (to - from) / 2 + street.width,
+      });
     }
   });
   return out;

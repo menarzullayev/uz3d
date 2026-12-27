@@ -93,3 +93,25 @@ test('on foot: the car stays behind for everybody, walking is slow, getting in w
   w.remove(b.id);
   assert.equal(w.bodies.size, 0, 'the car leaves with its owner');
 });
+
+test('a client that sits while its car is out of reach is sat in it, where it was left', () => {
+  const w = new World();
+  const b = w.add(0, 0, 0, 0, { name: 'A', kind: 'player', model: 'car-damas' });
+  let seq = 0;
+  const go = (now: number, x: number, flags: number) =>
+    w.apply(b, { seq: ++seq, x, y: 0, z: 0, yaw: 1, gas: 0, steer: 0, flags }, now);
+  go(1000, 4, 0);
+  go(2000, 5, Flag.OnFoot); // the car stays at 4
+  go(4000, 15, Flag.OnFoot);
+  go(5000, 15, 0);
+  go(6000, 15, 0);
+  assert.ok(b.car, 'not at once: the answer to getting in may only be late');
+  assert.ok(!go(6600, 15, 0), 'the place claimed is not the place of the car');
+  assert.deepEqual([b.car, b.x, b.flags, w.bodies.size], [undefined, 4, 0, 1]);
+  assert.ok(go(6700, 4, 0), 'corrected, it drives on');
+  // a long walk from the car is not undone by saying one sits in it
+  go(9000, 5, Flag.OnFoot);
+  b.x += 200;
+  for (const now of [11_000, 13_000, 15_000]) go(now, b.x, 0);
+  assert.ok(b.car && b.x > 200, 'still walking, far from the car');
+});

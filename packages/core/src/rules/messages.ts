@@ -69,6 +69,13 @@ export const playEvent = z.discriminatedUnion('type', [
     supplies: whole,
     till: whole,
   }),
+  /** What a newcomer may do next, with the way there when it is a place; no `step` once there is nothing to show. */
+  z.object({
+    type: z.literal('goal'),
+    step: z.enum(['find', 'photo', 'job']).optional(),
+    target: z.tuple([z.number(), z.number()]).optional(),
+    route: z.array(z.number()).optional(),
+  }),
   /** The whole album and every place that may be shown on a map: all sights, and the gates already found. */
   z.object({
     type: z.literal('album'),
