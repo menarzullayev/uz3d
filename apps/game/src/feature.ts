@@ -30,8 +30,8 @@ export interface GameCtx extends Registry<GameServices> {
   world: World;
   /** Unix time in ms. Rules take time from here, never from the clock. */
   now(): number;
-  /** To one player, by body id. Silently nothing when the player has left. */
-  say(id: number, m: SlowFromServer): void;
+  /** To one player, by body id. False when it was not sent: the player has left, or reads too slowly just now. */
+  say(id: number, m: SlowFromServer): boolean;
 }
 /**
  * Every hook may be async. An exception or a rejection is printed and counted, it never stops the server.
@@ -44,6 +44,8 @@ export interface GameFeature {
   /** Names of features that must start earlier. If one of them fails to start, this one is left out as well. */
   after?: string[];
   start?(ctx: GameCtx): void | Promise<void>;
+  /** Where this one should appear, [x, y, z, yaw], asked before the welcome. Nothing: the city's start. */
+  spawn?(who: Identity): Promise<[number, number, number, number] | undefined>;
   join?(p: Player): void | Promise<void>;
   leave?(p: Player): void | Promise<void>;
   /** A validated slow message the server itself does not handle. Return true, at once, if it is yours. */

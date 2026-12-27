@@ -1,0 +1,44 @@
+{
+  "code": "mat-plaster-3",
+  "kind": "material",
+  "name": {
+    "uz": "Moviy suvoq",
+    "ru": "Голубая штукатурка",
+    "en": "Blue plaster"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-plaster-3/low-0.glb",
+        "bytes": 204152,
+        "sha256": "23fa1ccac33e915d8aeea37aba29257688f38cc5ee4a4f7efacada6ae8036a82",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-plaster-3/mid-0.glb",
+        "bytes": 459688,
+        "sha256": "ea43c2e00cfc467f71b8b932ff57f889974850f1bb08741f9e8f0de0bca534e9",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-plaster-3/high-0.glb",
+        "bytes": 1018828,
+        "sha256": "d6895f1a6d5b62a93bb8c320ec45cd5bac77bccc9b664086df1413c203aab2fc",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [3, 3, 0],
+  "source": [
+    {
+      "title": "PaintedPlaster006",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/PaintedPlaster006",
+      "date": "2026-12-27"
+    }
+  ]
+}

@@ -288,6 +288,9 @@ importers:
       '@uz3d/core':
         specifier: workspace:*
         version: link:../../packages/core
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
       uWebSockets.js:
         specifier: github:uNetworking/uWebSockets.js#v20.56.0
         version: https://codeload.github.com/uNetworking/uWebSockets.js/tar.gz/d04e707a1292928d50163ff7545e45c3e84c5ec3
@@ -295,6 +298,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -450,6 +456,21 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+
+  pipeline/people:
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      '@types/three':
+        specifier: 'catalog:'
+        version: 0.188.0
+      three:
+        specifier: 'catalog:'
+        version: 0.188.0
       typescript:
         specifier: 'catalog:'
         version: 7.1.2

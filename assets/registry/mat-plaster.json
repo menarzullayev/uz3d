@@ -1,0 +1,44 @@
+{
+  "code": "mat-plaster",
+  "kind": "material",
+  "name": {
+    "uz": "Oq suvoq",
+    "ru": "Белая штукатурка",
+    "en": "White plaster"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-plaster/low-0.glb",
+        "bytes": 87984,
+        "sha256": "38be4a7cc1c9c1a2dff2d3f5409e9677b5cf5999c9dc140848207883f336757a",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-plaster/mid-0.glb",
+        "bytes": 225192,
+        "sha256": "c534ea3b2acf2e519f08e2547efe5ee80d03e055cb768741868e97d1c312e2bc",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-plaster/high-0.glb",
+        "bytes": 458824,
+        "sha256": "e4bf60b865939d5ac3c298e113c4f00cd2fcb96db406536ae5674193873c60ca",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [3, 3, 0],
+  "source": [
+    {
+      "title": "PaintedPlaster017",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/PaintedPlaster017",
+      "date": "2026-12-27"
+    }
+  ]
+}

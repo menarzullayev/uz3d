@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import {
+  Flag,
   PROTOCOL,
   readSlow,
   readSnapshot,
@@ -20,6 +21,8 @@ let server: Awaited<ReturnType<typeof startServer>>;
 let game: GameCtx;
 const log: string[] = [];
 let broken = false;
+/** Holds the next joins until the test lets them finish. */
+let held: Promise<void> | undefined;
 const jobs: GameFeature = {
   name: 'jobs',
   after: ['clockwork'],
@@ -28,7 +31,7 @@ const jobs: GameFeature = {
     log.push('start jobs');
   },
   async join(p) {
-    await new Promise((r) => setTimeout(r, 30)); // as if a wallet were read from the database
+    await (held ?? new Promise((r) => setTimeout(r, 30))); // as if a wallet were read from the database
     log.push(`join ${p.body.id} ${p.guest && p.account.startsWith('guest:')}`);
   },
   leave: (p) => void log.push(`leave ${p.body.id}`),
@@ -78,8 +81,8 @@ async function connect(port = server.port) {
     slow,
     snapshot: () => last,
     say: (m: Parameters<typeof writeSlow>[0]) => ws.send(writeSlow(m)),
-    move: (x: number, z: number) =>
-      ws.send(writeInput({ seq: ++seq, gas: 1, steer: 0, flags: 1, x, y: 0.6, z, yaw: 0 })),
+    move: (x: number, z: number, flags = 1) =>
+      ws.send(writeInput({ seq: ++seq, gas: 1, steer: 0, flags, x, y: 0.6, z, yaw: 0 })),
   };
 }
 async function until<T>(f: () => T | undefined | false, what: string, tries = 200): Promise<T> {
@@ -130,6 +133,26 @@ test('two players see each other move, a teleport is refused, leaving is announc
   await until(() => server.world.bodies.size === 0, 'empty world');
 });
 
+test('somebody gets out: the others see a person and a parked car, the person is told when it is still on foot', async () => {
+  const a = await join();
+  const b = await join();
+  const flags = () => b.snapshot()!.me.flags & Flag.OnFoot;
+  b.move(11, -20, Flag.OnFoot);
+  const parked = () => a.slow.flatMap((m) => (m.type === 'seen' ? m.list : [])).find((l) => l.kind === 'parked');
+  const car = await until(parked, 'a sees the car');
+  await until(() => a.snapshot()!.others.some((o) => o.id === b.id && o.flags & Flag.OnFoot), 'a sees a person');
+  assert.ok(!b.snapshot()!.others.some((o) => o.id === car.id), 'the own car is not in the list');
+  const place = server.world.bodies.get(b.id)!;
+  place.x += 30; // carried away, so that the test need not walk
+  b.move(41, -20, 0);
+  await until(() => b.snapshot()!.ack === 2, 'the attempt to get in is answered');
+  assert.ok(flags(), 'too far from the car');
+  b.ws.close();
+  await until(() => a.slow.some((m) => m.type === 'gone' && m.ids.includes(car.id)), 'the car leaves with its owner');
+  a.ws.close();
+  await until(() => server.world.bodies.size === 0, 'empty world');
+});
+
 test('strangers and garbage do not get in', async () => {
   const c = await connect();
   c.say({ type: 'chat', text: 'x' });
@@ -147,12 +170,20 @@ test('strangers and garbage do not get in', async () => {
 
 test('features hear joins, messages and leaving; a broken one does not stop the city', async () => {
   assert.deepEqual(log.slice(0, 2), ['start clockwork', 'start jobs']);
+  let finish = () => {};
+  held = new Promise((r) => (finish = r));
   const a = await join();
-  a.say({ type: 'play', cmd: { type: 'me' } });
-  await until(
-    () => a.slow.some((m) => m.type === 'error' && m.code === 'not-ready'),
-    'a message before the join is finished',
-  );
+  try {
+    a.say({ type: 'play', cmd: { type: 'me' } });
+    await until(
+      () => a.slow.some((m) => m.type === 'error' && m.code === 'not-ready'),
+      'a message before the join is finished',
+    );
+  } finally {
+    // a held join would hang every test after this one
+    held = undefined;
+    finish();
+  }
   await until(() => log.includes(`join ${a.id} true`), 'join');
   a.say({ type: 'play', cmd: { type: 'me' } });
   await until(() => a.slow.some((m) => m.type === 'play' && m.events[0].type === 'me'), 'the answer of the feature');

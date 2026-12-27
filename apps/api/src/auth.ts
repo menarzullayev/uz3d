@@ -1,6 +1,7 @@
 // Accounts, ways of signing in and sessions. A session token is `<session id>.<secret>`; only a hash of the secret is stored.
 import { createHash, type KeyObject, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import {
+  BadRequestException,
   Body,
   type CanActivate,
   ConflictException,
@@ -23,7 +24,7 @@ import {
 import { network } from '@uz3d/game/network';
 import { signingKey, signTicket, TICKET_SECONDS } from '@uz3d/game/ticket';
 import type { FastifyRequest } from 'fastify';
-import type { Kysely } from 'kysely';
+import { type Kysely, sql } from 'kysely';
 import { z } from 'zod';
 import { Db, type Tables } from './db.ts';
 import { Limit } from './limit.ts';
@@ -32,6 +33,10 @@ import { IdTokens, type Provider } from './providers.ts';
 /** A session lives this long after its last use. */
 const SESSION_DAYS = 90;
 const DAY = 86_400_000;
+/** The game is for twelve and up (12+ and 18+ modes). */
+const YOUNGEST = 12;
+/** The day birthdays are counted on, wherever the database runs. */
+const today = sql`(now() at time zone 'Asia/Tashkent')::date`;
 /** How fresh a session must be to add a sign-in to an account that already has one. */
 const RECENT = 600_000;
 const TOKEN = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.([A-Za-z0-9_-]{43})$/;
@@ -50,6 +55,8 @@ export interface Me {
   name: string;
   state: string;
   age: 'teen' | 'adult';
+  /** Whether the date of birth was given; the client asks while it was not. */
+  declared: boolean;
 }
 
 @Injectable()
@@ -234,13 +241,58 @@ export class Auth {
       .selectFrom('iam.account as a')
       .innerJoin('iam.profile as p', 'p.account_id', 'a.id')
       .innerJoin('game.player as g', 'g.account_id', 'a.id')
-      .select(['a.public_code', 'a.state', 'a.age_mode', 'p.display_name', 'g.id as player'])
+      .select([
+        'a.public_code',
+        'a.state',
+        'a.age_mode',
+        'p.display_name',
+        'g.id as player',
+        sql<number | null>`extract(year from age(${today}, a.birth_date))::int`.as('years'),
+      ])
       .where('a.id', '=', account)
       .executeTakeFirstOrThrow();
   }
 
-  private describe(p: { public_code: string; display_name: string; state: string; age_mode: string }): Me {
-    return { code: p.public_code, name: p.display_name, state: p.state, age: p.age_mode as Me['age'] };
+  private describe(p: {
+    public_code: string;
+    display_name: string;
+    state: string;
+    age_mode: string;
+    years: number | null;
+  }): Me {
+    // a teenager grows up without saying anything again
+    const age = p.years !== null && p.years >= 18 ? 'adult' : (p.age_mode as Me['age']);
+    return { code: p.public_code, name: p.display_name, state: p.state, age, declared: p.years !== null };
+  }
+
+  /** Asked once: an answer that could be changed would be changed by exactly those it keeps out. */
+  async declareAge(s: Session, birthDate: string): Promise<Me> {
+    if (birthDate < '1900-01-01' || birthDate > new Date(Date.now() + 5 * 3_600_000).toISOString().slice(0, 10))
+      // Tashkent is UTC+5
+      throw new BadRequestException('not a date of birth');
+    await this.db.q.transaction().execute(async (q) => {
+      const done = await q
+        .updateTable('iam.account')
+        .set({
+          birth_date: birthDate,
+          age_mode: sql<string>`case when ${birthDate}::date <= ${today} - interval '18 years' then 'adult' else 'teen' end`,
+        })
+        .where('id', '=', s.account)
+        .where('birth_date', 'is', null)
+        .returning('age_mode')
+        .executeTakeFirst();
+      if (!done) throw new ConflictException('the date of birth is already given');
+      await q
+        .insertInto('iam.age_verification')
+        .values({
+          account_id: s.account,
+          method: 'self_declared',
+          is_adult: done.age_mode === 'adult',
+          checked_at: new Date(),
+        })
+        .execute();
+    });
+    return this.me(s);
   }
 
   async me(s: Session): Promise<Me> {
@@ -248,22 +300,23 @@ export class Auth {
   }
 
   /** A short pass for the game server, good for one entry. */
-  async ticket(s: Session): Promise<{ ticket: string; expiresIn: number }> {
+  async ticket(s: Session): Promise<{ ticket: string; expiresIn: number; guest: boolean }> {
     if (!this.key) throw new ServiceUnavailableException('login to the game is off: no ticket key');
     const p = await this.profile(s.account);
+    if (p.years !== null && p.years < YOUNGEST) throw new ForbiddenException('too young');
     const ticket = signTicket(
       {
         account: s.account,
         player: p.player,
         name: p.display_name.slice(0, 40),
         guest: p.state === 'guest',
-        age: p.age_mode as Me['age'],
+        age: this.describe(p).age,
         id: randomUUID(),
         expires: Math.floor(Date.now() / 1000) + TICKET_SECONDS,
       },
       this.key,
     );
-    return { ticket, expiresIn: TICKET_SECONDS };
+    return { ticket, expiresIn: TICKET_SECONDS, guest: p.state === 'guest' };
   }
 }
 
@@ -283,6 +336,7 @@ const Current = createParamDecorator(
 );
 
 const TEN_MINUTES = 600_000;
+const BIRTH = z.strictObject({ birthDate: z.iso.date() });
 const SIGN_IN = z.strictObject({
   idToken: z.string().min(1).max(8192),
   /** The client gave the provider the SHA-256 of this as `nonce`: a token seen elsewhere is useless without it. */
@@ -341,6 +395,14 @@ export class AuthController {
   @UseGuards(SessionGuard)
   me(@Current() session: Session) {
     return this.auth.me(session);
+  }
+
+  @Post('me/age')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @UseGuards(SessionGuard)
+  declareAge(@Current() session: Session, @Body({ schema: BIRTH }) body: z.infer<typeof BIRTH>) {
+    return this.auth.declareAge(session, body.birthDate);
   }
 
   @Post('game/ticket')

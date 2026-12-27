@@ -1,0 +1,86 @@
+{
+  "code": "mat-atlas-ground",
+  "kind": "material",
+  "name": {
+    "uz": "Yer materiallari atlasi",
+    "ru": "Атлас материалов земли",
+    "en": "Ground atlas"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-atlas-ground/low-0.glb",
+        "bytes": 425404,
+        "sha256": "ac601d35b7c765b7b75627b3d191ba4ef06025d46f4394c9fa712f7f501e85b8",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-atlas-ground/mid-0.glb",
+        "bytes": 1042532,
+        "sha256": "e639f2d17dc8b8e517062fd737116ccd563640fdc5194610e741f4f5b3e4efb8",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-atlas-ground/mid-0.glb",
+        "bytes": 1042532,
+        "sha256": "e639f2d17dc8b8e517062fd737116ccd563640fdc5194610e741f4f5b3e4efb8",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [4, 4, 0],
+  "source": [
+    {
+      "title": "Asphalt025C",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/Asphalt025C",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Asphalt031",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/Asphalt031",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "PavingStones128",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/PavingStones128",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "PavingStones150",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/PavingStones150",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "PavingStones070",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/PavingStones070",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Grass004",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/Grass004",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Ground106",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/Ground106",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Gravel022",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/Gravel022",
+      "date": "2026-12-27"
+    }
+  ]
+}

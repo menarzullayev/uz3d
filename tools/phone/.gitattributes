@@ -1,0 +1,2 @@
+# Several teams add rows on their own branches: keep all of them.
+history.csv merge=union

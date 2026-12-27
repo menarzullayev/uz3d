@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { REASONS } from './ledger.ts';
 
 const whole = z.number().int();
-const job = z.enum(['taxi', 'delivery']);
+const job = z.enum(['taxi', 'delivery', 'bus', 'race']);
 
 export const playCommand = z.union([
   z.object({ type: z.literal('me') }),
@@ -38,10 +38,15 @@ export const playEvent = z.discriminatedUnion('type', [
     /** Parcels only: fragile ones pay more and break sooner. `condition` is percent. */
     fragile: z.boolean().optional(),
     condition: whole.optional(),
+    /** Bus stops and race gates: which is next, of how many. */
+    stop: whole.optional(),
+    stops: whole.optional(),
+    passengers: whole.optional(),
+    place: whole.optional(),
     earned: whole.optional(),
     rating: whole.optional(),
     tip: whole.optional(),
-    why: z.enum(['expired', 'too-late', 'too-fast', 'broken']).optional(),
+    why: z.enum(['expired', 'too-late', 'too-fast', 'broken', 'missed-start']).optional(),
   }),
   z.object({ type: z.literal('refused'), code: z.string().max(40) }),
   /** The whole album and every place that may be shown on a map: all sights, and the gates already found. */

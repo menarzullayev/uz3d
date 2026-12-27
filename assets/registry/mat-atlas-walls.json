@@ -1,0 +1,86 @@
+{
+  "code": "mat-atlas-walls",
+  "kind": "material",
+  "name": {
+    "uz": "Devor materiallari atlasi",
+    "ru": "Атлас материалов стен",
+    "en": "Wall atlas"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-atlas-walls/low-0.glb",
+        "bytes": 363888,
+        "sha256": "f9af4db09d0e502eb75d87408e19e1ad53696c5db39695d3deb99f6c862caab9",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-atlas-walls/mid-0.glb",
+        "bytes": 964240,
+        "sha256": "b1d7f508fb23a97991840725c6ffdd50cf843a8bdc903bb8f08ea3b1846a918d",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-atlas-walls/mid-0.glb",
+        "bytes": 964240,
+        "sha256": "b1d7f508fb23a97991840725c6ffdd50cf843a8bdc903bb8f08ea3b1846a918d",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [4, 4, 0],
+  "source": [
+    {
+      "title": "PaintedPlaster017",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/PaintedPlaster017",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "PaintedPlaster015",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/PaintedPlaster015",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "PaintedPlaster006",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/PaintedPlaster006",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Bricks060",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/Bricks060",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Bricks074",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/Bricks074",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Concrete034",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/Concrete034",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Concrete031",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/Concrete031",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Concrete048",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/Concrete048",
+      "date": "2026-12-27"
+    }
+  ]
+}

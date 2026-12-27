@@ -1,0 +1,43 @@
+{
+  "code": "mat-glass-2",
+  "kind": "material",
+  "name": {
+    "uz": "Şişa fasad, bronza",
+    "ru": "Стеклянный фасад, бронза",
+    "en": "Bronze curtain wall"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-glass-2/low-0.glb",
+        "bytes": 80312,
+        "sha256": "3399dda5b34bad3f249023bacad38e8a784bd25f602ffba3b443b56103926cac",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-glass-2/low-0.glb",
+        "bytes": 80312,
+        "sha256": "3399dda5b34bad3f249023bacad38e8a784bd25f602ffba3b443b56103926cac",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-glass-2/low-0.glb",
+        "bytes": 80312,
+        "sha256": "3399dda5b34bad3f249023bacad38e8a784bd25f602ffba3b443b56103926cac",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [6, 6, 0],
+  "source": [
+    {
+      "title": "Bronze curtain wall (own pattern, pipeline/assets/make/glass.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

@@ -50,7 +50,7 @@ before(async () => {
       if (j) I.push(a, a + 1, a + W + 1);
       if (j < H - 1) I.push(a + 1, a + W + 2, a + W + 1);
     }
-  const pixels = Buffer.alloc(512 * 512 * 3, (_, i) => (i * 7) % 251);
+  const pixels = Buffer.from(Uint8Array.from({ length: 512 * 512 * 3 }, (_, i) => (i * 7) % 251));
   const png = await sharp(pixels, { raw: { width: 512, height: 512, channels: 3 } })
     .png()
     .toBuffer();
@@ -109,6 +109,7 @@ test('builds every tier within its budget, with KTX2 textures and a valid regist
       assert.equal(triangles, file.triangles);
       assert.ok(triangles > 0 && triangles <= limit.triangles, `${tier}/${level}: ${triangles} <= ${limit.triangles}`);
       assert.ok(prims.length <= 2, 'textured part and flat colour part');
+      assert.equal(doc.getRoot().listTextures().length, 1, `${tier}/${level}: the ball keeps its picture`);
       for (const texture of doc.getRoot().listTextures()) {
         assert.equal(texture.getMimeType(), 'image/ktx2');
         assert.ok(Math.max(...texture.getSize()) <= limit.texture);
@@ -190,7 +191,7 @@ test('every code-made model builds within its budgets and matches its registry e
 }, async () => {
   const registry = path.join(import.meta.dirname, '../../../assets/registry');
   // Seeded variants run the same maker, so CI rebuilds one of each; the next test still checks all their numbers.
-  for (const [code, s] of Object.entries(loadSpecs()).filter(([, s]) => s.make && !s.seed)) {
+  for (const [code, s] of Object.entries(loadSpecs()).filter(([, s]) => s.make && !s.seed && !s.maps && !s.cells)) {
     const built = await buildAsset(code, s, out);
     const committed = JSON.parse(fs.readFileSync(path.join(registry, `${code}.json`), 'utf8'));
     assert.deepEqual(built.size, committed.size, `${code}: run node build.mjs ${code}`);
@@ -241,6 +242,58 @@ test('a plant is one cut-out, two-sided draw with a compressed texture', { timeo
   assert.equal(material.getAlphaMode(), 'MASK');
   assert.ok(material.getDoubleSided());
   assert.equal(material.getBaseColorTexture().getMimeType(), 'image/ktx2');
+});
+
+/** Photo materials in CI use made-up pictures: the real ones are downloaded, not committed. */
+test('a material is a flat tile with its colour everywhere and relief only on better tiers', {
+  timeout: 120_000,
+}, async () => {
+  const folder = path.join(out.assets, 'source', 'material', 'test');
+  fs.mkdirSync(folder, { recursive: true });
+  // Not a single colour: the pipeline turns those into a plain factor and drops the picture.
+  const pixels = Buffer.from(Uint8Array.from({ length: 512 * 512 * 3 }, (_, i) => (i < 512 * 256 * 3 ? 60 : 190)));
+  for (const name of ['color', 'normal'])
+    await sharp(pixels, { raw: { width: 512, height: 512, channels: 3 } })
+      .jpeg()
+      .toFile(path.join(folder, `${name}.jpg`));
+  const maps = { color: 'source/material/test/color.jpg', normal: 'source/material/test/normal.jpg' };
+  const entry = await buildAsset(
+    'mat-test',
+    { ...loadSpecs()['mat-asphalt'], maps, texture: 256, normalTexture: 128 },
+    out,
+  );
+  const io = new NodeIO()
+    .registerExtensions(ALL_EXTENSIONS)
+    .registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+  for (const tier of TIERS) {
+    assert.equal(entry.files[tier][0].triangles, 2);
+    const root = (await io.read(path.join(out.assets, entry.files[tier][0].path))).getRoot();
+    const [material] = root.listMaterials();
+    assert.equal(material.getBaseColorTexture().getMimeType(), 'image/ktx2');
+    assert.equal(Boolean(material.getNormalTexture()), tier !== 'low', `${tier}: relief`);
+    if (material.getNormalTexture()) assert.ok(material.getNormalTexture().getSize()[0] <= 128);
+  }
+});
+
+test('an atlas cell continues its picture into the margin, so that no neighbour bleeds in', async () => {
+  const { maps } = loadSpecs()['mat-asphalt'];
+  const half = (i) => (i % (512 * 3) < 256 * 3 ? 60 : 190);
+  const pixels = Buffer.from(Uint8Array.from({ length: 512 * 512 * 3 }, (_, i) => half(i)));
+  for (const file of Object.values(maps)) {
+    fs.mkdirSync(path.dirname(path.join(out.assets, file)), { recursive: true });
+    await sharp(pixels, { raw: { width: 512, height: 512, channels: 3 } })
+      .jpeg()
+      .toFile(path.join(out.assets, file));
+  }
+  const { default: atlas } = await import('../make/atlas.mjs');
+  const [material] = (await atlas(null, 0, { cells: ['mat-asphalt'] }, out.assets)).getRoot().listMaterials();
+  const { data, info } = await sharp(material.getBaseColorTexture().getImage())
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const at = (x) => data[(256 * info.width + x) * info.channels];
+  assert.ok(at(8) > 150, 'left of the cell: the picture wrapped from its light right side');
+  assert.ok(at(24) < 100, 'inside the cell: the dark left side');
+  assert.equal(material.getExtras().inset, 16 / 512);
 });
 
 /** Guards the committed registry: CI has no model files, but it can read the numbers. */

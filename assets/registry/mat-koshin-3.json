@@ -1,0 +1,43 @@
+{
+  "code": "mat-koshin-3",
+  "kind": "material",
+  "name": {
+    "uz": "Koşin: gul",
+    "ru": "Майолика: цветы",
+    "en": "Tile: flowers"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-koshin-3/low-0.glb",
+        "bytes": 46160,
+        "sha256": "be33a77cba897380211eeebcd219992b225e51a1de811228a6881bb24dc4db31",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-koshin-3/mid-0.glb",
+        "bytes": 77448,
+        "sha256": "aed8b3903a42fc10dd03fa12346b25d4f497e931a3e85ea55d199fa74e2e9753",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-koshin-3/mid-0.glb",
+        "bytes": 77448,
+        "sha256": "aed8b3903a42fc10dd03fa12346b25d4f497e931a3e85ea55d199fa74e2e9753",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [1, 1, 0],
+  "source": [
+    {
+      "title": "Tile: flowers (own pattern, pipeline/assets/make/koshin.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

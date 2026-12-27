@@ -1,0 +1,43 @@
+{
+  "code": "mat-koshin-4",
+  "kind": "material",
+  "name": {
+    "uz": "Koşin: sakkizburçak",
+    "ru": "Майолика: восьмиугольники",
+    "en": "Tile: octagons"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-koshin-4/low-0.glb",
+        "bytes": 47544,
+        "sha256": "427c2b25c7c53e41ff3f8ff5e88b2904348b50eeb2841fd8464061ffba5db229",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-koshin-4/mid-0.glb",
+        "bytes": 56504,
+        "sha256": "3c798525556433423e974be70690e7afc1e38ace12794539382ba5c864fc16d5",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-koshin-4/mid-0.glb",
+        "bytes": 56504,
+        "sha256": "3c798525556433423e974be70690e7afc1e38ace12794539382ba5c864fc16d5",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [1, 1, 0],
+  "source": [
+    {
+      "title": "Tile: octagons (own pattern, pipeline/assets/make/koshin.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

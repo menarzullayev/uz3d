@@ -1,0 +1,44 @@
+{
+  "code": "mat-granite-3",
+  "kind": "material",
+  "name": {
+    "uz": "Marmar",
+    "ru": "Мрамор",
+    "en": "Marble"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-granite-3/low-0.glb",
+        "bytes": 200192,
+        "sha256": "4509ef985e49601e0ed9f766eef165b921a9ce3139c3533140ea4f8931be674a",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-granite-3/mid-0.glb",
+        "bytes": 265600,
+        "sha256": "586119e2e20667106ac9107a4756eb4ab80e566bbb8206d4f4c66e9c3b261c69",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-granite-3/high-0.glb",
+        "bytes": 812024,
+        "sha256": "6d23a24cfe60c71a9470f56c0babb31a31d4ece811a57bbb542373354496d63e",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [2, 2, 0],
+  "source": [
+    {
+      "title": "Marble012",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/Marble012",
+      "date": "2026-12-27"
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "code": "mat-asphalt",
+  "kind": "material",
+  "name": {
+    "uz": "Asfalt",
+    "ru": "Асфальт",
+    "en": "Asphalt"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-asphalt/low-0.glb",
+        "bytes": 188928,
+        "sha256": "2386a40a4a5a5584c554eea44ac523ab22ca54ad19106e821b922e77e0efffa3",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-asphalt/mid-0.glb",
+        "bytes": 509852,
+        "sha256": "103cf2243a70f5d6b2c93d2f9640af5429121280cf3dd6d31996de006f2375b2",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-asphalt/high-0.glb",
+        "bytes": 1043872,
+        "sha256": "b7241d5d3d80690d4386f46503de3d8197b844327a00ec04f2aa5997aa8a69f2",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [4, 4, 0],
+  "source": [
+    {
+      "title": "Asphalt025C",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/Asphalt025C",
+      "date": "2026-12-27"
+    }
+  ]
+}

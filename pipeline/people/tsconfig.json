@@ -1,0 +1,7 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2024", "DOM", "DOM.Iterable"] },
+  // The game code under test reads import.meta.env.
+  "files": ["../../apps/web/node_modules/vite/client.d.ts"],
+  "include": ["test"]
+}

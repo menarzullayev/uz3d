@@ -29,6 +29,8 @@ export interface Options {
   features?: GameFeature[];
   /** Turns the token of `hello` into a person. `undefined` = the token is not valid. Without it everybody is a guest. */
   identify?(token: string | undefined): Promise<Identity | undefined>;
+  /** The 18+ group: only people said to be adults come in. */
+  adultsOnly?: boolean;
   /** Lines from one address. A school or a cafe shares one address, so this is not one per person. */
   maxPerAddress?: number;
   /**
@@ -132,7 +134,7 @@ export async function startServer(o: Options) {
     now: () => Date.now(),
     say(id, m) {
       const ws = players.get(id);
-      if (ws) send(ws, m);
+      return ws !== undefined && send(ws, m);
     },
   };
   const features: GameFeature[] = [];
@@ -169,6 +171,7 @@ export async function startServer(o: Options) {
     // The line may have closed while the account was looked up; a closed socket must not be touched.
     if ((c.state as Client['state']) === 'closed') return;
     if (!who) return refuse(ws, 'bad-token');
+    if (o.adultsOnly && !who.adult) return refuse(ws, 'adults-only');
     const old = sessions.get(who.account);
     let over = () => {};
     const mine = { ws, client: c, over: new Promise<void>((done) => (over = done)) };
@@ -185,13 +188,23 @@ export async function startServer(o: Options) {
       if ((c.state as Client['state']) === 'closed') return; // `close` has already called over()
     }
     if (players.size >= o.maxPlayers) return refuse(ws, 'full');
-    const [x, y, z, yaw] = o.spawn;
+    let spawn = o.spawn;
+    const known = who;
+    for (const f of features) {
+      if (f.spawn)
+        await hook(f.name, async () => {
+          spawn = (await f.spawn?.(known)) ?? spawn;
+        });
+    }
+    if ((c.state as Client['state']) === 'closed') return;
+    if (players.size >= o.maxPlayers) return refuse(ws, 'full');
+    const [x, y, z, yaw] = spawn;
     const body = world.add(x, y, z, clock(), { name: who.name, kind: 'player', model: 'car-cobalt' });
     body.yaw = yaw;
     const player: Player = { ...who, body };
     players.set(body.id, ws);
     c.player = player;
-    send(ws, { type: 'welcome', id: body.id, city: o.city, spawn: o.spawn });
+    send(ws, { type: 'welcome', id: body.id, city: o.city, spawn });
     c.joined = (async () => {
       for (const f of features) await hook(f.name, () => f.join?.(player));
       if (c.state === 'joining') c.state = 'in';

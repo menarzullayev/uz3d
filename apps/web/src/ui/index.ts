@@ -2,6 +2,7 @@
 import { detectLang, HTML_LANG, isKey, isLang, type Key, type Lang, type Params, translate } from '@uz3d/i18n';
 import type { Feature } from '../engine/feature.ts';
 import { startHud } from './hud.ts';
+import { LANG_KEY, read, TIER_KEY, withTier, write } from './settings.ts';
 
 declare module '../engine/feature.ts' {
   interface Services {
@@ -12,7 +13,6 @@ declare module '../engine/feature.ts' {
   }
 }
 
-const STORED = 'uz3d.lang';
 const PLACES = [
   ['data-i18n', (e: HTMLElement, v: string) => void (e.textContent = v)],
   ['data-i18n-title', (e: HTMLElement, v: string) => void (e.title = v)],
@@ -29,24 +29,20 @@ export function localizePage(root: ParentNode, lang: Lang): void {
       set(e, translate(lang, e.getAttribute(attribute) as Key));
 }
 
-/** Storage is closed in some private windows: the game then forgets the choice, nothing else. */
-function stored(write?: Lang): string | null {
-  try {
-    if (write) localStorage.setItem(STORED, write);
-    return localStorage.getItem(STORED);
-  } catch {
-    return null;
-  }
-}
-
 const asked = new URLSearchParams(location.search).get('lang');
-const lang = detectLang(asked, stored(isLang(asked) ? asked : undefined), navigator.languages);
+if (isLang(asked)) write(LANG_KEY, asked);
+const lang = detectLang(asked, read(LANG_KEY), navigator.languages);
+
+// The remembered quality goes into the address before the stage reads it (engine/stage.ts chooseTier).
+const query = withTier(location.search, read(TIER_KEY));
+if (query) history.replaceState(history.state, '', query);
 
 // On import, not in start(): features start one after another and the city comes first, while every module is
 // imported before any of them. So the loading screen already speaks the player's language.
 document.documentElement.lang = HTML_LANG[lang];
 localizePage(document, lang);
 
+let told = false;
 let hud: ((dt: number) => void) | undefined;
 
 const ui: Feature = {
@@ -56,8 +52,32 @@ const ui: Feature = {
     ctx.provide('lang', lang);
     ctx.provide('i18n', { t: (key, values) => (isKey(key) ? translate(lang, key, values) : key) });
     hud = startHud(ctx);
+    // fetched while it still exists: after a release the server may no longer have this build's files
+    ctx.on('ready', () => {
+      if (ctx.find('link')?.state !== 'off') void import('./notice.tsx');
+    });
+    const menu = () => void import('./menu.tsx').then((m) => m.openMenu(lang, ctx.find('sound')));
+    const button = document.getElementById('menu')!;
+    button.onclick = () => {
+      button.blur(); // as the other buttons: otherwise the space bar presses it again instead of braking
+      menu();
+    };
+    addEventListener('keydown', (e) => {
+      // keys typed inside a window never get here, so Escape in the menu only closes it
+      if (e.code === 'Escape' && !e.repeat && !document.querySelector('dialog[open]')) {
+        e.preventDefault(); // or the same press closes the window it opens
+        menu();
+      }
+    });
   },
-  update: (dt) => hud?.(dt),
+  update(dt, ctx) {
+    hud?.(dt);
+    const state = ctx.find('link')?.state;
+    if (!told && (state === 'elsewhere' || state === 'closed' || state === 'old')) {
+      told = true;
+      void import('./notice.tsx').then((m) => m.openNotice(lang, state));
+    }
+  },
 };
 
 export default ui;

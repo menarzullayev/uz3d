@@ -1,13 +1,13 @@
 /**
- * Driving jobs, taxi and delivery: an order, the drive to the pick-up, the way to the drop-off and pay.
- * Mirrors game.job_order. Everything is judged from the positions the server has accepted; nothing the client says
+ * Driving jobs: an order, the drive to the start, the way to the end and pay. A taxi ride and a delivery have one
+ * leg; a bus run and a street race have several, a stop or a gate at the end of each. Mirrors game.job_order. Everything is judged from the positions the server has accepted; nothing the client says
  * about the ride counts.
  */
 
 import type { Reward } from './reward.ts';
-import { type Graph, wayBetween } from './roads.ts';
+import type { Point, Streets } from './roads.ts';
 
-export type JobKind = 'taxi' | 'delivery';
+export type JobKind = 'taxi' | 'delivery' | 'bus' | 'race';
 export const JOB = {
   /** How close to the point counts as there, metres. */
   reach: 12,
@@ -20,8 +20,9 @@ export const JOB = {
   /** m/s: slower than this is standing still; faster than `fast` frightens a passenger and shakes cargo. */
   stopped: 1,
   fast: 22,
-  /** m/s: faster than this was not driven. A stalled connection may catch up this many seconds at once. */
-  impossible: 45,
+  /** m/s: faster than this was not driven (the car tops out near 50). A stalled connection may catch up this many
+   * seconds at once. */
+  impossible: 60,
   burstSeconds: 3,
   /** A change of speed harsher than this throws things about, m/s2. One jolt counts once in `joltMs`. */
   harsh: 7,
@@ -34,12 +35,40 @@ export const JOB = {
 export const TARIFF: Record<JobKind, { base: number; perKm: number; minimum: number }> = {
   taxi: { base: 6000, perKm: 3000, minimum: 12_000 },
   delivery: { base: 5000, perKm: 2500, minimum: 10_000 },
+  bus: { base: 10_000, perKm: 3000, minimum: 20_000 },
+  race: { base: 4000, perKm: 1000, minimum: 5000 },
 };
+/** A bus run and a race: this many legs, each this long by road, metres. */
+export const TOUR = { legs: 5, short: 250, long: 900 } as const;
+export const BUS = {
+  /** Standing this long at a stop lets people on and off, ms. */
+  boardMs: 3000,
+  /** At most this many get on at a stop, and each pays this much. */
+  crowd: 8,
+  ticket: 500,
+  /** The timetable: this average speed, m/s, and this long at every stop, s. */
+  pace: 7,
+  dwell: 15,
+} as const;
+export const RACE = {
+  /** A gate is passed this close to it, at any speed. */
+  gate: 20,
+  /** Standing this close to the start counts as on the line. */
+  line: 25,
+  countdownMs: 10_000,
+  /** A car this close to the line of a race not yet started joins it. */
+  join: 100,
+  /** Average speed for gold, silver and bronze, m/s, and the part of the fare each pays. */
+  medals: [16, 13, 10],
+  pay: [1, 0.6, 0.3],
+  /** Extra part of the fare for the first of several who also earned a medal. */
+  winner: 0.5,
+} as const;
 /** Fragile cargo pays this much more, and every harsh moment costs this much of its condition, percent. */
 export const FRAGILE = { share: 0.4, pay: 1.5, harsh: 25, harshNormal: 5, fastPerSecond: 2 } as const;
 
 export type JobState = 'offered' | 'accepted' | 'picked_up' | 'done' | 'failed' | 'cancelled';
-export type JobFailure = 'expired' | 'too-late' | 'too-fast' | 'broken';
+export type JobFailure = 'expired' | 'too-late' | 'too-fast' | 'broken' | 'missed-start';
 export interface Car {
   x: number;
   z: number;
@@ -74,6 +103,21 @@ export function driven(seen: Sighting, car: { x: number; z: number }, now: numbe
   Object.assign(seen, { x: car.x, z: car.z, at: now, room });
   return room >= 0;
 }
+export interface Leg {
+  to: Point;
+  /** By road. */
+  metres: number;
+  /** People waiting at the end of it, bus only. */
+  waiting: number;
+}
+/** What the cars of one race share. */
+export interface Grid {
+  /** ms; 0 until somebody stands on the line. */
+  startAt: number;
+  /** How many were on the line at the start, and how many have finished. */
+  entrants: number;
+  finished: number;
+}
 export interface Job {
   /** game.job_order.id, a uuid. */
   id: string;
@@ -81,8 +125,18 @@ export interface Job {
   state: JobState;
   pickup: [number, number];
   dropoff: [number, number];
-  /** Length of the ride by road, measured here. */
+  /** Length of the whole way by road, measured here. */
   routeM: number;
+  legs: Leg[];
+  /** The leg being driven: `dropoff` is its end. */
+  leg: number;
+  /** Bus only: who got on, and at how many stops the bus was in time. */
+  passengers: number;
+  onTime: number;
+  /** Race only. `heard` is the start this car has been told of. */
+  grid?: Grid;
+  heard: number;
+  place?: number;
   fare: number;
   fragile: boolean;
   /** Cargo only, percent: pay shrinks with it. */
@@ -115,57 +169,98 @@ export const jobLive = (job: Job) => ['offered', 'accepted', 'picked_up'].includ
 
 const between = (a: { x: number; z: number }, [x, z]: [number, number]) => Math.hypot(a.x - x, a.z - z);
 /** True after standing at the point for a moment: a single odd reading of the speed does not count as a stop. */
-function arrived(job: Job, car: Car, point: [number, number], now: number) {
+function arrived(job: Job, car: Car, point: [number, number], now: number, ms: number = JOB.standMs) {
   if (Math.abs(car.speed) >= JOB.stopped || between(car, point) > JOB.reach) {
     job.stillSince = 0;
     return false;
   }
   job.stillSince ||= now;
-  return now - job.stillSince >= JOB.standMs;
+  return now - job.stillSince >= ms;
 }
+
+/** How close the car came to a point on the way from where it was last seen: a late message must not skip a gate. */
+function passed(from: { x: number; z: number }, car: Car, [x, z]: Point) {
+  const [dx, dz] = [car.x - from.x, car.z - from.z];
+  const t = Math.max(0, Math.min(1, ((x - from.x) * dx + (z - from.z) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(from.x + dx * t - x, from.z + dz * t - z) <= RACE.gate;
+}
+
+/** One leg from a point, its length by road within the two limits. */
+function legFrom(from: Point, short: number, long: number, streets: Streets, random: () => number): Leg | undefined {
+  const to = streets.pick(from[0], from[1], short * 0.6, long, random);
+  const way = to && streets.way(from, to);
+  return way && way.metres >= short && way.metres <= long ? { to: to!, metres: way.metres, waiting: 0 } : undefined;
+}
+
+/** The stops of a bus run or the gates of a race. */
+function tour(from: Point, streets: Streets, random: () => number): Leg[] | undefined {
+  const legs: Leg[] = [];
+  for (let at = from, attempt = 0; attempt < TOUR.legs * 12; attempt++) {
+    const leg = legFrom(at, TOUR.short, TOUR.long, streets, random);
+    if (!leg) continue;
+    legs.push(leg);
+    if (legs.length === TOUR.legs) return legs;
+    at = leg.to;
+  }
+  return undefined;
+}
+
+/** A job that nothing has happened to yet. */
+function fresh(id: string, car: { x: number; z: number }, now: number) {
+  return {
+    id,
+    state: 'offered' as JobState,
+    condition: 100,
+    deadline: now + JOB.offerSeconds * 1000,
+    pickedAt: 0,
+    seen: sighting(car, now),
+    trail: [],
+    joltAt: Number.NEGATIVE_INFINITY,
+    stillSince: 0,
+    fastSeconds: 0,
+    harshMoments: 0,
+    leg: 0,
+    passengers: 0,
+    onTime: 0,
+    heard: 0,
+  };
+}
+
+/** The same race for one more car: same line, gates, fare and start. */
+export const joinRace = (other: Job, id: string, car: { x: number; z: number }, now: number): Job => {
+  const { kind, pickup, routeM, fare, fragile, legs, grid } = other;
+  return { ...fresh(id, car, now), kind, pickup, dropoff: legs[0].to, routeM, fare, fragile, legs, grid };
+};
 
 /** An order somewhere near, or nothing when the streets around offer no fitting way. */
 export function offerJob(
   kind: JobKind,
   id: string,
   car: { x: number; z: number },
-  g: Graph,
+  streets: Streets,
   random: () => number,
   now: number,
 ): Job | undefined {
-  const ring = (x: number, z: number, near: number, far: number) =>
-    g.main.filter((i) => {
-      const d = Math.hypot(g.x[i] - x, g.z[i] - z);
-      return d >= near && d <= far;
-    });
-  const pick = (list: number[]) => list[Math.floor(random() * list.length)];
-  const starts = ring(car.x, car.z, JOB.pickupNear, JOB.pickupFar);
-  for (let attempt = 0; attempt < 12 && starts.length; attempt++) {
-    const from = pick(starts);
-    const ends = ring(g.x[from], g.z[from], JOB.rideShort * 0.6, JOB.rideLong);
-    if (!ends.length) continue;
-    const to = pick(ends);
-    const way = wayBetween(g, from, to);
-    if (!way || way.metres < JOB.rideShort || way.metres > JOB.rideLong) continue;
+  const several = kind === 'bus' || kind === 'race';
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const from = streets.pick(car.x, car.z, JOB.pickupNear, JOB.pickupFar, random);
+    if (!from) return undefined;
+    const one = several ? undefined : legFrom(from, JOB.rideShort, JOB.rideLong, streets, random);
+    const legs = several ? tour(from, streets, random) : one && [one];
+    if (!legs) continue;
+    if (kind === 'bus') for (const leg of legs.slice(0, -1)) leg.waiting = 1 + Math.floor(random() * BUS.crowd);
+    const metres = legs.reduce((sum, leg) => sum + leg.metres, 0);
     const fragile = kind === 'delivery' && random() < FRAGILE.share;
     return {
-      id,
+      ...fresh(id, car, now),
       kind,
-      state: 'offered',
-      pickup: [g.x[from], g.z[from]],
-      dropoff: [g.x[to], g.z[to]],
-      routeM: Math.round(way.metres),
-      fare: round500(fareFor(kind, way.metres) * (fragile ? FRAGILE.pay : 1)),
+      pickup: from,
+      dropoff: legs[0].to,
+      routeM: Math.round(metres),
+      fare: round500(fareFor(kind, metres) * (fragile ? FRAGILE.pay : 1)),
       fragile,
-      condition: 100,
-      deadline: now + JOB.offerSeconds * 1000,
-      pickedAt: 0,
-      seen: sighting(car, now),
-      trail: [],
-      joltAt: Number.NEGATIVE_INFINITY,
-      stillSince: 0,
-      fastSeconds: 0,
-      harshMoments: 0,
+      legs,
+      ...(kind === 'race' ? { grid: { startAt: 0, entrants: 0, finished: 0 } } : {}),
     };
   }
   return undefined;
@@ -173,6 +268,8 @@ export function offerJob(
 
 export function acceptJob(job: Job, car: Car, now: number): boolean {
   if (job.state !== 'offered' || now >= job.deadline) return false;
+  // A race that has started takes nobody any more, however long ago it was offered.
+  if (job.grid?.startAt && now >= job.grid.startAt) return false;
   job.state = 'accepted';
   job.seen = sighting(car, now);
   // A minute to get going and the straight distance at 14 km/h: generous, streets are never straight.
@@ -240,6 +337,22 @@ const fail = (job: Job, why: JobFailure) => {
 
 function finish(job: Job, now: number) {
   job.state = 'done';
+  if (job.kind === 'bus') {
+    const punctual = 1 + Math.round((4 * job.onTime) / job.legs.length);
+    job.rating = Math.max(1, punctual - Math.min(2, Math.floor(job.harshMoments / 2)));
+    job.tip = tipFor(job.fare, job.rating);
+    job.earned = job.fare + job.passengers * BUS.ticket + job.tip;
+    return;
+  }
+  if (job.kind === 'race') {
+    const speed = job.routeM / ((now - job.pickedAt) / 1000);
+    const medal = RACE.medals.findIndex((needed) => speed >= needed);
+    job.place = ++job.grid!.finished;
+    job.rating = medal < 0 ? 0 : 3 - medal;
+    job.tip = medal >= 0 && job.place === 1 && job.grid!.entrants > 1 ? round500(job.fare * RACE.winner) : 0;
+    job.earned = (medal < 0 ? 0 : round500(job.fare * RACE.pay[medal])) + job.tip;
+    return;
+  }
   if (job.kind === 'taxi') {
     job.rating = ratingOf(job, now);
     job.tip = tipFor(job.fare, job.rating);
@@ -252,6 +365,33 @@ function finish(job: Job, now: number) {
   job.earned = round500((job.fare * Math.round(job.condition)) / 100) + job.tip;
 }
 
+/** On the way to a race: the countdown begins with the first car on the line, and whoever is on it at zero races. */
+function stepGrid(job: Job, car: Car, now: number) {
+  const grid = job.grid!;
+  const ready = between(car, job.pickup) <= RACE.line && Math.abs(car.speed) < JOB.stopped;
+  if (!grid.startAt) {
+    if (now >= job.deadline) return fail(job, 'too-late');
+    if (!ready) return false;
+    grid.startAt = now + RACE.countdownMs;
+  }
+  if (now >= grid.startAt) {
+    if (!ready) return fail(job, 'missed-start');
+    job.state = 'picked_up';
+    job.pickedAt = grid.startAt;
+    job.deadline = now + 30_000 + (job.routeM / 8) * 1000;
+    grid.entrants++;
+    return true;
+  }
+  if (job.heard === grid.startAt) return false;
+  job.heard = grid.startAt;
+  job.deadline = grid.startAt; // what is left is the countdown
+  return true;
+}
+
+/** When the timetable has the bus at the end of the leg it is driving. */
+const due = (job: Job) =>
+  job.pickedAt + job.legs.slice(0, job.leg + 1).reduce((s, leg) => s + leg.metres / BUS.pace + BUS.dwell, 0) * 1000;
+
 /** Call often with the accepted position. True when the client has news to hear. */
 export function stepJob(job: Job, car: Car, now: number): boolean {
   if (job.state === 'offered') {
@@ -261,20 +401,33 @@ export function stepJob(job: Job, car: Car, now: number): boolean {
     return true;
   }
   if (!jobLive(job)) return false;
+  const from = { x: job.seen.x, z: job.seen.z };
   if (!driven(job.seen, car, now)) return fail(job, 'too-fast');
+  const stand = job.kind === 'bus' ? BUS.boardMs : JOB.standMs;
   if (job.state === 'accepted') {
+    if (job.kind === 'race') return stepGrid(job, car, now);
     if (now >= job.deadline) return fail(job, 'too-late');
-    if (!arrived(job, car, job.pickup, now)) return false;
+    if (!arrived(job, car, job.pickup, now, stand)) return false;
     job.state = 'picked_up';
     job.pickedAt = now;
-    job.deadline = now + 90_000 + (job.routeM / 4) * 1000;
+    job.deadline = now + 90_000 + (job.routeM / 4 + (job.legs.length - 1) * 60) * 1000;
     job.stillSince = 0;
     return true;
   }
   const shaken = watch(job, car);
   if (job.condition === 0) return fail(job, 'broken');
   if (now >= job.deadline) return fail(job, 'too-late');
-  if (!arrived(job, car, job.dropoff, now)) return shaken;
+  const there = job.kind === 'race' ? passed(from, car, job.dropoff) : arrived(job, car, job.dropoff, now, stand);
+  if (!there) return shaken;
+  if (job.kind === 'bus') {
+    job.passengers += job.legs[job.leg].waiting;
+    if (now <= due(job)) job.onTime++;
+  }
+  if (job.leg + 1 < job.legs.length) {
+    job.dropoff = job.legs[++job.leg].to;
+    job.stillSince = 0;
+    return true;
+  }
   if (now - job.pickedAt < (job.routeM / JOB.impossible) * 1000) return fail(job, 'too-fast');
   finish(job, now);
   return true;
@@ -286,7 +439,7 @@ export function jobReward(job: Job, player: string): Reward {
   return {
     key: `${job.kind}:${job.id}`,
     player,
-    reason: job.kind,
+    reason: job.kind === 'bus' ? 'taxi' : job.kind, // the wallet's reasons have no bus: the job's kind tells
     ref: job.id,
     money: job.earned!,
     xp: { code: job.kind, amount: 20 + Math.round(job.routeM / 50), dailyCap: 3000 },

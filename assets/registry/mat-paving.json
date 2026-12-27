@@ -1,0 +1,44 @@
+{
+  "code": "mat-paving",
+  "kind": "material",
+  "name": {
+    "uz": "Trotuar plitkasi",
+    "ru": "Тротуарная плитка",
+    "en": "Paving slabs"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-paving/low-0.glb",
+        "bytes": 201024,
+        "sha256": "c980929c03fa02766571804a49943049aae6eaa018e54fdad2fa715e42609b8a",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-paving/mid-0.glb",
+        "bytes": 527228,
+        "sha256": "385b7adf68d120d23dabb21b118c53c3b101ce39ba86cc5bd341966fa2f50fe9",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-paving/high-0.glb",
+        "bytes": 1089528,
+        "sha256": "354a9296a8f6361b4b685831e4e83ef87318948a3fb4a1a9b66c5ac10f712de8",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [2, 2, 0],
+  "source": [
+    {
+      "title": "PavingStones128",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/PavingStones128",
+      "date": "2026-12-27"
+    }
+  ]
+}

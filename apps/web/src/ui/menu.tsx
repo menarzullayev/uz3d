@@ -1,0 +1,96 @@
+// The menu: language, picture quality and how to drive. Loaded only when somebody opens it.
+import { type Key, LANG_NAMES, LANGS, type Lang, translate } from '@uz3d/i18n';
+import type { Services } from '../engine/feature.ts';
+import { chosenQuery, QUALITY_CHOICES, read, TIER_KEY, write } from './settings.ts';
+import { Sheet, show } from './sheet.tsx';
+
+/** Nothing when the game runs without sound. */
+type Sound = Services['sound'] | undefined;
+
+interface Choice {
+  legend: string;
+  value: string;
+  options: readonly (readonly [string, string])[];
+  onChoose(value: string): void;
+}
+
+// Buttons, not radios: an arrow key in a radio group chooses at once, and choosing here reloads the page.
+function Choices({ legend, value, options, onChoose }: Choice) {
+  return (
+    <fieldset className="uz-seg">
+      <legend>{legend}</legend>
+      {options.map(([option, label]) => (
+        <button key={option} type="button" aria-pressed={option === value} onClick={() => onChoose(option)}>
+          {label}
+        </button>
+      ))}
+    </fieldset>
+  );
+}
+
+function Menu({ lang, sound, onClose }: { lang: Lang; sound: Sound; onClose(): void }) {
+  const t = (key: Key) => translate(lang, key);
+  // the city, the car and every text are built at start: a new choice is a new start
+  const restart = (name: 'lang' | 'tier', value: string) => {
+    location.search = chosenQuery(location.search, name, value);
+  };
+  const tier = new URLSearchParams(location.search).get('tier') ?? read(TIER_KEY) ?? 'auto';
+  const driving: Key[] = matchMedia('(pointer:coarse)').matches
+    ? ['hud.stick']
+    : ['help.drive', 'help.handbrake', 'help.keys', 'help.menu'];
+  return (
+    <Sheet title={t('menu.title')} closeLabel={t('ui.close')} onClose={onClose}>
+      <Choices
+        legend={t('menu.language')}
+        value={lang}
+        options={LANGS.map((l) => [l, LANG_NAMES[l]] as const)}
+        onChoose={(l) => restart('lang', l)}
+      />
+      <Choices
+        legend={t('menu.quality')}
+        value={tier}
+        options={QUALITY_CHOICES.map((q) => [q, t(`menu.quality.${q}`)] as const)}
+        onChoose={(q) => {
+          write(TIER_KEY, q);
+          restart('tier', q);
+        }}
+      />
+      {sound && (
+        <label className="uz-field">
+          {t('menu.volume')}
+          <input
+            type="range"
+            className="uz-range"
+            max={100}
+            step={10}
+            defaultValue={Math.round(sound.volume * 100)}
+            onChange={(e) => {
+              sound.volume = Number(e.target.value) / 100;
+            }}
+          />
+        </label>
+      )}
+      <h3>{t('menu.driving')}</h3>
+      {driving.map((key) => (
+        <p key={key}>{t(key).replaceAll('`', '')}</p>
+      ))}
+    </Sheet>
+  );
+}
+
+let open = false;
+
+export function openMenu(lang: Lang, sound: Sound): void {
+  if (open) return;
+  open = true;
+  show((close) => (
+    <Menu
+      lang={lang}
+      sound={sound}
+      onClose={() => {
+        open = false;
+        close();
+      }}
+    />
+  ));
+}

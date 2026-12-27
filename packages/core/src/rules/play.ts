@@ -22,7 +22,9 @@ import {
   type Job,
   jobLive,
   jobReward,
+  joinRace,
   offerJob,
+  RACE,
   type Sighting,
   sighting,
   stepJob,
@@ -46,7 +48,7 @@ import {
   resaleOf,
 } from './property.ts';
 import { me, type Reward, reward, type XpEntry } from './reward.ts';
-import { nearest, type Road, roadGraph, wayBetween } from './roads.ts';
+import type { Streets } from './roads.ts';
 
 /** A new offer comes no sooner than this, so asking cannot be used to shop for the best fare. */
 const BETWEEN_OFFERS = 5000;
@@ -78,7 +80,7 @@ export interface Change {
   sold?: string;
 }
 export interface PlayOptions {
-  roads: Road[];
+  streets: Streets;
   send(id: number, events: PlayEvent[]): void;
   /** Must not throw: keep what could not be written and try again. */
   store?(change: Change): void;
@@ -104,7 +106,6 @@ interface Seat {
 }
 
 export function createPlay(o: PlayOptions) {
-  const graph = roadGraph(o.roads);
   const book: Book = newBook();
   const buildings = buildingIndex(o.buildings ?? []);
   const estate = createEstate(book, o.deeds);
@@ -114,9 +115,7 @@ export function createPlay(o: PlayOptions) {
 
   const report = (seat: Seat, job: Job, now: number): PlayEvent => {
     const target = job.state === 'picked_up' || job.state === 'done' ? job.dropoff : job.pickup;
-    const way = jobLive(job)
-      ? wayBetween(graph, nearest(graph, seat.car.x, seat.car.z), nearest(graph, ...target))
-      : undefined;
+    const way = jobLive(job) ? o.streets.way([seat.car.x, seat.car.z], target) : undefined;
     return {
       type: 'job',
       kind: job.kind,
@@ -126,6 +125,9 @@ export function createPlay(o: PlayOptions) {
       fare: job.fare,
       secondsLeft: jobLive(job) ? Math.max(0, Math.round((job.deadline - now) / 1000)) : 0,
       ...(job.kind === 'delivery' ? { fragile: job.fragile, condition: Math.round(job.condition) } : {}),
+      ...(job.legs.length > 1 ? { stop: job.leg + 1, stops: job.legs.length } : {}),
+      ...(job.kind === 'bus' ? { passengers: job.passengers } : {}),
+      ...(job.place ? { place: job.place } : {}),
       earned: job.earned,
       rating: job.rating,
       tip: job.tip,
@@ -251,6 +253,19 @@ export function createPlay(o: PlayOptions) {
     o.send(id, [...events, ...(b ? [buildingEvent(seat, b, now)] : []), estateOf(seat, now)]);
   };
 
+  /**
+   * A race near this car whose countdown is running, so somebody is on its line. Before that a passer-by could start
+   * the countdown of a race whose owner is still on the way.
+   */
+  const openRace = (car: Car, now: number) => {
+    for (const { job } of seats.values()) {
+      if (job?.kind !== 'race' || !jobLive(job) || job.state === 'picked_up') continue;
+      const { startAt } = job.grid!;
+      if (!startAt || now >= startAt || Math.hypot(car.x - job.pickup[0], car.z - job.pickup[1]) > RACE.join) continue;
+      return job;
+    }
+  };
+
   const ended = (id: number, seat: Seat, job: Job, now: number) => {
     const paid = job.state === 'done' ? reward(book, seat.progress, jobReward(job, seat.player), now) : undefined;
     o.store?.({ player: seat.player, rows: paid?.rows ?? [], xp: paid?.xp, job });
@@ -293,7 +308,10 @@ export function createPlay(o: PlayOptions) {
         if (job && jobLive(job)) return refuse('busy');
         if (now < (nextOffer.get(seat.player) ?? 0)) return refuse('wait');
         nextOffer.set(seat.player, now + BETWEEN_OFFERS);
-        seat.job = offerJob(cmd.kind, o.newId(), seat.car, graph, o.random, now);
+        const open = cmd.kind === 'race' ? openRace(seat.car, now) : undefined;
+        seat.job = open
+          ? joinRace(open, o.newId(), seat.car, now)
+          : offerJob(cmd.kind, o.newId(), seat.car, o.streets, o.random, now);
         return seat.job ? o.send(id, [report(seat, seat.job, now)]) : refuse('no-ride-here');
       }
       if (cmd.do === 'accept') {

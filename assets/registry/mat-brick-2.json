@@ -1,0 +1,44 @@
+{
+  "code": "mat-brick-2",
+  "kind": "material",
+  "name": {
+    "uz": "Sariq ğişt, eski",
+    "ru": "Старый жёлтый кирпич",
+    "en": "Old yellow brick"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-brick-2/low-0.glb",
+        "bytes": 212152,
+        "sha256": "3838866c96dee50f002b7856ff452dd5b409dd3ee4bb1bb6704959dc458f8b67",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-brick-2/mid-0.glb",
+        "bytes": 535820,
+        "sha256": "661f89fc5a181a1ce51207a31c4e7dc408abeb96debfc38fc3e3a25c84a86f58",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-brick-2/high-0.glb",
+        "bytes": 1110272,
+        "sha256": "1d1da277450a6676a113be3ab14a069aaa37d33c69863159962f2202d3200fae",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [2, 2, 0],
+  "source": [
+    {
+      "title": "Bricks074",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/Bricks074",
+      "date": "2026-12-27"
+    }
+  ]
+}
