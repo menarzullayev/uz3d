@@ -181,8 +181,9 @@ export class Moderation {
           .set((e) => ({ ...joins, repeats: e('repeats', '+', 1) }))
           .where('id', '=', held.id)
           .execute();
-      else
-        await q
+      const { id } =
+        held ??
+        (await q
           .insertInto('social.report')
           .values({
             reporter_id: s.account,
@@ -196,7 +197,10 @@ export class Moderation {
             created_at: same[0] && sql<Date>`(select created_at from social.report where id = ${same[0].id})`,
             ...joins,
           })
-          .execute();
+          .returning('id')
+          .executeTakeFirstOrThrow());
+      // the game server adds what the reporter heard the reported player say
+      await sql`select pg_notify('report', ${id})`.execute(q);
     });
   }
 
@@ -485,7 +489,7 @@ export class Moderation {
 
   private reports(id: string, most: number) {
     return this.ordered(this.db.q, id)
-      .select(['r.subject', 'r.category', 'r.body', 'r.counted_at as at', 'a.public_code as reporter'])
+      .select(['r.subject', 'r.category', 'r.body', 'r.heard', 'r.counted_at as at', 'a.public_code as reporter'])
       .limit(most)
       .execute();
   }

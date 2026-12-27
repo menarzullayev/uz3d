@@ -17,6 +17,7 @@ import {
 } from '@uz3d/core';
 import { plateFor } from '@uz3d/core/physics/plates';
 import { VEHICLES } from '@uz3d/core/physics/vehicles';
+import { createChat, fit } from './chat.ts';
 import type { GameCtx, GameFeature, GameServices, Identity, Player } from './feature.ts';
 import { network } from './network.ts';
 import { type Body, World } from './world.ts';
@@ -165,6 +166,8 @@ export async function startServer(o: Options) {
       if (ws) refuse(ws, code);
     },
   };
+  const chat = createChat();
+  ctx.provide('chat', chat);
   const features: GameFeature[] = [];
   for (const f of inOrder(o.features ?? [])) {
     if (f.after?.some((n) => !features.some((g) => g.name === n))) {
@@ -364,16 +367,26 @@ export async function startServer(o: Options) {
       if (social && player.undeclared) return void send(ws, { type: 'error', code: 'say-age-first' });
       if (m.type === 'chat') {
         c.slowLeft -= CHAT_COST - 1;
+        // adults and those under 18 do not hear each other, as they cannot be friends; nobody is told that this is why
         const hears = (to: Player) =>
-          !to.undeclared && features.every((f) => !f.hears || guard(f.name, () => f.hears!(to, player)) === true);
+          !to.undeclared &&
+          to.adult === player.adult &&
+          features.every((f) => !f.hears || guard(f.name, () => f.hears!(to, player)) === true);
         if (!hears(player)) return void send(ws, { type: 'error', code: 'muted' });
-        const packet = writeSlow({ type: 'chat', from: player.body.id, text: m.text });
+        const text = fit(m.text);
+        if (!text) return;
+        const heard = chat.say(player.account, text);
+        if (!heard) return void send(ws, { type: 'error', code: 'chat-too-fast' });
+        const packet = writeSlow({ type: 'chat', from: player.body.id, text });
         ws.send(packet, true);
         // neighbours as of the last tick
         for (const b of world.near(player.body)) {
           const other = players.get(b.id);
           const to = other?.getUserData().player;
-          if (other && to && hears(to)) other.send(packet, true);
+          if (other && to && hears(to)) {
+            other.send(packet, true);
+            heard.add(to.account);
+          }
         }
         return;
       }
@@ -443,6 +456,7 @@ export async function startServer(o: Options) {
     const t = performance.now();
     const time = clock();
     const fresh = ++ticks % TICK === 0;
+    if (fresh) chat.sweep();
     for (const f of features) guard(f.name, () => f.tick?.(1 / TICK));
     for (const ws of sockets) {
       const p = ws.getUserData().player;
