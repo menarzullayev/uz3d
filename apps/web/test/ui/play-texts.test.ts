@@ -21,7 +21,7 @@ test('every refusal the rules can send has a text', () => {
     // friends answer with the bare code, which the caller turns into a refusal
     const said =
       file === 'social.ts'
-        ? /(?:refuse\(|'refused', code: |return )'([a-z-]+)'/g
+        ? /(?:refuse\(|code: |return |why = |\? | : )'([a-z-]+)'/g
         : /(?:refuse\(|'refused', code: )'([a-z-]+)'/g;
     return [...readFileSync(new URL(file, folder), 'utf8').matchAll(said)].map((m) => m[1]);
   });
