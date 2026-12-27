@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Ctx } from '../engine/feature.ts';
 import { createLibrary } from '../landmarks/library.ts';
 import { wind } from '../landmarks/wind.ts';
-import { arrange, type Grove, spot } from './groves.ts';
+import { arrange, cone, type Grove, spot } from './groves.ts';
 import { distance } from './select.ts';
 
 const entries = new Map(
@@ -20,6 +20,10 @@ const CAPS = { low: [6, 40, 800], mid: [25, 200, 2000], high: [60, 600, 6000] } 
 const AT_ONCE = 3;
 /** Milliseconds before a file that failed is asked for again. */
 const RETRY = 10_000;
+/** Trees are chosen this much beyond the edges of the picture, radians, so that they last until the next choice. */
+const MARGIN = (25 * Math.PI) / 180;
+/** The camera has turned enough for a new choice: the cosine of 10 degrees. */
+const TURNED = Math.cos((10 * Math.PI) / 180);
 
 interface Part {
   mesh: THREE.InstancedMesh;
@@ -62,8 +66,10 @@ export function startTrees(ctx: Ctx, manifest: CityManifest, assets: string) {
       if (!source) throw new Error(`${kind} has no mesh`);
       const mesh = new THREE.InstancedMesh(source.geometry, source.material, caps[i]);
       mesh.customDepthMaterial = source.customDepthMaterial;
-      // Only the near ones throw a shadow worth its price.
-      mesh.castShadow = mesh.receiveShadow = i === 0;
+      // Only the near ones throw a shadow worth its price, and on a weak phone none does: it halved the frame rate.
+      mesh.castShadow = mesh.receiveShadow = i === 0 && quality.tier !== 'low';
+      // After everything solid, nearest level first: leaves behind a house or behind nearer leaves are not coloured.
+      mesh.renderOrder = i + 1;
       // The instances stand all around: a sphere around the model says nothing about them.
       mesh.frustumCulled = false;
       mesh.count = 0;
@@ -130,18 +136,37 @@ export function startTrees(ctx: Ctx, manifest: CityManifest, assets: string) {
   const turn = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
 
-  function fill(px: number, pz: number) {
+  const ahead = new THREE.Vector3();
+  /** Which way the camera looks on the ground, and how far to either side the picture reaches. */
+  function view() {
+    camera.getWorldDirection(ahead);
+    const flat = Math.hypot(ahead.x, ahead.z) || 1;
+    const lens = camera as THREE.PerspectiveCamera;
+    // Looking down steeply, the picture takes in the ground on every side.
+    const half =
+      Math.abs(ahead.y) > 0.6 ? Math.PI : Math.atan(Math.tan((lens.fov * Math.PI) / 360) * lens.aspect) + MARGIN;
+    return { fx: ahead.x / flat, fz: ahead.z / flat, half };
+  }
+
+  function fill(px: number, pz: number, { fx, fz, half }: ReturnType<typeof view>) {
     const sorted = [...groves]
       .sort((a, b) => distance(parseTileKey(a[0]), px, pz) - distance(parseTileKey(b[0]), px, pz))
-      .map(([, grove]) => new Map([...grove].filter(([kind]) => kinds.get(kind)?.length)));
-    const counts = arrange(sorted, px, pz, ranges, caps, (kind, level, index, x, y, z) => {
-      const part = kinds.get(kind)![level];
+      .map(([, grove]) => grove);
+    const put = (kind: string, level: number, index: number, x: number, y: number, z: number) => {
+      const part = kinds.get(kind)?.[level];
+      // Its model is still on the way.
+      if (!part) return;
       const chance = spot(x, z);
       turn.setFromAxisAngle(up, chance * Math.PI * 2);
       size.setScalar(0.8 + 0.35 * ((chance * 61) % 1));
       place.compose(at.set(x, y, z), turn, size).multiply(part.local);
       part.mesh.setMatrixAt(index, place);
-    });
+    };
+    const inView = cone(px, pz, fx, fz, half);
+    // Where near trees throw shadows they stay all around: a shadow reaches into the picture from behind.
+    const seen =
+      quality.tier === 'low' ? inView : (x: number, z: number, d: number) => d < ranges[0] || inView(x, z, d);
+    const counts = arrange(sorted, px, pz, ranges, caps, put, seen);
     for (const [kind, parts] of kinds)
       for (const [level, { mesh }] of parts.entries()) {
         mesh.count = counts.get(kind)?.[level] ?? 0;
@@ -155,16 +180,23 @@ export function startTrees(ctx: Ctx, manifest: CityManifest, assets: string) {
 
   let since = Infinity;
   const last = new THREE.Vector2(Infinity, Infinity);
+  let chosen = { fx: 0, fz: 0, half: 0 };
   return (dt: number) => {
     wind.time.value += dt;
     since += dt;
-    if (since < 0.25) return;
-    since = 0;
     const { x, z } = camera.position;
-    reach(x, z);
-    if (!stale && Math.hypot(x - last.x, z - last.y) < far * 0.02) return;
+    const tick = since >= 0.25;
+    if (tick) {
+      since = 0;
+      reach(x, z);
+    }
+    const now = view();
+    // A turn shows at once; files that arrived and a move wait for the next tick.
+    const turned = now.fx * chosen.fx + now.fz * chosen.fz < TURNED || now.half !== chosen.half;
+    if (!turned && !(tick && (stale || Math.hypot(x - last.x, z - last.y) >= far * 0.02))) return;
     stale = false;
     last.set(x, z);
-    fill(x, z);
+    chosen = now;
+    fill(x, z, now);
   };
 }
