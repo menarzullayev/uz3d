@@ -78,11 +78,13 @@ database() {
       --env "POSTGRES_PASSWORD=$password" --env POSTGRES_DB=uz3d --volume uz3d-db:/var/lib/postgresql uz3d-pg:18 >/dev/null
   docker start uz3d-db >/dev/null
   ready uz3d-db uz3d
-  # as the one who runs this, so that the files can be read and removed without being root
+  # as the one who runs this, so that the files can be read and removed without being root; with its clock, so that
+  # the names of all dumps say the same time
   # made anew each time: the one already there would keep the old loop, image and password for ever
   docker rm -f -v uz3d-backup >/dev/null 2>&1 || true
   docker run -d --name uz3d-backup --restart unless-stopped --network uz3d-int --memory 512m \
       --user "$(id -u):$(id -g)" --env "PGPASSWORD=$password" --volume "$base/daily:/daily" \
+    --volume /etc/localtime:/etc/localtime:ro \
       --entrypoint sh uz3d-pg:18 -c "$daily" >/dev/null
 }
 
