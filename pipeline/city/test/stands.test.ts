@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Road } from '../src/lift.ts';
 import type { Building } from '../src/merge.ts';
-import { type Ground, misplaced, STANDS, stands } from '../src/stands.ts';
+import { type Ground, misplaced, STANDS, solids, stands } from '../src/stands.ts';
 
 const way = (kind: string, line: number[], width = 6) => ({ kind, line, width, drive: true }) as Road;
 const house = (x: number, z: number) =>
@@ -21,6 +21,7 @@ const nothing: Ground = {
   stops: [],
   faces: [],
   centres: [],
+  landmarks: [],
 };
 const codes = (list: ReturnType<typeof stands>) => list.map((s) => STANDS[s.kind][0]);
 const clear = (list: ReturnType<typeof stands>, half: number) =>
@@ -132,4 +133,16 @@ test('a bazaar has rows of counters over its square, a kind of goods a row, clea
   assert.ok(rows.size > 3 && [...rows.values()].every((kinds) => kinds.size === 1));
   assert.ok(new Set(list.map((s) => s.kind)).size === 4);
   assert.deepEqual(misplaced(list, [street], []), { onWay: 0, inBuilding: 0 });
+});
+
+test('a playground is solid in three circles and a pole in one; by a landmark there is no playground', () => {
+  const park = { ...nothing, parks: [[200, 40, 280, 40, 280, 100, 200, 100]] };
+  const [play] = stands(park);
+  const circles = solids([play]);
+  assert.equal(circles.length, 3);
+  assert.ok(circles.every(([x, z, r]) => Math.hypot(x - play.x, z - play.z) + r <= 3.8));
+  assert.equal(stands({ ...park, landmarks: [[play.x + 50, play.z, 60]] }).length, 0);
+  assert.equal(stands({ ...park, landmarks: [[play.x + 70, play.z, 60]] }).length, 1);
+  const pole = { kind: STANDS.findIndex(([c]) => c === 'prop-power-2'), x: 3, z: 4, nx: 1, nz: 0 };
+  assert.deepEqual(solids([pole]), [[3, 4, 0.2]]);
 });

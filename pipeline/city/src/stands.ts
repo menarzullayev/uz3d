@@ -64,6 +64,23 @@ export interface Ground {
   faces: Building[];
   /** Outer rings of the shopping centres and hotels. */
   centres: number[][];
+  /** Round each landmark: x, z, and how far from there no playground is put. */
+  landmarks: [number, number, number][];
+}
+
+/** What is solid of a stand, as circles for the logic tile: their places along its width, and their radius. */
+const SOLID: Partial<Record<(typeof STANDS)[number][0], [number[], number]>> = {
+  'prop-power': [[0], 0.6],
+  'prop-power-2': [[0], 0.2],
+  'prop-playground': [[-2.4, 0, 2.4], 1.3],
+  'prop-playground-2': [[-1.9, 0, 1.9], 1.2],
+};
+/** The circles of all that is solid: x, z, radius. */
+export function solids(list: Stand[]): [number, number, number][] {
+  return list.flatMap(({ kind: k, x, z, nx, nz }) => {
+    const [aside, r] = SOLID[STANDS[k][0]] ?? [[], 0];
+    return aside.map((a): [number, number, number] => [x - nz * a, z + nx * a, r]);
+  });
 }
 
 /** How many of the largest centres and hotels have a charging point. */
@@ -464,5 +481,9 @@ export function stands(g: Ground): Stand[] {
       row.forEach(([px, pz], k) => put(k === 1 ? 'prop-melon-2' : 'prop-melon', px, pz, -nx, -nz));
     }
   }
-  return out;
+  // A monument stands alone: no swings beside its plinth, whether the map has them or not.
+  const byLandmark = (s: Stand) =>
+    STANDS[s.kind][0].startsWith('prop-playground') &&
+    g.landmarks.some(([x, z, r]) => Math.hypot(s.x - x, s.z - z) < r);
+  return out.filter((s) => !byLandmark(s));
 }

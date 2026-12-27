@@ -26,6 +26,7 @@ import {
   tileBounds,
   tileKey,
   tileLogic,
+  toWorld,
 } from '@uz3d/core';
 import type { Areas } from './areas.ts';
 import { areaMeshes, ROAD_LIFT } from './drape.ts';
@@ -56,7 +57,7 @@ import { covered, plant, SPECIES, type Tree, treeless } from './plant.ts';
 import { area, centroid } from './shapes.ts';
 import { hang } from './signs.ts';
 import type { Source } from './sources.ts';
-import { misplaced, STANDS, stands } from './stands.ts';
+import { misplaced, STANDS, solids, stands } from './stands.ts';
 import { deck, type Face, type Free, junctions, kerbs, pillars, trim, type Zebra, zebra } from './street.ts';
 import { streetName } from './streets.ts';
 import { atGate, trespass, type Wall, yardWalls } from './walls.ts';
@@ -463,6 +464,21 @@ export function replaced(registry: string): Set<string> {
   );
 }
 
+/** Metres from a landmark's edge within which no playground is put. */
+const APART = 60;
+/** Round each landmark of the registry: its middle on the map, and that far beyond its wider half. */
+export function landmarkRounds(registry: string): [number, number, number][] {
+  return fs
+    .readdirSync(registry)
+    .filter((name) => name.startsWith('lm-') && name.endsWith('.json'))
+    .flatMap((name): [number, number, number][] => {
+      const { place, size } = JSON.parse(fs.readFileSync(path.join(registry, name), 'utf8'));
+      if (!place) return [];
+      const { x, z } = toWorld(place.lon, place.lat);
+      return [[x, z, APART + Math.max(size?.[0] ?? 0, size?.[1] ?? 0) / 2]];
+    });
+}
+
 /**
  * The ids of `replaced` that no building of the city has: a slip in one of the two lists, and the model would stand
  * inside the house it was to take the place of.
@@ -619,6 +635,7 @@ async function main() {
     markets: flat.markets ?? [],
     parks: flat.parks ?? [],
     centres: flat.centres ?? [],
+    landmarks: landmarkRounds(fileURLToPath(new URL('../../../assets/registry/', import.meta.url))),
   });
   console.log(STANDS.map(([code], k) => `${code} ${stalls.reduce((n, s) => n + Number(s.kind === k), 0)}`).join(', '));
   const trouble = misplaced(stalls, roads, buildings);
@@ -814,6 +831,14 @@ async function main() {
 
   const logic = logicTiles(roads, buildings, graph);
   const stood = piers(grid, roads);
+  // What is solid of the props, each circle in the tile that holds its middle.
+  const frames = new Map<string, [number, number, number][]>();
+  for (const circle of solids(stalls)) {
+    const key = tileKey(tileAt(circle[0], circle[1]));
+    const list = frames.get(key);
+    if (list) list.push(circle);
+    else frames.set(key, [circle]);
+  }
   const water = waterOutlines(areas);
   const all: [TileId, TileLogic][] = [];
   for (const t of tilesOver(grid, 0)) {
@@ -821,11 +846,13 @@ async function main() {
     const { x, z } = tileBounds(t);
     const tile = tileLogic.parse({
       buildings: own?.buildings ?? [],
-      // Trunks, lamp posts, bridge pillars and metro pavilions, so that nothing drives or walks through them.
+      // Trunks, lamp posts, bridge pillars, metro pavilions, power poles and playgrounds: nothing drives or walks
+      // through them.
       posts: [
         ...(planted.get(tileKey(t)) ?? []).flatMap((p) => [round(p.x - x), round(p.z - z), 0.3]),
         ...(lit.get(tileKey(t)) ?? []).flatMap((p) => [round(p.x - x), round(p.z - z), 0.15]),
         ...(stood.get(tileKey(t)) ?? []).flatMap((p) => [round(p.x - x), round(p.z - z), 0.7]),
+        ...(frames.get(tileKey(t)) ?? []).flatMap(([px, pz, r]) => [round(px - x), round(pz - z), r]),
         ...(solid.get(tileKey(t)) ?? []).flatMap(([px, pz]) => [round(px - x), round(pz - z), 2.2]),
       ],
       roads: own?.roads ?? [],
