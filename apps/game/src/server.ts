@@ -15,6 +15,7 @@ import {
   writeSlow,
   writeSnapshot,
 } from '@uz3d/core';
+import { VEHICLES } from '@uz3d/core/physics/vehicles';
 import type { GameCtx, GameFeature, GameServices, Identity, Player } from './feature.ts';
 import { network } from './network.ts';
 import { type Body, World } from './world.ts';
@@ -282,6 +283,15 @@ export async function startServer(o: Options) {
         ws.send(packet, true);
         for (const b of world.near(player.body)) players.get(b.id)?.send(packet, true); // as of the last tick
         return;
+      }
+      if (m.type === 'car') {
+        const { body } = player;
+        const key = /^(?:car|bus)-(.+)$/.exec(m.model)?.[1] ?? '';
+        // On foot the car stands parked with the look it had.
+        if (body.car || !Object.hasOwn(VEHICLES, key)) return void send(ws, { type: 'error', code: 'no-such-car' });
+        if (body.look.model === m.model && body.look.paint === m.paint) return;
+        c.slowLeft -= CHAT_COST - 1; // everybody near is told
+        return world.dress(body, { ...body.look, model: m.model, paint: m.paint });
       }
       if (c.state !== 'in') return void send(ws, { type: 'error', code: 'not-ready' });
       if (!features.some((f) => guard(f.name, () => f.message?.(player, m)) === true))
