@@ -60,3 +60,15 @@ test('a run that has ended says so, with the lines the bots wrote, and a flat on
   assert.match(text, /# PASSED\n# the bots have ended: exit 0/);
   assert.throws(() => picture('nothing'), /not a file of soak\.sh/);
 });
+
+test('a run the monitor stopped is no pass, and the lines the bots wrote again are not counted twice', () => {
+  const rows = Array.from({ length: 40 }, (_, i) => row(i + 1));
+  const again = [39, 40].map((m) => row(m).split(',').slice(0, 18).join(','));
+  const tail = ['# stopped by the monitor: less than 10 GB of disk left', ...again, '# PASSED'];
+  const { text, stopped } = picture(file(rows, tail).join('\n'));
+  assert.equal(stopped, true);
+  assert.match(text, /40 minutes counted, STOPPED EARLY by the monitor: not a pass/);
+  assert.match(text, /joins 80, leaves 40,/);
+  assert.match(text, /free disk \(GB\): 142 at the start, 142 at the end/);
+  assert.doesNotMatch(text, /# PASSED/);
+});

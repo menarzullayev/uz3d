@@ -1,5 +1,5 @@
 // The picture of a day's run (soak.sh): node tools/load/soak-report.mjs [file.csv], or the file on stdin.
-// Exit code 2: the run is still going.
+// Exit code 2: the run is still going. 3: the monitor stopped it early.
 import fs from 'node:fs';
 
 const num = (text) => (text === '' || text === undefined ? Number.NaN : Number(text));
@@ -36,9 +36,13 @@ export function picture(text) {
   const rows = lines
     .slice(started + 1)
     .filter((l) => /^20\d\d-/.test(l))
-    .map((l) => Object.fromEntries(l.split(',').map((v, i) => [columns[i], v])));
+    .map((l) => l.split(','))
+    // a stopped run ends with the bots' own last lines once more, without the servers' columns: not counted twice
+    .filter((values) => values.length === columns.length)
+    .map((values) => Object.fromEntries(values.map((v, i) => [columns[i], v])));
   if (!rows.length) throw new Error('no minute of the run in the file yet');
-  const over = lines.some((l) => /^# (the bots have ended|stopped by the monitor)/.test(l));
+  const stopped = lines.some((l) => l.startsWith('# stopped by the monitor'));
+  const over = stopped || lines.some((l) => l.startsWith('# the bots have ended'));
 
   const column = (name, of = rows) => of.map((r) => num(r[name]));
   const sum = (name) => column(name).reduce((a, b) => a + (b || 0), 0);
@@ -54,7 +58,7 @@ export function picture(text) {
   const whole = (v) => (Number.isFinite(v) ? Math.round(v) : '?');
   const inRun = places.map((p) => whole(median(column('in', p))));
   const report = [
-    `run: ${rows[0].time} to ${rows.at(-1).time}, ${rows.length} minutes counted, ${over ? 'over' : 'STILL GOING'}`,
+    `run: ${rows[0].time} to ${rows.at(-1).time}, ${rows.length} minutes counted, ${stopped ? 'STOPPED EARLY by the monitor: not a pass' : over ? 'over' : 'STILL GOING'}`,
     `players in: start ${inRun[0]}, middle ${inRun[1]}, end ${inRun[2]}, fewest ${Math.min(...column('in'))}`,
     `joins ${sum('joins')}, leaves ${sum('leaves')}, dropped ${sum('dropped')}, server failures ${column('failures')
       .filter(Number.isFinite)
@@ -68,13 +72,14 @@ export function picture(text) {
       ? `memory STILL GROWS: ${growing.map((m) => `${m.name} +${m.perHour.toFixed(1)} MiB an hour`).join(', ')}`
       : 'no container still grows',
     `free disk (GB): ${column('disk_free_gb')[0]} at the start, ${column('disk_free_gb').at(-1)} at the end`,
-    ...lines.slice(started + 1).filter((l) => l.startsWith('#')),
+    // bots that were stopped from outside say PASSED when nobody was dropped until then
+    ...lines.slice(started + 1).filter((l) => l.startsWith('#') && !(stopped && l.startsWith('# PASSED'))),
   ];
-  return { text: report.join('\n'), over };
+  return { text: report.join('\n'), over, stopped };
 }
 
 if (import.meta.main) {
-  const { text, over } = picture(fs.readFileSync(process.argv[2] ?? 0, 'utf8'));
+  const { text, over, stopped } = picture(fs.readFileSync(process.argv[2] ?? 0, 'utf8'));
   console.log(text);
-  process.exitCode = over ? 0 : 2;
+  process.exitCode = stopped ? 3 : over ? 0 : 2;
 }
