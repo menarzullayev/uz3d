@@ -7,7 +7,7 @@ import type { PlayCommand, PlayEvent } from '@uz3d/core/rules/messages';
 import * as THREE from 'three';
 import type { Feature } from '../engine/feature.ts';
 import { createAlbum } from './album.ts';
-import { clock } from './ask.ts';
+import { clock, createJam } from './ask.ts';
 import { createEstateCard } from './estate.ts';
 import { onRoad, ribbon } from './ribbon.ts';
 import { createShopCard } from './shop.ts';
@@ -98,6 +98,7 @@ const play: Feature = {
     let job: Job | undefined;
     let goal: Goal | undefined;
     let deadline = 0;
+    const jam = createJam();
     let toastUntil = 0;
     const say = (message: string) => {
       toast.textContent = message;
@@ -307,7 +308,10 @@ const play: Feature = {
       // Positive yaw turns left on screen, positive CSS rotation turns right.
       arrow.style.transform = `rotate(${player.yaw - Math.atan2(dx, dz)}rad)`;
       far.textContent = t('play.distance', { metres: Math.round(Math.hypot(dx, dz)) });
-      left.textContent = `⏳ ${clock(Math.max(0, Math.ceil((deadline - now) / 1000)))}`;
+      deadline += jam(player.position.x, player.position.z, now, player.onFoot ? undefined : job!.pace);
+      // A first job has no limit, and no clock to look at.
+      left.textContent =
+        job!.secondsLeft === undefined ? '' : `⏳ ${clock(Math.max(0, Math.ceil((deadline - now) / 1000)))}`;
     };
   },
   update(dt) {

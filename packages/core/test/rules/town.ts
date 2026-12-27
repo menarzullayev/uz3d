@@ -27,6 +27,8 @@ export function town(
   album = { found: PLACES.map((p) => p.code), photos: [] as string[] },
   start = START,
   city: Partial<Pick<PlayOptions, 'buildings' | 'deeds' | 'streets'>> = {},
+  // Most tests are about the ordinary rules: somebody who has done every kind of work before.
+  done: JobKind[] = ['taxi', 'delivery', 'bus', 'race'],
 ) {
   let seed = 5;
   let ids = 0;
@@ -46,7 +48,7 @@ export function town(
     ...city,
   });
   const car: Car = { x: 0, z: 0, speed: 0, yaw: 0, moved: start };
-  assert.equal(play.join(1, 'p', car, { balance: 0, progress: newProgress(), album }), true);
+  assert.equal(play.join(1, 'p', car, { balance: 0, progress: newProgress(), album, done }), true);
   const cars = [car];
   /** Another player, id 2, 3, ..., standing where the first one does. */
   const enter = () => {
@@ -54,7 +56,7 @@ export function town(
     const other: Car = { ...car };
     cars.push(other);
     inbox.set(id, []);
-    assert.equal(play.join(id, `p${id}`, other, { balance: 0, progress: newProgress(), album }), true);
+    assert.equal(play.join(id, `p${id}`, other, { balance: 0, progress: newProgress(), album, done }), true);
     return { id, car: other, sent: inbox.get(id)! };
   };
   /** A tenth of a second passes; with a live connection the car's position is accepted again. */
@@ -95,6 +97,15 @@ export function town(
     who.speed = rest;
     wait(1.2);
   };
+  /** Drives about without getting anywhere, 5 m/s: time that counts against a limit, unlike standing in a jam. */
+  const loiter = (seconds: number) => {
+    car.speed = 5;
+    for (let i = 0; i < seconds * 10; i++) {
+      car.x += Math.floor(i / 300) % 2 ? -0.5 : 0.5;
+      step();
+    }
+    car.speed = 0;
+  };
   const command = (what: 'ask' | 'accept' | 'cancel', kind: JobKind = 'taxi') =>
     play.command(1, { type: 'job', kind, do: what }, now);
   const me = () => {
@@ -129,7 +140,7 @@ export function town(
     wait(1.2);
   };
   const at = () => now;
-  return { play, car, enter, sent, stored, step, wait, drive, jerk, command, me, job, refusals, at };
+  return { play, car, enter, sent, stored, step, wait, drive, loiter, jerk, command, me, job, refusals, at };
 }
 
 /** Ask, accept, pick up and arrive. */

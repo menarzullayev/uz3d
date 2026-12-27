@@ -36,7 +36,7 @@ test('a race starts after the countdown, gates are passed at speed and a medal p
   const d = one(t);
   line(t, d);
   assert.equal(jobOf(d).state, 'accepted');
-  assert.ok(jobOf(d).secondsLeft <= RACE.countdownMs / 1000);
+  assert.ok(jobOf(d).secondsLeft! <= RACE.countdownMs / 1000);
   t.wait(RACE.countdownMs / 1000);
   assert.equal(jobOf(d).state, 'picked_up');
   lap(t, d, 30);

@@ -28,7 +28,7 @@ for (const kind of ['taxi', 'bus', 'race'] as const) {
     t.drive(pickup, WALK);
     t.wait(5);
     assert.equal(t.job().state, 'accepted');
-    assert.equal(t.job().secondsLeft > 0, true);
+    assert.equal(t.job().secondsLeft! > 0, true);
   });
 }
 

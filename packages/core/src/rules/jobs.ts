@@ -34,7 +34,11 @@ export const JOB = {
   /** Standing this long at the point is stopping there, ms. */
   standMs: 1000,
   offerSeconds: 30,
+  /** m/s the time limits assume. A car that cannot move that fast is in a jam, and the limit waits for it. */
+  pace: 4,
 } as const;
+/** A first delivery, however it is driven, arrives at least this whole, percent: it cannot be lost. */
+const FIRST_CONDITION = 50;
 /** Soums. */
 export const TARIFF: Record<JobKind, { base: number; perKm: number; minimum: number }> = {
   taxi: { base: 6000, perKm: 3000, minimum: 12_000 },
@@ -151,6 +155,12 @@ export interface Job {
   condition: number;
   /** ms: when the present stage runs out. */
   deadline: number;
+  /** The first of its kind for this player: no time limit, and nothing loses it but giving it up. */
+  untimed?: boolean;
+  /** ms that did not count since the pick-up, for stars and bonuses: the car could not move. */
+  stood: number;
+  /** Where the car was a second or so ago, for the pace it really makes. */
+  mark: { x: number; z: number; at: number };
   pickedAt: number;
   seen: Sighting;
   /** Where the car was, four times a second of accepted movement, the last two and a half seconds. */
@@ -227,6 +237,8 @@ function fresh(id: string, car: { x: number; z: number }, now: number) {
     state: 'offered' as JobState,
     condition: 100,
     deadline: now + JOB.offerSeconds * 1000,
+    stood: 0,
+    mark: { x: car.x, z: car.z, at: now },
     pickedAt: 0,
     seen: sighting(car, now),
     trail: [],
@@ -286,11 +298,12 @@ export function offerJob(
 
 /** `metres` is the way to the pick-up by road: on the whole city it can be many times the straight line. */
 export function acceptJob(job: Job, car: Car, now: number, metres = between(car, job.pickup)): boolean {
-  if (job.state !== 'offered' || now >= job.deadline) return false;
+  if (job.state !== 'offered' || (!job.untimed && now >= job.deadline)) return false;
   // A race that has started takes nobody any more, however long ago it was offered.
   if (job.grid?.startAt && now >= job.grid.startAt) return false;
   job.state = 'accepted';
   job.seen = sighting(car, now);
+  job.mark = { x: car.x, z: car.z, at: now };
   // A minute to get going, and the way at 14 km/h: generous.
   job.deadline = now + 60_000 + (metres / 4) * 1000;
   return true;
@@ -303,7 +316,7 @@ export function cancelJob(job: Job): boolean {
 }
 
 function ratingOf(job: Job, now: number) {
-  const seconds = (now - job.pickedAt) / 1000;
+  const seconds = (now - job.pickedAt - job.stood) / 1000;
   const expected = job.routeM / 8 + 30; // 29 km/h through town and a margin
   let stars = 5;
   if (seconds > expected) stars--;
@@ -365,7 +378,9 @@ function finish(job: Job, now: number) {
   }
   if (job.kind === 'race') {
     const speed = job.routeM / ((now - job.pickedAt) / 1000);
-    const medal = RACE.medals.findIndex((needed) => speed >= needed);
+    let medal = RACE.medals.findIndex((needed) => speed >= needed);
+    // A first race is not lost either: bronze at the least.
+    if (medal < 0 && job.untimed) medal = RACE.medals.length - 1;
     job.place = ++job.grid!.finished;
     job.rating = medal < 0 ? 0 : 3 - medal;
     job.tip = medal >= 0 && job.place === 1 && job.grid!.entrants > 1 ? round500(job.fare * RACE.winner) : 0;
@@ -379,7 +394,7 @@ function finish(job: Job, now: number) {
     return;
   }
   // A parcel pays for the state it arrives in; on time and nearly whole earns a bonus.
-  const onTime = now - job.pickedAt <= (job.routeM / 7 + 45) * 1000;
+  const onTime = now - job.pickedAt - job.stood <= (job.routeM / 7 + 45) * 1000;
   job.tip = onTime && job.condition >= 80 ? round500(job.fare * 0.15) : 0;
   job.earned = round500((job.fare * Math.round(job.condition)) / 100) + job.tip;
 }
@@ -389,14 +404,20 @@ function stepGrid(job: Job, car: Car, now: number) {
   const grid = job.grid!;
   const ready = !car.car && between(car, job.pickup) <= RACE.line && Math.abs(car.speed) < JOB.stopped;
   if (!grid.startAt) {
-    if (now >= job.deadline) return fail(job, 'too-late');
+    if (!job.untimed && now >= job.deadline) return fail(job, 'too-late');
     if (!ready) return false;
     grid.startAt = now + RACE.countdownMs;
   }
   if (now >= grid.startAt) {
-    if (!ready) return fail(job, 'missed-start');
+    // A first race is not lost at the start: whoever was not on the line starts when they are, by their own clock.
+    if (!ready && !job.untimed) return fail(job, 'missed-start');
+    if (!ready) {
+      const counted = job.heard;
+      job.heard = 0;
+      return !!counted;
+    }
     job.state = 'picked_up';
-    job.pickedAt = grid.startAt;
+    job.pickedAt = job.untimed ? now : grid.startAt;
     job.deadline = now + 30_000 + (job.routeM / 8) * 1000;
     grid.entrants++;
     return true;
@@ -418,10 +439,30 @@ const served = (job: Job, car: Car, point: Point) =>
 const due = (job: Job) =>
   job.pickedAt + job.legs.slice(0, job.leg + 1).reduce((s, leg) => s + leg.metres / BUS.pace + BUS.dwell, 0) * 1000;
 
+/**
+ * A car in a jam is not late: while it makes less than the pace the limit assumes, the limit and the clock of the stars
+ * move on by the part it could not drive. Judged from accepted positions over a second, never from what the client
+ * says its speed is.
+ */
+function jammed(job: Job, car: Car, now: number) {
+  const ms = now - job.mark.at;
+  if (ms < 1000) return;
+  const pace = Math.hypot(car.x - job.mark.x, car.z - job.mark.z) / (ms / 1000);
+  job.mark = { x: car.x, z: car.z, at: now };
+  // On foot nobody is held by traffic.
+  const held = car.car ? 0 : ms * Math.max(0, 1 - pace / JOB.pace);
+  // The countdown of a race is everybody's, and waits for nobody.
+  if (job.state === 'accepted' && job.grid?.startAt) return;
+  job.deadline += held;
+  if (job.state === 'picked_up') job.stood += held;
+}
+
+const late = (job: Job, now: number) => !job.untimed && now >= job.deadline;
+
 /** Call often with the accepted position. True when the client has news to hear. */
 export function stepJob(job: Job, car: Car, now: number): boolean {
   if (job.state === 'offered') {
-    if (now < job.deadline) return false;
+    if (!late(job, now)) return false;
     job.why = 'expired';
     job.state = 'cancelled';
     return true;
@@ -429,10 +470,11 @@ export function stepJob(job: Job, car: Car, now: number): boolean {
   if (!jobLive(job)) return false;
   const from = { x: job.seen.x, z: job.seen.z };
   if (!driven(job.seen, car, now)) return fail(job, 'too-fast');
+  jammed(job, car, now);
   const stand = job.kind === 'bus' ? BUS.boardMs : JOB.standMs;
   if (job.state === 'accepted') {
     if (job.kind === 'race') return stepGrid(job, car, now);
-    if (now >= job.deadline) return fail(job, 'too-late');
+    if (late(job, now)) return fail(job, 'too-late');
     if (!served(job, car, job.pickup) || !arrived(job, car, job.pickup, now, stand)) return false;
     job.state = 'picked_up';
     job.pickedAt = now;
@@ -441,15 +483,16 @@ export function stepJob(job: Job, car: Car, now: number): boolean {
     return true;
   }
   const shaken = watch(job, car);
+  if (job.untimed && job.kind === 'delivery') job.condition = Math.max(FIRST_CONDITION, job.condition);
   if (job.condition === 0) return fail(job, 'broken');
-  if (now >= job.deadline) return fail(job, 'too-late');
+  if (late(job, now)) return fail(job, 'too-late');
   const there =
     served(job, car, job.dropoff) &&
     (job.kind === 'race' ? passed(from, car, job.dropoff) : arrived(job, car, job.dropoff, now, stand));
   if (!there) return shaken;
   if (job.kind === 'bus') {
     job.passengers += job.legs[job.leg].waiting;
-    if (now <= due(job)) job.onTime++;
+    if (now - job.stood <= due(job)) job.onTime++;
   }
   if (job.leg + 1 < job.legs.length) {
     job.dropoff = job.legs[++job.leg].to;
