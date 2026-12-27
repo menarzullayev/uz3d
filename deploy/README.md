@@ -64,7 +64,7 @@ out, and reaches the web server from inside at `http://uz3d-web:81`. Before turn
    Access policy covers the hostname. A route to `:80` would open the staff's page, without the public headers.
 4. On the server: `TUNNEL_TOKEN=…` in `~/uz3d/tunnel.env`, the public address in `~/uz3d/public-url`.
 5. `staging.mjs tunnel check` passes: both servers tell players apart through port 81 and believe no claimed address on port 80; and port 81
-   has no `/panel/`, `/api/mod/*` or `/api/staff/*` (moderators work from the house network).
+   has no `/panel/`, `/health/game`, `/api/mod/*` or `/api/staff/*` (moderators work from the house network).
 
 6. The `cloudflared` container is on a network of its own with the web server (`uz3d-edge`): from it there is no way to
    the database, the game or the account server except through the proxy.
