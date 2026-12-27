@@ -11,7 +11,7 @@ const GOLD = '#d5aa43';
 const STEP = '#a9a294';
 
 /** A window with a pointed arch, its foot at the origin, facing +z. */
-const arch = (w, h) => {
+export const arch = (w, h) => {
   const points = [
     [-w / 2, 0],
     [w / 2, 0],
@@ -43,10 +43,26 @@ export default function temurids(k, level) {
   disc(36, 0, 0.6, STEP);
   disc(34, 0.6, 0.6, STEP);
   disc(27, 1.2, 10.3, STONE);
-  disc(33.5, 11.5, 1.2, STONE); // the roof over the colonnade
-  disc(29, 12.7, 0.8, SHADE);
-  disc(15, 13.5, 7, STONE);
-  disc(16, 20.5, 0.9, SHADE);
+  // From the roof up the building is open in the middle: the museum's hall (temurids-inside.mjs) looks up there.
+  const drum = (r, y, h, colour) =>
+    k.add(new THREE.CylinderGeometry(r, r, h, round, 1, true).translate(0, h / 2, 0), colour, [0, y, 0]);
+  // The ring starts a quarter turn on, so that its corners meet the drum's however few sides there are.
+  const rim = (from, to, y, colour, up = true) =>
+    k.add(
+      new THREE.RingGeometry(from, to, round, 1, Math.PI / 2),
+      colour,
+      [0, y, 0],
+      [up ? -Math.PI / 2 : Math.PI / 2, 0, 0],
+    );
+  drum(33.5, 11.5, 1.2, STONE); // the roof over the colonnade
+  rim(27, 33.5, 11.5, STONE, false);
+  rim(29, 33.5, 12.7, STONE);
+  drum(29, 12.7, 0.8, SHADE);
+  rim(15, 29, 13.5, SHADE);
+  drum(15, 13.5, 7, STONE);
+  drum(16, 20.5, 0.9, SHADE);
+  rim(15, 16, 20.5, SHADE, false);
+  rim(14, 16, 21.4, SHADE);
   const dome = [
     [14, 0],
     [14.6, 2],
