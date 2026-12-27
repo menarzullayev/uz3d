@@ -191,7 +191,9 @@ export async function startServer(o: Options) {
       await f.start?.(ctx);
       features.push(f);
     } catch (e) {
-      mistake(f.name, e);
+      // not the error itself: a database address that does not parse is carried in it, password and all
+      mistake(f.name, e instanceof Error ? e.stack : e);
+      if (f.required) throw new Error(`${f.name} did not start: ${(e as Error).message}`);
     }
   }
 
