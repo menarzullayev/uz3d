@@ -1,5 +1,6 @@
 // What the panel asks of the account service (apps/api/README.md, «Şikoyat, blok, jazo»), as the moderator whose
 // session this browser keeps. The service alone decides who may see or do anything.
+import { isKey } from '@uz3d/i18n';
 import { KEY } from '../../web/src/net/ticket.ts';
 
 export const KINDS = ['warning', 'text_mute', 'voice_mute', 'trade_lock', 'suspension', 'permanent_ban'] as const;
@@ -37,12 +38,14 @@ export interface Listed {
 }
 /** What the service says about the whole list, in the headers of its answer. */
 export function whole(h: Headers | undefined): Omit<Listed, 'cases'> {
-  const total = h?.get('x-total-count');
-  const since = h?.get('x-oldest-unread-since');
-  const category = h?.get('x-oldest-unread-kind') as Category | null | undefined;
+  const total = Number(h?.get('x-total-count') ?? Number.NaN);
+  const since = h?.get('x-oldest-unread-since') ?? '';
+  const category = h?.get('x-oldest-unread-kind') ?? '';
+  // what cannot be read is left out: the pages then go on by their own length
   return {
-    total: total ? Number(total) : undefined,
-    oldest: since && category ? { since, category } : undefined,
+    total: Number.isInteger(total) ? total : undefined,
+    oldest:
+      Date.parse(since) && isKey(`near.category.${category}`) ? { since, category: category as Category } : undefined,
   };
 }
 export interface Sanction {

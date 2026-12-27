@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { client, find, KINDS, TIMED } from '../src/api.ts';
+import { client, find, KINDS, TIMED, whole } from '../src/api.ts';
 
 const answering = (status: number, body: unknown = {}) => {
   const asked: [string, RequestInit][] = [];
@@ -72,4 +72,14 @@ test('too many searches are said as such', async () => {
 test('a code that has run out is not told as a silent service', async () => {
   const dead = answering(400, { message: 'that code does not work any more' });
   assert.deepEqual(await dead.call('/staff/players?code=X'), { trouble: 'dead-code' });
+});
+
+test('header values that cannot be read are left out, not shown', () => {
+  const bad = new Headers({
+    'x-total-count': '250, 250',
+    'x-oldest-unread-kind': 'a_kind_to_come',
+    'x-oldest-unread-since': 'soon',
+  });
+  assert.deepEqual(whole(bad), { total: undefined, oldest: undefined });
+  assert.deepEqual(whole(undefined), { total: undefined, oldest: undefined });
 });
