@@ -7,6 +7,7 @@ import { readCity } from '../engine/city.ts';
 import type { Ctx } from '../engine/feature.ts';
 import { groundMaterial, roadMaterial } from './asphalt.ts';
 import { facadeMaterial } from './facades.ts';
+import { groundDetail, groundPictures } from './ground.ts';
 import { startPavilions } from './pavilions.ts';
 import type { Instances, Mesh, World } from './prototype.ts';
 import { distance, evict, plan, type View } from './select.ts';
@@ -64,6 +65,7 @@ export async function startStreaming(ctx: Ctx) {
   const painted = ctx.stage.surface({ vertexColors: true, roughness: 1 });
   // The newest cities have the roads and flat areas in the ground's own mesh, and no `roads` or `water` files.
   const ground = groundMaterial(ctx.stage.surface({ vertexColors: true, roughness: 0.95 }));
+  const soil = groundDetail(ground);
   const materialOf = (layer: (typeof DRAWN)[number], geometry: THREE.BufferGeometry) => {
     if (layer !== 'terrain') return materials[layer];
     if (geometry.getAttribute('_layer')) return ground;
@@ -208,6 +210,7 @@ export async function startStreaming(ctx: Ctx) {
     trees = startTrees(ctx, listed, ASSETS);
     signs = startSigns(ctx, ASSETS, listed.version);
     metro = startPavilions(ctx, ASSETS, listed.version);
+    groundPictures(soil, ctx.stage.renderer, quality.tier, ASSETS).catch((e) => console.warn('ground atlas', e));
   });
 
   let since = 0;
