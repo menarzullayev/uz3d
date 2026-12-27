@@ -22,6 +22,8 @@ const RIDE = 0.6;
 export const rideHeight = (code: string) => LIFT + rideOf(code.slice(4) as VehicleKey);
 /** Somebody on foot takes this much of the road. */
 const PERSON = 0.6;
+/** The length of a player who is not in a car of the fleet, m. */
+const RIDER = 4.5;
 
 /** The cars the traffic is made of: the fleet of pipeline/cars, as often as each is seen in the city. */
 export function fleet(): Model[] {
@@ -38,7 +40,15 @@ export function fleet(): Model[] {
   }));
 }
 
-export function trafficFeature(file: string | undefined, count: number): GameFeature {
+/** A thread that says nothing for this long is taken to hang; reading the roads is given longer. s */
+const SILENT = 2,
+  READING = 60;
+
+export function trafficFeature(
+  file: string | undefined,
+  count: number,
+  code = new URL('./worker.ts', import.meta.url),
+): GameFeature {
   const players = new Set<Body>();
   const shown: ({ body: Body; life: number } | undefined)[] = [];
   /** Where every player was when the traffic was last asked for a step. */
@@ -48,7 +58,11 @@ export function trafficFeature(file: string | undefined, count: number): GameFea
   let worker: Worker | undefined;
   let ready = false,
     restarts = 0,
-    lost = false;
+    lost = false,
+    /** A thread was lost since the last tick: said once, so that /health counts it. */
+    replaced = false,
+    /** For how long the thread has owed an answer. */
+    waited = 0;
   let models: Model[];
   let sizes: Map<string, Model>;
   /** The traffic's last answer, not shown yet. */
@@ -86,6 +100,8 @@ export function trafficFeature(file: string | undefined, count: number): GameFea
     }
   }
 
+  const where = (): Ask['players'] => [...players].map((b) => [b.x, b.z]);
+
   /** What else is in the city, and where players have been put down. */
   function ask(dt: number): Ask {
     const others: Obstacle[] = [];
@@ -106,17 +122,20 @@ export function trafficFeature(file: string | undefined, count: number): GameFea
     for (const b of players) {
       const last = places.get(b);
       // Joined, or moved farther than a car gets even after the line stalled for a moment: put down there.
-      if (!last || Math.hypot(b.x - last[0], b.z - last[1]) > 40) put.push([b.x, b.z]);
+      if (!last || Math.hypot(b.x - last[0], b.z - last[1]) > 40)
+        put.push([b.x, b.z, sizes.get(b.look.model)?.length ?? RIDER]);
       places.set(b, [b.x, b.z]);
     }
-    return { dt, time: ctx.now() / 1000, players: [...players].map((b) => [b.x, b.z]), put, others };
+    return { dt, time: ctx.now() / 1000, players: where(), put, others };
   }
 
   /** Starts the traffic's thread; resolves when it has read the roads. */
   function run() {
-    const thread = new Worker(new URL('./worker.ts', import.meta.url), { workerData: { file, count, models } });
+    // Who is here already goes with it: the first cars are put into the city before the first step is asked for.
+    const thread = new Worker(code, { workerData: { file, count, models, players: where() } });
     worker = thread;
     ready = busy = false;
+    waited = 0;
     return new Promise<void>((done, failed) => {
       thread.on('message', (cars: Float64Array | null) => {
         if (cars) {
@@ -138,6 +157,8 @@ export function trafficFeature(file: string | undefined, count: number): GameFea
         answer = undefined;
         show(new Float64Array());
         ready = false;
+        waited = 0;
+        replaced = true;
         if (restarts++ < 3)
           run().catch(() => {
             lost = true;
@@ -160,7 +181,18 @@ export function trafficFeature(file: string | undefined, count: number): GameFea
     leave: (p) => void players.delete(p.body),
     tick(dt) {
       if (lost) throw new Error('the traffic is gone'); // counted in /health
-      if (!ready || !players.size) return; // nobody to see it
+      if (replaced) {
+        replaced = false;
+        throw new Error('the traffic thread was lost and is started again');
+      }
+      if (!players.size) return; // nobody to see it
+      // A thread that hangs does not end by itself, and every car would stand for ever.
+      if ((!ready || busy) && (waited += dt) > (ready ? SILENT : READING)) {
+        console.error(`the traffic has not answered for ${waited.toFixed(1)} s: its thread is ended`);
+        waited = 0;
+        void worker?.terminate();
+      }
+      if (!ready) return;
       if (answer) show(answer);
       answer = undefined;
       due += dt;
@@ -168,6 +200,7 @@ export function trafficFeature(file: string | undefined, count: number): GameFea
       // A step longer than this would jump cars past what they should stop for.
       worker?.postMessage(ask(Math.min(due, 0.1)));
       due = 0;
+      waited = 0;
       busy = true;
     },
     async stop() {

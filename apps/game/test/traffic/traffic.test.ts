@@ -335,3 +335,49 @@ test('a lane change never strays from the two lanes, however they are cut in a b
   }
   assert.deepEqual(path.at(-1), [500, 0, 3.5]);
 });
+
+test('a car standing well ahead in the other lane stops a lane change', () => {
+  // A straight road of two lanes one way, far longer than a change.
+  const at = { a: [0, 0], b: [400, 0] };
+  const roads = new Roads([road('a', 'b', at, [2, 0], 'primary')]);
+  let tried = 0;
+  for (let seed = 1; seed < 40 && tried < 3; seed++) {
+    const t = new Traffic({ roads, models: fleet(), count: 1, seed }),
+      car = t.cars[0],
+      p = car.on ? t.pose(car) : undefined;
+    if (!p || p.x > 300) continue;
+    tried++;
+    const lane = () => car.legs.at(-1)!.lane,
+      before = lane(),
+      overtake = () => (t as unknown as { overtake(c: typeof car): void }).overtake(car);
+    // 24 m ahead in the other lane: past the 14 m of the change, within the 15 m looked at beyond it.
+    t.obstacles([{ x: p.x + 24, y: 0, z: -p.z, yaw: p.yaw, speed: 0, length: 4.5, width: 1.8 }]);
+    overtake();
+    assert.equal(lane(), before, `cut in behind a standing car, seed ${seed}`);
+    t.obstacles([]);
+    overtake();
+    assert.notEqual(lane(), before, `never changes, seed ${seed}`);
+  }
+  assert.equal(tried, 3);
+});
+
+test('a traffic thread that dies or hangs is replaced three times, and /health is told', async () => {
+  for (const how of ['crash', 'hang']) {
+    const world = new World(),
+      feature = trafficFeature(how, 5, new URL('./broken-worker.ts', import.meta.url));
+    await feature.start!({ world, now: () => 0 } as unknown as GameCtx);
+    feature.join!({ body: world.add(0, 0, 0, 0) } as unknown as Player);
+    const said: string[] = [];
+    for (let i = 0; i < 500 && !said.includes('the traffic is gone'); i++) {
+      try {
+        feature.tick!(1); // a second a tick: the deadline comes without waiting for it
+      } catch (e) {
+        said.push((e as Error).message);
+      }
+      await new Promise((done) => setTimeout(done, 10));
+    }
+    await feature.stop!();
+    const again = 'the traffic thread was lost and is started again';
+    assert.deepEqual(said, [again, again, again, 'the traffic is gone'], how);
+  }
+});

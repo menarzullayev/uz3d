@@ -639,10 +639,10 @@ export class Traffic {
    * A player has been put down here: whoever stands this close starts somewhere else, or would be inside the player's
    * car.
    */
-  vacate(x: number, z: number, radius = 12) {
-    // With somebody else near enough to see, only what would stand inside the car put down goes: the rest stay, not to
+  vacate(x: number, z: number, length = 4.5, radius = 12) {
+    // With somebody else near enough to see, only what would stand inside the vehicle put down goes: the rest stay, not to
     // vanish before their eyes. The one put down is one of the focus.
-    if (this.focus().filter(([px, pz]) => Math.hypot(px - x, pz - z) < 150).length > 1) radius = 2.5;
+    if (this.focus().filter(([px, pz]) => Math.hypot(px - x, pz - z) < 150).length > 1) radius = length / 2 + 0.25;
     for (const car of this.cars) {
       if (!car.on) continue;
       const p = this.pose(car);
