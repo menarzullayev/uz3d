@@ -3,6 +3,7 @@ export * from './explore.ts';
 export * from './jobs.ts';
 export * from './ledger.ts';
 export * from './level.ts';
+export * from './mahalla.ts';
 export * from './messages.ts';
 export * from './play.ts';
 export * from './property.ts';

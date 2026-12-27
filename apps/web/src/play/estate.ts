@@ -8,6 +8,7 @@ import { ribbon } from './ribbon.ts';
 
 type View = Extract<PlayEvent, { type: 'building' }>;
 type Estate = Extract<PlayEvent, { type: 'estate' }>;
+type Hashar = Extract<PlayEvent, { type: 'mahalla' }>;
 
 export function createEstateCard(
   ctx: Ctx,
@@ -31,6 +32,7 @@ export function createEstateCard(
   info.setAttribute('aria-live', 'polite');
   let view: View | undefined;
   let estate: Estate | undefined;
+  let hashar: Hashar | undefined;
 
   const look = () => send({ type: 'property', do: 'look' });
   const collect = () => send({ type: 'property', do: 'collect' });
@@ -39,6 +41,7 @@ export function createEstateCard(
       send({ type: 'property', do: view.owner === 'mine' ? 'sell' : 'buy', building: view.id });
     }
   };
+  const mahalla = add('p', card);
   const looking = button(card, look);
   const dealing = button(card, deal);
   const collecting = button(card, collect);
@@ -60,6 +63,11 @@ export function createEstateCard(
           estate ? t('play.property.count', { count: estate.owned.length, limit: estate.limit }) : '',
         ].join(' ')
       : '';
+    // Only somebody with a home has a mahalla.
+    mahalla.textContent =
+      hashar && estate?.owned.length
+        ? t(hashar.paid ? 'play.mahalla.done' : 'play.mahalla.progress', { done: hashar.done, jobs: hashar.jobs })
+        : '';
     looking.textContent = t('play.property.look');
     dealing.hidden = !view || view.owner === 'taken';
     dealing.textContent = view ? t(view.owner === 'mine' ? 'play.property.sell' : 'play.property.buy') : '';
@@ -84,6 +92,7 @@ export function createEstateCard(
       if (e.type === 'me') view = undefined;
       else if (e.type === 'building') view = e;
       else if (e.type === 'estate') estate = e;
+      else if (e.type === 'mahalla') hashar = e;
       else return;
       draw();
     },

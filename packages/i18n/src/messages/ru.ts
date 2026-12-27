@@ -137,6 +137,8 @@ export default {
   'play.refused.not-yours': 'Это здание не ваше.',
   'play.refused.too-soon': 'Подождите немного.',
   'play.refused.nothing-due': 'Пока нечего собрать: аренду с здания можно брать раз в час.',
+  'play.mahalla.progress': 'Хашар махалли: {done} из {jobs} заданий.',
+  'play.mahalla.done': 'Хашар махалли выполнен, спасибо!',
   'place.amir-temur': 'Сквер Амира Темура',
   'story.amir-temur': 'Центр города. С 1993 года посреди сквера стоит памятник Амиру Темуру.',
   'place.temurid-museum': 'Музей истории Темуридов',

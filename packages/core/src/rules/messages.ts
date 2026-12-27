@@ -27,6 +27,8 @@ export const playEvent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('me'), balance: whole, xp: whole, level: whole }),
   z.object({ type: z.literal('money'), delta: whole, balance: whole, reason: z.enum(REASONS) }),
   z.object({ type: z.literal('xp'), gained: whole, total: whole }),
+  /** The hashar of one's mahalla this week: jobs done of those needed, and whether it has been shared out. */
+  z.object({ type: z.literal('mahalla'), done: whole, jobs: whole, paid: z.boolean() }),
   z.object({ type: z.literal('level'), level: whole }),
   /** The holidays on now: said when this changes, and with `me` when any is on. */
   z.object({ type: z.literal('events'), on: z.array(z.enum(EVENT_CODES)) }),

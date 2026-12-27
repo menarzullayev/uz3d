@@ -137,6 +137,8 @@ export default {
   'play.refused.not-yours': 'This building is not yours.',
   'play.refused.too-soon': 'Please wait a moment.',
   'play.refused.nothing-due': 'Nothing to collect right now: each building pays out at most once an hour.',
+  'play.mahalla.progress': 'Mahalla hashar: {done} of {jobs} jobs.',
+  'play.mahalla.done': 'The mahalla hashar is done, thank you!',
   'place.amir-temur': 'Amir Temur Square',
   'story.amir-temur':
     'The centre of the city. A statue of Amir Temur has stood in the middle of the square since 1993.',

@@ -136,6 +136,8 @@ export default {
   'play.refused.not-yours': 'Bu bino sizniki emas.',
   'play.refused.too-soon': 'Biroz kuting.',
   'play.refused.nothing-due': 'Ijarani hozirça yiğib bölmaydi: har bir binodan soatiga bir marta.',
+  'play.mahalla.progress': 'Mahalla haşari: {done} / {jobs} iş.',
+  'play.mahalla.done': 'Mahalla haşari bajarildi, rahmat!',
   'place.amir-temur': 'Amir Temur xiyoboni',
   'story.amir-temur': 'Şahar markazi. 1993-yildan xiyobon ortasida Amir Temur haykali turibdi.',
   'place.temurid-museum': 'Temuriylar tarixi muzeyi',
