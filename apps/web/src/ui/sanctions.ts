@@ -16,7 +16,9 @@ const WARNED_MS = 30 * 86_400_000;
 /** Those that still matter: in force, or appealed and waiting or just answered. */
 export const current = (all: readonly Sanction[], now: number): Sanction[] =>
   all.filter((s) => {
-    if (s.appeal) return s.appeal === 'pending' || now - Date.parse(s.from) < WARNED_MS;
+    if (s.appeal === 'pending') return true;
+    // an answer is worth reading for a while; after that, a sanction that stays is shown as long as it holds
+    if (s.appeal && now - Date.parse(s.from) < WARNED_MS) return true;
     if (s.revokedAt) return false;
     if (s.kind === 'warning') return now - Date.parse(s.from) < WARNED_MS;
     return !s.until || Date.parse(s.until) > now;

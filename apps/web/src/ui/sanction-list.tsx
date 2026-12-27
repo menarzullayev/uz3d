@@ -2,10 +2,17 @@
 import { type Key, type Lang, translate } from '@uz3d/i18n';
 import { useEffect, useState } from 'react';
 import type { Account } from '../net/account.ts';
-import { why } from './my-data.ts';
+import { type Reply, why } from './my-data.ts';
 import { current, type Sanction } from './sanctions.ts';
 
-export function SanctionList({ lang, account }: { lang: Lang; account: Account }) {
+interface Props {
+  lang: Lang;
+  account: Account;
+  /** The window's account is no longer this one, or is signed in no more: it asks who is there and says why. */
+  lost(reply: Reply): void;
+}
+
+export function SanctionList({ lang, account, lost }: Props) {
   const t = (key: Key, values?: Record<string, string>) => translate(lang, key, values);
   const [list, setList] = useState<Sanction[]>([]);
   const [note, setNote] = useState<Key>();
@@ -13,10 +20,14 @@ export function SanctionList({ lang, account }: { lang: Lang; account: Account }
   // Chrome writes Uzbek dates like English ones; Russian writes them as Uzbek does
   const date = new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'ru', { dateStyle: 'short', timeStyle: 'short' });
 
+  const fail = (reply: Reply) => {
+    if (reply === 'switched' || (typeof reply !== 'string' && reply.status === 401)) lost(reply);
+    else setNote(why(reply));
+  };
   const load = async () => {
     const reply = await account.request('GET', '/me/sanctions');
     if (typeof reply !== 'string' && reply.status === 200) setList(current(reply.data as Sanction[], Date.now()));
-    else setNote(why(reply));
+    else fail(reply);
   };
   useEffect(() => {
     void load();
@@ -25,11 +36,13 @@ export function SanctionList({ lang, account }: { lang: Lang; account: Account }
   const appeal = async (id: string, body: string) => {
     setBusy(true);
     const reply = await account.request('POST', `/me/sanctions/${encodeURIComponent(id)}/appeal`, { body });
-    // 409: it has been appealed, from another device for one
-    if (typeof reply !== 'string' && (reply.status === 201 || reply.status === 409)) {
+    // 409: it has been appealed, from another device for one, and the list says how that stands
+    if (typeof reply !== 'string' && reply.status === 409) await load();
+    else if (typeof reply !== 'string' && reply.status === 201) {
+      // marked here: a list that then fails to load must not say the appeal failed
+      setList((all) => all.map((s) => (s.id === id ? { ...s, appeal: 'pending' } : s)));
       setNote('sanction.appeal.sent');
-      await load();
-    } else setNote(why(reply));
+    } else fail(reply);
     setBusy(false);
   };
 

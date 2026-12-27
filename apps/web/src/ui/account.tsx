@@ -147,7 +147,7 @@ function AccountWindow({ lang, account, line, onClose }: Props) {
       <div className="uz-account">
         {me === null && <p>{t('account.loading')}</p>}
         {me === undefined && <p>{t(none ? 'account.none' : closed ? 'net.closed.text' : 'account.away')}</p>}
-        {me === undefined && !none && !closed && (
+        {me === undefined && !none && (
           <button type="button" className="uz-btn" onClick={ask}>
             {t('account.retry')}
           </button>
@@ -161,7 +161,18 @@ function AccountWindow({ lang, account, line, onClose }: Props) {
         )}
         <p role="status">{said ? t(said) : ''}</p>
 
-        {me && <SanctionList key={me.code} lang={lang} account={account} />}
+        {me && (
+          <SanctionList
+            key={me.code}
+            lang={lang}
+            account={account}
+            // not `ask`: it takes the account off the screen, and what was being written with it
+            lost={(reply) => {
+              setSaid(why(reply));
+              void account.me().then(setMe);
+            }}
+          />
+        )}
 
         {me?.declared && <p>{t(me.age === 'adult' ? 'account.age.adult' : 'account.age.teen')}</p>}
         {me && !me.declared && (

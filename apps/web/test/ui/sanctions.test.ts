@@ -24,12 +24,13 @@ test('only the sanctions that still matter are shown', () => {
       one('overturned', { revokedAt: '2027-05-31T00:00:00Z', appeal: 'overturned' }),
       one('waiting', { from: '2027-01-01T00:00:00Z', until: '2027-01-02T00:00:00Z', appeal: 'pending' }),
       one('warned', { kind: 'warning', until: null }),
+      one('appeal-refused', { kind: 'permanent_ban', from: '2027-01-01T00:00:00Z', until: null, appeal: 'upheld' }),
       one('old-warning', { kind: 'warning', from: '2027-01-01T00:00:00Z', until: null }),
     ],
     NOW,
   );
   assert.deepEqual(
     shown.map((s) => s.id),
-    ['in-force', 'forever', 'overturned', 'waiting', 'warned'],
+    ['in-force', 'forever', 'overturned', 'waiting', 'warned', 'appeal-refused'],
   );
 });

@@ -10,7 +10,7 @@ export default {
   'net.elsewhere.text': 'Hozir bu akkaunt boşqa oyna yoki qurilmada öynayapti.',
   'net.elsewhere.action': 'Şu yerda öynaş',
   'net.closed.title': 'Şaharga kirib bölmaydi',
-  'net.closed.text': 'Bu akkaunt yopilgan yoki yoş çeklovidan ötmaydi.',
+  'net.closed.text': 'Bu akkaunt yopilgan yoki yoş çeklovidan ötmaydi. Jazo bölsa, sababi va ariza hisob oynasida.',
   'net.old.title': 'Öyin yangilandi',
   'net.old.text': 'Davom etiş uçun sahifani qayta yuklang.',
   'net.old.action': 'Qayta yuklaş',

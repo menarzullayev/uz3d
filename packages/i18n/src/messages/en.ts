@@ -11,7 +11,8 @@ export default {
   'net.elsewhere.text': 'This account is now playing in another window or on another device.',
   'net.elsewhere.action': 'Play here',
   'net.closed.title': 'You cannot enter the city',
-  'net.closed.text': 'This account is closed, or does not meet the age limit.',
+  'net.closed.text':
+    'This account is closed or does not meet the age limit. If it is a sanction, its reason and the appeal are in the account window.',
   'net.old.title': 'The game has been updated',
   'net.old.text': 'Reload the page to carry on.',
   'net.old.action': 'Reload',
