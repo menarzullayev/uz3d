@@ -1,9 +1,13 @@
 // Where everybody is, and who sees whom. No network code here, so it can be tested and measured alone.
 import { type Appearance, Flag, type InputMsg, MAX_SEEN, type Seen, SIGHT } from '@uz3d/core';
 import { plateFor } from '@uz3d/core/physics/plates';
+import { VEHICLES } from '@uz3d/core/physics/vehicles';
+import type { Ground } from './ground.ts';
 
-/** Faster than any vehicle in the game, m/s. */
-const TOP_SPEED = 75;
+/** A fifth over the fastest vehicle of the table, for downhill and for being shoved, m/s. */
+const TOP_SPEED = (1.2 * Math.max(...Object.values(VEHICLES).map((v) => v.top))) / 3.6;
+/** Nothing one stands or drives on is this far above or below the ground, metres: decks and metro halls reach 10. */
+const STOREYS = 16;
 /** Faster than anybody runs, m/s. */
 const TOP_WALK = 9;
 /** How far from its car a person can still get in, metres. */
@@ -65,6 +69,11 @@ export class World {
   private readonly found: Body[] = [];
   private readonly players: Nearest = { list: [], distance: [] };
   private readonly others: Nearest = { list: [], distance: [] };
+  private readonly ground: Ground;
+
+  constructor(ground: Ground = () => undefined) {
+    this.ground = ground;
+  }
 
   /** Players, traffic and walkers alike. Who moves a body by hand sets x, y, z, yaw, speed and flags directly. */
   add(x: number, y: number, z: number, now: number, look: Look = STRANGER): Body {
@@ -150,6 +159,13 @@ export class World {
     b.door = now;
   }
 
+  /** Flying over the city or hiding under it. One who is off already may come back, and only come back. */
+  private aloft(b: Body, m: InputMsg) {
+    const off = (p: { x: number; y: number; z: number }) => Math.abs(p.y - (this.ground(p.x, p.z) ?? p.y));
+    const far = off(m);
+    return far > STOREYS && far >= off(b);
+  }
+
   /**
    * Accepts the claimed position only if the body could have got there. Every body has a store of metres that fills with time
    * and is used up by moving, so many small steps get no farther than one big one.
@@ -166,7 +182,7 @@ export class World {
     b.climb = Math.min(TOP_CLIMB * BANK, b.climb + TOP_CLIMB * seconds);
     const step = Math.hypot(m.x - b.x, m.z - b.z);
     const up = Math.abs(m.y - b.y);
-    if (step > b.metres || up > b.climb || Math.abs(m.x) > EDGE || Math.abs(m.z) > EDGE) {
+    if (step > b.metres || up > b.climb || Math.abs(m.x) > EDGE || Math.abs(m.z) > EDGE || this.aloft(b, m)) {
       b.refused++;
       return false;
     }
