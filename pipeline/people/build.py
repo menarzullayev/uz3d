@@ -97,7 +97,9 @@ def colour_of(body, rgb):
     base = luminance(hex_rgb(BASE[body][name]))
     shade = max(0.25, min(2.0, (luminance(rgb) + 12) / (base + 12)))
     if name == 'bottom':
-        shade = max(shade, 0.94)  # the sources paint folds nearly black: seen as bands at the knees and hips
+        # The sources paint folds nearly black, seen as bands at the knees and hips, and worn patches lighter than
+        # the cloth, seen as squares on the woman's jeans.
+        shade = min(max(shade, 0.94), 1.0)
     return (round(shade / 2 * 255), 0, 0, REGIONS[name])
 
 
@@ -508,7 +510,17 @@ def write_glb(path, meshes, anim, extras):
     blob = bytearray()
     views, accessors, gmeshes, nodes = [], [], [], []
 
+    stored = {}
+
     def view(data, target=None):
+        # The same bytes twice (a child's jacket at two ages) lie in the file once. Every mesh keeps accessors of its
+        # own, so a loader still gives each its own geometry.
+        key = (bytes(data), target)
+        if key not in stored:
+            stored[key] = write(*key)
+        return stored[key]
+
+    def write(data, target):
         while len(blob) % 4:
             blob.append(0)
         v = dict(buffer=0, byteOffset=len(blob), byteLength=len(bytes(data)))
