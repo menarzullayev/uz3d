@@ -112,6 +112,7 @@ export default {
   'map.km': '{n} км',
   'foot.leave': 'Выйти из машины',
   'foot.enter': 'Сесть в машину',
+  'foot.clothes': 'Сменить одежду',
   'hud.car': 'Машина',
   'hud.car.change': 'Сменить машину',
   'hud.paint': 'Цвет',

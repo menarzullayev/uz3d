@@ -1,0 +1,36 @@
+# The one published port of the test server: the client, the heavy files, and the two servers behind it.
+# Plain HTTP on the network of the house only; a public address gets HTTPS from the tunnel.
+{
+	auto_https off
+	admin off
+}
+
+:80 {
+	encode zstd gzip
+	handle /ws {
+		reverse_proxy uz3d-game:4500
+	}
+	handle /health/game {
+		rewrite * /health
+		reverse_proxy uz3d-game:4500
+	}
+	handle_path /api/* {
+		reverse_proxy uz3d-api:4600
+	}
+	# /assets/ holds both: the heavy files from outside the repository, and the built client's own scripts
+	@heavy {
+		path /assets/*
+		file {
+			root /heavy
+		}
+	}
+	handle @heavy {
+		root * /heavy
+		header Cache-Control no-cache
+		file_server
+	}
+	handle {
+		root * /srv
+		file_server
+	}
+}

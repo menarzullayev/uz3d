@@ -1,6 +1,6 @@
 // The player's car: keys and touch, the chase camera, and the driving physics of @uz3d/core.
 import { Flag } from '@uz3d/core';
-import { drivingPhysics, type Input, type Level, type Prop } from '@uz3d/core/physics';
+import type { Input, Level, Prop } from '@uz3d/core/physics';
 import { VEHICLES, type VehicleKey, type VehicleSpec } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
@@ -11,6 +11,8 @@ import { followTiles } from './tiles.ts';
 
 declare module '../engine/feature.ts' {
   interface Services {
+    /** Height of the ground at a place, metres; undefined where its tile is not there (yet). */
+    ground: (x: number, z: number) => number | undefined;
     player: {
       position: THREE.Vector3;
       yaw: number;
@@ -80,6 +82,8 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
   };
   const asked = ctx.params.get('car') ?? '';
   let kind = (fleet.info[asked] ? asked : 'cobalt') as VehicleKey;
+  // The physics engine is 4.5 MB: loaded on demand, so that nothing else waits for it.
+  const { drivingPhysics } = await import('@uz3d/core/physics');
   const physics = await drivingPhysics(level, kind);
   // Lights stand where the streamed city has them; the small first city has none.
   const signals = tiled ? drawSignals(ctx) : undefined;
@@ -100,6 +104,7 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
     onFoot: false,
   };
   ctx.provide('player', player);
+  ctx.provide('ground', (x, z) => physics.ground(x, z)?.y);
   const choose = () => {
     void fleet.player(kind, PAINT[paint]);
     byId('car').textContent = fleet.info[kind].name;
@@ -216,7 +221,8 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
     signals?.update();
     if (player.onFoot) {
       // Nothing may push the car: for the server it stands where it was left, and only there one gets in again.
-      player.gas = player.steer = player.flags = 0;
+      // The flags of somebody on foot are written by `people`.
+      player.gas = player.steer = 0;
       return;
     }
     input.gas = +keys.has('w');
