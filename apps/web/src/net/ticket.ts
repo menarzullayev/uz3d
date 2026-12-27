@@ -5,12 +5,10 @@ const KEY = 'uz3d.session';
 const SIGNED = 'uz3d.signed-in';
 
 /**
- * `store` is asked every time: a browser may refuse storage, then the session lives as long as the page.
- * `locks` lets several windows take turns, so that they end up with one account and not one each.
- * The answer: a ticket; `undefined` when there is no account service to talk to now; `null` when the account is closed;
- * `false` when the session of a signed-in account has ended and the player has to sign in again.
+ * The session of this browser. `store` is asked every time, because another window may have written meanwhile. The
+ * memory of the page stands in when storage is refused or full.
  */
-export function accounts(api: string, store: () => Storage, ask: typeof fetch = fetch, locks = navigator.locks) {
+export function keptSession(store: () => Storage) {
   // a function, not a generic arrow: the translation check reads this file as TSX
   function keep<T>(f: (s: Storage) => T) {
     try {
@@ -19,9 +17,42 @@ export function accounts(api: string, store: () => Storage, ask: typeof fetch = 
       return undefined;
     }
   }
-  /** For when storage is refused. */
   let mine: string | undefined;
   let signed = false;
+  return {
+    get(): string | undefined {
+      mine = keep((s) => s.getItem(KEY)) ?? mine;
+      return mine;
+    },
+    set(token: string) {
+      mine = token;
+      keep((s) => s.setItem(KEY, token));
+    },
+    /** Only the named one: without locks another window may have saved a new one meanwhile. */
+    drop(token: string) {
+      mine = undefined;
+      if (keep((s) => s.getItem(KEY)) === token) keep((s) => s.removeItem(KEY));
+    },
+    signed: () => !!keep((s) => s.getItem(SIGNED)) || signed,
+    mark(real: boolean) {
+      signed = real;
+      keep((s) => (real ? s.setItem(SIGNED, '1') : s.removeItem(SIGNED)));
+    },
+  };
+}
+export type Kept = ReturnType<typeof keptSession>;
+
+/** One window at a time changes the session. No locks outside a secure context (a page over plain http). */
+export function locked<T>(locks: LockManager | undefined, work: () => Promise<T>): Promise<T> {
+  return locks ? (locks.request(KEY, work) as Promise<T>) : work();
+}
+
+/**
+ * Locks let several windows take turns, so that they end up with one account and not one each.
+ * The answer: a ticket; `undefined` when there is no account service to talk to now; `null` when the account is closed;
+ * `false` when the session of a signed-in account has ended and the player has to sign in again.
+ */
+export function accounts(api: string, kept: Kept, ask: typeof fetch = fetch, locks = navigator.locks) {
   const post = (path: string, bearer?: string) =>
     ask(api + path, {
       method: 'POST',
@@ -33,40 +64,30 @@ export function accounts(api: string, store: () => Storage, ask: typeof fetch = 
     try {
       // the second round is for a session that has ended: then a new guest is made
       for (let round = 0; round < 2; round++) {
-        // read every time: another window may have made or renewed the account
-        let token = keep((s) => s.getItem(KEY)) ?? mine;
+        let token = kept.get();
         if (!token) {
-          // a new guest here would look like the old account with its money and home gone; the memory counts too,
-          // because storage may be refused or full
-          if (keep((s) => s.getItem(SIGNED)) || signed) return false;
+          // a new guest here would look like the old account with its money and home gone
+          if (kept.signed()) return false;
           const made = await post('/auth/guest');
           if (!made.ok) return undefined;
-          const fresh = ((await made.json()) as { token: string }).token;
-          keep((s) => s.setItem(KEY, fresh));
-          token = fresh;
+          token = ((await made.json()) as { token: string }).token;
+          kept.set(token);
         }
-        mine = token;
         const r = await post('/game/ticket', token);
         if (r.status === 403) return null; // no new account instead of a closed one
         if (r.status !== 401) {
           if (!r.ok) return undefined;
           const { ticket, guest } = (await r.json()) as { ticket: string; guest?: boolean };
           // a service that does not say must not turn a guest into somebody who cannot start again
-          if (typeof guest === 'boolean') {
-            signed = !guest;
-            keep((s) => (guest ? s.removeItem(SIGNED) : s.setItem(SIGNED, '1')));
-          }
+          if (typeof guest === 'boolean') kept.mark(!guest);
           return ticket;
         }
-        mine = undefined;
-        // only the refused one: without locks another window may have saved a new one meanwhile
-        if (keep((s) => s.getItem(KEY)) === token) keep((s) => s.removeItem(KEY));
+        kept.drop(token);
       }
     } catch {
       // offline or too slow: the next connection tries again
     }
     return undefined;
   };
-  // no locks outside a secure context (a page over plain http)
-  return (): Promise<string | false | null | undefined> => (locks ? locks.request(KEY, pass) : pass());
+  return () => locked(locks, pass);
 }

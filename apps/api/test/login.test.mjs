@@ -5,6 +5,8 @@ import { createServer } from 'node:http';
 import { after, before, test } from 'node:test';
 import { exportJWK, exportSPKI, generateKeyPair, SignJWT } from 'jose';
 import pg from 'pg';
+import { account } from '../../web/src/net/account.ts';
+import { keptSession, accounts as tickets } from '../../web/src/net/ticket.ts';
 import { createApp } from '../dist/app.js';
 import { IdTokens, issuer } from '../dist/providers.js';
 
@@ -269,4 +271,89 @@ test('without a client id a provider is off; when its keys cannot be had it says
   assert.equal(down.status, 503);
   assert.equal(down.body.message, 'google cannot be reached');
   keysStatus = 200;
+});
+
+test("the menus' account service: sign in keeps the guest, sign out, the other account, age", async () => {
+  const saved = new Map();
+  const kept = keptSession(() => ({
+    getItem: (k) => saved.get(k) ?? null,
+    setItem: (k, v) => saved.set(k, v),
+    removeItem: (k) => saved.delete(k),
+  }));
+  let given;
+  let answer;
+  const libraries = {
+    google: { initialize: (o) => (given = o), renderButton() {} },
+    telegram: { auth: (o, f) => ((given = o), answer().then(f)) },
+  };
+  let changes = 0;
+  const locks = { request: (_, f) => f() };
+  const menu = account({
+    api: url,
+    kept,
+    ids: { google: 'our-site', telegram: '4242' },
+    changed: () => changes++,
+    load: async (p) => libraries[p],
+    locks,
+  });
+  assert.deepEqual(menu.providers, ['google', 'telegram']);
+  assert.equal(await menu.me(), undefined);
+  await tickets(url, kept, fetch, locks)(); // the first visit makes a guest
+  const guest = await menu.me();
+  assert.equal(guest.state, 'guest');
+
+  const google = async (sub) => {
+    let done;
+    const result = new Promise((ok) => (done = ok));
+    await menu.google({}, done);
+    given.callback({ credential: await idToken(sub, { nonce: given.nonce }) });
+    return result;
+  };
+  const before = kept.get();
+  const signed = await google('menu-player');
+  assert.ok(signed.ok, JSON.stringify(signed));
+  assert.deepEqual([signed.me.code, signed.me.state], [guest.code, 'active']);
+  assert.notEqual(kept.get(), before);
+  assert.deepEqual([kept.signed(), changes], [true, 1]);
+
+  const press = await menu.telegram((r) => (answer.result = r));
+  answer = async () => ({
+    id_token: await idToken('menu-telegram', { iss: 'https://oauth.example', aud: '4242', nonce: given.nonce }),
+  });
+  let done;
+  const linked = new Promise((ok) => (done = ok));
+  (await menu.telegram(done))();
+  assert.ok((await linked).ok);
+  answer = async () => ({ error: 'popup_closed' });
+  const closed = new Promise((ok) => (done = ok));
+  (await menu.telegram(done))();
+  assert.deepEqual(await closed, { ok: false, why: 'failed' });
+  assert.equal(typeof press, 'function');
+
+  assert.deepEqual(await menu.declareAge('2000-02-30'), { ok: false, why: 'invalid' });
+  const aged = await menu.declareAge('2000-02-01');
+  assert.deepEqual([aged.ok, aged.me.age, aged.me.declared], [true, 'adult', true]);
+  assert.deepEqual(await menu.declareAge('2015-01-01'), { ok: false, why: 'age-given' });
+
+  const own = kept.get();
+  await menu.logout();
+  assert.deepEqual([kept.get(), kept.signed(), await menu.me()], [undefined, false, undefined]);
+  assert.equal((await call('/me', { method: 'GET', token: own })).status, 401, 'the session is ended for all');
+
+  await tickets(url, kept, fetch, locks)();
+  assert.notEqual((await menu.me()).code, guest.code);
+  assert.deepEqual(await google('menu-player'), { ok: false, why: 'other-account' });
+  await menu.logout();
+  const back = await google('menu-player');
+  assert.equal(back.me.code, guest.code, 'the account is where it was left');
+  // an ended session does not stand in the way of signing in
+  await call('/auth/logout', { token: kept.get() });
+  assert.equal((await google('menu-player')).me.code, guest.code);
+
+  const off = account({ api: url, kept, ids: {}, changed() {}, locks });
+  assert.deepEqual(off.providers, []);
+  await assert.rejects(
+    off.google({}, () => {}),
+    /no client id/,
+  );
 });

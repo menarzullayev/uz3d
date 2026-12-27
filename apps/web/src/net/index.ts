@@ -14,8 +14,9 @@ import {
   writeSlow,
 } from '@uz3d/core';
 import type { Ctx, Feature } from '../engine/feature.ts';
+import { type Account, account } from './account.ts';
 import { Claims, Smoother } from './smooth.ts';
-import { accounts } from './ticket.ts';
+import { accounts, keptSession } from './ticket.ts';
 
 export interface Remote extends Seen {
   look: Appearance;
@@ -46,6 +47,8 @@ export interface Place {
 declare module '../engine/feature.ts' {
   interface Services {
     link: Link;
+    /** Not there when the build has no account service: take it with `find`. */
+    account: Account;
   }
   interface Events {
     /** The server decides where the player is: at the start, and when a movement was not accepted. */
@@ -99,7 +102,8 @@ function start(ctx: Ctx) {
     else if (m.type === 'error' && m.code === 'elsewhere') state = 'elsewhere';
     for (const f of heard.get(m.type) ?? []) f(m as never);
   };
-  const ticket = API ? accounts(API, () => localStorage) : undefined;
+  const kept = keptSession(() => localStorage);
+  const ticket = API ? accounts(API, kept) : undefined;
   const connect = async () => {
     if (state === 'in') state = 'connecting';
     // asked right before the line is opened: a ticket lives for a minute and works once
@@ -137,6 +141,29 @@ function start(ctx: Ctx) {
     };
   };
   if (ADDRESS) void connect();
+  /** The account has changed: the line starts again with its ticket. */
+  const restart = () => {
+    if (!ADDRESS || state === 'old') return;
+    const stopped = state === 'signed-out' || state === 'closed' || state === 'elsewhere';
+    state = 'connecting';
+    // an open line is closed and comes back by itself; a stopped one has to be asked
+    if (ws && ws.readyState <= WebSocket.OPEN) ws.close();
+    else if (stopped) void connect();
+  };
+  if (API) {
+    ctx.provide(
+      'account',
+      account({
+        api: API,
+        kept,
+        ids: {
+          google: import.meta.env.VITE_GOOGLE_CLIENT_ID,
+          telegram: import.meta.env.VITE_TELEGRAM_CLIENT_ID,
+        },
+        changed: restart,
+      }),
+    );
+  }
 
   frame = (dt) => {
     remotes = smooth.sample(performance.now()).flatMap((s) => {
