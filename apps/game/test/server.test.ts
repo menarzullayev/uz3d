@@ -50,6 +50,8 @@ const jobs: GameFeature = {
 const clockwork: GameFeature = { name: 'clockwork', start: () => void log.push('start clockwork') };
 before(async () => {
   server = await startServer({
+    // the two seconds a newcomer waits have their own test
+    chatAfter: 0,
     host: '127.0.0.1',
     port: 0,
     maxPlayers: 3,
@@ -297,6 +299,7 @@ test('features are found by folder', async () => {
 });
 
 const plain = {
+  chatAfter: 0,
   host: '127.0.0.1',
   port: 0,
   maxPlayers: 5,
@@ -694,5 +697,57 @@ test('adults and those under 18 do not hear each other, and an age said anew cou
   await until(() => again.heard().includes('to a grown one'), 'heard by the adults now');
   await new Promise((r) => setTimeout(r, 200));
   assert.deepEqual(again.heard(), ['to a grown one']);
+  await s.stop();
+});
+
+const named = async (token: string | undefined) => ({
+  account: token!,
+  guest: false,
+  name: token!,
+  code: `code-${token}`,
+  adult: true,
+});
+
+async function arrive(port: number, token: string) {
+  const c = await connect(port);
+  c.say({ type: 'hello', protocol: PROTOCOL, token });
+  const { id } = await until(() => c.slow.find((m) => m.type === 'welcome'), 'welcome');
+  const lines = () => c.slow.flatMap((m) => (m.type === 'chat' ? [m] : []));
+  return { ...c, id, lines };
+}
+
+test('a line comes with who says it, also between two who are on a bus and are not drawn', async () => {
+  const s = await startServer({ ...plain, identify: named });
+  const [a, b] = [await arrive(s.port, 'a'), await arrive(s.port, 'b')];
+  const place = { x: 0, y: 0, z: 0, yaw: 0 };
+  for (const { id } of [a, b]) s.world.bodies.get(id)!.held = { off: place, stop: place };
+  // who is near is as of the last tick
+  await new Promise((r) => setTimeout(r, 200));
+  const before = b.slow.length;
+  a.say({ type: 'chat', text: 'on the bus' });
+  const line = await until(() => b.lines()[0], 'heard on the bus');
+  assert.deepEqual([line.from, line.name, line.code], [a.id, 'a', 'code-a']);
+  // one's own line has nothing to report or block by
+  assert.deepEqual([a.lines()[0]!.name, a.lines()[0]!.code], ['a', undefined]);
+  // and who was never drawn has been told who speaks, before the line
+  const since = b.slow.slice(before);
+  const told = since.findIndex((m) => m.type === 'seen' && m.list.some((l) => l.id === a.id && l.code === 'code-a'));
+  assert.ok(told >= 0 && told < since.indexOf(line));
+  await s.stop();
+});
+
+test('a newcomer waits two seconds before their first line', async () => {
+  const s = await startServer({ ...plain, chatAfter: undefined, identify: named });
+  const listener = await arrive(s.port, 'listener');
+  const newcomer = await arrive(s.port, 'newcomer');
+  newcomer.say({ type: 'chat', text: 'at once' });
+  await until(() => newcomer.slow.some((m) => m.type === 'error' && m.code === 'chat-too-fast'), 'refused', 1500);
+  await new Promise((r) => setTimeout(r, 2100));
+  newcomer.say({ type: 'chat', text: 'later' });
+  await until(() => listener.lines().length, 'heard');
+  assert.deepEqual(
+    listener.lines().map((l) => l.text),
+    ['later'],
+  );
   await s.stop();
 });

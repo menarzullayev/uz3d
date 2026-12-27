@@ -219,7 +219,17 @@ export const slowFromServer = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('seen'), list: z.array(appearance) }),
   z.object({ type: z.literal('gone'), ids: z.array(z.number().int()) }),
-  z.object({ type: z.literal('chat'), from: z.number().int(), text: z.string() }),
+  /**
+   * A line stands by itself: who says it may be out of sight or gone. `name` and `code` are as in `appearance` for this
+   * hearer; `code` is what to report or block them by, and one's own line has none.
+   */
+  z.object({
+    type: z.literal('chat'),
+    from: z.number().int(),
+    text: z.string(),
+    name: z.string().max(40),
+    code: z.string().max(80).optional(),
+  }),
   /** `server` is Unix time in ms: what goes by the clock for everybody, such as traffic lights, goes by this one. */
   z.object({ type: z.literal('pong'), at: z.number(), server: z.number() }),
   z.object({ type: z.literal('play'), events: z.array(playEvent) }),

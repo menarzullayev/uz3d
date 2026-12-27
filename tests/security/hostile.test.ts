@@ -283,6 +283,8 @@ test('a flood is dropped, and an honest player is served as before', async () =>
   await handled(honest, 1);
   const heard = flood.slow.filter((m) => m.type === 'pong').length;
   assert.ok(heard < 40, `${heard} of 5000 pings were answered`);
+  // a newcomer's chat is taken after two seconds
+  await new Promise((r) => setTimeout(r, 2100));
   send(honest, { type: 'chat', text: 'salom' });
   await until(() => honest.slow.some((m) => m.type === 'chat'), 'its own chat line');
   const health = (await (await fetch(`http://127.0.0.1:${port}/health`)).json()) as { ok: boolean; failures: number };
