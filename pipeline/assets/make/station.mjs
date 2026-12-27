@@ -172,7 +172,9 @@ export function corridor(k, floor, wall, { name, posters, stands }) {
     k.box(0.3, 1.05, 1.2, '#a8abb0', [x, y, GATE_Z]);
     k.box(0.12, 0.02, 0.12, '#38c060', [x, y + 1.05, GATE_Z + 0.45]);
   }
-  k.text(name, 0.42, '#1c2f86', [(from + to) / 2, y + 2.2, north + 0.02], FACE['+z']);
+  // A long name is written smaller, to stay between the corridor's walls.
+  const size = Math.min(0.42, (to - from - 0.6) / (name.length * 0.93));
+  k.text(name, size, '#1c2f86', [(from + to) / 2, y + 2.2, north + 0.02], FACE['+z']);
   k.text('CHIQISH', 0.4, '#1f7a3c', [from + 0.02, y + 2.2, 21], FACE['+x']);
 
   // Posters and the map of the lines, on the two long walls.
@@ -341,9 +343,8 @@ function cashDesk(k, wall) {
 }
 
 /** The street entrance: a marble parapet around the stair, the station's name and the red letter M. Door at 0, 0. */
-export function street(k, name) {
+export function street(k, name, marble = '#dfded8', ink = '#1d1d20') {
   const size = Math.min(0.32, 3.6 / (name.length * 0.93));
-  const marble = '#dfded8';
   // The terrain rises a little towards the back: everything starts 35 cm down, on a stone plinth.
   k.box(4, 0.35, 7.4, '#77746d', [0, -0.35, -3.7]);
   for (const x of [-2.2, 2.2]) {
@@ -352,8 +353,8 @@ export function street(k, name) {
   }
   k.box(4, 1.5, 0.4, marble, [0, -0.35, -7.2]);
   k.box(4.06, 0.08, 0.46, '#8f8a82', [0, 1.15, -7.2]);
-  k.text(name, size, '#1d1d20', [0, 0.65, -6.985]);
-  k.text(name, size, '#1d1d20', [0, 0.65, -7.415], FACE['-z']);
+  k.text(name, size, ink, [0, 0.65, -6.985]);
+  k.text(name, size, ink, [0, 0.65, -7.415], FACE['-z']);
   // The ground has no hole: steps drawn darker and darker read as a way down.
   const dark = ['#9c9a94', '#86847f', '#716f6b', '#5d5b58', '#4a4946', '#393836', '#2a2928', '#1d1d1d', '#111111'];
   const step = (z, depth, colour) =>
