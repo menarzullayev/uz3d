@@ -215,6 +215,11 @@ body > #play .toast {
   }
 }
 
+/* rarely needed, so in the menu (menu.tsx); the phone and the chat come up here once somebody is there */
+#top > :is(#car, #paint, #reset, #phone:not([data-new]), #chat-open:not([data-new])) {
+  display: none;
+}
+
 #help {
   position: fixed;
   right: 12px;

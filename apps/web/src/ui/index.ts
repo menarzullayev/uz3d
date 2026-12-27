@@ -140,6 +140,8 @@ const ui: Feature = {
           }),
       );
     const handset = document.getElementById('phone')!;
+    // on the screen once there is somebody in it (hud.css); until then it is in the menu
+    heard.listen(() => handset.toggleAttribute('data-new', heard.get().ask || heard.get().friends.length > 0));
     handset.onclick = (e) => {
       if (e.detail) handset.blur(); // a finger or a mouse; from the keyboard the focus comes back here
       phone();
