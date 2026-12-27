@@ -27,12 +27,13 @@ import {
 import type { Areas } from './areas.ts';
 import { areaMeshes } from './drape.ts';
 import { assets, project } from './env.ts';
-import { glb } from './glb.ts';
+import { glb, pointsGlb } from './glb.ts';
 import type { Graph } from './graph.ts';
 import { type Grid, loadGrid, sample, tileHeights } from './grid.ts';
 import type { Road } from './lift.ts';
 import type { Building } from './merge.ts';
 import { addBuilding, Mesh, meshHeight, PATH, type Point, ROAD, sides, terrainMesh } from './mesh.ts';
+import { covered, plant, SPECIES, type Tree } from './plant.ts';
 import { area, centroid } from './shapes.ts';
 import type { Source } from './sources.ts';
 import { deck, type Face, junctions, kerbs, trim, type Zebra, zebra } from './street.ts';
@@ -355,7 +356,7 @@ async function main() {
     input: fs.createReadStream(path.join(build, 'buildings.ndjson')),
   }))
     if (line) buildings.push(JSON.parse(line));
-  const { areas } = JSON.parse(fs.readFileSync(path.join(build, 'areas.json'), 'utf8')) as Areas;
+  const { areas, trees: mapped } = JSON.parse(fs.readFileSync(path.join(build, 'areas.json'), 'utf8')) as Areas;
   const graph = JSON.parse(fs.readFileSync(path.join(build, 'roads.json'), 'utf8')) as Graph & { roads: Road[] };
   const { roads } = graph;
 
@@ -365,7 +366,7 @@ async function main() {
     ?.date.replaceAll('-', '')
     .slice(2);
   // The number at the end changes when the format of the files does; new data brings a new date.
-  const version = `tas-${day}-6`;
+  const version = `tas-${day}-7`;
   const city = path.join(assets, 'city');
   // Built aside and swapped in at the end, so that a run that fails leaves the version in use as it was.
   const aside = `${version}.tmp`;
@@ -453,14 +454,42 @@ async function main() {
     }
   }
 
+  // Trees: places only, the client draws team art's models there.
+  const water = areas.filter((a) => a.kind === 'water').map((a) => a.rings);
+  const built = covered([...buildings.map((b) => b.rings), ...water], 2);
+  const planted = new Map<string, Tree[]>();
+  for (const tree of plant(roads, { areas, trees: mapped }, built, clear(roads))) {
+    const key = tileKey(tileAt(tree.x, tree.z));
+    const list = planted.get(key);
+    if (list) list.push(tree);
+    else planted.set(key, [tree]);
+  }
+  console.log(`${[...planted.values()].reduce((sum, list) => sum + list.length, 0)} trees`);
+  for (const [key, list] of planted) {
+    const t = parseTileKey(key);
+    const { x, z } = tileBounds(t);
+    const sets = SPECIES.map((name, i): [string, number[]] => [
+      name,
+      list.filter((p) => p.species === i).flatMap((p) => [p.x - x, meshHeight(grid, 0, p.x, p.z), p.z - z]),
+    ]).filter(([, places]) => places.length);
+    const bytes = await pointsGlb(sets);
+    write(drawPath('trees', t, aside), bytes);
+    const heights = sets.flatMap(([, places]) => places.filter((_, i) => i % 3 === 1));
+    // The second number is how many trees, not triangles.
+    const table = (layers.trees ??= {});
+    table[key] = [bytes.length, list.length, round(Math.min(...heights)), round(Math.max(...heights))];
+  }
+
   const logic = logicTiles(roads, buildings, graph);
   const keys: string[] = [];
   const all: [TileId, TileLogic][] = [];
   for (const t of tilesOver(grid, 0)) {
     const own = logic.get(tileKey(t));
+    const { x, z } = tileBounds(t);
     const tile = tileLogic.parse({
       buildings: own?.buildings ?? [],
-      posts: [],
+      // Trunks, so that nothing drives or walks through a tree.
+      posts: (planted.get(tileKey(t)) ?? []).flatMap((p) => [round(p.x - x), round(p.z - z), 0.3]),
       roads: own?.roads ?? [],
       turns: own?.turns ?? [],
       signals: own?.signals ?? [],
