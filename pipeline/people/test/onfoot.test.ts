@@ -213,7 +213,7 @@ test('the buttons get their names also when `ui` starts after the people', () =>
   );
 });
 
-test('V goes in at a door and out again; inside there is no car to get into', () => {
+test('N goes in at a door and out again; inside there is no car to get into', () => {
   const room = {
     code: 'room',
     name: { uz: 'Xona', ru: 'Комната', en: 'Room' },
@@ -227,7 +227,7 @@ test('V goes in at a door and out again; inside there is no car to get into', ()
   g.play(2);
   assert.equal(button.hidden, false);
   assert.match(button.textContent!, /foot\.goIn: Xona/);
-  g.press('KeyV');
+  g.press('KeyN');
   g.play(0.1);
   assert.equal(g.player.position.y, -8);
   // The camera is in the room too, at once.
@@ -243,7 +243,7 @@ test('V goes in at a door and out again; inside there is no car to get into', ()
   assert.equal(button.hidden, true);
   // The server puts the player back by the door: still inside.
   g.events.get('net:place')!({ onFoot: true, x: 0, y: -8, z: 0, yaw: 0 } as never);
-  g.press('KeyV');
+  g.press('KeyN');
   g.play(0.1);
   assert.ok(Math.abs(g.player.position.y - 0.12) < 0.01, `${g.player.position.y}`);
   assert.equal(g.player.position.x, 1.6);
@@ -255,7 +255,7 @@ test('V goes in at a door and out again; inside there is no car to get into', ()
   g.events.get('net:place')!({ onFoot: true, x: 0, y: -8, z: 0, yaw: 0 } as never);
   g.cars.matrices.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1.6, 0, 0, 1]);
   g.cars.count = 1;
-  g.press('KeyV');
+  g.press('KeyN');
   g.play(0.5);
   assert.equal(g.player.position.y, 0.12);
   assert.ok(Math.abs(g.player.position.x - 1.6) > 1.16, `${g.player.position.x}`);

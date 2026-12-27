@@ -1,4 +1,4 @@
-// Getting out of the car and walking: F (or the button at the top), W A S D, Shift runs, space jumps, V goes in or
+// Getting out of the car and walking: G (or the button at the top), W A S D, Shift runs, space jumps, N goes in or
 // out at the door of a place one can enter.
 import { Flag } from '@uz3d/core';
 import * as THREE from 'three';
@@ -267,7 +267,7 @@ export function startOnFoot(
     if (document.querySelector('dialog[open]')) return;
     if (e.code === 'KeyG' && !e.repeat) toggle();
     if (e.code === 'KeyK' && !e.repeat) change();
-    if (e.code === 'KeyV' && !e.repeat) pass();
+    if (e.code === 'KeyN' && !e.repeat) pass();
     if (state !== 'car' && e.code in KEYS) {
       held.add(KEYS[e.code]);
       e.preventDefault();
