@@ -4,7 +4,7 @@ import type { Edge, Roads } from './roads.ts';
 /** Side of a cell of the index, m; so far off the edge of a road counts as off it; no farther out is looked. */
 const CELL = 50,
   CLEAR = 0.3,
-  FARTHEST = 14;
+  FARTHEST = 40;
 
 export function createKerbs(roads: Roads) {
   /** The pieces of every road, by the cells they reach: ax, az, bx, bz, half the width. */
