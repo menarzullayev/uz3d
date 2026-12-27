@@ -101,6 +101,8 @@ test('the way is the shortest one on a grid with holes and one-way streets, chec
     [all[0], all.at(-1)!],
     [all.at(-1)!, all[0]],
     [all[5], all[17]],
+    // Again: a search leaves nothing behind for the next one.
+    [all[0], all.at(-1)!],
   ]) {
     const best = new Map([[key(from), 0]]);
     for (let round = 0; round < N * N; round++) {
