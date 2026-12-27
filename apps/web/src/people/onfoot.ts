@@ -153,7 +153,7 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd) {
     'keydown',
     (e) => {
       if (e.code === 'KeyF' && !e.repeat) toggle();
-      if (e.code === 'KeyV' && !e.repeat) change();
+      if (e.code === 'KeyK' && !e.repeat) change();
       if (state === 'car' || !(e.code in KEYS || e.code === 'KeyR')) return;
       if (e.code in KEYS) held.add(KEYS[e.code]);
       e.preventDefault();

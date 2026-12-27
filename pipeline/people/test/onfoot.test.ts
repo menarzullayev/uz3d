@@ -71,15 +71,15 @@ function game(outlines: number[][] = []) {
   return { camera, player, people, carKeys, press, play, events };
 }
 
-test('V changes clothes on foot and not in the car', () => {
+test('K changes clothes on foot and not in the car', () => {
   const g = game();
-  g.press('KeyV');
+  g.press('KeyK');
   assert.equal(g.people.size, 0);
   g.press('KeyF');
   g.play(1);
   const worn = () => JSON.stringify(([...g.people][0] as { look?: unknown }).look);
   const before = worn();
-  g.press('KeyV');
+  g.press('KeyK');
   assert.equal(g.people.size, 1);
   assert.notEqual(worn(), before);
 });
