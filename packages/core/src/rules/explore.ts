@@ -96,6 +96,18 @@ interface Looker {
 }
 const away = (car: { x: number; z: number }, p: Place) => Math.hypot(p.x - car.x, p.z - car.z);
 
+/** Fast travel to a found place, soums. */
+export const TRAVEL = {
+  base: 3000,
+  perKm: 1000,
+  /**
+   * Nearer than this one drives. It is also further than the server lets a car move at once (150 m), so a message
+   * still on its way from the old place is refused and does not bring the car back.
+   */
+  near: 300,
+} as const;
+export const travelFare = (metres: number) => Math.round((TRAVEL.base + (TRAVEL.perKm * metres) / 1000) / 500) * 500;
+
 /** Places reached for the first time; they are marked as found. */
 export function discover(album: Album, car: { x: number; z: number }): Place[] {
   const reached = PLACES.filter((p) => !album.found.has(p.code) && away(car, p) <= p.reach);

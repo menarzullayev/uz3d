@@ -12,6 +12,8 @@ export const playCommand = z.union([
   z.object({ type: z.literal('me') }),
   z.object({ type: z.literal('job'), kind: job, do: z.enum(['ask', 'accept', 'cancel']) }),
   z.object({ type: z.literal('photo') }),
+  /** From the map to a place already found, for a fare. */
+  z.object({ type: z.literal('travel'), code: z.string().max(40) }),
   /** The building the car stands by. */
   z.object({ type: z.literal('property'), do: z.literal('look') }),
   z.object({ type: z.literal('property'), do: z.enum(['buy', 'sell']), building: z.string().max(40) }),
