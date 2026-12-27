@@ -3,10 +3,11 @@
 import type { Key } from '@uz3d/i18n';
 import type { Ctx } from '../engine/feature.ts';
 import type { Person } from './crowd.ts';
+import { motion } from './motion.ts';
 
-/** Metres between the two, and from them to the camera. */
+/** Metres between the two, and from them to the camera: the second where there is no room for the first. */
 const GAP = 0.75;
-const FAR = 2.8;
+const FAR = [2.8, 2.2];
 
 interface Flat {
   x: number;
@@ -14,21 +15,30 @@ interface Flat {
 }
 
 /**
- * Where all stand for the picture: the camera on the side the game's one looks from, the other one beside the player on
- * the side they are on already, or on the other where there is no room. `free` says whether a place can be stood at.
+ * Where all stand for the picture. The camera is on the side the game's one looks from, or, where a wall or a drop is
+ * in the way, on another; the other one is beside the player on the side they are on already where there is room. `free`
+ * says whether one can stand at a place and see to it from where the player is.
  */
 export function pose(me: Flat, other: Flat, camera: Flat, free: (x: number, z: number) => boolean) {
   const far = Math.hypot(camera.x - me.x, camera.z - me.z);
-  const [dx, dz] = far > 0.01 ? [(camera.x - me.x) / far, (camera.z - me.z) / far] : [0, 1];
-  const near = (other.x - me.x) * dz - (other.z - me.z) * dx >= 0 ? 1 : -1;
-  const at = (side: number) => ({ x: me.x + dz * side * GAP, z: me.z - dx * side * GAP });
-  const side = [near, -near].find((s) => free(at(s).x, at(s).z));
-  if (side === undefined) return;
-  const beside = at(side);
-  // No further than the game's camera: there the way is clear.
-  const reach = Math.max(1.6, Math.min(FAR, far));
-  const middle = { x: (me.x + beside.x) / 2, z: (me.z + beside.z) / 2 };
-  return { yaw: Math.atan2(dx, dz), beside, middle, eye: { x: middle.x + dx * reach, z: middle.z + dz * reach } };
+  const [cx, cz] = far > 0.01 ? [(camera.x - me.x) / far, (camera.z - me.z) / far] : [0, 1];
+  for (const [dx, dz] of [
+    [cx, cz],
+    [-cx, -cz],
+    [cz, -cx],
+    [-cz, cx],
+  ]) {
+    const near = (other.x - me.x) * dz - (other.z - me.z) * dx >= 0 ? 1 : -1;
+    for (const side of [near, -near]) {
+      const beside = { x: me.x + dz * side * GAP, z: me.z - dx * side * GAP };
+      if (!free(beside.x, beside.z)) continue;
+      const middle = { x: (me.x + beside.x) / 2, z: (me.z + beside.z) / 2 };
+      for (const reach of FAR) {
+        const eye = { x: middle.x + dx * reach, z: middle.z + dz * reach };
+        if (free(eye.x, eye.z)) return { yaw: Math.atan2(dx, dz), beside, middle, eye };
+      }
+    }
+  }
 }
 
 /** Takes the picture and shows it, with a button that saves it. `me` is the player's body while on foot. */
@@ -80,11 +90,15 @@ export function startPhoto(
     const camera = ctx.stage.camera;
     const posed = pose(person.position, other.position, camera.position, player.free);
     if (!posed) return;
-    const was = [person, other].map((p) => ({ p, at: p.position.clone(), yaw: p.yaw, action: p.action }));
+    const was = [person, other].map((p) => {
+      const kept = { p, at: p.position.clone(), yaw: p.yaw, action: p.action, motion: p.motion, speed: p.speed };
+      // Standing at ease at once: a change of clip would fade in over frames that do not pass.
+      Object.assign(p, { motion: motion('idle'), action: undefined, speed: 0 });
+      return kept;
+    });
     const view = { at: camera.position.clone(), turned: camera.quaternion.clone() };
     other.position.set(posed.beside.x, person.position.y, posed.beside.z);
     person.yaw = other.yaw = posed.yaw;
-    person.action = other.action = undefined;
     camera.position.set(posed.eye.x, person.position.y + 1.45, posed.eye.z);
     camera.lookAt(posed.middle.x, person.position.y + 1, posed.middle.z);
     ctx.find('people')?.update(0, camera.position);
@@ -94,10 +108,9 @@ export function startPhoto(
     copy.width = Math.min(1280, source.width);
     copy.height = Math.round((copy.width * source.height) / source.width);
     copy.getContext('2d')!.drawImage(source, 0, 0, copy.width, copy.height);
-    for (const { p, at, yaw, action } of was) {
+    for (const { p, at, ...kept } of was) {
       p.position.copy(at);
-      p.yaw = yaw;
-      p.action = action;
+      Object.assign(p, kept);
     }
     camera.position.copy(view.at);
     camera.quaternion.copy(view.turned);

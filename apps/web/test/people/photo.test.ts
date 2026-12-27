@@ -19,11 +19,17 @@ test('both face the camera, side by side, the other staying on their side', () =
 });
 
 test('the other side where there is no room, and no picture where there is none at all', () => {
-  assert.ok(pose(me, { x: 1.5, z: 0 }, camera, (x) => x < 0)!.beside.x < 0);
+  assert.ok(pose(me, { x: 1.5, z: 0 }, camera, (x) => x < 0.5)!.beside.x < 0);
   assert.equal(
     pose(me, { x: 1.5, z: 0 }, camera, () => false),
     undefined,
   );
+});
+
+test('with a wall behind the camera goes to another side, never behind the wall', () => {
+  const posed = pose(me, { x: 1.5, z: 0 }, camera, (_, z) => z < 0.5)!;
+  assert.ok(posed.eye.z < -2);
+  assert.equal(Math.abs(posed.yaw), Math.PI);
 });
 
 test('anybody spoken to can be asked for a picture', () => {
