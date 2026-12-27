@@ -27,7 +27,8 @@ export function drawOthers(ctx: Ctx, fleet: Fleet) {
     offset = new THREE.Matrix4(),
     one = new THREE.Vector3(1, 1, 1),
     up = new THREE.Vector3(0, 1, 0);
-  let time = 0;
+  let time = 0,
+    plated: number | undefined;
 
   /** The lit lamps of one car, by the `Flag` bits. */
   const light = (kind: string, car: THREE.Matrix4, flags: number) => {
@@ -58,7 +59,10 @@ export function drawOthers(ctx: Ctx, fleet: Fleet) {
     if (player && mine && !player.onFoot) light(mine, own, player.flags);
     const link = ctx.find('link');
     // The number the others see on this car: it follows from the id the server gave.
-    if (link?.id !== undefined) fleet.plate(plateFor(link.id));
+    if (link?.id !== undefined && link.id !== plated) {
+      plated = link.id;
+      fleet.plate(plateFor(plated));
+    }
     const list: Parameters<Fleet['guests']>[0][number][] = [];
     const seen = new Set<number>();
     for (const r of link?.others() ?? []) {

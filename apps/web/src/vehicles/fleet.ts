@@ -185,6 +185,7 @@ export async function loadFleet(renderer: THREE.WebGLRenderer, big: boolean, cou
   const spots = new Map(kinds.map((k) => [k, plateSpot(meshes.get(`${k}_0`)!, info[k].height)])),
     plates = createPlates();
   mesh.add(plates.mesh);
+  const numbers = cars.map((_, n) => plateFor(1_000_000 + n));
   let ownPlate = plateFor(0),
     theirs: [text: string, at: THREE.Matrix4, spot: PlateSpot][] = [];
   let stills = 0;
@@ -245,6 +246,9 @@ export async function loadFleet(renderer: THREE.WebGLRenderer, big: boolean, cou
       const before = used;
       used = 0;
       plates.begin();
+      // The player's own first: it is in the middle of the screen and must not be the one left out in a crowd.
+      const own = spots.get(mineKind);
+      if (mine >= 0 && own) plates.add(ownPlate, mesh.getMatrixAt(mine, M), own);
       for (const [n, c] of cars.entries()) {
         const o = n * 16,
           x = traffic[o + 12],
@@ -276,13 +280,11 @@ export async function loadFleet(renderer: THREE.WebGLRenderer, big: boolean, cou
           });
           used++;
           const at = spots.get(c.k);
-          if (at) plates.add(plateFor(1_000_000 + n), B, at);
+          if (at) plates.add(numbers[n], B, at);
         }
       }
-      // The others as their last call to `guests` left them, and the player's own.
+      // The others as their last call to `guests` left them.
       for (const [text, at, spot] of theirs) plates.add(text, at, spot);
-      const own = spots.get(mineKind);
-      if (mine >= 0 && own) plates.add(ownPlate, mesh.getMatrixAt(mine, M), own);
       plates.end();
       for (let k = used; k < before; k++) for (let i = 0; i < 4; i++) mesh.setVisibleAt(pool[k * 4 + i], false);
       spot.instanceMatrix.needsUpdate = true;

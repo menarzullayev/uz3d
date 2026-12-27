@@ -9,7 +9,7 @@
       {
         "path": "cars/hero-low-transit.glb",
         "bytes": 236052,
-        "sha256": "5d36fdeff4ea89dc126ad256d4b969cccc4ee0d775c2ebf80a5276a9ce7059f0",
+        "sha256": "91a49d7457c3facf7f6e02ab67514bfe2b5388154412e54ca194e283154cc6ee",
         "triangles": 17988
       }
     ],
@@ -17,7 +17,7 @@
       {
         "path": "cars/hero-high-transit.glb",
         "bytes": 703484,
-        "sha256": "85e77fbf4254560b9617815aff67f7330cd14a6afbbb87b1234e171cad1c9fec",
+        "sha256": "b762cc057c4aa2f751a68ca5eb03b0a62ad5320e19359cf2339767fbd76ef294",
         "triangles": 59995
       }
     ],
@@ -25,7 +25,7 @@
       {
         "path": "cars/hero-high-transit.glb",
         "bytes": 703484,
-        "sha256": "85e77fbf4254560b9617815aff67f7330cd14a6afbbb87b1234e171cad1c9fec",
+        "sha256": "b762cc057c4aa2f751a68ca5eb03b0a62ad5320e19359cf2339767fbd76ef294",
         "triangles": 59995
       }
     ]

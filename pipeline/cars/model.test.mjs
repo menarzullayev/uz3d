@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { Document, NodeIO } from '@gltf-transform/core';
-import { model } from './model.mjs';
+import { faces, model } from './model.mjs';
 
 /** Closed mesh from corner points and quads (each quad counter-clockwise seen from outside). */
 const mesh = (points, quads) => ({
@@ -93,6 +93,15 @@ test('a model becomes a body and four wheels at real size', async (t) => {
     close(wheel.p[2], name[0] === 'f' ? 1.625 : -1.625, `z of ${name}`);
     assert.ok(wheel.mesh.I.length >= 72, `${name} kept its drum`);
   }
+  // Number plates are hung by these: the box has no corner near the middle, and the cabin above it is shorter.
+  const face = faces(car.mesh);
+  [
+    [40, 2.5],
+    [70, 1.25],
+  ].forEach(([band, z]) => {
+    close(face[0][band], z, `nose at band ${band}`);
+    close(face[1][band], z, `tail at band ${band}`);
+  });
   // Alpha of the vertex colour marks paint, the third surface byte marks glass.
   const { C, S, I } = car.mesh,
     corners = [...new Set(I)];

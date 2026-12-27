@@ -8,8 +8,8 @@
     "low": [
       {
         "path": "cars/fleet.glb",
-        "bytes": 4512496,
-        "sha256": "1b6a8649938ef2ab6ef6ef628d765e57da869391351532cbbadd7d341fe19a3b",
+        "bytes": 4512500,
+        "sha256": "5872d6bf7fc05a2a5909db677e4b7fb2c77cc4faf855e1b8b5f40d4462432042",
         "triangles": 262408
       },
       {
@@ -26,8 +26,8 @@
     "mid": [
       {
         "path": "cars/fleet.glb",
-        "bytes": 4512496,
-        "sha256": "1b6a8649938ef2ab6ef6ef628d765e57da869391351532cbbadd7d341fe19a3b",
+        "bytes": 4512500,
+        "sha256": "5872d6bf7fc05a2a5909db677e4b7fb2c77cc4faf855e1b8b5f40d4462432042",
         "triangles": 262408
       },
       {
@@ -44,8 +44,8 @@
     "high": [
       {
         "path": "cars/fleet.glb",
-        "bytes": 4512496,
-        "sha256": "1b6a8649938ef2ab6ef6ef628d765e57da869391351532cbbadd7d341fe19a3b",
+        "bytes": 4512500,
+        "sha256": "5872d6bf7fc05a2a5909db677e4b7fb2c77cc4faf855e1b8b5f40d4462432042",
         "triangles": 262408
       },
       {
