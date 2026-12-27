@@ -36,3 +36,9 @@ test('a canal becomes a strip of its width, one quad a segment, and a buried one
   const zs = out.areas[0].rings[0].filter((_, i) => i % 2).map(Math.round);
   assert.deepEqual([Math.min(...zs), Math.max(...zs)], [-5, 5]);
 });
+
+test('metro entrances are kept as points', () => {
+  const out = empty();
+  read(feature('Point', at(30, 40), { railway: 'subway_entrance' }), out);
+  assert.deepEqual(out.entrances?.map(Math.round), [30, 40]);
+});
