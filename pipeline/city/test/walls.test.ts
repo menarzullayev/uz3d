@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { Road } from '../src/lift.ts';
+import type { Building } from '../src/merge.ts';
+import { trespass, type Wall, yardWalls } from '../src/walls.ts';
+
+const way = (kind: string, line: number[], width: number, drive = true) => ({ kind, line, width, drive }) as Road;
+const street = way('residential', [0, 0, 300, 0], 6);
+// Houses south of the street, standing back from it.
+const house = (i: number) =>
+  ({ id: `w${i}`, kind: 'house', rings: [[i * 12, 10, i * 12 + 8, 10, i * 12 + 8, 18, i * 12, 18]] }) as Building;
+const houses = Array.from({ length: 25 }, (_, i) => house(i));
+const nothing = { areas: [], spots: [] };
+const span = (w: Wall) => [Math.min(w.line[0], w.line.at(-2)!), Math.max(w.line[0], w.line.at(-2)!)];
+
+test('most houses of a side street have a wall before them, some with a gate, of several heights and colours', () => {
+  const walls = yardWalls([street], houses, [], nothing);
+  assert.ok(walls.every((w) => w.line.every((v, i) => !(i % 2) || v === 5.4)));
+  const metres = walls.reduce((sum, w) => sum + span(w)[1] - span(w)[0], 0);
+  assert.ok(metres > 150 && metres < 260, `${metres} m of 300`);
+  assert.ok(walls.some((w) => w.gate) && new Set(walls.map((w) => w.tone)).size === 3);
+  assert.ok(new Set(walls.filter((w) => !w.gate).map((w) => w.height)).size > 2);
+  assert.equal(trespass(walls, [street]), 0);
+});
+
+test('no wall on a main street; none across a footway, water, a stop or a door', () => {
+  assert.equal(yardWalls([way('primary', street.line, 6)], houses, [], nothing).length, 0);
+  const path = way('footway', [60, -20, 60, 20], 2, false);
+  const water = [[[90, 2, 110, 2, 110, 8, 90, 8]]];
+  const walls = yardWalls([street, path], houses, [], { areas: water, spots: [[150, 4, 6]] });
+  for (const [from, to] of walls.map(span)) {
+    assert.ok(to <= 58.4 || from >= 61.6, `over the path: ${from}-${to}`);
+    assert.ok(to <= 89.5 || from >= 110.5, `in the water: ${from}-${to}`);
+    assert.ok(to <= 144.5 || from >= 155.5, `on the stop: ${from}-${to}`);
+  }
+  assert.equal(trespass(walls, [street, path]), 0);
+});
+
+test('a wall of the map stays, opens where a road runs and here and there, and ours keep away from it', () => {
+  const barriers = [{ line: [0, 7, 300, 7], height: 1.2, kind: 1 }];
+  const crossroad = way('service', [120, -30, 120, 30], 4);
+  const walls = yardWalls([street, crossroad], houses, barriers, nothing);
+  assert.ok(
+    walls.every((w) => w.kind === 1 && w.line.every((v, i) => !(i % 2) || v === 7)),
+    'ours would be at 5.4',
+  );
+  assert.ok(walls.length >= 5 && walls.every((w) => span(w)[1] <= 116 || span(w)[0] >= 124));
+  assert.equal(trespass(walls, [street, crossroad]), 0);
+});
+
+test('a wall through a carriageway or nearer than a metre to it is counted', () => {
+  const at = (line: number[]) => trespass([{ line, height: 2, tone: 0 }], [street]);
+  assert.equal(at([100, -10, 100, 10]), 1);
+  assert.equal(at([0, 3.9, 200, 3.9]), 1);
+  assert.equal(at([0, 4.1, 200, 4.1]), 0);
+});

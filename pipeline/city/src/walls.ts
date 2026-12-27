@@ -1,0 +1,295 @@
+// The walls and gates of the mahallas: the walls and fences the map has, and in front of the houses of a side street
+// that stand back from it walls of our own. None of them touches a way, water or a door.
+import { densify, type Road } from './lift.ts';
+import type { Building } from './merge.ts';
+import { covered } from './plant.ts';
+
+/** An open line [x, z, ...] in city metres. */
+export interface Wall {
+  line: number[];
+  height: number;
+  /** 1 is a fence. */
+  kind?: number;
+  /** A closed gate in a wall: it has its own picture and colours. */
+  gate?: boolean;
+  /** Which of the colours. */
+  tone: number;
+}
+export type Barrier = Pick<Wall, 'line' | 'height' | 'kind'>;
+/** Where no wall may be besides the ways. */
+export interface Keep {
+  /** Outlines: buildings, water, parking, pavilions, the walls a door has of its own. Each a list of rings. */
+  areas: number[][][];
+  /** Stops and doors: x, z, radius. */
+  spots: [number, number, number][];
+}
+
+const STREET = /^(residential|living_street|unclassified)$/;
+/** A wall keeps this far off the edge of a carriageway (a car is parked there) and off a footway, metres. */
+const OFF_ROAD = 2;
+const OFF_PATH = 0.6;
+/** Our walls stand this far off the edge of their street: past the kerb, the ditch and a narrow pavement. */
+const BACK = 2.4;
+/** How far behind a wall the house it closes may stand: far less than the 40 m a house is bought from. */
+const DEPTH = 14;
+const STEP = 1.5;
+/** Of ten houses along a street, so many have a wall before them. */
+const WALLED = 7;
+const HEIGHTS = [1.8, 2, 2.3, 2.5];
+const GATE = 2.4;
+/** A wall of the map is left open so often, and so wide, so that no yard is closed to a car. */
+const OPENING_EVERY = 60;
+const OPENING = 4;
+
+const hash = (text: string) => {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+};
+
+type Piece = [ax: number, az: number, bx: number, bz: number, reach: number];
+/** Line pieces by the 64 m cells their surroundings touch. */
+function lineIndex(pieces: Iterable<Piece>) {
+  const cells = new Map<string, Piece[]>();
+  for (const piece of pieces) {
+    const [ax, az, bx, bz, reach] = piece;
+    for (let x = Math.floor((Math.min(ax, bx) - reach) / 64); x <= Math.floor((Math.max(ax, bx) + reach) / 64); x++)
+      for (let z = Math.floor((Math.min(az, bz) - reach) / 64); z <= Math.floor((Math.max(az, bz) + reach) / 64); z++) {
+        const list = cells.get(`${x},${z}`);
+        if (list) list.push(piece);
+        else cells.set(`${x},${z}`, [piece]);
+      }
+  }
+  return (x: number, z: number) => cells.get(`${Math.floor(x / 64)},${Math.floor(z / 64)}`) ?? [];
+}
+
+const toPiece = (x: number, z: number, [ax, az, bx, bz]: Piece) => {
+  const [vx, vz] = [bx - ax, bz - az];
+  const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1)));
+  return Math.hypot(x - ax - vx * t, z - az - vz * t);
+};
+
+/** Every way above the ground, each piece with how far off its centre a wall has to stay. */
+function* ways(roads: Road[], road: number, path: number): Generator<Piece> {
+  for (const { line, width, drive, tunnel } of roads)
+    if (!tunnel)
+      for (let i = 2; i < line.length; i += 2)
+        yield [line[i - 2], line[i - 1], line[i], line[i + 1], width / 2 + (drive ? road : path)];
+}
+
+/** Whether a wall may stand at a place. */
+export function freeOf(roads: Road[], { areas, spots }: Keep) {
+  const near = lineIndex(ways(roads, OFF_ROAD, OFF_PATH));
+  const inside = covered(areas, 0.5);
+  const cells = new Map<string, [number, number, number][]>();
+  for (const spot of spots) {
+    const [x, z, r] = spot;
+    for (let cx = Math.floor((x - r) / 64); cx <= Math.floor((x + r) / 64); cx++)
+      for (let cz = Math.floor((z - r) / 64); cz <= Math.floor((z + r) / 64); cz++) {
+        const list = cells.get(`${cx},${cz}`);
+        if (list) list.push(spot);
+        else cells.set(`${cx},${cz}`, [spot]);
+      }
+  }
+  return (x: number, z: number) =>
+    !near(x, z).some((piece) => toPiece(x, z, piece) < piece[4]) &&
+    !(cells.get(`${Math.floor(x / 64)},${Math.floor(z / 64)}`) ?? []).some(
+      ([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r,
+    ) &&
+    !inside(x, z);
+}
+
+/** A line without the points it goes straight through. */
+function straight(line: number[]) {
+  const out = line.slice(0, 2);
+  for (let i = 2; i < line.length - 2; i += 2) {
+    const [ax, az] = out.slice(-2);
+    const [x, z, bx, bz] = line.slice(i, i + 4);
+    // A point at least every 8 m stays: the wall follows the ground between them.
+    if (
+      Math.hypot(bx - ax, bz - az) > 8 ||
+      Math.abs((bx - ax) * (z - az) - (bz - az) * (x - ax)) / (Math.hypot(bx - ax, bz - az) || 1) >= 0.1
+    )
+      out.push(x, z);
+  }
+  out.push(...line.slice(-2));
+  return out.map((v) => Math.round(v * 100) / 100);
+}
+
+/** The walls and fences of the map, cut off wherever something has to pass, and left open here and there. */
+function mapped(barriers: Barrier[], free: (x: number, z: number) => boolean): Wall[] {
+  const walls: Wall[] = [];
+  for (const { line, height, kind } of barriers) {
+    const tone = hash(`${line[0]},${line[1]}`) % 3;
+    const points = densify(line, 1);
+    let run: number[] = [];
+    let along = 0;
+    const close = () => {
+      if (run.length >= 6) walls.push({ line: straight(run), height, ...(kind ? { kind } : {}), tone });
+      run = [];
+    };
+    for (let i = 0; i < points.length; i += 2) {
+      if (i) along += Math.hypot(points[i] - points[i - 2], points[i + 1] - points[i - 1]);
+      // The middle of the first stretch is open too, so that a short ring round a yard has a way in.
+      const open = (along + OPENING_EVERY - 6) % OPENING_EVERY < OPENING;
+      if (open || !free(points[i], points[i + 1])) close();
+      else {
+        run.push(points[i], points[i + 1]);
+        // A long wall comes in pieces of 60 m at most: each stands in the tile that holds its middle.
+        if (run.length >= 120) {
+          close();
+          run.push(points[i], points[i + 1]);
+        }
+      }
+    }
+    close();
+  }
+  return walls;
+}
+
+/** Walls of our own before the houses of the side streets. */
+function fronts(roads: Road[], buildings: Building[], free: (x: number, z: number) => boolean): Wall[] {
+  const CELL = 16;
+  const houses = new Map<string, { x: number; z: number; id: string }[]>();
+  for (const b of buildings)
+    if (b.kind === 'house') {
+      const ring = b.rings[0];
+      for (let i = 0; i < ring.length; i += 2) {
+        const key = `${Math.floor(ring[i] / CELL)},${Math.floor(ring[i + 1] / CELL)}`;
+        const corner = { x: ring[i], z: ring[i + 1], id: b.id };
+        const list = houses.get(key);
+        if (list) list.push(corner);
+        else houses.set(key, [corner]);
+      }
+    }
+  /** The nearest house on the far side of a place, seen from the street. */
+  const behind = (x: number, z: number, nx: number, nz: number) => {
+    let best: string | undefined;
+    let far = DEPTH;
+    for (let cx = Math.floor((x - DEPTH) / CELL); cx <= Math.floor((x + DEPTH) / CELL); cx++)
+      for (let cz = Math.floor((z - DEPTH) / CELL); cz <= Math.floor((z + DEPTH) / CELL); cz++)
+        for (const corner of houses.get(`${cx},${cz}`) ?? []) {
+          const [dx, dz] = [corner.x - x, corner.z - z];
+          const d = Math.hypot(dx, dz);
+          if (dx * nx + dz * nz > 0 && d < far) {
+            far = d;
+            best = corner.id;
+          }
+        }
+    return best;
+  };
+
+  const walls: Wall[] = [];
+  /** One house's wall: with a gate in its middle if it is long enough for one. */
+  const front = (house: string, run: number[]) => {
+    const h = hash(house);
+    if (h % 10 >= WALLED || run.length < 6) return;
+    const height = HEIGHTS[(h >>> 8) % HEIGHTS.length];
+    const tone = (h >>> 12) % 3;
+    const points = run.length / 2;
+    const gate = Math.ceil(GATE / STEP);
+    const from = points >= gate + 5 ? Math.floor((points - gate) / 2) : -1;
+    if (from < 0) walls.push({ line: straight(run), height, tone });
+    else {
+      walls.push({ line: straight(run.slice(0, 2 * from + 2)), height, tone });
+      walls.push({
+        line: straight(run.slice(2 * from, 2 * (from + gate) + 2)),
+        height: height + 0.3,
+        gate: true,
+        tone,
+      });
+      walls.push({ line: straight(run.slice(2 * (from + gate))), height, tone });
+    }
+  };
+  for (const road of roads) {
+    if (!STREET.test(road.kind) || road.bridge || road.tunnel) continue;
+    const line = densify(road.line, STEP);
+    for (const side of [-1, 1]) {
+      let run: number[] = [];
+      let house: string | undefined;
+      const close = () => {
+        if (house) front(house, run);
+        run = [];
+      };
+      for (let i = 0; i < line.length; i += 2) {
+        const [p, q] = i + 2 < line.length ? [i, i + 2] : [i - 2, i];
+        const length = Math.hypot(line[q] - line[p], line[q + 1] - line[p + 1]) || 1;
+        const [nx, nz] = [(-side * (line[q + 1] - line[p + 1])) / length, (side * (line[q] - line[p])) / length];
+        const off = road.width / 2 + BACK;
+        const [x, z] = [line[i] + nx * off, line[i + 1] + nz * off];
+        const next = free(x, z) ? behind(x, z, nx, nz) : undefined;
+        if (next !== house) {
+          // Neighbours share the point where one wall ends and the other begins.
+          if (house && next) run.push(x, z);
+          close();
+          house = next;
+        }
+        // A bend inwards can fold the line back over itself: such a point is left out.
+        if (next && (!run.length || Math.hypot(x - run[run.length - 2], z - run[run.length - 1]) > 0.5)) run.push(x, z);
+      }
+      close();
+    }
+  }
+  return walls;
+}
+
+export function yardWalls(roads: Road[], buildings: Building[], barriers: Barrier[], keep: Keep): Wall[] {
+  const free = freeOf(roads, keep);
+  const real = mapped(barriers, free);
+  // Ours stand where the map has none.
+  const taken = lineIndex(
+    real.flatMap(({ line }) =>
+      Array.from({ length: line.length / 2 - 1 }, (_, i): Piece => {
+        const [ax, az, bx, bz] = line.slice(2 * i, 2 * i + 4);
+        return [ax, az, bx, bz, 4];
+      }),
+    ),
+  );
+  const own = fronts(roads, buildings, (x, z) => free(x, z) && !taken(x, z).some((p) => toPiece(x, z, p) < p[4]));
+  return [...real, ...own];
+}
+
+/** Whether two pieces cross: then their distance is nothing. */
+const cross = ([ax, az, bx, bz]: Piece, [cx, cz, dx, dz]: Piece) => {
+  const side = (px: number, pz: number, qx: number, qz: number, x: number, z: number) =>
+    Math.sign((qx - px) * (z - pz) - (qz - pz) * (x - px));
+  return (
+    side(ax, az, bx, bz, cx, cz) * side(ax, az, bx, bz, dx, dz) < 0 &&
+    side(cx, cz, dx, dz, ax, az) * side(cx, cz, dx, dz, bx, bz) < 0
+  );
+};
+
+/**
+ * How many pieces of wall come nearer than 1 m to the edge of a carriageway, or onto a footway: measured piece against
+ * piece, not at sampled points. The pipeline refuses to write a city where this is not 0.
+ */
+export function trespass(walls: Wall[], roads: Road[]): number {
+  const near = lineIndex(ways(roads, 1, 0));
+  let count = 0;
+  for (const { line } of walls)
+    for (let i = 2; i < line.length; i += 2) {
+      const wall: Piece = [line[i - 2], line[i - 1], line[i], line[i + 1], 0];
+      const length = Math.hypot(wall[2] - wall[0], wall[3] - wall[1]);
+      // Ways near any stretch of the piece: it is asked every 50 m, less than a cell.
+      const seen = new Set<Piece>();
+      for (let s = 0; s <= length; s += 50)
+        for (const way of near(
+          wall[0] + ((wall[2] - wall[0]) * s) / length,
+          wall[1] + ((wall[3] - wall[1]) * s) / length,
+        ))
+          seen.add(way);
+      for (const way of near(wall[2], wall[3])) seen.add(way);
+      const hit = [...seen].some(
+        (way) =>
+          cross(wall, way) ||
+          Math.min(
+            toPiece(wall[0], wall[1], way),
+            toPiece(wall[2], wall[3], way),
+            toPiece(way[0], way[1], wall),
+            toPiece(way[2], way[3], wall),
+          ) < way[4],
+      );
+      if (hit) count++;
+    }
+  return count;
+}

@@ -4,6 +4,7 @@ import earcut from 'earcut';
 import { type Grid, sample } from './grid.ts';
 import type { Building } from './merge.ts';
 import { area, centroid, minRect, simplify } from './shapes.ts';
+import type { Wall } from './walls.ts';
 
 export type Point = [number, number, number];
 type Uv = [number, number];
@@ -410,4 +411,46 @@ export function sides(points: Point[], width: number): [Point, Point][] {
       [p[0] + ux * half, p[1], p[2] + uz * half],
     ];
   });
+}
+
+/** Plaster, clay brick and concrete; the paint of the gates; the iron of a fence. */
+const YARD = colors('e4dccb', 'c8a988', 'b3aea4');
+const GATES = colors('4f6f86', '7a4a32', '56704f');
+const FENCE = rgb('5c6266');
+
+/** A wall of a yard on the ground of a tile with its north-west corner at x, z: both faces and the top. */
+export function addWall(mesh: Mesh, wall: Wall, x: number, z: number, ground: (x: number, z: number) => number) {
+  const { line, height, kind, gate, tone } = wall;
+  const half = kind ? 0.04 : 0.12;
+  const color = kind ? FENCE : (gate ? GATES : YARD)[tone];
+  const layer = FACADES.indexOf(gate ? 'gate' : 'plain');
+  for (let i = 2; i < line.length; i += 2) {
+    const [ax, az, bx, bz] = [line[i - 2], line[i - 1], line[i], line[i + 1]];
+    const length = Math.hypot(bx - ax, bz - az);
+    const [nx, nz] = [(-(bz - az) / length) * half, ((bx - ax) / length) * half];
+    const [ga, gb] = [ground(ax, az), ground(bx, bz)];
+    const at = (px: number, y: number, pz: number, side: number): Point => [px - x + side * nx, y, pz - z + side * nz];
+    const u = gate ? 1 : length / 3;
+    const uv: Uv[] = [
+      [0, 0],
+      [u, 0],
+      [u, 1],
+      [0, 1],
+    ];
+    for (const side of [-1, 1])
+      mesh.face(
+        [
+          at(ax, ga - 0.3, az, side),
+          at(bx, gb - 0.3, bz, side),
+          at(bx, gb + height, bz, side),
+          at(ax, ga + height, az, side),
+        ],
+        [side * nx, 0, side * nz],
+        color,
+        uv,
+        layer,
+      );
+    const top = [at(ax, ga + height, az, -1), at(bx, gb + height, bz, -1), at(bx, gb + height, bz, 1)];
+    mesh.face([...top, at(ax, ga + height, az, 1)], [0, 1, 0], color);
+  }
 }
