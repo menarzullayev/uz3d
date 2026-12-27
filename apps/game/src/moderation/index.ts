@@ -10,7 +10,7 @@ interface Rules {
   blocked: Set<string>;
   /** Of those, the ones blocked by their own code, not by the code of one visit of a guest. */
   named: Set<string>;
-  /** When what is here was asked of the database, ms. */
+  /** When what is here was asked of the database, ms of the monotonic clock: a clock set back must not keep it. */
   at: number;
 }
 const BANS = ['suspension', 'permanent_ban'];
@@ -38,7 +38,7 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
 
   const read = async (accounts: string[]) => {
     if (!pool || !accounts.length) return;
-    const at = ctx.now();
+    const at = performance.now();
     const [sanctions, blocks, gone] = await Promise.all([
       pool.query<{ account_id: string; kind: string }>(
         `select account_id, kind from social.sanction
@@ -87,10 +87,25 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
   };
 
   const report = (e: Error) => console.error('moderation database:', e.message);
+  /** Said to have changed. One read at a time, however fast the notices come. */
+  const changed = new Set<string>();
+  let reading = false;
+  const reread = () => {
+    if (reading || !changed.size) return;
+    reading = true;
+    const accounts = [...changed];
+    changed.clear();
+    read(accounts)
+      .then(enforce, report)
+      .finally(() => {
+        reading = false;
+        reread();
+      });
+  };
   /** The API says who has changed their blocks, so it holds at once; the refresh below is what is left if it cannot. */
   const listen = () => {
     if (!o.url || listener) return;
-    const client = new pg.Client({ connectionString: o.url, connectionTimeoutMillis: 3000 });
+    const client = new pg.Client({ connectionString: o.url, connectionTimeoutMillis: 3000, keepAlive: true });
     listener = client;
     const lost = (e?: Error) => {
       if (listener !== client) return;
@@ -101,16 +116,23 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
     client.on('error', lost);
     client.on('end', () => lost());
     client.on('notification', ({ payload }) => {
-      if (payload && rules.has(payload)) read([payload]).then(enforce, report);
+      if (!payload || !rules.has(payload)) return;
+      changed.add(payload);
+      reread();
     });
     client
       .connect()
       .then(() => client.query('listen moderation'))
+      // what was said while nobody listened
+      .then(() => {
+        for (const account of rules.keys()) changed.add(account);
+        reread();
+      })
       .catch(lost);
   };
   // Rules that could not be read yet, or not for a while, keep people apart: the next refresh tries again.
   const unread = (account: string) =>
-    pool !== undefined && isAccount(account) && !(ctx.now() - (rules.get(account)?.at ?? -Infinity) < stale);
+    pool !== undefined && isAccount(account) && !(performance.now() - (rules.get(account)?.at ?? -Infinity) < stale);
   const blocked = (a: string, b: string) =>
     unread(a) || unread(b) || !!rules.get(a)?.blocked.has(b) || !!rules.get(b)?.blocked.has(a);
 
@@ -127,7 +149,11 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
     },
     // asked before the welcome: a muted player has no moment to speak in
     async spawn(who) {
-      if (isAccount(who.account)) await read([who.account]);
+      if (!isAccount(who.account)) return undefined;
+      // there from now on, so that a notice during the first read is not dropped; unread until that read answers
+      if (!rules.has(who.account))
+        rules.set(who.account, { banned: false, muted: false, blocked: new Set(), named: new Set(), at: -Infinity });
+      await read([who.account]);
       return undefined;
     },
     join(p) {
@@ -155,8 +181,11 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
       if (since < every || busy) return;
       since = 0;
       listen();
+      // of those who never came in, or had left before their read answered
+      const here = new Set([...inside].map((p) => p.account).filter(isAccount));
+      for (const account of rules.keys()) if (!here.has(account) && unread(account)) rules.delete(account);
       busy = true;
-      read([...new Set([...inside].map((p) => p.account).filter(isAccount))])
+      read([...here])
         .then(enforce, report)
         .finally(() => {
           busy = false;

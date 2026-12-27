@@ -365,7 +365,7 @@ export async function startServer(o: Options) {
       if (m.type === 'chat') {
         c.slowLeft -= CHAT_COST - 1;
         const hears = (to: Player) =>
-          !to.undeclared && features.every((f) => guard(f.name, () => f.hears?.(to, player)) !== false);
+          !to.undeclared && features.every((f) => !f.hears || guard(f.name, () => f.hears!(to, player)) === true);
         if (!hears(player)) return void send(ws, { type: 'error', code: 'muted' });
         const packet = writeSlow({ type: 'chat', from: player.body.id, text: m.text });
         ws.send(packet, true);
