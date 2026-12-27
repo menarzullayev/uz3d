@@ -102,7 +102,7 @@ const SPELT: Record<string, string> = { Qipçok: 'Qipçoq', Tolarik: 'Tolariq' }
 const cyrillic = (s: string) => /\p{Script=Cyrillic}/u.test(s);
 
 const LETTERS: Record<string, string> = Object.fromEntries(
-  'а:a б:b в:v г:g д:d е:e ё:yo ж:j з:z и:i й:y к:k л:l м:m н:n о:o п:p р:r с:s т:t у:u ф:f х:x ц:s ч:ç ш:ş щ:ş ъ:ʼ ы:i ь: э:e ю:yu я:ya ў:ö қ:q ғ:ğ ҳ:h'
+  'а:a б:b в:v г:g д:d е:e ё:yo ж:j з:z и:i й:y к:k л:l м:m н:n о:o п:p р:r с:s т:t у:u ф:f х:x ц:s ч:ç ш:ş щ:ş ъ:ʼ ы:i ь: э:e ю:yu я:ya ў:ö қ:q ғ:ğ ҳ:h ә:a ө:ö ү:u ұ:u і:i ң:ng һ:h'
     .split(' ')
     .map((pair) => pair.split(':')),
 );
