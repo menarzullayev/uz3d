@@ -2,10 +2,14 @@
 // stand-in provider that signs like Google does.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
+import { mkdtempSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import pg from 'pg';
+import { openSaves } from '../../game/src/save/saves.ts';
 import { createApp } from '../dist/app.js';
 import { Privacy } from '../dist/privacy.js';
 import { issuer } from '../dist/providers.js';
@@ -265,4 +269,62 @@ test('consent: the newest published text, given and taken back', async () => {
   assert.ok((await list()).find((d) => d.id === terms).withdrawnAt);
   assert.equal((await post(`/me/consents/${terms}`, a.token)).status, 204);
   assert.equal((await list()).find((d) => d.id === terms).withdrawnAt, null);
+});
+
+test('a sanctioned player cannot take a sign-in off, or out by being removed', async () => {
+  const a = await player();
+  const linked = (await signIn(randomUUID(), a.token, 'telegram')).body.token;
+  await db.query(
+    `insert into social.sanction (account_id, kind, reason, active) values ($1, 'text_mute', '{"uz":"x"}', tstzrange(now(), null))`,
+    [a.id],
+  );
+  assert.equal((await del('/me/identities/google', linked)).body.message, 'not while a sanction holds');
+  assert.equal((await post('/me/delete', linked, { confirm: a.code })).status, 200);
+  await due(a.id);
+  await privacy.sweep();
+  assert.equal((await rows('select 1 from iam.identity where account_id = $1', [a.id])).length, 2);
+  assert.equal((await signIn(a.sub)).status, 403);
+  await db.query('update social.sanction set revoked_at = now() where account_id = $1', [a.id]);
+  await privacy.sweep();
+  assert.equal((await rows('select 1 from iam.identity where account_id = $1', [a.id])).length, 0);
+});
+
+test('one removal that fails does not stop the rest; an idle guest who gave a birth date goes too', async () => {
+  const [stuck, next, aged] = [await player(), await player(), await guest()];
+  for (const p of [stuck, next]) {
+    await post('/me/delete', p.token, { confirm: p.code });
+    await due(p.id);
+  }
+  // an erasure of this one fails: its player row is missing
+  await db.query('delete from game.player where account_id = $1', [stuck.id]);
+  assert.equal((await post('/me/age', aged.token, { birthDate: '1990-01-01' })).status, 200);
+  await db.query(`update iam.account set created_at = now() - interval '31 days', last_seen_at = null where id = $1`, [
+    aged.id,
+  ]);
+  await privacy.sweep();
+  const state = async (id) => (await one('select state from iam.account where id = $1', [id]))?.state;
+  assert.deepEqual(
+    [await state(stuck.id), await state(next.id), await state(aged.id)],
+    ['deletion_requested', 'deleted', undefined],
+  );
+  await db.query(`update iam.data_request set state = 'rejected' where account_id = $1`, [stuck.id]);
+});
+
+test('what the game still holds about a removed account is not written back', async () => {
+  const a = await player();
+  await post('/me/delete', a.token, { confirm: a.code });
+  await due(a.id);
+  await privacy.sweep();
+  const file = path.join(mkdtempSync(path.join(tmpdir(), 'uz3d-')), 'journal.jsonl');
+  const saves = await openSaves(process.env.DATABASE_URL, file);
+  const p = await playerId(a.id);
+  saves.keep(a.id, [1, 0, 1, 0]);
+  saves.store({
+    player: a.id,
+    rows: [],
+    deed: { building: 'b-removed', price: 1, boughtAt: Date.now(), collectedAt: Date.now() },
+  });
+  await saves.close();
+  assert.equal((await rows('select 1 from game.deed where player_id = $1', [p])).length, 0);
+  assert.equal((await one('select last_position from game.player where id = $1', [p])).last_position, null);
 });

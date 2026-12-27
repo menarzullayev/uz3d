@@ -99,7 +99,7 @@ kerak.
 | `GET /me/export`                  | o'yinçi haqida saqlangan hamma narsa (JSON); soatiga 3 marta                            |
 | `POST /me/delete`                 | `{confirm:"<öz kodi>"}` → `{due}`: hamma seans yopiladi                                 |
 | `GET /me/identities`              | kiriş usullari                                                                          |
-| `DELETE /me/identities/:provider` | `204`; oxirgisini uzib bölmaydi (`409`); boşqa seanslar yopiladi                        |
+| `DELETE /me/identities/:provider` | `204`; oxirgisini va jazo amal qilayotganda uzib bölmaydi; boşqa seanslar yopiladi      |
 | `POST /auth/logout-all`           | `204`, hamma joydan çiqiş                                                               |
 | `GET /me/consents`                | har turdagi eng yangi matn va rozilik                                                   |
 | `POST`, `DELETE /me/consents/:id` | rozilik berildi / qaytarib olindi; bolalar roziligini (`minor`) bu yerda berib bölmaydi |
@@ -108,8 +108,8 @@ Export, öçiriş va uziş uçun kirgan akkauntda seans 10 daqiqadan yangi böli
 
 **Öçiriş.** Kirgan o'yinçida 14 kun muhlat: şu muddatda yana kirsa, bekor böladi (javobda `restored:true`).
 Mehmonda 1 soat. Keyin: kiriş usullari, seanslar, ism, tuğilgan sana, bloklar, turgan joyi va mulki öçiriladi,
-ariza matnlari tozalanadi. Akkaunt qatori nomsiz qoladi: pul yozuvlari, şikoyat va jazolar unga bog'langan. Taqiq
-amalda bölsa, kiriş usuli taqiq tugaguncha saqlanadi.
+yoş tekşiruvi va ariza matnlari tozalanadi. Akkaunt qatori nomsiz qoladi: pul yozuvlari, roziliklar, şikoyat va
+jazolar unga bog'langan. Jazo amalda bölsa, kiriş usuli jazo tugaguncha saqlanadi.
 
 **Muddatlar** (API har soatda özi bajaradi): öynamagan va 30 kun kelmagan mehmon öçiriladi; tugagan seans 30
 kundan keyin; yopilgan şikoyat va ariza matni 1 yildan keyin. Pul, tajriba va amallar jurnali saqlanadi.

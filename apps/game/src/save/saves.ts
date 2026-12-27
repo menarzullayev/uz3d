@@ -42,7 +42,15 @@ export async function openSaves(url: string, file: string) {
   const one = async (db: pg.Pool | pg.PoolClient, sql: string, values: unknown[]) =>
     (await db.query(sql, values)).rows[0];
   const playerOf = async (db: pg.PoolClient, account: string): Promise<string | undefined> =>
-    (await one(db, 'select id from game.player where account_id = $1', [account]))?.id;
+    // a removed account keeps its player row: what the journal still holds must not fill it again
+    (
+      await one(
+        db,
+        `select p.id from game.player p join iam.account a on a.id = p.account_id
+         where p.account_id = $1 and a.state <> 'deleted'`,
+        [account],
+      )
+    )?.id;
 
   async function change(db: pg.PoolClient, at: number, c: Change) {
     const player = await playerOf(db, c.player);
@@ -165,7 +173,8 @@ export async function openSaves(url: string, file: string) {
       await pool.query(
         `update game.player p set last_position = ${point}(v.lon, v.lat, v.y), 4326), last_heading_deg = v.heading
          from unnest($1::uuid[], $2::float8[], $3::float8[], $4::float8[], $5::numeric[]) as v(account, lon, lat, y, heading)
-         where p.account_id = v.account`,
+         where p.account_id = v.account
+           and not exists (select from iam.account a where a.id = p.account_id and a.state = 'deleted')`,
         [
           batch.map(([account]) => account),
           where.map((w) => w.lon),

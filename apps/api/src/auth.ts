@@ -51,7 +51,10 @@ export async function fresh(q: Kysely<Tables>, s: Session): Promise<void> {
     .innerJoin('iam.account as a', 'a.id', 'x.account_id')
     .select(['a.state', 'x.created_at'])
     .where('x.id', '=', s.id)
-    .executeTakeFirstOrThrow();
+    // ended since the request was let in, by logging out everywhere for one
+    .where('x.revoked_at', 'is', null)
+    .executeTakeFirst();
+  if (!r) throw new UnauthorizedException();
   if (r.state !== 'guest' && r.created_at.getTime() < Date.now() - RECENT)
     throw new ForbiddenException('sign in again first');
 }
@@ -211,18 +214,8 @@ export class Auth {
         .where('id', '=', known.account_id)
         .forNoKeyUpdate()
         .executeTakeFirstOrThrow();
-      const restored = state === 'deletion_requested';
-      if (restored) {
-        await q.updateTable('iam.account').set({ state: 'active' }).where('id', '=', known.account_id).execute();
-        await q
-          .updateTable('iam.data_request')
-          .set({ state: 'rejected' })
-          .where('account_id', '=', known.account_id)
-          .where('kind', '=', 'delete')
-          .where('state', '=', 'received')
-          .execute();
-      } else if (CLOSED.includes(state)) throw new ForbiddenException('account is closed');
-      return { account: known.account_id, restored };
+      // read again: it may have been taken off the account while this waited, and is then a new sign-in
+      if (await this.owner(q, provider, subject)) return this.comeBack(q, known.account_id, state);
     }
     const account = await this.create(q, 'active');
     await q
@@ -230,6 +223,22 @@ export class Auth {
       .values({ account_id: account, provider, subject, verified_at: new Date(), is_primary: true })
       .execute();
     return { account, restored: false };
+  }
+
+  /** Signing in to an account whose removal was asked for calls the removal off. */
+  private async comeBack(q: Kysely<Tables>, account: string, state: string) {
+    const restored = state === 'deletion_requested';
+    if (restored) {
+      await q.updateTable('iam.account').set({ state: 'active' }).where('id', '=', account).execute();
+      await q
+        .updateTable('iam.data_request')
+        .set({ state: 'rejected' })
+        .where('account_id', '=', account)
+        .where('kind', '=', 'delete')
+        .where('state', '=', 'received')
+        .execute();
+    } else if (CLOSED.includes(state)) throw new ForbiddenException('account is closed');
+    return { account, restored };
   }
 
   /** Adds the sign-in to the account of the session and ends that session. */

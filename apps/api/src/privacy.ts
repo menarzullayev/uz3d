@@ -22,7 +22,7 @@ import {
 } from '@nestjs/common';
 import { type Kysely, sql } from 'kysely';
 import { z } from 'zod';
-import { activeSanction, Current, fresh, type Session, SessionGuard } from './auth.ts';
+import { Current, fresh, type Session, SessionGuard } from './auth.ts';
 import { Db, type Tables } from './db.ts';
 import { Limit } from './limit.ts';
 
@@ -35,6 +35,28 @@ const SESSION_DAYS = 30;
 const WORDS_DAYS = 365;
 const HOUR = 3_600_000;
 const days = (n: number) => sql<Date>`now() - make_interval(days => ${n})`;
+/** A sanction of any kind that holds now: until it ends, the ways into the account stay as they are. */
+const sanctioned = (q: Kysely<Tables>, account: string) =>
+  q
+    .selectFrom('social.sanction')
+    .select('id')
+    .where('account_id', '=', account)
+    .where('revoked_at', 'is', null)
+    .where(sql<boolean>`active @> now()`)
+    .limit(1)
+    .executeTakeFirst();
+/** A guest who never played, has not come for long, and whom nothing else points to; `a` account, `p` player. */
+const idle = sql<boolean>`a.state = 'guest' and p.last_position is null
+  and coalesce(a.last_seen_at, a.created_at) < ${days(IDLE_DAYS)}
+  and not exists (select from iam.identity i where i.account_id = a.id)
+  and not exists (select from game.wallet w where w.player_id = p.id)
+  and not exists (select from game.xp_entry x where x.player_id = p.id)
+  and not exists (select from game.deed d where d.player_id = p.id)
+  and not exists (select from game.player_place l where l.player_id = p.id)
+  and not exists (select from social.report r where a.id in (r.reporter_id, r.target_account_id))
+  and not exists (select from social.sanction s where s.account_id = a.id)
+  and not exists (select from iam.data_request r where r.account_id = a.id)
+  and not exists (select from iam.account_role r where r.account_id = a.id)`;
 
 @Injectable()
 export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -138,7 +160,7 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
           .execute(),
       ],
     );
-    const [blocks, consents, settings, requests] = await Promise.all([
+    const [blocks, consents, settings, requests, ageChecks] = await Promise.all([
       q
         .selectFrom('iam.block as b')
         .innerJoin('iam.account as t', 't.id', 'b.blocked_id')
@@ -155,6 +177,11 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       q
         .selectFrom('iam.data_request')
         .select(['kind', 'state', 'created_at as at'])
+        .where('account_id', '=', me)
+        .execute(),
+      q
+        .selectFrom('iam.age_verification')
+        .select(['method', 'is_adult as adult', 'checked_at as at'])
         .where('account_id', '=', me)
         .execute(),
     ]);
@@ -177,6 +204,7 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       consents,
       settings,
       requests,
+      ageChecks,
     };
   }
 
@@ -218,6 +246,8 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       // the same lock as adding a sign-in takes
       await q.selectFrom('iam.account').select('id').where('id', '=', s.account).forUpdate().execute();
       await fresh(q, s);
+      // taking a sign-in off would free it for a new account without the sanction
+      if (await sanctioned(q, s.account)) throw new ForbiddenException('not while a sanction holds');
       const all = await q
         .selectFrom('iam.identity')
         .select(['id', 'provider'])
@@ -281,60 +311,87 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       .execute();
   }
 
-  /** What has to go by now. Safe to run in several processes at once, and again after being killed. */
+  /**
+   * What has to go by now. Safe to run in several processes at once, and again after being killed. A step or a
+   * removal that fails is said and left for the next run; the others are done.
+   */
   async sweep(): Promise<void> {
-    while (await this.eraseOne()) {}
-    await this.removeIdleGuests();
-    await this.db.q
-      .deleteFrom('iam.session')
-      .where((e) => e.or([e('expires_at', '<', days(SESSION_DAYS)), e('revoked_at', '<', days(SESSION_DAYS))]))
-      .execute();
-    // kept past erasure only while a ban needs them
-    await sql`delete from iam.identity i using iam.account a where a.id = i.account_id and a.state = 'deleted'
-      and not exists (select from social.sanction s where s.account_id = a.id and s.revoked_at is null
-        and s.kind in ('suspension', 'permanent_ban') and s.active @> now())`.execute(this.db.q);
-    await sql`update social.report r set body = null from social.moderation_case c
-      where r.case_id = c.id and r.body is not null and c.state in ('closed', 'decided')
-        and c.updated_at < ${days(WORDS_DAYS)}`.execute(this.db.q);
-    await this.db.q
-      .updateTable('social.appeal')
-      .set({ body: '' })
-      .where('state', '<>', 'pending')
-      .where('body', '<>', '')
-      .where('updated_at', '<', days(WORDS_DAYS))
-      .execute();
+    await this.step('removals', () => this.eraseDue());
+    await this.step('idle guests', () => this.removeIdleGuests());
+    await this.step('old sessions', () =>
+      this.db.q
+        .deleteFrom('iam.session')
+        .where((e) => e.or([e('expires_at', '<', days(SESSION_DAYS)), e('revoked_at', '<', days(SESSION_DAYS))]))
+        .execute(),
+    );
+    // kept past erasure only while a sanction needs them
+    await this.step('sign-ins of removed accounts', () =>
+      sql`delete from iam.identity i using iam.account a where a.id = i.account_id and a.state = 'deleted'
+        and not exists (select from social.sanction s where s.account_id = a.id and s.revoked_at is null
+          and s.active @> now())`.execute(this.db.q),
+    );
+    await this.step('old report words', () =>
+      sql`update social.report r set body = null from social.moderation_case c
+        where r.case_id = c.id and r.body is not null and c.state in ('closed', 'decided')
+          and c.updated_at < ${days(WORDS_DAYS)}`.execute(this.db.q),
+    );
+    await this.step('old appeal words', () =>
+      this.db.q
+        .updateTable('social.appeal')
+        .set({ body: '' })
+        .where('state', '<>', 'pending')
+        .where('body', '<>', '')
+        .where('updated_at', '<', days(WORDS_DAYS))
+        .execute(),
+    );
   }
 
-  /** One due request, in one transaction. False when there is none left. */
-  private eraseOne(): Promise<boolean> {
+  private async step(name: string, run: () => Promise<unknown>): Promise<void> {
+    try {
+      await run();
+    } catch (e) {
+      console.error(`privacy sweep, ${name}:`, (e as Error).message);
+    }
+  }
+
+  private async eraseDue(): Promise<void> {
+    const due = await this.db.q
+      .selectFrom('iam.data_request')
+      .select(['id', 'account_id'])
+      .where('kind', '=', 'delete')
+      .where('state', '=', 'received')
+      .where(sql<boolean>`due_at <= now()`)
+      .orderBy('due_at')
+      .limit(1000)
+      .execute();
+    for (const r of due) await this.step(`removal ${r.id}`, () => this.eraseOne(r.id, r.account_id));
+  }
+
+  /** One due request, in one transaction. */
+  private eraseOne(request: string, account: string): Promise<void> {
     return this.db.q.transaction().execute(async (q) => {
-      const due = await q
-        .selectFrom('iam.data_request')
-        .select(['id', 'account_id'])
-        .where('kind', '=', 'delete')
-        .where('state', '=', 'received')
-        .where(sql<boolean>`due_at <= now()`)
-        .orderBy('due_at')
-        .limit(1)
-        .forUpdate()
-        .skipLocked()
-        .executeTakeFirst();
-      if (!due) return false;
-      // somebody signing in to come back waits for this row, or this waits for them
+      // the account first, as signing in does: one of the two waits and then sees what the other did
       const { state } = await q
         .selectFrom('iam.account')
         .select('state')
-        .where('id', '=', due.account_id)
+        .where('id', '=', account)
         .forUpdate()
         .executeTakeFirstOrThrow();
+      const still = await q
+        .selectFrom('iam.data_request')
+        .select('id')
+        .where('id', '=', request)
+        .where('state', '=', 'received')
+        .forUpdate()
+        .executeTakeFirst();
+      if (!still) return;
       const asked = state === 'deletion_requested';
-      if (asked) await this.erase(q, due.account_id);
+      if (asked) await this.erase(q, account);
       await q
         .updateTable('iam.data_request')
         .set({ state: asked ? 'done' : 'rejected' })
-        .where('id', '=', due.id)
+        .where('id', '=', request)
         .execute();
-      return true;
     });
   }
 
@@ -348,8 +405,8 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       .select('id')
       .where('account_id', '=', account)
       .executeTakeFirstOrThrow();
-    if (!(await activeSanction(q, account)))
-      await q.deleteFrom('iam.identity').where('account_id', '=', account).execute();
+    if (!(await sanctioned(q, account))) await q.deleteFrom('iam.identity').where('account_id', '=', account).execute();
+    await q.deleteFrom('iam.age_verification').where('account_id', '=', account).execute();
     await q.deleteFrom('iam.session').where('account_id', '=', account).execute();
     await q.deleteFrom('iam.device').where('account_id', '=', account).execute();
     await q.deleteFrom('iam.setting').where('account_id', '=', account).execute();
@@ -383,6 +440,7 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       .set({
         state: 'deleted',
         birth_date: null,
+        last_seen_at: null,
         language_id: null,
         public_code: sql<string>`'X' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 15))`,
       })
@@ -390,44 +448,39 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       .execute();
   }
 
-  /** A guest who never played leaves nothing worth keeping. Anybody something else points to is left alone. */
+  /** A guest who never played leaves nothing worth keeping. */
   private async removeIdleGuests(): Promise<void> {
     let after = '00000000-0000-0000-0000-000000000000';
     for (;;) {
       const { rows } = await sql<{ id: string }>`
         select a.id from iam.account a join game.player p on p.account_id = a.id
-        where a.id > ${after} and a.state = 'guest' and p.last_position is null
-          and coalesce(a.last_seen_at, a.created_at) < ${days(IDLE_DAYS)}
-          and not exists (select from game.wallet w where w.player_id = p.id)
-          and not exists (select from game.xp_entry x where x.player_id = p.id)
-          and not exists (select from game.deed d where d.player_id = p.id)
-          and not exists (select from game.player_place l where l.player_id = p.id)
-          and not exists (select from social.report r where a.id in (r.reporter_id, r.target_account_id))
-          and not exists (select from social.sanction s where s.account_id = a.id)
-          and not exists (select from iam.data_request r where r.account_id = a.id)
-          and not exists (select from iam.account_role r where r.account_id = a.id)
-        order by a.id limit 500`.execute(this.db.q);
+        where a.id > ${after} and ${idle} order by a.id limit 500`.execute(this.db.q);
       if (!rows.length) return;
       for (const { id } of rows) {
         after = id;
-        await this.db.q
-          .transaction()
-          .execute(async (q) => {
-            await q
-              .deleteFrom('iam.block')
-              .where((e) => e.or([e('account_id', '=', id), e('blocked_id', '=', id)]))
-              .execute();
-            await q.deleteFrom('iam.session').where('account_id', '=', id).execute();
-            await q.deleteFrom('iam.profile').where('account_id', '=', id).execute();
-            await q.deleteFrom('game.player').where('account_id', '=', id).execute();
-            await q.deleteFrom('iam.account').where('id', '=', id).where('state', '=', 'guest').execute();
-          })
-          .catch((e) => {
-            // something else points to them after all
-            if ((e as { code?: string }).code !== '23503') throw e;
-          });
+        await this.step(`idle guest ${id}`, () => this.removeGuest(id));
       }
     }
+  }
+
+  private removeGuest(id: string): Promise<void> {
+    return this.db.q.transaction().execute(async (q) => {
+      // locked, then looked at again: since the list was made they may have signed in or begun to play
+      await q.selectFrom('iam.account').select('id').where('id', '=', id).forUpdate().execute();
+      const { rows } = await sql`select 1 from iam.account a join game.player p on p.account_id = a.id
+        where a.id = ${id} and ${idle}`.execute(q);
+      if (!rows.length) return;
+      await q
+        .deleteFrom('iam.block')
+        .where((e) => e.or([e('account_id', '=', id), e('blocked_id', '=', id)]))
+        .execute();
+      await q.deleteFrom('iam.session').where('account_id', '=', id).execute();
+      await q.deleteFrom('iam.age_verification').where('account_id', '=', id).execute();
+      await q.deleteFrom('iam.consent').where('account_id', '=', id).execute();
+      await q.deleteFrom('iam.profile').where('account_id', '=', id).execute();
+      await q.deleteFrom('game.player').where('account_id', '=', id).execute();
+      await q.deleteFrom('iam.account').where('id', '=', id).execute();
+    });
   }
 }
 
