@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { choose, type Sign, seat } from '../../src/world/signs.ts';
 
 // Signs on the north side of a street, looking south (z grows southwards).
-const sign = (x: number, name: string): Sign => [x, 3, 0, 0, 1, 3, name];
+const sign = (x: number, name: string): Sign => [x, 3, 0, 0, 1, 3, name, 0];
 const signs = [sign(0, 'a'), sign(10, 'b'), sign(20, 'c'), sign(500, 'd')];
 
 test('the nearest signs that look at the eye are chosen', () => {

@@ -1,7 +1,16 @@
 // Which shop signs are drawn. No three.js and no network here, so that it can be tested alone.
 
-/** The middle of a sign, the way it looks (on the map), its width in metres, and the name: `signs.json` of a city. */
-export type Sign = [x: number, y: number, z: number, nx: number, nz: number, width: number, name: string];
+/** The middle of a sign, the way it looks (on the map), its width in metres, the name, and 1 if lit all night: `signs.json`. */
+export type Sign = [
+  x: number,
+  y: number,
+  z: number,
+  nx: number,
+  nz: number,
+  width: number,
+  name: string,
+  night: number,
+];
 
 /** The nearest `most` signs within `range` metres of (x, z) that are seen from there: a sign has no back. */
 export function choose(signs: readonly Sign[], x: number, z: number, range: number, most: number) {
