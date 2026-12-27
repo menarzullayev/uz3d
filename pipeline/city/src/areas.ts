@@ -59,13 +59,22 @@ const SERVICES = /^(restaurant|cafe|fast_food|pharmacy|bank|clinic|dentist)$/;
 /** The game is open from 12 years: these hang no sign, and neither do bars and pubs (not among the services). */
 const GROWN = /^(alcohol|wine|tobacco|e-cigarette|erotic|lottery|bookmaker|gambling|weapons)$/;
 
+/**
+ * The same said by the name alone: many such shops are mapped as any other. "sex" is a workshop and "tabaka" a dish, and
+ * "bez alkogolya" sells none.
+ */
+const GROWN_WORDS =
+  /(?<!\p{L})(alkomarket|vino(?!\p{L})|vinovod|vodka|pivo|pivn|beer(?!\p{L})|wine(?!\p{L})|sigaret|tabako|nasvay|vape(?!\p{L})|kal[yi]an|bukmeker|kazino|casino|1xbet|mostbet)/iu;
+
 /** The words on the sign of a shop: a brand as it writes itself, any other name in the 2026 alphabet. */
 function signName(tags: Record<string, string>) {
   if (!(tags.shop || SERVICES.test(tags.amenity ?? ''))) return;
   if (/^(bar|pub)$/.test(tags.amenity ?? '') || tags.shop?.split(';').some((kind) => GROWN.test(kind.trim()))) return;
-  if (tags.brand && tags.name && !/\p{Script=Cyrillic}/u.test(tags.name)) return tags.name.trim();
-  const name = mapped(tags);
-  return name ? written(name).trim() : undefined;
+  const asBrand = tags.brand && tags.name && !/\p{Script=Cyrillic}/u.test(tags.name);
+  const name = asBrand ? tags.name : mapped(tags);
+  if (!name) return;
+  const sign = (asBrand ? name : written(name)).trim();
+  return GROWN_WORDS.test(sign) ? undefined : sign;
 }
 
 const round = (v: number) => Math.round(v * 100) / 100;
