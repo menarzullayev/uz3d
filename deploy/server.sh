@@ -61,10 +61,10 @@ environment() {
   db="DATABASE_URL=postgres://postgres:$password@uz3d-db:5432/uz3d"
   umask 077
   printf '%s\n' "$db" GAME_HOST=0.0.0.0 GAME_PORT=4500 GAME_ADDRESS_HEADER=x-forwarded-for "TICKET_PUBLIC_KEY=$public" > game.env
-  # A browser names the page it posts from, and the account service refuses one it does not know. Behind the proxy
-  # everybody is one address to it, so the limit on new guests per address is raised.
+  # A browser names the page it posts from, and the account service refuses one it does not know. On the house network
+  # the load tools make 500 guests from one address, so the limit on new guests is raised; `tunnel on` sets the usual one.
   printf '%s\n' "$db" API_HOST=0.0.0.0 API_PORT=4600 "TICKET_PRIVATE_KEY=$private" "API_CORS_ORIGINS=$url${site:+,$site}" \
-    API_GUEST_LIMIT=300 API_TRUST_PROXY=uniquelocal > api.env
+    "API_GUEST_LIMIT=${guests:-300}" API_TRUST_PROXY=uniquelocal > api.env
 }
 
 networks() {
@@ -164,8 +164,12 @@ replace() {
     { docker exec uz3d-db dropdb -U postgres --force --if-exists uz3d_old || true; }
 }
 
-# The tunnel goes with them: what runs next has not been checked, `tunnel on` checks it and lets the public in again.
-remove() { docker rm -f uz3d-tunnel uz3d-web uz3d-api uz3d-game >/dev/null 2>&1 || true; }
+# The tunnel goes first and its removal is never hidden (removing what is not there succeeds): what runs next has not
+# been checked, `tunnel on` checks it and lets the public in again.
+remove() {
+  docker rm -f -v uz3d-tunnel >/dev/null &&
+    { docker rm -f uz3d-web uz3d-api uz3d-game >/dev/null 2>&1 || true; }
+}
 
 # Containers of one version. They hold nothing: what must last is in the volumes.
 # Chained with &&: where it is called in a condition, `set -e` is off.
@@ -257,29 +261,41 @@ addresses() {
   docker run --rm -i --network uz3d-int "uz3d-app:$1" node --input-type=module - < "src/$1/deploy/addresses.mjs"
 }
 
+not_turned_off() {
+  [ ! -e tunnel-off ] && return 0
+  docker rm -f -v uz3d-tunnel >/dev/null
+  echo "turned off while it was being turned on: the tunnel is off" >&2
+  exit 1
+}
+
 # Everything that can be checked here is, before anything is reachable from outside; the rest is in deploy/README.md.
 tunnel_on() {
   # whatever is open now closes first: a check that fails must leave nothing open
-  docker rm -f -v uz3d-tunnel >/dev/null 2>&1 || true
+  docker rm -f -v uz3d-tunnel >/dev/null
+  rm -f tunnel-off # from here on a `tunnel off` is heard
   grep -q '^TUNNEL_TOKEN=.' tunnel.env 2>/dev/null || { echo "no TUNNEL_TOKEN=… in $base/tunnel.env" >&2; exit 1; }
   grep -q '^https://' public-url 2>/dev/null ||
     { echo "write the public address, https://…, into $base/public-url" >&2; exit 1; }
   current=$(read_tag current)
-  grep -q API_TRUST_PROXY "src/$current/apps/api/src/app.ts" || {
-    echo "the account server of $current does not read API_TRUST_PROXY: everybody would be one address to it" >&2
-    exit 1
-  }
   drill ""
-  # the account server is made anew, to learn the public address
+  # the account server is made anew, to learn the public address and the limit for people told apart by address
+  guests=30
   { start "$current" && healthy; } || { echo "$current does not answer: the tunnel stays off" >&2; exit 1; }
   addresses "$current" || { echo "the tunnel stays off" >&2; exit 1; }
   # a way out for the tunnel alone: the web server has none and keeps none
   docker network inspect uz3d-out >/dev/null 2>&1 || docker network create uz3d-out >/dev/null
-  # started only once it can reach the web server, so that a failure on the way leaves nothing running
-  docker create --name uz3d-tunnel --restart unless-stopped --network uz3d-out --memory 256m --env-file tunnel.env \
+  # and one network shared with the web server alone: from the tunnel there is no way to the database or past the proxy
+  docker network inspect uz3d-edge >/dev/null 2>&1 || docker network create --internal uz3d-edge >/dev/null
+  docker network connect uz3d-edge uz3d-web
+  # started only once it can reach the web server, so that a failure on the way leaves nothing running. It does not
+  # come back after a restart of the computer: nothing would have been checked
+  docker create --name uz3d-tunnel --restart no --network uz3d-out --memory 256m --env-file tunnel.env \
     --security-opt no-new-privileges cloudflare/cloudflared:latest tunnel --no-autoupdate run >/dev/null
-  docker network connect uz3d-int uz3d-tunnel
+  docker network connect uz3d-edge uz3d-tunnel
+  # `tunnel off` does not wait for this run, so it leaves a mark: looked for right before and right after the start
+  not_turned_off
   docker start uz3d-tunnel >/dev/null
+  not_turned_off
   echo "the tunnel is on: $(read_tag public-url)"
 }
 
@@ -379,6 +395,7 @@ tunnel)
   case "${2:-}" in
   on) tunnel_on ;;
   off)
+    touch tunnel-off # for an `on` that is still going
     # no `|| true`: "off" is said only when it is (removing what is not there succeeds)
     docker rm -f -v uz3d-tunnel >/dev/null
     echo "the tunnel is off"
@@ -394,7 +411,7 @@ status)
   echo
   ;;
 down)
-  docker rm -f -v uz3d-tunnel >/dev/null 2>&1 || true
+  docker rm -f -v uz3d-tunnel >/dev/null
   docker stop uz3d-web uz3d-api uz3d-game uz3d-backup uz3d-db >/dev/null
   echo "stopped; the database and the saves are kept"
   ;;

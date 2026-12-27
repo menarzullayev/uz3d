@@ -58,12 +58,16 @@ out, and reaches the web server from inside at `http://uz3d-web:81`. Before turn
 1. The security review is passed and the permission to use the network is written down (who, when).
 2. The open items in `tests/security/README.md` are read and accepted or closed.
 3. In Cloudflare: one public hostname, its service `http://uz3d-web:81` and nothing else (not `:80`, no private
-   network), an Access policy that lets in only the invited, and the Cache Rule above.
+   network), "Always Use HTTPS" on, an Access policy that lets in only the invited, and the Cache Rule above.
 4. On the server: `TUNNEL_TOKEN=…` in `~/uz3d/tunnel.env`, the public address in `~/uz3d/public-url`.
-5. `staging.mjs tunnel check` passes: the game tells players apart through port 81 and believes nobody on port 80.
+5. `staging.mjs tunnel check` passes: both servers tell players apart through port 81 and believe no claimed address on port 80.
 
-`tunnel on` itself refuses without the token and an https address, with an account server that does not read
-`API_TRUST_PROXY`, when the newest backup does not restore or is old, or when step 5 fails. `tunnel off` stops it,
+6. The `cloudflared` container is on a network of its own with the web server (`uz3d-edge`): from it there is no way to
+   the database, the game or the account server except through the proxy.
+7. After it is on, from outside: the answer carries `Strict-Transport-Security`, `Content-Security-Policy` and
+   `X-Robots-Tag: noindex`, and `http://` goes to `https://`. It is off again after a restart of the server.
+
+`tunnel on` itself refuses without the token and an https address, when the newest backup does not restore or is old, or when step 5 fails. `tunnel off` stops it,
 also while something else runs; every update, rollback, restore and `down` turns it off too.
 The `cloudflared` container has a way out, so it can also reach devices in the house network; stopping that takes a
 firewall rule on the server, which is not there.
