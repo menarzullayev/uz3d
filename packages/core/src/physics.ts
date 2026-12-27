@@ -50,7 +50,7 @@ export interface Level {
   props: Prop[];
   traffic: Float32Array;
   trafficCount: number;
-  /** Half width, height and half length of every traffic car. */
+  /** Half width, height and half length of every traffic car; may change while driving. */
   trafficSize?: Float32Array;
 }
 export interface Physics {
@@ -413,7 +413,11 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
     me.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     me.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
   };
-  const on = new Uint8Array(cars.length);
+  const on = new Uint8Array(cars.length),
+    // Where every slot was last told to be, how long ago, and how fast its box goes there.
+    told = new Float32Array(cars.length * 3),
+    since = new Float32Array(cars.length),
+    pace = new Float32Array(cars.length);
   let d = 0,
     spin = 0,
     slip = 0;
@@ -525,15 +529,57 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
           }
           continue;
         }
-        const there = { x: t[m + 12], y: t[m + 13], z: t[m + 14] };
-        if (!on[k]) {
-          cars[k].setEnabled(true);
-          cars[k].setTranslation(there, true);
-          on[k] = 1;
+        const x = t[m + 12],
+          y = t[m + 13],
+          z = t[m + 14],
+          yaw = Math.atan2(t[m + 8], t[m + 10]),
+          turn = { x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) };
+        const [hw, h, hl] = trafficHalf(L, k),
+          box = cars[k].collider(0),
+          half = box.halfExtents()!;
+        if (Math.abs(half.x - hw) + Math.abs(half.z - hl) > 0.01) {
+          box.setHalfExtents({ x: hw, y: h / 2 - 0.15, z: hl });
+          box.setTranslationWrtParent({ x: 0, y: h / 2 + 0.15, z: 0 });
         }
-        cars[k].setNextKinematicTranslation(there);
-        const yaw = Math.atan2(t[m + 8], t[m + 10]);
-        cars[k].setNextKinematicRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) });
+        const now = cars[k].translation();
+        // A new car in the slot, or a jump no car drives in a frame: it is put there, not driven through what lies between.
+        if (!on[k] || Math.hypot(x - now.x, y - now.y, z - now.z) > 6) {
+          // Never onto the player: a car that turns up where this one stands is thin air until they are apart.
+          const sin = Math.sin(yaw),
+            cos = Math.cos(yaw),
+            dx = at.x - x,
+            dz = at.z - z,
+            over =
+              Math.abs(dx * cos - dz * sin) < hw + v.spec.size[1] / 2 &&
+              Math.abs(dx * sin + dz * cos) < hl + v.spec.size[0] / 2 &&
+              Math.abs(at.y - y) < h;
+          cars[k].setEnabled(!over);
+          on[k] = +!over;
+          if (over) continue;
+          cars[k].setTranslation({ x, y, z }, true);
+          cars[k].setRotation(turn, true);
+          now.x = x;
+          now.y = y;
+          now.z = z;
+          since[k] = pace[k] = 0;
+          told.set([x, y, z], k * 3);
+        }
+        since[k] += dt;
+        const left = Math.hypot(x - now.x, y - now.y, z - now.z);
+        // The traffic is told once a frame, and a slow frame has many steps: going the whole way in one of them would hit
+        // many times harder than the car drives. So the box goes there at the speed the car was told to move at.
+        if (told[k * 3] !== Math.fround(x) || told[k * 3 + 2] !== Math.fround(z)) {
+          pace[k] = Math.min(40, left / Math.min(since[k], 0.25));
+          since[k] = 0;
+          told.set([x, y, z], k * 3);
+        }
+        const share = left > 0 ? Math.min(1, (pace[k] * dt) / left) : 0;
+        cars[k].setNextKinematicTranslation({
+          x: now.x + (x - now.x) * share,
+          y: now.y + (y - now.y) * share,
+          z: now.z + (z - now.z) * share,
+        });
+        cars[k].setNextKinematicRotation(turn);
       }
       let touching = 0;
       for (let k = 0; k < 4; k++) if (car.wheelIsInContact(k)) touching++;

@@ -237,3 +237,62 @@ test('a longer vehicle that does not fit is refused', async () => {
 });
 
 test.after(() => console.table(table));
+
+test('a traffic slot takes the size of the car that is in it', async () => {
+  // A car stands 30 m ahead: a sedan, then in the same slot a bus, whose tail is 3.6 m nearer.
+  const traffic = new Float32Array(16);
+  traffic.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 30, 1]);
+  const trafficSize = new Float32Array(3);
+  const stopsAt = async (length: number) => {
+    trafficSize.set([0.9, 1.5, 2.2]);
+    const p = await ready('cobalt', { ...level(), traffic, trafficCount: 1, trafficSize });
+    trafficSize[2] = length;
+    let far = 0;
+    run(p, 8, { ...idle, gas: 0.4 }, () => {
+      far = Math.max(far, p.pose().p[2]);
+    });
+    return far;
+  };
+  const sedan = await stopsAt(2.2),
+    bus = await stopsAt(5.8);
+  assert.ok(sedan < 27 && sedan > 23, `stopped at ${sedan}`);
+  assert.ok(Math.abs(sedan - bus - 3.6) < 0.6, `sedan ${sedan}, bus ${bus}`);
+});
+
+/** A car standing at the start, and one slot of traffic that is `at` some place. */
+async function beside(at: [number, number, number]) {
+  const traffic = new Float32Array(16);
+  traffic.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...at, 1]);
+  const l = { ...level(), traffic, trafficCount: 1, trafficSize: new Float32Array([0.9, 1.5, 2.2]) };
+  return { p: await ready('cobalt', l), put: (to: [number, number, number]) => traffic.set(to, 12) };
+}
+
+test('a car that turns up where the player stands does not throw them', async () => {
+  // Another player spawning here, and a slot that passes from a car far off to one right here.
+  for (const from of [[1e9, 0, 0] as const, [0, 0, 20] as const]) {
+    const { p, put } = await beside([...from]);
+    put([0.3, 0, 0.5]);
+    let high = 0;
+    run(p, 2, idle, () => {
+      high = Math.max(high, p.pose().p[1]);
+    });
+    assert.ok(high < 0.8 && Math.hypot(p.pose().p[0], p.pose().p[2]) < 0.1, `from ${from[0]}: ${p.pose().p}`);
+    // Once they are apart it is solid again.
+    put([0, 0, 30]);
+    run(p, 6, { ...idle, gas: 0.4 });
+    assert.ok(p.pose().p[2] < 27, `drove through to ${p.pose().p[2]}`);
+  }
+});
+
+test('traffic told of once in a slow frame hits no harder than it drives', async () => {
+  // A car comes from behind at 8 m/s, faster than a standing car can roll away and the screen shows 15 frames a second: 8 steps of physics to a frame.
+  const { p, put } = await beside([0, 0, -12]);
+  let z = -12,
+    steps = 0,
+    fastest = 0;
+  run(p, 3, idle, () => {
+    if (++steps % 8 === 0) put([0, 0, (z += (8 * 8) / 120)]);
+    fastest = Math.max(fastest, Math.abs(p.pose().speed));
+  });
+  assert.ok(fastest > 4 && fastest < 14, `pushed at ${fastest} m/s`);
+});

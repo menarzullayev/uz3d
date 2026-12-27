@@ -7,6 +7,7 @@ import type { Ctx } from '../engine/feature.ts';
 import type { World } from '../world/prototype.ts';
 import type { Fleet } from './fleet.ts';
 import { drawSignals } from './signals.ts';
+import type { solidCars } from './solid.ts';
 import { followTiles } from './tiles.ts';
 
 declare module '../engine/feature.ts' {
@@ -62,7 +63,7 @@ function startPlace(world: World) {
   return best;
 }
 
-export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
+export async function startDriving(ctx: Ctx, world: World, fleet: Fleet, solid: ReturnType<typeof solidCars>) {
   const { camera, scene, canvas } = ctx.stage;
   const start = startPlace(world);
   const props: Prop[] = [];
@@ -74,9 +75,9 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
     start: { ...start },
     ramp: { x: 1e5, z: 1e5, yaw: 0, w: 5, l: 9, h: 1.5 },
     props,
-    traffic: world.cars.matrices,
-    trafficCount: world.cars.count,
-    trafficSize: fleet.size,
+    traffic: solid.matrices,
+    trafficCount: solid.count,
+    trafficSize: solid.size,
   };
   const asked = ctx.params.get('car') ?? '';
   let kind = (fleet.info[asked] ? asked : 'cobalt') as VehicleKey;

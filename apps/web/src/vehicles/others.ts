@@ -5,13 +5,14 @@ import { VEHICLES, type VehicleKey } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
 import type { Fleet } from './fleet.ts';
+import type { Solid, solidCars } from './solid.ts';
 
 const RED = new THREE.Color(0xff1a12),
   DIM = new THREE.Color(0x7a0d08),
   AMBER = new THREE.Color(0xffa018),
   WARM = new THREE.Color(0xfff2c8);
 
-export function drawOthers(ctx: Ctx, fleet: Fleet) {
+export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof solidCars>) {
   const lamps = new THREE.InstancedMesh(
     new THREE.BoxGeometry(0.16, 0.06, 0.04),
     new THREE.MeshBasicMaterial({ toneMapped: false }),
@@ -56,7 +57,8 @@ export function drawOthers(ctx: Ctx, fleet: Fleet) {
       mine = fleet.own(own);
     if (player && mine && !player.onFoot) light(mine, own, player.flags);
     const list: Parameters<Fleet['guests']>[0][number][] = [];
-    const seen = new Set<number>();
+    const seen = new Set<number>(),
+      hard: Solid[] = [];
     for (const r of ctx.find('link')?.others() ?? []) {
       // People are drawn by the life feature.
       if (r.flags & Flag.OnFoot || r.look.kind === 'walker') continue;
@@ -85,10 +87,14 @@ export function drawOthers(ctx: Ctx, fleet: Fleet) {
         new THREE.Quaternion().setFromAxisAngle(up, r.yaw),
         one,
       );
+      const { width, height, length } = fleet.info[kind];
+      hard.push({ id: r.id, at: car.elements, half: [width / 2, height, length / 2] });
       list.push({ kind, at: car, paint: r.look.paint, spin: wheels.spin, steer: wheels.steer });
       if (r.flags) light(kind, car, r.flags);
     }
     for (const id of turning.keys()) if (!seen.has(id)) turning.delete(id);
+    if (ctx.find('link')?.state === 'in') solid.connected(hard, player?.position.x ?? 0, player?.position.z ?? 0);
+    else solid.alone();
     fleet.guests(list, ctx.stage.camera.position, ctx.stage.quality.far);
     lamps.instanceMatrix.needsUpdate = true;
     if (lamps.instanceColor) lamps.instanceColor.needsUpdate = true;
