@@ -1503,6 +1503,11 @@
     "kind": "landmark",
     "name": { "uz": "Toshkent univermagi", "ru": "ЦУМ Ташкент", "en": "Tashkent department store" },
     "make": "tsum",
+    "lit": {
+      "from": 7,
+      "to": 22,
+      "colours": ["#1c5ea6", "#2470bd", "#18518f", "#3a86cc", "#1f66b0", "#33475a", "#a9c6d8"]
+    },
     "budget": [8000, 2500, 400],
     "texture": 1024,
     "at": [-880.5, 338.5],
