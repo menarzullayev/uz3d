@@ -14,6 +14,9 @@ export interface Street {
   every?: boolean;
   /** Traffic lights, by the metres along the street: whether who crosses there may set off at a time, seconds. */
   lights?: { at: number; may: (time: number) => boolean }[];
+  /** Painted crossings, metres along the street. Given by a city that says where they are: then people cross there and
+   * at lights, nowhere else. */
+  zebras?: number[];
 }
 /** A stretch of street between two crossings. Crossing `id` is at `from`, crossing `id + 1` at `to` (metres along it). */
 export interface Block {
@@ -27,6 +30,8 @@ export interface Block {
   open: [boolean, boolean];
   /** The traffic light at `from` and at `to`, where there is one. */
   may: [((time: number) => boolean)?, ((time: number) => boolean)?];
+  /** Whether people cross at `from` and at `to`. */
+  cross: [boolean, boolean];
   /** A circle that holds everybody of this block. */
   x: number;
   z: number;
@@ -151,10 +156,17 @@ export function blocks(streets: Street[]): Block[] {
     const length = run[run.length - 1];
     if (length < shortest) return;
     const probe = { street, run } as Block;
-    const add = (k: number, from: number, to: number, open: Block['open'], may: Block['may']) => {
+    const add = (
+      k: number,
+      from: number,
+      to: number,
+      open: Block['open'],
+      may: Block['may'],
+      cross: Block['cross'],
+    ) => {
       const [x, z] = along(street, run, (from + to) / 2);
       const id = (street.id ?? i) * 1000 + k;
-      out.push({ id, street, run, from, to, open, may, x, z, r: (to - from) / 2 + street.width });
+      out.push({ id, street, run, from, to, open, may, cross, x, z, r: (to - from) / 2 + street.width });
     };
     if (street.path) {
       // Only what is clear of every carriageway is walked: there is no light for whoever would cross one here.
@@ -166,35 +178,52 @@ export function blocks(streets: Street[]): Block[] {
         if (!clear(from)) continue;
         let to = from;
         while (to + 2 < length && clear(to + 2)) to += 2;
-        if (to - from >= 10) add(k++, from, to, [false, false], [undefined, undefined]);
+        if (to - from >= 10) add(k++, from, to, [false, false], [undefined, undefined], [false, false]);
         from = to;
       }
       return;
     }
-    // Where the street is crossed: its two ends, every light, and in between so that no walk is much over 150 m.
-    const marks: { d: number; may?: (time: number) => boolean }[] = [{ d: MARGIN }];
-    const lit = (street.lights ?? []).map((l) => ({
-      d: Math.min(length - MARGIN, Math.max(MARGIN, l.at)),
-      may: l.may,
+    // Where the street is cut: its two ends, every light and painted zebra, and in between so that no walk is much over
+    // 150 m. Where the zebras are not known, people cross at every cut.
+    const painted = street.zebras;
+    type Mark = { d: number; may?: (time: number) => boolean; cross: boolean; paint?: boolean };
+    const within = (d: number, margin: number) => Math.min(length - margin, Math.max(margin, d));
+    const lit = street.lights ?? [];
+    // A painted crossing belongs to the nearest light within 30 m; a light that gets none keeps a crossing of its own.
+    const paint = (painted ?? []).map((d) => ({
+      d,
+      light: lit.filter((l) => Math.abs(l.at - d) < 30).sort((a, b) => Math.abs(a.at - d) - Math.abs(b.at - d))[0],
     }));
-    for (const next of [...lit.sort((a, b) => a.d - b.d), { d: length - MARGIN, may: undefined }]) {
-      const last = marks[marks.length - 1];
-      // Two crossings a few steps apart are one.
-      if (next.d - last.d < 15) {
+    const known: Mark[] = [
+      ...paint.map(({ d, light }) => ({ d: within(d, 1), may: light?.may, cross: true, paint: true })),
+      ...lit
+        .filter((l) => !paint.some((p) => p.light === l))
+        .map((l) => ({ d: within(l.at, MARGIN), may: l.may, cross: true })),
+    ];
+    const cuts = [{ d: MARGIN, cross: !painted }, ...known, { d: length - MARGIN, cross: !painted }];
+    const marks: Mark[] = [];
+    for (const next of cuts.sort((a, b) => a.d - b.d) as Mark[]) {
+      const last = marks.at(-1);
+      // Two crossings a few steps apart are one, where the paint is. A mere cut is left alone: taken into the paint,
+      // the cut at one end and then the other would leave a short street without anybody.
+      if (last && next.d - last.d < 15 && last.cross && next.cross) {
         last.may ??= next.may;
+        if (next.paint && !last.paint) Object.assign(last, { d: next.d, paint: true });
         continue;
       }
-      const pieces = Math.max(1, Math.round((next.d - last.d) / 150));
-      const from = last.d;
-      for (let k = 1; k < pieces; k++) marks.push({ d: from + ((next.d - from) * k) / pieces });
+      if (last) {
+        const pieces = Math.max(1, Math.round((next.d - last.d) / 150));
+        const from = last.d;
+        for (let k = 1; k < pieces; k++) marks.push({ d: from + ((next.d - from) * k) / pieces, cross: !painted });
+      }
       marks.push({ ...next });
     }
     const count = marks.length - 1;
     const half = street.width / 2;
     // A zebra that would lie inside a junction, or whose waiting people would stand on the crossing road, moves along
-    // until both are clear of it.
-    const zebras = marks.map(({ d }, k) => {
-      for (let tries = 0; tries < 12; tries++, d += k === count ? -2 : 2)
+    // until both are clear of it. Paint stays where it is.
+    const ends = marks.map(({ d, paint }, k) => {
+      for (let tries = 0; !paint && tries < 12; tries++, d += k === count ? -2 : 2)
         if (
           ![-half - 1.5, -half, 0, half, half + 1.5].some((s) => {
             const at = place(probe, d, s);
@@ -205,7 +234,7 @@ export function blocks(streets: Street[]): Block[] {
       return d;
     });
     for (let k = 0; k < count; k++) {
-      const [from, to] = [zebras[k], zebras[k + 1]];
+      const [from, to] = [ends[k], ends[k + 1]];
       // All of it lies in junctions.
       if (to - from < 5) continue;
       // Two carriageways side by side, say: the pavement between them would be in the other one.
@@ -218,7 +247,7 @@ export function blocks(streets: Street[]): Block[] {
         }
         return taken <= all / 20;
       }) as Block['open'];
-      add(k, from, to, open, [marks[k].may, marks[k + 1].may]);
+      add(k, from, to, open, [marks[k].may, marks[k + 1].may], [marks[k].cross, marks[k + 1].cross]);
     }
   });
   return out;
@@ -274,16 +303,33 @@ export function walkers(b: Block, busy = false): Walker[] {
       leg((2 * off) / speed, d, d, s, -s);
     };
     const [first, last] = forward ? (['from', 'to'] as const) : (['to', 'from'] as const);
-    // On a path: somewhere across its width, not beside it.
-    const near = path ? off - width / 2 - 1.55 : b.open[0] ? off : -off;
-    walk(b[first], b[last], near);
-    if (both) cross(last, near);
-    else leg(5 + rnd() * 20, b[last], b[last], near, near);
-    walk(b[last], b[first], both ? -near : near);
-    if (both) cross(first, -near);
+    const crosses = (end: 'from' | 'to') => both && b.cross[end === 'to' ? 1 : 0];
+    // Where only one end has a crossing, the round starts at the other.
+    const [here, there] = crosses(last) || !crosses(first) ? [first, last] : [last, first];
+    // On a path: somewhere across its width, not beside it. Where nobody can cross, each pavement has its own people.
+    const stays = !crosses(here) && !crosses(there);
+    const side = b.open[0] && (!both || !stays || forward) ? off : -off;
+    const near = path ? off - width / 2 - 1.55 : side;
+    const rest = (d: number, s: number) => leg(5 + rnd() * 20, d, d, s, s);
+    walk(b[here], b[there], near);
+    if (!crosses(there)) {
+      rest(b[there], near);
+      walk(b[there], b[here], near);
+    } else {
+      cross(there, near);
+      walk(b[there], b[here], -near);
+      if (crosses(here)) cross(here, -near);
+      else {
+        // There and back over the one crossing.
+        rest(b[here], -near);
+        walk(b[here], b[there], -near);
+        cross(there, -near);
+        walk(b[there], b[here], near);
+      }
+    }
     // A rest, so that the round takes a whole number of light cycles and repeats exactly.
     const period = Math.ceil((t + 1) / LIGHT.cycle) * LIGHT.cycle;
-    leg(period - t, b[first], b[first], near, near);
+    leg(period - t, b[here], b[here], near, near);
     const phone = rnd() < 0.25;
     return { id, block: b, legs, period, phase, phone: phone && !beside, rank: rnd(), beside: beside ? 0.65 : 0 };
   });

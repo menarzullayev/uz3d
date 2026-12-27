@@ -280,3 +280,25 @@ test('some walk two together, and stay together', () => {
     }
   }
 });
+
+test('paint near an end of a short street does not take its people away', () => {
+  for (const at of [1, 8, 15, 22, 29]) {
+    const list = blocks([{ p: [0, 0, 30, 0], width: 12, every: true, zebras: [at] }]);
+    assert.ok(
+      list.some((b) => b.to - b.from >= 8),
+      `paint at ${at}: ${list.map((b) => [b.from, b.to])}`,
+    );
+  }
+});
+
+test('a painted crossing follows the nearest light, and the other light keeps its own', () => {
+  const [first, second] = [() => true, () => false];
+  const lights = [
+    { at: 100, may: first },
+    { at: 140, may: second },
+  ];
+  const list = blocks([{ p: [0, 0, 400, 0], width: 12, zebras: [128], lights }]);
+  const at = (d: number) => list.find((b) => b.to === d)?.may[1];
+  assert.equal(at(100), first);
+  assert.equal(at(128), second);
+});

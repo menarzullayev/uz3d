@@ -1,6 +1,7 @@
 // Places one can enter. Their inside is drawn only while the camera is in or close to it, unlit, so that it looks the
 // same by day and by night.
 import * as THREE from 'three';
+import type { Gate } from './gates.ts';
 
 /** The walk data of `assets/places/<code>.json`, as far as drawing needs it. */
 export interface Place {
@@ -10,6 +11,8 @@ export interface Place {
   doors: { street: { x: number; z: number } }[];
   /** Floor triangles, x, y, z per corner. */
   decks: number[];
+  /** The ways through a line of gates, which open for whoever comes. */
+  gates?: Gate[];
 }
 
 /** Unlit, with the shade of a lamp high overhead baked into the vertex colours. Call once per loaded model. */

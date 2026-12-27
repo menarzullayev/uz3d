@@ -25,7 +25,7 @@ const QUIET = 45;
 /** Metres round a bazaar where the streets are busier, and the hours of its morning. */
 const MARKET = { radius: 350, from: 7, to: 13 };
 
-/** White stripes across every crossing, in one draw call. */
+/** White stripes across every crossing, in one draw call. A city that knows its zebras has them painted already. */
 function zebras(all: ReturnType<typeof blocks>, floor?: Floor) {
   const stripes: THREE.Matrix4[] = [];
   const done = new Set<number>();
@@ -36,7 +36,7 @@ function zebras(all: ReturnType<typeof blocks>, floor?: Floor) {
       [b.id + 1, b.to],
     ]) {
       // Stripes only where people cross.
-      if (done.has(id) || !b.open[0] || !b.open[1]) continue;
+      if (done.has(id) || !b.open[0] || !b.open[1] || b.street.zebras) continue;
       done.add(id);
       const { width } = b.street;
       for (let s = -width / 2 + 0.5; s < width / 2; s += 1) {

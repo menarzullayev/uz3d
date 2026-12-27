@@ -14,7 +14,7 @@ type Boxes = (near: (b: Box) => void, x: number, z: number) => void;
 interface Held {
   x: number;
   z: number;
-  t: PhysicsTile & Partial<Pick<TileLogic, 'signals'>>;
+  t: PhysicsTile & Partial<Pick<TileLogic, 'signals' | 'zebras'>>;
   /** The roads of the tile where they are in the city. */
   world: PhysicsTile['roads'];
   /** Read when first asked for, and again when `lit`, what its lights are like, changes. */
@@ -105,6 +105,24 @@ function through(roads: Road[]) {
   });
 }
 
+/** Metres along a street of the crossings painted on it; the tile says where, from its corner, and which way it runs. */
+function painted(p: number[], { x, z, t }: Held) {
+  return t.zebras?.flatMap(([px, pz, ux, uz]) => {
+    let run = 0;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const [ax, az, bx, bz] = p.slice(i, i + 4);
+      const [dx, dz] = [bx - ax, bz - az];
+      const l = Math.hypot(dx, dz);
+      const f = Math.min(1, Math.max(0, ((x + px - ax) * dx + (z + pz - az) * dz) / (l * l || 1)));
+      // On this street, and not on one that crosses it here.
+      if (Math.hypot(x + px - ax - dx * f, z + pz - az - dz * f) < 1 && Math.abs(dx * ux + dz * uz) > 0.9 * l)
+        return [run + l * f];
+      run += l;
+    }
+    return [];
+  });
+}
+
 /** The pavements of one tile: beside its roads with traffic, and its footways; on the ground only. */
 function streetsOf(held: Held, lights: Map<string, Junction>): Street[] {
   const { world } = held;
@@ -137,6 +155,7 @@ function streetsOf(held: Held, lights: Map<string, Junction>): Street[] {
       every: true,
       width,
       p,
+      zebras: painted(p, held),
       lights: lit.map(({ j, at }) => {
         const [ax, az] = point(p, at - 4);
         const [bx, bz] = point(p, at + 4);

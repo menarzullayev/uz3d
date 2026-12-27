@@ -22,7 +22,7 @@ export interface Junction {
 export interface SignalRoad {
   nodes: [string, string];
   /** x, z pairs in the world. */
-  line: number[];
+  line: ArrayLike<number>;
   lanes: [number, number];
 }
 
