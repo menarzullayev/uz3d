@@ -40,7 +40,9 @@ export function rotunda(hall) {
     k.add(new THREE.PlaneGeometry(w, y1 - y0), colour, [x, (y0 + y1) / 2, z], [0, a + Math.PI, 0]);
   };
 
-  /** The gallery floor with its edge, a column under every other segment and the railing. */
+  /** Where the gallery's columns stand: every other seam of the ring, so that a door has one on either hand. */
+  const column = (i) => ((i + 1) / sides) * Math.PI * 2;
+  /** The gallery floor with its edge, the columns under it and the railing. */
   const drawGallery = (k, colours, thick = 0.28) => {
     flat(k, gallery.inner, wall, gallery.y, colours.floor);
     flat(k, gallery.inner, wall, gallery.y - 0.35, colours.under, false);
@@ -55,7 +57,7 @@ export function rotunda(hall) {
         }
       }
       if (i % 2 === 0) {
-        const [x, z] = out(middle(i), gallery.inner + 0.45);
+        const [x, z] = out(column(i), gallery.inner + 0.45);
         k.cylinder(thick, thick, gallery.y - 0.35 - floor, 8, colours.column, [x, floor, z]);
       }
     }
@@ -147,7 +149,7 @@ export function rotunda(hall) {
       const a = middle(i);
       block(bands.both, a, wall * Math.cos(Math.PI / sides) - 0.05, width(wall) + 0.1, 0.1);
       for (const piece of railing(i)) block(bands.upper, piece.a, piece.r, piece.long + 0.05, 0.1);
-      if (i % 2 === 0) block(bands.ground, a, gallery.inner + 0.45, thick, thick);
+      if (i % 2 === 0) block(bands.ground, column(i), gallery.inner + 0.45, thick, thick);
     }
     for (const a of stairs) {
       for (const side of [-half, half])
@@ -178,5 +180,5 @@ export function rotunda(hall) {
     };
   };
 
-  return { width, middle, railing, flat, panel, drawGallery, drawStairs, walkData };
+  return { width, middle, railing, flat, panel, column, drawGallery, drawStairs, walkData };
 }

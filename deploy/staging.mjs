@@ -47,9 +47,8 @@ if (command === 'up') {
   const root = assetsDir();
   const city = JSON.parse(fs.readFileSync(path.join(root, 'city/manifest.json'), 'utf8')).version;
   const wantedFolders = ['audio', 'cars', 'landmarks', 'materials', 'people', 'plants', 'props'];
-  const list = [...wantedFolders, 'city/manifest.json', 'city/prototype', `city/${city}`].filter((f) =>
-    fs.existsSync(path.join(root, f)),
-  );
+  const cityFiles = ['manifest.json', 'overview.json', 'places.json', 'prototype', city].map((f) => `city/${f}`);
+  const list = [...wantedFolders, ...cityFiles].filter((f) => fs.existsSync(path.join(root, f)));
   // Into a folder of its own first: the site changes only when everything has arrived.
   // What a failed run left behind goes first: one person publishes at a time, and each try is about 2 GB.
   const upload = `uz3d/incoming-${Date.now()}`;

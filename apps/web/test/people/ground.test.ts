@@ -101,14 +101,14 @@ test('a deck that reaches across a tile border holds on both sides of it', () =>
 });
 
 /** A street west to east in two pieces that meet at a light, and a side road there. */
-function crossroad(signals: string[]) {
+function crossroad(signals: string[], zebras?: [number, number, number, number, number][]) {
   const ground = createGround();
   const roads = [
     { ...road('west', [20, 100, 100, 100], [0, 0]), nodes: ['a', 'n'] as [string, string] },
     { ...road('east', [100, 100, 200, 100], [0, 0]), nodes: ['n', 'b'] as [string, string] },
     { ...road('side', [100, 100, 100, 180], [0, 0], [1, 1], 5), nodes: ['n', 'c'] as [string, string] },
   ];
-  ground.add('0/0_0', 0, 0, { heights: Array(289).fill(0), buildings: [], posts: [], roads, signals });
+  ground.add('0/0_0', 0, 0, { heights: Array(289).fill(0), buildings: [], posts: [], roads, signals, zebras });
   return { ground, roads };
 }
 
@@ -176,4 +176,38 @@ test('a light on a tile border takes its shape from the roads of both tiles', ()
   const arm = (id: string, line: number[]) => ({ ...road(id, line, [0, 0]), nodes: ['n', id] as [string, string] });
   ground.add('0/1_0', TILE, 0, { ...flat, roads: [arm('b', [0, 100, 60, 160]), arm('c', [0, 100, 60, 40])] });
   assert.notEqual(ground.blocks()[0], alone[0]);
+});
+
+test('in a city that says where its zebras are painted, people cross there and nowhere else', () => {
+  const crossed = (zebras: [number, number, number, number, number][]) => {
+    const ground = createGround();
+    const roads = [road('street', [0, 100, 200, 100], [0, 0])];
+    ground.add('0/0_0', 0, 0, { heights: Array(289).fill(0), buildings: [], posts: [], roads, zebras });
+    const people = ground.blocks().flatMap((block) => walkers(block));
+    const at: number[] = [];
+    for (const w of people)
+      for (let t = 0; t < w.period; t += 0.5) {
+        const step = walkerAt(w, t);
+        if (Math.abs(step.z - 100) < 5) at.push(step.x);
+      }
+    // Both pavements have their people.
+    assert.equal(new Set(people.map((w) => Math.sign(walkerAt(w, 0).z - 100))).size, 2);
+    return at;
+  };
+  const over = crossed([[60, 100, 1, 0, 10]]);
+  assert.ok(over.length > 0 && over.every((x) => Math.abs(x - 60) < 0.5), `${over.slice(0, 5)}`);
+  assert.deepEqual(crossed([]), []);
+  // A zebra of the road that crosses here is not this street's.
+  assert.deepEqual(crossed([[60, 100, 0, 1, 10]]), []);
+});
+
+test('a painted crossing by a light is that light’s, and people start on it only when it lets them', () => {
+  const main = crossroad(['n'], [[112, 100, 1, 0, 10]])
+    .ground.blocks()
+    .filter((block) => block.street.width === 10);
+  // The street starts at x = 20, so the paint is 92 m along it; no other crossing is made at the junction.
+  assert.equal(main.length, 2);
+  assert.equal(main[0].to, 92);
+  assert.ok(main[0].cross[1] && main[1].cross[0] && !main[0].cross[0]);
+  assert.ok(main[0].may[1] && main[1].may[0]);
 });
