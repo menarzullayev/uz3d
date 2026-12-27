@@ -206,7 +206,8 @@ export function createPlay(o: PlayOptions) {
 
   /** From what was done so far, so it needs nothing stored of its own. */
   const goalOf = ({ album, progress, worked }: Seat): Goal | undefined => {
-    if (!album.found.size) return 'find';
+    // A metro station is underground and cannot be photographed: finding one is not yet the first find.
+    if (!PLACES.some((p) => p.kind !== 'metro' && album.found.has(p.code))) return 'find';
     if (!album.photos.size) return 'photo';
     if (!worked && levelOf(progress.xp) < NEWCOMER_LEVEL) return 'job';
   };
