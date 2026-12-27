@@ -63,6 +63,8 @@ export function startCity(audio: AudioContext, out: AudioNode) {
   let wait = 1;
   return {
     update(mix: Mix, dt: number) {
+      // a stopped clock would pile every chirp on one instant, to burst out together later
+      if (audio.state !== 'running') return;
       market.gain.setTargetAtTime(mix.market, audio.currentTime, 0.4);
       wait -= dt;
       if (wait > 0) return;

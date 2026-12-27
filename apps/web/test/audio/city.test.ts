@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PLACES } from '@uz3d/core/rules/explore';
-import { cityMix } from '../../src/audio/city.ts';
+import { BAZAARS, cityMix } from '../../src/audio/city.ts';
 
-const chorsu = PLACES.find((p) => p.code === 'chorsu-bazaar')!;
-const from = (metres: number) => ({ x: chorsu.x + metres, z: chorsu.z });
+const [oloy] = BAZAARS;
+const from = (metres: number) => ({ x: oloy.x + metres, z: oloy.z });
 
-test('the crowd is heard around Chorsu bazaar and fades with distance', () => {
+test('Oloy bazaar is inside the first city, so it can be heard', () => {
+  // the prototype city is 2 km to each side of the centre
+  assert.ok(Math.max(Math.abs(oloy.x), Math.abs(oloy.z)) < 2000, `${oloy.x} ${oloy.z}`);
+});
+
+test('the crowd is heard around a bazaar and fades with distance', () => {
   assert.equal(cityMix(from(0), 0).market, 1);
   assert.equal(cityMix(from(1000), 0).market, 0);
   const near = cityMix(from(150), 0).market;

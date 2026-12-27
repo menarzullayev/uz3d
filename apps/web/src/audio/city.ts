@@ -1,7 +1,8 @@
 // What the city sounds like where the car is. Numbers only; city-synth.ts makes the sound.
-import { PLACES, type Place } from '@uz3d/core/rules/explore';
+import { toWorld } from '@uz3d/core/geo';
 
-const BAZAARS = PLACES.filter((p) => p.code === 'chorsu-bazaar');
+/** Oloy and Chorsu, where OpenStreetMap has them. Chorsu is outside the first city: heard when the whole one loads. */
+export const BAZAARS = [toWorld(69.28479, 41.31877), toWorld(69.2357, 41.3262)];
 /** Metres: the crowd is at its loudest inside NEAR and gone beyond FAR. */
 const NEAR = 80;
 const FAR = 350;
@@ -14,7 +15,11 @@ export interface Mix {
   birds: number;
 }
 
-export function cityMix(at: { x: number; z: number }, speed: number, bazaars: readonly Place[] = BAZAARS): Mix {
+export function cityMix(
+  at: { x: number; z: number },
+  speed: number,
+  bazaars: readonly { x: number; z: number }[] = BAZAARS,
+): Mix {
   const away = Math.min(...bazaars.map((p) => Math.hypot(at.x - p.x, at.z - p.z)));
   const market = Math.min(1, Math.max(0, (FAR - away) / (FAR - NEAR)));
   return { market, birds: Math.max(0, 1 - Math.abs(speed) / LOUD) * (1 - market) };
