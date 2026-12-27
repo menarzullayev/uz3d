@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { type ChildProcess, spawn } from 'node:child_process';
 import fs from 'node:fs';
+import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
@@ -14,13 +15,26 @@ const assets = useAssets();
 const out = shots('net');
 const build = fs.mkdtempSync(path.join(os.tmpdir(), 'uz3d-net-'));
 let game: ChildProcess;
-// Fixed: on Linux a server cannot take back a port the system chose for its killed predecessor.
-const port = Number(process.env.UZ3D_GAME_PORT ?? 4580);
+const port = Number(process.env.UZ3D_GAME_PORT) || (await freePort());
 let web: Awaited<ReturnType<typeof serve>>;
 let browser: Browser;
 let said = ''; // everything the server wrote to its error stream, over both its lives
 let outage = false;
 process.on('exit', () => game?.kill('SIGKILL'));
+
+/**
+ * A free port below the range the system hands out by itself. The number is chosen here because the server is started
+ * twice on it, and on Linux it cannot take back a port the system chose for its killed predecessor.
+ */
+async function freePort(): Promise<number> {
+  const port = 20_000 + Math.floor(Math.random() * 10_000);
+  const probe = createServer();
+  const free = await new Promise<boolean>((ok) => {
+    probe.once('error', () => ok(false));
+    probe.listen(port, '127.0.0.1', () => probe.close(() => ok(true)));
+  });
+  return free ? port : freePort();
+}
 
 /** The server as it is shipped, with every feature it finds. Resolves when it listens. */
 function startGame() {
@@ -56,7 +70,7 @@ before(async () => {
   await startGame();
   // The address is fixed when the client is built, so this build is not the one the other tests play.
   process.env.VITE_GAME_URL = `ws://127.0.0.1:${port}/ws`;
-  web = await serve(Number(process.env.UZ3D_NET_PORT ?? 4482), build);
+  web = await serve(Number(process.env.UZ3D_NET_PORT ?? 0), build);
   browser = await launch();
 });
 after(async () => {
