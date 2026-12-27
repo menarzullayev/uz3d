@@ -308,6 +308,7 @@ export default {
   'play.goal.job': 'Birinçi buyurtmani oling (`T`) va pul işlang.',
   'play.way.show': 'Yölni körsat',
   'play.way.stop': 'Yölni yop',
+  'play.way.here': 'Siz allaqaçon şu yerdasiz.',
   'play.goal.drive': 'Avval biroz haydab köring: `W` `A` `S` `D` yoki ekrandagi tugmalar.',
   'play.refused.busy': 'Avval joriy buyurtmani tugating.',
   'play.refused.wait': 'Biroz kuting.',

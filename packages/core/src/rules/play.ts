@@ -398,8 +398,10 @@ export function createPlay(o: PlayOptions) {
   const nextWay = new Map<string, number>();
   const guide = (id: number, seat: Seat, cmd: Extract<PlayCommand, { type: 'way' }>, now: number) => {
     const refuse = (code: string) => o.send(id, [{ type: 'refused', code }]);
-    if (now < (nextWay.get(seat.player) ?? 0)) return refuse('wait');
-    nextWay.set(seat.player, now + BETWEEN_WAYS);
+    // One look in hand beyond the steady one: a press must not be lost to the refresh that has just gone out.
+    const due = Math.max(now, nextWay.get(seat.player) ?? 0);
+    if (due - now > BETWEEN_WAYS) return refuse('wait');
+    nextWay.set(seat.player, due + BETWEEN_WAYS);
     // A gate not yet found is a secret: there is no way to it to be had.
     const to =
       'friend' in cmd

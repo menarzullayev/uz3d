@@ -39,7 +39,12 @@ const play: Feature = {
   start(ctx) {
     const link = ctx.use('link');
     if (link.state === 'off') return; // built without a server, nothing to play with
-    const send = (cmd: PlayCommand) => link.send({ type: 'play', cmd });
+    /** The way last asked for: an answer about anything else, or one that comes after it was closed, is dropped. */
+    let wanted: Extract<PlayCommand, { type: 'way' }> | undefined;
+    const send = (cmd: PlayCommand) => {
+      if (cmd.type === 'way') wanted = cmd;
+      link.send({ type: 'play', cmd });
+    };
     const t = (key: string, values: Record<string, string | number> = {}) =>
       ctx.find('i18n')?.t(key, values) ?? [key, ...Object.values(values)].join(' ');
 
@@ -250,7 +255,7 @@ const play: Feature = {
 
     const show = (next: Job | undefined) => {
       job = next;
-      if (live(job)) guide = undefined;
+      if (live(job)) guide = wanted = undefined;
       fadeAt = performance.now() + 8000;
       deadline = performance.now() + (job?.secondsLeft ?? 0) * 1000;
       if (job) {
@@ -262,6 +267,9 @@ const play: Feature = {
       draw();
     };
 
+    const close = () => {
+      guide = wanted = undefined;
+    };
     /** Draws the way anew after what is shown has changed. */
     const lead = () => {
       draw();
@@ -270,7 +278,7 @@ const play: Feature = {
     };
     stop.onclick = () => {
       stop.blur();
-      guide = undefined;
+      close();
       lead();
     };
 
@@ -280,7 +288,7 @@ const play: Feature = {
         // The server repeats a running job right after `me`; one it no longer knows disappears here.
         if (e.type === 'me') {
           goal = undefined; // said again right after, if there is one
-          guide = undefined;
+          close();
           holiday.textContent = ''; // likewise
           show(undefined);
         }
@@ -312,9 +320,17 @@ const play: Feature = {
         }
         if (e.type === 'refused') say(t(`play.refused.${e.code}`));
         if (e.type === 'job') show(e);
-        if (e.type === 'way') {
-          if (live(job)) say(t('play.refused.busy'));
-          else {
+        if (e.type === 'way' && wanted && ('code' in wanted ? e.code === wanted.code : e.friend === wanted.friend)) {
+          const at = ctx.find('player')?.position;
+          const other = guide?.code !== e.code || guide?.friend !== e.friend;
+          if (live(job)) {
+            wanted = undefined;
+            say(t('play.refused.busy'));
+          } else if (other && at && Math.hypot(e.target[0] - at.x, e.target[1] - at.z) < GUIDED) {
+            close(); // it would be taken away in the same breath: say why nothing is drawn
+            say(t('play.way.here'));
+            lead();
+          } else {
             guide = e;
             guideAt = performance.now() + 5000;
             beam.color.set(0x4da3ff);
@@ -325,7 +341,8 @@ const play: Feature = {
         // A friend moves, and one who has gone cannot be led to.
         if (e.type === 'friends' && guide?.friend !== undefined) {
           const there = e.list.find((f) => f.id === guide!.friend);
-          guide = there && { ...guide, target: [there.x, there.z] };
+          if (there) guide = { ...guide, target: [there.x, there.z] };
+          else close();
           lead();
         }
         album.hear(e);
@@ -380,8 +397,11 @@ const play: Feature = {
       far.textContent = t('play.distance', { metres: Math.round(Math.hypot(dx, dz)) });
       if (!live(job)) {
         left.textContent = '';
-        if (Math.hypot(dx, dz) < GUIDED) {
-          guide = undefined;
+        // The roads may end farther from a place than that: their end is arrival too.
+        const [x, z] = guide!.route.slice(-2);
+        const near = (px: number, pz: number) => Math.hypot(px - player.position.x, pz - player.position.z) < GUIDED;
+        if (near(to.target[0], to.target[1]) || (guide!.route.length > 1 && near(x, z))) {
+          close();
           lead();
         } else if (now > guideAt) {
           guideAt = now + 5000; // the way again, from where the car has got to

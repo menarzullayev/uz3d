@@ -309,6 +309,7 @@ export default {
   'play.goal.job': 'Take your first ride (`T`) and earn some money.',
   'play.way.show': 'Show the way',
   'play.way.stop': 'Close the way',
+  'play.way.here': 'You are already there.',
   'play.goal.drive': 'First drive a little: `W` `A` `S` `D` or the buttons on the screen.',
   'play.refused.busy': 'Finish your current job first.',
   'play.refused.wait': 'Please wait a moment.',

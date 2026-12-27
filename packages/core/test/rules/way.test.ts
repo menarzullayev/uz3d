@@ -43,7 +43,10 @@ test('a gate not yet found has no way to it, nor has a place that does not exist
 test('the way is not looked up on every press', () => {
   const t = setup();
   t.ask({ code: SQUARE.code });
-  t.play.command(1, { type: 'way', code: SQUARE.code }, t.at());
+  const again = () => t.play.command(1, { type: 'way', code: SQUARE.code }, t.at());
+  again(); // one press right after another still counts
+  assert.deepEqual(t.refusals(), []);
+  again();
   assert.deepEqual(t.refusals(), ['wait']);
   assert.ok(t.ask({ code: SQUARE.code }).way);
 });
