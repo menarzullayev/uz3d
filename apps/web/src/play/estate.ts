@@ -68,7 +68,7 @@ export function createEstateCard(
     mark.visible = !!view;
     mark.geometry.dispose();
     const o = view?.outline ?? [];
-    mark.geometry = ribbon(o.length ? [...o, o[0], o[1]] : [], 1.2, 0.3);
+    mark.geometry = ribbon(o.length ? [...o, o[0], o[1]] : [], 1.2, ctx.find('ground') ?? (() => undefined));
     mark.material.color.set(view?.owner === 'taken' ? 0xe0655a : view?.owner === 'mine' ? 0x3fd07a : 0x5ab8ff);
   };
 

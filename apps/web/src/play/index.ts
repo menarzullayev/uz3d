@@ -156,16 +156,26 @@ const play: Feature = {
       hint.textContent = said === key ? '' : said; // nothing rather than a bare key, until `ui` has the text
     };
 
+    /** Puts marker and route on the ground. Only the tiles around the player know their height, so this is done again on the way. */
+    let laidAt = new THREE.Vector3(Number.POSITIVE_INFINITY);
+    const lay = () => {
+      const player = ctx.find('player');
+      const height = ctx.find('ground') ?? (() => undefined);
+      const here = player ? (height(player.position.x, player.position.z) ?? 0) : 0;
+      if (job) marker.position.set(job.target[0], height(job.target[0], job.target[1]) ?? here, job.target[1]);
+      line.geometry.dispose();
+      line.geometry = ribbon(job?.route ?? [], 1.8, height, here);
+      if (player) laidAt = player.position.clone();
+    };
+
     const show = (next: Job | undefined) => {
       job = next;
       deadline = performance.now() + (job?.secondsLeft ?? 0) * 1000;
       if (job) {
-        marker.position.set(job.target[0], 0, job.target[1]);
         beam.color.set(job.state === 'picked_up' ? 0x3fd07a : 0xffc53d);
         road.color.copy(beam.color);
       }
-      line.geometry.dispose();
-      line.geometry = ribbon(job?.route ?? [], 1.8, 0.3);
+      lay();
       point(); // a job that has ended is still `job` for its message, but has nowhere to go to
       draw();
     };
@@ -226,6 +236,7 @@ const play: Feature = {
       if (job && link.state !== 'in') show(undefined);
       const player = ctx.find('player');
       if (!live(job) || !player) return;
+      if (player.position.distanceTo(laidAt) > 40) lay();
       const dx = job!.target[0] - player.position.x;
       const dz = job!.target[1] - player.position.z;
       // Positive yaw turns left on screen, positive CSS rotation turns right.
