@@ -84,8 +84,8 @@ test('the car is set down at the height of the street it arrives on', () => {
 });
 
 test('heights stay with their points when a road is thinned and turned', () => {
-  const [road] = cityRoads([{ drive: true, lanes: [0, 1], line: [0, 0, 10, 0, 40, 0, 50, 0], y: [1, 2, 3, 4] }]);
-  assert.deepEqual(road, { line: [50, 0, 40, 0, 0, 0], y: [4, 3, 1], oneWay: true });
+  const [road] = cityRoads([{ drive: true, lanes: [0, 1], line: [0, 0, 10, 0, 40, 0, 50, 0], y: [1, 1.4, 2.6, 3] }]);
+  assert.deepEqual(road, { line: [50, 0, 40, 0, 0, 0], y: [3, 2.6, 1], oneWay: true });
   assert.equal(streetsOf([{ line: [0, 0, 40, 0], y: [1, 3] }]).height!([39, 2]), 3);
 });
 

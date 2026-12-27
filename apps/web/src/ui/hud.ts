@@ -177,7 +177,7 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
     const player = ctx.find('player');
     // still: not moving, and not in the middle of typing into a window
     const still = () => Math.abs(player?.speed ?? 0) < 0.5 && !document.querySelector('dialog[open]');
-    renewal(served, ctx.find('cityManifest')?.version, still, dt);
+    renewal(served, ctx.find('cityIndex')?.version, still, dt);
     if (waited < every || !player) return;
     waypoint.move(waited, player.position.x, player.position.z);
     help.hidden = (toldFor[Number(walking)] -= waited) < 0;
@@ -190,6 +190,7 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
     if (time.textContent !== now) time.textContent = now;
     clock.hidden = false;
     // the driving code also lights the head lamps by itself at dusk
-    for (const b of lamps) b.setAttribute('aria-pressed', String((player.flags & bits[b.dataset.lamp!]) !== 0));
+    for (const b of lamps)
+      if (b.dataset.lamp) b.setAttribute('aria-pressed', String((player.flags & bits[b.dataset.lamp!]) !== 0));
   };
 }

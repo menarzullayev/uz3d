@@ -11,6 +11,16 @@ interface Rules {
 }
 const BANS = ['suspension', 'permanent_ban'];
 
+declare module '../feature.ts' {
+  interface GameServices {
+    /**
+     * By account: whether either of the two has blocked the other. True too while that cannot be said, of anybody who
+     * is not playing for one: hide by it, never end a friendship by it.
+     */
+    moderation: { blocked(a: string, b: string): boolean };
+  }
+}
+
 export function moderationFeature(o: { url?: string; everySeconds?: number } = {}): GameFeature {
   let pool: pg.Pool | undefined;
   let ctx: GameCtx;
@@ -52,10 +62,16 @@ export function moderationFeature(o: { url?: string; everySeconds?: number } = {
     for (const p of [...inside]) if (rules.get(p.account)?.banned) ctx.kick(p.body.id, 'banned');
   };
 
+  // rules that could not be read yet keep people apart: the next refresh tries again
+  const unread = (account: string) => pool !== undefined && isAccount(account) && !rules.has(account);
+  const blocked = (a: string, b: string) =>
+    unread(a) || unread(b) || !!rules.get(a)?.blocked.has(b) || !!rules.get(b)?.blocked.has(a);
+
   return {
     name: 'moderation',
     start(c) {
       ctx = c;
+      c.provide('moderation', { blocked });
       if (!o.url) return console.warn('DATABASE_URL is not set: bans, mutes and blocks are not applied');
       // without a limit one query that never answers would end the refreshing for good
       pool = new pg.Pool({ connectionString: o.url, max: 2, connectionTimeoutMillis: 3000, query_timeout: 3000 });
@@ -77,11 +93,7 @@ export function moderationFeature(o: { url?: string; everySeconds?: number } = {
     },
     // a block works both ways; a mute is asked with the speaker as the listener too
     hears(to, from) {
-      // rules that could not be read yet keep the chat closed: the next refresh tries again
-      const unread = (p: Player) => pool !== undefined && isAccount(p.account) && !rules.has(p.account);
-      if (unread(from) || unread(to)) return false;
-      const speaker = rules.get(from.account);
-      return !speaker?.muted && !speaker?.blocked.has(to.account) && !rules.get(to.account)?.blocked.has(from.account);
+      return !rules.get(from.account)?.muted && !blocked(from.account, to.account);
     },
     tick(dt) {
       since += dt;

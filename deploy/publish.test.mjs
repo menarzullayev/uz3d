@@ -82,6 +82,23 @@ test('the day is counted from when a city stops being the named one, not from wh
   assert.ok(s.folders().includes(one));
 });
 
+test('a city whose manifest needs a list of tiles is not published without it', (t) => {
+  const s = site(t);
+  s.publish('tas-260101-1', 'one');
+  const one = s.live();
+  s.write('incoming/city/manifest.json', JSON.stringify({ format: 2, version: 'tas-260102-1' }));
+  s.write('incoming/city/tas-260102-1/logic/1_2.json', 'two');
+  const send = () => spawnSync(python, [script, s.base, path.join(s.base, 'incoming')], { encoding: 'utf8' });
+  const without = send();
+  assert.notEqual(without.status, 0, without.stdout);
+  assert.match(without.stderr, /index\.bin/);
+  assert.equal(s.live(), one);
+  s.write('incoming/city/tas-260102-1/index.bin', 'i');
+  const whole = send();
+  assert.equal(whole.status, 0, whole.stderr);
+  assert.equal(s.read(`city/${s.live()}/index.bin`), 'i');
+});
+
 test('one upload at a time: a second one is turned away before it touches the first', (t) => {
   if (spawnSync('flock', ['--version']).status !== 0) return t.skip('no flock here; CI and the server have it');
   const s = site(t);

@@ -4,7 +4,17 @@ import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { type Building, type BuildingIndex, distanceTo, PROPERTY } from '@uz3d/core/rules/index';
-import { cityManifest, logicPath, type TileId, type TileLogic, tileAt, tileBounds, tileKey } from '@uz3d/core/tile';
+import {
+  cityIndex,
+  cityManifest,
+  indexPath,
+  logicPath,
+  type TileId,
+  type TileLogic,
+  tileAt,
+  tileBounds,
+  tileKey,
+} from '@uz3d/core/tile';
 
 /**
  * A building stands in one tile, that of its centre, though the comment in core/tile says in every one it touches; it
@@ -16,7 +26,10 @@ const HELD = 2000;
 
 export function cityBuildings(assets: string): BuildingIndex & { find(ids: readonly string[]): Promise<void> } {
   const manifest = cityManifest.parse(JSON.parse(readFileSync(path.join(assets, 'city', 'manifest.json'), 'utf8')));
-  const tiles = new Set(manifest.logic);
+  const listed = cityIndex(
+    manifest,
+    manifest.format === 2 ? readFileSync(path.join(assets, indexPath(manifest.version))) : undefined,
+  );
   const held = new Map<string, Building[]>();
   /** Every building somebody has stood by or owns: what `get` knows. */
   const kept = new Map<string, Building>();
@@ -35,7 +48,7 @@ export function cityBuildings(assets: string): BuildingIndex & { find(ids: reado
     const key = tileKey(t);
     const found = held.get(key);
     if (found) held.delete(key);
-    const buildings = found ?? (tiles.has(key) ? parse(readFileSync(file(t), 'utf8'), t) : []);
+    const buildings = found ?? (listed.logic(t) ? parse(readFileSync(file(t), 'utf8'), t) : []);
     held.set(key, buildings);
     if (held.size > HELD) held.delete(held.keys().next().value!);
     return buildings;
@@ -65,15 +78,13 @@ export function cityBuildings(assets: string): BuildingIndex & { find(ids: reado
     /** Looks through the whole city for buildings owned when the server started, so that they are shown in their place. */
     async find(ids) {
       const wanted = new Set(ids.filter((id) => !kept.has(id)));
-      for (const key of tiles) {
+      for (const t of listed.logicTiles()) {
         if (!wanted.size) return;
-        const [ix, iz] = key.slice(2).split('_').map(Number) as [number, number];
-        const t = { level: 0, ix, iz };
         try {
           for (const b of parse(await readFile(file(t), 'utf8'), t)) if (wanted.delete(b.id)) kept.set(b.id, b);
         } catch (e) {
           // One broken tile does not hide the buildings in all the others.
-          console.error(`play: tile ${key} could not be read,`, (e as Error).message);
+          console.error(`play: tile ${tileKey(t)} could not be read,`, (e as Error).message);
         }
       }
     },

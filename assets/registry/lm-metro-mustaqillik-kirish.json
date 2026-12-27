@@ -1,0 +1,55 @@
+{
+  "code": "lm-metro-mustaqillik-kirish",
+  "kind": "landmark",
+  "name": {
+    "uz": "Mustaqillik maydoni bekatiga kiriş",
+    "ru": "Вход на станцию «Мустакиллик майдони»",
+    "en": "Mustaqillik Maydoni station entrance"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-metro-mustaqillik-kirish/low-0.glb",
+        "bytes": 6968,
+        "sha256": "a68aa218a89a28d6f32a2bc8a0bf90b691c6999a7b03581bf05c28c09f750532",
+        "triangles": 496
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-metro-mustaqillik-kirish/low-0.glb",
+        "bytes": 6968,
+        "sha256": "a68aa218a89a28d6f32a2bc8a0bf90b691c6999a7b03581bf05c28c09f750532",
+        "triangles": 496
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-metro-mustaqillik-kirish/low-0.glb",
+        "bytes": 6968,
+        "sha256": "a68aa218a89a28d6f32a2bc8a0bf90b691c6999a7b03581bf05c28c09f750532",
+        "triangles": 496
+      }
+    ]
+  },
+  "size": [7.46, 5.93, 4.25],
+  "place": {
+    "lon": 69.27059843878459,
+    "lat": 41.315363211642136,
+    "yaw": -20.1,
+    "replaces": []
+  },
+  "source": [
+    {
+      "title": "Mustaqillik maydoni station (own model, pipeline/assets/make/metro-mustaqillik.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Platform line and entrances: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    }
+  ]
+}
