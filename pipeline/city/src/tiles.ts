@@ -75,6 +75,39 @@ const KERBED = /^((motorway|trunk|primary|secondary|tertiary)(_link)?|unclassifi
 /** Old streets keep their irrigation ditches. */
 const DITCHED = /^(tertiary|residential|living_street)$/;
 
+/** Whether a place is off every carriageway that runs on or under the ground. */
+export function clear(roads: Road[]) {
+  const cells = new Map<string, [number, number, number, number, number][]>();
+  const cell = (x: number, z: number) => `${Math.floor(x / 64)},${Math.floor(z / 64)}`;
+  for (const { bridge, drive, line, width } of roads)
+    if (drive && !bridge)
+      for (let i = 2; i < line.length; i += 2) {
+        const segment: [number, number, number, number, number] = [
+          line[i - 2],
+          line[i - 1],
+          line[i],
+          line[i + 1],
+          width / 2,
+        ];
+        // Pieces are at most a few metres long: the cells of its ends and their neighbours cover it.
+        for (const key of new Set([cell(line[i - 2], line[i - 1]), cell(line[i], line[i + 1])])) {
+          const list = cells.get(key);
+          if (list) list.push(segment);
+          else cells.set(key, [segment]);
+        }
+      }
+  return (x: number, z: number) => {
+    for (let dx = -64; dx <= 64; dx += 64)
+      for (let dz = -64; dz <= 64; dz += 64)
+        for (const [ax, az, bx, bz, half] of cells.get(cell(x + dx, z + dz)) ?? []) {
+          const [vx, vz] = [bx - ax, bz - az];
+          const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1)));
+          if (Math.hypot(x - ax - vx * t, z - az - vz * t) < half + 0.8) return false;
+        }
+    return true;
+  };
+}
+
 /** The roads of one level as meshes by tile and layer. */
 export function roadMeshes(grid: Grid, roads: Road[], level: number, zebras: Zebra[] = []) {
   const meshes = new Map<string, Mesh>();
@@ -95,6 +128,8 @@ export function roadMeshes(grid: Grid, roads: Road[], level: number, zebras: Zeb
     }
   };
   const stops = level === 0 ? junctions(roads) : new Map<string, number>();
+  // Where a pillar may stand; only bridges ask, so the roads are sorted when the first one does.
+  let free: ReturnType<typeof clear> | undefined;
 
   for (const road of roads) {
     if (!showsRoad(level, road.kind, road.drive)) continue;
@@ -147,7 +182,10 @@ export function roadMeshes(grid: Grid, roads: Road[], level: number, zebras: Zeb
     }
     if (road.tunnel) continue;
     if (road.bridge) {
-      if (level <= 1) put(layer, deck(points, road.width, ground));
+      if (level <= 1) {
+        free ??= clear(roads);
+        put(layer, deck(points, road.width, ground, free));
+      }
     } else if (level === 0 && road.drive && KERBED.test(road.kind)) {
       const line = trim(points, stops.get(road.a) ?? 0, stops.get(road.b) ?? 0);
       put(layer, kerbs(line, road.width, ground, DITCHED.test(road.kind)));

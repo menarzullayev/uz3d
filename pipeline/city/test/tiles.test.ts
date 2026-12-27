@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Grid } from '../src/grid.ts';
 import type { Road } from '../src/lift.ts';
-import { logicTiles, pieces, roadMeshes, shown, showsRoad } from '../src/tiles.ts';
+import { clear, logicTiles, pieces, roadMeshes, shown, showsRoad } from '../src/tiles.ts';
 
 test('a road is cut where it leaves a tile and both sides share a node', () => {
   const road = { id: '7:0', a: 'a', b: 'b', line: [240, 10, 250, 10, 264, 10, 270, 10, 264, 10] } as Road;
@@ -79,4 +79,10 @@ test('a painted street carries its lanes, has kerbs that stop at junctions, and 
   const bridge = roadMeshes(flat, [road('5', '6', [20, 100, 80, 100], { bridge: true, y: [8, 8] })], 0);
   const lows = bridge.get('roads 0/0_0')?.position.filter((_, i) => i % 3 === 1) ?? [];
   assert.ok(Math.min(...lows) < 0, 'pillars reach the ground');
+});
+
+test('a place is clear when no carriageway runs there, over bridges aside', () => {
+  const road = (line: number[], bridge: boolean) => ({ line, bridge, drive: true, width: 6 }) as unknown as Road;
+  const free = clear([road([0, 0, 8, 0], false), road([100, 100, 108, 100], true)]);
+  assert.ok(!free(4, 3) && free(4, 5) && free(104, 100));
 });

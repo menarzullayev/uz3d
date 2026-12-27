@@ -1,7 +1,7 @@
 /** The road network as a graph: ways cut at junctions and traffic lights, turn restrictions, and what reaches what. */
 import { toWorld } from '@uz3d/core';
 import { type Highway, highway } from './highway.ts';
-import type { Osm } from './opl.ts';
+import type { Osm, Tags } from './opl.ts';
 import type { Zebra } from './street.ts';
 
 export interface Edge extends Highway {
@@ -34,11 +34,13 @@ export interface Graph {
 }
 
 /** Where a carriageway passes a crossing with painted bars, with the direction and width of the road there. */
-function zebras(osm: Osm, ways: { kind: Highway; nodes: number[] }[]) {
+function zebras(osm: Osm, ways: { way: { tags: Tags }; kind: Highway; nodes: number[] }[]) {
   const out: Zebra[] = [];
   const done = new Set<number>();
   const at = (n: number) => toWorld(...osm.points.get(n)!);
-  for (const { kind, nodes } of ways)
+  const off = (v?: string) => !v || v === 'no';
+  // Bars are laid from the height of the ground, so not on a bridge or in a tunnel.
+  for (const { kind, nodes } of ways.filter(({ way }) => off(way.tags.bridge) && off(way.tags.tunnel)))
     for (const [i, n] of nodes.entries()) {
       const tags = osm.nodeTags.get(n);
       if (!kind.drive || tags?.highway !== 'crossing' || done.has(n)) continue;

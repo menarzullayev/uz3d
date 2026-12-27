@@ -99,19 +99,30 @@ export function kerbs(line: Point[], width: number, ground: Ground, ditch: boole
   return faces;
 }
 
-/** The painted bars of a crossing, just above the road. */
-export const zebra = (crossing: Zebra, ground: Ground): Face[] =>
-  stripes(crossing).map((bar) => ({
-    points: bar.map(([x, , z]): Point => [x, ground(x, z) + 0.22, z]),
+/** The painted bars of a crossing, just above the road, which runs straight from one edge to the other. */
+export function zebra(crossing: Zebra, ground: Ground): Face[] {
+  const [x, z, ux, uz, width] = crossing;
+  const half = width / 2;
+  const [left, right] = [ground(x + uz * half, z - ux * half), ground(x - uz * half, z + ux * half)];
+  const height = (px: number, pz: number) => {
+    const across = (-(px - x) * uz + (pz - z) * ux + half) / width;
+    return left + (right - left) * across + 0.22;
+  };
+  return stripes(crossing).map((bar) => ({
+    points: bar.map(([px, , pz]): Point => [px, height(px, pz), pz]),
     out: up,
     color: PAINT,
   }));
+}
 
 /** Thickness of a bridge deck. */
 const DECK = 0.9;
 
-/** The sides and underside of a deck along `line`, and a pillar every 24 m where it is high enough to need one. */
-export function deck(line: Point[], width: number, ground: Ground): Face[] {
+/**
+ * The sides and underside of a deck along `line`, and a pillar every 24 m where it is high enough to need one and
+ * `free` says that nothing runs under it there.
+ */
+export function deck(line: Point[], width: number, ground: Ground, free: (x: number, z: number) => boolean): Face[] {
   const faces: Face[] = [];
   const edge = sides(line, width);
   let run = 12;
@@ -129,7 +140,7 @@ export function deck(line: Point[], width: number, ground: Ground): Face[] {
     for (; run < length; run += 24) {
       const [x, y, z] = along(a, b, run / length);
       const [foot, head] = [ground(x, z) - 0.5, y - DECK];
-      if (head - foot < 3) continue;
+      if (head - foot < 3 || !free(x, z)) continue;
       const corners = [
         [-0.6, -0.6],
         [0.6, -0.6],
