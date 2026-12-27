@@ -175,7 +175,7 @@ export function corridor(k, floor, wall, { name, posters, stands }) {
   // A long name is written smaller, to stay between the corridor's walls.
   const size = Math.min(0.42, (to - from - 0.6) / (name.length * 0.93));
   k.text(name, size, '#1c2f86', [(from + to) / 2, y + 2.2, north + 0.02], FACE['+z']);
-  k.text('CHIQISH', 0.4, '#1f7a3c', [from + 0.02, y + 2.2, 21], FACE['+x']);
+  k.text('ÇIQIŞ', 0.4, '#1f7a3c', [from + 0.02, y + 2.2, 21], FACE['+x']);
 
   // Posters and the map of the lines, on the two long walls.
   const spots = [

@@ -1,0 +1,79 @@
+{
+  "code": "prop-power-2",
+  "kind": "prop",
+  "name": {
+    "uz": "Elektr ustuni",
+    "ru": "Электрический столб",
+    "en": "Power pole"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-power-2/low-0.glb",
+        "bytes": 5516,
+        "sha256": "58d99963344cd2d8ffb0e6842199cb71f010223906619058c9906f88ed11e4ea",
+        "triangles": 380
+      },
+      {
+        "path": "props/prop-power-2/low-1.glb",
+        "bytes": 2736,
+        "sha256": "8e5fa894467e68ed1cd0a74ae048927e66ba136c5d0c04690d4131df78d1b553",
+        "triangles": 60
+      },
+      {
+        "path": "props/prop-power-2/low-2.glb",
+        "bytes": 2288,
+        "sha256": "152951747e93ac8b040b16872bfca82bfdfa00fbe6656dd151c085ffe84003e8",
+        "triangles": 16
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-power-2/low-0.glb",
+        "bytes": 5516,
+        "sha256": "58d99963344cd2d8ffb0e6842199cb71f010223906619058c9906f88ed11e4ea",
+        "triangles": 380
+      },
+      {
+        "path": "props/prop-power-2/low-1.glb",
+        "bytes": 2736,
+        "sha256": "8e5fa894467e68ed1cd0a74ae048927e66ba136c5d0c04690d4131df78d1b553",
+        "triangles": 60
+      },
+      {
+        "path": "props/prop-power-2/low-2.glb",
+        "bytes": 2288,
+        "sha256": "152951747e93ac8b040b16872bfca82bfdfa00fbe6656dd151c085ffe84003e8",
+        "triangles": 16
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-power-2/low-0.glb",
+        "bytes": 5516,
+        "sha256": "58d99963344cd2d8ffb0e6842199cb71f010223906619058c9906f88ed11e4ea",
+        "triangles": 380
+      },
+      {
+        "path": "props/prop-power-2/low-1.glb",
+        "bytes": 2736,
+        "sha256": "8e5fa894467e68ed1cd0a74ae048927e66ba136c5d0c04690d4131df78d1b553",
+        "triangles": 60
+      },
+      {
+        "path": "props/prop-power-2/low-2.glb",
+        "bytes": 2288,
+        "sha256": "152951747e93ac8b040b16872bfca82bfdfa00fbe6656dd151c085ffe84003e8",
+        "triangles": 16
+      }
+    ]
+  },
+  "size": [0.85, 1.7, 8.5],
+  "source": [
+    {
+      "title": "Power pole (own model, pipeline/assets/make/power.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

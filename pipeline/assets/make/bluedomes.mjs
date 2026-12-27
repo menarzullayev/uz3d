@@ -21,7 +21,7 @@ function entrance(k, level, side) {
   k.box(0.05, 3.3, 0.02, '#2c1a10', at(0.33, 1), turn);
   for (const u of [-0.5, 0.5]) for (const y of [1.3, 2.75]) k.box(0.66, 0.9, 0.02, '#7a4a22', at(0.33, y, u), turn);
   for (const u of [-0.17, 0.17]) k.box(0.07, 0.22, 0.06, '#c9a04b', at(0.34, 2.3, u), turn);
-  k.text('CHOYXONA', 0.32, BLUE, at(0.31, 5.5), turn);
+  k.text('ÇOYXONA', 0.32, BLUE, at(0.31, 5.5), turn);
 }
 
 export default function bluedomes(k, level, { outline, domes, door }) {

@@ -2,7 +2,7 @@
   "code": "lm-metro-navoiy",
   "kind": "landmark",
   "name": {
-    "uz": "Alisher Navoiy bekati",
+    "uz": "Alişer Navoiy bekati",
     "ru": "Станция метро «Алишер Навоий»",
     "en": "Alisher Navoiy metro station"
   },
@@ -10,25 +10,25 @@
     "low": [
       {
         "path": "landmarks/lm-metro-navoiy/low-0.glb",
-        "bytes": 337740,
-        "sha256": "6c70bedf34ff347658f5a931b040c3f5f4e18c9268e125077dd6d983b4877590",
-        "triangles": 18382
+        "bytes": 337668,
+        "sha256": "b61c05990d45f02518276b8fe426888ded45b38d94c56d79dee2b0ff72b0c12d",
+        "triangles": 18378
       }
     ],
     "mid": [
       {
         "path": "landmarks/lm-metro-navoiy/low-0.glb",
-        "bytes": 337740,
-        "sha256": "6c70bedf34ff347658f5a931b040c3f5f4e18c9268e125077dd6d983b4877590",
-        "triangles": 18382
+        "bytes": 337668,
+        "sha256": "b61c05990d45f02518276b8fe426888ded45b38d94c56d79dee2b0ff72b0c12d",
+        "triangles": 18378
       }
     ],
     "high": [
       {
         "path": "landmarks/lm-metro-navoiy/low-0.glb",
-        "bytes": 337740,
-        "sha256": "6c70bedf34ff347658f5a931b040c3f5f4e18c9268e125077dd6d983b4877590",
-        "triangles": 18382
+        "bytes": 337668,
+        "sha256": "b61c05990d45f02518276b8fe426888ded45b38d94c56d79dee2b0ff72b0c12d",
+        "triangles": 18378
       }
     ]
   },

@@ -2,7 +2,7 @@
   "code": "lm-chorsu-inside",
   "kind": "landmark",
   "name": {
-    "uz": "Chorsu bozori ichi",
+    "uz": "Çorsu bozori içi",
     "ru": "Внутри базара Чорсу",
     "en": "Inside Chorsu Bazaar"
   },
@@ -10,25 +10,25 @@
     "low": [
       {
         "path": "landmarks/lm-chorsu-inside/low-0.glb",
-        "bytes": 223832,
-        "sha256": "54d421fc65954264259afb9675e6e5d35b6a24e8ca98a5c19bfb20791f30c566",
-        "triangles": 14428
+        "bytes": 223608,
+        "sha256": "6f75702fc396767e2d4560ac779269efda82a8b5ccce58757bc66e86240d126e",
+        "triangles": 14424
       }
     ],
     "mid": [
       {
         "path": "landmarks/lm-chorsu-inside/low-0.glb",
-        "bytes": 223832,
-        "sha256": "54d421fc65954264259afb9675e6e5d35b6a24e8ca98a5c19bfb20791f30c566",
-        "triangles": 14428
+        "bytes": 223608,
+        "sha256": "6f75702fc396767e2d4560ac779269efda82a8b5ccce58757bc66e86240d126e",
+        "triangles": 14424
       }
     ],
     "high": [
       {
         "path": "landmarks/lm-chorsu-inside/high-0.glb",
-        "bytes": 243092,
-        "sha256": "b1dfbe51e3dd7fc8b21271432cdfe89b8881e7718a528ee5bdab94021edd074f",
-        "triangles": 14428
+        "bytes": 242868,
+        "sha256": "151250c4f73f8b3b0b059de7cebcc214d1f11cd3158f6d414bc154c5d9cf5e92",
+        "triangles": 14424
       }
     ]
   },

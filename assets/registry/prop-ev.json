@@ -1,0 +1,61 @@
+{
+  "code": "prop-ev",
+  "kind": "prop",
+  "name": {
+    "uz": "Zaryadlaş bekati",
+    "ru": "Зарядная станция",
+    "en": "Charging point"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-ev/low-0.glb",
+        "bytes": 4544,
+        "sha256": "64128c859c3f0158b0b4b34a91df05e22e233bbeb00df841c63a04669b7ddf18",
+        "triangles": 224
+      },
+      {
+        "path": "props/prop-ev/low-1.glb",
+        "bytes": 3076,
+        "sha256": "3fa828784d004b07f8b04b1268ce8d35f2c7b97578ab2459d481b500a6b10736",
+        "triangles": 60
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-ev/low-0.glb",
+        "bytes": 4544,
+        "sha256": "64128c859c3f0158b0b4b34a91df05e22e233bbeb00df841c63a04669b7ddf18",
+        "triangles": 224
+      },
+      {
+        "path": "props/prop-ev/low-1.glb",
+        "bytes": 3076,
+        "sha256": "3fa828784d004b07f8b04b1268ce8d35f2c7b97578ab2459d481b500a6b10736",
+        "triangles": 60
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-ev/low-0.glb",
+        "bytes": 4544,
+        "sha256": "64128c859c3f0158b0b4b34a91df05e22e233bbeb00df841c63a04669b7ddf18",
+        "triangles": 224
+      },
+      {
+        "path": "props/prop-ev/low-1.glb",
+        "bytes": 3076,
+        "sha256": "3fa828784d004b07f8b04b1268ce8d35f2c7b97578ab2459d481b500a6b10736",
+        "triangles": 60
+      }
+    ]
+  },
+  "size": [5.33, 2.5, 2.8],
+  "source": [
+    {
+      "title": "Charging point (own model, pipeline/assets/make/ev.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

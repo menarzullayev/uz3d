@@ -1,0 +1,61 @@
+{
+  "code": "prop-playground",
+  "kind": "prop",
+  "name": {
+    "uz": "Bolalar maydonçasi: arğimçoq va sirpançiq",
+    "ru": "Площадка: качели и горка",
+    "en": "Playground: swings and slide"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-playground/low-0.glb",
+        "bytes": 8856,
+        "sha256": "6ca1944d4e930862026245483fe660d07b661560bd91f69b1bd5bb3913eaa6d4",
+        "triangles": 836
+      },
+      {
+        "path": "props/prop-playground/low-1.glb",
+        "bytes": 5608,
+        "sha256": "1bf7c3754f5e79d9c733ccad9cb25c5f23fe9693549e21d6413496459cf4dbec",
+        "triangles": 348
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-playground/low-0.glb",
+        "bytes": 8856,
+        "sha256": "6ca1944d4e930862026245483fe660d07b661560bd91f69b1bd5bb3913eaa6d4",
+        "triangles": 836
+      },
+      {
+        "path": "props/prop-playground/low-1.glb",
+        "bytes": 5608,
+        "sha256": "1bf7c3754f5e79d9c733ccad9cb25c5f23fe9693549e21d6413496459cf4dbec",
+        "triangles": 348
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-playground/low-0.glb",
+        "bytes": 8856,
+        "sha256": "6ca1944d4e930862026245483fe660d07b661560bd91f69b1bd5bb3913eaa6d4",
+        "triangles": 836
+      },
+      {
+        "path": "props/prop-playground/low-1.glb",
+        "bytes": 5608,
+        "sha256": "1bf7c3754f5e79d9c733ccad9cb25c5f23fe9693549e21d6413496459cf4dbec",
+        "triangles": 348
+      }
+    ]
+  },
+  "size": [3.931, 7.445, 2.416],
+  "source": [
+    {
+      "title": "Playground: swings and slide (own model, pipeline/assets/make/playground.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}
