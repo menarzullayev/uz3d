@@ -1273,6 +1273,89 @@
       }
     ]
   },
+  "lm-metro-amir-temur": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Amir Temur xiyoboni bekati",
+      "ru": "Станция метро «Амир Темур хиёбони»",
+      "en": "Amir Temur Xiyoboni metro station"
+    },
+    "make": "metro-amir-temur",
+    "part": "hall",
+    "budget": [30000],
+    "texture": 1024,
+    "towers": [[-54, 9]],
+    "clock": {
+      "height": 6.7,
+      "out": 0.272,
+      "radius": 0.2
+    },
+    "silent": true,
+    "at": [281.1, -145.8],
+    "heading": 30.6,
+    "ground": -2.7,
+    "replaces": [],
+    "source": [
+      {
+        "title": "Amir Temur xiyoboni station (own model, pipeline/assets/make/metro-amir-temur.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Platform line and entrances: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      },
+      {
+        "title": "Amir Temur xiyoboni subway station 2.jpg",
+        "author": "Umarxon III",
+        "url": "https://commons.wikimedia.org/wiki/File:Amir_Temur_xiyoboni_subway_station_2.jpg",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Amir Temur Hieboni station.jpg",
+        "author": "Alehandro1984",
+        "url": "https://en.wikipedia.org/wiki/File:Amir_Temur_Hieboni_station.jpg",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "タシュケント地下鉄 アミール・ティムール・ヒヨボニ駅の出入口.jpg",
+        "author": "Virtual trip",
+        "url": "https://en.wikipedia.org/wiki/File:%E3%82%BF%E3%82%B7%E3%83%A5%E3%82%B1%E3%83%B3%E3%83%88%E5%9C%B0%E4%B8%8B%E9%89%84_%E3%82%A2%E3%83%9F%E3%83%BC%E3%83%AB%E3%83%BB%E3%83%86%E3%82%A3%E3%83%A0%E3%83%BC%E3%83%AB%E3%83%BB%E3%83%92%E3%83%A8%E3%83%9C%E3%83%8B%E9%A7%85%E3%81%AE%E5%87%BA%E5%85%A5%E5%8F%A3.jpg",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "lm-metro-amir-temur-kirish": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Amir Temur xiyoboni bekatiga kiriş",
+      "ru": "Вход на станцию «Амир Темур хиёбони»",
+      "en": "Amir Temur Xiyoboni station entrance"
+    },
+    "make": "metro-amir-temur",
+    "part": "street",
+    "budget": [1500],
+    "texture": 256,
+    "at": [249.4, -97.1],
+    "heading": 30.6,
+    "ground": 5.5,
+    "replaces": [],
+    "source": [
+      {
+        "title": "Amir Temur xiyoboni station (own model, pipeline/assets/make/metro-amir-temur.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Platform line and entrances: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      }
+    ]
+  },
   "lm-metro-navoiy": {
     "kind": "landmark",
     "name": {
@@ -1503,6 +1586,11 @@
     "kind": "landmark",
     "name": { "uz": "Toshkent univermagi", "ru": "ЦУМ Ташкент", "en": "Tashkent department store" },
     "make": "tsum",
+    "lit": {
+      "from": 7,
+      "to": 22,
+      "colours": ["#1c5ea6", "#2470bd", "#18518f", "#3a86cc", "#1f66b0", "#33475a", "#a9c6d8"]
+    },
     "budget": [8000, 2500, 400],
     "texture": 1024,
     "at": [-880.5, 338.5],

@@ -1,0 +1,55 @@
+{
+  "code": "lm-metro-amir-temur-kirish",
+  "kind": "landmark",
+  "name": {
+    "uz": "Amir Temur xiyoboni bekatiga kiriş",
+    "ru": "Вход на станцию «Амир Темур хиёбони»",
+    "en": "Amir Temur Xiyoboni station entrance"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-metro-amir-temur-kirish/low-0.glb",
+        "bytes": 6984,
+        "sha256": "2bbe07d8f77e5bfa656c9a882c5064b5cc6705f89c9cd55f8f9462b687f7e816",
+        "triangles": 496
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-metro-amir-temur-kirish/low-0.glb",
+        "bytes": 6984,
+        "sha256": "2bbe07d8f77e5bfa656c9a882c5064b5cc6705f89c9cd55f8f9462b687f7e816",
+        "triangles": 496
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-metro-amir-temur-kirish/low-0.glb",
+        "bytes": 6984,
+        "sha256": "2bbe07d8f77e5bfa656c9a882c5064b5cc6705f89c9cd55f8f9462b687f7e816",
+        "triangles": 496
+      }
+    ]
+  },
+  "size": [7.46, 5.93, 4.25],
+  "place": {
+    "lon": 69.28267837389627,
+    "lat": 41.312174265235,
+    "yaw": 30.6,
+    "replaces": []
+  },
+  "source": [
+    {
+      "title": "Amir Temur xiyoboni station (own model, pipeline/assets/make/metro-amir-temur.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Platform line and entrances: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    }
+  ]
+}

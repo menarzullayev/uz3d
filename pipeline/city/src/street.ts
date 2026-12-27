@@ -115,17 +115,36 @@ export function zebra(crossing: Zebra, ground: Ground): Face[] {
   }));
 }
 
+/** Whether a pillar that reaches up to `head` may stand at a place. */
+export type Free = (x: number, z: number, head: number) => boolean;
+
 /** Thickness of a bridge deck. */
 const DECK = 0.9;
 
 /**
- * The sides and underside of a deck along `line`, and a pillar every 24 m where it is high enough to need one and
- * `free` says that nothing runs under it there.
+ * Where a bridge along `line` needs a pillar: every 24 m where it is high enough and `free` says that nothing runs under
+ * it there. `foot` and `head` are the heights it spans.
  */
-export function deck(line: Point[], width: number, ground: Ground, free: (x: number, z: number) => boolean): Face[] {
+export function pillars(line: Point[], ground: Ground, free: Free) {
+  const out: { x: number; z: number; foot: number; head: number }[] = [];
+  let run = 12;
+  for (let k = 0; k + 1 < line.length; k++) {
+    const [a, b] = [line[k], line[k + 1]];
+    const length = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    for (; run < length; run += 24) {
+      const [x, y, z] = along(a, b, run / length);
+      const [foot, head] = [ground(x, z) - 0.5, y - DECK];
+      if (head - foot >= 3 && free(x, z, head)) out.push({ x, z, foot, head });
+    }
+    run -= length;
+  }
+  return out;
+}
+
+/** The sides and underside of a deck along `line`, and its pillars. */
+export function deck(line: Point[], width: number, ground: Ground, free: Free): Face[] {
   const faces: Face[] = [];
   const edge = sides(line, width);
-  let run = 12;
   for (let k = 0; k + 1 < line.length; k++) {
     for (const side of [0, 1] as const) {
       const [a, b] = [edge[k][side], edge[k + 1][side]];
@@ -134,31 +153,23 @@ export function deck(line: Point[], width: number, ground: Ground, free: (x: num
     }
     const under = [edge[k][0], edge[k + 1][0], edge[k + 1][1], edge[k][1]].map((p) => raised(p, -DECK));
     faces.push({ points: under, out: [0, -1, 0], color: CONCRETE });
-
-    const [a, b] = [line[k], line[k + 1]];
-    const length = Math.hypot(b[0] - a[0], b[2] - a[2]);
-    for (; run < length; run += 24) {
-      const [x, y, z] = along(a, b, run / length);
-      const [foot, head] = [ground(x, z) - 0.5, y - DECK];
-      if (head - foot < 3 || !free(x, z)) continue;
-      const corners = [
-        [-0.6, -0.6],
-        [0.6, -0.6],
-        [0.6, 0.6],
-        [-0.6, 0.6],
-      ];
-      for (let i = 0; i < 4; i++) {
-        const [[px, pz], [qx, qz]] = [corners[i], corners[(i + 1) % 4]];
-        const points: Point[] = [
-          [x + px, foot, z + pz],
-          [x + qx, foot, z + qz],
-          [x + qx, head, z + qz],
-          [x + px, head, z + pz],
-        ];
-        faces.push({ points, out: [px + qx, 0, pz + qz], color: CONCRETE });
-      }
-    }
-    run -= length;
   }
+  const corners = [
+    [-0.6, -0.6],
+    [0.6, -0.6],
+    [0.6, 0.6],
+    [-0.6, 0.6],
+  ];
+  for (const { x, z, foot, head } of pillars(line, ground, free))
+    for (let i = 0; i < 4; i++) {
+      const [[px, pz], [qx, qz]] = [corners[i], corners[(i + 1) % 4]];
+      const points: Point[] = [
+        [x + px, foot, z + pz],
+        [x + qx, foot, z + qz],
+        [x + qx, head, z + qz],
+        [x + px, head, z + pz],
+      ];
+      faces.push({ points, out: [px + qx, 0, pz + qz], color: CONCRETE });
+    }
   return faces;
 }

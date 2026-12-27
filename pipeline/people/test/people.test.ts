@@ -257,9 +257,12 @@ test('a weak phone reads one bone for those past the nearest, and no shadows', (
   for (const tier of ['low', 'high'] as const) {
     const m = model();
     for (const g of m.geometries.values()) (g.getAttribute('skinWeight').array as Float32Array).fill(0.25);
+    // As a loader gives them when the file holds equal bytes once: two meshes over one block of memory.
+    const near = m.geometries.get('m_doppi_0')!.getAttribute('skinWeight');
+    m.geometries.get('m_doppi_1')!.setAttribute('skinWeight', new THREE.BufferAttribute(near.array, 4));
     const crowd = createCrowd(m, 1, tier);
     const weights = (name: string) => [...m.geometries.get(name)!.getAttribute('skinWeight').array].slice(0, 4);
-    assert.deepEqual(weights('m_body_0'), [0.25, 0.25, 0.25, 0.25]);
+    for (const name of ['m_body_0', 'm_doppi_0']) assert.deepEqual(weights(name), [0.25, 0.25, 0.25, 0.25]);
     for (const name of ['m_body_1', 'f_koylak_2'])
       assert.deepEqual(weights(name), tier === 'low' ? [1, 0, 0, 0] : [0.25, 0.25, 0.25, 0.25]);
     assert.equal(crowd.mesh.receiveShadow || crowd.mesh.castShadow, tier === 'high');

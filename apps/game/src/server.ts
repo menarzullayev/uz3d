@@ -19,6 +19,7 @@ import { plateFor } from '@uz3d/core/physics/plates';
 import { VEHICLES } from '@uz3d/core/physics/vehicles';
 import { createChat, fit } from './chat.ts';
 import type { GameCtx, GameFeature, GameServices, Identity, Player } from './feature.ts';
+import type { Ground } from './ground.ts';
 import { network } from './network.ts';
 import { type Body, World } from './world.ts';
 
@@ -31,6 +32,8 @@ export interface Options {
   tiles?: string;
   /** x, y, z, yaw */
   spawn: [number, number, number, number];
+  /** The height of the ground under a place: without it claimed heights are not checked. */
+  ground?: Ground;
   /** Moves a start that somebody stands on to a free place: `others` are all the bodies in the world. */
   place?: (wanted: Options['spawn'], others: Iterable<{ x: number; y: number; z: number }>) => Options['spawn'];
   features?: GameFeature[];
@@ -101,7 +104,7 @@ export async function startServer(o: Options) {
   const share = { address: 10, network: 60, all: 300, grace: 3000, ...o.silent };
   const helloWithin = o.helloWithin ?? 10_000;
   const hookWithin = o.hookWithin ?? 5000;
-  const world = new World();
+  const world = new World(o.ground);
   const sockets = new Set<Socket>();
   /** Lines that have not said hello, oldest first. Counted apart: they cannot take a player's place. */
   const silent = new Set<Socket>();

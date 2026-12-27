@@ -9,8 +9,9 @@ import { clockText, type Picture, paint, startMap } from './minimap.ts';
 import { called, type Neighbour, nearby } from './near.ts';
 import { openOnce } from './open.ts';
 import { createRenewal } from './renew.ts';
-import { boundsOf, overview, tileStreets } from './roads.ts';
+import { boundsOf, overview, type Street, tileStreets } from './roads.ts';
 import { bindStick } from './stick.ts';
+import { createStreet, ownNames, spelt, streetAt } from './street.ts';
 import { createWaypoint } from './waypoint.ts';
 
 declare module '../engine/feature.ts' {
@@ -24,6 +25,8 @@ declare module '../engine/feature.ts' {
 const PAD = 16;
 /** Seconds between two drawings of the map: 20 a second are smooth enough and spare a cheap phone. */
 const EVERY = 0.05;
+/** Seconds the plate with the street's name stays. */
+const TOLD = 8;
 
 const byId = (id: string) => document.getElementById(id)!;
 
@@ -73,6 +76,7 @@ export function startHud(
     byId('help-foot').hidden = !walking;
     // of no use on foot: the driving code only greys them
     for (const id of ['car', 'paint', 'reset']) byId(id).hidden = walking;
+    byId('street').hidden = walking;
     pad.setAttribute('aria-label', translate(lang, walking ? 'hud.stick.walk' : 'hud.stick'));
   };
   const world = ctx.find('world');
@@ -81,6 +85,9 @@ export function startHud(
   let streets = world.streets;
   let pictures: () => Iterable<Picture>;
   let follow: ((x: number, z: number) => unknown) | undefined;
+  // the near tiles' streets, for the name of the one under the car; the prototype's streets have no names
+  const under = new Map<string, Street[]>();
+  let own: ReadonlyMap<string, string> = new Map();
   // as the world and the car read it
   if (ctx.params.get('world') === 'tiles') {
     const near = new Map<string, Picture>();
@@ -88,9 +95,14 @@ export function startHud(
     const roads = {
       add: (key: string, x: number, z: number, tile: Parameters<typeof tileStreets>[2]) => {
         const box = { minX: x - PAD, minZ: z - PAD, maxX: x + TILE + PAD, maxZ: z + TILE + PAD };
-        near.set(key, paint(tileStreets(x, z, tile), box, 1));
+        const streets = tileStreets(x, z, tile);
+        under.set(key, streets);
+        near.set(key, paint(streets, box, 1));
       },
-      remove: (key: string) => near.delete(key),
+      remove: (key: string) => {
+        under.delete(key);
+        near.delete(key);
+      },
     };
     // after the first picture, which is not kept waiting for a map
     ctx.on('ready', () => {
@@ -106,6 +118,14 @@ export function startHud(
         },
         (e) => console.error('the big map has no city', e),
       );
+      // only these two write streets otherwise than the tiles do
+      if (lang === 'ru' || lang === 'en')
+        fetch('assets/city/places.json')
+          .then((r) => r.json())
+          .then((json) => {
+            own = ownNames(json, lang);
+          })
+          .catch((e) => console.error('the streets keep their Uzbek names', e));
     });
   } else {
     const box = boundsOf(streets);
@@ -220,6 +240,12 @@ export function startHud(
   // the keys are told for a minute of driving and a minute of walking; then the corner is the city's and the menu has them
   const help = byId('help');
   const toldFor = [60, 60];
+  const street = createStreet();
+  const plate = byId('street');
+  let plateFor = 0;
+  function* roads() {
+    for (const list of under.values()) yield* list;
+  }
   return (dt) => {
     show();
     waited += dt;
@@ -231,6 +257,13 @@ export function startHud(
     if (waited < every || !player) return;
     waypoint.move(waited, player.position.x, player.position.z);
     help.hidden = (toldFor[Number(walking)] -= waited) < 0;
+    const name = walking
+      ? undefined
+      : street(streetAt(roads(), player.position.x, player.position.z, player.yaw), waited);
+    if (name) {
+      plate.textContent = spelt(name, lang, own);
+      plateFor = TOLD;
+    } else if ((plateFor -= waited) < 0 && plate.textContent) plate.textContent = '';
     waited = 0;
     follow?.(player.position.x, player.position.z);
     // nothing is heard off the line, so where friends were says nothing any more
