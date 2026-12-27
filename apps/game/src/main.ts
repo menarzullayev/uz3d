@@ -1,6 +1,6 @@
 // @ts-expect-error plain JavaScript helper shared with the command line tools
 import { assetsDir } from '../../../tools/home.mjs';
-import { cityDefaults, type Spawn, startPlaces, streetSpawn } from './city.ts';
+import { cityDefaults, cityVersion, type Spawn, startPlaces, streetSpawn } from './city.ts';
 import { findFeatures } from './feature.ts';
 import { ticketIdentify } from './identify.ts';
 import { roadGraph } from './roadgraph.ts';
@@ -43,6 +43,7 @@ const server = await startServer({
   port: number('GAME_PORT', 4500),
   maxPlayers: number('GAME_MAX_PLAYERS', 600),
   city: process.env.GAME_CITY as string,
+  tiles: assets && process.env.GAME_CITY === 'whole' ? cityVersion(assets, console.error) : undefined,
   spawn,
   place,
   features,
