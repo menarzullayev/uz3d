@@ -43,6 +43,38 @@ function Twice({
   );
 }
 
+/** The date of birth, asked once and said back as an age before it is kept for good. */
+export function AgeQuestion({ lang, off, save }: { lang: Lang; off: boolean; save(born: string): void }) {
+  const [born, setBorn] = useState('');
+  const t = (key: Key, values?: Params) => translate(lang, key, values);
+  return (
+    <section>
+      <label className="uz-field">
+        {t('account.age')}
+        <input
+          className="uz-input"
+          type="date"
+          autoComplete="bday"
+          min="1900-01-01"
+          max={new Date().toISOString().slice(0, 10)}
+          value={born}
+          onChange={(e) => setBorn(e.target.value)}
+        />
+      </label>
+      <p>{t('account.age.note')}</p>
+      {/* keyed by the date: a changed date is asked about again */}
+      <Twice
+        key={born}
+        label={t('account.age.save')}
+        // said back as an age: a slipped year shows at once
+        sure={t('account.age.sure', { years: born ? years(born) : 0 })}
+        off={off || !born}
+        act={() => save(born)}
+      />
+    </section>
+  );
+}
+
 interface Props {
   lang: Lang;
   account: Account;
@@ -60,7 +92,6 @@ function AccountWindow({ lang, account, line, onClose }: Props) {
   // null: still asking the service
   const [me, setMe] = useState<Me | undefined | null>(null);
   const [said, setSaid] = useState<Key>();
-  const [born, setBorn] = useState('');
   const [busy, setBusy] = useState(false);
   const [telegram, setTelegram] = useState<() => void>();
   const google = useRef<HTMLDivElement>(null);
@@ -183,33 +214,14 @@ function AccountWindow({ lang, account, line, onClose }: Props) {
 
         {me?.declared && <p>{t(me.age === 'adult' ? 'account.age.adult' : 'account.age.teen')}</p>}
         {me && !me.declared && (
-          <section>
-            <label className="uz-field">
-              {t('account.age')}
-              <input
-                className="uz-input"
-                type="date"
-                autoComplete="bday"
-                min="1900-01-01"
-                max={new Date().toISOString().slice(0, 10)}
-                value={born}
-                onChange={(e) => setBorn(e.target.value)}
-              />
-            </label>
-            <p>{t('account.age.note')}</p>
-            {/* keyed by the date: a changed date is asked about again */}
-            <Twice
-              key={born}
-              label={t('account.age.save')}
-              // said back as an age: a slipped year shows at once, and the date is kept for good
-              sure={t('account.age.sure', { years: born ? years(born) : 0 })}
-              off={busy || !born}
-              act={() => {
-                setBusy(true);
-                void account.declareAge(born).then(hear);
-              }}
-            />
-          </section>
+          <AgeQuestion
+            lang={lang}
+            off={busy}
+            save={(born) => {
+              setBusy(true);
+              void account.declareAge(born).then(hear);
+            }}
+          />
         )}
 
         {signable && account.providers.length > 0 && (
