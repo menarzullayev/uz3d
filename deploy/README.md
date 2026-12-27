@@ -8,6 +8,7 @@ node deploy/staging.mjs assets        # once, and after the heavy files change
 node deploy/staging.mjs up            # the committed HEAD; if it does not answer, the version before comes back
 node deploy/staging.mjs rollback
 node deploy/staging.mjs status        # also: down
+node deploy/staging.mjs cache         # what a cache in front of the site may keep (every night)
 node deploy/staging.mjs load 600      # 500 artificial players on the running code, measured on that computer
 node deploy/staging.mjs backup        # a dump now; one is also made every day
 node deploy/staging.mjs drill         # restore the newest dump into a throw-away database (every night)
@@ -34,3 +35,12 @@ The page is at `http://<the computer's address>:8480`, on the home network only.
 - Passwords and ticket keys are made on the server at the first update and stay in `~/uz3d/secrets`.
 - Behind this proxy the account service sees one address for everybody, so its request limit is shared. The limit on new
   guests is raised to 300 in ten minutes for the same reason.
+
+## A cache in front (Cloudflare), when there is an account
+
+Nothing is switched on. `staging.mjs assets` gives the city's folder a name made from its content and switches the
+manifest to it when everything has arrived; the web server says `immutable` for those files and for the built
+scripts, `no-cache` for every other one. The tunnel puts Cloudflare in front; by default it keeps only some file
+types (not `.glb`, `.ktx2` or `.json`), so it needs one Cache Rule: path starts with `/assets/` or `/code/` →
+eligible for cache, with the origin's `Cache-Control`. The models and sounds outside the city have fixed names and
+are asked about each time; keeping those for a year needs the client to ask for them by content.

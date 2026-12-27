@@ -24,13 +24,26 @@
 			root /heavy
 		}
 	}
+	# Kept for a year: an address that never gets other content, a city folder named by what is in it (publish.py)
+	# and the client's scripts, named by the build. Every other one is asked about each time. A missing file is
+	# never kept: a cache would hold the 404 for a year.
 	handle @heavy {
 		root * /heavy
-		header Cache-Control no-cache
+		@versioned path_regexp ^/assets/city/tas-[0-9]+-[0-9]+-[0-9a-f]{8}/
+		header @versioned Cache-Control "public, max-age=31536000, immutable"
+		@fixed not path_regexp ^/assets/city/tas-[0-9]+-[0-9]+-[0-9a-f]{8}/
+		header @fixed Cache-Control no-cache
 		file_server
 	}
 	handle {
 		root * /srv
+		@built {
+			path /code/*
+			file
+		}
+		header @built Cache-Control "public, max-age=31536000, immutable"
+		@rest not path /code/*
+		header @rest Cache-Control no-cache
 		file_server
 	}
 }
