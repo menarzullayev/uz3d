@@ -49,6 +49,8 @@ let caseFile = {
 let refusal: string | undefined;
 let full = false;
 let bare = false;
+let away = false;
+let game: object | undefined = { ok: true, lines: 3, players: 2, bodies: 9, tickMs: 4.5, failures: 0 };
 const asked: string[] = [];
 Object.assign(globalThis, {
   fetch: async (url: string, o: RequestInit) => {
@@ -59,6 +61,10 @@ Object.assign(globalThis, {
       return new Response(null, { status: 204 });
     }
     asked.push(path);
+    if (away && path.startsWith('/health')) throw new TypeError('offline');
+    if (path === '/health') return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    if (path === '/health/game')
+      return game ? new Response(JSON.stringify(game), { status: 200 }) : new Response('<html>', { status: 200 });
     const answer = path.startsWith('/mod/cases/')
       ? caseFile
       : path.startsWith('/mod/appeals')
@@ -173,4 +179,35 @@ test('the chosen tab keeps its list, and a page past the last one hands the focu
   await press(en('panel.page.older'));
   assert.equal(all('.panel-row').length, 0);
   assert.equal(document.activeElement?.textContent, en('panel.page.newer'));
+});
+
+test('the server section says who is in the game and that a silent game server is down', async () => {
+  await press(en('panel.server'), '.panel-tabs button');
+  const rows = () => all('.panel-server dd').map((d) => d.textContent);
+  assert.deepEqual(rows(), [
+    en('panel.server.up'),
+    en('panel.server.up'),
+    '2',
+    '3',
+    en('panel.server.ms', { ms: 4.5, budget: 67 }),
+    '0',
+  ]);
+  assert.equal(all('.panel-server [data-down]').length, 0);
+  const line = () => all('.panel-status')[0]?.textContent ?? '';
+  assert.ok(line().includes(en('panel.server.fine')), line());
+
+  game = { ...game, tickMs: 90, failures: 2 };
+  await press(en('panel.refresh'));
+  assert.ok(rows()[4]?.includes(en('panel.server.slow')));
+  assert.equal(all('.panel-server [data-down]').length, 2);
+
+  game = undefined; // a web server without the route answers with a page
+  await press(en('panel.refresh'));
+  assert.deepEqual(rows(), [en('panel.server.up'), en('panel.server.down')]);
+  assert.ok(line().includes(en('panel.server.trouble')), line());
+
+  away = true; // the moderator's own network: not told as two servers down
+  await press(en('panel.refresh'));
+  assert.equal(line(), en('panel.server.away'));
+  assert.equal(all('.panel-server').length, 0);
 });

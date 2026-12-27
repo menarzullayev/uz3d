@@ -84,3 +84,16 @@ test('what the phone downloaded is judged on tonight’s measurements only', () 
   assert.equal(old.ok, false);
   assert.match(old.said, /flight: not measured tonight/);
 });
+
+test('a step can have its own environment, on top of this one', () => {
+  const command = [
+    process.execPath,
+    '-e',
+    'process.exit(process.env.UZ3D_STEP === "city" && process.env.PATH ? 0 : 1)',
+  ];
+  const [bare, given] = run([
+    { name: 'bare', command },
+    { name: 'given', command, env: { UZ3D_STEP: 'city' } },
+  ]);
+  assert.deepEqual([bare.result, given.result], ['FAILED', 'PASSED']);
+});

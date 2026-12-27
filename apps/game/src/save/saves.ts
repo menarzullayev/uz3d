@@ -1,6 +1,7 @@
 // The database side of saving: what the play rules hand over (Change), what they are given back (Saved), and where
 // everybody stood. Every write may be repeated, because the journal repeats it after a kill.
 import { toLonLat, toWorld } from '@uz3d/core/geo';
+import { type JobKind, TARIFF } from '@uz3d/core/rules/jobs';
 import { isWorld } from '@uz3d/core/rules/ledger';
 import { levelOf, tashkentDay } from '@uz3d/core/rules/level';
 import type { Change, Saved } from '@uz3d/core/rules/play';
@@ -409,6 +410,12 @@ export async function openSaves(url: string, file: string) {
     const found = await pool.query('select code, found_at, photo_at from game.player_place where player_id = $1', [
       p.id,
     ]);
+    // the kinds of work ever finished: finishing a job of a kind gives experience under the kind's own rule
+    const worked = await pool.query(
+      `select r.code from game.xp_rule r where r.code = any($2)
+         and exists (select from game.xp_entry e where e.player_id = $1 and e.rule_id = r.id) order by r.code`,
+      [p.id, Object.keys(TARIFF)],
+    );
     // A block hides a friend even where one made before it is still on record; one by the code of a guest's visit
     // does not (see the moderation feature).
     const friends = await pool.query(
@@ -445,6 +452,8 @@ export async function openSaves(url: string, file: string) {
       [p.id],
     );
     return {
+      // spread so that it compiles before `Saved.done` is in the contract too (play, #459)
+      ...{ done: worked.rows.map((r) => r.code as JobKind) },
       items: items.rows.map((r) => r.code),
       openings: boxes.rows.map((r) => ({
         at: r.created_at.getTime(),

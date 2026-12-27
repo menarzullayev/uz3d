@@ -461,7 +461,7 @@ test('the tunnel reaches the site from inside only, the account server learns th
   assert.match(s.calls(), /docker network connect uz3d-edge uz3d-tunnel/);
   assert.doesNotMatch(s.calls(), /uz3d-int uz3d-tunnel/, 'no way from the tunnel to the database or past the proxy');
   assert.match(run, /--restart no /, 'it does not come back unchecked after a restart of the computer');
-  assert.match(s.read('api.env'), /^API_GUEST_LIMIT=30$/m, 'behind the tunnel everybody has an address of their own');
+  assert.match(s.read('api.env'), /^API_GUEST_LIMIT=200$/m, 'hundreds of phones share one address of a provider');
   assert.match(s.read('api.env'), /^API_CORS_ORIGINS=http:\/\/192\.0\.2\.2:8480,https:\/\/game\.example$/m);
   assert.match(s.calls(), /node --input-type=module -/, 'the addresses are checked first');
   const down = s.run('down');

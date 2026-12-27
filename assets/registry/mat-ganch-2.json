@@ -1,0 +1,43 @@
+{
+  "code": "mat-ganch-2",
+  "kind": "material",
+  "name": {
+    "uz": "Ganch o'ymakorligi: islimi",
+    "ru": "Резной ганч: ислими",
+    "en": "Carved plaster: scrolls"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-ganch-2/low-0.glb",
+        "bytes": 58804,
+        "sha256": "c43699c88804d68595e905f574818979b41da09ec1c5cd367db24c93b55de36e",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-ganch-2/mid-0.glb",
+        "bytes": 85716,
+        "sha256": "2acd2805221fd4757fe07bd189bfff75d23a688738fde073ad69b3b0d09948a8",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-ganch-2/mid-0.glb",
+        "bytes": 85716,
+        "sha256": "2acd2805221fd4757fe07bd189bfff75d23a688738fde073ad69b3b0d09948a8",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [1.2, 1.2, 0],
+  "source": [
+    {
+      "title": "Carved plaster: scrolls (own pattern, pipeline/assets/make/ornament.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

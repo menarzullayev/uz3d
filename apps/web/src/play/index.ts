@@ -9,6 +9,7 @@ import type { Feature } from '../engine/feature.ts';
 import { createAlbum } from './album.ts';
 import { clock, createJam } from './ask.ts';
 import { createEstateCard } from './estate.ts';
+import { DRIVE_FIRST, stageOf } from './first.ts';
 import { onRoad, ribbon } from './ribbon.ts';
 import { createShopCard } from './shop.ts';
 import { createFriendsCard } from './social.ts';
@@ -21,7 +22,8 @@ const CSS = `#play{position:fixed;left:16px;top:64px;width:min(280px,calc(100vw 
 border-radius:10px;padding:10px 14px}#play p{margin:6px 0 0}#play p:empty{display:none}#play b{font-size:20px;font-variant-numeric:tabular-nums}
 #play .menu{display:flex;flex-wrap:wrap}#play .menu>div{order:1;flex-basis:100%}#play .menu>button{min-width:72px}#play .menu.on>button{order:2}
 #play .way span{display:inline-block;margin-right:10px;font-variant-numeric:tabular-nums}#play button{margin:8px 8px 0 0}
-#play .toast{color:#ffd98a}`;
+#play .toast{color:#ffd98a}
+#play[data-stage=drive] .menu,#play:not([data-stage=all]) .later{display:none}`;
 
 let update: ((dt: number) => void) | undefined;
 
@@ -51,7 +53,7 @@ const play: Feature = {
     const text = add('p', panel);
     text.setAttribute('aria-live', 'polite');
     const hint = add('p', panel);
-    const holiday = add('p', panel);
+    const holiday = add('p', panel, 'later');
     const way = add('p', panel, 'way');
     const arrow = add('span', way);
     arrow.setAttribute('aria-hidden', 'true');
@@ -63,12 +65,12 @@ const play: Feature = {
     const menu = add('div', panel, 'menu');
     const jobs = add('button', menu);
     const work = add('div', menu);
-    const extras = add('button', menu);
-    const more = add('div', menu);
+    const extras = add('button', menu, 'later');
+    const more = add('div', menu, 'later');
     const main = add('button', work);
-    const parcel = add('button', work);
-    const bus = add('button', work);
-    const race = add('button', work);
+    const parcel = add('button', work, 'later');
+    const bus = add('button', work, 'later');
+    const race = add('button', work, 'later');
     const cancel = add('button', work);
     const toast = add('p', panel, 'toast');
     toast.setAttribute('role', 'status');
@@ -77,8 +79,10 @@ const play: Feature = {
     let unfolded: HTMLElement | undefined;
     const fold = (open?: HTMLElement) => {
       unfolded = open;
-      jobs.hidden = live(job);
-      work.hidden = !live(job) && open !== work; // a job on offer keeps its button in sight
+      // Before the first pay there is one job and one button for it: nothing to unfold.
+      const first = panel.dataset.stage !== 'all';
+      jobs.hidden = live(job) || first;
+      work.hidden = !first && !live(job) && open !== work; // a job on offer keeps its button in sight
       more.hidden = open !== more;
       jobs.setAttribute('aria-expanded', String(open === work));
       extras.setAttribute('aria-expanded', String(open === more));
@@ -97,6 +101,9 @@ const play: Feature = {
 
     let job: Job | undefined;
     let goal: Goal | undefined;
+    /** Where a newcomer started, and how far they have driven from there. */
+    let began: { x: number; z: number } | undefined;
+    let moved = 0;
     let deadline = 0;
     const jam = createJam();
     let toastUntil = 0;
@@ -126,6 +133,7 @@ const play: Feature = {
     };
     const draw = () => {
       const on = live(job);
+      panel.dataset.stage = stageOf(goal?.step, on, moved);
       marker.visible = line.visible = on;
       way.hidden = !on;
       cancel.hidden = !on;
@@ -198,7 +206,8 @@ const play: Feature = {
     const point = () => {
       const to = live(job) ? job : goal;
       ctx.find('minimap')?.show(to?.target, to?.route);
-      const key = !live(job) && goal?.step ? `play.goal.${goal.step}` : '';
+      const step = panel.dataset.stage === 'drive' ? 'drive' : goal?.step;
+      const key = !live(job) && step ? `play.goal.${step}` : '';
       const said = key ? t(key) : '';
       hint.textContent = said === key ? '' : said; // nothing rather than a bare key, until `ui` has the text
     };
@@ -253,6 +262,7 @@ const play: Feature = {
         }
         if (e.type === 'goal') {
           goal = e;
+          draw();
           point();
         }
         if (e.type === 'refused' && (e.code === 'no-job' || e.code === 'no-offer')) show(undefined);
@@ -262,7 +272,7 @@ const play: Feature = {
           level.textContent = ` · ${t('play.level', { level: e.level })}`;
           say(t('play.level_up', { level: e.level }));
         }
-        if (e.type === 'xp') say(t('play.xp', { gained: e.gained }));
+        if (e.type === 'xp' && panel.dataset.stage === 'all') say(t('play.xp', { gained: e.gained }));
         if (e.type === 'fine') {
           const what = t(`play.offence.${e.kind}`);
           const key = e.hint ? 'play.fine.hint' : e.amount ? 'play.fine.paid' : 'play.fine.warned';
@@ -301,6 +311,15 @@ const play: Feature = {
       // Without a line the job is not known to be running; the server says so again after a reconnect.
       if (job && link.state !== 'in') show(undefined);
       const player = ctx.find('player');
+      if (player && goal?.step === 'job' && moved < DRIVE_FIRST) {
+        const { x, z } = player.position;
+        began ??= { x, z };
+        moved = Math.max(moved, Math.hypot(x - began.x, z - began.z));
+        if (moved >= DRIVE_FIRST) {
+          draw();
+          point();
+        }
+      }
       if (!live(job) || !player) return;
       if (now > layAt) lay();
       const dx = job!.target[0] - player.position.x;

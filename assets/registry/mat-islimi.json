@@ -1,0 +1,43 @@
+{
+  "code": "mat-islimi",
+  "kind": "material",
+  "name": {
+    "uz": "Islimi naqsh",
+    "ru": "Узор ислими",
+    "en": "Islimi scrolls"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-islimi/low-0.glb",
+        "bytes": 78292,
+        "sha256": "c54fdb9b33c703e408b4f1ef0a76d24f7122285c63e54ab62360645b7997b0cc",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-islimi/mid-0.glb",
+        "bytes": 104560,
+        "sha256": "2ba5a208c4d94a97e3639ac4b4986355c34ec6a315c827587b58f3a1852a327f",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-islimi/mid-0.glb",
+        "bytes": 104560,
+        "sha256": "2ba5a208c4d94a97e3639ac4b4986355c34ec6a315c827587b58f3a1852a327f",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [1.6, 1.6, 0],
+  "source": [
+    {
+      "title": "Islimi scrolls (own pattern, pipeline/assets/make/ornament.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

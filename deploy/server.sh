@@ -62,7 +62,7 @@ environment() {
   umask 077
   printf '%s\n' "$db" GAME_HOST=0.0.0.0 GAME_PORT=4500 GAME_ADDRESS_HEADER=x-forwarded-for "TICKET_PUBLIC_KEY=$public" > game.env
   # A browser names the page it posts from, and the account service refuses one it does not know. On the house network
-  # the load tools make 500 guests from one address, so the limit on new guests is raised; `tunnel on` sets the usual one.
+  # the load tools make 500 guests from one address, so the limit on new guests is raised; `tunnel on` sets its own.
   printf '%s\n' "$db" API_HOST=0.0.0.0 API_PORT=4600 "TICKET_PRIVATE_KEY=$private" "API_CORS_ORIGINS=$url${site:+,$site}" \
     "API_GUEST_LIMIT=${guests:-300}" API_TRUST_PROXY=uniquelocal > api.env
 }
@@ -280,8 +280,9 @@ tunnel_on() {
     { echo "write the public address, https://…, into $base/public-url" >&2; exit 1; }
   current=$(read_tag current)
   drill ""
-  # the account server is made anew, to learn the public address and the limit for people told apart by address
-  guests=30
+  # the account server is made anew, to learn the public address and the limit for people told apart by address. Not
+  # the service's own 30 in ten minutes: a mobile provider puts hundreds behind one address
+  guests=200
   { start "$current" && healthy; } || { echo "$current does not answer: the tunnel stays off" >&2; exit 1; }
   addresses "$current" || { echo "the tunnel stays off" >&2; exit 1; }
   # a way out for the tunnel alone: the web server has none and keeps none

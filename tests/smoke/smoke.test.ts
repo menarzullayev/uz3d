@@ -1,13 +1,14 @@
 // Builds the client, opens it in a headless browser and plays it: the pages load, the car drives, nothing fails.
 //   pnpm --filter @uz3d/tests smoke
-// Uses the generated sample assets; UZ3D_ASSETS=<folder> runs the same test on real ones.
+// Uses the generated sample assets; UZ3D_ASSETS=<folder> runs the same test on real ones, on its flat city unless
+// UZ3D_WORLD=tiles names the real one.
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import type { Browser } from 'playwright';
 import { drives, type Game, launch, on, player, serve, shots, started, useAssets } from './harness.ts';
 
 const assets = useAssets();
-const out = shots('smoke');
+const out = shots(process.env.UZ3D_WORLD ? `smoke-${process.env.UZ3D_WORLD}` : 'smoke');
 let web: Awaited<ReturnType<typeof serve>>;
 let browser: Browser;
 

@@ -1,0 +1,43 @@
+{
+  "code": "mat-girih-3",
+  "kind": "material",
+  "name": {
+    "uz": "Girih: terrakota",
+    "ru": "Гирих: терракота",
+    "en": "Girih: terracotta"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-girih-3/low-0.glb",
+        "bytes": 64732,
+        "sha256": "a60344811bbe062b1798e69878fb0ddbbd98be52e5047dc67c563707d2246243",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-girih-3/mid-0.glb",
+        "bytes": 198268,
+        "sha256": "f08110ca1a5cc4b73742a3efc0af4052953432b574f7e7276269cdf6aefade6e",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-girih-3/mid-0.glb",
+        "bytes": 198268,
+        "sha256": "f08110ca1a5cc4b73742a3efc0af4052953432b574f7e7276269cdf6aefade6e",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [1.2, 1.2, 0],
+  "source": [
+    {
+      "title": "Girih: terracotta (own pattern, pipeline/assets/make/ornament.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

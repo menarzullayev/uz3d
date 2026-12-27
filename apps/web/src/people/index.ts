@@ -7,6 +7,7 @@ import { startAnimals } from './animals.ts';
 import { type Crowd, createCrowd, loadModel } from './crowd.ts';
 import { movers } from './dodge.ts';
 import { createGround } from './ground.ts';
+import { startGuides } from './guides.ts';
 import { winterAt } from './looks.ts';
 import { startMahalla } from './mahalla.ts';
 import { startOnFoot } from './onfoot.ts';
@@ -27,6 +28,7 @@ let pedestrians: ((dt: number) => void) | undefined;
 let onFoot: ReturnType<typeof startOnFoot> | undefined;
 let others: (() => void) | undefined;
 let mahalla: ReturnType<typeof startMahalla> | undefined;
+let guides: ReturnType<typeof startGuides> | undefined;
 let talk: ((dt: number) => void) | undefined;
 let follow: ((dt: number) => void) | undefined;
 let animals: ReturnType<typeof startAnimals> | undefined;
@@ -101,11 +103,12 @@ export const people: Feature = {
         movers: movers(ctx, () => onFoot?.parked()),
         material: () => ctx.stage.surface({ roughness: 0.9, vertexColors: true }),
       });
-    const table = mahalla;
-    if (table)
+    // In the streamed city only: they stand at its places.
+    if (ground) guides = startGuides(crowd, places, ctx.stage.camera, ground.floor, winter);
+    if (ground)
       talk = startTalk(
         () => ctx.find('player'),
-        () => table.speakers(),
+        () => [...(mahalla?.speakers() ?? []), ...guides!.speakers()],
         (key) => ctx.find('i18n')?.t(key) ?? key,
         () => ctx.find('sound')?.volume ?? 0.7,
       );
@@ -125,6 +128,7 @@ export const people: Feature = {
     follow?.(dt);
     pedestrians?.(dt);
     mahalla?.update(dt);
+    guides?.update();
     talk?.(dt);
     animals?.update(dt);
     onFoot?.(dt);

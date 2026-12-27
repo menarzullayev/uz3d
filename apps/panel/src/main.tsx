@@ -12,11 +12,14 @@ import {
   type CaseFile,
   client,
   type Decision,
+  type Health,
+  health,
   PER_PAGE,
   type Report,
   storedSession,
   type Trouble,
 } from './api.ts';
+import { Server } from './server.tsx';
 import { Lift, Sure, useSure, Verdict } from './verdict.tsx';
 import { lang, t } from './words.ts';
 
@@ -27,7 +30,8 @@ const when = (at: string) => date.format(new Date(at));
 const clock = new Intl.DateTimeFormat('ru', { timeStyle: 'medium' });
 /** Guests share their names: a question says the code as well. */
 const who = (name: string, code: string) => `${name} (${code})`;
-const call = client(import.meta.env.VITE_API_URL ?? '/api', storedSession);
+const API = import.meta.env.VITE_API_URL ?? '/api';
+const call = client(API, storedSession);
 // signed out, or another account, in the game's window: nothing shown or still on its way here is theirs to see
 addEventListener('storage', (e) => {
   if (e.key === KEY || e.key === null) location.reload();
@@ -176,7 +180,8 @@ function AppealItem({ a, busy, send }: { a: Appeal; busy: boolean; send(state: '
 
 function Panel() {
   // 'decided' holds what was decided, newest first: a mistake is taken back from there
-  const [tab, setTab] = useState<'cases' | 'decided' | 'appeals'>('cases');
+  const [tab, setTab] = useState<'cases' | 'decided' | 'appeals' | 'server'>('cases');
+  const [server, setServer] = useState<Health>();
   const [page, setPage] = useState(0);
   const [cases, setCases] = useState<Case[]>();
   const [appeals, setAppeals] = useState<Appeal[]>();
@@ -206,6 +211,13 @@ function Panel() {
     setTrouble(undefined);
     setSaved(false);
     const mine = ++listed.current;
+    if (tab === 'server') {
+      // cleared first: a refresh that brought the same numbers must still be seen
+      setServer(undefined);
+      const h = await health(API, '/health/game');
+      if (mine === listed.current) setServer(h);
+      return;
+    }
     if (tab === 'appeals') {
       const a = await call<Appeal[]>('/mod/appeals');
       if (mine !== listed.current) return;
@@ -294,10 +306,17 @@ function Panel() {
     setBusy(false);
   };
 
-  const list = tab === 'appeals' ? appeals : cases;
+  const list = tab === 'appeals' ? appeals : tab === 'server' ? server : cases;
   // both when a saved decision is followed by a list that cannot be had
   const said = [saved && t('panel.saved'), trouble && t(`panel.${trouble}`)].filter(Boolean).join(' ');
-  const note = said || (list ? '' : t('panel.loading'));
+  // said in the status line, so that a screen reader hears how it went
+  const checked =
+    tab === 'server' &&
+    server &&
+    (server.away
+      ? t('panel.server.away')
+      : `${t('panel.server.checked', { time: when(server.at) })} ${t(server.accounts && server.game ? 'panel.server.fine' : 'panel.server.trouble')}`);
+  const note = said || checked || (list ? '' : t('panel.loading'));
   return (
     <>
       <header className="panel-head">
@@ -310,7 +329,7 @@ function Panel() {
       <main className="panel" data-open={open ? '' : undefined}>
         {trouble !== 'signed-out' && trouble !== 'stale' && trouble !== 'not-moderator' && (
           <nav className="uz-seg panel-tabs" aria-label={t('panel.title')}>
-            {(['cases', 'decided', 'appeals'] as const).map((k) => (
+            {(['cases', 'decided', 'appeals', 'server'] as const).map((k) => (
               <button
                 key={k}
                 type="button"
@@ -416,6 +435,7 @@ function Panel() {
             </div>
           </div>
         )}
+        {tab === 'server' && server && !server.away && <Server health={server} />}
         {tab === 'appeals' && appeals && (
           <>
             {!appeals.length && <p>{t('panel.empty.appeals')}</p>}

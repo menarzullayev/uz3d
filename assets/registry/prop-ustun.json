@@ -1,0 +1,61 @@
+{
+  "code": "prop-ustun",
+  "kind": "prop",
+  "name": {
+    "uz": "O'ymakor yog'och ustun",
+    "ru": "Резная деревянная колонна",
+    "en": "Carved wooden column"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-ustun/low-0.glb",
+        "bytes": 25860,
+        "sha256": "dbc149c9528065de3e8f64744e8546856c4462f54d71773eb5a9a386f409dc45",
+        "triangles": 324
+      },
+      {
+        "path": "props/prop-ustun/low-1.glb",
+        "bytes": 3576,
+        "sha256": "bf862c63a7f4fd57b9217f4629d7f4c3c21f3fdb895c034b9618e2b1d6de7aad",
+        "triangles": 120
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-ustun/low-0.glb",
+        "bytes": 25860,
+        "sha256": "dbc149c9528065de3e8f64744e8546856c4462f54d71773eb5a9a386f409dc45",
+        "triangles": 324
+      },
+      {
+        "path": "props/prop-ustun/low-1.glb",
+        "bytes": 3576,
+        "sha256": "bf862c63a7f4fd57b9217f4629d7f4c3c21f3fdb895c034b9618e2b1d6de7aad",
+        "triangles": 120
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-ustun/high-0.glb",
+        "bytes": 44956,
+        "sha256": "2a2a969c1e9125f640adb535adab051312fca1502d464467da14e5f75acbfd8b",
+        "triangles": 324
+      },
+      {
+        "path": "props/prop-ustun/low-1.glb",
+        "bytes": 3576,
+        "sha256": "bf862c63a7f4fd57b9217f4629d7f4c3c21f3fdb895c034b9618e2b1d6de7aad",
+        "triangles": 120
+      }
+    ]
+  },
+  "size": [0.92, 1.5, 4.2],
+  "source": [
+    {
+      "title": "Carved wooden column (own model, pipeline/assets/make/ustun.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

@@ -385,5 +385,23 @@
         "date": "2026-12-27"
       }
     ]
+  },
+  "prop-ustun": {
+    "kind": "prop",
+    "name": {
+      "uz": "O'ymakor yog'och ustun",
+      "ru": "Резная деревянная колонна",
+      "en": "Carved wooden column"
+    },
+    "make": "ustun",
+    "budget": [600, 120],
+    "texture": 512,
+    "source": [
+      {
+        "title": "Carved wooden column (own model, pipeline/assets/make/ustun.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ]
   }
 }
