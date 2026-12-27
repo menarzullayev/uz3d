@@ -24,7 +24,8 @@ import { startServer } from '../../src/server.ts';
 import { checkingKey, signTicket, TICKET_SECONDS } from '../../src/ticket.ts';
 import { connect } from '../client.ts';
 
-const url = process.env.TEST_DATABASE_URL!;
+// The server logs in as its own role, as deployed: a query it has no right to fails here. The test's own looks do not.
+const url = process.env.TEST_GAME_DATABASE_URL!;
 assert.ok(url, 'run through `pnpm test`, which starts the database');
 
 /** How much of the city's time one step of the bot takes, ms. A step costs about one tick of real time. */
@@ -75,7 +76,7 @@ process.env.UZ3D_ASSETS = dir;
 process.env.GAME_CITY = 'whole';
 process.env.GAME_ROADS = path.join(dir, 'roads.json');
 
-const db = new pg.Client({ connectionString: url });
+const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
 const rows = async (sql: string, values?: unknown[]) => (await db.query(sql, values)).rows;
 before(() => db.connect());
 after(async () => {
