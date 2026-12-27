@@ -23,3 +23,12 @@ test('birds sing by a slow car away from the crowd', () => {
   assert.equal(cityMix(from(1000), 20).birds, 0);
   assert.equal(cityMix(from(0), 0).birds, 0);
 });
+
+test('at night crickets take over from the birds, the bazaar closes and the city hums less', () => {
+  const day = cityMix(from(1000), 0, 0);
+  const night = cityMix(from(1000), 0, 1);
+  assert.deepEqual([day.birds, day.crickets, day.traffic], [1, 0, 1]);
+  assert.deepEqual([night.birds, night.crickets, night.traffic], [0, 1, 0.4]);
+  assert.equal(cityMix(from(0), 0, 1).market, 0);
+  assert.equal(cityMix(from(1000), 20, 1).crickets, 0);
+});

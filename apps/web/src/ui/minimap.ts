@@ -20,6 +20,12 @@ export function toEdge([x, y]: Point, half: number): [number, number] {
   return out > 1 ? [x / out, y / out] : [x, y];
 }
 
+/** The city's hour (0 to 24) as a clock shows it. */
+export function clockText(hour: number): string {
+  const minutes = Math.floor(hour * 60 + 1e-6) % 1440;
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
 export interface Picture {
   picture: HTMLCanvasElement;
   /** Pixels for a metre, and the place of the picture's top left corner. */
