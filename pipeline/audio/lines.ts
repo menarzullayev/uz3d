@@ -1,6 +1,8 @@
 // The 20 sentences every voice model reads, taken from the game's own texts and spelled as the models learnt them.
-// Usage: node pipeline/audio/lines.ts > lines.tsv
+// Usage: node pipeline/audio/lines.ts lines.tsv
+// It writes the file itself: a shell redirect in Windows PowerShell would write another encoding.
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
 import uz from '../../packages/i18n/src/messages/uz.ts';
 import { toOldLatin } from '../../packages/i18n/src/script.ts';
 
@@ -41,5 +43,5 @@ export const lines = () => KEYS.map((key) => `${key}\t0\t${centuries(toOldLatin(
 
 if (import.meta.main) {
   assert.equal(centuries('XIV asrda, XIX asr, XVI asr'), '14-asrda, 19-asr, 16-asr');
-  console.log(lines().join('\n'));
+  writeFileSync(process.argv[2], `${lines().join('\n')}\n`);
 }

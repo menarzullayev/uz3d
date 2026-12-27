@@ -3,8 +3,8 @@
 Usage: python score.py <lines.tsv> <folder> <name>     reads <folder>/<name>_<key>.wav, writes <folder>/score.json
        python score.py --sinov                          self-check
 This measures intelligibility to a machine, not how natural the voice sounds.
-The recogniser is the local Uzbek Whisper (nothing is downloaded). Numbers are spelled out on both sides when
-UZTTS points at the folder that holds the `uztts` package.
+The recogniser is the local Uzbek Whisper (nothing is downloaded). Numbers are spelled out on both sides, so
+UZTTS must name the folder that holds the `uztts` package: without it the scores of two runs would not compare.
 """
 import json
 import os
@@ -47,12 +47,11 @@ def main(lines, folder, name):
     import torchaudio
     from transformers import WhisperForConditionalGeneration, WhisperProcessor
 
-    spell = lambda t: t
-    if os.environ.get('UZTTS'):
-        sys.path.insert(0, os.environ['UZTTS'])
-        from uztts.normalize import normalize
+    sys.path.insert(0, os.environ['UZTTS'])
+    from uztts.normalize import normalize
 
-        spell = lambda t: normalize(t.replace('ʻ', "'").replace('ʼ', "'"), mode='infer')
+    def spell(t):
+        return normalize(t.replace('ʻ', "'").replace('ʼ', "'"), mode='infer')
 
     processor = WhisperProcessor.from_pretrained(MODEL, local_files_only=True)
     model = WhisperForConditionalGeneration.from_pretrained(MODEL, local_files_only=True).to('cuda').eval()
@@ -61,6 +60,8 @@ def main(lines, folder, name):
     for index, (key, _, text) in enumerate(wanted, 1):
         wave, rate = torchaudio.load(str(Path(folder) / f'{name}_{key}.wav'))
         wave = torchaudio.functional.resample(wave.mean(0), rate, 16000)
+        # the recogniser drops everything after 30 s, and no sentence here is that long
+        assert wave.shape[-1] <= 30 * 16000, f'{key}: longer than 30 s'
         features = processor(wave.numpy(), sampling_rate=16000, return_tensors='pt').input_features.to('cuda')
         with torch.inference_mode():
             heard = processor.batch_decode(model.generate(features), skip_special_tokens=True)[0].strip()
