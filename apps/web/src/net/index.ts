@@ -1,6 +1,7 @@
 /** The line to the game server. Without a server the city still works alone, and the line keeps trying. */
 import {
   type Appearance,
+  Flag,
   PROTOCOL,
   readSlow,
   readSnapshot,
@@ -33,13 +34,21 @@ export interface Link {
   /** Everybody else in sight, at the place to draw them in this frame. */
   others(): readonly Remote[];
 }
+export interface Place {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  /** The place is the person's, whatever this client believes: the server refuses getting in away from the car. */
+  onFoot: boolean;
+}
 declare module '../engine/feature.ts' {
   interface Services {
     link: Link;
   }
   interface Events {
     /** The server decides where the player is: at the start, and when a movement was not accepted. */
-    'net:place': { x: number; y: number; z: number; yaw: number };
+    'net:place': Place;
   }
 }
 
@@ -81,7 +90,7 @@ function start(ctx: Ctx) {
       seq = 0;
       pause = 1000;
       const [x, y, z, yaw] = m.spawn;
-      ctx.emit('net:place', { x, y, z, yaw });
+      ctx.emit('net:place', { x, y, z, yaw, onFoot: false });
     } else if (m.type === 'seen') for (const l of m.list) looks.set(l.id, l);
     else if (m.type === 'gone') for (const i of m.ids) looks.delete(i);
     else if (m.type === 'error' && m.code === 'old-client') state = 'old';
@@ -114,7 +123,7 @@ function start(ctx: Ctx) {
       if (now > quietUntil && claims.error(s.ack, s.me.x, s.me.z) > TOLERANCE) {
         quietUntil = now + 1000; // answers to inputs already on their way are about the old place
         claims.clear();
-        ctx.emit('net:place', s.me);
+        ctx.emit('net:place', { ...s.me, onFoot: (s.me.flags & Flag.OnFoot) !== 0 });
       }
     };
     socket.onclose = () => {
@@ -139,7 +148,9 @@ function start(ctx: Ctx) {
     due = Math.max(due + 1 / TICK, 0);
     const { x, y, z } = player.position;
     claims.add(++seq, x, z);
-    ws.send(writeInput({ seq, gas: 0, steer: 0, flags: 0, x, y, z, yaw: player.yaw }));
+    const { gas, steer, yaw, onFoot } = player;
+    const flags = player.flags | (onFoot ? Flag.OnFoot : 0);
+    ws.send(writeInput({ seq, gas, steer, flags, x, y, z, yaw }));
   };
 
   ctx.provide('link', {

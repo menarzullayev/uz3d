@@ -30,8 +30,8 @@ export interface GameCtx extends Registry<GameServices> {
   world: World;
   /** Unix time in ms. Rules take time from here, never from the clock. */
   now(): number;
-  /** To one player, by body id. Silently nothing when the player has left. */
-  say(id: number, m: SlowFromServer): void;
+  /** To one player, by body id. False when it was not sent: the player has left, or reads too slowly just now. */
+  say(id: number, m: SlowFromServer): boolean;
 }
 /**
  * Every hook may be async. An exception or a rejection is printed and counted, it never stops the server.

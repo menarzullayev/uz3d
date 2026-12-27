@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { MeshoptEncoder } from 'meshoptimizer';
+import { peopleSample } from '../../pipeline/people/sample.ts';
 
 type V3 = [number, number, number];
 interface Geometry {
@@ -193,6 +194,7 @@ export async function writeSample(dir: string) {
     const hero = glb([body(`${kind}_h`), ...['fl', 'fr', 'rl', 'rr'].map((k) => wheel(`${kind}_h${k}`))]);
     for (const size of ['low', 'high']) write(`cars/hero-${size}-${kind}.glb`, hero);
   }
+  write('people/people.glb', peopleSample());
   write('cars/vehicles.json', JSON.stringify(info));
   write('cars/fleet.glb', glb(fleet));
   for (const size of [2048, 4096]) write(`cars/plates-${size}.ktx2`, PLATES);

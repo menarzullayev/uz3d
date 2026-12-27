@@ -174,7 +174,11 @@ export type SlowFromClient = z.infer<typeof slowFromClient>;
 export const appearance = z.object({
   id: z.number().int(),
   name: z.string().max(40),
-  kind: z.enum(['player', 'traffic', 'walker']),
+  /**
+   * A player with Flag.OnFoot is a person at that place, otherwise the car `model`. `parked` is the car a
+   * player got out of; the player itself is not told of it, because its client draws its own car anyway.
+   */
+  kind: z.enum(['player', 'traffic', 'walker', 'parked']),
   /** Asset code of the car or person. */
   model: z.string(),
   paint: z.number().int().optional(),

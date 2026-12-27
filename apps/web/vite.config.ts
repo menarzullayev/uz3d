@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { pipeline } from 'node:stream';
 import type { Connect } from 'vite';
 import { defineConfig } from 'vite';
 // @ts-expect-error plain JavaScript helper shared with the command line tools
@@ -22,7 +23,7 @@ const assets: Connect.NextHandleFunction = (req, res, next) => {
   if (!type || !file.startsWith(root + path.sep) || !fs.existsSync(file)) return next();
   res.setHeader('Content-Type', type);
   res.setHeader('Cache-Control', 'no-cache');
-  fs.createReadStream(file).pipe(res);
+  pipeline(fs.createReadStream(file), res, () => {}); // closes the file when the browser gives up half way
 };
 
 /** Every team works on its own port. */
