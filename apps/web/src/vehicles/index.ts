@@ -32,6 +32,8 @@ export const vehicles: Feature = {
     const { renderer, scene, quality } = ctx.stage;
     const world = ctx.use('world');
     const fleet = await loadFleet(renderer, quality.tier !== 'low', world.cars.count, files);
+    // A shadow map that rests for some frames would let the shadow of a moving car jump: there only the soft spot is left.
+    fleet.mesh.castShadow = quality.shadowEvery === 1;
     scene.add(fleet.mesh);
     ctx.stage.day.mirrors.add(fleet.mesh.material as THREE.MeshStandardMaterial);
     ctx.provide('fleet', fleet);
