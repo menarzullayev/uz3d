@@ -4,16 +4,7 @@ import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { type Building, type BuildingIndex, distanceTo, PROPERTY } from '@uz3d/core/rules/index';
-import {
-  cityManifest,
-  logicPath,
-  TILE,
-  type TileId,
-  type TileLogic,
-  tileAt,
-  tileBounds,
-  tileKey,
-} from '@uz3d/core/tile';
+import { cityManifest, logicPath, type TileId, type TileLogic, tileAt, tileBounds, tileKey } from '@uz3d/core/tile';
 
 /**
  * A building stands in one tile, that of its centre, though the comment in core/tile says in every one it touches; it
