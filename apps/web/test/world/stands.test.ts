@@ -33,4 +33,6 @@ test('the props of a tile are read beside its lamps, and the nearest of each kin
   const kept = nearby(many, 0, 0, 100).get('prop-atm')!;
   assert.equal(kept.length, 24);
   assert.equal(kept[0][0], 1);
+  const rows = many.map((s) => ({ ...s, code: 'prop-bazaar-row-3', x: s.x % 30 }));
+  assert.equal(nearby([...rows, ...rows], 0, 0, 100).get('prop-bazaar-row-3')!.length, 40);
 });
