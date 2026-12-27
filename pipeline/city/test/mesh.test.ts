@@ -3,10 +3,11 @@ import test from 'node:test';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
+import { FACADES as CLIENT } from '../../../apps/web/src/world/atlas.ts';
 import { glb } from '../src/glb.ts';
 import type { Grid } from '../src/grid.ts';
 import type { Building } from '../src/merge.ts';
-import { addBuilding, Mesh, meshHeight, type Point, sides, terrainMesh } from '../src/mesh.ts';
+import { addBuilding, FACADES, Mesh, meshHeight, type Point, sides, terrainMesh } from '../src/mesh.ts';
 import { area, minRect, simplify } from '../src/shapes.ts';
 
 /** Every triangle of the mesh: its corners and which way its front faces. */
@@ -131,6 +132,7 @@ test('a file holds what was drawn', async () => {
   const [primitive] = doc.getRoot().listMeshes()[0].listPrimitives();
   assert.equal(primitive.getIndices()?.getCount(), mesh.index.length);
   assert.ok(primitive.getAttribute('COLOR_0') && primitive.getAttribute('TEXCOORD_0'));
+  assert.equal(primitive.getAttribute('_FACADE')?.getCount(), mesh.facade.length);
 });
 
 test('a road keeps its width at a bend', () => {
@@ -187,4 +189,40 @@ test('a file keeps heights to a few centimetres on the largest tile', async () =
     const nearest = [0, 1, 2].map((c) => Math.hypot(...at.map((v, k) => v - mesh.position[c * 3 + k])));
     assert.ok(Math.min(...nearest) < 0.1, `corner ${exact} moved by ${Math.min(...nearest)}`);
   }
+});
+
+test('walls carry the facade of their kind, in whole bays, with floor lines from the ground', () => {
+  assert.deepEqual([...FACADES], [...CLIENT]);
+  const mesh = new Mesh(true);
+  addBuilding(
+    mesh,
+    block([[0, 0, 20, 0, 20, 10, 0, 10]], { kind: 'panel', roof: 'flat', levels: 4, height: 12 }),
+    0,
+    0,
+    0,
+    0,
+  );
+  const walls = mesh.facade.flatMap((layer, i) => (layer ? [i] : []));
+  assert.equal(walls.length, 16);
+  assert.ok(walls.every((i) => mesh.facade[i] % 16 === FACADES.indexOf('panel')));
+  assert.equal(new Set(walls.map((i) => mesh.facade[i])).size, 1);
+  const u = walls.map((i) => mesh.uv[i * 2]);
+  assert.deepEqual([...new Set(u)].sort(), [0, 3, 7]);
+  // A metre of wall goes into the ground: a third of a floor below the first floor line.
+  assert.ok(Math.abs(Math.min(...walls.map((i) => mesh.uv[i * 2 + 1])) + 1 / 3) < 1e-9);
+});
+
+test('a mahalla house has one gate, in its longest wall', () => {
+  const house = (levels: number) => {
+    const mesh = new Mesh(true);
+    const outline = [[0, 0, 15, 0, 15, 6, 0, 6]];
+    addBuilding(mesh, block(outline, { kind: 'house', roof: 'flat', levels, height: 3 * levels }), 0, 0, 0, 0);
+    const xs = mesh.position.filter((_, i) => i % 3 === 0);
+    assert.ok(Math.min(...xs) >= 0 && Math.max(...xs) <= 15, 'every part of the wall stays on it');
+    return mesh.facade.flatMap((layer, i) => (layer % 16 === FACADES.indexOf('gate') ? [mesh.uv[i * 2]] : []));
+  };
+  const gate = house(1);
+  assert.equal(gate.length, 4);
+  assert.ok(gate.every((u) => u >= 0 && u <= 5));
+  assert.deepEqual(house(2), []);
 });

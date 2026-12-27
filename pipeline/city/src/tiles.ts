@@ -16,6 +16,7 @@ import {
   parseTileKey,
   TILE,
   type TileId,
+  type TileLogic,
   tileAt,
   tileBounds,
   tileKey,
@@ -23,6 +24,7 @@ import {
 } from '@uz3d/core';
 import { assets, project } from './env.ts';
 import { glb } from './glb.ts';
+import type { Graph } from './graph.ts';
 import { type Grid, loadGrid, sample, tileHeights } from './grid.ts';
 import type { Road } from './lift.ts';
 import type { Building } from './merge.ts';
@@ -41,6 +43,8 @@ export const showsRoad = (level: number, kind: string, drive: boolean) =>
 
 const round = (v: number) => Math.round(v * 100) / 100;
 
+const cut = (edge: string, point: number) => `c${edge.replace(':', '.')}.${point}`;
+
 /**
  * A road as pieces that each lie in one level 0 tile, by the middle of each segment; where one is cut, both sides get
  * the same new node id.
@@ -49,13 +53,13 @@ export function pieces(road: Road) {
   const n = road.line.length / 2;
   const key = (k: number) =>
     tileKey(tileAt((road.line[k * 2] + road.line[k * 2 + 2]) / 2, (road.line[k * 2 + 1] + road.line[k * 2 + 3]) / 2));
-  const out: { tile: string; id: string; nodes: [string, string]; from: number; to: number }[] = [];
+  const out: { tile: string; nodes: [string, string]; from: number; to: number }[] = [];
   for (let from = 0, k = 1; k < n; k++) {
     if (k < n - 1 && key(k) === key(from)) continue;
     out.push({
       tile: key(from),
-      id: from === 0 && k === n - 1 ? road.id : `${road.id}/${from}`,
-      nodes: [from ? `${road.id}@${from}` : road.a, k === n - 1 ? road.b : `${road.id}@${k}`],
+      // Made-up nodes hold no colon: it separates the parts of a road's id.
+      nodes: [from ? cut(road.id, from) : road.a, k === n - 1 ? road.b : cut(road.id, k)],
       from,
       to: k,
     });
@@ -104,11 +108,12 @@ export function roadMeshes(grid: Grid, roads: Road[], level: number) {
 }
 
 /** Logic of the level 0 tiles: what physics and rules need. */
-function logicTiles(roads: Road[], buildings: Building[]) {
-  const tiles = new Map<string, { buildings: object[]; roads: object[] }>();
+export function logicTiles(roads: Road[], buildings: Building[], rules: Pick<Graph, 'turns' | 'signals'>) {
+  type Tile = Pick<TileLogic, 'buildings' | 'roads' | 'turns' | 'signals'>;
+  const tiles = new Map<string, Tile>();
   const of = (key: string) => {
     let t = tiles.get(key);
-    if (!t) tiles.set(key, (t = { buildings: [], roads: [] }));
+    if (!t) tiles.set(key, (t = { buildings: [], roads: [], turns: [], signals: [] }));
     return t;
   };
   for (const b of buildings) {
@@ -123,21 +128,63 @@ function logicTiles(roads: Road[], buildings: Building[]) {
       base: b.base,
     });
   }
-  for (const road of roads)
-    for (const p of pieces(road)) {
+
+  // Names of the pieces, as the contract has them, and the two ends of each road of the graph.
+  const taken = new Set<string>();
+  const ends = new Map<string, [a: string, first: string, last: string]>();
+  const cuts = roads.map((road) =>
+    pieces(road).map((p) => {
+      let way = road.id.split(':')[0];
+      // A way that runs twice between the same two nodes.
+      while (taken.has(`${way}:${p.nodes[0]}:${p.nodes[1]}`)) way += '.2';
+      const id = `${way}:${p.nodes[0]}:${p.nodes[1]}`;
+      taken.add(id);
+      return { ...p, id };
+    }),
+  );
+  roads.forEach((road, i) => {
+    ends.set(road.id, [road.a, cuts[i][0].id, cuts[i][cuts[i].length - 1].id]);
+  });
+  const rulesAt = new Map<string, TileLogic['turns']>();
+  for (const [from, via, to, kind] of rules.turns) {
+    const [f, t] = [ends.get(from), ends.get(to)];
+    if (!f || !t) continue;
+    let list = rulesAt.get(via);
+    if (!list) rulesAt.set(via, (list = []));
+    // The piece that touches the node; a ring is left by its first piece and reached by its last.
+    list.push([f[0] === via && from !== to ? f[1] : f[2], via, t[0] === via ? t[1] : t[2], kind]);
+  }
+  const lights = new Set(rules.signals);
+
+  const seen = new Map<string, Set<string>>();
+  roads.forEach((road, i) => {
+    for (const p of cuts[i]) {
       const { x, z } = tileBounds(parseTileKey(p.tile));
-      of(p.tile).roads.push({
+      const tile = of(p.tile);
+      tile.roads.push({
         id: p.id,
         nodes: p.nodes,
-        line: road.line.slice(p.from * 2, p.to * 2 + 2).map((v, i) => round(v - (i % 2 ? z : x))),
+        line: road.line.slice(p.from * 2, p.to * 2 + 2).map((v, k) => round(v - (k % 2 ? z : x))),
+        y: road.y.slice(p.from, p.to + 1).map(round),
         width: road.width,
         lanes: road.lanes,
         kind: road.kind,
         speed: road.speed,
       });
+      // The rules of a node stand in every tile where one of its roads stands.
+      let done = seen.get(p.tile);
+      if (!done) seen.set(p.tile, (done = new Set()));
+      for (const node of p.nodes) {
+        if (done.has(node)) continue;
+        done.add(node);
+        tile.turns.push(...(rulesAt.get(node) ?? []));
+        if (lights.has(node)) tile.signals.push(node);
+      }
     }
+  });
   return tiles;
 }
+
 /** Every tile of a level over the grid. */
 function* tilesOver(g: Grid, level: number): Generator<TileId> {
   const size = TILE * 2 ** level;
@@ -155,7 +202,8 @@ async function main() {
     input: fs.createReadStream(path.join(build, 'buildings.ndjson')),
   }))
     if (line) buildings.push(JSON.parse(line));
-  const { roads } = JSON.parse(fs.readFileSync(path.join(build, 'roads.json'), 'utf8')) as { roads: Road[] };
+  const graph = JSON.parse(fs.readFileSync(path.join(build, 'roads.json'), 'utf8')) as Graph & { roads: Road[] };
+  const { roads } = graph;
 
   const list: Source[] = JSON.parse(fs.readFileSync(path.join(project, 'sources.json'), 'utf8'));
   const day = list
@@ -163,7 +211,7 @@ async function main() {
     ?.date.replaceAll('-', '')
     .slice(2);
   // The number at the end changes when the format of the files does; new data brings a new date.
-  const version = `tas-${day}-1`;
+  const version = `tas-${day}-2`;
   const city = path.join(assets, 'city');
   // Built aside and swapped in at the end, so that a run that fails leaves the version in use as it was.
   const aside = `${version}.tmp`;
@@ -229,7 +277,7 @@ async function main() {
     }
   }
 
-  const logic = logicTiles(roads, buildings);
+  const logic = logicTiles(roads, buildings, graph);
   const keys: string[] = [];
   for (const t of tilesOver(grid, 0)) {
     const own = logic.get(tileKey(t));
@@ -237,6 +285,8 @@ async function main() {
       buildings: own?.buildings ?? [],
       posts: [],
       roads: own?.roads ?? [],
+      turns: own?.turns ?? [],
+      signals: own?.signals ?? [],
       heights: tileHeights(grid, t).map(round),
     });
     write(logicPath(t, aside), JSON.stringify(tile));
