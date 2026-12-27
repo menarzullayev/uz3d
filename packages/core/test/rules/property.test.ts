@@ -131,7 +131,7 @@ test('rent gathers with time up to a week and is collected once', () => {
   const perDay = Math.floor(price * PROPERTY.rentPerDay);
   const start = m.balanceOf(1);
   m.pass(PROPERTY.collectEvery - 1);
-  assert.equal(m.refused(1, { type: 'property', do: 'collect' }), 'nothing-due');
+  assert.equal(m.refused(1, { type: 'property', do: 'collect' }), 'too-soon');
   m.pass(DAY / 2 - PROPERTY.collectEvery + 1);
   assert.equal(m.of(m.say(1, { type: 'property', do: 'collect' }), 'money').delta, Math.floor(perDay / 2));
   assert.equal(m.refused(1, { type: 'property', do: 'collect' }), 'nothing-due');
@@ -182,4 +182,11 @@ test('deeds brought back from the database hold', () => {
   const owned = m.of(m.say(1, { type: 'me' }), 'estate').owned;
   assert.deepEqual([owned[0].id, owned[0].due], ['a', 2500]);
   assert.equal(m.refused(2, { type: 'property', do: 'buy', building: 'a' }), 'taken');
+});
+
+test('rent asked for too early is not said to be none', () => {
+  const m = market(100_000_000, [
+    { building: 'a', owner: 'p1', price: 100_000_000, boughtAt: 0, collectedAt: START - 60_000 },
+  ]);
+  assert.equal(m.refused(1, { type: 'property', do: 'collect' }), 'too-soon');
 });
