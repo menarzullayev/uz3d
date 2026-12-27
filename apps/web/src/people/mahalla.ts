@@ -11,7 +11,7 @@ import { tashkentHour } from '../../../game/src/life/walkers.ts';
 import type { Stand } from '../world/stands.ts';
 import type { Crowd, Person } from './crowd.ts';
 import { giveWay, inCar, type Mover } from './dodge.ts';
-import type { Box } from './foot.ts';
+import { type Box, within } from './foot.ts';
 import { type Child, type Kind, lookFor, random } from './looks.ts';
 import { unseen } from './pedestrians.ts';
 import type { Role, Speaker } from './talk.ts';
@@ -96,16 +96,7 @@ export function spotOf({ id, width, line }: Road): Spot | undefined {
   };
 }
 
-export function within(x: number, z: number, ring: number[]) {
-  let inside = false;
-  for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2)
-    if (
-      ring[i + 1] > z !== ring[j + 1] > z &&
-      x < ((ring[j] - ring[i]) * (z - ring[i + 1])) / (ring[j + 1] - ring[i + 1]) + ring[i]
-    )
-      inside = !inside;
-  return inside;
-}
+export { within };
 
 /** Whether a place is nearer than `off` to a line of x, z pairs. */
 function beside(x: number, z: number, line: number[], off: number) {

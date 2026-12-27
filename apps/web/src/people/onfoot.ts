@@ -90,6 +90,7 @@ export function startOnFoot(
       atWall: streets.atWall,
       shutIn: streets.shutIn,
       sight: streets.sight,
+      water: streets.water,
     };
   };
   /** Without the cars: for the door and the camera. */
