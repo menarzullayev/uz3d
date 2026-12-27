@@ -10,8 +10,10 @@ import { getBounds } from '@gltf-transform/functions';
 import { assetEntry, TIERS } from '@uz3d/core/assets';
 import { MeshoptDecoder } from 'meshoptimizer';
 import sharp from 'sharp';
+import { Vector3 } from 'three';
 import { kit } from '../kit.mjs';
 import { buildAsset, limits, loadSpecs } from '../lib.mjs';
+import { builder } from '../plants.mjs';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uz3d-assets-'));
 const out = { assets: path.join(dir, 'aktivlar'), registry: path.join(dir, 'registry') };
@@ -268,6 +270,49 @@ test('a tree on the phone is solid: opaque, one-sided, lit from outside, and wit
     const [leaves] = (await io.read(path.join(out.assets, entry.files.mid[0].path))).getRoot().listMaterials();
     assert.equal(leaves.getAlphaMode(), 'MASK');
   }
+});
+
+test('a phone tree keeps its faces outwards and its crown on its trunk', { timeout: 120_000 }, async () => {
+  // One triangle given both ways round: from outside, both must turn anticlockwise.
+  const corners = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
+  const mesh = builder();
+  mesh.shell(
+    [...corners, ...corners.toReversed()],
+    new Vector3(),
+    (p) => p,
+    () => [0, 0, 0.5],
+  );
+  const shell = mesh.document(
+    await sharp({ create: { width: 4, height: 4, channels: 3, background: '#000' } })
+      .png()
+      .toBuffer(),
+    true,
+  );
+  const [made] = shell.getRoot().listMeshes()[0].listPrimitives();
+  const index = made.getIndices().getArray();
+  const point = (i) => new Vector3().fromArray(made.getAttribute('POSITION').getElement(i, []));
+  for (let i = 0; i < index.length; i += 3) {
+    const [a, b, c] = [point(index[i]), point(index[i + 1]), point(index[i + 2])];
+    assert.ok(b.sub(a).cross(c.sub(a)).dot(a) > 0, 'faces outwards');
+  }
+
+  const { phone, SPECIES } = await import('../make/tree.mjs');
+  for (const species of Object.keys(SPECIES))
+    for (let level = 0; level < 3; level++) {
+      const [part] = (await phone(null, level, { species })).getRoot().listMeshes()[0].listPrimitives();
+      const [at, uv] = [part.getAttribute('POSITION'), part.getAttribute('TEXCOORD_0')];
+      let [trunk, crown] = [-Infinity, Infinity];
+      for (let i = 0; i < at.getCount(); i++) {
+        const y = at.getElement(i, [])[1];
+        // The right quarter of the picture is bark, the rest leaves.
+        if (uv.getElement(i, [])[0] > 0.75) trunk = Math.max(trunk, y);
+        else crown = Math.min(crown, y);
+      }
+      assert.ok(
+        trunk >= crown,
+        `${species} ${level}: the crown floats ${(crown - trunk).toFixed(2)} m above the trunk`,
+      );
+    }
 });
 
 /** Photo materials in CI use made-up pictures: the real ones are downloaded, not committed. */

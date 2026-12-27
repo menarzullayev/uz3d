@@ -247,7 +247,8 @@ export async function phone(_, level, { species, seed = '' }) {
   const centre = new Vector3(0, tree.centre, 0);
   const mesh = builder();
   const lean = new Vector3(rnd(-0.15, 0.15), tree.fork, rnd(-0.15, 0.15));
-  mesh.tube(new Vector3(0, -0.05, 0), lean, tree.girth, tree.girth * 0.7, detail.sides);
+  // The far crown has no branches under it: its trunk goes right up into it.
+  mesh.tube(new Vector3(0, -0.05, 0), level < 2 ? lean : centre, tree.girth, tree.girth * 0.7, detail.sides);
   if (level < 2) mesh.tube(lean, centre, tree.girth * 0.7, tree.girth * 0.2, detail.sides);
   // Lit as a whole crown, not lump by lump: outwards from the middle and a little upwards.
   const normalAt = (p) => p.clone().sub(centre).normalize().addScaledVector(UP, 0.45).normalize();
