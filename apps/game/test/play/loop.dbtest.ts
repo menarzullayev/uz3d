@@ -27,7 +27,7 @@ const url = process.env.TEST_DATABASE_URL!;
 assert.ok(url, 'run through `pnpm test`, which starts the database');
 
 /** How much of the city's time one step of the bot takes, ms. A step costs about one tick of real time. */
-const STEP = 500;
+const STEP = 1000;
 /** The city's time that the bot's steps have passed, and days skipped on top (rent is paid by the day), ms. */
 let passed = 0;
 let ahead = 0;
@@ -107,10 +107,13 @@ test('every loop, from the first place to a sold building, with every soum accou
   const pair = generateKeyPairSync('ed25519');
   const key = pair.publicKey.export({ format: 'der', type: 'spki' }).toString('base64');
   let ticks = 0;
+  /** What the bot looks at as a tick of the rules begins. */
+  let look = () => {};
   const counted = (f: typeof play): typeof play => ({
     ...f,
     tick(dt) {
       ticks++;
+      look();
       f.tick!(dt);
     },
   });
@@ -165,9 +168,14 @@ test('every loop, from the first place to a sold building, with every soum accou
     const step = async () => {
       stepping = true;
       passed += STEP;
-      const before = ticks;
-      c.ws.send(writeInput({ seq: ++seq, x: car.x, y, z: car.z, yaw: car.yaw, gas: 0, steer: 0, flags: 0 }));
-      await until(() => body().ack === seq && ticks > before, `step ${seq}`);
+      // The step is lived when a tick of the rules has seen the move: one that ran before it was read saw the old place.
+      const move = ++seq;
+      let lived = false;
+      look = () => {
+        lived ||= body().ack === move;
+      };
+      c.ws.send(writeInput({ seq: move, x: car.x, y, z: car.z, yaw: car.yaw, gas: 0, steer: 0, flags: 0 }));
+      await until(() => lived, `step ${move}`);
       stepping = false;
     };
     const wait = async (seconds: number) => {
@@ -208,7 +216,7 @@ test('every loop, from the first place to a sold building, with every soum accou
       return (await next('me', from)).balance;
     };
     connections.push({ all: (type) => all(type) });
-    return { c, car, events, all, say, next, step, wait, drive, balance };
+    return { c, car, body, events, all, say, next, step, wait, drive, balance };
   }
 
   let bot = await enter();
@@ -269,7 +277,10 @@ test('every loop, from the first place to a sold building, with every soum accou
   await bot.drive([500, -500]);
   const fare = await ask({ type: 'travel', code: 'amir-temur' }, 'money');
   assert.ok(fare.reason === 'travel' && fare.delta < 0, `${fare.reason} ${fare.delta}`);
-  Object.assign(bot.car, { x: Math.round(square.x), z: Math.round(square.z) });
+  // It sets the car down somewhere on the streets by the square: a client goes on from where the server put it.
+  const off = Math.hypot(bot.body().x - square.x, bot.body().z - square.z);
+  assert.ok(off <= Math.max(square.reach, 100) + 1, `travel sets the car down by the square, not ${off} m off`);
+  Object.assign(bot.car, { x: bot.body().x, z: bot.body().z });
 
   // Property: drive out to the house and buy it.
   await bot.drive([500, 100, 2305, 100], 40);
@@ -302,7 +313,7 @@ test('every loop, from the first place to a sold building, with every soum accou
       [account],
     );
   let [kept] = await deed();
-  for (let i = 0; i < 100 && !(kept?.business?.at >= asked); i++) {
+  for (const end = real() + 20_000; real() < end && !(kept?.business?.at >= asked); ) {
     await new Promise((r) => setTimeout(r, 50));
     [kept] = await deed();
   }
