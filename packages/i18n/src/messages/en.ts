@@ -87,6 +87,14 @@ export default {
   'account.why.switched': 'The account changed in another window. Check it and press again.',
   'account.why.invalid': 'That was not accepted.',
   'account.why.failed': 'That did not work. Check the connection and try again.',
+  'net.full.title': 'The game is full',
+  'net.full.text':
+    'There is no free place on the server right now. The game keeps trying: you will get in as soon as one opens.',
+  'net.full.action': 'I will wait',
+  'net.adults.title': 'For adults only',
+  'net.adults.text':
+    'This server takes players of 18 and over right now. If you are 18 or over and have not said your age yet, say it in the account window.',
+  'net.adults.action': 'Open the account',
   'net.signed-out.title': 'Signed out',
   'net.signed-out.text': 'Your session has ended. Sign in again to go on.',
   'net.signed-out.action': 'Sign in',

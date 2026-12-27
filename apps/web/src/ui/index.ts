@@ -6,6 +6,7 @@ import { memory, type Neighbour, nearby } from './near.ts';
 import { openOnce } from './open.ts';
 import { phoneStore } from './phone.ts';
 import { LANG_KEY, read, TIER_KEY, withTier, write } from './settings.ts';
+import { notices } from './stopped.ts';
 
 declare module '../engine/feature.ts' {
   interface Services {
@@ -55,8 +56,13 @@ globalThis.addEventListener?.(
   true,
 );
 
-let told: string | undefined;
 let openSignIn: (() => void) | undefined;
+const stopped = notices(
+  (why) => void import('./notice.tsx').then((m) => m.openNotice(lang, why, openSignIn)),
+  // the way in has opened while the player was still reading why it was shut
+  () => document.querySelector<HTMLDialogElement>('dialog:has([data-passing])')?.close(),
+);
+let hearing = false;
 let hud: ((dt: number) => void) | undefined;
 let watch: ((dt: number) => void) | undefined;
 const met = memory();
@@ -170,16 +176,17 @@ const ui: Feature = {
   update(dt, ctx) {
     hud?.(dt);
     watch?.(dt);
-    const state = ctx.find('link')?.state;
-    // back on the line: a later stop is news again; so is another reason to stop
-    if (state === 'in') told = undefined;
+    const link = ctx.find('link');
+    if (link) {
+      if (!hearing) {
+        hearing = true;
+        link.on('error', (m) => stopped.refused(m.code));
+      }
+      stopped.state(link.state);
+    }
     // the phone shows what the server says: without the server there is nothing in it
     const handset = document.getElementById('phone');
-    if (handset && handset.hidden !== (state !== 'in')) handset.hidden = state !== 'in';
-    if (told !== state && (state === 'elsewhere' || state === 'closed' || state === 'old' || state === 'signed-out')) {
-      told = state;
-      void import('./notice.tsx').then((m) => m.openNotice(lang, state, openSignIn));
-    }
+    if (handset && handset.hidden !== (link?.state !== 'in')) handset.hidden = link?.state !== 'in';
   },
 };
 
