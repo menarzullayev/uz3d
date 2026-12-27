@@ -144,10 +144,12 @@ export function startTrees(ctx: Ctx, city: CityIndex, assets: string) {
     // Looking down steeply, the picture takes in the ground on every side.
     const half =
       Math.abs(ahead.y) > 0.6 ? Math.PI : Math.atan(Math.tan((lens.fov * Math.PI) / 360) * lens.aspect) + MARGIN;
-    return { fx: ahead.x / flat, fz: ahead.z / flat, half };
+    // While the driver's mirror shows what is behind, team car says here how far, metres.
+    const back: number = camera.userData.lookBack ?? 0;
+    return { fx: ahead.x / flat, fz: ahead.z / flat, half, back };
   }
 
-  function fill(px: number, pz: number, { fx, fz, half }: ReturnType<typeof view>) {
+  function fill(px: number, pz: number, { fx, fz, half, back }: ReturnType<typeof view>) {
     const sorted = [...groves]
       .sort((a, b) => distance(parseTileKey(a[0]), px, pz) - distance(parseTileKey(b[0]), px, pz))
       .map(([, grove]) => grove);
@@ -162,9 +164,12 @@ export function startTrees(ctx: Ctx, city: CityIndex, assets: string) {
       part.mesh.setMatrixAt(index, place);
     };
     const inView = cone(px, pz, fx, fz, half);
+    const behind = cone(px, pz, -fx, -fz, half);
     // Where near trees throw shadows they stay all around: a shadow reaches into the picture from behind.
     const seen =
-      quality.tier === 'low' ? inView : (x: number, z: number, d: number) => d < ranges[0] || inView(x, z, d);
+      quality.tier === 'low'
+        ? inView
+        : (x: number, z: number, d: number) => d < ranges[0] || inView(x, z, d) || (d < back && behind(x, z, d));
     const counts = arrange(sorted, px, pz, ranges, caps, put, seen);
     for (const [kind, parts] of kinds)
       for (const [level, { mesh }] of parts.entries()) {
@@ -179,7 +184,7 @@ export function startTrees(ctx: Ctx, city: CityIndex, assets: string) {
 
   let since = Infinity;
   const last = new THREE.Vector2(Infinity, Infinity);
-  let chosen = { fx: 0, fz: 0, half: 0 };
+  let chosen = { fx: 0, fz: 0, half: 0, back: 0 };
   return (dt: number) => {
     wind.time.value += dt;
     since += dt;
@@ -194,7 +199,8 @@ export function startTrees(ctx: Ctx, city: CityIndex, assets: string) {
     // From above the direction does not matter. The lens widens with speed, a little each frame: that can wait.
     const turned =
       (now.half < Math.PI && now.fx * chosen.fx + now.fz * chosen.fz < TURNED) ||
-      Math.abs(now.half - chosen.half) > 0.05;
+      Math.abs(now.half - chosen.half) > 0.05 ||
+      now.back !== chosen.back;
     if (!turned && !(tick && (stale || Math.hypot(x - last.x, z - last.y) >= far * 0.02))) return;
     stale = false;
     last.set(x, z);
