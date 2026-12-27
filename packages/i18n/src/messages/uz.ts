@@ -306,6 +306,8 @@ export default {
   'play.goal.find': 'Birinçi qadam: xaritadagi belgigaça boring (Amir Temur xiyoboni).',
   'play.goal.photo': 'Oçgan joyingizni rasmga oling: unga qarab `F` ni bosing.',
   'play.goal.job': 'Birinçi buyurtmani oling (`T`) va pul işlang.',
+  'play.way.show': 'Yölni körsat',
+  'play.way.stop': 'Yölni yop',
   'play.goal.drive': 'Avval biroz haydab köring: `W` `A` `S` `D` yoki ekrandagi tugmalar.',
   'play.refused.busy': 'Avval joriy buyurtmani tugating.',
   'play.refused.wait': 'Biroz kuting.',

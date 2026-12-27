@@ -31,6 +31,9 @@ export const playCommand = z.union([
   ...social,
   z.object({ type: z.literal('job'), kind: job, do: z.enum(['ask', 'accept', 'cancel']) }),
   z.object({ type: z.literal('photo') }),
+  /** The way along the roads to a place on the map or to a friend. */
+  z.object({ type: z.literal('way'), code: z.string().max(40) }),
+  z.object({ type: z.literal('way'), friend: z.number().int().nonnegative() }),
   /** From the map to a place already found, for a fare. */
   z.object({ type: z.literal('travel'), code: z.string().max(40) }),
   /** The building the car stands by. */
@@ -51,6 +54,15 @@ export const playCommand = z.union([
 export type PlayCommand = z.infer<typeof playCommand>;
 
 export const playEvent = z.discriminatedUnion('type', [
+  /** What `way` asked for: the place or friend it leads to, where that is, and the roads there. */
+  z.object({
+    type: z.literal('way'),
+    code: z.string().optional(),
+    friend: whole.optional(),
+    target: z.tuple([z.number(), z.number()]),
+    route: z.array(z.number()),
+    heights: z.array(z.number()).optional(),
+  }),
   z.object({ type: z.literal('me'), balance: whole, xp: whole, level: whole }),
   /** Friends online and where they are; `ask` says that somebody close enough may be asked. */
   z.object({

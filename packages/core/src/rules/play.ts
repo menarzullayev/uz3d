@@ -65,6 +65,8 @@ import { createSocial, SOCIAL } from './social.ts';
 
 /** A new offer comes no sooner than this, so asking cannot be used to shop for the best fare. */
 const BETWEEN_OFFERS = 5000;
+/** ms between two looks for the way to a place or a friend. */
+const BETWEEN_WAYS = 2000;
 
 /** What a player brings back from the database. */
 export interface Saved {
@@ -392,6 +394,24 @@ export function createPlay(o: PlayOptions) {
     );
   };
 
+  /** Looked up over the whole city's streets, so not on every press. */
+  const nextWay = new Map<string, number>();
+  const guide = (id: number, seat: Seat, cmd: Extract<PlayCommand, { type: 'way' }>, now: number) => {
+    const refuse = (code: string) => o.send(id, [{ type: 'refused', code }]);
+    if (now < (nextWay.get(seat.player) ?? 0)) return refuse('wait');
+    nextWay.set(seat.player, now + BETWEEN_WAYS);
+    // A gate not yet found is a secret: there is no way to it to be had.
+    const to =
+      'friend' in cmd
+        ? social.where(seat, cmd.friend)
+        : PLACES.find((p) => p.code === cmd.code && (p.kind !== 'gate' || seat.album.found.has(p.code)));
+    if (!to) return refuse('not-found');
+    const target: [number, number] = [Math.round(to.x), Math.round(to.z)];
+    const way = o.streets.way([seat.car.x, seat.car.z], target);
+    const what = 'friend' in cmd ? { friend: cmd.friend } : { code: cmd.code };
+    o.send(id, [{ type: 'way', ...what, target, ...drawn(way) }]);
+  };
+
   /** Stores a property deal and returns what the player hears of the money. */
   const settled = (seat: Seat, deal: { rows: Row[] }, what: { deed?: Deed; sold?: string }) => {
     o.store?.({ player: seat.player, rows: deal.rows, ...what });
@@ -612,6 +632,7 @@ export function createPlay(o: PlayOptions) {
         return social.hello(id);
       }
       if (cmd.type === 'photo') return photograph(id, seat, now);
+      if (cmd.type === 'way') return guide(id, seat, cmd, now);
       if (cmd.type === 'travel') return travel(id, seat, cmd.code, now);
       if (cmd.type === 'property') return property(id, seat, cmd, now);
       if (cmd.type === 'business') return business(id, seat, cmd, now);

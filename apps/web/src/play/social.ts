@@ -44,11 +44,13 @@ export function createFriendsCard(
       b.textContent = t('play.social.give', { amount });
       return b;
     });
+    const going = button(line, () => send({ type: 'way', friend: id }));
+    going.dataset.folds = '';
     const removing = button(line, () => {
       if (sure.press(id, performance.now())) send({ type: 'social', do: 'unfriend', id });
       distances();
     });
-    return { line, text, giving, removing, x: 0, z: 0 };
+    return { line, text, giving, going, removing, x: 0, z: 0 };
   };
   const distances = () => {
     const player = ctx.find('player');
@@ -60,6 +62,8 @@ export function createFriendsCard(
       const text = young && metres <= SOCIAL.near ? `${away} ${t('play.refused.level')}` : away;
       if (r.text.textContent !== text) r.text.textContent = text;
       for (const b of r.giving) b.hidden = young || metres > SOCIAL.near;
+      const show = t('play.way.show');
+      if (r.going.textContent !== show) r.going.textContent = show;
       const remove = t(sure.armed(id, performance.now()) ? 'play.sure' : 'play.social.remove');
       if (r.removing.textContent !== remove) r.removing.textContent = remove;
     }
