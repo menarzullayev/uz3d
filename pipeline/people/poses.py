@@ -111,7 +111,7 @@ def retarget(frames, src, dst):
 
 
 def actions(rig, standing, fps):
-    """Sit, talk, bow, door and car. `standing` is a frame of the idle clip: every movement starts from it."""
+    """Sit, talk, bow, door, car, dance and sitting on the ground. `standing` is a frame of the idle clip: every movement starts from it."""
     pelvis = rig.head['bip Pelvis']
     ankle = rig.head['bip L Foot'].y
     chest = rig.head['bip Spine1'].y
@@ -192,5 +192,29 @@ def actions(rig, standing, fps):
     tuck = key(spring, foot_L=V(0.13, ankle + 0.3, 0.06), foot_R=V(-0.13, ankle + 0.22, -0.12), lean=10.0)
     jump = animate(rig, [(0, stand), (0.08, crouch), (0.2, spring), (0.42, tuck), (0.7, spring), (0.85, stand)], fps)
 
+    # An Uzbek dance: the arms held out at the shoulders, one rising while the other sinks, the hips swaying.
+    held = dict(elbow_L=V(0.4, -1, -0.3), elbow_R=V(-0.4, -1, -0.3))
+    low_l, low_r = V(0.48, 1.18, 0.2), V(-0.48, 1.18, 0.2)
+    high_l, high_r = V(0.36, 1.66, 0.14), V(-0.36, 1.66, 0.14)
+    sway = lambda dx, dy: stand['hips'] + V(dx, dy, 0)
+    right = key(hand_L=high_l, hand_R=low_r, hips=sway(0.06, -0.01), look=14.0, nod=-4.0, **held)
+    pass_r = key(hand_L=V(0.51, 1.38, 0.18), hand_R=V(-0.51, 1.38, 0.18), hips=sway(0, -0.05), look=0.0,
+                 foot_R=stand['foot_R'] + V(0, 0.07, 0.03), **held)
+    left = key(hand_L=low_l, hand_R=high_r, hips=sway(-0.06, -0.01), look=-14.0, nod=-4.0, **held)
+    pass_l = key(pass_r, foot_R=stand['foot_R'], foot_L=stand['foot_L'] + V(0, 0.07, 0.03))
+    dance = animate(rig, [(0, right), (0.6, pass_r), (1.2, left), (1.8, pass_l), (2.4, right)], fps, loop=True)
+
+    # Sitting cross-legged on the ground, the hands on the knees.
+    ground = key(hips=hips(0, 0.17, -0.12), lean=8.0, knee_L=V(1, 0.15, 0.35), knee_R=V(-1, 0.15, 0.35),
+                 foot_L=V(-0.1, ankle + 0.02, 0.2), foot_R=V(0.1, ankle, 0.1),
+                 hand_L=V(0.34, 0.3, 0.12), hand_R=V(-0.34, 0.3, 0.12),
+                 elbow_L=V(1, 0, -0.5), elbow_R=V(-1, 0, -0.5))
+    squat = key(hips=hips(0, 0.48, -0.2), lean=38.0, hand_L=V(0.26, 0.55, 0.26), hand_R=V(-0.26, 0.55, 0.26),
+                knee_L=V(0.5, 0, 1), knee_R=V(-0.5, 0, 1))
+    sitground = animate(rig, [(0, stand), (0.6, squat), (1.4, ground)], fps)
+    onground = animate(rig, [(0, ground), (2, key(ground, look=18.0, lean=10.0)), (4, key(ground, look=-14.0)),
+                             (5, ground)], fps, loop=True)
+
     return dict(jump=jump, sitdown=sitdown, sit=sit, standup=sitdown[::-1], talk=talk, bow=bow, door=door,
-                getin=getin, drive=drive, getout=getin[::-1])
+                getin=getin, drive=drive, getout=getin[::-1], dance=dance, sitground=sitground, onground=onground,
+                riseground=sitground[::-1])
