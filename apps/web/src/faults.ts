@@ -64,7 +64,7 @@ export function createReporter(send: (path: string, body: object) => unknown, fa
     /** A tester's own sentence (ui/feedback.tsx). True when the server has it. */
     report(text: string, level: number, picture?: string): Promise<boolean> {
       const sent = send('faults/report', {
-        text: scrub(text, FAULT.words),
+        text: scrub(text, FAULT.words, true),
         level,
         // the bytes without the `data:image/jpeg;base64,` before them
         ...(picture && { picture: picture.slice(picture.indexOf(',') + 1) }),

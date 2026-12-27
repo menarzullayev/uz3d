@@ -125,7 +125,7 @@ export class FaultsController {
     if (picture && picture.length > FAULT.picture) throw new HttpException('too large', 413);
     // a JPEG ends as one too: what only begins like a picture is not written to a tester's folder
     if (picture && picture.readUInt16BE(picture.length - 2) !== 0xffd9) throw new BadRequestException('not a JPEG');
-    const text = scrub(body.text, FAULT.words);
+    const text = scrub(body.text, FAULT.words, true);
     const facts = JSON.stringify({
       release: body.release,
       city: body.city,

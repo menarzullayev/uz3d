@@ -112,7 +112,7 @@ test("a tester's report is kept with its picture and read with its facts", async
     () => facts,
   );
   reporter.step('menu');
-  reporter.report('Buyurtma tugamadi, +998 90 123 45 67', 1, `data:image/jpeg;base64,${jpeg}`);
+  reporter.report('"Xarita" tugmasi ishlamadi, +998 90 123 45 67', 1, `data:image/jpeg;base64,${jpeg}`);
   assert.deepEqual(await Promise.all(sent), [204]);
   const [{ coalesce }] = await rows(REPORTS);
   const saved = [];
@@ -120,7 +120,7 @@ test("a tester's report is kept with its picture and read with its facts", async
     saved.push(bytes.toString('base64'));
     return name;
   });
-  assert.match(said, /^1\. BLOCKS .* Buyurtma tugamadi, <number>$/m);
+  assert.match(said, /^1\. BLOCKS .* "Xarita" tugmasi ishlamadi, <number>$/m);
   assert.match(said, /steps: menu$/m);
   assert.deepEqual(saved, [jpeg]);
   const report = { ...facts, steps: [], text: 'x', level: 2 };
