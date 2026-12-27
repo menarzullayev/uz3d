@@ -4,7 +4,7 @@ One computer on the home network with Docker. Plain `docker` commands, no compos
 
 ```bash
 export UZ3D_STAGING=<ssh name>        # never written into the repository
-node deploy/staging.mjs assets        # once, and after the heavy files change
+node deploy/staging.mjs assets        # once, and after the heavy files change; the road graph goes when it differs
 node deploy/staging.mjs up            # the committed HEAD; if it does not answer, the version before comes back
 node deploy/staging.mjs rollback
 node deploy/staging.mjs status        # also: down

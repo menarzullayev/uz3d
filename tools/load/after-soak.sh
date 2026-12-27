@@ -28,6 +28,10 @@ ssh "$UZ3D_STAGING" 'url=$(sh uz3d/server.sh status | grep -o "http://[^ ]*" | h
 node deploy/staging.mjs cache
 node deploy/staging.mjs tunnel check
 node deploy/staging.mjs status
-# the real bus routes (city/transit.json), not the four made-up lines
-ssh "$UZ3D_STAGING" 'docker logs uz3d-game 2>&1 | grep -E "bus lines: [0-9]+ from"' ||
-  { echo "no real bus lines in the game server's log" >&2; exit 1; }
+# The whole city with its traffic, the real bus routes and the check of heights, as the game server said since its last
+# start: what it said before `assets` restarted it proves nothing.
+ssh "$UZ3D_STAGING" 'docker logs --since "$(docker inspect -f "{{.State.StartedAt}}" uz3d-game)" uz3d-game 2>&1' |
+  node deploy/roads.mjs
+# a server from before the check says nothing about it either way
+git grep -q 'claimed heights are not checked' origin/main -- apps/game/src ||
+  { echo "main does not check claimed heights yet" >&2; exit 1; }
