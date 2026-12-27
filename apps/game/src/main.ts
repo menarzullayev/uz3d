@@ -2,6 +2,7 @@
 import { assetsDir } from '../../../tools/home.mjs';
 import { cityDefaults, cityVersion, type Spawn, startPlaces, streetSpawn } from './city.ts';
 import { findFeatures } from './feature.ts';
+import { cityGround, type Ground } from './ground.ts';
 import { ticketIdentify } from './identify.ts';
 import { roadGraph } from './roadgraph.ts';
 import { startServer } from './server.ts';
@@ -33,6 +34,17 @@ if (graph && process.env.GAME_CITY !== 'prototype')
   }
 console.log(`start: ${spawn.map((v) => v.toFixed(1)).join(' ')}`);
 const features = await findFeatures();
+// the prototype is flat
+let ground: Ground | undefined = () => 0;
+if (process.env.GAME_CITY === 'whole') {
+  ground = undefined;
+  try {
+    if (assets) ground = cityGround(assets);
+  } catch (e) {
+    console.error('heights: the city is not readable,', (e as Error).message);
+  }
+  if (!ground) console.warn('heights are not checked: the ground of the city is not there');
+}
 const adults = process.env.GAME_ADULTS_ONLY || '0';
 // `true` or `yes` must not quietly open an 18+ server to everybody
 if (adults !== '0' && adults !== '1') throw new Error('GAME_ADULTS_ONLY must be 0 or 1');
@@ -46,6 +58,7 @@ const server = await startServer({
   tiles: assets && process.env.GAME_CITY === 'whole' ? cityVersion(assets, console.error) : undefined,
   spawn,
   place,
+  ground,
   features,
   identify: key ? ticketIdentify(checkingKey(key)) : undefined,
   adultsOnly: adults === '1',
