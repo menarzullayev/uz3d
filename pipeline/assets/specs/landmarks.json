@@ -978,7 +978,10 @@
       "w1331729960",
       "w1331729961",
       "w1331729962",
-      "w1331729963"
+      "w1331729963",
+      "w1331729964",
+      "w1331729965",
+      "w1331729966"
     ],
     "ground": 6.49,
     "outline": [
@@ -1353,6 +1356,36 @@
         "author": "OpenStreetMap contributors",
         "url": "https://www.openstreetmap.org/copyright",
         "date": "2026-12-25"
+      }
+    ]
+  },
+  "lm-navoi-inside": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Navoiy teatri ichi",
+      "ru": "Театр имени Навои, внутри",
+      "en": "Navoi Theatre, inside"
+    },
+    "make": "navoi-inside",
+    "part": "hall",
+    "budget": [30000],
+    "texture": 1024,
+    "silent": true,
+    "at": [-732.4, 216.0],
+    "heading": -110.31,
+    "ground": 6.49,
+    "replaces": [],
+    "source": [
+      {
+        "title": "Navoi Theatre inside (own model, pipeline/assets/make/navoi-inside.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Alisher Navoi State Academic Grand Theatre: a timeless beacon of culture (description of the halls)",
+        "author": "kun.uz",
+        "url": "https://kun.uz/en/news/2025/02/17/alisher-navoi-state-academic-grand-theatre-a-timeless-beacon-of-culture",
+        "date": "2026-12-27"
       }
     ]
   },

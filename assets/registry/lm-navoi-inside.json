@@ -1,0 +1,55 @@
+{
+  "code": "lm-navoi-inside",
+  "kind": "landmark",
+  "name": {
+    "uz": "Navoiy teatri ichi",
+    "ru": "Театр имени Навои, внутри",
+    "en": "Navoi Theatre, inside"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-navoi-inside/low-0.glb",
+        "bytes": 236856,
+        "sha256": "d8d582767e884959175a8a50155b3283b20b30eec74222f9cb075da5dd3f405f",
+        "triangles": 12882
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-navoi-inside/low-0.glb",
+        "bytes": 236856,
+        "sha256": "d8d582767e884959175a8a50155b3283b20b30eec74222f9cb075da5dd3f405f",
+        "triangles": 12882
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-navoi-inside/low-0.glb",
+        "bytes": 236856,
+        "sha256": "d8d582767e884959175a8a50155b3283b20b30eec74222f9cb075da5dd3f405f",
+        "triangles": 12882
+      }
+    ]
+  },
+  "size": [60.2, 42, 14.65],
+  "place": {
+    "lon": 69.2709539412161,
+    "lat": 41.30935477263415,
+    "yaw": -110.31,
+    "replaces": []
+  },
+  "source": [
+    {
+      "title": "Navoi Theatre inside (own model, pipeline/assets/make/navoi-inside.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Alisher Navoi State Academic Grand Theatre: a timeless beacon of culture (description of the halls)",
+      "author": "kun.uz",
+      "url": "https://kun.uz/en/news/2025/02/17/alisher-navoi-state-academic-grand-theatre-a-timeless-beacon-of-culture",
+      "date": "2026-12-27"
+    }
+  ]
+}
