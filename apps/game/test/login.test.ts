@@ -112,11 +112,13 @@ test('address limits count an IPv6 network, not one of its addresses', async () 
   await s.stop();
 });
 
-test('a broken public key stops the start', () => {
-  const r = spawnSync(process.execPath, [path.join(import.meta.dirname, '../src/main.ts')], {
-    env: { ...process.env, TICKET_PUBLIC_KEY: 'bm90IGEga2V5', GAME_PORT: '0' },
-    encoding: 'utf8',
-    timeout: 10_000,
-  });
-  assert.equal(r.status, 1);
+test('a broken public key or a vague 18+ switch stops the start', () => {
+  for (const env of [{ TICKET_PUBLIC_KEY: 'bm90IGEga2V5' }, { GAME_ADULTS_ONLY: 'true' }]) {
+    const r = spawnSync(process.execPath, [path.join(import.meta.dirname, '../src/main.ts')], {
+      env: { ...process.env, GAME_PORT: '0', ...env },
+      encoding: 'utf8',
+      timeout: 10_000,
+    });
+    assert.equal(r.status, 1, JSON.stringify(env));
+  }
 });

@@ -35,6 +35,8 @@ const SESSION_DAYS = 90;
 const DAY = 86_400_000;
 /** The game is for twelve and up (12+ and 18+ modes). */
 const YOUNGEST = 12;
+/** The day birthdays are counted on, wherever the database runs. */
+const today = sql`(now() at time zone 'Asia/Tashkent')::date`;
 /** How fresh a session must be to add a sign-in to an account that already has one. */
 const RECENT = 600_000;
 const TOKEN = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.([A-Za-z0-9_-]{43})$/;
@@ -245,7 +247,7 @@ export class Auth {
         'a.age_mode',
         'p.display_name',
         'g.id as player',
-        sql<number | null>`extract(year from age(a.birth_date))::int`.as('years'),
+        sql<number | null>`extract(year from age(${today}, a.birth_date))::int`.as('years'),
       ])
       .where('a.id', '=', account)
       .executeTakeFirstOrThrow();
@@ -265,14 +267,15 @@ export class Auth {
 
   /** Asked once: an answer that could be changed would be changed by exactly those it keeps out. */
   async declareAge(s: Session, birthDate: string): Promise<Me> {
-    if (birthDate < '1900-01-01' || birthDate > new Date().toISOString().slice(0, 10))
+    if (birthDate < '1900-01-01' || birthDate > new Date(Date.now() + 5 * 3_600_000).toISOString().slice(0, 10))
+      // Tashkent is UTC+5
       throw new BadRequestException('not a date of birth');
     await this.db.q.transaction().execute(async (q) => {
       const done = await q
         .updateTable('iam.account')
         .set({
           birth_date: birthDate,
-          age_mode: sql<string>`case when ${birthDate}::date <= current_date - interval '18 years' then 'adult' else 'teen' end`,
+          age_mode: sql<string>`case when ${birthDate}::date <= ${today} - interval '18 years' then 'adult' else 'teen' end`,
         })
         .where('id', '=', s.account)
         .where('birth_date', 'is', null)

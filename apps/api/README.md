@@ -43,6 +43,8 @@ yana bittasini qöşiş uçun seans 10 daqiqadan yangi bölişi kerak (`403 sign
 Yoşni öyinçi özi aytadi, bir marta. 12 yoşdan kiçikka çipta berilmaydi (`403 too young`); aytmagan öyinçi 12+
 rejimida. 18 yoşga tölgani öz-özidan hisobga olinadi. `GAME_ADULTS_ONLY=1` li öyin serveri faqat kattalarni
 kiritadi (`adults-only`). Pulli quti özi aytgan yoş bilan oçilmaydi (baza qoidasi).
+Özi aytilgan yoş akkauntga yoziladi, odamga emas: yangi akkaunt oçgan kişi boşqa javob bera oladi. Xato
+yozilgan sanani faqat qöllab-quvvatlaş tuzata oladi (panel keyin).
 
 ## Sozlamalar
 

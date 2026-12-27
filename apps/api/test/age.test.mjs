@@ -41,8 +41,12 @@ async function call(route, { body, token, method = 'POST' } = {}) {
 const guest = async () => (await call('/auth/guest')).body.token;
 /** The date of a birthday the database sees as `years` ago, moved by `days`. */
 const born = async (years, days = 0) =>
-  (await rows('select ((current_date - make_interval(years => $1::int))::date + $2::int)::text as d', [years, days]))[0]
-    .d;
+  (
+    await rows(
+      `select (((now() at time zone 'Asia/Tashkent')::date - make_interval(years => $1::int))::date + $2::int)::text as d`,
+      [years, days],
+    )
+  )[0].d;
 const declare = (token, birthDate) => call('/me/age', { token, body: { birthDate } });
 const ticketAge = async (token) => {
   const r = await call('/game/ticket', { token });
@@ -76,9 +80,9 @@ test('the borders: the eighteenth and twelfth birthdays', async () => {
     return token;
   };
   assert.equal(await ticketAge(await at(18, 0)), 'adult');
-  assert.equal(await ticketAge(await at(18, 1)), 'teen');
+  assert.equal(await ticketAge(await at(18, 2)), 'teen'); // two days: midnight may pass while the test runs
   assert.equal(await ticketAge(await at(12, 0)), 'teen');
-  const child = await at(12, 1);
+  const child = await at(12, 2);
   const r = await call('/game/ticket', { token: child });
   assert.deepEqual([r.status, r.body.message], [403, 'too young']);
   assert.equal((await declare(child, await born(20))).status, 409, 'no second answer');
@@ -97,7 +101,7 @@ test('a teenager who has grown up plays as an adult', async () => {
 
 test('nonsense, strangers and two answers at once', async () => {
   const token = await guest();
-  for (const birthDate of ['2020-02-30', '1899-12-31', await born(0, 1), '15.03.2000', '', 7, undefined])
+  for (const birthDate of ['2020-02-30', '1899-12-31', await born(0, 2), '15.03.2000', '', 7, undefined])
     assert.equal((await declare(token, birthDate)).status, 400, String(birthDate));
   assert.equal((await call('/me/age', { token, body: { birthDate: '2000-01-01', age: 'adult' } })).status, 400);
   assert.equal((await declare('x', '2000-01-01')).status, 401);
