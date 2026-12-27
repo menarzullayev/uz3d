@@ -104,3 +104,12 @@ export function lock(spec: VehicleSpec) {
   const rear = Math.sqrt((spec.circle / 2) ** 2 - base ** 2) - spec.track / 2; // radius the middle of the rear axle runs on
   return Math.atan(base / rear);
 }
+
+/** The suspension: travel to rest in metres, the springs, and how far the car's weight presses them in. */
+export const REST = 0.3,
+  STIFFNESS = 34,
+  SAG = 9.81 / (4 * STIFFNESS);
+
+/** Height of the body origin of a vehicle above the road at standstill: what a position sent to others includes. */
+export const rideFor = (wheel: number) => 0.05 + REST - SAG + wheel;
+export const rideOf = (model: VehicleKey) => rideFor(VEHICLES[model].wheel);
