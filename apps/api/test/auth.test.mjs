@@ -314,7 +314,7 @@ test('a killed API leaves only whole accounts, and they still log in', async () 
   });
   const results = await Promise.allSettled(flood);
   assert.ok(
-    results.some((r) => r.status === 'rejected'),
+    first.child.killed && results.some((r) => r.status === 'rejected'),
     'the kill came while requests were running',
   );
 

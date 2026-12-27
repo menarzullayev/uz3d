@@ -173,13 +173,17 @@ test('features hear joins, messages and leaving; a broken one does not stop the 
   let finish = () => {};
   held = new Promise((r) => (finish = r));
   const a = await join();
-  a.say({ type: 'play', cmd: { type: 'me' } });
-  await until(
-    () => a.slow.some((m) => m.type === 'error' && m.code === 'not-ready'),
-    'a message before the join is finished',
-  );
-  held = undefined;
-  finish();
+  try {
+    a.say({ type: 'play', cmd: { type: 'me' } });
+    await until(
+      () => a.slow.some((m) => m.type === 'error' && m.code === 'not-ready'),
+      'a message before the join is finished',
+    );
+  } finally {
+    // a held join would hang every test after this one
+    held = undefined;
+    finish();
+  }
   await until(() => log.includes(`join ${a.id} true`), 'join');
   a.say({ type: 'play', cmd: { type: 'me' } });
   await until(() => a.slow.some((m) => m.type === 'play' && m.events[0].type === 'me'), 'the answer of the feature');
