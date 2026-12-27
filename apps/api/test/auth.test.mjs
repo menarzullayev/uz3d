@@ -327,6 +327,25 @@ test('another site cannot make guests through its visitors', async () => {
   assert.equal(await from('http://game.test'), 201);
 });
 
+test('the address a proxy names is believed only from a proxy that is trusted', async () => {
+  process.env.API_REQUEST_LIMIT = '2';
+  // the calls come from 127.0.0.1, which is not the proxy named here
+  process.env.API_TRUST_PROXY = '192.0.2.1';
+  await app.close();
+  await start();
+  try {
+    const statuses = [];
+    for (const ip of ['192.0.2.91', '192.0.2.92', '192.0.2.93'])
+      statuses.push((await call('GET', '/health', { ip })).status);
+    assert.deepEqual(statuses, [200, 200, 429], 'a made-up header buys no new allowance');
+  } finally {
+    delete process.env.API_REQUEST_LIMIT;
+    delete process.env.API_TRUST_PROXY;
+    await app.close();
+    await start();
+  }
+});
+
 test('one address cannot flood the API', async () => {
   process.env.API_REQUEST_LIMIT = '5';
   await app.close();
