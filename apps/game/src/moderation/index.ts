@@ -122,6 +122,38 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
         reread();
       });
   };
+  /**
+   * A report has been made: what its reporter heard the reported player say in the last minutes goes with it, written
+   * here and not typed by the reporter. Lines already there stay, whatever is said afterwards.
+   */
+  const evidence = async (id: string) => {
+    if (!pool) return;
+    const { rows } = await pool.query<{ reporter_id: string; target_account_id: string }>(
+      'select reporter_id, target_account_id from social.report where id = $1',
+      [id],
+    );
+    const r = rows[0];
+    const lines = r && ctx.find('chat')?.heard(r.target_account_id, r.reporter_id);
+    if (!lines?.length) return;
+    await pool.query(
+      `update social.report set heard = (
+         select jsonb_agg(line order by n) from (
+           select line, min(n) as n
+           from jsonb_array_elements(coalesce(heard, '[]') || $2::jsonb) with ordinality as t(line, n)
+           group by line order by n limit 500) as first)
+       where id = $1`,
+      [id, JSON.stringify(lines)],
+    );
+  };
+  /** Reports made while nobody listened, as long as their lines can still be here. */
+  const missed = async () => {
+    const { rows } = await pool!.query<{ id: string }>(
+      `select id from social.report where greatest(created_at, counted_at) > now() - interval '10 minutes'
+       order by greatest(created_at, counted_at) desc limit 500`,
+    );
+    // one after another: the pool is small
+    for (const { id } of rows) await evidence(id);
+  };
   /** The API says who has changed their blocks, so it holds at once; the refresh below is what is left if it cannot. */
   const listen = () => {
     if (!o.url || listener) return;
@@ -135,18 +167,21 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
     };
     client.on('error', lost);
     client.on('end', () => lost());
-    client.on('notification', ({ payload }) => {
+    client.on('notification', ({ channel, payload }) => {
+      if (channel === 'report') return void evidence(payload!).catch(report);
       if (!payload || !rules.has(payload)) return;
       changed.add(payload);
       reread();
     });
     client
       .connect()
-      .then(() => client.query('listen moderation'))
+      .then(() => client.query('listen moderation; listen report'))
       // what was said while nobody listened
       .then(() => {
         for (const account of rules.keys()) changed.add(account);
         reread();
+        // a failure here must not take the listener down
+        missed().catch(report);
       })
       .catch(lost);
   };

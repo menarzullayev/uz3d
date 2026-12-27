@@ -6,7 +6,8 @@ import { mainLines } from './buses.ts';
 import { graphOf } from './graph.ts';
 import { Roads } from './roads.ts';
 import { realLines, type Transit } from './routes.ts';
-import { type Model, type Obstacle, Traffic } from './traffic.ts';
+import { type Model, type Obstacle, Traffic, WIDTH } from './traffic.ts';
+import { createWatch, type Driver, type Near } from './watch.ts';
 
 /** What the server's thread asks for: one step of the traffic with what else is in the city. */
 export interface Ask {
@@ -16,6 +17,8 @@ export interface Ask {
   /** Where players have been put down since the last step, and how long their car is. */
   put: [x: number, z: number, length: number][];
   others: Obstacle[];
+  /** Who drives by hand, to be watched for offences. */
+  drivers: Driver[];
 }
 
 /** Read in a function, so that what the traffic does not keep of the file can go. */
@@ -52,6 +55,7 @@ function busLines() {
 }
 const traffic = new Traffic({ roads: city, models, count, focus: () => players, lines: busLines() });
 
+const watch = createWatch(city);
 parentPort!.postMessage(null); // ready: the roads are read
 parentPort!.on('message', (ask: Ask) => {
   players = ask.players;
@@ -59,5 +63,14 @@ parentPort!.on('message', (ask: Ask) => {
   for (const [x, z, length] of ask.put) traffic.vacate(x, z, length);
   traffic.step(ask.dt, ask.time);
   const cars = traffic.snapshot();
+  // What may have pushed a driver: the traffic's own cars and whatever else is in the city.
+  const around: Near[] = [...ask.others];
+  if (ask.drivers.length)
+    for (let k = 0; k < cars.length; k += WIDTH) {
+      const [, , m, x, y, z, yaw, speed] = cars.subarray(k, k + WIDTH);
+      around.push({ x, y, z, yaw, speed, length: models[m].length, width: models[m].width });
+    }
+  const offences = watch(ask.drivers, ask.time, around);
+  if (offences.length) parentPort!.postMessage(offences);
   parentPort!.postMessage(cars, [cars.buffer]);
 });
