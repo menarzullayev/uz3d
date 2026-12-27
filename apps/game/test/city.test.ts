@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { cityDefaults, streetSpawn } from '../src/city.ts';
+import { cityDefaults, ROOM, type Spawn, startPlaces, streetSpawn } from '../src/city.ts';
 
 const street = { drive: true, bridge: false, tunnel: false, kind: 'primary', lanes: [1, 1] as [number, number] };
 
@@ -50,4 +50,33 @@ test('what is not said is taken from the files; what is said stays', () => {
     undefined,
   );
   rmSync(assets, { recursive: true });
+});
+
+test('nobody appears inside another: a free place on a street near the wanted one, facing its way', () => {
+  const two = { ...street, width: 8, line: [-500, 0, 500, 0] };
+  const place = startPlaces([two, { ...two, kind: 'service', line: [-500, 3, 500, 3] }]);
+  const wanted: Spawn = [0, 0.7, -2, -Math.PI / 2];
+  assert.equal(place(wanted, []), wanted, 'free: as it was');
+  const there = { x: 0, y: 0.7, z: -2 };
+  assert.equal(place(wanted, [{ ...there, y: 9 }]), wanted, 'on a bridge above: not in the way');
+
+  // everybody who comes is put down and stays, apart from each other: the street has some ninety places
+  const bodies = [there];
+  for (let i = 0; i < 90; i++) {
+    const [x, y, z, yaw] = place(wanted, bodies);
+    assert.ok(
+      bodies.every((b) => Math.hypot(b.x - x, b.z - z) >= ROOM),
+      `the car ${i} appears inside another`,
+    );
+    assert.equal(y, 0.7);
+    // the right-hand lane of the way it faces, along the street: never the service road
+    assert.ok(Math.abs(Math.cos(yaw)) < 1e-9, 'faces along the street');
+    assert.equal(Math.abs(z - Math.sin(yaw) * 2) < 1e-9, true, `lane of ${z} facing ${yaw}`);
+    bodies.push({ x, y, z });
+  }
+  assert.ok(Math.max(...bodies.map((b) => Math.abs(b.x))) < 500, 'as near as there is room');
+  // when the street is full the wanted place is kept rather than nobody let in
+  const short = startPlaces([{ ...two, line: [0, 0, 30, 0] }]);
+  const all = [there, { x: 10, y: 0.7, z: 2 }, { x: 20, y: 0.7, z: -2 }];
+  assert.equal(short(wanted, all), wanted);
 });

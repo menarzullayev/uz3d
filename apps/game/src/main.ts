@@ -1,6 +1,6 @@
 // @ts-expect-error plain JavaScript helper shared with the command line tools
 import { assetsDir } from '../../../tools/home.mjs';
-import { cityDefaults, type Spawn, streetSpawn } from './city.ts';
+import { cityDefaults, type Spawn, startPlaces, streetSpawn } from './city.ts';
 import { findFeatures } from './feature.ts';
 import { ticketIdentify } from './identify.ts';
 import { roadGraph } from './roadgraph.ts';
@@ -22,9 +22,12 @@ const roads = cityDefaults(process.env, assets, console.log);
 // The straightest street near Amir Temur square, for the prototype and when the city's roads are not built.
 let spawn: Spawn = [43.63, 0.7, -191.71, 2.9696];
 const graph = process.env.GAME_ROADS || roads;
+let place: ReturnType<typeof startPlaces> | undefined;
 if (graph && process.env.GAME_CITY !== 'prototype')
   try {
-    spawn = streetSpawn(roadGraph(graph).roads) ?? spawn;
+    const streets = roadGraph(graph).roads;
+    spawn = streetSpawn(streets) ?? spawn;
+    place = startPlaces(streets);
   } catch (e) {
     console.error(`start: the road graph ${graph} is not readable,`, (e as Error).message);
   }
@@ -41,6 +44,7 @@ const server = await startServer({
   maxPlayers: number('GAME_MAX_PLAYERS', 600),
   city: process.env.GAME_CITY as string,
   spawn,
+  place,
   features,
   identify: key ? ticketIdentify(checkingKey(key)) : undefined,
   adultsOnly: adults === '1',
