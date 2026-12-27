@@ -5,6 +5,7 @@ import net from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { writeInput } from '@uz3d/core';
 import { cityGround } from '../src/ground.ts';
 import { startServer } from '../src/server.ts';
@@ -66,10 +67,16 @@ function badLine(to: number) {
     // counted each way by itself: with one count for both, the lost ones would always go the same way
     let pieces = 0;
     let free = 0;
+    // one after another whatever the timers do: a byte stream in another order is another stream
+    let sent = Promise.resolve();
     from.on('data', (piece) => {
       const now = performance.now();
       free = Math.max(free, now + 50 + (++pieces % 50 === 10 ? 300 : 0));
-      setTimeout(() => into.writable && into.write(piece), free - now);
+      const due = sleep(free - now);
+      sent = sent.then(async () => {
+        await due;
+        if (into.writable) into.write(piece);
+      });
     });
     from.on('close', () => into.destroy());
     from.on('error', () => into.destroy());
