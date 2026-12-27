@@ -320,18 +320,34 @@ button.uz-row:hover {
   cursor: pointer;
 }
 
+/* the same row made of buttons, for a choice that acts at once */
+.uz-seg button {
+  flex: 1 1 auto;
+  min-height: var(--uz-tap);
+  padding: 4px 14px;
+  border: 2px solid var(--uz-sign);
+  border-radius: 9px;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
 /* the radio stays in place for the keyboard and the screen reader */
 .uz-seg input {
   position: absolute;
   opacity: 0;
 }
 
-.uz-seg label:has(input:checked) {
+.uz-seg label:has(input:checked),
+.uz-seg button[aria-pressed="true"] {
   background: var(--uz-sign);
   color: var(--uz-cotton);
   font-weight: 600;
 }
 
+.uz-seg button:focus-visible,
 .uz-seg label:has(input:focus-visible) {
   outline: 3px solid var(--uz-apricot);
   outline-offset: 2px;
@@ -385,7 +401,8 @@ button.uz-row:hover {
     background: HighlightText;
   }
 
-  .uz-seg label:has(input:checked) {
+  .uz-seg label:has(input:checked),
+  .uz-seg button[aria-pressed="true"] {
     forced-color-adjust: none;
     border-color: Highlight;
     background: Highlight;
