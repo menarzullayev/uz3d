@@ -33,6 +33,10 @@ test('every refusal has its own words', async () => {
   assert.equal(await why(403), 'not-moderator');
   assert.equal(await why(403, 'a case about you is for somebody else'), 'own-case');
   assert.equal(await why(403, 'your own appeal is for somebody else'), 'own-case');
+  assert.equal(await why(403, 'a sanction you gave is for somebody else'), 'own-case');
+  assert.equal(await why(403, 'sign in again first'), 'stale');
+  assert.equal(await why(409, 'a newer report'), 'newer');
+  assert.equal(await why(409, 'already lifted'), 'gone');
   assert.equal(await why(404), 'gone');
   assert.equal(await why(409), 'gone');
   assert.equal(await why(500), 'failed');

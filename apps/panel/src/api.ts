@@ -31,10 +31,20 @@ export interface Sanction {
   until: string | null;
   revokedAt: string | null;
 }
+export interface Report {
+  subject: Subject;
+  category: Category;
+  body: string | null;
+  at: string;
+  reporter: string;
+}
 export interface CaseFile {
   player: string;
   name: string;
-  reports: { subject: Subject; category: Category; body: string | null; at: string; reporter: string }[];
+  state: 'open' | 'assigned' | 'decided' | 'appealed' | 'closed';
+  /** The newest report: a decision says it has read up to it. */
+  latest: string;
+  reports: Report[];
   sanctions: Sanction[];
 }
 export interface Appeal {
@@ -44,13 +54,27 @@ export interface Appeal {
   kind: Kind;
   reason: { uz?: string };
   player: string;
+  name: string;
+  /** What the sanction was given for. */
+  reports: Report[];
+  /** This moderator gave the sanction or reported its player: somebody else judges. */
+  own: boolean;
 }
 /** An empty one closes the case with nothing. */
 export interface Decision {
   sanction?: { kind: Kind; reason: string; hours?: number };
 }
 
-export type Trouble = 'signed-out' | 'not-moderator' | 'own-case' | 'gone' | 'failed';
+export type Trouble =
+  | 'signed-out'
+  /** The sign-in is older than the service takes from a moderator. */
+  | 'stale'
+  | 'not-moderator'
+  | 'own-case'
+  /** Somebody said something more about the player since the case was read. */
+  | 'newer'
+  | 'gone'
+  | 'failed';
 export type Answer<T> = { data: T } | { trouble: Trouble };
 
 export function storedSession(): string | null {
@@ -63,11 +87,13 @@ export function storedSession(): string | null {
 
 async function troubleOf(r: Response): Promise<Trouble> {
   if (r.status === 401) return 'signed-out';
+  // the service tells these apart only by the words of its refusal
+  const { message = '' } = (await r.json().catch(() => ({}))) as { message?: string };
   if (r.status === 403) {
-    // both refusals about oneself end so («is for somebody else»); any other is a missing right
-    const { message } = (await r.json().catch(() => ({}))) as { message?: string };
-    return message?.endsWith('somebody else') ? 'own-case' : 'not-moderator';
+    if (message === 'sign in again first') return 'stale';
+    return message.endsWith('somebody else') ? 'own-case' : 'not-moderator';
   }
+  if (message === 'a newer report') return 'newer';
   // another moderator was quicker
   return r.status === 404 || r.status === 409 ? 'gone' : 'failed';
 }

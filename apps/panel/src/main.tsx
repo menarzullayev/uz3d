@@ -2,135 +2,68 @@
 // sign-in made there is the one used here.
 import '../../web/src/ui/theme.css';
 import './panel.css';
-import { detectLang, HTML_LANG, type Key, type Params, translate } from '@uz3d/i18n';
+import { HTML_LANG } from '@uz3d/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { KEY } from '../../web/src/net/ticket.ts';
-import { LANG_KEY, read } from '../../web/src/ui/settings.ts';
 import {
   type Appeal,
   type Case,
   type CaseFile,
   client,
   type Decision,
-  KINDS,
-  type Kind,
-  LENGTHS,
+  type Report,
   storedSession,
-  TIMED,
   type Trouble,
 } from './api.ts';
+import { Lift, Sure, useSure, Verdict } from './verdict.tsx';
+import { lang, t } from './words.ts';
 
-const lang = detectLang(new URLSearchParams(location.search).get('lang'), read(LANG_KEY), navigator.languages);
-const t = (key: Key, values?: Params) => translate(lang, key, values);
 // Chrome writes Uzbek dates like English ones; Russian writes them as Uzbek does
 const date = new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'ru', { dateStyle: 'short', timeStyle: 'short' });
 const when = (at: string) => date.format(new Date(at));
-const length = (hours: number) => (hours < 24 ? t('panel.hours', { hours }) : t('panel.days', { days: hours / 24 }));
 const call = client(import.meta.env.VITE_API_URL ?? '/api', storedSession);
 // signed out, or another account, in the game's window: nothing shown or still on its way here is theirs to see
 addEventListener('storage', (e) => {
   if (e.key === KEY || e.key === null) location.reload();
 });
 
-/** A decision is asked twice. The focus starts on the way back, so that Enter pressed twice decides nothing. */
-function Sure({ question, busy, yes, no }: { question: string; busy: boolean; yes(): void; no(): void }) {
-  const back = useRef<HTMLButtonElement>(null);
-  useEffect(() => back.current?.focus(), []);
+const keyOf = (r: Report) => `${r.reporter} ${r.at}`;
+
+/** `fresh`: the reports that came in while the case was being read; they stand first. */
+function Reports({ reports, fresh }: { reports: Report[]; fresh?: ReadonlySet<string> }) {
+  const order = fresh
+    ? [...reports].sort((a, b) => Number(fresh.has(keyOf(b))) - Number(fresh.has(keyOf(a))))
+    : reports;
   return (
-    <fieldset className="panel-sure">
-      <legend>{question}</legend>
-      <button type="button" className="uz-btn uz-btn--danger" disabled={busy} onClick={yes}>
-        {t('panel.confirm')}
-      </button>
-      <button type="button" className="uz-btn" ref={back} disabled={busy} onClick={no}>
-        {t('panel.no')}
-      </button>
-    </fieldset>
+    <ul className="uz-list">
+      {order.map((r) => (
+        <li key={keyOf(r)} className="panel-item">
+          <p>
+            {fresh?.has(keyOf(r)) && <mark className="panel-new">{t('panel.new')}</mark>}{' '}
+            <b>{t(`near.category.${r.category}`)}</b>, {t(`panel.subject.${r.subject}`)}
+          </p>
+          {r.body ? <blockquote>{r.body}</blockquote> : <p className="panel-meta">{t('panel.nobody')}</p>}
+          <p className="panel-meta">{t('panel.from', { code: r.reporter, date: when(r.at) })}</p>
+        </li>
+      ))}
+    </ul>
   );
 }
 
-function Verdict({ name, busy, send }: { name: string; busy: boolean; send(d: Decision): void }) {
-  const [kind, setKind] = useState<Kind>('warning');
-  const [hours, setHours] = useState(24);
-  const [reason, setReason] = useState('');
-  const [pending, setPending] = useState<Decision>();
-  const timed = TIMED.includes(kind);
-  const opener = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    if (!pending) opener.current?.focus();
-  }, [pending]);
-  const askFirst = (d: Decision) => {
-    opener.current = document.activeElement as HTMLElement;
-    setPending(d);
-  };
-
-  let sure: React.ReactNode;
-  if (pending) {
-    const s = pending.sanction;
-    const what = s && [t(`sanction.kind.${s.kind}`), s.hours && length(s.hours)].filter(Boolean).join(', ');
-    const question = what ? t('panel.sure.sanction', { name, what }) : t('panel.sure.dismiss', { name });
-    sure = <Sure question={question} busy={busy} yes={() => send(pending)} no={() => setPending(undefined)} />;
-  }
-  return (
-    <>
-      {sure}
-      <div className="panel-verdict" hidden={!!pending}>
-        <button type="button" className="uz-btn" onClick={() => askFirst({})}>
-          {t('panel.dismiss')}
-        </button>
-        <form
-          className="panel-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const why = reason.trim();
-            if (why) askFirst({ sanction: { kind, reason: why, ...(timed && { hours }) } });
-          }}
-        >
-          <h3>{t('panel.sanction')}</h3>
-          <label className="uz-field">
-            {t('panel.kind')}
-            <select className="uz-input" value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
-              {KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {t(`sanction.kind.${k}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-          {timed && (
-            <label className="uz-field">
-              {t('panel.length')}
-              <select className="uz-input" value={hours} onChange={(e) => setHours(Number(e.target.value))}>
-                {LENGTHS.map((h) => (
-                  <option key={h} value={h}>
-                    {length(h)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <label className="uz-field">
-            {t('panel.reason')}
-            <textarea
-              className="uz-input"
-              rows={3}
-              maxLength={1000}
-              required
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-            />
-          </label>
-          <button type="submit" className="uz-btn uz-btn--primary">
-            {t('panel.next')}
-          </button>
-        </form>
-      </div>
-    </>
-  );
-}
-
-function Dossier({ file, busy, send }: { file: CaseFile; busy: boolean; send(d: Decision): void }) {
+function Dossier({
+  file,
+  fresh,
+  busy,
+  decide,
+  lift,
+}: {
+  file: CaseFile;
+  fresh?: ReadonlySet<string>;
+  busy: boolean;
+  decide(d: Decision): void;
+  lift(sanction: string, reason: string): void;
+}) {
   const head = useRef<HTMLHeadingElement>(null);
   useEffect(() => head.current?.focus(), []);
   return (
@@ -138,17 +71,7 @@ function Dossier({ file, busy, send }: { file: CaseFile; busy: boolean; send(d: 
       <h2 ref={head} tabIndex={-1}>
         {file.name} <small>{file.player}</small>
       </h2>
-      <ul className="uz-list">
-        {file.reports.map((r) => (
-          <li key={`${r.reporter} ${r.at}`} className="panel-item">
-            <p>
-              <b>{t(`near.category.${r.category}`)}</b>, {t(`panel.subject.${r.subject}`)}
-            </p>
-            {r.body ? <blockquote>{r.body}</blockquote> : <p className="panel-meta">{t('panel.nobody')}</p>}
-            <p className="panel-meta">{t('panel.from', { code: r.reporter, date: when(r.at) })}</p>
-          </li>
-        ))}
-      </ul>
+      <Reports reports={file.reports} fresh={fresh} />
       <h3>{t('panel.earlier')}</h3>
       {!file.sanctions.length && <p className="panel-meta">{t('panel.earlier.none')}</p>}
       <ul className="uz-list">
@@ -163,70 +86,82 @@ function Dossier({ file, busy, send }: { file: CaseFile; busy: boolean; send(d: 
               {s.until ? ` – ${when(s.until)}` : ''}
               {s.revokedAt ? `. ${t('panel.revoked')}` : ''}
             </p>
+            {!s.revokedAt && (!s.until || Date.parse(s.until) > Date.now()) && (
+              <Lift
+                name={file.name}
+                what={t(`sanction.kind.${s.kind}`)}
+                busy={busy}
+                send={(reason) => lift(s.id, reason)}
+              />
+            )}
           </li>
         ))}
       </ul>
-      <Verdict name={file.name} busy={busy} send={send} />
+      {file.state === 'open' && <Verdict name={file.name} latest={file.latest} busy={busy} send={decide} />}
     </article>
   );
 }
 
 function AppealItem({ a, busy, send }: { a: Appeal; busy: boolean; send(state: 'upheld' | 'overturned'): void }) {
-  const [pending, setPending] = useState<'upheld' | 'overturned'>();
-  const opener = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    if (!pending) opener.current?.focus();
-  }, [pending]);
-  const askFirst = (state: 'upheld' | 'overturned') => {
-    opener.current = document.activeElement as HTMLElement;
-    setPending(state);
-  };
+  const [pending, ask, back] = useSure<'upheld' | 'overturned'>();
   return (
     <li className="panel-item">
+      <h2>
+        {a.name} <small>{a.player}</small>
+      </h2>
       <p>
         <b>{t(`sanction.kind.${a.kind}`)}</b>
         {a.reason.uz ? `: ${a.reason.uz}` : ''}
       </p>
-      <blockquote>{a.body}</blockquote>
-      <p className="panel-meta">{t('panel.from', { code: a.player, date: when(a.at) })}</p>
-      {pending && (
-        <Sure
-          question={t(`panel.sure.${pending}`)}
-          busy={busy}
-          yes={() => send(pending)}
-          no={() => setPending(undefined)}
-        />
+      {a.reports.length > 0 && (
+        <details>
+          <summary>{t('panel.basis')}</summary>
+          <Reports reports={a.reports} />
+        </details>
       )}
-      <div className="panel-acts" hidden={!!pending}>
-        <button type="button" className="uz-btn" onClick={() => askFirst('upheld')}>
-          {t('panel.upheld')}
-        </button>
-        <button type="button" className="uz-btn" onClick={() => askFirst('overturned')}>
-          {t('panel.overturned')}
-        </button>
-      </div>
+      <p>
+        <b>{t('panel.appeal.says')}</b>
+      </p>
+      <blockquote>{a.body}</blockquote>
+      <p className="panel-meta">{when(a.at)}</p>
+      {a.own && <p>{t('panel.appeal.own')}</p>}
+      {pending && (
+        <Sure question={t(`panel.sure.${pending}`, { name: a.name })} busy={busy} yes={() => send(pending)} no={back} />
+      )}
+      {!a.own && (
+        <div className="panel-acts" hidden={!!pending}>
+          <button type="button" className="uz-btn" onClick={() => ask('upheld')}>
+            {t('panel.upheld')}
+          </button>
+          <button type="button" className="uz-btn" onClick={() => ask('overturned')}>
+            {t('panel.overturned')}
+          </button>
+        </div>
+      )}
     </li>
   );
 }
 
 function Panel() {
-  const [tab, setTab] = useState<'cases' | 'appeals'>('cases');
+  // 'decided' holds the cases that ended in a sanction: a mistake is taken back from there
+  const [tab, setTab] = useState<'cases' | 'decided' | 'appeals'>('cases');
   const [cases, setCases] = useState<Case[]>();
   const [appeals, setAppeals] = useState<Appeal[]>();
-  const [open, setOpen] = useState<{ id: string; file: CaseFile }>();
+  const [open, setOpen] = useState<{ id: string; file: CaseFile; fresh?: ReadonlySet<string> }>();
   const [trouble, setTrouble] = useState<Trouble | 'unsure'>();
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const status = useRef<HTMLParagraphElement>(null);
   const rows = useRef(new Map<string, HTMLButtonElement>());
   const last = useRef<string | undefined>(undefined);
-  // a case that answers after something else was chosen is not shown
+  // a case or a list that answers after something else was chosen is not shown
   const opened = useRef(0);
+  const listed = useRef(0);
 
   const fail = (why: Trouble) => {
     setTrouble(why);
     // whoever may not look is shown nothing that was loaded before
-    if (why === 'signed-out' || why === 'not-moderator') {
+    if (why === 'signed-out' || why === 'stale' || why === 'not-moderator') {
       setCases(undefined);
       setAppeals(undefined);
       setOpen(undefined);
@@ -236,14 +171,17 @@ function Panel() {
   const load = async (): Promise<Trouble | undefined> => {
     setTrouble(undefined);
     setSaved(false);
-    if (tab === 'cases') {
-      const a = await call<Case[]>('/mod/cases');
-      if ('data' in a) return void setCases(a.data);
+    const mine = ++listed.current;
+    if (tab === 'appeals') {
+      const a = await call<Appeal[]>('/mod/appeals');
+      if (mine !== listed.current) return;
+      if ('data' in a) return void setAppeals(a.data);
       fail(a.trouble);
       return a.trouble;
     }
-    const a = await call<Appeal[]>('/mod/appeals');
-    if ('data' in a) return void setAppeals(a.data);
+    const a = await call<Case[]>(tab === 'cases' ? '/mod/cases' : '/mod/cases?state=decided');
+    if (mine !== listed.current) return;
+    if ('data' in a) return void setCases(a.data);
     fail(a.trouble);
     return a.trouble;
   };
@@ -281,6 +219,17 @@ function Panel() {
     setSaved(false);
     const a = await call(path, body);
     const why = 'trouble' in a ? a.trouble : undefined;
+    // the case stays, with what came in since it was read put first; the decision is asked anew
+    if (why === 'newer' && open) {
+      const b = await call<CaseFile>(`/mod/cases/${open.id}`);
+      if ('data' in b) {
+        const read = new Set(open.file.reports.map(keyOf));
+        const fresh = new Set(b.data.reports.map(keyOf).filter((k) => !read.has(k)));
+        setOpen({ id: open.id, file: b.data, fresh });
+        setTrouble(why);
+      } else fail(b.trouble);
+      return setBusy(false);
+    }
     if (why && why !== 'gone' && why !== 'failed') {
       fail(why);
       return setBusy(false);
@@ -297,7 +246,7 @@ function Panel() {
     setBusy(false);
   };
 
-  const list = tab === 'cases' ? cases : appeals;
+  const list = tab === 'appeals' ? appeals : cases;
   // both when a saved decision is followed by a list that cannot be had
   const said = [saved && t('panel.saved'), trouble && t(`panel.${trouble}`)].filter(Boolean).join(' ');
   const note = said || (list ? '' : t('panel.loading'));
@@ -311,9 +260,9 @@ function Panel() {
       </header>
       <div className="uz-ikat" />
       <main className="panel" data-open={open ? '' : undefined}>
-        {trouble !== 'signed-out' && trouble !== 'not-moderator' && (
+        {trouble !== 'signed-out' && trouble !== 'stale' && trouble !== 'not-moderator' && (
           <nav className="uz-seg panel-tabs" aria-label={t('panel.title')}>
-            {(['cases', 'appeals'] as const).map((k) => (
+            {(['cases', 'decided', 'appeals'] as const).map((k) => (
               <button
                 key={k}
                 type="button"
@@ -321,6 +270,7 @@ function Panel() {
                 disabled={busy}
                 onClick={() => {
                   setTab(k);
+                  setCases(undefined);
                   close();
                 }}
               >
@@ -332,15 +282,15 @@ function Panel() {
         <p className="panel-status" role="status" ref={status} tabIndex={-1}>
           {note}
         </p>
-        {trouble === 'signed-out' && (
+        {(trouble === 'signed-out' || trouble === 'stale') && (
           <a className="uz-btn uz-btn--primary" href="../">
             {t('panel.game')}
           </a>
         )}
-        {tab === 'cases' && cases && (
+        {tab !== 'appeals' && cases && (
           <div className="panel-cases">
             <div className="panel-queue">
-              {!cases.length && <p>{t('panel.empty.cases')}</p>}
+              {!cases.length && <p>{t(tab === 'cases' ? 'panel.empty.cases' : 'panel.empty.decided')}</p>}
               <ul className="uz-list">
                 {cases.map((c) => {
                   const late = Date.parse(c.due) < Date.now();
@@ -364,9 +314,11 @@ function Panel() {
                             {t('panel.count', { n: Number(c.reports) })}
                             {c.priority === 1 ? `. ${t('panel.urgent')}` : ''}
                           </small>
-                          <small data-late={late || undefined}>
-                            {t(late ? 'panel.overdue' : 'panel.due', { date: when(c.due) })}
-                          </small>
+                          {tab === 'cases' && (
+                            <small data-late={late || undefined}>
+                              {t(late ? 'panel.overdue' : 'panel.due', { date: when(c.due) })}
+                            </small>
+                          )}
                         </span>
                       </button>
                     </li>
@@ -383,8 +335,10 @@ function Panel() {
                   <Dossier
                     key={open.id}
                     file={open.file}
+                    fresh={open.fresh}
                     busy={busy}
-                    send={(d) => void send(`/mod/cases/${open.id}`, d)}
+                    decide={(d) => void send(`/mod/cases/${open.id}`, { seen: open.file.latest, ...d })}
+                    lift={(id, reason) => void send(`/mod/sanctions/${id}/lift`, { reason })}
                   />
                 </>
               ) : (
