@@ -7,6 +7,8 @@ export interface Solid {
   /** The car's matrix elements, wheels on the road at y = 0. */
   at: ArrayLike<number>;
   half: readonly [width: number, height: number, length: number];
+  /** As the server says, m/s; backwards is below zero. */
+  speed: number;
 }
 /** Only the cars this close can matter before the next frame, m; more than `SLOTS` never are. */
 const NEAR = 30,
@@ -18,6 +20,8 @@ export function solidCars(painted: Pick<Instances, 'count' | 'matrices'>, sizes:
   const count = Math.max(painted.count, SLOTS),
     matrices = new Float32Array(count * 16),
     size = new Float32Array(count * 3),
+    /** What every car drives, m/s: the painted ones stand. */
+    speeds = new Float32Array(count),
     /** Which car is in every slot; the painted ones are -1, -2 and so on. */
     ids = new Float64Array(count),
     /** For the drawing while connected: the painted cars, all of them away. */
@@ -35,6 +39,7 @@ export function solidCars(painted: Pick<Instances, 'count' | 'matrices'>, sizes:
     count,
     matrices,
     size,
+    speeds,
     ids,
     hidden,
     alone() {
@@ -42,6 +47,7 @@ export function solidCars(painted: Pick<Instances, 'count' | 'matrices'>, sizes:
       slots.clear();
       matrices.set(painted.matrices.subarray(0, painted.count * 16));
       size.set(sizes.subarray(0, painted.count * 3));
+      speeds.fill(0);
       for (let k = 0; k < painted.count; k++) ids[k] = -1 - k;
       for (let k = painted.count; k < count; k++) empty(k);
     },
@@ -63,6 +69,7 @@ export function solidCars(painted: Pick<Instances, 'count' | 'matrices'>, sizes:
         }
         matrices.set(c.at, k * 16);
         size.set(c.half, k * 3);
+        speeds[k] = c.speed;
         ids[k] = c.id;
       }
       for (let k = 0; k < count; k++) if (!used.has(k)) empty(k);
