@@ -1,9 +1,8 @@
 // The traffic's own thread. The city's road graph keeps some 200 MB alive, and collecting garbage beside that stops a
 // thread for up to a third of a second: here it holds up the traffic for a moment, not the whole city.
-import fs from 'node:fs';
 import { parentPort, workerData } from 'node:worker_threads';
-import { readRoads } from '../../../../pipeline/city/src/roadfile.ts';
-import { Roads } from './roads.ts';
+import { roadGraph } from '../roadgraph.ts';
+import { type Edge, Roads } from './roads.ts';
 import { type Model, type Obstacle, Traffic } from './traffic.ts';
 
 /** What the server's thread asks for: one step of the traffic with what else is in the city. */
@@ -18,13 +17,9 @@ export interface Ask {
 
 /** Read in a function, so that what the traffic does not keep of the file can go. */
 function roads(file: string) {
-  // The same roads as typed arrays outside the heap, which the collector does not go through: twice as quick a pause.
-  const packed = file.replace(/\.json$/, '.bin');
-  const graph =
-    packed !== file && fs.existsSync(packed)
-      ? readRoads(fs.readFileSync(packed))
-      : JSON.parse(fs.readFileSync(file, 'utf8'));
-  return new Roads(graph.roads, graph.turns, graph.signals);
+  const graph = roadGraph(file); // the compact roads.bin where there is one: half the pause of the collector
+  // Its lines are Float32Array where `Edge` says number[]; the traffic only reads them by index.
+  return new Roads(graph.roads as unknown as Edge[], graph.turns, graph.signals);
 }
 
 const { file, count, models } = workerData as { file: string; count: number; models: Model[] };

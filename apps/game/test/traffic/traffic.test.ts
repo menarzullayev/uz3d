@@ -146,7 +146,8 @@ test('cars stop behind what stands in their lane', () => {
 
 test('the server shows the traffic around its players as bodies', async (t) => {
   const file = path.join(os.tmpdir(), `uz3d-roads-${process.pid}.json`);
-  fs.writeFileSync(file, JSON.stringify({ roads: city(), turns: [] }));
+  // As pipeline/city writes it: every road says whether it is driven on.
+  fs.writeFileSync(file, JSON.stringify({ roads: city().map((r) => ({ ...r, drive: true })), turns: [] }));
   const world = new World();
   const feature = trafficFeature(file, 80);
   const ctx = { world, now: () => 0 } as unknown as GameCtx;
