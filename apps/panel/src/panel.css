@@ -23,6 +23,8 @@ body {
 
 .panel {
   display: grid;
+  /* a row may not be wider than the page, whatever is in it */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--uz-gap);
   max-width: 72rem;
   margin: 0 auto;
@@ -37,8 +39,17 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* four of them: two by two on a phone, one row where there is room */
 .panel-tabs {
-  max-width: 24rem;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  max-width: 34rem;
+}
+
+@media (min-width: 36rem) {
+  .panel-tabs {
+    grid-template-columns: repeat(4, 1fr);
+  }
 }
 
 .panel-status {
@@ -205,4 +216,25 @@ body {
   margin-right: 8px;
   color: var(--uz-muted);
   font-variant-numeric: tabular-nums;
+}
+
+/* what, and how it is */
+.panel-server {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 24px;
+  margin: 0;
+}
+
+.panel-server dt {
+  color: var(--uz-muted);
+}
+
+.panel-server dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.panel-server dd[data-down] {
+  color: var(--uz-pomegranate);
 }

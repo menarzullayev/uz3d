@@ -1,0 +1,43 @@
+{
+  "code": "mat-girih-2",
+  "kind": "material",
+  "name": {
+    "uz": "Girih: to'rburchak to'r",
+    "ru": "Гирих: квадратная сеть",
+    "en": "Girih: square net"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-girih-2/low-0.glb",
+        "bytes": 45100,
+        "sha256": "76213260f6251efdbfb46d5e98f980e29971998d9e4821cf9040687226125c21",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-girih-2/mid-0.glb",
+        "bytes": 56188,
+        "sha256": "11e95711d04dc9d8bb8c816df54b08eba3eda57b5437334ca718ee72c4035ba7",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-girih-2/mid-0.glb",
+        "bytes": 56188,
+        "sha256": "11e95711d04dc9d8bb8c816df54b08eba3eda57b5437334ca718ee72c4035ba7",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [1.2, 1.2, 0],
+  "source": [
+    {
+      "title": "Girih: square net (own pattern, pipeline/assets/make/ornament.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

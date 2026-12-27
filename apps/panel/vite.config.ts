@@ -10,6 +10,9 @@ export default defineConfig({
     port,
     strictPort: true,
     // as the web server does in front of the built game
-    proxy: { '/api': { target: 'http://127.0.0.1:4600', rewrite: (p) => p.slice(4) } },
+    proxy: {
+      '/api': { target: 'http://127.0.0.1:4600', rewrite: (p) => p.slice(4) },
+      '/health/game': { target: 'http://127.0.0.1:4500', rewrite: () => '/health' },
+    },
   },
 });
