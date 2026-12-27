@@ -14,13 +14,17 @@ import {
 } from '@uz3d/core';
 import type { Ctx, Feature } from '../engine/feature.ts';
 import { Claims, Smoother } from './smooth.ts';
+import { accounts } from './ticket.ts';
 
 export interface Remote extends Seen {
   look: Appearance;
 }
 export interface Link {
-  /** off: built without a server address. full: tried again later. old: only reloading the page helps. */
-  readonly state: 'off' | 'connecting' | 'in' | 'full' | 'old';
+  /**
+   * off: built without a server address. full: tried again later. old: only reloading the page helps.
+   * elsewhere: the account came in from another window or device. closed: the account may not play.
+   */
+  readonly state: 'off' | 'connecting' | 'in' | 'full' | 'old' | 'elsewhere' | 'closed';
   /** Own id on the server while `in`. */
   readonly id: number | undefined;
   /** False when there is no line at the moment; nothing is kept for later. */
@@ -42,6 +46,8 @@ declare module '../engine/feature.ts' {
 /** Set at build time, never from the page address: a link must not be able to send players to a foreign server. */
 const ADDRESS: string | undefined =
   import.meta.env.VITE_GAME_URL || (import.meta.env.DEV ? 'ws://127.0.0.1:4500/ws' : undefined);
+/** The account service. Without one the player is a nameless guest, which a server with a ticket key refuses. */
+const API: string | undefined = import.meta.env.VITE_API_URL;
 /** Smaller differences are rounding and the way between two messages. */
 const TOLERANCE = 3;
 
@@ -80,14 +86,22 @@ function start(ctx: Ctx) {
     else if (m.type === 'gone') for (const i of m.ids) looks.delete(i);
     else if (m.type === 'error' && m.code === 'old-client') state = 'old';
     else if (m.type === 'error' && m.code === 'full') state = 'full';
+    else if (m.type === 'error' && m.code === 'elsewhere') state = 'elsewhere';
     for (const f of heard.get(m.type) ?? []) f(m as never);
   };
-  const connect = () => {
+  const ticket = API ? accounts(API, () => localStorage) : undefined;
+  const connect = async () => {
     if (state === 'in') state = 'connecting';
+    // asked right before the line is opened: a ticket lives for a minute and works once
+    const token = await ticket?.();
+    if (token === null) {
+      state = 'closed';
+      return;
+    }
     const socket = new WebSocket(ADDRESS!);
     ws = socket;
     socket.binaryType = 'arraybuffer';
-    socket.onopen = () => socket.send(writeSlow({ type: 'hello', protocol: PROTOCOL }));
+    socket.onopen = () => socket.send(writeSlow({ type: 'hello', protocol: PROTOCOL, token }));
     socket.onmessage = (e) => {
       const s = readSnapshot(e.data);
       if (!s) {
@@ -105,13 +119,14 @@ function start(ctx: Ctx) {
     };
     socket.onclose = () => {
       leave();
-      if (state === 'old') return;
+      // two windows of one account would otherwise keep throwing each other out
+      if (state === 'old' || state === 'elsewhere') return;
       // Everybody loses the line at once when a server restarts; the random part keeps them from returning at once.
       setTimeout(connect, pause * (0.5 + Math.random()));
       pause = Math.min(pause * 2, 30_000);
     };
   };
-  if (ADDRESS) connect();
+  if (ADDRESS) void connect();
 
   frame = (dt) => {
     remotes = smooth.sample(performance.now()).flatMap((s) => {
