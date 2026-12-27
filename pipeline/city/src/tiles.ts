@@ -359,6 +359,16 @@ export function outlines(places: string): Ring[] {
   });
 }
 
+/** Where each of those doors stands on the street, [x, z, ...]. */
+export function doorSteps(places: string): number[] {
+  return fs.readdirSync(places).flatMap((name) => {
+    const { doors } = JSON.parse(fs.readFileSync(path.join(places, name), 'utf8')) as {
+      doors: { street: { x: number; z: number } }[];
+    };
+    return doors.flatMap(({ street: { x, z } }) => [x, z]);
+  });
+}
+
 /**
  * OSM buildings that a landmark model stands in for (`place.replaces` in the asset registry): the tiles do not draw
  * them, the logic keeps them, so their walls and names still count.
@@ -427,10 +437,10 @@ async function main() {
   let done = 0;
   let last = 0;
   // As they are drawn: no footway runs over a metro entrance. Who walks still has the whole way, in the logic tiles.
-  const keep = entranceRings(
-    flat.entrances ?? [],
-    outlines(fileURLToPath(new URL('../../../assets/places/', import.meta.url))),
-  );
+  const places = fileURLToPath(new URL('../../../assets/places/', import.meta.url));
+  // Every door one walks through is an entrance: no footway and no tree right before it.
+  flat.entrances = [...(flat.entrances ?? []), ...doorSteps(places)];
+  const keep = entranceRings(flat.entrances, outlines(places));
   const drawn = roads.flatMap((r) => (r.drive || r.bridge || r.tunnel ? [r] : clearWay(r, keep)));
   const spans = drawn.map((r) => extent(r.line));
   const flatSpans = areas.map((a) => extent(a.rings[0]));
