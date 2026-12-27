@@ -177,6 +177,16 @@ export function clear(s: Spot, around: Around) {
 /** How far before a playground's middle its game is: the bench just clear of the swings, the children beyond. */
 const BEFORE = 4.2;
 
+/** Among the swings and frames of the playground a game is before: half its width and depth
+ * (pipeline/city/src/stands.ts), and what a body takes. */
+function among(s: Spot, x: number, z: number) {
+  if (!s.prop || s.kind !== 'play') return false;
+  const [dx, dz] = [x - s.x, z - s.z];
+  const side = dx * Math.cos(s.yaw) - dz * Math.sin(s.yaw);
+  const ahead = dx * Math.sin(s.yaw) + dz * Math.cos(s.yaw);
+  return Math.abs(side) < 4 && Math.abs(ahead + BEFORE) < 2.1;
+}
+
 /** The place a prop offers, if any: the game of a playground goes on in front of it. */
 export function standSpot({ code, x, z, yaw }: Stand): Spot | undefined {
   const id = number(`${code} ${x.toFixed(1)} ${z.toFixed(1)}`);
@@ -545,11 +555,14 @@ export function startMahalla(
         return [s.id, over || is === undefined || (is !== due && hidden(s.x, land.floor(s.x, s.z), s.z)) ? due : is];
       }),
     );
-    // A weak phone has people at one prop only, the nearest.
-    let props = 0;
+    // A weak phone has people at one prop only: the one that has them, until nobody would see the change to the nearest.
+    const props = reach.filter((s) => s.prop && kept.get(s.id));
+    const had = props.find((s) => there.has(s.id));
+    const out = (s: Spot) => hidden(s.x, land.floor(s.x, s.z), s.z);
+    const one = had && !(out(had) && out(props[0])) ? had : props[0];
     const busy = new Map(
       reach
-        .filter((s) => kept.get(s.id) && !(s.prop && tier === 'low' && props++))
+        .filter((s) => kept.get(s.id) && (tier !== 'low' || !s.prop || s === one))
         .slice(0, most)
         .map((s) => [s.id, s]),
     );
@@ -586,7 +599,8 @@ export function startMahalla(
       let barriers: Pick<Around, 'walls' | 'water'> | undefined;
       const indoors = (x: number, z: number) =>
         (houses ??= ground!.outlines.filter((ring) => close(ring, s.x, s.z, 25))).some((ring) => within(x, z, ring)) ||
-        barred(x, z, (barriers ??= nearby(ground!, s.x, s.z, 25)), 0.5);
+        barred(x, z, (barriers ??= nearby(ground!, s.x, s.z, 25)), 0.5) ||
+        among(s, x, z);
       for (const [i, c] of company(s, winter).entries()) {
         const p = people[i];
         const from = { x: p.position.x, z: p.position.z };
@@ -647,6 +661,7 @@ export function startMahalla(
           solid({ x: qx, z: qz, yaw, halfWidth: 0.5, halfLength: 0.5 });
         } else if (s.kind === 'tapchan') solid({ x: s.x, z: s.z, yaw, halfWidth: 1.1, halfLength: 1.1 });
         else if (s.kind === 'stall') solid({ x: s.x, z: s.z, yaw, halfWidth: 1.1, halfLength: 0.58 });
+        else if (s.kind === 'atm') solid({ x: s.x, z: s.z, yaw, halfWidth: 0.4, halfLength: 0.4 });
         else if (s.kind === 'tandir') {
           solid({ x: s.x, z: s.z, yaw, halfWidth: 0.65, halfLength: 0.65 });
           // The tray of bread beside the oven.

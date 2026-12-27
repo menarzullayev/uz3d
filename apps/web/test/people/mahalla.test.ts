@@ -495,3 +495,69 @@ test('a weak phone has people at the nearest prop only', () => {
     );
   }
 });
+
+test('on a weak phone the company stays with its prop until nobody would see it move', () => {
+  const land = { version: 1, around: () => ({ ...empty }), floor: () => 0 };
+  const seats = [-10, -20].map((z) => ({ code: 'prop-tapchan', x: 0, y: 0, z, yaw: 0 }));
+  const there = new Set<{ position: THREE.Vector3 }>();
+  const crowd = {
+    add: (_: unknown, p: { position: THREE.Vector3 }) => {
+      there.add(p);
+      return p as never;
+    },
+    remove: (p: object) => void there.delete(p as never),
+  };
+  const camera = new THREE.PerspectiveCamera();
+  const mahalla = startMahalla(new THREE.Scene(), crowd, land, camera, {
+    tier: 'low',
+    hour: () => 12,
+    stands: () => seats,
+  });
+  const where = () => [...new Set([...there].map((p) => (p.position.z > -15 ? -10 : -20)))];
+  mahalla.update(1);
+  assert.deepEqual(where(), [-10]);
+  // Past the middle, looking on towards the other one: it stays empty before one's eyes.
+  camera.position.set(0, 2, -16);
+  mahalla.update(1);
+  assert.deepEqual(where(), [-10]);
+  // Looking away from both.
+  camera.rotation.y = Math.PI / 2;
+  mahalla.update(1);
+  assert.deepEqual(where(), [-20]);
+});
+
+test('out of a car’s way no child goes in among the swings of the playground', () => {
+  const land = { version: 1, around: () => ({ ...empty }), floor: () => 0, outlines: [] };
+  const people: { position: THREE.Vector3 }[] = [];
+  const crowd = {
+    add: (_: unknown, p: { position: THREE.Vector3 }) => {
+      people.push(p);
+      return p as never;
+    },
+    remove: () => {},
+  };
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(0, 2, 14);
+  let cars: { x: number; y: number; z: number; yaw: number; speed: number; halfWidth: number; halfLength: number }[] =
+    [];
+  let ms = 0;
+  const mahalla = startMahalla(new THREE.Scene(), crowd, land, camera, {
+    tier: 'low',
+    hour: () => 12,
+    now: () => ms,
+    movers: () => cars,
+    stands: () => [{ code: 'prop-playground', x: 0, y: 0, z: 0, yaw: 0 }],
+  });
+  const step = () => {
+    ms += 1000 / 30;
+    mahalla.update(1 / 30);
+  };
+  mahalla.update(1.1);
+  assert.ok(people.length >= 4);
+  // Two cars across the game, one behind the other: the way back is shorter than the way out to the side.
+  cars = [2.5, 4.5].map((z) => ({ x: 0, y: 0, z, yaw: Math.PI / 2, speed: 0, halfWidth: 0.95, halfLength: 2.3 }));
+  for (let i = 0; i < 120; i++) {
+    step();
+    for (const { position: p } of people) assert.ok(!(Math.abs(p.x) < 3.72 && Math.abs(p.z) < 1.97), `${p.x} ${p.z}`);
+  }
+});
