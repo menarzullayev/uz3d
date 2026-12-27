@@ -566,7 +566,8 @@ export function createPlay(o: PlayOptions) {
         return seat.job ? o.send(id, [report(seat, seat.job, now)]) : refuse('no-ride-here');
       }
       if (cmd.do === 'accept') {
-        if (!job || !acceptJob(job, seat.car, now)) return refuse('no-offer');
+        const road = job && o.streets.way([seat.car.x, seat.car.z], job.pickup)?.metres;
+        if (!job || !acceptJob(job, seat.car, now, road)) return refuse('no-offer');
         return o.send(id, [report(seat, job, now)]);
       }
       const offered = job?.state === 'offered';

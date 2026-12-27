@@ -16,6 +16,8 @@ export const JOB = {
   /** The pick-up is this far from the car, metres. */
   pickupNear: 80,
   pickupFar: 600,
+  /** Better no farther than this by road: a street across a canal is near on the map and a long way round. */
+  pickupRoad: 1500,
   /** Length of a ride by road, metres. */
   rideShort: 600,
   rideLong: 6000,
@@ -256,6 +258,9 @@ export function offerJob(
   for (let attempt = 0; attempt < 12; attempt++) {
     const from = streets.pick(car.x, car.z, JOB.pickupNear, JOB.pickupFar, random);
     if (!from) return undefined;
+    const there = streets.way([car.x, car.z], from);
+    // The last tries take any way: better a long drive to the start than no work at all.
+    if (!there || (attempt < 6 && there.metres > JOB.pickupRoad)) continue;
     const one = several ? undefined : legFrom(from, JOB.rideShort, JOB.rideLong, streets, random);
     const legs = several ? tour(from, streets, random) : one && [one];
     if (!legs) continue;
@@ -277,14 +282,15 @@ export function offerJob(
   return undefined;
 }
 
-export function acceptJob(job: Job, car: Car, now: number): boolean {
+/** `metres` is the way to the pick-up by road: on the whole city it can be many times the straight line. */
+export function acceptJob(job: Job, car: Car, now: number, metres = between(car, job.pickup)): boolean {
   if (job.state !== 'offered' || now >= job.deadline) return false;
   // A race that has started takes nobody any more, however long ago it was offered.
   if (job.grid?.startAt && now >= job.grid.startAt) return false;
   job.state = 'accepted';
   job.seen = sighting(car, now);
-  // A minute to get going and the straight distance at 14 km/h: generous, streets are never straight.
-  job.deadline = now + 60_000 + (between(car, job.pickup) / 4) * 1000;
+  // A minute to get going, and the way at 14 km/h: generous.
+  job.deadline = now + 60_000 + (metres / 4) * 1000;
   return true;
 }
 
