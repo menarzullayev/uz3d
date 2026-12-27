@@ -117,7 +117,7 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
       // A number the plate cannot show (another shape, a letter it has not got) would come out as a wrong one.
       const plate = r.look.plate && isPlate(r.look.plate) ? r.look.plate : plateFor(r.id);
       const { width, height, length } = fleet.info[kind];
-      hard.push({ id: r.id, at: car.elements, half: [width / 2, height, length / 2] });
+      hard.push({ id: r.id, at: car.elements, half: [width / 2, height, length / 2], speed: r.speed });
       list.push({ kind, at: car, paint: r.look.paint, plate, spin: wheels.spin, steer: wheels.steer });
       // The server's traffic has no hand to switch its lamps: they are on by night.
       const flags = r.flags | (night && r.look.kind === 'traffic' ? Flag.Lights : 0);
@@ -130,14 +130,16 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
       solid.alone();
       // The painted cars are the traffic then.
       if (night) {
-        const { matrices, count } = ctx.use('world').cars;
-        const painted: typeof lit = [];
+        const { matrices, count } = ctx.use('world').cars,
+          e = ctx.stage.camera.position;
+        // A matrix is made only for the cars that are drawn: the city has far more than are near.
+        const near: { n: number; far: number }[] = [];
         for (let n = 0; n < count; n++) {
-          const at = new THREE.Matrix4().fromArray(matrices, n * 16),
-            far = away(at);
-          if (far < 150) painted.push({ kind: fleet.kindOf(n), at, away: far });
+          const far = Math.hypot(matrices[n * 16 + 12] - e.x, matrices[n * 16 + 14] - e.z);
+          if (far < 150) near.push({ n, far });
         }
-        for (const c of painted.sort((a, b) => a.away - b.away).slice(0, SHOWN)) {
+        for (const { n, far } of near.sort((a, b) => a.far - b.far).slice(0, SHOWN)) {
+          const c = { kind: fleet.kindOf(n), at: new THREE.Matrix4().fromArray(matrices, n * 16), away: far };
           light(c.kind, c.at, Flag.Lights);
           lit.push(c);
         }
