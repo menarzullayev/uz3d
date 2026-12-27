@@ -68,6 +68,10 @@ test('slow messages are validated, not trusted', () => {
     text: 'Salom, Toşkent!',
   });
   assert.equal(readSlow(slowFromClient, writeSlow({ type: 'chat', text: '   ' })), undefined);
+  assert.deepEqual(readSlow(slowFromClient, writeSlow({ type: 'ride', bus: null })), { type: 'ride', bus: null });
+  // A bus is named by the number it has in snapshots: whole and in range.
+  for (const bus of [1.5, -1, 70_000, '7'])
+    assert.equal(readSlow(slowFromClient, writeSlow({ type: 'ride', bus: bus as number })), undefined);
   assert.equal(readSlow(slowFromClient, writeSlow({ type: 'chat', text: 'a'.repeat(301) })), undefined);
   assert.equal(readSlow(slowFromClient, new Uint8Array([3, 0xff, 0xfe]).buffer), undefined);
   assert.equal(readSlow(slowFromClient, new Uint8Array([3, 123]).buffer), undefined);

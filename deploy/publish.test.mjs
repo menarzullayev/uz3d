@@ -2,12 +2,14 @@
 //   node --test deploy/publish.test.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { check } from './cache.mjs';
+import { roadsToSend, unmet } from './roads.mjs';
 
 const script = path.join(import.meta.dirname, 'publish.py');
 const python = process.platform === 'win32' ? 'python' : 'python3';
@@ -153,4 +155,32 @@ test('the cache check names a rule that is broken', async (t) => {
   assert.deepEqual(await check(url), []);
   widened = true;
   assert.match((await check(url)).join(), /prototype\/scene\.json/);
+});
+
+test('the road graph goes when either file is not the same over there, both together, and is published', (t) => {
+  const s = site(t);
+  s.write('here/build/city/roads.json', 'graph');
+  s.write('here/build/city/roads.bin', 'compact');
+  const root = path.join(s.base, 'here');
+  const sum = (text) => createHash('sha256').update(text).digest('hex');
+  const there = (json, bin) => `${sum(json)}  build/city/roads.json\n${sum(bin)}  build/city/roads.bin\n`;
+  const both = ['build/city/roads.json', 'build/city/roads.bin'];
+  assert.deepEqual(roadsToSend(root, there('graph', 'compact')), []);
+  assert.deepEqual(roadsToSend(root, there('graph', 'older')), both);
+  assert.deepEqual(roadsToSend(root, there('older', 'compact')), both);
+  assert.deepEqual(roadsToSend(root, ''), both, 'a new server has neither');
+  assert.deepEqual(roadsToSend(path.join(s.base, 'nowhere'), ''), []);
+  s.write('incoming/build/city/roads.json', 'graph');
+  const sent = s.publish('tas-260101-1', 'one');
+  assert.equal(sent.code, 0, sent.text);
+  assert.equal(s.read('build/city/roads.json'), 'graph');
+});
+
+test('a server on the whole city has said so, has the real buses and checks heights', () => {
+  const good = 'city: whole\nroads: /aktivlar/build/city/roads.json\nbus lines: 56 from /aktivlar/city/transit.json\n';
+  assert.deepEqual(unmet(good), []);
+  assert.match(unmet(good.replace('whole', 'prototype')).join(), /whole city/);
+  for (const none of ['city: whole\n', good.replace('56', '0')]) assert.match(unmet(none).join(), /bus lines/);
+  for (const said of ['claimed heights are not checked: no ground', 'heights: the city is not readable, x'])
+    assert.match(unmet(`${good}${said}\n`).join(), /heights/);
 });

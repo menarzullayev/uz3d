@@ -181,6 +181,8 @@ export const slowFromClient = z.discriminatedUnion('type', [
     paint: z.number().int().min(0).max(0xffffff).optional(),
     damage: DAMAGE.optional(),
   }),
+  /** Getting on the bus `bus` (its id) standing with its doors open, or off it (`null`). The server answers. */
+  z.object({ type: z.literal('ride'), bus: z.number().int().min(0).max(0xffff).nullable() }),
   /** Jobs, property, shops: the commands themselves live in rules/messages.ts. */
   z.object({ type: z.literal('play'), cmd: playCommand }),
 ]);
@@ -221,6 +223,16 @@ export const slowFromServer = z.discriminatedUnion('type', [
   /** `server` is Unix time in ms: what goes by the clock for everybody, such as traffic lights, goes by this one. */
   z.object({ type: z.literal('pong'), at: z.number(), server: z.number() }),
   z.object({ type: z.literal('play'), events: z.array(playEvent) }),
+  /**
+   * The answer to `ride`, and word of being let down. `bus`: the bus one is on, null on foot. `code`: why not, or
+   * `next-stop` for who asked to get off a moving bus. `at`: x, y, z, yaw where one is put down.
+   */
+  z.object({
+    type: z.literal('ride'),
+    bus: z.number().int().nullable(),
+    code: z.string().max(20).optional(),
+    at: z.tuple([z.number(), z.number(), z.number(), z.number()]).optional(),
+  }),
   z.object({ type: z.literal('error'), code: z.string() }),
 ]);
 export type SlowFromServer = z.infer<typeof slowFromServer>;

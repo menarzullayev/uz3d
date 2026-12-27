@@ -7,6 +7,7 @@ import { colour } from '@uz3d/core/physics/signals';
 import type { GameCtx, Player } from '../../src/feature.ts';
 import { lineThrough } from '../../src/traffic/buses.ts';
 import { fleet, rideHeight, trafficFeature } from '../../src/traffic/index.ts';
+import { createKerbs } from '../../src/traffic/kerb.ts';
 import { type Edge, Roads } from '../../src/traffic/roads.ts';
 import { realLines } from '../../src/traffic/routes.ts';
 import { type Obstacle, slide, Traffic, WIDTH } from '../../src/traffic/traffic.ts';
@@ -516,4 +517,24 @@ test('real routes become loops on the roads with their stops in order; what does
   assert.equal(x.length, 4);
   assert.ok(x[0] < x[1] && x[2] > x[3], `${x}`);
   for (const [i, at] of x.entries()) assert.ok(Math.abs(at - [100, 400, 400, 100][i]) < 30, `stop ${i} at ${at}`);
+});
+
+test('the pavement beside a place is the first spot off every road to its right', () => {
+  const road = (id: string, z: number): Edge => ({
+    id,
+    a: `${id}a`,
+    b: `${id}b`,
+    line: [0, z, 200, z],
+    lanes: [2, 2],
+    width: 14,
+    speed: 60,
+    kind: 'primary',
+  });
+  // Heading east, right is +z: the road ends 7 m out, and a second one lies against it.
+  const kerb = createKerbs(new Roads([road('one', 0), road('two', 14)], []));
+  assert.deepEqual(createKerbs(new Roads([road('one', 0)], []))(100, 5, Math.PI / 2, 2)!.map(Math.round), [100, 8]);
+  const beyond = kerb(100, 5, Math.PI / 2, 2);
+  assert.ok(!beyond || beyond[1] > 21.3, `${beyond}`);
+  // Already off the road: no farther than asked.
+  assert.deepEqual(kerb(100, -8, Math.PI / 2 + Math.PI, 1)!.map(Math.round), [100, -9]);
 });

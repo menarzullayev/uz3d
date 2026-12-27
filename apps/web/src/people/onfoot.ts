@@ -1,6 +1,7 @@
 // Getting out of the car and walking: G (or the button at the top), W A S D, Shift runs, space jumps, N goes in or
-// out at the door of a place one can enter, 1 to 4 make gestures.
-import { Flag, Gesture } from '@uz3d/core';
+// out at the door of a place one can enter, 1 to 4 make gestures. Beside an open bus door G gets on, and off again.
+import { Flag, Gesture, type SlowFromServer } from '@uz3d/core';
+import { VEHICLES, type VehicleKey, type VehicleSpec } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
 // The services and events used here are declared by these.
@@ -33,6 +34,10 @@ const KEYS: Record<string, keyof Keys> = {
 const PADS: Record<string, keyof Keys> = { w: 'forward', s: 'back', a: 'left', d: 'right', ' ': 'jump' };
 
 const LOOK_KEY = 'uz3d.look';
+/** From a bus door, m: a little less than the server allows. */
+const DOOR_REACH = 3;
+/** Both indicators: a bus standing with its doors open. */
+const BOTH = Flag.Left | Flag.Right;
 
 declare module '../engine/feature.ts' {
   interface Events {
@@ -102,7 +107,19 @@ export function startOnFoot(
     }
   });
 
-  let state: 'car' | 'leaving' | 'foot' | 'entering' = 'car';
+  let state: 'car' | 'leaving' | 'foot' | 'entering' | 'ride' = 'car';
+  /** The bus one rides in, and where it was last seen. */
+  const ride = { id: 0, x: 0, y: 0, z: 0, yaw: 0, speed: 0 };
+  let listening = false;
+  /** The line to the server. Neither it nor this code is sure to be first, and `ready` may be past: heard from here. */
+  function link() {
+    const line = ctx.find('link');
+    if (line && !listening) {
+      listening = true;
+      line.on('ride', answered);
+    }
+    return line;
+  }
   let me: Person | undefined;
   let w = walker(0, 0, 0, 0);
   /** Seconds until the person is out of the car or in it. */
@@ -140,8 +157,20 @@ export function startOnFoot(
     const text = say(key);
     if (text) b.setAttribute('aria-label', text);
   };
+  /** What the button at the top does now: its picture and its words. */
+  const does = (): [string, string] => {
+    if (state === 'ride') return ['🚏', 'foot.alight'];
+    if (state === 'car' || state === 'entering') return ['🚶', 'foot.leave'];
+    return busAtHand() === undefined ? ['🚗', 'foot.enter'] : ['🚌', 'foot.board'];
+  };
+  function label() {
+    const [picture, key] = does();
+    if (button.textContent === picture) return;
+    button.textContent = picture;
+    name(button, key);
+  }
   const names = () => {
-    name(button, state === 'car' || state === 'entering' ? 'foot.leave' : 'foot.enter');
+    name(button, does()[1]);
     name(clothes, 'foot.clothes');
     name(wave, 'foot.gesture');
   };
@@ -166,6 +195,19 @@ export function startOnFoot(
   enter.type = 'button';
   enter.hidden = true;
   document.getElementById('top')?.append(enter);
+  /** A few words for a few seconds. */
+  const note = document.createElement('div');
+  note.setAttribute('role', 'status');
+  note.style.cssText =
+    'position:fixed;left:50%;bottom:22%;transform:translateX(-50%);padding:.4em .8em;border-radius:.6em;background:#000b;color:#fff;pointer-events:none';
+  note.hidden = true;
+  document.body?.append(note);
+  let noted = 0;
+  function tell(key: string) {
+    note.textContent = say(key) ?? '';
+    note.hidden = !note.textContent;
+    noted = 4;
+  }
   let at: ReturnType<typeof doorAt>;
   /** The protocol's number of what the person is doing, 0 for nothing. */
   let gesture = 0;
@@ -190,6 +232,7 @@ export function startOnFoot(
   let dark = 0;
   let shown = '';
   function offer() {
+    label();
     at = state === 'foot' && w.grounded ? doorAt(places, inside?.place, w.x, w.y, w.z) : undefined;
     // Not from a bridge over the door.
     if (at && !inside && Math.abs(w.y - solids.floor(at.door.street.x, at.door.street.z)) > REACH) at = undefined;
@@ -237,11 +280,7 @@ export function startOnFoot(
   /** The buttons that would change or move the car are off while nobody is in it. */
   function show() {
     offer();
-    const sitting = state === 'car' || state === 'entering';
-    button.textContent = sitting ? '🚶' : '🚗';
-    name(button, sitting ? 'foot.leave' : 'foot.enter');
-    clothes.hidden = state === 'car';
-    wave.hidden = state === 'car';
+    clothes.hidden = wave.hidden = state === 'car' || state === 'ride';
     // Whatever was being done is over once the person gets out, gets in or is moved.
     gesture = 0;
     wave.textContent = PICTURES[0];
@@ -284,12 +323,64 @@ export function startOnFoot(
     // The car's lamps are still in there from the drive, and on foot those bits mean a gesture.
     player.flags = (w.grounded ? 0 : Flag.Air) | gesture;
   }
+  /** The bus with an open door within reach, unless one's own car door is nearer. */
+  function busAtHand() {
+    const line = link();
+    if (state !== 'foot' || inside || !w.grounded || line?.state !== 'in') return;
+    const own = doorSpot(car.x, car.z, car.yaw, halfWidth());
+    let best: number | undefined,
+      nearest = Math.min(DOOR_REACH, Math.hypot(w.x - own.x, w.z - own.z));
+    for (const b of line.others()) {
+      if (b.look.kind !== 'traffic' || !b.look.model.startsWith('bus-') || (b.flags & BOTH) !== BOTH) continue;
+      // Not from a bridge over it, or from under one.
+      if (Math.abs(b.y - w.y) > 3 || Math.hypot(w.x - b.x, w.z - b.z) > 12) continue;
+      const spec = VEHICLES[b.look.model.slice(4) as VehicleKey] as VehicleSpec;
+      const [hx, hz] = [Math.sin(b.yaw), Math.cos(b.yaw)],
+        side = spec.size[1] / 2 + 1;
+      for (const [from, to] of spec.doors ?? []) {
+        const z = (from + to) / 2,
+          away = Math.hypot(w.x - (b.x + hx * z - hz * side), w.z - (b.z + hz * z + hx * side));
+        if (away < nearest) [best, nearest] = [b.id, away];
+      }
+    }
+    return best;
+  }
+  /** Aboard: the person is not seen, and the `player` service goes where the bus goes. */
+  function board(bus: number) {
+    if (state === 'car') leave();
+    if (me) crowd.remove(me);
+    me = undefined;
+    setInside(undefined);
+    state = 'ride';
+    Object.assign(ride, { id: bus, x: w.x, y: w.y, z: w.z, yaw: w.yaw, speed: 0 });
+    held.clear();
+    show();
+  }
+  function alight([x, y, z, yaw] = [ride.x, ride.y, ride.z, ride.yaw]) {
+    w = walker(x, solids.floor(x, z, y), z, yaw);
+    me = crowd.add(look, { position: new THREE.Vector3(w.x, w.y, w.z), yaw: w.yaw });
+    state = 'foot';
+    cut = true;
+    report();
+    show();
+  }
+  /** The server's word on riding. */
+  function answered(m: Extract<SlowFromServer, { type: 'ride' }>) {
+    if (m.code === 'next-stop') tell('foot.nextStop');
+    else if (m.code === 'too-far' || m.code === 'doors-closed' || m.code === 'full') tell(`foot.ride.${m.code}`);
+    else if (m.code) return;
+    else if (m.bus !== null) board(m.bus);
+    else if (state === 'ride') alight(m.at);
+  }
+
   // The server's word: with `onFoot` the place is the person's, without it the car's (and drive.ts puts it there).
   ctx.on('net:place', (place) => {
     if (!place.onFoot) {
       if (state !== 'car') seat();
       return;
     }
+    // Aboard, this client is a moment behind the bus: that is no correction.
+    if (state === 'ride') return;
     if (state === 'car') leave();
     w = walker(place.x, place.y, place.z, place.yaw);
     const found = placeAt(places, place.x, place.y, place.z);
@@ -302,6 +393,13 @@ export function startOnFoot(
   });
 
   function toggle() {
+    // Onto the bus at hand, or off the one ridden: the server answers, and only then does anything change.
+    const bus = state === 'ride' ? null : busAtHand();
+    if (bus !== undefined) {
+      link()?.send({ type: 'ride', bus });
+      button.blur();
+      return;
+    }
     if (state === 'car') {
       if (shut > 0 || Math.abs(player.speed) > 0.5) return; // nobody gets out of a moving car
       const spot = doorSpot(player.position.x, player.position.z, player.yaw, halfWidth());
@@ -360,12 +458,35 @@ export function startOnFoot(
 
   const want = new THREE.Vector3();
   const gaze = new THREE.Vector3();
+  /** The camera eases to `want`, looking at `gaze`. */
+  function glide(dt: number) {
+    const near = cut ? 1 : 1 - Math.exp(-dt * 10);
+    cut = false;
+    camera.position.copy(eye.lerp(want, near));
+    camera.lookAt(aim.lerp(gaze, near));
+  }
+  function carried(dt: number) {
+    const bus = link()
+      ?.others()
+      .find((b) => b.id === ride.id);
+    if (bus) Object.assign(ride, { x: bus.x, y: bus.y, z: bus.z, yaw: bus.yaw, speed: bus.speed });
+    player.position.set(ride.x, ride.y, ride.z);
+    player.yaw = ride.yaw;
+    player.speed = ride.speed;
+    player.flags = 0;
+    const [hx, hz] = [Math.sin(ride.yaw), Math.cos(ride.yaw)];
+    want.set(ride.x - hx * 14, ride.y + 4.5, ride.z - hz * 14);
+    gaze.set(ride.x + hx * 4, ride.y + 1, ride.z + hz * 4);
+    glide(dt);
+  }
   const frame = (dt: number) => {
     shut -= dt;
     if (dark > 0) {
       dark = Math.max(0, dark - dt / 0.4);
       veil.style.opacity = String(dark);
     }
+    if (noted > 0 && (noted -= dt) <= 0) note.hidden = true;
+    if (state === 'ride') return carried(dt);
     if (state === 'car' || !me) return;
     if (state === 'foot') {
       const keys = Object.fromEntries(Object.values(KEYS).map((k) => [k, held.has(k)])) as unknown as Keys;
@@ -413,10 +534,7 @@ export function startOnFoot(
       const reach = 1 - cramped * 0.3;
       gaze.set(w.x + Math.sin(w.look) * reach, w.y + 1.25, w.z + Math.cos(w.look) * reach);
     }
-    const near = cut ? 1 : 1 - Math.exp(-dt * 10);
-    cut = false;
-    camera.position.copy(eye.lerp(want, near));
-    camera.lookAt(aim.lerp(gaze, near));
+    glide(dt);
   };
   /** The player's own car while they are out of it. */
   return Object.assign(frame, { parked: () => (state === 'car' ? undefined : { ...own(), y: car.y }) });

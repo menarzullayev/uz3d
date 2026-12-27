@@ -4,7 +4,7 @@
 //   node deploy/staging.mjs status|down
 //   node deploy/staging.mjs load [seconds] 500 artificial players on the running code, measured there
 //   node deploy/staging.mjs backup | drill [dump] | restore <dump>
-//   node deploy/staging.mjs assets        send the heavy files (models, sounds, the city)
+//   node deploy/staging.mjs assets        send the heavy files (models, sounds, the city, its road graph when it differs)
 //   node deploy/staging.mjs cache         check what a cache in front of the site may keep
 //   node deploy/staging.mjs iphone        what phones sent from the check page
 //   node deploy/staging.mjs tunnel check|on|off    the public way in, off unless turned on (deploy/README.md)
@@ -14,6 +14,7 @@ import path from 'node:path';
 import { assetsDir } from '../tools/home.mjs';
 import { check } from './cache.mjs';
 import { reports } from './iphone.mjs';
+import { roadsToSend } from './roads.mjs';
 
 const host = process.env.UZ3D_STAGING;
 if (!host) throw new Error('set UZ3D_STAGING to the ssh name of the test server');
@@ -57,7 +58,15 @@ if (command === 'up') {
   // every list beside the city's folder (the manifest, the whole-city map, the places), so that a new one is not missed
   const lists = fs.readdirSync(path.join(root, 'city')).filter((f) => f.endsWith('.json'));
   const cityFiles = [...lists, 'prototype', city].map((f) => `city/${f}`);
-  const list = [...wantedFolders, ...cityFiles].filter((f) => fs.existsSync(path.join(root, f)));
+  const theirs = execFileSync(
+    'ssh',
+    ['-o', 'BatchMode=yes', host, 'cd uz3d/aktivlar 2>/dev/null && sha256sum build/city/roads.* 2>/dev/null || true'],
+    { encoding: 'utf8' },
+  );
+  const list = [
+    ...[...wantedFolders, ...cityFiles].filter((f) => fs.existsSync(path.join(root, f))),
+    ...roadsToSend(root, theirs),
+  ];
   // Into a folder of its own first: the site changes only when everything has arrived. receive.sh holds one lock from
   // the first byte to the switched manifest.
   const receive = fs.readFileSync(path.join(import.meta.dirname, 'receive.sh'), 'utf8');

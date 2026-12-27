@@ -36,6 +36,7 @@ const EDGE = 26_000;
 export type Look = Omit<Appearance, 'id'>;
 export const STRANGER: Look = { name: '', kind: 'player', model: 'car-cobalt' };
 
+export type Place = Pick<Seen, 'x' | 'y' | 'z' | 'yaw'>;
 export interface Body extends Seen {
   look: Look;
   /** Grows when the look changes, so that everybody who has seen the old one is told. */
@@ -58,6 +59,11 @@ export interface Body extends Seen {
   door: number;
   /** Since when the client has been saying that it sits while its car is out of reach. */
   insists?: number;
+  /**
+   * Carried by a bus: the client's place is not taken and nobody sees the body. `off` is where it is let down, `stop`
+   * where the bus last stood with its doors open.
+   */
+  held?: { off: Place; stop: Place };
 }
 
 export class World {
@@ -106,9 +112,21 @@ export class World {
     b.lookVersion++;
   }
   remove(id: number) {
-    const car = this.bodies.get(id)?.car;
-    if (car) this.drop(car.id);
+    const b = this.bodies.get(id);
+    if (b?.car) this.drop(b.car.id);
+    // Gone while riding: what is saved (the car before the body) is the last stop, not the car left far behind.
+    if (b?.held) {
+      Object.assign(b, b.held.stop, { speed: 0 });
+      b.held = b.car = undefined;
+    }
     this.drop(id);
+  }
+
+  /** Lets a carried body down where it was to be let down. */
+  release(b: Body) {
+    if (!b.held) return;
+    Object.assign(b, b.held.off, { speed: 0 });
+    b.held = undefined;
   }
 
   /** The bodies taken out since this was last asked: whoever knew them is to be told. */
@@ -173,6 +191,12 @@ export class World {
   apply(b: Body, m: InputMsg, now: number): boolean {
     if (((m.seq - b.ack) | 0) <= 0) return false; // old or repeated; survives the wrap of the counter
     b.ack = m.seq;
+    // Carried: place, doors and gestures are not the client's to say, and no metres are saved up meanwhile.
+    if (b.held) {
+      b.filled = b.moved = now;
+      b.metres = b.climb = 0;
+      return false;
+    }
     this.useDoor(b, (m.flags & Flag.OnFoot) !== 0, now);
     b.flags = b.car ? m.flags | Flag.OnFoot : m.flags & ~Flag.OnFoot;
     const top = b.car ? TOP_WALK : TOP_SPEED;
@@ -209,13 +233,14 @@ export class World {
 
   /**
    * The visible bodies, nearest first: the nearest PLAYERS players, then the nearest of everything else, so that the
-   * traffic around does not push people out of sight. The array is reused by the next call.
+   * traffic around does not push people out of sight. The array is reused by the next call. Riders of buses are in
+   * it only when asked for: they are not seen, but they are there to talk with.
    */
-  near(me: Body): Body[] {
+  near(me: Body, riders = false): Body[] {
     const { found, players: p, others: o } = this;
-    World.collect(this.people, me, p, MAX_SEEN);
+    World.collect(this.people, me, p, MAX_SEEN, riders);
     let n = Math.min(PLAYERS, p.list.length);
-    World.collect(this.things, me, o, MAX_SEEN - n);
+    World.collect(this.things, me, o, MAX_SEEN - n, riders);
     // the places left go to whoever is nearer: a player beyond the kept ones, or anything else
     let m = 0;
     while (n + m < MAX_SEEN && (n < p.list.length || m < o.list.length)) {
@@ -229,7 +254,7 @@ export class World {
   }
 
   /** The nearest of `grid` within sight, at most `most`: rings of cells outwards until nothing farther can count. */
-  private static collect(grid: Grid, me: Body, into: Nearest, most: number): void {
+  private static collect(grid: Grid, me: Body, into: Nearest, most: number, riders: boolean): void {
     const { list, distance } = into;
     list.length = 0;
     const cx = Math.floor(me.x / CELL);
@@ -241,7 +266,7 @@ export class World {
           for (let n = grid.first[cellKey(cx + i, cz + j)]; n; n = grid.next[n - 1]) {
             const b = grid.bodies[n - 1];
             const d = (b.x - me.x) ** 2 + (b.z - me.z) ** 2;
-            if (b !== me && b !== me.car && d <= SIGHT * SIGHT) keep(into, most, b, d);
+            if (b !== me && b !== me.car && (riders || !b.held) && d <= SIGHT * SIGHT) keep(into, most, b, d);
           }
         }
       }

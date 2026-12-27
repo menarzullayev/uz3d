@@ -85,13 +85,38 @@ interface Track {
   };
 }
 
+/** No car farther than this touches the driver's, m; the side of a cell of the cars. */
+const NEAR = 20;
+const cell = (x: number, z: number) => Math.floor(x / NEAR) * 100_000 + Math.floor(z / NEAR);
+type Cells = Map<number, Near[]>;
+
+/** The cars by where they are: every driver against every car is millions of looks a second in a full city. */
+function byCell(cars: Near[]) {
+  const cells: Cells = new Map();
+  for (const c of cars) {
+    const k = cell(c.x, c.z),
+      list = cells.get(k);
+    if (list) list.push(c);
+    else cells.set(k, [c]);
+  }
+  return cells;
+}
+
+function touched(driver: Driver, cells: Cells) {
+  const [, x, z] = driver;
+  for (let i = -NEAR; i <= NEAR; i += NEAR)
+    for (let j = -NEAR; j <= NEAR; j += NEAR)
+      if (cells.get(cell(x + i, z + j))?.some((c) => touches(driver, c))) return true;
+  return false;
+}
+
 /** Whether a car on the move is touching the driver's. shortcut: whoever ran into whom; the two speeds would tell. */
 function touches([, x, z, yaw, y]: Driver, c: Near) {
   const dx = c.x - x,
     dz = c.z - z,
     away = Math.hypot(dx, dz);
   // Under half a metre it is the driver's own car, which is in the list with the others.
-  if (away > 20 || away < 0.5 || c.length < LENGTH / 2 || Math.abs(c.speed) < 1) return false;
+  if (away > NEAR || away < 0.5 || c.length < LENGTH / 2 || Math.abs(c.speed) < 1) return false;
   if (y !== undefined && c.y !== undefined && Math.abs(c.y - y) > HEIGHT) return false;
   const cos = Math.abs(Math.cos(c.yaw - yaw)),
     sin = Math.abs(Math.sin(c.yaw - yaw)),
@@ -148,7 +173,7 @@ export function createWatch(roads: Roads) {
     return { j, yaw: Math.atan2(dx, dz), x: bx, z: bz, dx, dz, cut, wide: way.edge.width / 2 + 2, s };
   }
 
-  function judge(driver: Driver, time: number, around: Near[], out: Offence[]) {
+  function judge(driver: Driver, time: number, around: Cells, out: Offence[]) {
     const [id, x, z, yaw, y] = driver;
     let k = tracks.get(id);
     if (!k || time - k.t > GAP || Math.hypot(x - k.x, z - k.z) > Math.min(JUMP, HOP + 2 * k.pace * (time - k.moved))) {
@@ -168,7 +193,7 @@ export function createWatch(roads: Roads) {
     const forward = k.forward,
       before = k.moved;
     if (x !== k.x || z !== k.z) k.moved = time;
-    if (around.some((c) => touches(driver, c))) k.touched = time;
+    if (touched(driver, around)) k.touched = time;
     const pushed = time - k.touched < BLAMED;
     if (k.excused && !pushed) k.speeding = k.wrong = k.excused = false;
     const tell = (v: Offence) => {
@@ -230,7 +255,8 @@ export function createWatch(roads: Roads) {
 
   return (drivers: Driver[], time: number, around: Near[] = []) => {
     const out: Offence[] = [];
-    for (const driver of drivers) judge(driver, time, around, out);
+    const cells = byCell(around);
+    for (const driver of drivers) judge(driver, time, cells, out);
     if (tracks.size > drivers.length) {
       const here = new Set(drivers.map((d) => d[0]));
       for (const id of tracks.keys()) if (!here.has(id)) tracks.delete(id);
