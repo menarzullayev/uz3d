@@ -21,6 +21,8 @@ class Key extends Event {
 }
 
 function game(outlines: number[][] = []) {
+  /** `ui` has started. */
+  const ui = { up: true };
   const target = new EventTarget();
   /** The buttons made by the feature, and whether a window is open over the game. */
   const made: { label?: string }[] = [];
@@ -52,7 +54,7 @@ function game(outlines: number[][] = []) {
     stage: { camera },
     params: new URLSearchParams(),
     use: (name: string) => services[name],
-    find: (name: string) => (name === 'i18n' ? { t: (key: string) => key } : undefined),
+    find: (name: string) => (name === 'i18n' && ui.up ? { t: (key: string) => key } : undefined),
     on: (name: string, f: (place?: object) => void) => void events.set(name, f),
   };
   const people = new Set<{ position: THREE.Vector3 }>();
@@ -78,7 +80,7 @@ function game(outlines: number[][] = []) {
     }
   };
   const send = (e: Event) => void target.dispatchEvent(e);
-  return { camera, player, people, carKeys, press, send, play, events, made, window };
+  return { camera, player, people, carKeys, press, send, play, events, made, window, ui };
 }
 
 test('K changes clothes on foot and not in the car', () => {
@@ -190,4 +192,21 @@ test('while a window is open the keys are its own', () => {
   const space = new Key('keydown', { code: 'Space' });
   g.send(space);
   assert.equal(space.defaultPrevented, false, 'Space still presses the focused button');
+});
+
+test('the buttons get their names also when `ui` starts after the people', () => {
+  const g = game();
+  for (const b of g.made) b.label = '';
+  g.ui.up = false;
+  g.events.get('ready')!();
+  assert.deepEqual(
+    g.made.map((b) => b.label),
+    ['', ''],
+  );
+  g.ui.up = true;
+  g.events.get('ready')!();
+  assert.deepEqual(
+    g.made.map((b) => b.label),
+    ['foot.leave', 'foot.clothes'],
+  );
 });

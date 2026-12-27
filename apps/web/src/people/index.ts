@@ -27,8 +27,8 @@ let follow: ((dt: number) => void) | undefined;
 export const people: Feature = {
   name: 'people',
   late: true,
-  // After the car, so that on foot the camera and `player` are the person's; after `ui` for the buttons' names.
-  after: ['world', 'vehicles', 'ui'],
+  // After the car, so that on foot the camera and `player` are the person's.
+  after: ['world', 'vehicles'],
   async start(ctx) {
     const { scene, quality } = ctx.stage;
     let crowd: Crowd;

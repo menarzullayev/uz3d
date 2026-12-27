@@ -90,8 +90,13 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd, ground?: Ground) {
     const text = (ctx.find('i18n' as never) as { t(key: string): string } | undefined)?.t(key);
     if (text) b.setAttribute('aria-label', text);
   };
-  name(button, 'foot.leave');
-  name(clothes, 'foot.clothes');
+  const names = () => {
+    name(button, state === 'car' || state === 'entering' ? 'foot.leave' : 'foot.enter');
+    name(clothes, 'foot.clothes');
+  };
+  names();
+  // `ui` may start after us, and not every page has it: asked again once everything has started.
+  ctx.on('ready', names);
   function change() {
     if (state !== 'foot' || !me) return;
     kind = WARDROBE[(WARDROBE.indexOf(kind) + 1) % WARDROBE.length];
