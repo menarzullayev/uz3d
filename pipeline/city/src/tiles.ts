@@ -34,7 +34,7 @@ import type { Road } from './lift.ts';
 import type { Building } from './merge.ts';
 import { addBuilding, Mesh, meshHeight, PATH, type Point, ROAD, sides, terrainMesh } from './mesh.ts';
 import { writeOverview } from './overview.ts';
-import { covered, plant, SPECIES, type Tree } from './plant.ts';
+import { covered, plant, SPECIES, type Tree, treeless } from './plant.ts';
 import { area, centroid } from './shapes.ts';
 import type { Source } from './sources.ts';
 import { deck, type Face, junctions, kerbs, trim, type Zebra, zebra } from './street.ts';
@@ -475,9 +475,7 @@ async function main() {
   }
 
   // Trees: places only, the client draws team art's models there.
-  // Water, pitches and car parks stay open.
-  const bare = areas.filter((a) => a.kind !== 'grass' && a.kind !== 'wood').map((a) => a.rings);
-  const built = covered([...buildings.map((b) => b.rings), ...bare], 2);
+  const built = covered([...buildings.map((b) => b.rings), ...treeless(areas)], 2);
   console.log(`Progress: planting trees, elapsed ${elapsed().toFixed(0)} s, ETA about 40 s`);
   const planted = new Map<string, Tree[]>();
   for (const tree of plant(roads, { areas, trees: mapped }, built, clear(roads))) {

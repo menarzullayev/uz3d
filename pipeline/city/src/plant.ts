@@ -46,6 +46,10 @@ export const roll = (x: number, z: number, salt = 0) => {
 };
 const pick = (from: number[], n: number) => from[n % from.length];
 
+/** The outlines of the flat areas where no tree grows: water, pitches and car parks. Trees stand on paved squares. */
+export const treeless = (areas: Area[]) =>
+  areas.filter((a) => a.kind === 'water' || a.kind === 'pitch' || a.kind === 'parking').map((a) => a.rings);
+
 /** Whether a place is in one of the outlines (even-odd over its rings) or nearer to its edge than `margin`. */
 export function covered(shapes: number[][][], margin: number) {
   const CELL = 64;
