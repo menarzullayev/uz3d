@@ -6,7 +6,7 @@ import type { Ctx } from '../engine/feature.ts';
 import { followTiles } from '../vehicles/tiles.ts';
 import { createChat } from './chat.ts';
 import { clockText, type Picture, paint, startMap } from './minimap.ts';
-import { called, type Neighbour, nearby } from './near.ts';
+import { called, type Neighbour, nearby, spoke } from './near.ts';
 import { openOnce } from './open.ts';
 import { createRenewal } from './renew.ts';
 import { boundsOf, overview, type Street, tileStreets } from './roads.ts';
@@ -39,7 +39,7 @@ export function startHud(
   ctx: Ctx,
   lang: Lang,
   /** The windows of `ui/index.ts` that a chat line or the game's words open. */
-  windows: { report(who: Neighbour): void; age(): void },
+  windows: { report(who: Neighbour): void; age(): void; recall(id: number): Neighbour | undefined },
 ): (dt: number) => void {
   // the buttons wrap into two rows on a narrow phone: what hangs below them starts where they end (hud.css)
   const top = byId('top');
@@ -168,13 +168,18 @@ export function startHud(
     () => translate(lang, 'chat.offline'),
   );
   /** A line as it is shown; somebody else's can be pressed, to report or block them. */
-  const hear = (from: number, text: string) => {
+  const hear = (m: { from: number; text: string; name?: string; code?: string }) => {
+    const { from, text } = m;
     const link = ctx.find('link');
     if (from === link?.id) return chat.hear(translate(lang, 'chat.you'), text, { mine: true });
-    const other = link?.others().find((o) => o.id === from);
     const player = ctx.find('player');
-    const who = other && player && nearby([other], player.position.x, player.position.z, player.yaw)[0];
-    if (!who) return chat.hear(translate(lang, 'chat.someone'), text);
+    const around = player ? nearby(link?.others() ?? [], player.position.x, player.position.z, player.yaw) : [];
+    const who = spoke(m, around, windows.recall);
+    // a message that carries a name is never from just "somebody": an empty one is a guest's
+    if (!who) {
+      const unnamed = translate(lang, m.name === undefined ? 'chat.someone' : 'chat.guest');
+      return chat.hear(m.name || unnamed, text);
+    }
     const name = called(who.name, who.code, translate(lang, 'chat.guest'));
     if (!who.code || !ctx.find('account')) return chat.hear(name, text);
     // as they were when they spoke: one who drove off can still be reported
@@ -193,7 +198,7 @@ export function startHud(
   ctx.on('net:place', () => {
     if (listening) return;
     listening = true;
-    ctx.find('link')?.on('chat', (m) => hear(m.from, m.text));
+    ctx.find('link')?.on('chat', hear);
     ctx.find('link')?.on('error', (m) => {
       if (m.code === 'muted') chat.refuse(translate(lang, 'chat.muted'));
       if (m.code === 'chat-too-fast') chat.refuse(translate(lang, 'chat.fast'));
