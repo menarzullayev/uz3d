@@ -44,4 +44,5 @@ The build checks its own skinning against Blender. `test/` covers the client log
 Development page: `/src/people/preview.html` on the web dev server.
 
 `voices.ts` reads every line said by the people one can speak to (`apps/web/src/people/talk.ts`) with the Uzbek
-Navoiy model and writes `people/voice/*.mp3` and the registry entry `person-voice`. Run it again after a line changes.
+Navoiy model and writes `people/voice/*.mp3` and the registry entry `person-voice`. Run it again after a line changes. A run takes about
+5.3 GB of memory at its highest; the queue waits until 6 are free.

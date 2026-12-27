@@ -2,6 +2,7 @@ import uWS from 'uWebSockets.js';
 import { createHash, randomInt, randomUUID } from 'node:crypto';
 import {
   createRegistry,
+  Flag,
   inOrder,
   MAX_SEEN,
   PROTOCOL,
@@ -78,6 +79,8 @@ interface Client {
   near?: Body[];
   /** Whom this client already knows by name, and in which look. */
   known: Map<number, { body: Body; look: number; hidden: boolean }>;
+  /** Of those near, whose horn this client does not hear: the hidden ones, as of the last look around. */
+  hushed: Set<number>;
   /** Of those, who has left and this client has not been told of yet. */
   gone: number[];
   /** Left in this second. */
@@ -344,6 +347,7 @@ export async function startServer(o: Options) {
         over: () => {},
         joined: Promise.resolve(),
         known: new Map(),
+        hushed: new Set(),
         gone: [],
         slowLeft: SLOW_PER_SECOND,
         inputsLeft: INPUTS_PER_SECOND,
@@ -507,8 +511,10 @@ export async function startServer(o: Options) {
       if (!c.near || (me.id + ticks) % NEAR_EVERY === 0) {
         c.near = world.near(me).slice();
         const news: [Body, boolean][] = [];
+        c.hushed.clear();
         for (const b of c.near) {
           const hide = hidden(b, c.player);
+          if (hide) c.hushed.add(b.id);
           const k = c.known.get(b.id);
           if (!k || k.body !== b || k.look !== b.lookVersion || k.hidden !== hide) news.push([b, hide]);
         }
@@ -522,7 +528,15 @@ export async function startServer(o: Options) {
         if (told && news.length && send(ws, { type: 'seen', list }))
           for (const [b, hide] of news) c.known.set(b.id, { body: b, look: b.lookVersion, hidden: hide });
       }
-      const n = writeSnapshot(out, { time, ack: me.ack, me, others: c.near });
+      // on foot the same bit is a gesture, which is seen like everything else about them
+      const others = c.hushed.size
+        ? c.near.map((b) =>
+            c.hushed.has(b.id) && (b.flags & (Flag.Horn | Flag.OnFoot)) === Flag.Horn
+              ? { ...b, flags: b.flags & ~Flag.Horn }
+              : b,
+          )
+        : c.near;
+      const n = writeSnapshot(out, { time, ack: me.ack, me, others });
       // a view, not a copy: what cannot be written at once is copied by the library
       ws.send(new Uint8Array(out.buffer, 0, n), true);
     }
