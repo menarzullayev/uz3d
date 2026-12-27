@@ -321,6 +321,8 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       .where('revoked_at', 'is', null)
       .$if(!!except, (u) => u.where('id', '<>', except!))
       .execute();
+    // the game closes the lines that are open with this account
+    await sql`select pg_notify('moderation', ${`out:${account}`})`.execute(q);
   }
 
   /** The newest published text of each kind, and what this player said to it. */

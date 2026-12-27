@@ -58,6 +58,8 @@ export interface GameFeature {
   spawn?(who: Identity): Promise<[number, number, number, number] | undefined>;
   join?(p: Player): void | Promise<void>;
   leave?(p: Player): void | Promise<void>;
+  /** A code saying why this player may not do this, asked before anybody handles the message. */
+  refuses?(p: Player, m: SlowFromClient): string | undefined;
   /** A validated slow message the server itself does not handle. Return true, at once, if it is yours. */
   message?(p: Player, m: SlowFromClient): boolean;
   /** False keeps the chat of `from` from `to`. With `to` the speaker itself it asks whether they may speak at all. */

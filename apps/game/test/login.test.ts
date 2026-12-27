@@ -137,6 +137,10 @@ test('address limits count an IPv6 network, not one of its addresses', async () 
   assert.equal(network('0000:0000:0000:0000:0000:ffff:c000:0201'), '192.0.2.1');
   assert.equal(network('::ffff:192.0.2.1'), '::ffff:192.0.2.1');
   assert.equal(network('192.0.2.1'), '192.0.2.1');
+  // the large network: an IPv6 /32, an IPv4 /16
+  assert.equal(network('2001:db8:1:2::1', 32), '2001:db8::/32');
+  for (const ip of ['192.0.2.1', '::ffff:192.0.2.1', '0000:0000:0000:0000:0000:ffff:c000:0201'])
+    assert.equal(network(ip, 32), '192.0/16');
 
   const s = await startServer({ ...plain, maxPerAddress: 2, addressHeader: 'x-real-ip' });
   const from = (ip: string) => connect(s.port, { 'x-real-ip': ip });

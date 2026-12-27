@@ -407,6 +407,7 @@ export default {
   'play.refused.no-friend-near': 'Yoningizda döstingiz yöq.',
   'play.refused.level': 'Sovğa uçun 3-daraja kerak.',
   'play.refused.gift-guest': 'Mehmon va hisobga kirgan öyinçi bir-biriga sovğa bera olmaydi.',
+  'play.refused.trade-locked': 'Savdo sizga vaqtinça yopilgan: sovğa va sotiş mumkin emas.',
   'play.refused.gift-limit': 'Bugungi sovğa çegarasi töldi.',
   'play.refused.not-friends': 'Bu öyinçi döstingiz emas.',
   'play.shop.open': 'Dökon (`P`)',

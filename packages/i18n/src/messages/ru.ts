@@ -410,6 +410,7 @@ export default {
   'play.refused.no-friend-near': 'Рядом нет вашего друга.',
   'play.refused.level': 'Подарки открываются с 3-го уровня.',
   'play.refused.gift-guest': 'Гость и игрок с аккаунтом не могут дарить друг другу деньги.',
+  'play.refused.trade-locked': 'Торговля для вас временно закрыта: ни подарков, ни продажи.',
   'play.refused.gift-limit': 'Дневной лимит подарков исчерпан.',
   'play.refused.not-friends': 'Этот игрок не ваш друг.',
   'play.shop.open': 'Магазин (`P`)',

@@ -6,6 +6,7 @@ import { isAccount } from '../save/saves.ts';
 interface Rules {
   banned: boolean;
   muted: boolean;
+  locked: boolean;
   /** Accounts this one does not want to meet. */
   blocked: Set<string>;
   /** Of those, the ones whose name this one is not told either: blocked by their own code, or a stored friend. */
@@ -71,13 +72,22 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
     const fresh = new Map<string, Rules>();
     for (const a of accounts)
       if (!((rules.get(a)?.at ?? 0) > at))
-        fresh.set(a, { banned: false, muted: false, blocked: new Set(), unseen: new Set(), ends: new Set(), at });
+        fresh.set(a, {
+          banned: false,
+          muted: false,
+          locked: false,
+          blocked: new Set(),
+          unseen: new Set(),
+          ends: new Set(),
+          at,
+        });
     for (const [a, r] of fresh) rules.set(a, r);
     for (const { account_id, kind } of sanctions.rows) {
       const r = fresh.get(account_id);
       if (!r) continue;
       r.banned ||= BANS.includes(kind);
       r.muted ||= kind === 'text_mute';
+      r.locked ||= kind === 'trade_lock';
     }
     for (const b of blocks.rows) {
       const r = fresh.get(b.account_id);
@@ -169,6 +179,12 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
     client.on('end', () => lost());
     client.on('notification', ({ channel, payload }) => {
       if (channel === 'report') return void evidence(payload!).catch(report);
+      // The API has ended sessions of this account: a line opened with one of them is closed, and the client needs a
+      // live session for a new ticket. shortcut: a notice missed while not listening is not repeated.
+      if (payload?.startsWith('out:'))
+        return void [...inside]
+          .filter((p) => p.account === payload.slice(4))
+          .forEach((p) => ctx.kick(p.body.id, 'signed-out'));
       if (!payload || !rules.has(payload)) return;
       changed.add(payload);
       reread();
@@ -212,6 +228,7 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
         rules.set(who.account, {
           banned: false,
           muted: false,
+          locked: false,
           blocked: new Set(),
           unseen: new Set(),
           ends: new Set(),
@@ -230,6 +247,12 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
       inside.delete(p);
       rules.delete(p.account);
       clear.delete(p.account);
+    },
+    // `trade_lock`: no gifts and no selling. Unread rules refuse too: money does not come back.
+    refuses(p, msg) {
+      const cmd = msg.type === 'play' ? msg.cmd : undefined;
+      const trade = (cmd?.type === 'social' && cmd.do === 'gift') || (cmd?.type === 'property' && cmd.do === 'sell');
+      return trade && (unread(p.account) || rules.get(p.account)?.locked) ? 'trade-locked' : undefined;
     },
     // a block works both ways; a mute is asked with the speaker as the listener too
     hears(to, from) {

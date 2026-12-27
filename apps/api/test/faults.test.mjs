@@ -239,3 +239,12 @@ test('an address may send only so much', async () => {
   assert.ok(statuses.includes(429), `${statuses}`);
   assert.equal(statuses.at(-1), 429);
 });
+
+test('another site cannot write faults through its visitors', async () => {
+  const r = await fetch(`${url}/faults`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: 'https://example.org' },
+    body: JSON.stringify({ ...facts, message: 'x', stack: 'TypeError', steps: ['boot'] }),
+  });
+  assert.equal(r.status, 403);
+});

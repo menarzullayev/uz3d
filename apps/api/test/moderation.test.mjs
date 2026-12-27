@@ -1052,3 +1052,24 @@ test("staff: one player's card by code or exact name, logged, and the server's f
   assert.ok(body.cores > 0 && body.load.length === 3 && body.database > 1_000_000);
   for (const of of [body.memory, body.disk]) assert.ok(of.total >= of.free && of.free > 0);
 });
+
+test('signing out everywhere closes the line that is open in the game', async () => {
+  const who = await guest();
+  const game = await startServer({
+    ...{ host: '127.0.0.1', port: 0, maxPlayers: 2, city: 'test', spawn: [0, 0.6, 0, 0] },
+    identify: ticketIdentify(createPublicKey(signingKey(process.env.TICKET_PRIVATE_KEY))),
+    features: [moderationFeature({ url: process.env.TEST_GAME_DATABASE_URL, everySeconds: 1000 })],
+  });
+  try {
+    const line = await connect(game.port);
+    line.hello((await post('/game/ticket', who.token)).body.ticket);
+    await line.welcome();
+    // the listener is there a moment after the start
+    await new Promise((ok) => setTimeout(ok, 1000));
+    assert.equal((await post('/auth/logout-all', who.token)).status, 204);
+    await until(() => line.slow.some((m) => m.type === 'error' && m.code === 'signed-out'), 'closed');
+    assert.equal((await post('/game/ticket', who.token)).status, 401);
+  } finally {
+    await game.stop();
+  }
+});

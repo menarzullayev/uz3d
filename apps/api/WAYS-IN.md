@@ -41,33 +41,33 @@ Serverga boşqaruv yöli — SSH: `deploy/staging.mjs` kodni yuklab, öşa yerda
 
 ## Hisob xizmati (`apps/api`)
 
-Hammasiga: bitta tarmoqdan daqiqasiga 600 sörov, tana 256 KB, CORS — faqat `API_CORS_ORIGINS`, zod sxema.
+Hammasiga: bitta tarmoqdan daqiqasiga 600 sörov (IPv6 /48 dan 10x), tana 256 KB, CORS — faqat `API_CORS_ORIGINS`, zod sxema.
 
-| Yöl                                                     | Kim                                       | Alohida çegara                                                                           |
-| ------------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `GET /health`                                           | hamma                                     |                                                                                          |
-| `POST /faults`, `POST /faults/frames`                   | hamma, akkauntsiz                         | tarmoqdan 10 daqiqada 20 (`API_FAULT_LIMIT`), /48 dan soatiga 200, jami 600 (har turiga) |
-| `POST /faults/report`                                   | hamma, akkauntsiz                         | tarmoqdan 10 daqiqada 6, /48 dan soatiga 30, jami kuniga 200; rasm faqat 120 KB JPEG     |
-| `POST /auth/guest`                                      | hamma; begona `Origin` `403`              | 10 daqiqada tarmoqdan 30 (sinov serverida 300, tunnel bilan 200), /48 dan 10x, jami 3000 |
-| `POST /auth/login/:provider`                            | hamma; token bilan — qöşiş                | qöşiş uçun yangi seans                                                                   |
-| `POST /auth/logout`, `GET /me`, `POST /game/ticket`     | token                                     | jazodagiga çipta yöq                                                                     |
-| `POST /me/age`                                          | token                                     | bir marta; 12 yoşgaça bölsa faqat çipta berilmaydi                                       |
-| `POST /reports`                                         | token, jazosiz                            | 10 daqiqada akkauntdan 10, tarmoqdan 60, /48 dan 200                                     |
-| `GET`, `POST`, `DELETE /blocks...`                      | token                                     | 500 tagaça                                                                               |
-| `GET /me/sanctions`, `POST /me/sanctions/:id/appeal`    | token, faqat özi                          | bitta ariza (doimiy ban: yana bitta)                                                     |
-| `GET /me/export`                                        | token, yangi seans (mehmondan söralmaydi) | soatiga 3                                                                                |
-| `POST /me/delete`                                       | token, yangi seans, öz kodi               |                                                                                          |
-| `GET /me/identities`, `DELETE /me/identities/:provider` | token; öçirişga yangi seans               | oxirgisi va jazodagi öçirilmaydi                                                         |
-| `POST /auth/logout-all`, `GET/POST/DELETE /me/consents` | token                                     |                                                                                          |
-| `GET /shop`                                             | hamma                                     |                                                                                          |
-| `POST /shop/orders`, `GET /me/orders`                   | token                                     | 10 daqiqada 20 buyurtma                                                                  |
-| `POST /pay/payme`, `POST /pay/click`                    | faqat provayder kaliti bilan              |                                                                                          |
-| `GET /mod/cases`, `/mod/cases/:id`, `/mod/appeals`      | `moderation.read`                         | köriş auditga yoziladi                                                                   |
-| `POST /mod/cases/:id`, `/mod/appeals/:id`               | `moderation.decide`                       | özi haqidagi va özi şikoyat qilganini hal qilmaydi                                       |
-| `POST /mod/sanctions/:id/lift`                          | `moderation.decide`                       | faqat özinikini bekor qila olmaydi; auditga                                              |
-| `GET /staff/players`                                    | `moderation.read`                         | 10 daqiqada 30; har karta auditga                                                        |
-| `GET /staff/server`                                     | `moderation.read`                         |                                                                                          |
-| `POST /staff/refunds`                                   | `pay.refund`                              | ikkinçi tasdiq talab qilinadi, u hali yöq: hammaga `403`                                 |
+| Yöl                                                     | Kim                                       | Alohida çegara                                                                                                               |
+| ------------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `GET /health`                                           | hamma                                     |                                                                                                                              |
+| `POST /faults`, `POST /faults/frames`                   | hamma, akkauntsiz; begona `Origin` `403`  | tarmoqdan 10 daqiqada 20 (`API_FAULT_LIMIT`), /48 dan soatiga 200, jami 600 (har turiga)                                     |
+| `POST /faults/report`                                   | hamma, akkauntsiz                         | tarmoqdan 10 daqiqada 6, /48 dan soatiga 30, jami kuniga 200; rasm faqat 120 KB JPEG                                         |
+| `POST /auth/guest`                                      | hamma; begona `Origin` `403`              | 10 daqiqada tarmoqdan 30 (sinov serverida 300, tunnel bilan 200), /48 dan 10x, jami 3000 (IPv6 /32, IPv4 /16 dan uçdan biri) |
+| `POST /auth/login/:provider`                            | hamma; token bilan — qöşiş                | qöşiş uçun yangi seans                                                                                                       |
+| `POST /auth/logout`, `GET /me`, `POST /game/ticket`     | token                                     | jazodagiga çipta yöq                                                                                                         |
+| `POST /me/age`                                          | token                                     | bir marta; 12 yoşgaça bölsa faqat çipta berilmaydi                                                                           |
+| `POST /reports`                                         | token, jazosiz                            | 10 daqiqada akkauntdan 10, tarmoqdan 60, /48 dan 200                                                                         |
+| `GET`, `POST`, `DELETE /blocks...`                      | token                                     | 500 tagaça                                                                                                                   |
+| `GET /me/sanctions`, `POST /me/sanctions/:id/appeal`    | token, faqat özi                          | bitta ariza (doimiy ban: yana bitta)                                                                                         |
+| `GET /me/export`                                        | token, yangi seans (mehmondan söralmaydi) | soatiga 3                                                                                                                    |
+| `POST /me/delete`                                       | token, yangi seans, öz kodi               |                                                                                                                              |
+| `GET /me/identities`, `DELETE /me/identities/:provider` | token; öçirişga yangi seans               | oxirgisi va jazodagi öçirilmaydi                                                                                             |
+| `POST /auth/logout-all`, `GET/POST/DELETE /me/consents` | token                                     |                                                                                                                              |
+| `GET /shop`                                             | hamma                                     |                                                                                                                              |
+| `POST /shop/orders`, `GET /me/orders`                   | token                                     | 10 daqiqada 20 buyurtma                                                                                                      |
+| `POST /pay/payme`, `POST /pay/click`                    | faqat provayder kaliti bilan              |                                                                                                                              |
+| `GET /mod/cases`, `/mod/cases/:id`, `/mod/appeals`      | `moderation.read`                         | köriş auditga yoziladi                                                                                                       |
+| `POST /mod/cases/:id`, `/mod/appeals/:id`               | `moderation.decide`                       | özi haqidagi va özi şikoyat qilganini hal qilmaydi                                                                           |
+| `POST /mod/sanctions/:id/lift`                          | `moderation.decide`                       | faqat özinikini bekor qila olmaydi; auditga                                                                                  |
+| `GET /staff/players`                                    | `moderation.read`                         | 10 daqiqada 30; har karta auditga                                                                                            |
+| `GET /staff/server`                                     | `moderation.read`                         |                                                                                                                              |
+| `POST /staff/refunds`                                   | `pay.refund`                              | ikkinçi tasdiq talab qilinadi, u hali yöq: hammaga `403`                                                                     |
 
 ## Öyin serveri (`apps/game`)
 
