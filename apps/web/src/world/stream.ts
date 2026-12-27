@@ -20,7 +20,10 @@ const AT_ONCE = 6;
 const RETRY = 15;
 /** A request that hangs would hold one of the few places for ever, milliseconds. */
 const TIMEOUT = 20_000;
-/** The first picture waits only for tiles this near the start, and nothing else is fetched until then, metres. */
+/**
+ * The first picture waits only for the full-detail tiles this near the start, metres. No other tile is fetched until it
+ * is on screen, the coarse stand-ins neither: they are large and would be hidden at once.
+ */
 const NEAR = 300;
 
 interface Loaded {
@@ -64,6 +67,9 @@ export async function startStreaming(ctx: Ctx) {
   let shown = new Set<string>();
   let clock = 0;
   let starting = true;
+
+  /** Part of the first picture. */
+  const first = (t: TileId) => t.level === 0 && distance(t, 0, 0) < NEAR;
 
   async function load(t: TileId) {
     const key = tileKey(t);
@@ -109,7 +115,7 @@ export async function startStreaming(ctx: Ctx) {
   function pump() {
     for (const t of wanted) {
       if (coming.size >= AT_ONCE) return;
-      if (starting && distance(t, 0, 0) >= NEAR) continue;
+      if (starting && !first(t)) continue;
       const key = tileKey(t);
       if (coming.has(key) || loaded.has(key) || resting(key)) continue;
       coming.set(
@@ -155,19 +161,23 @@ export async function startStreaming(ctx: Ctx) {
     pump();
   }
 
-  const city = startWorld((await (await get(`city/${manifest.version}/start.json`)).json()) as Start);
-  ctx.provide('world', city);
+  const start = get(`city/${manifest.version}/start.json`).then((r) => r.json() as Promise<Start>);
   // The first picture waits for the ground around the middle of the city.
   // shortcut: driving may place the car a few hundred metres away, where detail arrives a moment later.
   camera.position.set(0, 30, 0);
   refresh();
-  while (wanted.some((t) => distance(t, 0, 0) < NEAR && !resting(tileKey(t)))) {
+  while (wanted.some((t) => first(t) && !resting(tileKey(t)))) {
     await Promise.race(coming.values());
     refresh();
   }
-  starting = false;
-  pump();
+  const city = startWorld(await start);
+  ctx.provide('world', city);
   city.stats.tiles = loaded.size;
+  // The cars, people and landmarks of the first picture are still to come: the far tiles leave them the line.
+  ctx.on('ready', () => {
+    starting = false;
+    pump();
+  });
 
   let since = 0;
   return (dt: number) => {
