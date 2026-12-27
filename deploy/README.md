@@ -60,7 +60,7 @@ are asked about each time; keeping those for a year needs the client to ask for 
 out, and reaches the web server from inside at `http://uz3d-web:81`. Before turning it on:
 
 1. The security review is passed and the permission to use the network is written down (who, when).
-2. The open items in `tests/security/README.md` are read and accepted or closed.
+2. The open security points (kept by the team, not in this repository) are read and accepted or closed.
 3. In Cloudflare: one public hostname, its service `http://uz3d-web:81` and nothing else (not `:80`, no private
    network), "Always Use HTTPS" on, an Access policy that lets in only the invited, and the Cache Rule above.
    **No script can see what is set there.** Look in Cloudflare before every `on`: the route names port 81, and the
