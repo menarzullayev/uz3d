@@ -60,6 +60,11 @@ async function moderator({ state = 'active', region = null } = {}) {
 }
 const report = (by, about, category = 'insult', body) =>
   post('/reports', by.token, { player: about.code, subject: 'behaviour', category, body });
+/** A decision as the panel sends it: about what was just read. */
+const decide = async (who, id, body) => {
+  const { latest } = (await call(`/mod/cases/${id}`, who.token)).body;
+  return post(`/mod/cases/${id}`, who.token, { seen: latest, ...body });
+};
 const caseOf = async (about) =>
   (await rows('select * from social.moderation_case where target_account_id = $1', [about.id])).at(-1);
 
@@ -132,8 +137,10 @@ test('a suspension: given by a moderator, no ticket, appealed, taken back', asyn
   for (const who of [reporter, bad, await moderator({ state: 'guest' }), await moderator({ region: district })]) {
     assert.equal((await call('/mod/cases', who.token)).status, 403);
     assert.equal((await call(`/mod/cases/${id}`, who.token)).status, 403);
-    assert.equal((await post(`/mod/cases/${id}`, who.token)).status, 403);
+    assert.equal((await post(`/mod/cases/${id}`, who.token, { seen: '1' })).status, 403);
     assert.equal((await call('/mod/appeals', who.token)).status, 403);
+    assert.equal((await post(`/mod/appeals/${id}`, who.token, { state: 'upheld' })).status, 403);
+    assert.equal((await post(`/mod/sanctions/${id}/lift`, who.token, { reason: 'x' })).status, 403);
   }
   assert.ok((await call('/mod/cases', mod.token)).body.some((c) => c.id === id && c.player === bad.code));
   const shown = (await call(`/mod/cases/${id}`, mod.token)).body;
@@ -145,7 +152,8 @@ test('a suspension: given by a moderator, no ticket, appealed, taken back', asyn
   assert.equal((await call(`/mod/cases/${randomUUID()}`, mod.token)).status, 404);
   assert.equal((await call('/mod/cases?state=all', mod.token)).status, 400);
 
-  const sanction = (s) => post(`/mod/cases/${id}`, mod.token, { sanction: { reason: 'threats', ...s } });
+  const sanction = (s) =>
+    post(`/mod/cases/${id}`, mod.token, { seen: shown.latest, sanction: { reason: 'threats', ...s } });
   assert.equal((await sanction({ kind: 'suspension' })).status, 400, 'a suspension ends some day');
   assert.equal((await sanction({ kind: 'permanent_ban', hours: 1 })).status, 400);
   assert.equal((await post('/game/ticket', bad.token)).status, 201);
@@ -166,8 +174,17 @@ test('a suspension: given by a moderator, no ticket, appealed, taken back', asyn
 
   const appeal = (await call('/mod/appeals', mod.token)).body.find((a) => a.player === bad.code);
   assert.equal(appeal.body, 'it was a joke');
-  assert.equal((await post(`/mod/appeals/${appeal.id}`, mod.token, { state: 'overturned' })).status, 204);
-  assert.equal((await post(`/mod/appeals/${appeal.id}`, mod.token, { state: 'upheld' })).status, 409);
+  // shown with what it was given for, and to the one who gave it as theirs: not to be judged by them
+  assert.deepEqual(
+    [appeal.own, appeal.name.length > 0, appeal.reports.map((r) => [r.reporter, r.body])],
+    [true, true, [[reporter.code, 'said a threat']]],
+  );
+  const refused = await post(`/mod/appeals/${appeal.id}`, mod.token, { state: 'upheld' });
+  assert.deepEqual([refused.status, refused.body.message], [403, 'a sanction you gave is for somebody else']);
+  const judge = await moderator();
+  assert.equal((await call('/mod/appeals', judge.token)).body.find((a) => a.id === appeal.id).own, false);
+  assert.equal((await post(`/mod/appeals/${appeal.id}`, judge.token, { state: 'overturned' })).status, 204);
+  assert.equal((await post(`/mod/appeals/${appeal.id}`, judge.token, { state: 'upheld' })).status, 409);
   assert.equal((await post('/game/ticket', bad.token)).status, 201);
   assert.equal((await caseOf(bad)).state, 'closed');
   const audit = await rows('select action, actor_id from iam.audit where subject_id = any($1) order by at, id', [
@@ -178,7 +195,10 @@ test('a suspension: given by a moderator, no ticket, appealed, taken back', asyn
     audit.map((a) => a.action),
     ['moderation.view', 'moderation.decide', 'moderation.appeal'],
   );
-  assert.ok(audit.every((a) => a.actor_id === mod.id));
+  assert.deepEqual(
+    audit.map((a) => a.actor_id),
+    [mod.id, mod.id, judge.id],
+  );
   const listed = await rows(`select subject_kind from iam.audit where actor_id = $1 and action = 'moderation.list'`, [
     mod.id,
   ]);
@@ -190,15 +210,137 @@ test('a moderator does not judge themselves, and reports that do not hold close 
   const [a, mod] = [await guest(), await moderator()];
   await report(a, mod);
   const { id } = await caseOf(mod);
-  assert.equal((await post(`/mod/cases/${id}`, mod.token)).status, 403);
+  // who reported them is for somebody else to read
+  assert.ok(!(await call('/mod/cases', mod.token)).body.some((c) => c.id === id));
+  const read = await call(`/mod/cases/${id}`, mod.token);
+  assert.deepEqual([read.status, read.body.message], [403, 'a case about you is for somebody else']);
+  assert.equal((await post(`/mod/cases/${id}`, mod.token, { seen: '1' })).status, 403);
   assert.equal((await caseOf(mod)).state, 'open', 'nothing of the refused decision stays');
   const second = await moderator();
-  assert.deepEqual((await post(`/mod/cases/${id}`, second.token)).body, {});
+  assert.deepEqual((await decide(second, id)).body, {});
   assert.equal((await caseOf(mod)).state, 'closed');
   // a later report opens a new case
   await report(a, mod, 'spam');
   const all = await rows('select state from social.moderation_case where target_account_id = $1', [mod.id]);
   assert.equal(all.length, 2);
+
+  // nor is their own appeal theirs to read
+  const given = await decide(second, (await caseOf(mod)).id, { sanction: { kind: 'warning', reason: 'x' } });
+  assert.equal((await post(`/me/sanctions/${given.body.sanction}/appeal`, mod.token, { body: 'no' })).status, 201);
+  const { id: appeal } = (await rows('select id from social.appeal where sanction_id = $1', [given.body.sanction]))[0];
+  assert.ok(!(await call('/mod/appeals', mod.token)).body.some((x) => x.id === appeal));
+  assert.equal((await post(`/mod/appeals/${appeal}`, mod.token, { state: 'overturned' })).status, 403);
+  assert.equal((await post(`/mod/sanctions/${given.body.sanction}/lift`, mod.token, { reason: 'x' })).status, 403);
+});
+
+test('nothing is decided about a report the moderator has not read', async () => {
+  const [a, b, about, mod] = [await guest(), await guest(), await guest(), await moderator()];
+  await report(a, about, 'insult', 'rude');
+  const { id } = await caseOf(about);
+  const seen = (await call(`/mod/cases/${id}`, mod.token)).body.latest;
+  await report(b, about, 'child_safety', 'asked a child where they live');
+  const late = await post(`/mod/cases/${id}`, mod.token, { seen });
+  assert.deepEqual([late.status, late.body.message], [409, 'a newer report']);
+  assert.equal((await post(`/mod/cases/${id}`, mod.token, {})).status, 400);
+  assert.equal((await caseOf(about)).state, 'open');
+  const now = (await call(`/mod/cases/${id}`, mod.token)).body;
+  assert.equal(now.reports[0].category, 'child_safety', 'a danger comes before manners');
+  assert.equal((await post(`/mod/cases/${id}`, mod.token, { seen: now.latest })).status, 200);
+  const twice = await post(`/mod/cases/${id}`, mod.token, { seen: now.latest });
+  assert.deepEqual([twice.status, twice.body.message], [409, 'no such open case']);
+});
+
+/** A player with a sanction of this kind, and who gave it. */
+async function sanctioned(kind, hours) {
+  const [reporter, bad, mod] = [await guest(), await guest(), await moderator()];
+  await report(reporter, bad, 'threat');
+  const { id } = await caseOf(bad);
+  const made = await decide(mod, id, { sanction: { kind, hours, reason: 'x' } });
+  return { bad, mod, sanction: made.body.sanction };
+}
+const mine = async (who) => (await call('/me/sanctions', who.token)).body;
+
+test('any moderator takes a sanction back, with a reason that stays', async () => {
+  const { bad, mod, sanction } = await sanctioned('permanent_ban');
+  await post(`/me/sanctions/${sanction}/appeal`, bad.token, { body: 'please' });
+  const other = await moderator();
+  const lift = (who, body = { reason: 'the wrong player' }) => post(`/mod/sanctions/${sanction}/lift`, who.token, body);
+  assert.equal((await lift(other, {})).status, 400);
+  assert.equal((await lift(other, { reason: ' ' })).status, 400);
+  assert.equal((await post(`/mod/sanctions/${randomUUID()}/lift`, other.token, { reason: 'x' })).status, 404);
+  assert.equal((await post('/game/ticket', bad.token)).status, 403);
+  assert.equal((await lift(other)).status, 204);
+  assert.equal((await post('/game/ticket', bad.token)).status, 201);
+  const [shown] = await mine(bad);
+  assert.deepEqual([shown.revokedAt !== null, shown.appeal, shown.mayAppeal], [true, 'overturned', false]);
+  assert.equal((await caseOf(bad)).state, 'closed');
+  const again = await lift(mod);
+  assert.deepEqual([again.status, again.body.message], [409, 'already lifted']);
+  const [logged] = await rows(`select actor_id, after from iam.audit where action = 'moderation.lift'`);
+  assert.deepEqual([logged.actor_id, logged.after.reason], [other.id, 'the wrong player']);
+});
+
+test('a permanent ban can be appealed once more, a month after being upheld', async () => {
+  for (const [kind, hours, again] of [
+    ['permanent_ban', undefined, true],
+    ['suspension', 2400, false],
+  ]) {
+    const { bad, sanction } = await sanctioned(kind, hours);
+    const judge = await moderator();
+    const appeal = () => post(`/me/sanctions/${sanction}/appeal`, bad.token, { body: 'please' });
+    const uphold = async () => {
+      const { id } = (
+        await rows(`select id from social.appeal where sanction_id = $1 and state = 'pending'`, [sanction])
+      )[0];
+      assert.equal((await post(`/mod/appeals/${id}`, judge.token, { state: 'upheld' })).status, 204);
+    };
+    const monthPasses = () =>
+      db.query(`update social.appeal set decided_at = decided_at - interval '31 days' where sanction_id = $1`, [
+        sanction,
+      ]);
+    assert.equal((await mine(bad))[0].mayAppeal, true);
+    assert.equal((await appeal()).status, 201);
+    assert.equal((await mine(bad))[0].mayAppeal, false);
+    await uphold();
+    assert.equal((await appeal()).status, 409, 'not at once');
+    await monthPasses();
+    assert.deepEqual([(await mine(bad)).length, (await mine(bad))[0].mayAppeal], [1, again], kind);
+    assert.equal((await appeal()).status, again ? 201 : 409, kind);
+    if (!again) continue;
+    assert.equal((await mine(bad))[0].appeal, 'pending', 'the later appeal is the one shown');
+    await uphold();
+    await monthPasses();
+    assert.equal((await appeal()).status, 409, 'and there is no third');
+  }
+});
+
+test('a token of an old sign-in moderates nothing', async () => {
+  const [mod, player] = [await moderator(), await guest()];
+  const age = (who, hours) =>
+    db.query('update iam.session set created_at = now() - make_interval(hours => $2) where account_id = $1', [
+      who.id,
+      hours,
+    ]);
+  await age(mod, 11);
+  assert.equal((await call('/mod/cases', mod.token)).status, 200);
+  await age(mod, 13);
+  await age(player, 13);
+  for (const [path, body] of [
+    ['/mod/cases'],
+    [`/mod/cases/${randomUUID()}`],
+    [`/mod/cases/${randomUUID()}`, { seen: '1' }],
+    ['/mod/appeals'],
+    [`/mod/appeals/${randomUUID()}`, { state: 'upheld' }],
+    [`/mod/sanctions/${randomUUID()}/lift`, { reason: 'x' }],
+  ]) {
+    const send = (who) => (body ? post(path, who.token, body) : call(path, who.token));
+    const stale = await send(mod);
+    assert.deepEqual([stale.status, stale.body.message], [403, 'sign in again first'], path);
+    // somebody without the right hears nothing about sign-ins
+    const stranger = await send(player);
+    assert.equal(stranger.status, 403, path);
+    assert.notEqual(stranger.body.message, 'sign in again first', path);
+  }
 });
 
 test('the queue: signed-in reporters first, pages; a suspended player reports nobody', async () => {
@@ -283,7 +425,7 @@ test('a guest is reported and muted like anybody, and may log out', async () => 
   await db.query('begin');
   await db.query('select 1 from iam.account where id = $1 for update', [bad.id]);
   let decided = false;
-  const muted = post(`/mod/cases/${id}`, mod.token, { sanction: { kind: 'text_mute', hours: 24, reason: 'x' } });
+  const muted = decide(mod, id, { sanction: { kind: 'text_mute', hours: 24, reason: 'x' } });
   void muted.then(() => (decided = true));
   await new Promise((r) => setTimeout(r, 300));
   assert.equal(decided, false);

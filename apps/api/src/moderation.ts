@@ -53,6 +53,10 @@ const MOST_BLOCKS = 500;
 const MOST_ABOUT_ONE = 3;
 /** Reports of one player in one open case after which only a new kind of complaint is added. */
 const MOST_SAID = 5;
+/** An appeal refused is final; of a permanent ban one more may be made this much later. */
+const SECOND_APPEAL_DAYS = 30;
+/** Of one case, in the list of appeals. */
+const SHOWN = 50;
 
 const CODE = z.string().regex(/^[0-9A-Z]{1,16}$/);
 // PostgreSQL keeps no zero byte in a text
@@ -72,12 +76,15 @@ const REPORT = z.strictObject({
 });
 const APPEAL = z.strictObject({ body: words(2000) });
 const DECIDE = z.strictObject({
+  // `latest` of the case as it was read: nothing is decided about a report nobody has seen
+  seen: z.string().max(10),
   sanction: z
     .strictObject({ kind: z.enum(KINDS), reason: words(1000), hours: z.int().min(1).max(8760).optional() })
     .refine((s) => TIMED.includes(s.kind) === (s.hours !== undefined), 'hours are for the sanctions that end')
     .optional(),
 });
 const OUTCOME = z.strictObject({ state: z.enum(['upheld', 'overturned']) });
+const LIFT = z.strictObject({ reason: words(1000) });
 const CASES = z.enum(['open', 'assigned', 'decided', 'appealed', 'closed']).default('open');
 const PAGE = z.coerce.number().int().min(0).max(100_000).default(0);
 const PER_PAGE = 100;
@@ -230,7 +237,13 @@ export class Moderation {
   sanctions(s: Session) {
     return this.db.q
       .selectFrom('social.sanction as s')
-      .leftJoin('social.appeal as a', 'a.sanction_id', 's.id')
+      .leftJoin('social.appeal as a', (on) =>
+        on
+          .onRef('a.sanction_id', '=', 's.id')
+          .on('a.round', '=', (e) =>
+            e.selectFrom('social.appeal').select(e.fn.max('round').as('n')).whereRef('sanction_id', '=', 's.id'),
+          ),
+      )
       .select([
         's.id',
         's.kind',
@@ -240,27 +253,39 @@ export class Moderation {
         's.revoked_at as revokedAt',
         'a.state as appeal',
       ])
+      .select(mayAppeal.as('mayAppeal'))
       .where('s.account_id', '=', s.account)
       .orderBy('s.created_at', 'desc')
       .limit(50)
       .execute();
   }
 
-  /** One appeal for one sanction, by the one it was given to. */
+  /** An appeal for a sanction by the one it was given to: one, and a second for a permanent ban a month after. */
   appeal(s: Session, sanction: string, body: string): Promise<{ id: string }> {
     return this.db.q.transaction().execute(async (q) => {
+      // every change to a sanction and its appeals locks the sanction first
       const found = await q
-        .selectFrom('social.sanction')
-        .select('case_id')
-        .where('id', '=', sanction)
-        .where('account_id', '=', s.account)
-        .where('revoked_at', 'is', null)
+        .selectFrom('social.sanction as s')
+        .leftJoin('social.appeal as a', (on) =>
+          on
+            .onRef('a.sanction_id', '=', 's.id')
+            .on('a.round', '=', (e) =>
+              e.selectFrom('social.appeal').select(e.fn.max('round').as('n')).whereRef('sanction_id', '=', 's.id'),
+            ),
+        )
+        .select(['s.case_id', 'a.round'])
+        .select(mayAppeal.as('may'))
+        .where('s.id', '=', sanction)
+        .where('s.account_id', '=', s.account)
+        .where('s.revoked_at', 'is', null)
+        .forNoKeyUpdate('s')
         .executeTakeFirst();
       if (!found) throw new NotFoundException('no such sanction');
+      if (!found.may) throw new ConflictException('already appealed');
       const made = await q
         .insertInto('social.appeal')
-        .values({ sanction_id: sanction, body })
-        .onConflict((c) => c.column('sanction_id').doNothing())
+        .values({ sanction_id: sanction, body, round: (found.round ?? 0) + 1 })
+        .onConflict((c) => c.doNothing())
         .returning('id')
         .executeTakeFirst();
       if (!made) throw new ConflictException('already appealed');
@@ -319,6 +344,8 @@ export class Moderation {
             .as('reports'),
         ])
         .where('c.state', '=', state)
+        // who reported a moderator, and what they said, is for somebody else to read
+        .where(sql<boolean>`c.target_account_id is distinct from ${s.account}`)
         .orderBy('c.priority')
         // guest accounts cost nothing: what somebody who signed in says comes first
         .orderBy(
@@ -352,18 +379,40 @@ export class Moderation {
       .executeTakeFirst();
     if (!found) throw new NotFoundException();
     const { target, ...shown } = found;
-    const reports = await this.db.q
+    if (target === s.account) throw new ForbiddenException('a case about you is for somebody else');
+    // counted before the reports are read: one that comes in between makes the decision be taken again
+    const latest = await this.latest(this.db.q, id);
+    const reports = await this.reports(id, 200);
+    const earlier = await this.sanctions({ id: s.id, account: target! });
+    return { ...shown, latest, reports, sanctions: earlier };
+  }
+
+  /** Changes with every report that joins the case; reports never leave one. */
+  private async latest(q: Kysely<Tables>, id: string): Promise<string> {
+    const { n } = await q
+      .selectFrom('social.report')
+      .select(({ fn }) => fn.countAll<string>().as('n'))
+      .where('case_id', '=', id)
+      .executeTakeFirstOrThrow();
+    return String(n);
+  }
+
+  /**
+   * As in the queue, a crowd of guests must not push what a signed-in player said out of sight; nor, among either, may
+   * complaints about manners push out one about a danger.
+   */
+  private reports(id: string, most: number) {
+    const urgent = Object.entries(PRIORITY).flatMap(([category, p]) => (p === 1 ? [category] : []));
+    return this.db.q
       .selectFrom('social.report as r')
       .innerJoin('iam.account as a', 'a.id', 'r.reporter_id')
       .select(['r.subject', 'r.category', 'r.body', 'r.created_at as at', 'a.public_code as reporter'])
       .where('r.case_id', '=', id)
-      // as in the queue: a crowd of guests must not push what a signed-in player said out of sight
       .orderBy(sql`a.state = 'guest'`)
+      .orderBy(sql`r.category = any(${urgent})`, 'desc')
       .orderBy('r.created_at')
-      .limit(200)
+      .limit(most)
       .execute();
-    const earlier = await this.sanctions({ id: s.id, account: target! });
-    return { ...shown, reports, sanctions: earlier };
   }
 
   /** Closes an open case: with a sanction, or with nothing when the reports do not hold. */
@@ -389,6 +438,8 @@ export class Moderation {
         .executeTakeFirst();
       if (!c?.target) throw new ConflictException('no such open case');
       if (c.target === s.account) throw new ForbiddenException('a case about you is for somebody else');
+      // reports about this player wait for the account's lock, so none can come in after this count
+      if (d.seen !== (await this.latest(q, id))) throw new ConflictException('a newer report');
       let sanction: string | undefined;
       if (d.sanction) {
         const { kind, reason, hours } = d.sanction;
@@ -412,13 +463,14 @@ export class Moderation {
     });
   }
 
+  /** Sanctions under appeal, with what they were given for. One's own is not listed. */
   async appeals(s: Session, ip: string) {
     await may(this.db.q, s, 'moderation.read');
-    await this.audit(this.db.q, s, 'moderation.list', 'appeal', null, {}, ip);
-    return this.db.q
+    const list = await this.db.q
       .selectFrom('social.appeal as a')
       .innerJoin('social.sanction as s', 's.id', 'a.sanction_id')
       .innerJoin('iam.account as c', 'c.id', 's.account_id')
+      .innerJoin('iam.profile as p', 'p.account_id', 'c.id')
       .select([
         'a.id',
         'a.body',
@@ -427,46 +479,84 @@ export class Moderation {
         's.reason',
         's.case_id as case',
         'c.public_code as player',
+        'p.display_name as name',
+        sql<boolean>`s.issued_by is not distinct from ${s.account}`.as('own'),
       ])
       .where('a.state', '=', 'pending')
+      .where('s.account_id', '<>', s.account)
       .orderBy('a.created_at')
       .limit(100)
       .execute();
+    const cases = list.flatMap((a) => (a.case ? [a.case] : []));
+    await this.audit(this.db.q, s, 'moderation.list', 'appeal', null, { cases }, ip);
+    return Promise.all(list.map(async (a) => ({ ...a, reports: a.case ? await this.reports(a.case, SHOWN) : [] })));
   }
 
   decideAppeal(s: Session, id: string, state: 'upheld' | 'overturned', ip: string): Promise<void> {
     return this.db.q.transaction().execute(async (q) => {
       await may(q, s, 'moderation.decide');
+      const sanction = await q
+        .selectFrom('social.sanction as s')
+        .innerJoin('social.appeal as a', 'a.sanction_id', 's.id')
+        .select(['s.id', 's.account_id', 's.case_id', 's.issued_by'])
+        .where('a.id', '=', id)
+        .forNoKeyUpdate('s')
+        .executeTakeFirst();
+      if (sanction?.account_id === s.account) throw new ForbiddenException('your own appeal is for somebody else');
+      if (sanction?.issued_by === s.account) throw new ForbiddenException('a sanction you gave is for somebody else');
       const a = await q
         .updateTable('social.appeal')
-        .set({ state, decided_by: s.account })
+        .set({ state, decided_by: s.account, decided_at: sql<Date>`now()` })
         .where('id', '=', id)
         .where('state', '=', 'pending')
-        .returning('sanction_id')
+        .returning('id')
         .executeTakeFirst();
-      if (!a) throw new ConflictException('no such pending appeal');
-      const sanction = await q
-        .selectFrom('social.sanction')
-        .select(['account_id', 'case_id'])
-        .where('id', '=', a.sanction_id)
-        .executeTakeFirstOrThrow();
-      if (sanction.account_id === s.account) throw new ForbiddenException('your own appeal is for somebody else');
-      if (state === 'overturned')
-        await q
-          .updateTable('social.sanction')
-          .set({ revoked_at: new Date() })
-          .where('id', '=', a.sanction_id)
-          .execute();
-      if (sanction.case_id)
-        await q
-          .updateTable('social.moderation_case')
-          .set({ state: 'closed' })
-          .where('id', '=', sanction.case_id)
-          .execute();
+      if (!sanction || !a) throw new ConflictException('no such pending appeal');
+      if (state === 'overturned') await this.revoke(q, sanction.id);
+      if (sanction.case_id) await this.close(q, sanction.case_id);
       await this.audit(q, s, 'moderation.appeal', 'appeal', id, { state }, ip);
     });
   }
+
+  /** A sanction taken back by any moderator, not only through the player's appeal. */
+  lift(s: Session, id: string, reason: string, ip: string): Promise<void> {
+    return this.db.q.transaction().execute(async (q) => {
+      await may(q, s, 'moderation.decide');
+      const found = await q
+        .selectFrom('social.sanction')
+        .select(['account_id', 'case_id'])
+        .select(sql<boolean>`revoked_at is null and (upper_inf(active) or upper(active) > now())`.as('holds'))
+        .where('id', '=', id)
+        .forNoKeyUpdate()
+        .executeTakeFirst();
+      if (!found) throw new NotFoundException('no such sanction');
+      if (found.account_id === s.account) throw new ForbiddenException('a sanction on you is for somebody else');
+      if (!found.holds) throw new ConflictException('already lifted');
+      await this.revoke(q, id);
+      const answered = await q
+        .updateTable('social.appeal')
+        .set({ state: 'overturned', decided_by: s.account, decided_at: sql<Date>`now()` })
+        .where('sanction_id', '=', id)
+        .where('state', '=', 'pending')
+        .returning('id')
+        .executeTakeFirst();
+      if (answered && found.case_id) await this.close(q, found.case_id);
+      await this.audit(q, s, 'moderation.lift', 'sanction', id, { reason }, ip);
+    });
+  }
+
+  private revoke(q: Kysely<Tables>, sanction: string) {
+    return q.updateTable('social.sanction').set({ revoked_at: new Date() }).where('id', '=', sanction).execute();
+  }
+
+  private close(q: Kysely<Tables>, id: string) {
+    return q.updateTable('social.moderation_case').set({ state: 'closed' }).where('id', '=', id).execute();
+  }
 }
+
+/** Whether the sanction `s`, with its latest appeal `a`, may be appealed now. */
+const mayAppeal = sql<boolean>`s.revoked_at is null and (a.id is null or (s.kind = 'permanent_ban' and a.round = 1
+  and a.state = 'upheld' and coalesce(a.decided_at, a.updated_at) < now() - make_interval(days => ${SECOND_APPEAL_DAYS})))`;
 
 const TEN_MINUTES = 600_000;
 
@@ -545,6 +635,17 @@ export class ModerationController {
     @Req() req: FastifyRequest,
   ) {
     return this.moderation.decide(s, id, body, req.ip);
+  }
+
+  @Post('mod/sanctions/:id/lift')
+  @HttpCode(204)
+  lift(
+    @Current() s: Session,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body({ schema: LIFT }) body: z.infer<typeof LIFT>,
+    @Req() req: FastifyRequest,
+  ) {
+    return this.moderation.lift(s, id, body.reason, req.ip);
   }
 
   @Get('mod/appeals')

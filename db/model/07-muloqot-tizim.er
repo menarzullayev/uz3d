@@ -131,7 +131,10 @@ table appeal | Jazoga e'tiroz
   body text!
   state enum(pending,upheld,overturned)! ='pending'
   decided_by >? iam.account
-  uk(sanction_id)
+  round small! =1
+  decided_at ts
+  uk(sanction_id,round)
+  ck(round between 1 and 2)
 table post | Lenta posti: surat, video yozuv, e'lon
   account_id > iam.account
   body text

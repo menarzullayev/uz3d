@@ -4549,6 +4549,7 @@ create table iam.permission (
   code text not null,
   name core.i18n not null,
   mfa_within interval,
+  signed_in_within interval,
   created_at timestamptz default now() not null,
   updated_at timestamptz default now() not null,
   primary key (id),
@@ -6471,10 +6472,13 @@ create table social.appeal (
   state text default 'pending' not null,
   constraint appeal_state_ck check (state in ('pending', 'upheld', 'overturned')),
   decided_by uuid,
+  round smallint default 1 not null,
+  decided_at timestamptz,
   created_at timestamptz default now() not null,
   updated_at timestamptz default now() not null,
   primary key (id),
-  unique (sanction_id)
+  unique (sanction_id, round),
+  check (round between 1 and 2)
 );
 create table social.post (
   id uuid default uuidv7() not null,
@@ -10156,6 +10160,7 @@ comment on table iam.session is 'Kirish seansi';
 comment on table iam.device is 'Qurilma';
 comment on table iam.role is 'Rol';
 comment on column iam.permission.mfa_within is 'Bu amal uchun ikkinchi bosqich shu vaqt ichida tasdiqlangan bo''lishi kerak';
+comment on column iam.permission.signed_in_within is 'Bu amal uchun shu vaqt ichida qayta kirgan bo''lishi kerak';
 comment on table iam.permission is 'Ruxsat';
 comment on table iam.role_permission is 'Rolga berilgan ruxsatlar';
 comment on table iam.account_role is 'Akkauntga berilgan rollar, hudud bilan cheklash mumkin';

@@ -72,14 +72,20 @@ export const activeSanction = (q: Kysely<Tables>, account: string) =>
     .limit(1)
     .executeTakeFirst();
 
-/** A real, open account with the permission; anything else about it (region, a second factor) refuses. */
+/**
+ * A real, open account with the permission; anything else about it (region, a second factor) refuses. Some rights ask
+ * for a recent sign-in as well, so that a token taken from a browser does not carry them for long.
+ */
 export async function may(q: Kysely<Tables>, s: Session, permission: string): Promise<void> {
   const found = await q
     .selectFrom('iam.account_role as r')
     .innerJoin('iam.account as a', 'a.id', 'r.account_id')
     .innerJoin('iam.role_permission as rp', 'rp.role_id', 'r.role_id')
     .innerJoin('iam.permission as p', 'p.id', 'rp.permission_id')
-    .select('r.id')
+    .select(
+      sql<boolean>`(p.signed_in_within is null or exists
+        (select 1 from iam.session x where x.id = ${s.id} and x.created_at > now() - p.signed_in_within))`.as('fresh'),
+    )
     .where('r.account_id', '=', s.account)
     .where('a.state', '=', 'active')
     .where('r.admin_unit_id', 'is', null)
@@ -90,6 +96,8 @@ export async function may(q: Kysely<Tables>, s: Session, permission: string): Pr
     )
     .executeTakeFirst();
   if (!found || (await activeSanction(q, s.account))) throw new ForbiddenException();
+  // said only to somebody who has the right
+  if (!found.fresh) throw new ForbiddenException('sign in again first');
 }
 
 const hash = (secret: string) => createHash('sha256').update(secret).digest('hex');
