@@ -170,6 +170,16 @@ test('an old session cannot add a way in to an account that already has one', as
   assert.equal((await signIn(idToken('g-13'), { token: g.token })).status, 200, 'an old guest has no other way');
 });
 
+test('an account with a role takes no new sign-in, however fresh its token', async () => {
+  const a = await signIn(idToken('g-role'));
+  await rows(`insert into iam.account_role (account_id, role_id)
+    select i.account_id, r.id from iam.identity i, iam.role r where i.subject = 'g-role' and r.code = 'moderator'`);
+  const added = await signIn(telegram('t-role'), { provider: 'telegram', token: a.body.token });
+  assert.equal(added.status, 403);
+  assert.equal((await identities(a.body.account.code)).length, 1);
+  assert.equal((await call('/me', { method: 'GET', token: a.body.token })).status, 200, 'the session is not spent');
+});
+
 test('two first sign-ins at once make one account', async () => {
   const before = await accounts();
   const all = await Promise.all([1, 2, 3, 4, 5].map(() => signIn(idToken('g-7'))));
