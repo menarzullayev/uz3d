@@ -38,3 +38,6 @@ changes clothes with K or the shirt button; the choice is remembered, `?me=worke
 
 The build checks its own skinning against Blender. `test/` covers the client logic of `apps/web/src/people`.
 Development page: `/src/people/preview.html` on the web dev server.
+
+`voices.ts` reads every line said by the people one can speak to (`apps/web/src/people/talk.ts`) with the Uzbek
+Navoiy model and writes `people/voice/*.mp3` and the registry entry `person-voice`. Run it again after a line changes.

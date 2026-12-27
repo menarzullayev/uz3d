@@ -606,4 +606,34 @@ export default {
   'panel.at': 'Last decided: {date}',
   'panel.page.newer': 'Newer',
   'panel.page.older': 'Older',
+  'talk.start': 'Talk (E)',
+  'talk.thanks': 'Thank you!',
+  'talk.bye': 'Goodbye, all the best.',
+  'talk.keeper.name': 'Teahouse keeper',
+  'talk.keeper.hello': 'Assalomu alaykum! Come, have a bowl of tea.',
+  'talk.keeper.ask.brew': 'How do you brew your tea?',
+  'talk.keeper.ask.see': 'What should I see in Tashkent?',
+  'talk.keeper.ask.thrice': 'Why exactly three times?',
+  'talk.keeper.brew':
+    'We rinse the pot with boiling water, add the tea and let it brew. Then we pour it into a bowl and back into the pot three times. That brings out the colour and the taste.',
+  'talk.keeper.see':
+    'Go to Chorsu bazaar, under its great blue dome. Take a walk in Amir Temur square and see the chimes.',
+  'talk.keeper.thrice': 'That is the custom. They say the first is mud, the second is oil, the third is tea.',
+  'talk.baker.name': 'Baker',
+  'talk.baker.hello': 'Assalomu alaykum! The bread is just out of the tandoor.',
+  'talk.baker.ask.bake': 'How is bread baked in a tandoor?',
+  'talk.baker.ask.patir': 'How is patir different from ordinary bread?',
+  'talk.baker.ask.upside': 'They say bread must not lie upside down. Is that so?',
+  'talk.baker.bake':
+    'We stretch the dough on a padded cushion and press it onto the hot wall of the tandoor. In a few minutes it is golden.',
+  'talk.baker.patir': 'Patir dough has fat in it and is baked in layers. It stays soft longer.',
+  'talk.baker.upside':
+    'It is. Bread is honoured here: we do not lay it upside down or throw it on the ground, and we break it by hand.',
+  'talk.guest.name': 'Wedding guest',
+  'talk.guest.hello': 'Assalomu alaykum, welcome! There is a wedding in the mahalla today.',
+  'talk.guest.ask.bless': 'Congratulations on the wedding!',
+  'talk.guest.ask.help': 'Who helps at a mahalla wedding?',
+  'talk.guest.bless': 'Thank you for your good wishes! Please, come to the table.',
+  'talk.guest.help':
+    'Everyone! Neighbours lay the table, young men serve the guests, and a cook makes plov in a great pot.',
 } satisfies Record<keyof typeof uz, string>;

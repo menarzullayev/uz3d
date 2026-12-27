@@ -8,6 +8,7 @@ import type { Crowd, Person } from './crowd.ts';
 import type { Box } from './foot.ts';
 import { type Kind, lookFor, random } from './looks.ts';
 import { unseen } from './pedestrians.ts';
+import type { Role, Speaker } from './talk.ts';
 
 export interface Spot {
   id: number;
@@ -147,13 +148,21 @@ export const open = (kind: Spot['kind'], hour: number) =>
 /** Who is at the spot: where each stands (the feet), which way they look, and what they do. */
 export function company(s: Spot, winter = false) {
   const rnd = random(s.id + 1);
-  const place = (side: number, ahead: number, yaw: number, action: 'sit' | 'talk' | 'door' | 'dance', kind: Kind) => {
+  const place = (
+    side: number,
+    ahead: number,
+    yaw: number,
+    action: 'sit' | 'talk' | 'door' | 'dance',
+    kind: Kind,
+    /** Who can be spoken to (talk.ts). */
+    role?: Role,
+  ) => {
     const [x, z] = at(s, side, ahead);
-    return { x, z, yaw: s.yaw + yaw, action, kind };
+    return { x, z, yaw: s.yaw + yaw, action, kind, role };
   };
   // The baker faces the tandoor, their back to the street.
   const keeper: Kind = winter ? 'man-winter' : 'man-doppi';
-  if (s.kind === 'tandir') return [place(0, 0.95, Math.PI, 'door', keeper)];
+  if (s.kind === 'tandir') return [place(0, 0.95, Math.PI, 'door', keeper, 'baker')];
   const man = (): Kind => {
     const r = rnd();
     return r < 0.5 ? 'elder-man' : winter ? 'man-winter' : r < 0.8 ? 'man-doppi' : 'man';
@@ -169,7 +178,7 @@ export function company(s: Spot, winter = false) {
       place(-0.6, -1.0, 0, 'sit', man()),
       place(0.6, -1.0, 0, 'sit', 'elder-woman'),
       place(1.5, -1.0, 0, 'sit', woman()),
-      place(-2.5, 0.5, Math.PI / 2, 'talk', man()),
+      place(-2.5, 0.5, Math.PI / 2, 'talk', man(), 'guest'),
       place(2.5, 0.3, -Math.PI / 2, 'talk', woman()),
       place(2.4, 1.3, -Math.PI * 0.65, 'talk', woman()),
       place(-2.4, 1.3, Math.PI * 0.65, 'talk', man()),
@@ -183,7 +192,7 @@ export function company(s: Spot, winter = false) {
     place(-0.4, 0.45, Math.PI, 'sit', man()),
   ].slice(0, 2 + Math.floor(rnd() * 3));
   // The keeper of the place stands at the end of the table and talks.
-  return [...seats, place(1.25, 0, -Math.PI / 2, 'talk', keeper)];
+  return [...seats, place(1.25, 0, -Math.PI / 2, 'talk', keeper, 'keeper')];
 }
 
 /** A part of the furniture, in one colour. */
@@ -394,7 +403,18 @@ export function startMahalla(
       }
       if ((baked -= dt) > 0) return;
       baked = 4;
-      for (const s of near) if (s.kind === 'tandir') for (const p of there.get(s.id) ?? []) p.action = 'door';
+      for (const s of near)
+        if (s.kind === 'tandir')
+          // One who is being spoken to has turned from the oven.
+          for (const p of there.get(s.id) ?? []) if (p.action !== 'talk') p.action = 'door';
+    },
+    /** Who can be spoken to among those that are here. */
+    speakers(): Speaker[] {
+      return near.flatMap((s) => {
+        const people = there.get(s.id);
+        if (!people) return [];
+        return company(s, winter).flatMap(({ role }, i) => (role ? [{ role, person: people[i] }] : []));
+      });
     },
     /** The furniture round a place, for who walks into it. */
     boxes(solid: (b: Box) => void, x: number, z: number) {

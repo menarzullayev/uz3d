@@ -1,0 +1,159 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { isKey } from '../../../../packages/i18n/src/index.ts';
+import type { Person } from '../../src/people/crowd.ts';
+import { company, type Spot } from '../../src/people/mahalla.ts';
+import { LEAVE, REACH, type Role, said, speakerNear, startTalk, TALKS, voiceFile } from '../../src/people/talk.ts';
+
+test('every conversation can be read in full, always ends, and has its words', () => {
+  for (const [role, lines] of Object.entries(TALKS)) {
+    assert.ok(isKey(`talk.${role}.name`), role);
+    const reached = new Set([0]);
+    for (const i of reached)
+      for (const [, to] of lines[i].answers) {
+        if (to === 'end') continue;
+        assert.ok(lines[to], `${role}: line ${to}`);
+        reached.add(to);
+      }
+    assert.equal(reached.size, lines.length, `${role}: a line nobody can reach`);
+    for (const line of lines) {
+      assert.ok(isKey(line.say), line.say);
+      for (const [text] of line.answers) assert.ok(isKey(text), text);
+      // Nobody is held: every line has a way out.
+      assert.ok(
+        line.answers.some(([, to]) => to === 'end'),
+        line.say,
+      );
+    }
+  }
+});
+
+test('one grown-up of each place can be spoken to, and never a child', () => {
+  const roles = new Set<Role>();
+  for (const kind of ['choyxona', 'tandir', 'toy'] as const)
+    for (let id = 1; id < 200; id++) {
+      const spot: Spot = { id, kind, x: 0, z: 0, yaw: 0 };
+      for (const winter of [false, true]) {
+        const speakers = company(spot, winter).filter((c) => c.role);
+        assert.equal(speakers.length, 1, kind);
+        assert.doesNotMatch(speakers[0].kind, /child|boy|girl/);
+        roles.add(speakers[0].role!);
+      }
+    }
+  assert.deepEqual([...roles].sort(), Object.keys(TALKS).sort());
+});
+
+test('every line said has a voice in the registry', () => {
+  const url = new URL('../../../../assets/registry/person-voice.json', import.meta.url);
+  const entry = JSON.parse(readFileSync(url, 'utf8'));
+  for (const tier of ['low', 'mid', 'high'])
+    assert.deepEqual(
+      entry.files[tier].map((f: { path: string }) => f.path),
+      said().map(voiceFile),
+      `${tier}: run pipeline/people/voices.ts again`,
+    );
+});
+
+const someone = (x: number, z: number) => ({ position: { x, y: 0, z }, yaw: 1, action: 'sit' }) as unknown as Person;
+
+test('the nearest one within reach is the one spoken to', () => {
+  const near = { role: 'baker' as const, person: someone(1, 0) };
+  const speakers = [{ role: 'keeper' as const, person: someone(2, 0) }, near];
+  assert.equal(speakerNear(speakers, 0, 0), near);
+  assert.equal(speakerNear(speakers, 0, REACH + 2.1), undefined);
+});
+
+test('talking turns the person round, and going away gives them back their own business', () => {
+  const made: Element[] = [];
+  const heard: string[] = [];
+  interface Element {
+    tag: string;
+    children: Element[];
+    hidden: boolean;
+    textContent: string;
+    onclick?: () => void;
+    [more: string]: unknown;
+  }
+  const element = (tag: string): Element => {
+    const e: Element = {
+      tag,
+      children: [],
+      hidden: false,
+      textContent: '',
+      style: {},
+      setAttribute: () => {},
+      append: (...more: Element[]) => e.children.push(...more),
+      replaceChildren: (...more: Element[]) => {
+        e.children = more;
+      },
+      focus: () => {},
+      show: () => {
+        e.open = true;
+      },
+      close: () => {
+        e.open = false;
+      },
+    };
+    made.push(e);
+    return e;
+  };
+  Object.assign(globalThis, {
+    document: {
+      createElement: element,
+      getElementById: () => element('div'),
+      querySelector: () => null,
+      body: element('body'),
+    },
+    addEventListener: () => {},
+    Audio: class {
+      src = '';
+      volume = 1;
+      play() {
+        heard.push(`${this.src} ${this.volume}`);
+        return Promise.resolve();
+      }
+      pause() {
+        heard.push('stop');
+      }
+    },
+  });
+
+  const me = { position: { x: 0, z: 2 }, onFoot: true };
+  const person = someone(0, 0);
+  person.action = 'door';
+  const frame = startTalk(
+    () => me,
+    () => [{ role: 'baker', person }],
+    (key) => key,
+    () => 0.5,
+  );
+  frame(1);
+  const offer = made.find((e) => e.tag === 'button')!;
+  const panel = made.find((e) => e.tag === 'dialog')!;
+  assert.equal(offer.hidden, false);
+  offer.onclick!();
+  assert.equal(panel.open, true);
+  assert.equal(person.action, 'talk');
+  assert.equal(person.yaw, 0, 'turned to the player, who is straight ahead of +z');
+
+  // The first answer goes on to the next line, with its own voice.
+  const [, words, answers] = panel.children;
+  assert.equal(words.textContent, 'talk.baker.hello');
+  answers.children[0].onclick!();
+  assert.equal(words.textContent, 'talk.baker.bake');
+  assert.deepEqual(heard, ['assets/people/voice/baker.hello.mp3 0.5', 'assets/people/voice/baker.bake.mp3 0.5']);
+
+  me.position.z = LEAVE + 1;
+  frame(1);
+  assert.equal(panel.open, false);
+  assert.equal(person.action, 'door');
+  assert.equal(person.yaw, 1);
+  assert.equal(heard.at(-1), 'stop');
+
+  // In the car there is nobody to speak to.
+  me.position.z = 2;
+  me.onFoot = false;
+  frame(1);
+  assert.equal(offer.hidden, true);
+});
