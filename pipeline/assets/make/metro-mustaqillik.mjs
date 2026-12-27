@@ -5,6 +5,7 @@
 // Platform, stair, corridor and street entrance: station.mjs.
 import sharp from 'sharp';
 import * as THREE from 'three';
+import { paint } from './ornament.mjs';
 import {
   CEIL,
   COLUMN,
@@ -200,7 +201,7 @@ const SHEET = { width: 1024, height: 768, tile: 480, bay: 512, row: 496, side: 2
 /** The middle of each patch of plain colour, in the lower right of the sheet. */
 const PATCH = { light: [560, 640], glint: [680, 640], brass: [800, 640] };
 
-function paintings() {
+function paintings(defs) {
   const { tile: t, bay, row, side, width, height } = SHEET;
   const c = t / 2;
   const spot = (r, turn, mid = c) => [mid + r * Math.cos(turn), mid + r * Math.sin(turn)];
@@ -218,10 +219,10 @@ function paintings() {
 ${ring(46, '#b8964e', 12)}${ring(28, '#d8bd7a', 6)}`;
 
   // Around it: plaster ribs, star inside star. The bay is 6 m along and 6.8 m across, the hole in it 5.2 m wide.
-  const ribs = [`<rect width="${t}" height="${t}" fill="#d8d6cf"/>`];
+  const ribs = [`<rect width="${t}" height="${t}" fill="url(#plaster)"/>`];
   for (const [outer, inner, fill] of [
     [c * 1.4, c * 1.02, '#a5a29a'],
-    [c * 1.18, c * 0.93, '#d4d2cb'],
+    [c * 1.18, c * 0.93, 'url(#plaster)'],
     [c * 1.03, c * 0.86, '#908d85'],
   ])
     ribs.push(poly(star(c, 8, outer, inner, Math.PI / 8), fill, '#f4f3ee', 8));
@@ -237,21 +238,16 @@ ${ring(46, '#b8964e', 12)}${ring(28, '#d8bd7a', 6)}`;
     );
   }
 
-  // Over the tracks: a field of small eight-pointed coffers.
-  const coffers = [`<rect width="${side}" height="${side}" fill="#cfccc4"/>`];
-  for (let i = 0; i < 4; i++)
-    for (let j = 0; j < 4; j++) {
-      const [x, y] = [(i + 0.5) * (side / 4), (j + 0.5) * (side / 4)];
-      const points = star(0, 8, 30, 21).map(([u, v]) => [u + x, v + y]);
-      coffers.push(poly(points, (i + j) % 2 ? '#d8d6cf' : '#98958d', '#f4f3ee', 3));
-    }
+  // Over the tracks: a field of small carved stars.
+  const coffers = `<rect width="${side}" height="${side}" fill="url(#plaster)"/>`;
 
   const patch = ([x, y], colour) => `<rect x="${x - 40}" y="${y - 40}" width="80" height="80" fill="${colour}"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+<defs>${defs}</defs>
 <rect width="${width}" height="${height}" fill="#d8d6cf"/>
 <svg width="${t}" height="${t}">${dome}</svg>
 <svg x="${bay}" width="${t}" height="${t}">${ribs.join('')}</svg>
-<svg y="${row}" width="${side}" height="${side}">${coffers.join('')}</svg>
+<svg y="${row}" width="${side}" height="${side}">${coffers}</svg>
 ${patch(PATCH.light, '#fffbe6')}${patch(PATCH.glint, '#e9dfc0')}${patch(PATCH.brass, '#b08d48')}
 </svg>`;
 }
@@ -354,7 +350,9 @@ export default async function metroMustaqillik(k, _level, spec) {
   if (spec.part === 'street') return street(k, NAME, '#8e5a52', '#eceaea');
   hall(k);
   const doc = k.document();
-  const image = await sharp(Buffer.from(paintings())).png().toBuffer();
+  const image = await sharp(Buffer.from(paintings(await paint('plaster', 'mat-ganch', 160, { palette: 'alabaster' }))))
+    .png()
+    .toBuffer();
   textured(doc, 'paintings', image, [...ceiling(), ...chandeliers()]);
   return doc;
 }

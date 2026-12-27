@@ -10,24 +10,24 @@
     "low": [
       {
         "path": "landmarks/lm-metro-amir-temur/low-0.glb",
-        "bytes": 123536,
-        "sha256": "8c73ac5787d573962d0bab6467541770a9bbcc403a343c77f7469bf5b56d022a",
+        "bytes": 137008,
+        "sha256": "208191cc85e765d14243fa37d6eda7ab4246df70f611d40bb61b9aeb4cb1a164",
         "triangles": 8133
       }
     ],
     "mid": [
       {
         "path": "landmarks/lm-metro-amir-temur/low-0.glb",
-        "bytes": 123536,
-        "sha256": "8c73ac5787d573962d0bab6467541770a9bbcc403a343c77f7469bf5b56d022a",
+        "bytes": 137008,
+        "sha256": "208191cc85e765d14243fa37d6eda7ab4246df70f611d40bb61b9aeb4cb1a164",
         "triangles": 8133
       }
     ],
     "high": [
       {
         "path": "landmarks/lm-metro-amir-temur/low-0.glb",
-        "bytes": 123536,
-        "sha256": "8c73ac5787d573962d0bab6467541770a9bbcc403a343c77f7469bf5b56d022a",
+        "bytes": 137008,
+        "sha256": "208191cc85e765d14243fa37d6eda7ab4246df70f611d40bb61b9aeb4cb1a164",
         "triangles": 8133
       }
     ]

@@ -39,17 +39,11 @@ body {
   overflow-wrap: anywhere;
 }
 
-/* four of them: two by two on a phone, one row where there is room */
+/* five of them: as many in a row as there is room for */
 .panel-tabs {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  max-width: 34rem;
-}
-
-@media (min-width: 36rem) {
-  .panel-tabs {
-    grid-template-columns: repeat(4, 1fr);
-  }
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  max-width: 40rem;
 }
 
 .panel-status {
@@ -237,4 +231,24 @@ body {
 
 .panel-server dd[data-down] {
   color: var(--uz-pomegranate);
+}
+
+/* one player's card */
+.panel-players {
+  display: grid;
+  gap: var(--uz-gap);
+}
+
+.panel-players .panel-form {
+  max-width: 24rem;
+}
+
+.panel-players small {
+  font-weight: 400;
+  color: var(--uz-muted);
+}
+
+.panel-players .panel-item .panel-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
 }

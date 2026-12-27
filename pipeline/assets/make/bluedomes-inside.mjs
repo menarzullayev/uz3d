@@ -5,7 +5,9 @@ import sharp from 'sharp';
 import * as THREE from 'three';
 import { arch, rect } from '../oriental.mjs';
 import { beside, facades, offset, sides } from '../plan.mjs';
+import { paint } from './ornament.mjs';
 import { textured } from './station.mjs';
+import { CARVING, carving, column, SEAT } from './ustun.mjs';
 
 /** The plinth of the cafe's outside ends at 1 m: the floor lies just over it, or the two flicker. */
 const FLOOR = 1.02;
@@ -27,6 +29,8 @@ const COLUMNS = Array.from({ length: 8 }, (_, i) => {
   const turn = (i + 0.5) * (Math.PI / 4);
   return [POOL.at[0] + 4.9 * Math.sin(turn), POOL.at[1] + 4.9 * Math.cos(turn)];
 });
+/** The column of the ayvans, so tall that its capital meets the beams 3.4 m up. */
+const COLUMN = 3.4 / SEAT;
 /** The platforms along the walls, each open towards the pool. */
 const TAPCHANS = [
   [4.5, -16.5],
@@ -82,10 +86,10 @@ function walls(k, spec, windows) {
       k.face(arch(1.5, 1.45, 2.3, 5), BLUE, at(t, 0.012, 2.1), [0, turn, 0]);
       // Every third one lets the daylight in; in the others stands a vase or a jug.
       if (i % 3 === 1) {
-        windows.push({ points: arch(1.2, 1.35, 2.05, 5), at: at(t, 0.024, 2.18), turn });
+        windows.push({ points: arch(1.2, 1.35, 2.05, 5), at: at(t, 0.036, 2.18), turn });
         continue;
       }
-      k.face(arch(1.2, 1.35, 2.05, 5), '#cdbd9b', at(t, 0.024, 2.18), [0, turn, 0]);
+      k.face(arch(1.2, 1.35, 2.05, 5), '#cdbd9b', at(t, 0.036, 2.18), [0, turn, 0]);
       k.turned(
         [
           [0, 0],
@@ -103,22 +107,9 @@ function walls(k, spec, windows) {
   }
 }
 
-/** A carved column: a stone foot, a shaft that thins upwards, and a capital that widens to the beam. */
-function column(k, [x, z]) {
-  k.box(0.5, 0.35, 0.5, '#a9a195', [x, FLOOR, z]);
-  k.cylinder(0.14, 0.19, 2.45, 8, WOOD, [x, FLOOR + 0.35, z]);
-  k.cylinder(0.2, 0.2, 0.18, 8, DARKWOOD, [x, FLOOR + 1.1, z]);
-  for (const [y, w] of [
-    [2.8, 0.36],
-    [3, 0.52],
-    [3.2, 0.7],
-  ])
-    k.box(w, 0.2, w, y === 3 ? DARKWOOD : WOOD, [x, FLOOR + y, z]);
-}
-
 function columns(k) {
   for (const [i, from] of COLUMNS.entries()) {
-    column(k, from);
+    column(k, 0, [from[0], FLOOR, from[1]], COLUMN);
     const to = COLUMNS[(i + 1) % COLUMNS.length];
     const turn = Math.atan2(to[0] - from[0], to[1] - from[1]);
     const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
@@ -193,6 +184,13 @@ function tea(k, at, turn, y) {
 }
 
 /** A raised platform: legs, a rail on three sides, mattresses round a low table. */
+/** w, d, then u, v on the platform. */
+const MATTRESSES = [
+  [2.1, 0.55, 0, -0.75],
+  [0.55, 1.45, -0.775, 0.3],
+  [0.55, 1.45, 0.775, 0.3],
+];
+
 function tapchan(k, at, i) {
   const turn = towards(at);
   // A rug under it; no wider, or its corner would come out through the wall.
@@ -209,15 +207,10 @@ function tapchan(k, at, i) {
   const box = (w, h, d, colour, u, y, v) => k.box(w, h, d, colour, put(u, y, v), [0, turn, 0]);
   for (const u of [-1, 1]) for (const v of [-1, 1]) box(0.14, 0.32, 0.14, DARKWOOD, u, 0, v);
   box(2.2, 0.12, 2.2, WOOD, 0, 0.32, 0);
-  const cloth = i % 2 ? ['#9c2f2a', '#d8a13c'] : ['#24509a', '#c9503c'];
-  // Mattresses on the three closed sides, the rail behind them.
-  for (const [w, d, u, v] of [
-    [2.1, 0.55, 0, -0.75],
-    [0.55, 1.45, -0.775, 0.3],
-    [0.55, 1.45, 0.775, 0.3],
-  ]) {
-    box(w, 0.09, d, cloth[0], u, 0.44, v);
-    box(w * 0.82, 0.012, d * 0.82, cloth[1], u, 0.54, v);
+  const cloth = i % 2 ? '#9c2f2a' : '#24509a';
+  // Mattresses on the three closed sides, the rail behind them; their silk covers are painted.
+  for (const [w, d, u, v] of MATTRESSES) {
+    box(w, 0.09, d, cloth, u, 0.44, v);
   }
   for (const u of [-1.05, 1.05]) for (const v of [-1.05, 0, 1.05]) box(0.08, 0.55, 0.08, DARKWOOD, u, 0.44, v);
   box(0.08, 0.55, 0.08, DARKWOOD, 0, 0.44, -1.05);
@@ -333,11 +326,11 @@ function door(k, spec) {
     return [x, y, z];
   };
   k.face(arch(2.4, 2.1, 3.25, 6), BLUE, on(0.012, FLOOR), [0, turn, 0]);
-  k.face(arch(1.9, 1.95, 2.9, 6), DARKWOOD, on(0.024, FLOOR), [0, turn, 0]);
-  k.face(rect(0.06, 2.6), '#2c1a10', on(0.036, FLOOR), [0, turn, 0]);
+  k.face(arch(1.9, 1.95, 2.9, 6), DARKWOOD, on(0.036, FLOOR), [0, turn, 0]);
+  k.face(rect(0.06, 2.6), '#2c1a10', on(0.048, FLOOR), [0, turn, 0]);
   for (const u of [-0.47, 0.47]) {
-    k.face(rect(0.62, 0.8), WOOD, on(0.036, FLOOR + 0.3, u), [0, turn, 0]);
-    k.face(rect(0.62, 0.8), WOOD, on(0.036, FLOOR + 1.35, u), [0, turn, 0]);
+    k.face(rect(0.62, 0.8), WOOD, on(0.048, FLOOR + 0.3, u), [0, turn, 0]);
+    k.face(rect(0.62, 0.8), WOOD, on(0.048, FLOOR + 1.35, u), [0, turn, 0]);
   }
   for (const u of [-0.16, 0.16]) k.box(0.07, 0.22, 0.07, BRASS, on(0.07, FLOOR + 1.15, u), [0, turn, 0]);
   k.box(2.8, 0.45, 0.1, DARKWOOD, on(0.05, FLOOR + 3.3), [0, turn, 0]);
@@ -345,9 +338,26 @@ function door(k, spec) {
 }
 
 /** One picture for all that is painted: the ceiling over the whole plan, a dome, two so'zana, light and wood. */
-const SHEET = { width: 1024, height: 832, metre: 20, origin: [-16, -20.5], light: [672, 800], wood: [800, 800] };
+const SHEET = { width: 1024, height: 1024, metre: 20, origin: [-16, -20.5], light: [672, 800], wood: [800, 800] };
+/** Parts of the sheet under the ceiling's: x, y, width, height. */
+const LATTICE = [0, 832, 112, 192];
+const CARVED = [128, 832, 96, 192];
+const SILK = [240, 832, 384, 192];
+/** 0..1 of a shape into a part of the sheet, the picture's y running down. */
+const into =
+  ([x, y, w, h]) =>
+  (u, v) => [(x + u * w) / SHEET.width, (y + v * h) / SHEET.height];
 
-function paintings() {
+const defs = async () =>
+  (
+    await Promise.all([
+      paint('lattice', 'mat-panjara', 112, { palette: 'window', strap: 0.12 }),
+      paint('carving', 'mat-girih', 48, CARVING),
+      paint('silk', 'mat-adras', 192),
+    ])
+  ).join('');
+
+function paintings(patterns) {
   const { width, height, metre } = SHEET;
   const [w, h] = [32 * metre, 41 * metre];
   // The ceiling: beams across, small painted panels between them.
@@ -401,7 +411,15 @@ function paintings() {
         suzani.push(`<circle cx="${half + x}" cy="${y}" r="${r * s}" fill="${colour}"/>`);
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+<defs>${patterns}</defs>
 <rect width="${width}" height="${height}" fill="#fffaf0"/>
+${[
+  [LATTICE, 'lattice'],
+  [CARVED, 'carving'],
+  [SILK, 'silk'],
+]
+  .map(([[x, y, pw, ph], id]) => `<rect x="${x}" y="${y}" width="${pw}" height="${ph}" fill="url(#${id})"/>`)
+  .join('')}
 <svg width="${w}" height="${h}">${ceiling.join('')}</svg>
 <svg x="640" width="384" height="384">${dome.join('')}</svg>
 <svg x="640" y="384" width="384" height="384">${suzani.join('')}</svg>
@@ -454,7 +472,8 @@ async function painted(doc, spec, windows) {
       shape: new THREE.ShapeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))))
         .rotateY(turn)
         .translate(...at),
-      uv: flat(light),
+      // A window's own uv are metres: 1.2 across, 2.05 high.
+      uv: (u, v) => into(LATTICE)(u / 1.2 + 0.5, 1 - v / 2.05),
     });
   // So'zana on the long walls, between floor and windows.
   const inner = sides(offset(spec.outline, -WALL)).filter((s) => s.length > 8);
@@ -472,6 +491,23 @@ async function painted(doc, spec, windows) {
       uv: (u, v) => [(640 + (half + u) * 192) / width, (384 + (1 - v) * 384) / height],
     });
   }
+  // Silk on the so'ri mattresses, and the carving of the columns.
+  for (const at of TAPCHANS) {
+    const turn = towards(at);
+    for (const [mw, md, u, v] of MATTRESSES) {
+      const [w, d] = [mw * 0.82, md * 0.82];
+      const [x, z] = off(at, turn, u, v);
+      pieces.push({
+        shape: new THREE.PlaneGeometry(w, d)
+          .rotateX(-Math.PI / 2)
+          .rotateY(turn)
+          .translate(x, FLOOR + 0.542, z),
+        uv: (s, t) => into(SILK)((s * w * 160) / SILK[2], (t * d * 120) / SILK[3]),
+      });
+    }
+  }
+  for (const [x, z] of COLUMNS)
+    pieces.push(...carving(12, [x, FLOOR, z], COLUMN, (u, h) => into(CARVED)(u, 1 - (h - 0.42) / 3.18)));
   // The lamp that hangs in the big dome: a chain, a brass ring and its lights.
   const [big] = domes;
   const [top, hang] = [CEIL + RISE, 4.3];
@@ -501,7 +537,14 @@ async function painted(doc, spec, windows) {
       uv: flat(light),
     });
   }
-  textured(doc, 'paintings', await sharp(Buffer.from(paintings())).png().toBuffer(), pieces);
+  textured(
+    doc,
+    'paintings',
+    await sharp(Buffer.from(paintings(await defs())))
+      .png()
+      .toBuffer(),
+    pieces,
+  );
 }
 
 export default async function bluedomesInside(k, _level, spec) {

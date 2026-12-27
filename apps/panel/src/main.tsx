@@ -14,18 +14,17 @@ import {
   type Decision,
   type Health,
   health,
+  type Machine,
   PER_PAGE,
   type Report,
   storedSession,
   type Trouble,
 } from './api.ts';
+import { Players } from './players.tsx';
 import { Server } from './server.tsx';
-import { Lift, Sure, useSure, Verdict } from './verdict.tsx';
-import { lang, t } from './words.ts';
+import { Lift, Past, Sure, useSure, Verdict } from './verdict.tsx';
+import { lang, t, when } from './words.ts';
 
-// Chrome writes Uzbek dates like English ones; Russian writes them as Uzbek does
-const date = new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'ru', { dateStyle: 'short', timeStyle: 'short' });
-const when = (at: string) => date.format(new Date(at));
 // lines of a chat stand seconds apart
 const clock = new Intl.DateTimeFormat('ru', { timeStyle: 'medium' });
 /** Guests share their names: a question says the code as well. */
@@ -103,15 +102,7 @@ function Dossier({
       <ul className="uz-list">
         {file.sanctions.map((s) => (
           <li key={s.id} className="panel-item">
-            <p>
-              <b>{t(`sanction.kind.${s.kind}`)}</b>
-              {s.reason.uz ? `: ${s.reason.uz}` : ''}
-            </p>
-            <p className="panel-meta">
-              {when(s.from)}
-              {s.until ? ` – ${when(s.until)}` : ''}
-              {s.revokedAt ? `. ${t('panel.revoked')}` : ''}
-            </p>
+            <Past s={s} />
             {!s.revokedAt && (!s.until || Date.parse(s.until) > Date.now()) && (
               <Lift
                 name={who(file.name, file.player)}
@@ -180,8 +171,9 @@ function AppealItem({ a, busy, send }: { a: Appeal; busy: boolean; send(state: '
 
 function Panel() {
   // 'decided' holds what was decided, newest first: a mistake is taken back from there
-  const [tab, setTab] = useState<'cases' | 'decided' | 'appeals' | 'server'>('cases');
+  const [tab, setTab] = useState<'cases' | 'decided' | 'appeals' | 'players' | 'server'>('cases');
   const [server, setServer] = useState<Health>();
+  const [machine, setMachine] = useState<Machine>();
   const [page, setPage] = useState(0);
   const [cases, setCases] = useState<Case[]>();
   const [appeals, setAppeals] = useState<Appeal[]>();
@@ -211,11 +203,18 @@ function Panel() {
     setTrouble(undefined);
     setSaved(false);
     const mine = ++listed.current;
+    // nothing to fetch until a player is asked for
+    if (tab === 'players') return;
     if (tab === 'server') {
       // cleared first: a refresh that brought the same numbers must still be seen
       setServer(undefined);
-      const h = await health(API, '/health/game');
-      if (mine === listed.current) setServer(h);
+      setMachine(undefined);
+      const [h, m] = await Promise.all([health(API, '/health/game'), call<Machine>('/staff/server')]);
+      if (mine !== listed.current) return;
+      setServer(h);
+      if ('data' in m) return void setMachine(m.data);
+      // the machine's figures need a sign-in; whether the services answer does not
+      if (m.trouble === 'signed-out' || m.trouble === 'stale' || m.trouble === 'not-moderator') fail(m.trouble);
       return;
     }
     if (tab === 'appeals') {
@@ -306,7 +305,8 @@ function Panel() {
     setBusy(false);
   };
 
-  const list = tab === 'appeals' ? appeals : tab === 'server' ? server : cases;
+  const list = tab === 'appeals' ? appeals : tab === 'server' ? server : tab === 'players' || cases;
+  const locked = trouble === 'signed-out' || trouble === 'stale' || trouble === 'not-moderator';
   // both when a saved decision is followed by a list that cannot be had
   const said = [saved && t('panel.saved'), trouble && t(`panel.${trouble}`)].filter(Boolean).join(' ');
   // said in the status line, so that a screen reader hears how it went
@@ -321,15 +321,18 @@ function Panel() {
     <>
       <header className="panel-head">
         <h1>{t('panel.title')}</h1>
-        <button type="button" className="uz-btn" disabled={busy} onClick={() => void load()}>
-          {t('panel.refresh')}
-        </button>
+        {/* refused on the players tab, it is the way back once the right is there again */}
+        {(tab !== 'players' || locked) && (
+          <button type="button" className="uz-btn" disabled={busy} onClick={() => void load()}>
+            {t('panel.refresh')}
+          </button>
+        )}
       </header>
       <div className="uz-ikat" />
       <main className="panel" data-open={open ? '' : undefined}>
-        {trouble !== 'signed-out' && trouble !== 'stale' && trouble !== 'not-moderator' && (
+        {!locked && (
           <nav className="uz-seg panel-tabs" aria-label={t('panel.title')}>
-            {(['cases', 'decided', 'appeals', 'server'] as const).map((k) => (
+            {(['cases', 'decided', 'appeals', 'players', 'server'] as const).map((k) => (
               <button
                 key={k}
                 type="button"
@@ -435,7 +438,8 @@ function Panel() {
             </div>
           </div>
         )}
-        {tab === 'server' && server && !server.away && <Server health={server} />}
+        {tab === 'players' && !locked && <Players call={call} lost={fail} />}
+        {tab === 'server' && server && !server.away && <Server health={server} machine={machine} />}
         {tab === 'appeals' && appeals && (
           <>
             {!appeals.length && <p>{t('panel.empty.appeals')}</p>}
