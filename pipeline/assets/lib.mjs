@@ -203,10 +203,11 @@ function bake(doc, spec) {
 }
 
 /** The source document, either downloaded or made by code for one detail level, baked into its final shape. */
-async function prepare(spec, assets, level) {
+async function prepare(spec, assets, level, phone = false) {
   let doc;
   if (spec.make) {
-    const { default: make } = await import(`./make/${spec.make}.mjs`);
+    const maker = await import(`./make/${spec.make}.mjs`);
+    const make = phone ? maker.phone : maker.default;
     const solids = kit();
     // A maker either draws with the kit or returns a finished document of its own (textured plants).
     doc = (await make(solids, level, spec, assets)) ?? solids.document();
@@ -372,15 +373,23 @@ export async function buildAsset(code, spec, { assets, registry }) {
   const bases = [];
   for (let level = 0; level < (spec.make ? spec.budget.length : 1); level++)
     bases.push(await prepare(spec, assets, level));
+  // A maker may shape the phone's model itself, where thinning or shrinking the good one is not enough.
+  const own = spec.make && (await import(`./make/${spec.make}.mjs`)).phone;
+  const phones = [];
+  for (let level = 0; own && level < spec.budget.length; level++) phones.push(await prepare(spec, assets, level, true));
   const folder = `${FOLDERS[spec.kind]}/${code}`;
   const written = new Map(); // sha256 -> [name, bytes]: identical results share one file
   const files = {};
   for (const tier of TIERS) {
     files[tier] = [];
     for (let level = 0; level < spec.budget.length; level++) {
-      const { bytes, triangles } = await variant(bases[spec.make ? level : 0].doc, spec, tier, level);
+      const phone = own && tier === 'low';
+      const base = phone ? phones[level] : bases[spec.make ? level : 0];
+      const { bytes, triangles } = await variant(base.doc, spec, tier, level);
       const hash = sha(bytes);
-      if (!written.has(hash)) written.set(hash, [`${tier}-${level}.glb`, bytes]);
+      // Beside a phone shape the others keep the file name they had, so that no entry built earlier loses its file.
+      const name = phone ? 'solid' : own && tier === 'mid' ? 'low' : tier;
+      if (!written.has(hash)) written.set(hash, [`${name}-${level}.glb`, bytes]);
       files[tier].push({ path: `${folder}/${written.get(hash)[0]}`, bytes: bytes.length, sha256: hash, triangles });
     }
   }
@@ -411,6 +420,6 @@ export async function buildAsset(code, spec, { assets, registry }) {
   }
   put(path.join(registry, `${code}.json`), json(entry));
   for (const file of fs.readdirSync(out))
-    if (/^(low|mid|high)-\d\.glb$/.test(file) && !names.has(file)) fs.rmSync(path.join(out, file));
+    if (/^(low|mid|high|solid)-\d\.glb$/.test(file) && !names.has(file)) fs.rmSync(path.join(out, file));
   return entry;
 }
