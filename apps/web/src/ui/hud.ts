@@ -145,6 +145,8 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
     waypoint.move(waited, player.position.x, player.position.z);
     waited = 0;
     follow?.(player.position.x, player.position.z);
+    // nothing is heard off the line, so where friends were says nothing any more
+    if (ctx.find('link')?.state !== 'in') map.friends([]);
     map.draw(player.position.x, player.position.z, player.yaw);
   };
 }
