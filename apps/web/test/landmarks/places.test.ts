@@ -171,8 +171,33 @@ test('Temurids museum: from the portal to the Quran stand, up the east stair and
   assert.ok(stand > 1.6 && stand < 2.2, `the stand stops the walker, at ${stand}`);
 });
 
+test('the choyxona: from its door to the samovar, not through the pool or out of the wall', () => {
+  const hall = read('blue-domes-inside');
+  const inside = hall.doors[0].inside;
+  // Metres from the cafe's own middle, as its outline is given.
+  const at = (x: number, z: number): [number, number] => [-1065.6 + x, 496.3 + z];
+  const solids = solidsFrom(inside.y, hall);
+  const w = walker(inside.x, inside.y, inside.z, inside.yaw);
+  w.grounded = true;
+  for (const [i, spot] of [at(7, 6), at(0, 7), at(-7, 1), at(-8, -8), at(-8.5, -11)].entries())
+    assert.ok(go(w, solids, spot) <= 0.25, `waypoint ${i} was not reached`);
+  assert.ok(go(w, solids, at(-9, -12.5), 10) > 0.6, 'the counter stops the walker');
+  const by = walker(...[at(1, 6)[0], inside.y, at(1, 6)[1]], 0);
+  by.grounded = true;
+  go(by, solidsFrom(inside.y, hall), at(1, 0), 10);
+  assert.ok(Math.hypot(by.x - at(1, 0)[0], by.z - at(1, 0)[1]) > 1.9, 'the pool stops the walker');
+  go(by, solidsFrom(inside.y, hall), at(1, 40), 30);
+  assert.ok(by.z < 496.3 + 20, `the wall stops the walker, at ${by.z - 496.3}`);
+});
+
 test('at every door one stands on a floor, clear of the walls', () => {
-  for (const each of [place, read('metro-navoiy'), read('chorsu-inside'), read('temurids-inside')])
+  for (const each of [
+    place,
+    read('metro-navoiy'),
+    read('blue-domes-inside'),
+    read('chorsu-inside'),
+    read('temurids-inside'),
+  ])
     for (const { inside } of each.doors) {
       const solids = solidsFrom(inside.y, each);
       assert.ok(Math.abs(solids.floor(inside.x, inside.z, inside.y) - inside.y) < 1e-6, 'a floor inside');
@@ -192,6 +217,7 @@ test('a hall above the ground is not drawn for someone standing in front of it',
   for (const [code, cx, cz] of [
     ['chorsu-inside', -3733, -1720],
     ['temurids-inside', -59.7, -264.6],
+    ['blue-domes-inside', -1065.6, 496.3],
   ] as const) {
     const hall = read(code);
     for (const { street, inside } of hall.doors) {

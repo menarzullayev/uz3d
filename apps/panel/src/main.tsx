@@ -1,0 +1,421 @@
+// The moderator's page: reports about players and appeals against sanctions. It is served beside the game, so the
+// sign-in made there is the one used here.
+import '../../web/src/ui/theme.css';
+import './panel.css';
+import { HTML_LANG } from '@uz3d/i18n';
+import { useEffect, useRef, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { KEY } from '../../web/src/net/ticket.ts';
+import {
+  type Appeal,
+  type Case,
+  type CaseFile,
+  client,
+  type Decision,
+  PER_PAGE,
+  type Report,
+  storedSession,
+  type Trouble,
+} from './api.ts';
+import { Lift, Sure, useSure, Verdict } from './verdict.tsx';
+import { lang, t } from './words.ts';
+
+// Chrome writes Uzbek dates like English ones; Russian writes them as Uzbek does
+const date = new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'ru', { dateStyle: 'short', timeStyle: 'short' });
+const when = (at: string) => date.format(new Date(at));
+/** Guests share their names: a question says the code as well. */
+const who = (name: string, code: string) => `${name} (${code})`;
+const call = client(import.meta.env.VITE_API_URL ?? '/api', storedSession);
+// signed out, or another account, in the game's window: nothing shown or still on its way here is theirs to see
+addEventListener('storage', (e) => {
+  if (e.key === KEY || e.key === null) location.reload();
+});
+// nor when the browser brings the page back as it was, after whatever was done elsewhere
+addEventListener('pageshow', (e) => {
+  if (e.persisted) location.reload();
+});
+
+const keyOf = (r: Report) => `${r.reporter} ${r.at}`;
+
+/** `fresh`: the reports that came in while the case was being read; they stand first. */
+function Reports({ reports, fresh }: { reports: Report[]; fresh?: ReadonlySet<string> }) {
+  const order = fresh
+    ? [...reports].sort((a, b) => Number(fresh.has(keyOf(b))) - Number(fresh.has(keyOf(a))))
+    : reports;
+  return (
+    <ul className="uz-list">
+      {order.map((r) => (
+        <li key={keyOf(r)} className="panel-item">
+          <p>
+            {fresh?.has(keyOf(r)) && <mark className="panel-new">{t('panel.new')}</mark>}{' '}
+            <b>{t(`near.category.${r.category}`)}</b>, {t(`panel.subject.${r.subject}`)}
+          </p>
+          {r.body ? <blockquote>{r.body}</blockquote> : <p className="panel-meta">{t('panel.nobody')}</p>}
+          <p className="panel-meta">{t('panel.from', { code: r.reporter, date: when(r.at) })}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Dossier({
+  file,
+  fresh,
+  busy,
+  decide,
+  lift,
+}: {
+  file: CaseFile;
+  fresh?: ReadonlySet<string>;
+  busy: boolean;
+  decide(d: Decision): void;
+  lift(sanction: string, reason: string): void;
+}) {
+  const head = useRef<HTMLHeadingElement>(null);
+  useEffect(() => head.current?.focus(), []);
+  return (
+    <article>
+      <h2 ref={head} tabIndex={-1}>
+        {file.name} <small>{file.player}</small>
+      </h2>
+      <Reports reports={file.reports} fresh={fresh} />
+      <h3>{t('panel.earlier')}</h3>
+      {!file.sanctions.length && <p className="panel-meta">{t('panel.earlier.none')}</p>}
+      <ul className="uz-list">
+        {file.sanctions.map((s) => (
+          <li key={s.id} className="panel-item">
+            <p>
+              <b>{t(`sanction.kind.${s.kind}`)}</b>
+              {s.reason.uz ? `: ${s.reason.uz}` : ''}
+            </p>
+            <p className="panel-meta">
+              {when(s.from)}
+              {s.until ? ` – ${when(s.until)}` : ''}
+              {s.revokedAt ? `. ${t('panel.revoked')}` : ''}
+            </p>
+            {!s.revokedAt && (!s.until || Date.parse(s.until) > Date.now()) && (
+              <Lift
+                name={who(file.name, file.player)}
+                what={t(`sanction.kind.${s.kind}`)}
+                busy={busy}
+                send={(reason) => lift(s.id, reason)}
+              />
+            )}
+          </li>
+        ))}
+      </ul>
+      {file.state === 'open' && (
+        <Verdict name={who(file.name, file.player)} latest={file.latest} busy={busy} send={decide} />
+      )}
+    </article>
+  );
+}
+
+function AppealItem({ a, busy, send }: { a: Appeal; busy: boolean; send(state: 'upheld' | 'overturned'): void }) {
+  const [pending, ask, back] = useSure<'upheld' | 'overturned'>();
+  return (
+    <li className="panel-item">
+      <h2>
+        {a.name} <small>{a.player}</small>
+      </h2>
+      <p>
+        <b>{t(`sanction.kind.${a.kind}`)}</b>
+        {a.reason.uz ? `: ${a.reason.uz}` : ''}
+      </p>
+      {a.reports.length > 0 && (
+        <details>
+          <summary>{t('panel.basis')}</summary>
+          {a.total > a.reports.length && (
+            <p className="panel-meta">{t('panel.basis.part', { shown: a.reports.length, total: a.total })}</p>
+          )}
+          <Reports reports={a.reports} />
+        </details>
+      )}
+      <p>
+        <b>{t('panel.appeal.says')}</b>
+      </p>
+      <blockquote>{a.body}</blockquote>
+      <p className="panel-meta">{when(a.at)}</p>
+      {a.own && <p>{t('panel.appeal.own')}</p>}
+      {pending && (
+        <Sure
+          question={t(`panel.sure.${pending}`, { name: who(a.name, a.player) })}
+          busy={busy}
+          yes={() => send(pending)}
+          no={back}
+        />
+      )}
+      {!a.own && (
+        <div className="panel-acts" hidden={!!pending}>
+          <button type="button" className="uz-btn" onClick={() => ask('upheld')}>
+            {t('panel.upheld')}
+          </button>
+          <button type="button" className="uz-btn" onClick={() => ask('overturned')}>
+            {t('panel.overturned')}
+          </button>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function Panel() {
+  // 'decided' holds what was decided, newest first: a mistake is taken back from there
+  const [tab, setTab] = useState<'cases' | 'decided' | 'appeals'>('cases');
+  const [page, setPage] = useState(0);
+  const [cases, setCases] = useState<Case[]>();
+  const [appeals, setAppeals] = useState<Appeal[]>();
+  const [open, setOpen] = useState<{ id: string; file: CaseFile; fresh?: ReadonlySet<string> }>();
+  const [trouble, setTrouble] = useState<Trouble | 'unsure'>();
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const status = useRef<HTMLParagraphElement>(null);
+  const rows = useRef(new Map<string, HTMLButtonElement>());
+  const last = useRef<string | undefined>(undefined);
+  // a case or a list that answers after something else was chosen is not shown
+  const opened = useRef(0);
+  const listed = useRef(0);
+  const turned = useRef(false);
+
+  const fail = (why: Trouble) => {
+    setTrouble(why);
+    // whoever may not look is shown nothing that was loaded before
+    if (why === 'signed-out' || why === 'stale' || why === 'not-moderator') {
+      setCases(undefined);
+      setAppeals(undefined);
+      setOpen(undefined);
+    }
+  };
+  /** The list of the open section, anew. Returns what went wrong. */
+  const load = async (): Promise<Trouble | undefined> => {
+    setTrouble(undefined);
+    setSaved(false);
+    const mine = ++listed.current;
+    if (tab === 'appeals') {
+      const a = await call<Appeal[]>('/mod/appeals');
+      if (mine !== listed.current) return;
+      if ('data' in a) return void setAppeals(a.data);
+      fail(a.trouble);
+      return a.trouble;
+    }
+    const a = await call<Case[]>(tab === 'cases' ? '/mod/cases' : `/mod/cases?state=done&page=${page}`);
+    if (mine !== listed.current) return;
+    if ('data' in a) return void setCases(a.data);
+    fail(a.trouble);
+    return a.trouble;
+  };
+  // every look is written to the audit log, so nothing is fetched on a timer
+  useEffect(() => {
+    void load();
+  }, [tab, page]);
+  // another page was asked for: the focus goes to its top
+  useEffect(() => {
+    if (!turned.current || !cases) return;
+    turned.current = false;
+    if (cases[0]) rows.current.get(cases[0].id)?.focus();
+  }, [cases]);
+  // after the drawing: an empty status line is not there to take the focus before
+  useEffect(() => {
+    if (saved || trouble) status.current?.focus();
+  }, [saved, trouble]);
+  // back from a case: the focus returns to where it came from
+  useEffect(() => {
+    if (!open && last.current) rows.current.get(last.current)?.focus();
+  }, [open]);
+
+  const look = async (id: string) => {
+    const mine = ++opened.current;
+    setTrouble(undefined);
+    setSaved(false);
+    const a = await call<CaseFile>(`/mod/cases/${id}`);
+    if (mine !== opened.current) return;
+    if (!('data' in a)) return fail(a.trouble);
+    last.current = id;
+    setOpen({ id, file: a.data });
+  };
+  const close = () => {
+    opened.current++;
+    setOpen(undefined);
+  };
+  const turn = (to: number) => {
+    turned.current = true;
+    setPage(to);
+    setCases(undefined);
+    close();
+  };
+  const send = async (path: `/${string}`, body: object) => {
+    opened.current++;
+    setBusy(true);
+    setTrouble(undefined);
+    setSaved(false);
+    const a = await call(path, body);
+    const why = 'trouble' in a ? a.trouble : undefined;
+    // the case stays, with what came in since it was read put first; the decision is asked anew
+    if (why === 'newer' && open) {
+      const b = await call<CaseFile>(`/mod/cases/${open.id}`);
+      if ('data' in b) {
+        const read = new Set(open.file.reports.map(keyOf));
+        const fresh = new Set(b.data.reports.map(keyOf).filter((k) => !read.has(k)));
+        setOpen({ id: open.id, file: b.data, fresh });
+        setTrouble(why);
+      } else fail(b.trouble);
+      return setBusy(false);
+    }
+    if (why && why !== 'gone' && why !== 'failed') {
+      fail(why);
+      return setBusy(false);
+    }
+    // decided here or elsewhere, or the answer was lost: the list says how it stands now
+    const again = await load();
+    // lost, and the list cannot be had either: the case stays, with what was typed
+    if (why !== 'failed' || !again) {
+      last.current = undefined;
+      setOpen(undefined);
+    }
+    if (!why) setSaved(true);
+    setTrouble(again ?? (why === 'failed' ? 'unsure' : why));
+    setBusy(false);
+  };
+
+  const list = tab === 'appeals' ? appeals : cases;
+  // both when a saved decision is followed by a list that cannot be had
+  const said = [saved && t('panel.saved'), trouble && t(`panel.${trouble}`)].filter(Boolean).join(' ');
+  const note = said || (list ? '' : t('panel.loading'));
+  return (
+    <>
+      <header className="panel-head">
+        <h1>{t('panel.title')}</h1>
+        <button type="button" className="uz-btn" disabled={busy} onClick={() => void load()}>
+          {t('panel.refresh')}
+        </button>
+      </header>
+      <div className="uz-ikat" />
+      <main className="panel" data-open={open ? '' : undefined}>
+        {trouble !== 'signed-out' && trouble !== 'stale' && trouble !== 'not-moderator' && (
+          <nav className="uz-seg panel-tabs" aria-label={t('panel.title')}>
+            {(['cases', 'decided', 'appeals'] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={tab === k}
+                disabled={busy}
+                onClick={() => {
+                  setTab(k);
+                  setPage(0);
+                  setCases(undefined);
+                  close();
+                }}
+              >
+                {t(`panel.${k}`)}
+              </button>
+            ))}
+          </nav>
+        )}
+        <p className="panel-status" role="status" ref={status} tabIndex={-1}>
+          {note}
+        </p>
+        {(trouble === 'signed-out' || trouble === 'stale') && (
+          <a className="uz-btn uz-btn--primary" href="../">
+            {t('panel.game')}
+          </a>
+        )}
+        {tab !== 'appeals' && cases && (
+          <div className="panel-cases">
+            <div className="panel-queue">
+              {!cases.length && <p>{t(tab === 'cases' ? 'panel.empty.cases' : 'panel.empty.decided')}</p>}
+              <ul className="uz-list">
+                {cases.map((c) => {
+                  const late = Date.parse(c.due) < Date.now();
+                  return (
+                    <li key={c.id}>
+                      <button
+                        type="button"
+                        className="uz-row panel-row"
+                        data-priority={c.priority}
+                        disabled={busy}
+                        aria-current={open?.id === c.id || undefined}
+                        ref={(e) => {
+                          if (e) rows.current.set(c.id, e);
+                          else rows.current.delete(c.id);
+                        }}
+                        onClick={() => void look(c.id)}
+                      >
+                        <span>
+                          <b>{c.name}</b> {c.player}
+                          <small>
+                            {t('panel.count', { n: Number(c.reports) })}
+                            {c.priority === 1 ? `. ${t('panel.urgent')}` : ''}
+                          </small>
+                          {c.at ? (
+                            <small>{t('panel.at', { date: when(c.at) })}</small>
+                          ) : (
+                            <small data-late={late || undefined}>
+                              {t(late ? 'panel.overdue' : 'panel.due', { date: when(c.due) })}
+                            </small>
+                          )}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {tab === 'decided' && (page > 0 || cases.length === PER_PAGE) && (
+                <div className="panel-acts">
+                  <button type="button" className="uz-btn" disabled={busy || !page} onClick={() => turn(page - 1)}>
+                    {t('panel.page.newer')}
+                  </button>
+                  <button
+                    type="button"
+                    className="uz-btn"
+                    disabled={busy || cases.length < PER_PAGE}
+                    onClick={() => turn(page + 1)}
+                  >
+                    {t('panel.page.older')}
+                  </button>
+                </div>
+              )}
+            </div>
+            <div className="panel-case">
+              {open ? (
+                <>
+                  <button type="button" className="uz-btn panel-back" disabled={busy} onClick={close}>
+                    {t('panel.back')}
+                  </button>
+                  <Dossier
+                    key={open.id}
+                    file={open.file}
+                    fresh={open.fresh}
+                    busy={busy}
+                    decide={(d) => void send(`/mod/cases/${open.id}`, { seen: open.file.latest, ...d })}
+                    lift={(id, reason) => void send(`/mod/sanctions/${id}/lift`, { reason })}
+                  />
+                </>
+              ) : (
+                cases.length > 0 && <p className="panel-meta">{t('panel.pick')}</p>
+              )}
+            </div>
+          </div>
+        )}
+        {tab === 'appeals' && appeals && (
+          <>
+            {!appeals.length && <p>{t('panel.empty.appeals')}</p>}
+            <ul className="uz-list">
+              {appeals.map((a) => (
+                <AppealItem
+                  key={a.id}
+                  a={a}
+                  busy={busy}
+                  send={(state) => void send(`/mod/appeals/${a.id}`, { state })}
+                />
+              ))}
+            </ul>
+          </>
+        )}
+      </main>
+    </>
+  );
+}
+
+document.documentElement.lang = HTML_LANG[lang];
+document.title = t('panel.title');
+createRoot(document.getElementById('panel')!).render(<Panel />);

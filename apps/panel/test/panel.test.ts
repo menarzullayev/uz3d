@@ -1,0 +1,155 @@
+// The whole page against a service that answers from memory.
+import assert from 'node:assert/strict';
+import test, { after } from 'node:test';
+import { translate } from '@uz3d/i18n';
+import { open } from './page.ts';
+
+const { page, vite } = await open();
+
+const report = (reporter: string, body: string) => ({
+  subject: 'behaviour',
+  category: 'threat',
+  body,
+  at: '2026-12-27T10:00:00Z',
+  reporter,
+});
+const sanction = {
+  id: 's1',
+  kind: 'text_mute',
+  reason: { uz: 'spam' },
+  from: '2026-12-27T10:00:00Z',
+  until: null,
+  revokedAt: null,
+};
+const row = { id: 'c1', priority: 1, due: '2030-01-01T00:00:00Z', player: 'CODE1', name: 'Mehmon 1', reports: '1' };
+const appeal = (id: string, own: boolean) => ({
+  id,
+  body: 'a joke',
+  at: '2026-12-27T10:00:00Z',
+  kind: 'suspension',
+  reason: {},
+  player: `CODE-${id}`,
+  name: 'Mehmon 1',
+  reports: [report('R1', 'said')],
+  total: 73,
+  own,
+});
+
+const AT = '2026-12-26T09:00:00Z';
+const posted: [string, unknown][] = [];
+let caseFile = {
+  player: 'CODE1',
+  name: 'Mehmon 1',
+  state: 'open',
+  latest: 'r1',
+  reports: [report('R1', 'old words')],
+  sanctions: [] as unknown[],
+};
+let refusal: string | undefined;
+let full = false;
+const asked: string[] = [];
+Object.assign(globalThis, {
+  fetch: async (url: string, o: RequestInit) => {
+    const path = url.replace('/api', '');
+    if (o.method === 'POST') {
+      posted.push([path, JSON.parse(o.body as string)]);
+      if (refusal) return new Response(JSON.stringify({ message: refusal }), { status: 409 });
+      return new Response(null, { status: 204 });
+    }
+    asked.push(path);
+    const answer = path.startsWith('/mod/cases/')
+      ? caseFile
+      : path.startsWith('/mod/appeals')
+        ? [appeal('a1', true), appeal('a2', false)]
+        : !path.includes('state=done')
+          ? [row]
+          : full && path.endsWith('page=0')
+            ? Array.from({ length: 100 }, (_, i) => ({ ...row, id: `d${i}`, at: AT }))
+            : [{ ...row, at: AT }];
+    return new Response(JSON.stringify(answer), { status: 200 });
+  },
+});
+page.localStorage.setItem('uz3d.session', 'tok');
+const host = document.body.appendChild(document.createElement('div'));
+host.id = 'panel';
+
+const { act } = await import('react');
+const settle = () => act(() => new Promise<void>((r) => setTimeout(r, 20)));
+await act(async () => {
+  await vite.ssrLoadModule('/src/main.tsx');
+});
+await settle();
+after(async () => {
+  await vite.close();
+  await page.happyDOM.close();
+});
+
+const en = (key: Parameters<typeof translate>[1], values?: Record<string, string | number>) =>
+  translate('en', key, values);
+const all = (query: string) => [...host.querySelectorAll(query)] as unknown as HTMLElement[];
+const press = async (text: string, within = 'button') => {
+  const found = all(within).find((e) => e.textContent?.includes(text));
+  assert.ok(found, `no button "${text}" in ${host.textContent}`);
+  await act(async () => found.click());
+  await settle();
+};
+
+test('a newer report stops "no breach": it stands first and the case stays open', async () => {
+  await press('CODE1', '.panel-row');
+  await press(en('panel.dismiss'));
+  assert.ok(all('.panel-sure legend')[0].textContent?.includes('(CODE1)'));
+  refusal = 'a newer report';
+  caseFile = { ...caseFile, latest: 'r2', reports: [...caseFile.reports, report('R2', 'new words')] };
+  await press(en('panel.confirm'));
+
+  assert.deepEqual(posted.at(-1), ['/mod/cases/c1', { seen: 'r1' }]);
+  assert.ok(host.textContent?.includes(en('panel.newer')));
+  const [first] = all('article .panel-item');
+  assert.ok(first.textContent?.includes('new words') && first.querySelector('.panel-new'), first.textContent ?? '');
+  refusal = undefined;
+});
+
+test('a sanction is lifted from a decided case, with a reason, once confirmed', async () => {
+  caseFile = { ...caseFile, state: 'decided', sanctions: [sanction] };
+  await press(en('panel.decided'));
+  await press('CODE1', '.panel-row');
+  assert.equal(all('.panel-verdict').length, 0);
+  await press(en('panel.overturned'));
+  const field = all('textarea')[0] as HTMLTextAreaElement;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')!.set!.call(field, 'by mistake');
+    field.dispatchEvent(new page.Event('input', { bubbles: true }) as unknown as Event);
+  });
+  const before = posted.length;
+  await press(en('panel.next'));
+  assert.equal(posted.length, before);
+  await press(en('panel.confirm'));
+  assert.deepEqual(posted.at(-1), ['/mod/sanctions/s1/lift', { reason: 'by mistake' }]);
+});
+
+test("one's own appeal cannot be decided; the other says whom it is about and how many reports there are", async () => {
+  await press(en('panel.appeals'));
+  const [mine, other] = all('li.panel-item').filter((li) => li.querySelector('h2'));
+  assert.ok(mine.textContent?.includes(en('panel.appeal.own')));
+  assert.equal(mine.querySelectorAll('.panel-acts button').length, 0);
+  assert.equal(other.querySelectorAll('.panel-acts button').length, 2);
+  assert.ok(other.textContent?.includes(en('panel.basis.part', { shown: 1, total: 73 })), other.textContent ?? '');
+  await act(async () => (other.querySelectorAll('.panel-acts button')[0] as HTMLButtonElement).click());
+  await settle();
+  assert.ok(all('.panel-sure legend')[0].textContent?.includes('(CODE-a2)'));
+});
+
+test('decided cases come newest first with their day, a hundred to a page', async () => {
+  full = true;
+  await press(en('panel.decided'));
+  assert.equal(asked.at(-1), '/mod/cases?state=done&page=0');
+  const day = new Intl.DateTimeFormat('en-GB', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(AT));
+  assert.ok(all('.panel-row')[0].textContent?.includes(en('panel.at', { date: day })));
+  const button = (text: string) => all('.panel-acts button').find((b) => b.textContent === text) as HTMLButtonElement;
+  assert.equal(button(en('panel.page.newer')).disabled, true);
+
+  await press(en('panel.page.older'));
+  assert.equal(asked.at(-1), '/mod/cases?state=done&page=1');
+  assert.equal(button(en('panel.page.older')).disabled, true);
+  assert.equal(document.activeElement, all('.panel-row')[0]);
+});
