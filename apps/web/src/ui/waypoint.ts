@@ -14,6 +14,8 @@ export function createWaypoint(
   /** Asked each time: the whole city's main roads arrive after the game has started. */
   streets: () => readonly { p: number[]; width: number }[],
   show: (target?: Spot, route?: readonly number[]) => void,
+  /** The player has asked for a way, and the mark stands. */
+  asked?: () => void,
 ) {
   let graph: ReturnType<typeof streetsOf> | undefined;
   let from: ReturnType<typeof streets> | undefined;
@@ -50,6 +52,7 @@ export function createWaypoint(
       route = [];
     }
     draw();
+    if (target) asked?.();
     return target !== undefined;
   };
   return {
