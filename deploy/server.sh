@@ -92,19 +92,26 @@ database() {
 }
 
 # What the backup container does for ever: one dump a day, named by the day, kept for 14 days. A failed one is tried
-# again in ten minutes. A database with no account in it is empty or lost: it is not saved, so it pushes nothing out.
+# again in ten minutes. `daily/seen` is how many accounts the last one held. A database with none, or with less than half
+# of them, is empty or lost and filling again (every update signs a guest in): nothing is saved, so nothing is pushed out.
 daily='umask 077
 rm -f /daily/*.part
 while :; do
   day=$(date +%Y%m%d)
-  if [ -z "$(find /daily -name "$day*.dump")" ] &&
-    [ "$(psql -h uz3d-db -U postgres -d uz3d -Atc "select count(*) > 0 from iam.account")" = t ]; then
-    f=/daily/$day.dump
-    if pg_dump -h uz3d-db -U postgres -Fc uz3d > "$f.part"; then
-      mv "$f.part" "$f"
-      find /daily -name "*.dump" -mtime +14 -delete
-    else
-      rm -f "$f.part"
+  if [ -z "$(find /daily -name "$day*.dump")" ]; then
+    n=$(psql -h uz3d-db -U postgres -d uz3d -Atc "select count(*) from iam.account")
+    seen=$(cat /daily/seen 2>/dev/null)
+    if [ "${n:-0}" -gt 0 ] && [ $((n * 2)) -ge "${seen:-0}" ]; then
+      f=/daily/$day.dump
+      if pg_dump -h uz3d-db -U postgres -Fc uz3d > "$f.part"; then
+        mv "$f.part" "$f"
+        echo "$n" > /daily/seen
+        find /daily -name "*.dump" -mtime +14 -delete
+      else
+        rm -f "$f.part"
+      fi
+    elif [ "${n:-0}" -gt 0 ]; then
+      echo "$n accounts, the last dump held $seen: nothing saved or removed; if that is right, remove daily/seen"
     fi
   fi
   sleep 600
@@ -192,8 +199,10 @@ tidy() {
     docker images "$name" --format '{{.Tag}}' | grep -Ev "$keep" | while read -r tag; do docker rmi "$name:$tag" >/dev/null; done || true
   done
   ls src | grep -Ev "$keep" | while read -r tag; do rm -rf "src/$tag"; done || true
-  # by age, not by number, and nothing while the database is empty: the dumps may be all there is
-  if [ "$(docker exec uz3d-db psql -U postgres -d uz3d -Atc "select count(*) > 0 from iam.account" 2>/dev/null)" = t ]; then
+  # by age, not by number, and by the rule of the daily loop: an empty or a lost database removes nothing
+  n=$(docker exec uz3d-db psql -U postgres -d uz3d -Atc "select count(*) from iam.account" 2>/dev/null) || n=0
+  seen=$(read_tag daily/seen)
+  if [ "${n:-0}" -gt 0 ] && [ $((n * 2)) -ge "${seen:-0}" ]; then
     find dumps -name '*.dump' -mtime +14 -delete
   fi
 }
@@ -227,15 +236,12 @@ drill() {
   [ "${accounts:-0}" -gt 0 ] || { echo "$file restores, but nobody has an account in it" >&2; exit 1; }
   [ -z "${2:-}" ] || upgrade "$2" uz3d-drill ||
     { echo "$file restores, but the migrations of $2 do not apply to it" >&2; exit 1; }
-  # the daily one is also held against the last that passed: a database that was lost and is filling again is not empty
-  if [ -z "$1" ]; then
-    before=$(read_tag drill.seen)
-    [ $((accounts * 2)) -ge "${before:-0}" ] || {
-      echo "$file has $accounts accounts, the last drill that passed saw $before; if that is right, remove drill.seen" >&2
-      exit 1
-    }
-    echo "$accounts" > drill.seen
-  fi
+  # the daily one is also held against what the last made by the loop held: a lost database is not empty for long
+  seen=$(read_tag daily/seen)
+  [ -n "$1" ] || [ $((accounts * 2)) -ge "${seen:-0}" ] || {
+    echo "$file has $accounts accounts, the last daily dump held $seen; if that is right, remove daily/seen" >&2
+    exit 1
+  }
   echo "$file restores: $found, $(($(date +%s) - begun)) s"
   docker rm -f -v uz3d-drill >/dev/null 2>&1 || true
 }
@@ -326,7 +332,7 @@ restore)
   failed=0
   replace "$file" "$current" || failed=1
   # an older dump may hold far fewer accounts, and rightly so
-  [ "$failed" = 1 ] || rm -f drill.seen
+  [ "$failed" = 1 ] || rm -f daily/seen
   docker start uz3d-backup >/dev/null
   { start "$current" && healthy; } || { echo "$current does not answer after the restore" >&2; exit 1; }
   [ "$failed" = 0 ] || { echo "$file could not be restored: the database is as it was" >&2; exit 1; }

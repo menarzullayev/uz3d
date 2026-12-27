@@ -32,8 +32,8 @@ case "$*" in
   *"uz3d-db pg_restore"*) grep -q sick && exit 1 ;;
   *"uz3d-drill psql"*) echo "6 migrations, $(cat ${unix(dir)}/accounts 2>/dev/null || echo 20) accounts, 20 players" ;;
   *"container inspect uz3d-db"*) [ -f ${unix(dir)}/no-container ] && exit 1 ;;
-  # does anybody have an account in the running database
-  *"exec uz3d-db psql"*) [ -f ${unix(dir)}/empty ] || echo t ;;
+  # how many accounts the running database has
+  *"exec uz3d-db psql"*) cat ${unix(dir)}/live 2>/dev/null || echo 20 ;;
 esac
 exit 0`,
   );
@@ -94,7 +94,7 @@ exit 0`,
   const backupLoop = (folder) => {
     const loop = /daily='([^']*)'/.exec(fs.readFileSync(script, 'utf8'))[1].replaceAll('/daily', unix(folder));
     stub('sleep', 'kill $PPID');
-    stub('psql', `[ -f ${unix(dir)}/empty ] || echo t`);
+    stub('psql', `cat ${unix(dir)}/live 2>/dev/null || echo 20`);
     stub('pg_dump', `echo loop-dump >> ${log}; [ -f ${unix(dir)}/no-dump ] && exit 1; echo dump`);
     spawnSync('sh', ['-c', `PATH="${unix(bin)}:$PATH" sh -c "$0"`, loop], { cwd: dir });
     stub('sleep', 'exit 0');
@@ -108,8 +108,9 @@ exit 0`,
     });
   /** How many accounts a dump holds, as the drill finds them. */
   const holds = (n) => fs.writeFileSync(path.join(dir, 'accounts'), `${n}\n`);
-  const unmake = (what) => fs.rmSync(path.join(dir, what));
-  return { run, read, bad, calls, running, version, make, unmake, holds, dumps, file, backupLoop, locked };
+  /** How many accounts the running database has. */
+  const has = (n) => fs.writeFileSync(path.join(dir, 'live'), `${n}\n`);
+  return { run, read, bad, calls, running, version, make, holds, has, dumps, file, backupLoop, locked };
 }
 
 test('an update keeps the one before it, and a rollback swaps the two', (t) => {
@@ -364,7 +365,7 @@ test('dumps are removed by their age, not by their number, and only after a good
   s.backupLoop(folder);
   const left = fs.readdirSync(folder);
   assert.ok(!left.includes('ancient.dump'), left.join());
-  assert.equal(left.length, 21, '20 recent ones and the new one, no half dump');
+  assert.equal(left.length, 22, '20 recent ones, the new one and the count, no half dump');
   const dumped = () => s.calls().split('loop-dump').length;
   const before = dumped();
   s.backupLoop(folder);
@@ -408,7 +409,7 @@ test('one run at a time: a second restore, drill or update is turned away', (t) 
   }
 });
 
-test('the drill fails on a dump with nobody in it, or with far fewer than the last one that passed', (t) => {
+test('the drill fails on a dump with nobody in it, or with far fewer than the last daily dump held', (t) => {
   const s = server(t);
   s.run('up', 'aaa');
   keep(s, 'daily/1.dump');
@@ -417,12 +418,11 @@ test('the drill fails on a dump with nobody in it, or with far fewer than the la
   assert.notEqual(nobody.code, 0, nobody.text);
   assert.notEqual(s.run('restore', 'daily/1.dump').code, 0, 'nor is it put back');
   assert.doesNotMatch(s.calls(), /rename to/);
-  s.holds(100);
-  assert.equal(s.run('drill').code, 0);
+  keep(s, 'daily/seen', '100\n');
   s.holds(49);
   const shrunk = s.run('drill');
   assert.notEqual(shrunk.code, 0, shrunk.text);
-  assert.match(shrunk.text, /49 accounts, the last drill that passed saw 100/);
+  assert.match(shrunk.text, /49 accounts, the last daily dump held 100/);
   assert.equal(s.run('drill', 'daily/1.dump').code, 0, 'a dump named by hand is not compared');
   assert.equal(s.run('restore', 'daily/1.dump').code, 0);
   assert.equal(s.run('drill').code, 0, 'after a restore the count starts again');
@@ -433,12 +433,36 @@ test('an empty database is not dumped and pushes nothing out, and the daily dump
   const folder = s.file('daily');
   keep(s, 'daily/ancient.dump');
   daysAgo(s.file('daily/ancient.dump'), 20);
-  s.make('empty');
+  s.has(0);
   s.backupLoop(folder);
   assert.deepEqual(fs.readdirSync(folder), ['ancient.dump']);
-  s.unmake('empty');
+  s.has(20);
   s.backupLoop(folder);
-  assert.match(fs.readdirSync(folder).join(), /^\d{8}\.dump$/);
+  assert.match(fs.readdirSync(folder).sort().join(), /^\d{8}\.dump,seen$/);
+  assert.equal(s.read('daily/seen'), '20');
+});
+
+test('a database that was lost and is filling again pushes nothing out', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  const folder = s.file('daily');
+  keep(s, 'daily/seen', '100\n');
+  for (const f of ['daily/ancient.dump', 'dumps/ancient.dump']) {
+    keep(s, f);
+    daysAgo(s.file(f), 20);
+  }
+  // the update's own health check signs a guest in, so it is never quite empty
+  s.has(1);
+  s.run('up', 'bbb');
+  s.backupLoop(folder);
+  assert.deepEqual(fs.readdirSync(folder).sort(), ['ancient.dump', 'seen']);
+  assert.ok(s.dumps().includes('ancient.dump'), s.dumps().join());
+  s.has(60);
+  s.run('up', 'ccc');
+  s.backupLoop(folder);
+  assert.ok(!fs.readdirSync(folder).includes('ancient.dump'));
+  assert.ok(!s.dumps().includes('ancient.dump'), s.dumps().join());
+  assert.equal(s.read('daily/seen'), '60');
 });
 
 test('dumps of updates are removed by their age, and not at all while the database is empty', (t) => {
@@ -447,10 +471,10 @@ test('dumps of updates are removed by their age, and not at all while the databa
   for (let i = 0; i < 12; i++) keep(s, `dumps/today-${i}.dump`);
   keep(s, 'dumps/ancient.dump');
   daysAgo(s.file('dumps/ancient.dump'), 20);
-  s.make('empty');
+  s.has(0);
   s.run('up', 'bbb');
   assert.ok(s.dumps().includes('ancient.dump'), s.dumps().join());
-  s.unmake('empty');
+  s.has(20);
   s.run('up', 'ccc');
   assert.ok(!s.dumps().includes('ancient.dump'), s.dumps().join());
   assert.ok(s.dumps().length >= 14, `all the young ones stay: ${s.dumps().join()}`);

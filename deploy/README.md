@@ -29,11 +29,11 @@ The page is at `http://<the computer's address>:8480`, on the home network only.
   it: erase them again.
 - Only one of restore, drill, update, rollback, backup and down runs at a time.
 - A drill fails on a dump with no account in it. The drill of the newest daily dump also fails when that one is older
-  than 26 hours, or holds less than half of the accounts of the last drill that passed (`~/uz3d/drill.seen`: remove it
-  when the drop is right).
-- One daily dump a day, and the dumps from before updates, are kept for 14 days; nothing is made or removed while the
-  database has no account. All of them lie on the same disk as the database, so a dead disk takes both. A copy
-  elsewhere needs a place to put it.
+  than 26 hours, or holds less than half of the accounts of the last one the daily loop made.
+- One daily dump a day, and the dumps from before updates, are kept for 14 days. Nothing is saved or removed while the
+  database has no account, or less than half of those of the last daily dump (`~/uz3d/daily/seen`): a lost database
+  must not push the good dumps out. If the drop is right, remove that file. All dumps lie on the same disk as the
+  database, so a dead disk takes both. A copy elsewhere needs a place to put it.
 - Before every update the database is dumped to `~/uz3d/dumps`, then the migrations run. A rollback changes the code
   only: the newer tables stay, and `db/README.md` says how to undo a migration.
 - Passwords and ticket keys are made on the server at the first update and stay in `~/uz3d/secrets`.
