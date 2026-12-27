@@ -1,5 +1,6 @@
 // The cars of everybody else (other players, parked ones, the server's traffic) and the lamps of all of them.
 import { Flag, MAX_SEEN } from '@uz3d/core';
+import { isPlate, plateFor } from '@uz3d/core/physics/plates';
 import { rideOf, VEHICLES, type VehicleKey } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
@@ -28,7 +29,8 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
     offset = new THREE.Matrix4(),
     one = new THREE.Vector3(1, 1, 1),
     up = new THREE.Vector3(0, 1, 0);
-  let time = 0;
+  let time = 0,
+    plated: number | undefined;
 
   /** The lit lamps of one car, by the `Flag` bits. */
   const light = (kind: string, car: THREE.Matrix4, flags: number) => {
@@ -57,10 +59,16 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
     const player = ctx.find('player'),
       mine = fleet.own(own);
     if (player && mine && !player.onFoot) light(mine, own, player.flags);
+    const link = ctx.find('link');
+    // The number the others see on this car: it follows from the id the server gave.
+    if (link?.id !== undefined && link.id !== plated) {
+      plated = link.id;
+      fleet.plate(plateFor(plated));
+    }
     const list: Parameters<Fleet['guests']>[0][number][] = [];
     const seen = new Set<number>(),
       hard: Solid[] = [];
-    for (const r of ctx.find('link')?.others() ?? []) {
+    for (const r of link?.others() ?? []) {
       // People are drawn by the life feature.
       if (r.flags & Flag.OnFoot || r.look.kind === 'walker') continue;
       const kind = r.look.model.replace(/^(car|bus)-/, '');
@@ -88,9 +96,11 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
         new THREE.Quaternion().setFromAxisAngle(up, r.yaw),
         one,
       );
+      // A number the plate cannot show (another shape, a letter it has not got) would come out as a wrong one.
+      const plate = r.look.plate && isPlate(r.look.plate) ? r.look.plate : plateFor(r.id);
       const { width, height, length } = fleet.info[kind];
       hard.push({ id: r.id, at: car.elements, half: [width / 2, height, length / 2], speed: r.speed });
-      list.push({ kind, at: car, paint: r.look.paint, spin: wheels.spin, steer: wheels.steer });
+      list.push({ kind, at: car, paint: r.look.paint, plate, spin: wheels.spin, steer: wheels.steer });
       if (r.flags) light(kind, car, r.flags);
     }
     for (const id of turning.keys()) if (!seen.has(id)) turning.delete(id);
