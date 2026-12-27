@@ -538,3 +538,31 @@ test('the pavement beside a place is the first spot off every road to its right'
   // Already off the road: no farther than asked.
   assert.deepEqual(kerb(100, -8, Math.PI / 2 + Math.PI, 1)!.map(Math.round), [100, -9]);
 });
+
+test('a long stretch with no listed stop is given stops, where the map has one of any route first', () => {
+  const at = Object.fromEntries(Array.from({ length: 31 }, (_, i) => [`n${i}`, [i * 200, 0] as [number, number]]));
+  const roads = new Roads(Array.from({ length: 30 }, (_, i) => road(`n${i}`, `n${i + 1}`, at, [2, 2], 'primary')));
+  const route = (path: number[], stops: string[]) => ({ ref: '1', path, stops });
+  const { lines } = realLines(roads, {
+    stops: [
+      { id: 'a', x: 100, z: 9 },
+      { id: 'b', x: 5900, z: 9 },
+      { id: 'another', x: 2900, z: 9 },
+    ],
+    bus: [route([10, 0, 5990, 0], ['a', 'b']), route([5990, 0, 10, 0], ['b', 'a'])],
+  });
+  const [{ ways, stops }] = lines;
+  const before = [0];
+  for (const w of ways) before.push(before.at(-1)! + w.length);
+  const odo = stops.map((s) => before[s.way] + s.at);
+  const gaps = odo.map((o, i) => (i + 1 < odo.length ? odo[i + 1] : odo[0] + before.at(-1)!) - o);
+  assert.ok(Math.max(...gaps) < 1700, `${gaps.map(Math.round)}`);
+  const x = stops.map((s) => {
+    const { line } = ways[s.way].edge;
+    return ways[s.way].forward ? line[0] + s.at : line[2] - s.at;
+  });
+  assert.ok(
+    x.some((v) => Math.abs(v - 2900) < 100),
+    `${x.map(Math.round)}`,
+  );
+});
