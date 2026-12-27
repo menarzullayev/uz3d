@@ -357,6 +357,10 @@ test("the menus' account service: sign in keeps the guest, sign out, the other a
   assert.equal((await call('/me', { method: 'GET', token: second })).status, 401);
   await menu.logout();
   await tickets(url, kept, fetch, locks)();
+  // what one session was told is not held against the next one: it is warned first
+  assert.deepEqual(await google('menu-player'), { ok: false, why: 'other-account' });
+  await menu.logout();
+  await tickets(url, kept, fetch, locks)();
   // the game makes a guest right after a sign-out, so signing out first never gets there: pressing again does
   assert.deepEqual(await google('menu-player'), { ok: false, why: 'other-account' });
   const left = kept.get();
@@ -375,6 +379,19 @@ test("the menus' account service: sign in keeps the guest, sign out, the other a
   kept.mark(false);
   await tickets(url, kept, fetch, locks)();
   assert.deepEqual(await menu.declareAge('1990-01-01'), { ok: false, why: 'switched' });
+  await menu.me();
+  kept.drop(kept.get());
+  await tickets(url, kept, fetch, locks)();
+  assert.equal(await menu.request('GET', '/me/consents'), 'switched', 'nor is anything else asked about it');
+  assert.equal(await menu.request('GET', '/me/consents'), 'switched', 'not on the second try either');
+  await menu.me();
+  assert.deepEqual(await menu.request('GET', '/me/consents'), { status: 200, data: [] });
+  const refused = await menu.request('POST', '/reports', {});
+  assert.equal(refused.status, 400);
+  assert.equal((await menu.request('DELETE', '/blocks/NOSUCHCODE')).status < 500, true);
+  await menu.logout();
+  assert.deepEqual(await menu.request('GET', '/me/consents'), { status: 401, data: undefined });
+  await tickets(url, kept, fetch, locks)();
   assert.equal((await menu.me()).declared, false, 'the other account is untouched');
 
   // the answer to a sign-in is lost after the service acted: no new guest takes the account's place

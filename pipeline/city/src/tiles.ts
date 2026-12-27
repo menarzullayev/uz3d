@@ -33,6 +33,7 @@ import { type Grid, loadGrid, sample, tileHeights } from './grid.ts';
 import type { Road } from './lift.ts';
 import type { Building } from './merge.ts';
 import { addBuilding, Mesh, meshHeight, PATH, type Point, ROAD, sides, terrainMesh } from './mesh.ts';
+import { writeOverview } from './overview.ts';
 import { covered, plant, SPECIES, type Tree } from './plant.ts';
 import { area, centroid } from './shapes.ts';
 import type { Source } from './sources.ts';
@@ -374,6 +375,8 @@ async function main() {
   const { areas, trees: mapped } = JSON.parse(fs.readFileSync(path.join(build, 'areas.json'), 'utf8')) as Areas;
   const graph = JSON.parse(fs.readFileSync(path.join(build, 'roads.json'), 'utf8')) as Graph & { roads: Road[] };
   const { roads } = graph;
+  // The map window of the client wants the whole city's main streets at once.
+  writeOverview(roads);
 
   const list: Source[] = JSON.parse(fs.readFileSync(path.join(project, 'sources.json'), 'utf8'));
   const day = list
