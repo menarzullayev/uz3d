@@ -227,6 +227,18 @@ test('strangers and garbage do not get in', async () => {
   assert.equal(health.ok, true);
 });
 
+test('a message larger than any honest one ends the line; the largest honest one is read', async () => {
+  const honest = await connect();
+  honest.say({ type: 'hello', protocol: PROTOCOL, token: 'x'.repeat(4096) });
+  await until(() => honest.slow.some((m) => m.type === 'welcome' || m.type === 'error'), 'the longest ticket');
+  assert.ok(!honest.slow.some((m) => m.type === 'error' && m.code === 'bad-message'));
+  honest.ws.close();
+  const big = await connect();
+  big.ws.send(new Uint8Array(6000));
+  await until(() => big.ws.readyState === WebSocket.CLOSED, 'hung up');
+  await until(() => server.world.bodies.size === 0, 'empty world');
+});
+
 test('features hear joins, messages and leaving; a broken one does not stop the city', async () => {
   assert.deepEqual(log.slice(0, 2), ['start clockwork', 'start jobs']);
   let finish = () => {};

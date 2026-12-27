@@ -20,8 +20,10 @@ export interface Identity {
   guest: boolean;
   /** Empty for a guest: the client writes its own word. */
   name: string;
-  /** What others report or block this player by. Guests have none. */
+  /** What others report or block this player by. */
   code?: string;
+  /** Of a member: what those who are not told `code` report by. New on every visit, so nobody is known by it. */
+  veil?: string;
   /** Said to be 18 or older. Boxes and the 18+ groups are closed for everybody else. */
   adult: boolean;
   /** Has not said how old they are: no chat, friendships or gifts until they have. */

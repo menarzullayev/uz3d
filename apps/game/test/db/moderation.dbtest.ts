@@ -157,7 +157,9 @@ async function city(o: Parameters<typeof moderationFeature>[0]) {
     // the token is the account; `guest:` before it says so
     identify: async (token) => {
       const guest = token!.startsWith('guest:');
-      return { account: token!.replace('guest:', ''), guest, name: 'x', code: 'code', adult: true };
+      const account = token!.replace('guest:', '');
+      const veil = guest ? {} : { veil: `veil-${account}` };
+      return { account, guest, name: 'x', code: 'code', ...veil, adult: true };
     },
     features: [
       moderationFeature(o),
@@ -250,10 +252,11 @@ test('a blocked pair sees the car, not the name, number and code; nothing that w
     viewer.slow.flatMap((m) => (m.type === 'seen' ? m.list : [])).findLast((l) => l.id === of.id);
   const told = async (viewer: (typeof lines)[number], of: (typeof lines)[number]) => {
     const l = await until(() => sees(viewer, of), 'seen');
-    return [l.name, !!l.plate, !!l.code];
+    return [l.name, !!l.plate, l.code?.startsWith('veil-') ? 'veil' : !!l.code];
   };
   const all = ['x', true, true];
-  const none = ['', false, false];
+  // nothing that says who: only the code of this visit, to report by
+  const none = ['', false, 'veil'];
   assert.deepEqual([await told(A, B), await told(B, A)], [none, none]);
   // the guest is not marked for whoever blocked them; they do not learn who the other is
   assert.deepEqual([await told(C, D), await told(D, C)], [all, none]);

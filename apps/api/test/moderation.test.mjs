@@ -582,6 +582,22 @@ test('a guest is reported and muted like anybody, and may log out', async () => 
   assert.equal((await post('/auth/logout', bad.token)).status, 204);
 });
 
+test('a member is reported by the code of a visit, which those who are not told their code get', async () => {
+  const [me, them] = [await guest(), await guest()];
+  const visit = async () => {
+    const { ticket } = (await post('/game/ticket', them.token)).body;
+    return JSON.parse(Buffer.from(ticket.split('.')[0], 'base64url'));
+  };
+  assert.equal((await visit()).veil, undefined, 'a guest has one code, of the visit already');
+  await db.query(`update iam.account set state = 'active' where id = $1`, [them.id]);
+  const [first, second] = [await visit(), await visit()];
+  assert.equal(first.code, them.code);
+  assert.match(first.veil, SEALED);
+  assert.notEqual(first.veil, second.veil);
+  assert.equal((await report(me, { code: first.veil }, 'other', 'rams me')).status, 201);
+  assert.equal((await rows('select 1 from social.report where target_account_id = $1', [them.id])).length, 1);
+});
+
 test('nothing tells that two codes are one person, or whose they were after signing in', async () => {
   const [me, them] = [await guest(), await guest()];
   const visit = async () => {

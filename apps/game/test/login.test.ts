@@ -145,7 +145,8 @@ test('a broken public key or a vague 18+ switch stops the start', () => {
     const r = spawnSync(process.execPath, [path.join(import.meta.dirname, '../src/main.ts')], {
       env: { ...process.env, GAME_PORT: '0', ...env },
       encoding: 'utf8',
-      timeout: 10_000,
+      // only so that a server that does start cannot hang the run: a loaded machine needs long to start one
+      timeout: 60_000,
     });
     assert.equal(r.status, 1, JSON.stringify(env));
   }

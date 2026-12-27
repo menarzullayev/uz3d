@@ -10,6 +10,8 @@ export interface Ticket {
   name: string;
   /** iam.account public code. */
   code?: string;
+  /** Of a member: a code of this visit alone, for whoever is not told `code` and must still be able to report them. */
+  veil?: string;
   /** Not logged in with any provider yet. */
   guest: boolean;
   age: 'teen' | 'adult';
@@ -21,7 +23,7 @@ export interface Ticket {
   expires: number;
 }
 export const TICKET_SECONDS = 60;
-/** A genuine ticket is about 450 characters; anything longer is not worth a signature check. */
+/** A genuine ticket is under 900 characters; anything longer is not worth a signature check. */
 const LONGEST = 1024;
 
 function ed25519(key: KeyObject): KeyObject {
