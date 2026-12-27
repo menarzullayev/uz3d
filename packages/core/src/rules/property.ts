@@ -104,8 +104,14 @@ export const deedLimit = (level: number) =>
   Math.min(PROPERTY.most, PROPERTY.base + Math.floor(level / PROPERTY.perLevels));
 
 const CELL = 64;
+/** What the rules ask of the city's buildings: a list in memory, or tiles read as they are needed. */
+export interface BuildingIndex {
+  get(id: string): Building | undefined;
+  /** The building whose wall is nearest, within reach. */
+  nearest(x: number, z: number): Building | undefined;
+}
 /** Buildings by id and by place. */
-export function buildingIndex(buildings: readonly Building[]) {
+export function buildingIndex(buildings: readonly Building[]): BuildingIndex {
   const byId = new Map<string, Building>();
   const cells = new Map<string, Building[]>();
   for (const b of buildings) {
@@ -125,8 +131,7 @@ export function buildingIndex(buildings: readonly Building[]) {
   }
   return {
     get: (id: string) => byId.get(id),
-    /** The building whose wall is nearest, within reach. */
-    nearest(x: number, z: number): Building | undefined {
+    nearest(x, z) {
       let best: Building | undefined;
       let far: number = PROPERTY.reach;
       for (const b of cells.get(`${Math.floor(x / CELL)}:${Math.floor(z / CELL)}`) ?? []) {
