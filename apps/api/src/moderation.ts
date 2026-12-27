@@ -101,6 +101,8 @@ const LIFT = z.strictObject({ reason: words(1000) });
 const CASES = z.enum(['open', 'assigned', 'decided', 'appealed', 'closed', 'done']).default('open');
 const PAGE = z.coerce.number().int().min(0).max(100_000).default(0);
 const PER_PAGE = 100;
+/** Of one exact name; names are not unique, and this is not a list to go through. */
+const MOST_NAMED = 10;
 
 @Injectable()
 export class Moderation {
@@ -122,6 +124,50 @@ export class Moderation {
       .executeTakeFirst();
     if (!a) throw new NotFoundException('no such player');
     return a.id;
+  }
+
+  /**
+   * The card of the player with this code, or of those with exactly this name: for who moderates, and each card shown is
+   * logged. No birth date, nothing of how they sign in or from where, and no lasting code of a guest.
+   */
+  async cards(s: Session, by: { code: string } | { name: string }, ip: string) {
+    await may(this.db.q, s, 'moderation.read');
+    const byCode = 'code' in by ? await this.player(this.db.q, by.code) : undefined;
+    if (byCode === s.account) throw new ForbiddenException('a card about you is for somebody else');
+    // shortcut: no index on the name, only staff ask; add one when the table is read in hundreds of thousands
+    const found = await this.db.q
+      .selectFrom('iam.account as a')
+      .innerJoin('iam.profile as p', 'p.account_id', 'a.id')
+      .select(['a.id', 'a.public_code as code', 'a.state', 'p.display_name as name'])
+      .select((e) =>
+        e
+          .selectFrom('social.report')
+          .select(({ fn }) => fn.countAll<string>().as('n'))
+          .whereRef('target_account_id', '=', 'a.id')
+          // as in the cases: a report that joined none is shown to nobody
+          .where('case_id', 'is not', null)
+          .as('reports'),
+      )
+      .where((e) =>
+        byCode ? e('a.id', '=', byCode) : e('p.display_name', '=', (by as { name: string }).name.normalize()),
+      )
+      .where('a.state', '<>', 'deleted')
+      .where('a.id', '<>', s.account)
+      .orderBy('a.created_at', 'desc')
+      .limit(MOST_NAMED + 1)
+      .execute();
+    const players = [];
+    for (const { id, code, reports, ...shown } of found.slice(0, MOST_NAMED)) {
+      // written before anything is answered: no card is seen unlogged
+      await this.audit(this.db.q, s, 'moderation.player', 'account', id, { by: 'code' in by ? 'code' : 'name' }, ip);
+      players.push({
+        ...shown,
+        code: shown.state === 'guest' ? undefined : code,
+        reports: Number(reports),
+        sanctions: await this.sanctions({ id: s.id, account: id }),
+      });
+    }
+    return { players, more: found.length > MOST_NAMED };
   }
 
   /**

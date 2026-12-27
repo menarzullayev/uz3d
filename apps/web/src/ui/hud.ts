@@ -19,6 +19,10 @@ declare module '../engine/feature.ts' {
     /** The small map: a place to go to and the way there (x, z, x, z, ... in metres). `show()` alone clears both. */
     minimap: { show(target?: readonly [number, number], route?: readonly number[]): void };
   }
+  interface Events {
+    /** A way was asked for, on the map or by the play panel: only the last one asked stays on the screen. */
+    'way:asked': 'map' | 'play';
+  }
 }
 
 /** Metres a tile's picture reaches past the tile, so that wide roads are not cut at its edge. */
@@ -136,7 +140,15 @@ export function startHud(
   const map = startMap(byId('map') as HTMLCanvasElement, pictures);
   ctx.provide('minimap', { show: map.show });
 
-  const waypoint = createWaypoint(() => streets, map.mark);
+  const waypoint = createWaypoint(
+    () => streets,
+    map.mark,
+    () => ctx.emit('way:asked', 'map'),
+  );
+  ctx.on('way:asked', (by) => {
+    const at = ctx.find('player')?.position;
+    if (by === 'play' && at) waypoint.set(undefined, at.x, at.z);
+  });
   // the places the player has been to, as the game server tells: only there can one be taken for a fare
   let found: ReadonlySet<string> = new Set();
   // Listened to from the moment the server places the player, which comes before the album. This starts before the line

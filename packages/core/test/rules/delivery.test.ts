@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FRAGILE, fareFor, playEvent } from '../../src/rules/index.ts';
+import { FRAGILE, fareFor, PARCEL, playEvent } from '../../src/rules/index.ts';
 import { town } from './town.ts';
 
 /** Orders until one with the wanted cargo comes, accepts it and loads the parcel. */
@@ -124,7 +124,7 @@ test('a late parcel is delivered without the bonus', () => {
   t.loiter(t.job().secondsLeft! - 200);
   t.drive(t.job().target);
   assert.equal(t.job().state, 'done');
-  assert.equal(t.job().tip, 0);
+  assert.equal(t.job().tip, Math.round((t.job().fare * PARCEL.whole) / 500) * 500, 'whole, but late');
 });
 
 test('one job at a time, of either kind', () => {
@@ -132,4 +132,35 @@ test('one job at a time, of either kind', () => {
   t.command('ask', 'delivery');
   t.command('ask', 'taxi');
   assert.deepEqual(t.refusals(), ['busy']);
+});
+
+/** A plain delivery long enough to have a second parcel on its way. */
+function long() {
+  for (;;) {
+    const t = load(false);
+    if (t.job().side) return t;
+  }
+}
+
+test('the second parcel waits halfway: taken, it is paid with the first; passed, it is not', () => {
+  const t = long();
+  const side = t.job().side!;
+  assert.equal(side.taken, false);
+  assert.equal(side.fare, Math.round((t.job().fare * PARCEL.side) / 500) * 500);
+  t.drive(side.at);
+  assert.deepEqual([t.job().state, t.job().side!.taken], ['picked_up', true]);
+  t.drive(t.job().target);
+  assert.equal(t.job().state, 'done');
+  assert.equal(t.job().earned, t.job().fare + t.job().tip! + side.fare);
+  const without = long();
+  without.drive(without.job().target);
+  assert.equal(without.job().earned, without.job().fare + without.job().tip!);
+});
+
+test('a parcel without a dent is tipped on top of the bonus for time', () => {
+  const t = load(false);
+  t.drive(t.job().target);
+  const { fare, tip } = t.job();
+  const part = (share: number) => Math.round((fare * share) / 500) * 500;
+  assert.equal(tip, part(0.15) + part(PARCEL.whole));
 });
