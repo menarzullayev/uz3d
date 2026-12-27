@@ -92,6 +92,9 @@ const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).tr
 if (!adb('shell', 'dumpsys', 'power').includes('mWakefulness=Awake'))
   throw new Error('the phone screen is off: wake and unlock it, then run again');
 
+// Named before the build: the checkout may move on while this run waits and measures. "+" marks uncommitted code.
+const commit =
+  git('rev-parse', '--short', 'HEAD') + (git('status', '--porcelain', '--', 'apps', 'packages') ? '+' : '');
 const { build, preview } = await import(pathToFileURL(createRequire(path.join(web, 'package.json')).resolve('vite')));
 // Its own build folder: another build of apps/web would empty dist while this one is being served.
 const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uz3d-phone-'));
@@ -143,7 +146,6 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK'])
 let result;
 let device;
 let before;
-let completed = false;
 try {
   device = adb('shell', 'getprop', 'ro.product.model');
   before = temperature();
@@ -229,18 +231,16 @@ try {
     result = { ...m, loadSeconds, frames: 240, fps: +(1000 / m.ms).toFixed(1) };
   } else result = await until('window.result');
   if (errors.length) throw new Error(`the page failed: ${errors[0]}`);
+  if (!(result.fps > 0)) throw new Error('the page gave no frame rate');
   result = { ...result, ...(await value(ABOUT)) };
   if (!result.visible) throw new Error('the tab was not on screen, so the numbers are worthless');
-  completed = true;
 } finally {
   await cleanup();
 }
-if (!completed) process.exit(1);
 
 const run = {
   date: new Date().toISOString(),
-  // "+" marks uncommitted code: such a run does not count for what is usual.
-  commit: git('rev-parse', '--short', 'HEAD') + (git('status', '--porcelain', '--', 'apps', 'packages') ? '+' : ''),
+  commit,
   device,
   tempBefore: before,
   tempAfter: temperature(),
@@ -248,7 +248,8 @@ const run = {
   accepted: flag('accept') ? 1 : 0,
   ...result,
 };
-const { warnings, slower } = judge(history, run);
+// Read again: a run that was waited for may have added to it.
+const { warnings, slower } = judge(read(file), run);
 if (!flag('no-save')) append(file, run);
 console.log(
   `${run.device}, ${run.tier}: ${run.fps} fps (95% of frames within ${run.p95ms} ms), ${run.calls} draw calls, ` +

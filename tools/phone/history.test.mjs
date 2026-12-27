@@ -28,6 +28,9 @@ test('a run survives the file', () => {
   assert.equal(a.commit, 'abc1234');
   assert.equal(b.fps, 40);
   assert.equal(b.query, '');
+  // What comes back from the file is still the same kind of run.
+  append(file, run(40, { device: 'Redmi, A5', query: 'ids=1,2' }));
+  assert.equal(judge(read(file), run(31, { device: 'Redmi, A5', query: 'ids=1,2' })).slower, true);
   fs.rmSync(path.dirname(file), { recursive: true });
 });
 

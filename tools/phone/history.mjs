@@ -9,6 +9,8 @@ const COLUMNS =
     ',',
   );
 const TEXT = new Set(['date', 'commit', 'device', 'tier', 'screen', 'query']);
+/** A comma would shift every later column. */
+const cell = (v) => String(v).replaceAll(',', ' ');
 
 export function read(file) {
   if (!fs.existsSync(file)) return [];
@@ -21,14 +23,15 @@ export function read(file) {
 
 export function append(file, run) {
   if (!fs.existsSync(file)) fs.writeFileSync(file, `${COLUMNS.join(',')}\n`);
-  fs.appendFileSync(file, `${COLUMNS.map((c) => String(run[c]).replaceAll(',', ' ')).join(',')}\n`);
+  fs.appendFileSync(file, `${COLUMNS.map((c) => cell(run[c])).join(',')}\n`);
 }
 
 const median = (v) => {
   const s = [...v].sort((a, b) => a - b);
   return (s[Math.floor((s.length - 1) / 2)] + s[Math.ceil((s.length - 1) / 2)]) / 2;
 };
-const same = (a, b) => ['device', 'tier', 'frames', 'screen', 'query'].every((k) => a[k] === b[k]);
+// A run fresh from the phone still has its commas, the ones from the file do not.
+const same = (a, b) => ['device', 'tier', 'frames', 'screen', 'query'].every((k) => cell(a[k]) === cell(b[k]));
 
 /**
  * Why this run is bad news (`warnings`, empty when it is fine) and whether it is slower than it used to be.
