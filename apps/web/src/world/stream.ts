@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Ctx } from '../engine/feature.ts';
+import { roadMaterial } from './asphalt.ts';
 import { facadeMaterial } from './facades.ts';
 import type { Instances, Mesh, World } from './prototype.ts';
 import { distance, evict, plan, type View } from './select.ts';
@@ -23,8 +24,8 @@ const ASSETS = 'assets/';
 const DRAWN = ['terrain', 'buildings', 'roads'] as const satisfies Layer[];
 /** Per tier: how early tiles are split, and how much graphics memory the city may hold, bytes. */
 const TIERS = { low: [1, 250e6], mid: [1.3, 600e6], high: [1.6, 1500e6] } as const;
-/** Two vertices and three indices a triangle; a building's vertex also carries its place on the facade. */
-const BYTES_PER_TRIANGLE = { terrain: 60, roads: 60, buildings: 76 };
+/** Two vertices and three indices a triangle; a wall's and a road's vertex also says what is drawn there. */
+const BYTES_PER_TRIANGLE = { terrain: 60, roads: 76, buildings: 76 };
 const AT_ONCE = 6;
 /** A tile that did not arrive is asked for again after this many seconds. */
 const RETRY = 15;
@@ -56,7 +57,7 @@ export async function startStreaming(ctx: Ctx) {
     buildings: facadeMaterial(ctx.stage.surface({ vertexColors: true, roughness: 0.9 }), {
       value: ctx.params.has('night') ? 1 : 0,
     }),
-    roads: ctx.stage.surface({ vertexColors: true, roughness: 0.95 }),
+    roads: roadMaterial(ctx.stage.surface({ vertexColors: true, roughness: 0.95 })),
   };
   // Drawn over the ground it lies on.
   Object.assign(materials.roads, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });

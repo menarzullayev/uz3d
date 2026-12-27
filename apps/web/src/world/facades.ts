@@ -20,8 +20,8 @@ export function facadeMaterial(material: THREE.Material, night: { value: number 
     shader.uniforms.facades = { value: texture };
     shader.uniforms.night = night;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float _facade; varying float vFacade;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFacade = _facade;');
+      .replace('#include <common>', '#include <common>\nattribute float _code; varying float vFacade;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFacade = _code;');
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
