@@ -253,7 +253,7 @@ export async function openSaves(url: string, file: string) {
          select $1::uuid, $2::uuid, 'accepted', to_timestamp($3::bigint / 1000.0)
          where (select count(*) from iam.account where id in ($1::uuid, $2::uuid) and state in ('active', 'suspended')) = 2
            and not exists (select from iam.block
-             where (account_id, blocked_id) in (($1::uuid, $2::uuid), ($2::uuid, $1::uuid)))
+             where guest_code = '' and (account_id, blocked_id) in (($1::uuid, $2::uuid), ($2::uuid, $1::uuid)))
            and not exists (select from social.friendship
              where (requester_id, addressee_id) in (($1::uuid, $2::uuid), ($2::uuid, $1::uuid)))`,
         [c.player, c.friend, at],
