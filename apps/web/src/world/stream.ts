@@ -8,6 +8,7 @@ import { roadMaterial } from './asphalt.ts';
 import { facadeMaterial } from './facades.ts';
 import type { Instances, Mesh, World } from './prototype.ts';
 import { distance, evict, plan, type View } from './select.ts';
+import { startTrees } from './trees.ts';
 import { createUploads } from './upload.ts';
 
 const ASSETS = 'assets/';
@@ -179,15 +180,18 @@ export async function startStreaming(ctx: Ctx) {
   const city = startWorld(await start);
   ctx.provide('world', city);
   city.stats.tiles = loaded.size;
-  // The cars, people and landmarks of the first picture are still to come: the far tiles leave them the line.
+  // The cars, people and landmarks of the first picture are still to come: the far tiles and the trees leave them the line.
+  let trees: ((dt: number) => void) | undefined;
   ctx.on('ready', () => {
     starting = false;
     pump();
+    trees = startTrees(ctx, manifest, ASSETS);
   });
 
   let since = 0;
   return (dt: number) => {
     uploads.step();
+    trees?.(dt);
     clock += dt;
     since += dt;
     if (since < 0.2) return;
