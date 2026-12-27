@@ -273,6 +273,22 @@ export function logicTiles(roads: Road[], buildings: Building[], rules: Pick<Gra
   return tiles;
 }
 
+/**
+ * A level is built one north-south strip of the city at a time, this wide: the meshes of all of it at once do not fit
+ * in memory. Every tile is at most this wide, so each lies in one strip.
+ */
+const STRIP = TILE * 2 ** (LEVELS - 1);
+
+/** The westmost and eastmost x of [x, z, ...]. */
+export function extent(line: number[]): [number, number] {
+  let [west, east] = [Infinity, -Infinity];
+  for (let i = 0; i < line.length; i += 2) {
+    west = Math.min(west, line[i]);
+    east = Math.max(east, line[i]);
+  }
+  return [west, east];
+}
+
 /** Every tile of a level over the grid. */
 function* tilesOver(g: Grid, level: number): Generator<TileId> {
   const size = TILE * 2 ** level;
@@ -314,6 +330,7 @@ async function main() {
   const total = Array.from({ length: LEVELS }, (_, l) => [...tilesOver(grid, l)].length).reduce((a, b) => a + b);
   let done = 0;
   let last = 0;
+  const spans = roads.map((r) => extent(r.line));
   for (let level = 0; level < LEVELS; level++) {
     const byTile = new Map<string, Building[]>();
     for (const b of buildings) {
@@ -324,43 +341,53 @@ async function main() {
       if (bucket) bucket.push(b);
       else byTile.set(key, [b]);
     }
-    const streets = roadMeshes(grid, roads, level, graph.zebras);
-    for (const t of tilesOver(grid, level)) {
-      const key = tileKey(t);
-      const meshes: [Layer, Mesh | undefined][] = [
-        ['terrain', terrainMesh(grid, t)],
-        ['roads', streets.get(`roads ${key}`)],
-        ['underground', streets.get(`underground ${key}`)],
-      ];
-      const own = byTile.get(key);
-      if (own) {
-        const mesh = new Mesh(level < 2);
-        const { x, z } = tileBounds(t);
-        for (const b of own) {
-          const [cx, cz] = centroid(b.rings[0]);
-          addBuilding(mesh, b, level, x, z, meshHeight(grid, level, cx, cz) - sample(grid, cx, cz));
+    for (let west = Math.floor(grid.x0 / STRIP) * STRIP; west < grid.x0 + (grid.w - 1) * grid.step; west += STRIP) {
+      // Whatever comes near the strip: a junction just outside it still decides where a kerb inside it stops.
+      const near = ([from, to]: [number, number]) => to > west - 200 && from < west + STRIP + 200;
+      const streets = roadMeshes(
+        grid,
+        roads.filter((_, i) => near(spans[i])),
+        level,
+        graph.zebras.filter(([x]) => near([x, x])),
+      );
+      for (const t of tilesOver(grid, level)) {
+        if (tileBounds(t).x < west || tileBounds(t).x >= west + STRIP) continue;
+        const key = tileKey(t);
+        const meshes: [Layer, Mesh | undefined][] = [
+          ['terrain', terrainMesh(grid, t)],
+          ['roads', streets.get(`roads ${key}`)],
+          ['underground', streets.get(`underground ${key}`)],
+        ];
+        const own = byTile.get(key);
+        if (own) {
+          const mesh = new Mesh(level < 2);
+          const { x, z } = tileBounds(t);
+          for (const b of own) {
+            const [cx, cz] = centroid(b.rings[0]);
+            addBuilding(mesh, b, level, x, z, meshHeight(grid, level, cx, cz) - sample(grid, cx, cz));
+          }
+          meshes.push(['buildings', mesh]);
         }
-        meshes.push(['buildings', mesh]);
-      }
-      for (const [layer, mesh] of meshes) {
-        if (!mesh?.triangles) continue;
-        const bytes = await glb(mesh);
-        write(drawPath(layer, t, aside), bytes);
-        let [low, high] = [Infinity, -Infinity];
-        for (let i = 1; i < mesh.position.length; i += 3) {
-          low = Math.min(low, mesh.position[i]);
-          high = Math.max(high, mesh.position[i]);
+        for (const [layer, mesh] of meshes) {
+          if (!mesh?.triangles) continue;
+          const bytes = await glb(mesh);
+          write(drawPath(layer, t, aside), bytes);
+          let [low, high] = [Infinity, -Infinity];
+          for (let i = 1; i < mesh.position.length; i += 3) {
+            low = Math.min(low, mesh.position[i]);
+            high = Math.max(high, mesh.position[i]);
+          }
+          const table = (layers[layer] ??= {});
+          table[key] = [bytes.length, mesh.triangles, round(low), round(high)];
         }
-        const table = (layers[layer] ??= {});
-        table[key] = [bytes.length, mesh.triangles, round(low), round(high)];
-      }
-      done++;
-      if (elapsed() - last >= 10) {
-        last = elapsed();
-        const eta = (elapsed() / done) * (total - done);
-        console.log(
-          `Progress: ${done}/${total} (${((100 * done) / total).toFixed(1)}%) level ${level}, elapsed ${elapsed().toFixed(0)} s, ETA ${eta.toFixed(0)} s`,
-        );
+        done++;
+        if (elapsed() - last >= 10) {
+          last = elapsed();
+          const eta = (elapsed() / done) * (total - done);
+          console.log(
+            `Progress: ${done}/${total} (${((100 * done) / total).toFixed(1)}%) level ${level}, elapsed ${elapsed().toFixed(0)} s, ETA ${eta.toFixed(0)} s`,
+          );
+        }
       }
     }
   }

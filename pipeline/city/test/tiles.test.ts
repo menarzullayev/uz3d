@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Grid } from '../src/grid.ts';
 import type { Road } from '../src/lift.ts';
-import { clear, logicTiles, pieces, roadMeshes, shown, showsRoad } from '../src/tiles.ts';
+import { clear, extent, logicTiles, pieces, roadMeshes, shown, showsRoad } from '../src/tiles.ts';
 
 test('a road is cut where it leaves a tile and both sides share a node', () => {
   const road = { id: '7:0', a: 'a', b: 'b', line: [240, 10, 250, 10, 264, 10, 270, 10, 264, 10] } as Road;
@@ -85,4 +85,8 @@ test('a place is clear when no carriageway runs there, over bridges aside', () =
   const road = (line: number[], bridge: boolean) => ({ line, bridge, drive: true, width: 6 }) as unknown as Road;
   const free = clear([road([0, 0, 8, 0], false), road([100, 100, 108, 100], true)]);
   assert.ok(!free(4, 3) && free(4, 5) && free(104, 100));
+});
+
+test('a line spans from its westmost to its eastmost point', () => {
+  assert.deepEqual(extent([5, 100, -3, 200, 9, -50]), [-3, 9]);
 });
