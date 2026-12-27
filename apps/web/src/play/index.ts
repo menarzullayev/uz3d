@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import type { Feature } from '../engine/feature.ts';
 import { createAlbum } from './album.ts';
 import { createEstateCard } from './estate.ts';
-import { ribbon } from './ribbon.ts';
+import { onRoad, ribbon } from './ribbon.ts';
 import { createShopCard } from './shop.ts';
 import { createFriendsCard } from './social.ts';
 
@@ -208,9 +208,15 @@ const play: Feature = {
       const height = ctx.find('ground') ?? (() => undefined);
       // Away from the car, or before its tile has come, the player's own height is the best guess.
       const here = player ? (height(player.position.x, player.position.z) ?? player.position.y - 0.6) : 0;
-      if (job) marker.position.set(job.target[0], height(job.target[0], job.target[1]) ?? here, job.target[1]);
+      // The route ends at the target, so its last height is the target's: the marker stays under a bridge there.
+      if (job)
+        marker.position.set(
+          job.target[0],
+          onRoad(height(job.target[0], job.target[1]), job.heights?.at(-1)) ?? here,
+          job.target[1],
+        );
       line.geometry.dispose();
-      line.geometry = ribbon(job?.route ?? [], 1.8, height, here);
+      line.geometry = ribbon(job?.route ?? [], 1.8, height, here, job?.heights);
       layAt = performance.now() + 3000;
     };
 
