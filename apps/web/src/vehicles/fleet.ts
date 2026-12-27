@@ -83,8 +83,8 @@ export async function loadFleet(
     uHurt: { value: -1 },
     uDamage: { value: new THREE.Vector4() },
     uHalf: { value: new THREE.Vector3(1, 1, 2) },
-    /** Height of the front and of the rear number plate of the player's model. */
-    uPlate: { value: new THREE.Vector2() },
+    /** The player's model's number plates: height and distance from the middle of the front one, then of the rear. */
+    uPlate: { value: new THREE.Vector4() },
   };
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, hurt);
@@ -99,8 +99,9 @@ export async function loadFleet(
             smoothstep( uHalf.z - .8, uHalf.z, position.z ), smoothstep( uHalf.z - .8, uHalf.z, -position.z ),
             smoothstep( uHalf.x - .4, uHalf.x, position.x ), smoothstep( uHalf.x - .4, uHalf.x, -position.x ) );
           // the body behind a number plate stays whole: the plate is a mesh of its own and would hang in the air
-          in_.xy *= max( smoothstep( .3, .42, abs( position.x ) ),
-            smoothstep( .09, .2, abs( position.y - ( position.z > 0. ? uPlate.x : uPlate.y ) ) ) );
+          vec2 plate = position.z > 0. ? uPlate.xy : uPlate.zw;
+          in_.xy *= max( max( smoothstep( .3, .42, abs( position.x ) ), smoothstep( .09, .2, abs( position.y - plate.x ) ) ),
+            smoothstep( .15, .3, abs( abs( position.z ) - plate.y ) ) );
           float fold = .55 + .45 * sin( position.x * 9. + position.y * 13. ) * sin( position.z * 11. + position.y * 7. );
           transformed.z += ( in_.y - in_.x ) * .28 * fold;
           transformed.x += ( in_.w - in_.z ) * .16 * fold;
@@ -112,7 +113,7 @@ export async function loadFleet(
       )
       .replace(
         '#include <color_pars_vertex>',
-        '#include <color_pars_vertex>\nattribute vec4 _surf; varying vec4 vSurf; varying vec3 vPaint; varying float vUp;\nuniform int uHurt; uniform vec4 uDamage; uniform vec3 uHalf; uniform vec2 uPlate; varying float vHurt, vBroken; varying vec3 vBody;',
+        '#include <color_pars_vertex>\nattribute vec4 _surf; varying vec4 vSurf; varying vec3 vPaint; varying float vUp;\nuniform int uHurt; uniform vec4 uDamage; uniform vec3 uHalf; uniform vec4 uPlate; varying float vHurt, vBroken; varying vec3 vBody;',
       )
       .replace(
         '#include <color_vertex>',
@@ -373,8 +374,9 @@ export async function loadFleet(
       hurt.uHurt.value = mine;
       hurt.uDamage.value.set(...p.damage);
       hurt.uHalf.value.set(info[mineKind].width / 2, info[mineKind].height, info[mineKind].length / 2);
-      const plate = spots.get(mineKind);
-      if (plate) hurt.uPlate.value.set(plate.frontY, plate.backY);
+      // A model without plates is dented all over.
+      const at = spots.get(mineKind);
+      hurt.uPlate.value.set(at?.frontY ?? -1e3, at?.front ?? 0, at?.backY ?? -1e3, at?.back ?? 0);
       CORNERS.forEach((c, i) =>
         wheel(POOL * 4 + i, mineKind, `${mineFine}${c}` as Corner, B, p.spin, i < 2 ? p.steer : 0, -p.susp[i]),
       );
