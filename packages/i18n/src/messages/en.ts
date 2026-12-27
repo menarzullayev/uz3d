@@ -444,7 +444,8 @@ export default {
   'panel.saved': 'The decision is saved.',
   'panel.signed-out': 'Sign in to the game with a moderator account, then reload this page.',
   'panel.not-moderator': 'This account is not a moderator.',
-  'panel.own-case': 'Another moderator decides this: it is about you, you reported it, or you gave the sanction.',
+  'panel.own-case':
+    'Another moderator decides this one: it is about you, you have reported this player, or you gave the sanction.',
   'panel.gone': 'This has already been decided.',
   'panel.unsure': 'No answer came back. Check the list to see whether the decision was saved.',
   'panel.failed': 'The service did not answer. Try again.',

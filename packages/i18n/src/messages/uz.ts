@@ -439,7 +439,7 @@ export default {
   'panel.signed-out': 'Öyinga nazoratçi hisobi bilan kiring, keyin bu sahifani yangilang.',
   'panel.not-moderator': 'Bu hisobda nazoratçi huquqi yöq.',
   'panel.own-case':
-    'Bu işni boşqa nazoratçi hal qiladi: u özingiz haqingizda, özingiz şikoyat qilgansiz yoki jazoni özingiz bergansiz.',
+    'Bu işni boşqa nazoratçi hal qiladi: u özingiz haqingizda, bu öyinçi ustidan özingiz şikoyat qilgansiz yoki jazoni özingiz bergansiz.',
   'panel.gone': 'Bu iş allaqaçon hal qilingan.',
   'panel.unsure': 'Javob kelmadi. Qaror saqlanganini röyxatdan tekşiring.',
   'panel.failed': 'Xizmat javob bermadi. Yana urinib köring.',
