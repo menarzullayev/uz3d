@@ -19,7 +19,8 @@ const ssh = (command, from) =>
     });
     from?.pipe(child.stdin);
     child.on('error', fail);
-    child.on('exit', (code) => (code ? fail(new Error(`the server said no (${code})`)) : ok()));
+    // the server has already said why
+    child.on('exit', (code) => (code ? process.exit(code) : ok()));
   });
 /** Runs a program here and unpacks what it writes over there. */
 const send = async (program, args, unpack) => {

@@ -121,9 +121,10 @@ up)
     echo "version $tag does not answer:" >&2
     for c in uz3d-game uz3d-api uz3d-web; do echo "--- $c" >&2; docker logs --tail 20 "$c" >&2 || true; done
     if [ -n "$current" ]; then
-      start "$current"
-      healthy || echo "and $current does not answer either" >&2
-      echo "back on $current" >&2
+      # with the script that came with that version: the new one may be what is wrong
+      if sh "$base/server.sh" back "$current"; then echo "back on $current" >&2; else
+        echo "and $current does not answer either" >&2
+      fi
     fi
     exit 1
   fi
@@ -132,6 +133,10 @@ up)
   cp "src/$tag/deploy/server.sh" server.sh 2>/dev/null || true
   tidy
   echo "running $tag at $url"
+  ;;
+back) # used by a failing update only
+  start "$2"
+  healthy
   ;;
 rollback)
   current=$(read_tag current)

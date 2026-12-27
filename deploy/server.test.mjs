@@ -27,17 +27,30 @@ esac
 for a in "$@"; do case "$a" in uz3d-app:*) [ "$1" = run ] && echo "\${a#uz3d-app:}" > ${unix(dir)}/running ;; esac; done
 exit 0`,
   );
+  // Signing in as a browser does also needs the account service to know the page's address.
   stub(
     'curl',
-    `echo "curl $*" >> ${log}\ngrep -qx "$(cat ${unix(dir)}/running)" ${unix(dir)}/bad 2>/dev/null && exit 22; echo '{"failures":0}'`,
+    `echo "curl $*" >> ${log}
+grep -qx "$(cat ${unix(dir)}/running)" ${unix(dir)}/bad 2>/dev/null && exit 22
+case "$*" in *"-X POST"*) grep -q API_CORS_ORIGINS api.env || exit 22 ;; esac
+echo '{"failures":0}'`,
   );
   stub('python3', `echo "migrate $*" >> ${log}`);
   stub('ip', 'echo "1.1.1.1 via 192.0.2.1 dev eth0 src 192.0.2.2 uid 1000"');
   stub('sleep', 'exit 0');
   const base = path.join(dir, 'uz3d');
+  /** The deploy script a version carries, when it is not the one in the repository. */
+  const changed = new Map();
+  const version = (tag, change) => changed.set(tag, change(fs.readFileSync(script, 'utf8')));
   const run = (...args) => {
-    for (const tag of args[0] === 'up' ? [args[1]] : []) fs.mkdirSync(path.join(base, 'src', tag), { recursive: true });
-    const r = spawnSync('sh', ['-c', `PATH="${unix(bin)}:$PATH" sh "$0" "$@"`, unix(script), ...args], {
+    // as staging.mjs does: an update runs the script it brought, everything else the one the server keeps
+    let file = path.join(base, 'server.sh');
+    if (args[0] === 'up') {
+      file = path.join(base, 'src', args[1], 'deploy/server.sh');
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, changed.get(args[1]) ?? fs.readFileSync(script, 'utf8'));
+    }
+    const r = spawnSync('sh', ['-c', `PATH="${unix(bin)}:$PATH" sh "$0" "$@"`, unix(file), ...args], {
       env: { ...process.env, UZ3D_DIR: unix(base), UZ3D_HEALTH_TRIES: '2' },
       encoding: 'utf8',
     });
@@ -53,7 +66,7 @@ exit 0`,
   const bad = (tag) => fs.appendFileSync(path.join(dir, 'bad'), `${tag}\n`);
   const calls = () => fs.readFileSync(path.join(dir, 'calls'), 'utf8');
   const running = () => fs.readFileSync(path.join(dir, 'running'), 'utf8').trim();
-  return { run, read, bad, calls, running };
+  return { run, read, bad, calls, running, version };
 }
 
 test('an update keeps the one before it, and a rollback swaps the two', (t) => {
@@ -72,6 +85,17 @@ test('an update that does not answer is taken back, and the command fails', (t) 
   const r = s.run('up', 'bbb');
   assert.equal(r.code, 1, r.text);
   assert.deepEqual([s.read('current'), s.running()], ['aaa', 'aaa']);
+});
+
+test('a version whose own script is at fault is undone with the script of the version before', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  s.version('bbb', (text) => text.replace(' "API_CORS_ORIGINS=$url"', ''));
+  const r = s.run('up', 'bbb');
+  assert.equal(r.code, 1, r.text);
+  assert.match(r.text, /back on aaa/);
+  assert.doesNotMatch(r.text, /either/);
+  assert.match(s.read('api.env'), /API_CORS_ORIGINS/);
 });
 
 test('the database is saved before it is changed, and only our containers are touched', (t) => {
