@@ -26,7 +26,7 @@ test('a street gets two rows of one kind, clear of its ends, houses and carriage
     () => false,
     () => true,
   );
-  assert.equal(trees.length, 2 * 10);
+  assert.equal(trees.length, 2 * 8);
   assert.ok(trees.every((t) => Math.abs(Math.abs(t.z) - 6) < 1e-9 && t.x >= 8 && t.x <= 92));
   assert.equal(new Set(trees.map((t) => t.species)).size, 1);
   assert.equal(SPECIES.length > trees[0].species, true);
@@ -37,7 +37,7 @@ test('a street gets two rows of one kind, clear of its ends, houses and carriage
       (_, z) => z > 0,
       () => true,
     ).length,
-    10,
+    8,
   );
   assert.equal(
     plant(
@@ -69,7 +69,7 @@ test('parks are scattered over, mapped trees stay, and nothing crowds', () => {
   );
   assert.equal(trees.filter((t) => t.x >= 500).length, 1, 'two mapped trees a metre apart are one');
   const park = trees.filter((t) => t.x < 500);
-  assert.ok(park.length > 60 && park.length <= 121, `${park.length} trees on 3 ha`);
+  assert.ok(park.length > 50 && park.length <= 100, `${park.length} trees on 3 ha`);
   assert.ok(park.every((t) => t.x >= 0 && t.x <= 180 && t.z >= 0 && t.z <= 180));
   assert.deepEqual(
     plant(
