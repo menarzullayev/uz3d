@@ -24,6 +24,7 @@ let ring: (loudness: number) => void;
 
 const landmarks: Feature = {
   name: 'landmarks',
+  late: true,
   start(ctx) {
     const { scene, renderer, quality } = ctx.stage;
     const library = createLibrary(renderer);

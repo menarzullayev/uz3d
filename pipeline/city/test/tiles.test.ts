@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import type { Grid } from '../src/grid.ts';
 import type { Road } from '../src/lift.ts';
-import { clear, extent, logicTiles, pieces, replaced, roadMeshes, shown, showsRoad } from '../src/tiles.ts';
+import { clear, extent, logicTiles, pieces, replaced, roadMeshes, shown, showsRoad, unknown } from '../src/tiles.ts';
 
 test('a road is cut where it leaves a tile and both sides share a node', () => {
   const road = { id: '7:0', a: 'a', b: 'b', line: [240, 10, 250, 10, 264, 10, 270, 10, 264, 10] } as Road;
@@ -135,4 +135,9 @@ test('buildings that a landmark stands in for are read from its registry entry',
   assert.deepEqual([...replaced(folder)], ['w1', 'r2']);
   assert.equal(replaced(path.join(folder, 'none')).size, 0);
   fs.rmSync(folder, { recursive: true });
+});
+
+test('an id that no building of the city has is named', () => {
+  const buildings = [{ id: 'w1' }, { id: 'r5.0' }, { id: 'o77-a' }];
+  assert.deepEqual(unknown(new Set(['w1', 'r5', 'o77-a', 'w2']), buildings), ['w2']);
 });
