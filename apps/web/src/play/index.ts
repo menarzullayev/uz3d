@@ -7,6 +7,7 @@ import type { PlayCommand, PlayEvent } from '@uz3d/core/rules/messages';
 import * as THREE from 'three';
 import type { Feature } from '../engine/feature.ts';
 import { createAlbum } from './album.ts';
+import { clock } from './ask.ts';
 import { createEstateCard } from './estate.ts';
 import { onRoad, ribbon } from './ribbon.ts';
 import { createShopCard } from './shop.ts';
@@ -306,7 +307,7 @@ const play: Feature = {
       // Positive yaw turns left on screen, positive CSS rotation turns right.
       arrow.style.transform = `rotate(${player.yaw - Math.atan2(dx, dz)}rad)`;
       far.textContent = t('play.distance', { metres: Math.round(Math.hypot(dx, dz)) });
-      left.textContent = t('play.seconds', { seconds: Math.max(0, Math.ceil((deadline - now) / 1000)) });
+      left.textContent = `⏳ ${clock(Math.max(0, Math.ceil((deadline - now) / 1000)))}`;
     };
   },
   update(dt) {
