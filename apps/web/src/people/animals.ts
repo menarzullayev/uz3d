@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { beast, PART } from './beasts.ts';
 import { giveWay, type Mover } from './dodge.ts';
 import { random } from './looks.ts';
-import { type Around, close, number, onRoad, type Road, within } from './mahalla.ts';
+import { type Around, barred, close, nearby, number, onRoad, type Road, within } from './mahalla.ts';
 
 export type Species = 'pigeon' | 'myna' | 'cat' | 'dog';
 const SPECIES: readonly Species[] = ['pigeon', 'myna', 'cat', 'dog'];
@@ -28,6 +28,8 @@ export interface Home {
   z: number;
   dx: number;
   dz: number;
+  /** The yard walls and waters round its beat: it is not pushed over them. */
+  barriers?: Pick<Around, 'walls' | 'water'>;
 }
 export interface Animal {
   home: Home;
@@ -135,6 +137,8 @@ export function step(a: Animal, dt: number, movers: Mover[], rnd: () => number) 
   }
   // A bird has flown off before anything reaches it; the others step aside as passers-by do.
   if (!bird(home.kind)) [x, z] = giveWay(a, { x, z }, movers, dt);
+  // Not through a wall or into the water, whoever comes.
+  if (home.barriers && barred(x, z, home.barriers, 0.3)) [x, z] = [a.x, a.z];
   a.x = x;
   a.z = z;
 }
@@ -143,7 +147,12 @@ export function step(a: Animal, dt: number, movers: Mover[], rnd: () => number) 
 const EVERY = 50;
 
 /** A cat, a dog or two mynas at one place in three along the pavements of a residential street. */
-export function homesOf({ id, width, line }: Road, outlines: number[][], roads: Road[] = []): Home[] {
+export function homesOf(
+  { id, width, line }: Road,
+  outlines: number[][],
+  roads: Road[] = [],
+  ground: Pick<Around, 'walls' | 'water'> = {},
+): Home[] {
   const out: Home[] = [];
   let next = random(number(`animals ${id}`))() * EVERY;
   let from = 0;
@@ -162,18 +171,21 @@ export function homesOf({ id, width, line }: Road, outlines: number[][], roads: 
       const z = line[i + 1] + dz * (next - from) + dx * off;
       const walls = outlines.filter((ring) => close(ring, x, z, HABITS[kind].beat));
       const near = roads.filter((r) => close(r.line, x, z, HABITS[kind].beat + r.width));
+      const barriers = nearby(ground, x, z, HABITS[kind].beat + 1);
       const taken = (at: number) => {
         const [px, pz] = [x + dx * at, z + dz * at];
         // The carriageway only: a street's pavements, its own too, are where they live.
         return (
-          walls.some((ring) => within(px, pz, ring)) || near.some((r) => onRoad(px, pz, { ...r, lanes: undefined }))
+          walls.some((ring) => within(px, pz, ring)) ||
+          near.some((r) => onRoad(px, pz, { ...r, lanes: undefined })) ||
+          barred(px, pz, barriers, 0.6)
         );
       };
       // Its whole beat, looked at every metre or so: a street may not slip between.
       const { beat } = HABITS[kind];
       if (Array.from({ length: 19 }, (_, k) => (beat * (k - 9)) / 9).some(taken)) continue;
       for (let n = 0; n < (kind === 'myna' ? 2 : 1); n++)
-        out.push({ key: `${id} ${spot} ${n}`, kind, x: x + dx * n * 0.6, z: z + dz * n * 0.6, dx, dz });
+        out.push({ key: `${id} ${spot} ${n}`, kind, x: x + dx * n * 0.6, z: z + dz * n * 0.6, dx, dz, barriers });
     }
     from += length;
   }
@@ -354,8 +366,8 @@ export function startAnimals(
   function choose() {
     if (land.version !== built) {
       built = land.version;
-      const { homes, outlines, roads } = land.around();
-      streets = homes.flatMap((road) => homesOf(road, outlines, roads));
+      const around = land.around();
+      streets = around.homes.flatMap((road) => homesOf(road, around.outlines, around.roads, around));
     }
     const { x, z } = camera.position;
     const known = new Map(there.map((a) => [a.home.key, a]));

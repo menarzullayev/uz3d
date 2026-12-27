@@ -70,6 +70,15 @@ export async function createApp(issuers = configuredIssuers()): Promise<NestFast
       if (requests.take(network(req.ip))) return done();
       reply.code(429).send({ statusCode: 429, message: 'too many requests' });
     });
+  // The staff's routes are for the network of the house. The proxy keeps them from the internet; behind a proxy they
+  // also ask for the word that only its house port says, so that one broken rule there does not open them. Asked of
+  // the route that was matched, not of the address as it was written.
+  if (process.env.API_TRUST_PROXY)
+    fastify.addHook('onRequest', (req, reply, done) => {
+      if (/^\/(mod|staff)(\/|$)/.test(req.routeOptions.url ?? '') && req.headers['x-uz3d-house'] !== '1')
+        reply.code(404).send({ statusCode: 404, message: 'Not Found' });
+      else done();
+    });
   app.useGlobalPipes(new StandardSchemaValidationPipe());
   // the game page is served from another origin; no cookies are used, so no credentials are allowed across
   const origins = process.env.API_CORS_ORIGINS?.split(',').filter(Boolean);

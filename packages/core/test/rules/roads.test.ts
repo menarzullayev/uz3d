@@ -216,6 +216,18 @@ test('a point that is nowhere, in the streets or asked about, spoils nothing els
   );
 });
 
+test('places may be asked for on wide streets only, and a way says how much of it is not', () => {
+  const s = streetsOf([{ line: [0, 0, 100, 0], wide: true }, { line: [100, 0, 100, 300] }]);
+  for (const r of [0, 0.3, 0.7, 0.99]) assert.equal(s.pick(0, 0, 0, 500, () => r, true)![1], 0);
+  assert.equal(s.narrow!(s.way([0, 0], [100, 300])!.line), 300);
+  assert.equal(s.narrow!(s.way([0, 0], [100, 0])!.line), 0);
+});
+
+test('a city road of seven metres or more is wide', () => {
+  const road = (width: number) => cityRoads([{ drive: true, lanes: [1, 1], line: [0, 0, 100, 0], width }])[0].wide;
+  assert.deepEqual([road(14), road(7), road(6)], [true, true, undefined]);
+});
+
 test('no streets, no places', () => {
   const s = streetsOf([]);
   assert.equal(s.pick(0, 0, 0, 1000, Math.random), undefined);

@@ -259,12 +259,23 @@ export function createPlay(o: PlayOptions) {
     if (!album.photos.size) return 'photo';
   };
 
+  /** Whether this would be a newcomer's first ride: it is made short and easy. */
+  const first = (seat: Seat, kind: JobKind) => (kind === 'taxi' || kind === 'delivery') && goalOf(seat) === 'job';
+
   const goalEvent = (seat: Seat): PlayEvent => {
     const step = goalOf(seat);
     seat.goal = step;
-    if (step !== 'find') return { type: 'goal', step };
-    const way = o.streets.way([seat.car.x, seat.car.z], [FIRST.x, FIRST.z]);
-    return { type: 'goal', step, target: [Math.round(FIRST.x), Math.round(FIRST.z)], route: drawn(way).route };
+    // For the picture, the way leads back to the nearest place already reached: one may have driven on since.
+    const far = (p: { x: number; z: number }) => Math.hypot(p.x - seat.car.x, p.z - seat.car.z);
+    const place =
+      step === 'find'
+        ? FIRST
+        : step === 'photo'
+          ? PLACES.filter((p) => p.kind !== 'metro' && seat.album.found.has(p.code)).sort((a, b) => far(a) - far(b))[0]
+          : undefined;
+    if (!place) return { type: 'goal', step };
+    const way = o.streets.way([seat.car.x, seat.car.z], [place.x, place.z]);
+    return { type: 'goal', step, target: [Math.round(place.x), Math.round(place.z)], route: drawn(way).route };
   };
 
   const albumOf = ({ album }: Seat): PlayEvent => ({
@@ -693,7 +704,7 @@ export function createPlay(o: PlayOptions) {
         const open = cmd.kind === 'race' ? openRace(seat.car, now) : undefined;
         seat.job = open
           ? joinRace(open, o.newId(), seat.car, now)
-          : offerJob(cmd.kind, o.newId(), seat.car, o.streets, o.random, now);
+          : offerJob(cmd.kind, o.newId(), seat.car, o.streets, o.random, now, first(seat, cmd.kind));
         if (seat.job) seat.job.untimed = !seat.done.has(cmd.kind);
         return seat.job ? o.send(id, [report(seat, seat.job, now)]) : refuse('no-ride-here');
       }

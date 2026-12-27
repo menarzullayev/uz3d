@@ -700,5 +700,43 @@
         "date": "2026-12-27"
       }
     ]
+  },
+  "prop-gate-2": {
+    "kind": "prop",
+    "name": {
+      "uz": "Öyma yoğoç darvoza",
+      "ru": "Резные деревянные ворота",
+      "en": "Carved wooden gate"
+    },
+    "make": "gates",
+    "style": "wood",
+    "budget": [400, 60],
+    "texture": 1024,
+    "source": [
+      {
+        "title": "Carved wooden gate (own model, pipeline/assets/make/gates.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-28"
+      }
+    ]
+  },
+  "prop-gate-3": {
+    "kind": "prop",
+    "name": {
+      "uz": "Naqşli temir darvoza",
+      "ru": "Расписные железные ворота",
+      "en": "Painted iron gate"
+    },
+    "make": "gates",
+    "style": "iron",
+    "budget": [400, 60],
+    "texture": 1024,
+    "source": [
+      {
+        "title": "Painted iron gate (own model, pipeline/assets/make/gates.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-28"
+      }
+    ]
   }
 }
