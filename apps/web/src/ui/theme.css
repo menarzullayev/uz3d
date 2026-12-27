@@ -293,6 +293,14 @@ button.uz-row:hover {
   accent-color: var(--uz-sign);
 }
 
+/* Buttons side by side that each do something of their own. */
+.uz-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 0 14px;
+}
+
 /* One choice of a few: radio buttons side by side. */
 .uz-seg {
   display: flex;

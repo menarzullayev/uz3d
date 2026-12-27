@@ -86,7 +86,7 @@ export function createChat(parts: ChatParts, send: (text: string) => boolean, lo
     if (mine) {
       said.dataset.mine = '';
       pending.shift();
-    }
+    } else button.dataset.new = ''; // somebody is talking: the button to answer comes onto the screen (hud.css)
     // one who has scrolled up to read is not pulled down by a new line
     const below = !opened() || log.scrollHeight - log.scrollTop - log.clientHeight < 40;
     log.appendChild(said);
