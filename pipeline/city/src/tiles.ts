@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
+import { setTimeout } from 'node:timers/promises';
 import {
   cityManifest,
   drawPath,
@@ -418,7 +419,16 @@ async function main() {
   });
   // Only what this script wrote before under the same name.
   fs.rmSync(path.join(city, version), { recursive: true, force: true });
-  fs.renameSync(path.join(city, aside), path.join(city, version));
+  // Windows refuses while anything, an antivirus for one, still reads a file in the folder: ask again for a minute.
+  for (let tries = 1; ; tries++) {
+    try {
+      fs.renameSync(path.join(city, aside), path.join(city, version));
+      break;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EPERM' || tries === 60) throw e;
+      await setTimeout(1000);
+    }
+  }
   write('city/manifest.json', JSON.stringify(manifest));
 
   const stats: Record<string, object> = {};
