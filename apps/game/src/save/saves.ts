@@ -33,6 +33,17 @@ function within<T>(ms: number, work: Promise<T>): Promise<T> {
   return Promise.race([work, limit]).finally(() => clearTimeout(late));
 }
 
+/** An opening written without its payment (by the server of before, while a deploy) is tied to it when one fits one. */
+const TIE_OPENINGS = `with fits as (
+  select o.id as opening, e.id as entry,
+    count(*) over (partition by o.id) as entries, count(*) over (partition by e.id) as openings
+  from game.loot_opening o
+  join game.wallet w on w.player_id = o.player_id
+  join game.wallet_entry e on e.wallet_id = w.id and e.reason = 'loot_box' and e.created_at = o.created_at
+  where o.wallet_entry_id is null and not exists (select from game.loot_opening x where x.wallet_entry_id = e.id))
+update game.loot_opening o set wallet_entry_id = f.entry from fits f
+where o.id = f.opening and f.entries = 1 and f.openings = 1`;
+
 /**
  * shortcut: one game server for one database. Balances and owners live in its memory, so a second one could spend the
  * same money; the database then refuses, into `.failed`. Regions need shared state first.
@@ -116,22 +127,33 @@ export async function openSaves(url: string, file: string) {
     try {
       await db.query('begin');
       const id = await oddsVersion(db, BOX_TABLE);
-      const { rows } = await db.query<{ code: PaintCode; weight: number | null; p: number }>(
-        `select substr(i.code, 7) as code, d.weight, d.probability::float8 as p from game.loot_drop d
-         join game.item i on i.id = d.item_id where d.box_version_id = $1`,
+      const { rows } = await db.query<{ code: PaintCode; weight: number | null; p: number; out: boolean }>(
+        `select substr(i.code, 7) as code, d.weight, d.probability::float8 as p, v.published_at is not null as out
+         from game.loot_drop d join game.loot_box_version v on v.id = d.box_version_id
+         left join game.item i on i.id = d.item_id where d.box_version_id = $1`,
         [id],
       );
-      await db.query('commit');
       const all = PAINT_CODES.reduce((sum, code) => sum + PAINTS[code].weight, 0);
       // a version written before weights were kept is compared by its chances
-      return (
+      const same =
         rows.length === PAINT_CODES.length &&
-        rows.every((r) =>
-          r.weight === null
-            ? Math.abs(r.p - (PAINTS[r.code]?.weight ?? Number.NaN) / all) < 1e-7
-            : r.weight === PAINTS[r.code]?.weight,
-        )
-      );
+        rows.every(
+          (r) =>
+            r.out &&
+            (r.weight === null
+              ? Math.abs(r.p - (PAINTS[r.code]?.weight ?? Number.NaN) / all) < 1e-7
+              : r.weight === PAINTS[r.code]?.weight),
+        );
+      // where there are none only: a weight once written is never written over
+      if (same && rows.some((r) => r.weight === null))
+        await db.query(
+          `update game.loot_drop d set weight = w.weight from unnest($2::text[], $3::int[]) as w(code, weight), game.item i
+           where i.id = d.item_id and i.code = 'paint:' || w.code and d.box_version_id = $1 and d.weight is null`,
+          [id, PAINT_CODES, PAINT_CODES.map((code) => PAINTS[code].weight)],
+        );
+      await db.query(TIE_OPENINGS);
+      await db.query('commit');
+      return same;
     } catch (e) {
       // a connection that cannot even roll back goes, not back to the others with its transaction open
       await db.query('rollback').catch((r: Error) => (broken = r));
@@ -254,7 +276,8 @@ export async function openSaves(url: string, file: string) {
            returning item_id)
          insert into game.inventory_log (player_id, item_id, delta_quantity, reason, created_at)
          select $1::uuid, item_id, 1, $3::text, to_timestamp($4::bigint / 1000.0) from got`,
-        [player, code, c.opening ? 'loot_box' : 'bought_coin', at],
+        // a colour nobody paid for was won, not bought
+        [player, code, c.opening ? 'loot_box' : c.rows.length ? 'bought_coin' : 'earned', at],
       );
     }
     const drawn = c.opening as Partial<Drawn> | undefined;
@@ -401,7 +424,15 @@ export async function openSaves(url: string, file: string) {
     const boxes = await pool.query(
       `select e.created_at, e.delta, v.table_hash, o.roll, o.pool, substr(i.code, 7) as code
        from game.wallet_entry e join game.wallet w on w.id = e.wallet_id
-       left join game.loot_opening o on o.wallet_entry_id = e.id
+       left join lateral (
+         select box_version_id, drop_id, roll, pool from game.loot_opening where wallet_entry_id = e.id
+         union all
+         -- written by the server of before while this one was starting: by the time, when one payment fits
+         select box_version_id, drop_id, roll, pool from game.loot_opening a
+         where a.wallet_entry_id is null and a.player_id = w.player_id and a.created_at = e.created_at and 1 = (
+           select count(*) from game.wallet_entry x
+           where x.wallet_id = e.wallet_id and x.reason = 'loot_box' and x.created_at = e.created_at)
+         limit 1) o on true
        left join game.loot_box_version v on v.id = o.box_version_id
        left join game.loot_drop d on d.id = o.drop_id
        left join game.item i on i.id = d.item_id
@@ -460,12 +491,12 @@ export async function openSaves(url: string, file: string) {
   return {
     /** A box opening is written down with what it was drawn from. */
     get keepsOpenings() {
-      return sound;
+      return checked && sound;
     },
     /** The `store` of the play rules. Never throws. */
     store(c: Change) {
       // the disk is waited for only when money or experience moved: free actions must not stall the game
-      if (isAccount(c.player)) journal.add({ at: Date.now(), change: c }, c.rows.length > 0 || !!c.xp);
+      if (isAccount(c.player)) journal.add({ at: Date.now(), change: c }, c.rows.length > 0 || !!c.xp || !!c.item);
     },
     keep(account: string, place: Place) {
       if (!isAccount(account) || !place.every(Number.isFinite)) return;

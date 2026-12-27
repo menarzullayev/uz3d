@@ -220,9 +220,15 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       .innerJoin('game.loot_drop as d', 'd.id', 'o.drop_id')
       .innerJoin('game.item as i', 'i.id', 'd.item_id')
       .innerJoin('game.loot_box_version as v', 'v.id', 'o.box_version_id')
-      .leftJoin('game.wallet_entry as e', 'e.id', 'o.wallet_entry_id')
       .select(['i.code', 'o.roll', 'o.pool', 'v.table_hash as table', 'o.created_at as at'])
-      .select(sql<string | null>`(-e.delta)::text`.as('price'))
+      // one written without its payment is paired by the time, when one fits
+      .select(
+        sql<string | null>`coalesce(
+          (select (-e.delta)::text from game.wallet_entry e where e.id = o.wallet_entry_id),
+          (select (-min(e.delta))::text from game.wallet_entry e join game.wallet w on w.id = e.wallet_id
+           where o.wallet_entry_id is null and w.player_id = o.player_id and e.reason = 'loot_box'
+             and e.created_at = o.created_at having count(*) = 1))`.as('price'),
+      )
       .where('o.player_id', '=', player)
       .orderBy('o.created_at', 'desc')
       .limit(10_000)

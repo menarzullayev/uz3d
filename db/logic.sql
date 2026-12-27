@@ -38,7 +38,6 @@ end $$;
 create trigger append_only before update or delete on iam.audit for each row execute function core.forbid_change();
 create trigger append_only before update or delete on pay.ledger_entry for each row execute function core.forbid_change();
 create trigger append_only before update or delete on game.wallet_entry for each row execute function core.forbid_change();
-create trigger append_only before update or delete on game.loot_opening for each row execute function core.forbid_change();
 
 -- Real money: every operation must balance to zero at commit
 create function pay.check_operation() returns trigger language plpgsql as $$
@@ -90,6 +89,10 @@ end $$;
 create trigger publish before update on game.loot_box_version for each row execute function game.check_publish();
 create function game.guard_drop() returns trigger language plpgsql as $$
 begin
+  -- the one thing written later: the whole weight of a drop published before weights were kept
+  if tg_op = 'UPDATE' and old.weight is null and to_jsonb(new) - 'weight' = to_jsonb(old) - 'weight' then
+    return new;
+  end if;
   if exists (select from game.loot_box_version v where v.published_at is not null
              and v.id in (coalesce(new.box_version_id, old.box_version_id), coalesce(old.box_version_id, new.box_version_id))) then
     raise exception 'E''lon qilingan ehtimollar o''zgarmaydi' using errcode = 'integrity_constraint_violation';
@@ -111,6 +114,26 @@ begin
   return new;
 end $$;
 create trigger allowed before insert on game.loot_opening for each row execute function game.check_opening();
+create function game.guard_opening() returns trigger language plpgsql as $$
+begin
+  -- added only, but for the one thing written later: which payment an opening of before was of
+  if tg_op = 'UPDATE' and old.wallet_entry_id is null
+     and to_jsonb(new) - 'wallet_entry_id' = to_jsonb(old) - 'wallet_entry_id' then
+    return new;
+  end if;
+  raise exception '% jadvali faqat qo''shiladi, o''zgartirilmaydi', tg_table_schema || '.' || tg_table_name using errcode = 'integrity_constraint_violation';
+end $$;
+create trigger append_only before update or delete on game.loot_opening for each row execute function game.guard_opening();
+create function game.check_opening_payment() returns trigger language plpgsql as $$
+begin
+  if new.wallet_entry_id is not null and not exists (
+      select from game.wallet_entry e join game.wallet w on w.id = e.wallet_id
+      where e.id = new.wallet_entry_id and w.player_id = new.player_id) then
+    raise exception 'To''lov shu o''yinchiniki emas' using errcode = 'check_violation';
+  end if;
+  return new;
+end $$;
+create trigger payment before insert or update of wallet_entry_id on game.loot_opening for each row execute function game.check_opening_payment();
 
 -- Spending limits are checked when a purchase goes to payment
 create function pay.check_limit() returns trigger language plpgsql as $$

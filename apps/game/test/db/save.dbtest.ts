@@ -433,3 +433,86 @@ test('a box counts for the month by the time it was drawn; other weights under t
     anor.weight -= 1;
   }
 });
+
+test('what the server of before left, during a deploy and before weights, is shown and then put right', async () => {
+  const [a, b] = [await account(), await account()];
+  const saves = await openSaves(url, file('before'));
+  const at = Date.now() - 5000;
+  for (const player of [a, b])
+    saves.store({
+      player,
+      rows: [
+        { account: player, delta: 150, balance: 150, reason: 'reward', key: `${player}:in` },
+        { account: player, delta: -150, balance: 0, reason: 'loot_box', key: `${player}:box` },
+      ],
+      item: 'anor',
+      opening: { at, price: 150 },
+    });
+  // a colour won, not paid for
+  saves.store({ player: a, rows: [], item: 'tun' });
+  await saves.load(a);
+  const of = 'select id from game.player where account_id = $1';
+  assert.deepEqual(
+    (await rows(`select origin from game.inventory where player_id = (${of}) order by created_at`, [a])).map(
+      (r) => r.origin,
+    ),
+    ['loot_box', 'earned'],
+  );
+  // the opening as written before 0012: no payment named
+  await db.query(
+    `insert into game.loot_opening (player_id, box_version_id, drop_id, roll, pool, created_at)
+     select (${of}), v.id, d.id, 0.25, '{anor}', to_timestamp($3::bigint / 1000.0)
+     from game.loot_box_version v join game.loot_drop d on d.box_version_id = v.id join game.item i on i.id = d.item_id
+     where v.table_hash = $2 and i.code = 'paint:anor'`,
+    [a, BOX_TABLE, at],
+  );
+  const shown = async (from: Awaited<ReturnType<typeof openSaves>>) =>
+    (await from.load(a))!.openings!.map((o) => [o.price, o.roll]);
+  assert.deepEqual(await shown(saves), [[150, 0.25]], 'found by its time');
+  await saves.close();
+
+  // and a table recorded before weights were kept
+  const before = new pg.Client({ connectionString: url });
+  await before.connect();
+  await before.query('set session_replication_role = replica');
+  await before.query(
+    `update game.loot_drop set weight = null where box_version_id in
+       (select id from game.loot_box_version where table_hash = $1)`,
+    [BOX_TABLE],
+  );
+  await before.end();
+  const next = await openSaves(url, file('after'));
+  assert.equal(next.keepsOpenings, true);
+  assert.deepEqual(await shown(next), [[150, 0.25]]);
+  const [tied] = await rows(
+    `select count(*)::int as n from game.loot_opening where player_id = (${of}) and wallet_entry_id is not null`,
+    [a],
+  );
+  const [bare] = await rows(
+    `select count(*)::int as n from game.loot_drop d join game.loot_box_version v on v.id = d.box_version_id
+     where v.table_hash = $1 and d.weight is null`,
+    [BOX_TABLE],
+  );
+  assert.deepEqual([tied.n, bare.n], [1, 0]);
+  await next.close();
+
+  // nothing else is written later, and nobody else's payment is taken
+  const refused = (what: string, code: string, values: unknown[] = []) =>
+    assert.rejects(db.query(what, values), { code }, what);
+  const mine = `player_id = (select id from game.player where account_id = '${a}')`;
+  await refused(`update game.loot_opening set roll = 0.5 where ${mine}`, '23000');
+  await refused(`update game.loot_opening set wallet_entry_id = null where ${mine}`, '23000');
+  await refused(
+    `insert into game.loot_opening (player_id, box_version_id, drop_id, roll, wallet_entry_id)
+     select o.player_id, o.box_version_id, o.drop_id, 0.1, e.id from game.loot_opening o, game.wallet_entry e
+     where o.${mine} and e.idempotency_key = $1`,
+    '23514',
+    [`${b}:box`],
+  );
+  await refused(
+    `update game.loot_drop set weight = weight + 1 where box_version_id in
+       (select id from game.loot_box_version where table_hash = $1)`,
+    '23000',
+    [BOX_TABLE],
+  );
+});

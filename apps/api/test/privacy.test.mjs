@@ -152,8 +152,26 @@ test('the export holds what is the player’s and nothing else about others', as
      values ($1, $2, $3, 0.5, '{anor}', $4)`,
     [await playerId(a.id), version.id, drop.id, paid.id],
   );
-  const [opened] = (await call('/me/export', a.token)).body.openings;
-  assert.deepEqual([opened.code, opened.price, opened.table], ['paint:anor', '150', 'tttt']);
+  // as the game server of before writes it during a deploy: without the payment, at its moment
+  await db.query(
+    `insert into game.wallet_entry (wallet_id, delta, balance_after, reason, idempotency_key, created_at)
+     select id, -70, 0, 'loot_box', $2, '2026-01-02' from game.wallet where player_id = $1`,
+    [await playerId(a.id), randomUUID()],
+  );
+  await db.query(
+    `insert into game.loot_opening (player_id, box_version_id, drop_id, roll, pool, created_at)
+     values ($1, $2, $3, 0.5, '{anor}', '2026-01-02')`,
+    [await playerId(a.id), version.id, drop.id],
+  );
+  // one export for both: an account has three an hour
+  const { openings } = (await call('/me/export', a.token)).body;
+  assert.deepEqual(
+    openings.map((o) => [o.code, o.price, o.table]),
+    [
+      ['paint:anor', '150', 'tttt'],
+      ['paint:anor', '70', 'tttt'],
+    ],
+  );
   assert.deepEqual(
     body.friends.map((f) => f.code),
     [friend.code],
