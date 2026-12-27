@@ -98,8 +98,8 @@ export function drape(rings: number[][], level: number, height: (x: number, z: n
 }
 
 /**
- * Colour and height above the ground of each kind; a later one covers an earlier one. All stay under the roads, and
- * two centimetres apart so that they do not flicker where they overlap.
+ * Colour and height above the ground of each kind. All stay under the roads. A higher one covers a lower one: the client
+ * paints them in the order they have in the file, because from afar the depth buffer cannot tell these heights apart.
  */
 const LOOK: Record<AreaKind, [Color, number]> = {
   // The lowest of all: a lawn or a pool inside a square lies over its stones.
@@ -124,7 +124,7 @@ export function showsArea(level: number, { kind, rings, width }: Area) {
 export function areaMeshes(grid: Grid, areas: Area[], level: number) {
   const meshes = new Map<string, Mesh>();
   const height = (x: number, z: number) => meshHeight(grid, level, x, z);
-  for (const one of areas) {
+  for (const one of areas.toSorted((a, b) => LOOK[a.kind][1] - LOOK[b.kind][1])) {
     if (!showsArea(level, one)) continue;
     const [color, above] = LOOK[one.kind];
     // Seen from farther off the depth is coarser, so the gaps widen with the level.
