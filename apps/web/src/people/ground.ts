@@ -16,11 +16,7 @@ type Boxes = (near: (b: Box) => void, x: number, z: number) => void;
 interface Held {
   x: number;
   z: number;
-  t: PhysicsTile &
-    Partial<Pick<TileLogic, 'signals' | 'zebras' | 'water'>> & {
-      /** Yard walls and fences, open lines from the tile's corner. */
-      walls?: { line: number[]; height: number; kind?: number }[];
-    };
+  t: PhysicsTile & Partial<Pick<TileLogic, 'signals' | 'zebras' | 'water'>>;
   /** The roads of the tile where they are in the city. */
   world: PhysicsTile['roads'];
   /** Read when first asked for, and again when `lit`, what its lights are like, changes. */
