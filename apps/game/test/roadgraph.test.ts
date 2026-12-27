@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
@@ -42,6 +42,18 @@ test('the compact file beside roads.json wins, without it roads.json is read; fo
   writeFileSync(path.join(g, 'roads.bin'), encodeRoads(graph('from-bin', 'path')));
   const { roads, signals } = roadGraph(path.join(g, 'roads.json'));
   assert.deepEqual([roads.length, roads[0].id, [...roads[0].line], signals], [1, 'from-bin', [0, 0, 10, 0], ['1']]);
+});
+
+test('an old compact file, or one beside a file of another name, is not taken', () => {
+  const f = folder();
+  const [json, bin, other] = ['roads.json', 'roads.bin', 'roads-test.json'].map((n) => path.join(f, n));
+  writeFileSync(bin, encodeRoads(graph('from-bin')));
+  writeFileSync(json, JSON.stringify(graph('newer')));
+  writeFileSync(other, JSON.stringify(graph('named')));
+  utimesSync(bin, 1000, 1000);
+  assert.equal(roadGraph(json).roads[0].id, 'newer');
+  utimesSync(bin, new Date(), new Date(Date.now() + 5000));
+  assert.equal(roadGraph(other).roads[0].id, 'named');
 });
 
 test('a broken file is an error that says so', () => {
