@@ -122,8 +122,9 @@ def child_idle(rig, fps):
         stand[f'foot_{s}'] = h[f'bip {s} Foot']
         stand[f'elbow_{s}'] = V(side * 0.4, 0, -1)
         stand[f'knee_{s}'] = V(side * 0.1, 0, 1)
-    return animate(rig, [(0, stand), (1.6, {**stand, 'look': 18.0, 'nod': 3.0}), (3.2, stand),
-                         (4.4, {**stand, 'look': -14.0}), (5.6, stand)], fps, loop=True)
+    # Short: every frame of it is downloaded.
+    return animate(rig, [(0, stand), (0.9, {**stand, 'look': 18.0, 'nod': 3.0}), (1.8, stand),
+                         (2.5, {**stand, 'look': -14.0}), (3.2, stand)], fps, loop=True)
 
 
 def actions(rig, standing, fps):

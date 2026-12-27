@@ -175,6 +175,25 @@ def cut(triangle, side):
     return tuple([[poly[0], poly[j], poly[j + 1]] for j in range(1, len(poly) - 1)] for poly in parts)
 
 
+def tapered(triangles, regions, joints):
+    """The grown man's trouser leg is as wide at the ankle as at the knee; a child's bare shin is not."""
+    narrow = 0.34  # of the width, taken off at the ankle
+    at = lambda p: (round(p.x, 4), round(p.y, 4), round(p.z, 4))
+    # By place, not by corner: the shoe's corners along the hem move too, or the leg comes off the shoe.
+    cloth = {at(p) for t in triangles for p, _, c, _ in t if c[3] == regions['bottom']}
+
+    def move(p):
+        side = 'L' if p.x > 0 else 'R'
+        knee, ankle = joints[f'bip {side} Calf'], joints[f'bip {side} Foot']
+        if at(p) not in cloth or p.y >= knee.y:
+            return p
+        t = min(1.0, (knee.y - p.y) / (knee.y - ankle.y))
+        axis = knee.lerp(ankle, t)
+        return Vector((axis.x + (p.x - axis.x) * (1 - narrow * t), p.y, axis.z + (p.z - axis.z) * (1 - narrow * t)))
+
+    return [[(move(p), n, c, w) for p, n, c, w in t] for t in triangles]
+
+
 def painted(triangles, colour):
     return [[(p, n, colour, w) for p, n, _, w in t] for t in triangles]
 
@@ -236,7 +255,7 @@ def build(bones, lods, regions, male, female, layers, pack):
     for lod in range(lods):
         man = soups[lod]
         is_head = lambda t: sum(owner(c) == 'bip Head' for c in t) >= 2
-        body = [t for t in man if not is_head(t)]
+        body = tapered([t for t in man if not is_head(t)], regions, head)
         heads = {'boy': soft_face([t for t in man if is_head(t)], regions, top - 0.085 * 1.818)}
         if lod < 2:  # farther than that nobody sees them
             heads['boy'] += eyes(heads['boy'], eye - 0.006)

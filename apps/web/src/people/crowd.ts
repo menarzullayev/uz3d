@@ -222,8 +222,10 @@ export function createCrowd(
   if (tier === 'low')
     for (const [name, g] of geometries)
       if (!name.endsWith('_0')) {
-        const weights = g.getAttribute('skinWeight');
+        // A copy: people.glb holds equal bytes once, so a near mesh may be reading the same ones.
+        const weights = g.getAttribute('skinWeight').clone();
         for (let i = 0; i < weights.count; i++) weights.setXYZW(i, 1, 0, 0, 0);
+        g.setAttribute('skinWeight', weights);
       }
 
   let V = 0;
