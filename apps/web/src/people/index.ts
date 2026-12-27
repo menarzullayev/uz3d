@@ -1,4 +1,5 @@
 // People of the city. Service `people`: add, move and remove characters (the player on foot, pedestrians).
+import type { Key } from '@uz3d/i18n';
 import * as THREE from 'three';
 import type { Day } from '../../../game/src/life/walkers.ts';
 import type { Feature } from '../engine/feature.ts';
@@ -10,6 +11,7 @@ import { createGround } from './ground.ts';
 import { startGuides } from './guides.ts';
 import { winterAt } from './looks.ts';
 import { startMahalla } from './mahalla.ts';
+import { startNard } from './nard-window.ts';
 import { startOnFoot } from './onfoot.ts';
 import { startOthers } from './others.ts';
 import { AROUND, startPedestrians } from './pedestrians.ts';
@@ -105,13 +107,18 @@ export const people: Feature = {
       });
     // In the streamed city only: they stand at its places.
     if (ground) guides = startGuides(crowd, places, ctx.stage.camera, ground.floor, winter);
-    if (ground)
+    if (ground) {
+      const t = (key: Key) => ctx.find('i18n')?.t(key) ?? key;
+      let nard: (() => void) | undefined;
       talk = startTalk(
         () => ctx.find('player'),
         () => [...(mahalla?.speakers() ?? []), ...guides!.speakers()],
-        (key) => ctx.find('i18n')?.t(key) ?? key,
+        t,
         () => ctx.find('sound')?.volume ?? 0.7,
+        // The board is made when a game is first asked for.
+        () => (nard ??= startNard(t))(),
       );
+    }
     if (asked > 0)
       pedestrians = startPedestrians(scene, crowd, ground ?? world.streets, ctx.stage.camera, {
         radius,
