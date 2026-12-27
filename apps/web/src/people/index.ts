@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Day } from '../../../game/src/life/walkers.ts';
 import type { Feature } from '../engine/feature.ts';
 import { followTiles } from '../vehicles/tiles.ts';
+import { startAnimals } from './animals.ts';
 import { type Crowd, createCrowd, loadModel } from './crowd.ts';
 import { movers } from './dodge.ts';
 import { createGround } from './ground.ts';
@@ -30,6 +31,7 @@ let mahalla: ReturnType<typeof startMahalla> | undefined;
 let guides: ReturnType<typeof startGuides> | undefined;
 let talk: ((dt: number) => void) | undefined;
 let follow: ((dt: number) => void) | undefined;
+let animals: ReturnType<typeof startAnimals> | undefined;
 
 export const people: Feature = {
   name: 'people',
@@ -93,6 +95,14 @@ export const people: Feature = {
         now,
         movers: movers(ctx, () => onFoot?.parked()),
       });
+    // ?animals=0 leaves them out, to see what the city costs without.
+    if (ground && ctx.params.get('animals') !== '0')
+      animals = startAnimals(scene, ground, ctx.stage.camera, {
+        tier: quality.tier,
+        hour,
+        movers: movers(ctx, () => onFoot?.parked()),
+        material: () => ctx.stage.surface({ roughness: 0.9, vertexColors: true }),
+      });
     // In the streamed city only: they stand at its places.
     if (ground) guides = startGuides(crowd, places, ctx.stage.camera, ground.floor, winter);
     if (ground)
@@ -120,6 +130,7 @@ export const people: Feature = {
     mahalla?.update(dt);
     guides?.update();
     talk?.(dt);
+    animals?.update(dt);
     onFoot?.(dt);
     others?.();
     ctx.find('people')?.update(dt, ctx.stage.camera.position);
