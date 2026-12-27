@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { doorFor, notices, type Stopped } from '../../src/ui/stopped.ts';
+import { doorFor, notices, type Stopped, youngToday } from '../../src/ui/stopped.ts';
 
 const listen = () => {
   const told: (Stopped | 'gone')[] = [];
@@ -49,9 +49,19 @@ test('nothing is said of a line that is open, off or still opening', () => {
 });
 
 test('the adults-only door asks the date before turning anybody away, and thanks a young one', () => {
-  assert.equal(doorFor({ declared: false, age: 'teen' }), 'ask');
-  assert.equal(doorFor({ declared: true, age: 'teen' }), 'teen');
+  assert.equal(doorFor({ declared: false, age: 'teen' }, false), 'ask');
+  assert.equal(doorFor({ declared: true, age: 'teen' }, false), 'teen');
+  // somebody young was here today: a new account is not asked again
+  assert.equal(doorFor({ declared: false, age: 'teen' }, true), 'teen');
+  assert.equal(doorFor(undefined, true), 'teen');
   // nothing known, or an adult the server still refused: what the server is, and the way to the account
-  assert.equal(doorFor(undefined), 'text');
-  assert.equal(doorFor({ declared: true, age: 'adult' }), 'text');
+  assert.equal(doorFor(undefined, false), 'text');
+  assert.equal(doorFor({ declared: true, age: 'adult' }, true), 'text');
+});
+
+test('a young answer holds the door for a day, and no longer', () => {
+  const day = 86_400_000;
+  assert.equal(youngToday(null, day), false);
+  assert.equal(youngToday('1000', 1000 + day - 1), true);
+  assert.equal(youngToday('1000', 1000 + day), false);
 });

@@ -230,7 +230,14 @@ try {
         await page.keyboard.press('b');
         await page.locator('#album h2').waitFor({ timeout: 30000 });
         await see('album');
+        await page.locator('#album .shut').tap({ timeout: 15000 });
+        await page.locator('#album').waitFor({ state: 'hidden', timeout: 15000 });
+        // Escape shuts it too, and does not open the menu with the same press
         await page.keyboard.press('b');
+        await page.locator('#album h2').waitFor({ timeout: 30000 });
+        await page.keyboard.press('Escape');
+        await page.locator('#album').waitFor({ state: 'hidden', timeout: 15000 });
+        if (await page.locator('dialog[open]').count()) throw new Error('Escape on the album opened a window too');
         await page.locator('#album').waitFor({ state: 'hidden' });
         await page.locator('#menu').tap();
         await page.locator('dialog[open] .uz-actions').first().waitFor();

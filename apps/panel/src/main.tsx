@@ -171,6 +171,9 @@ function AppealItem({ a, busy, send }: { a: Appeal; busy: boolean; send(state: '
   );
 }
 
+// the city's name is written the same in every language and alphabet, so it is no translation
+const title = `${t('app.name')}: ${t('panel.title').toLocaleLowerCase()}`;
+
 function Panel() {
   // 'decided' holds what was decided, newest first: a mistake is taken back from there
   const [tab, setTab] = useState<'cases' | 'child' | 'decided' | 'appeals' | 'players' | 'server'>('cases');
@@ -339,7 +342,7 @@ function Panel() {
   return (
     <>
       <header className="panel-head">
-        <h1>{t('panel.title')}</h1>
+        <h1>{title}</h1>
         {/* refused on the players tab, it is the way back once the right is there again */}
         {(tab !== 'players' || locked) && (
           <button type="button" className="uz-btn" disabled={busy} onClick={() => void load()}>
@@ -499,5 +502,5 @@ function Panel() {
 }
 
 document.documentElement.lang = HTML_LANG[lang];
-document.title = t('panel.title');
+document.title = title;
 createRoot(document.getElementById('panel')!).render(<Panel />);

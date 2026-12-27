@@ -6,7 +6,9 @@ import type { Account, Me, Result } from '../net/account.ts';
 import type { Link } from '../net/index.ts';
 import { type Reply, saveFile, why, years } from './my-data.ts';
 import { SanctionList } from './sanction-list.tsx';
+import { read, YOUNG_KEY } from './settings.ts';
 import { Sheet, show } from './sheet.tsx';
+import { youngToday } from './stopped.ts';
 
 /** A button for what cannot be taken back: the first press asks, the second does it. */
 function Twice({
@@ -44,7 +46,19 @@ function Twice({
 }
 
 /** The date of birth, asked once and said back as an age before it is kept for good. */
-export function AgeQuestion({ lang, off, save }: { lang: Lang; off: boolean; save(born: string): void }) {
+export function AgeQuestion({
+  lang,
+  off,
+  save,
+  go = 'account.age.save',
+  note = 'account.age.note',
+}: {
+  lang: Lang;
+  off: boolean;
+  save(born: string): void;
+  go?: Key;
+  note?: Key;
+}) {
   const [born, setBorn] = useState('');
   const t = (key: Key, values?: Params) => translate(lang, key, values);
   return (
@@ -61,11 +75,11 @@ export function AgeQuestion({ lang, off, save }: { lang: Lang; off: boolean; sav
           onChange={(e) => setBorn(e.target.value)}
         />
       </label>
-      <p>{t('account.age.note')}</p>
+      <p>{t(note)}</p>
       {/* keyed by the date: a changed date is asked about again */}
       <Twice
         key={born}
-        label={t('account.age.save')}
+        label={t(go)}
         // said back as an age: a slipped year shows at once
         sure={t('account.age.sure', { years: born ? years(born) : 0 })}
         off={off || !born}
@@ -213,7 +227,7 @@ function AccountWindow({ lang, account, line, onClose }: Props) {
         )}
 
         {me?.declared && <p>{t(me.age === 'adult' ? 'account.age.adult' : 'account.age.teen')}</p>}
-        {me && !me.declared && (
+        {me && !me.declared && !youngToday(read(YOUNG_KEY), Date.now()) && (
           <AgeQuestion
             lang={lang}
             off={busy}

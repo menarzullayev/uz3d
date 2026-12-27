@@ -2,6 +2,7 @@
 const METRO = 'Toşkent metrosi 1977-yilda oçilgan; bu uning bekatlaridan biri.';
 
 export default {
+  'app.name': 'UzLife',
   'app.title': 'Toşkent',
   'load.wait': 'Toşkent yuklanmoqda',
   'city.renewed': 'Şahar yangilandi. Töxtaganingizda sahifa qayta yuklanadi.',
@@ -92,9 +93,12 @@ export default {
   'net.adults.title': 'Faqat kattalar uçun',
   'net.adults.text':
     'Hozir bu server 18 yoşga tölganlarni qabul qiladi. 18 ga tölgan bölib, yoşingizni hali aytmagan bölsangiz, hisob oynasida ayting.',
-  'net.adults.ask': 'Bu yerga 18 yoşdan kattalar kiradi. Kirişdan oldin tuğilgan sanangizni ayting.',
+  'app.tagline': 'Brauzerdagi jonli Toşkent',
+  'door.test': 'Bu sinov: ayrim narsalar buzilişi mumkin.',
+  'door.enter': 'Kiriş',
+  'door.once': 'Sana bir marta saqlanadi.',
   'net.adults.teen':
-    'Rostini aytganingiz uçun rahmat. Hozir bu yer faqat kattalar uçun; yoşlarga oçilganda sizni kutib qolamiz.',
+    'Rostini aytganingiz uçun rahmat. Hozirça bu şahar kattalar uçun; sizga oçilgan kuni kutib olamiz.',
   'net.adults.action': 'Hisobni oçiş',
   'net.signed-out.title': 'Hisobdan çiqildi',
   'net.signed-out.text': 'Seans tugadi. Davom etiş uçun qayta kiring.',

@@ -1,5 +1,7 @@
 // What the player chose, kept in this browser.
 export const LANG_KEY = 'uz3d.lang';
+/** When somebody under 18 was at the adults-only door on this device, ms. */
+export const YOUNG_KEY = 'uz3d.young';
 export const TIER_KEY = 'uz3d.tier';
 /** Steady view from the driver's seat; vehicles/drive.ts reads it. */
 export const STEADY_KEY = 'uz3d.steady';

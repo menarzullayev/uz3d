@@ -194,9 +194,18 @@ export async function startStreaming(ctx: Ctx) {
   // shortcut: driving may place the car a few hundred metres away, where detail arrives a moment later.
   camera.position.set(0, 30, 0);
   refresh();
+  // The loading screen shows how many of those tiles have come (#wait progress, index.html). A tile that failed counts
+  // too, or the bar would stand still for good. The last tenth is for the models, cars and people that come after.
+  const bar = globalThis.document?.querySelector<HTMLProgressElement>('#wait progress');
+  const left = () => wanted.filter((t) => first(t) && !resting(tileKey(t))).length;
+  const all = left();
+  let share = 0;
   while (wanted.some((t) => first(t) && !resting(tileKey(t)))) {
     await Promise.race(coming.values());
     refresh();
+    share = Math.max(share, (0.9 * (all - left())) / all);
+    // nothing has come yet: the bar keeps moving by itself, without a "0%"
+    if (bar && share) bar.value = share;
   }
   const city = startWorld(await start);
   ctx.provide('world', city);

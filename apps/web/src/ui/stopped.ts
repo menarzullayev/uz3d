@@ -7,8 +7,18 @@ export type Stopped = 'elsewhere' | 'closed' | 'old' | 'signed-out' | 'full' | '
  * What the adults-only door does with whoever stands at it: ask the date before turning anybody away, thank a young
  * one, or (nothing known of them) say what the server is.
  */
-export const doorFor = (me: { declared: boolean; age: 'teen' | 'adult' } | undefined): 'ask' | 'teen' | 'text' =>
-  me && !me.declared ? 'ask' : me?.age === 'teen' ? 'teen' : 'text';
+export const doorFor = (
+  me: { declared: boolean; age: 'teen' | 'adult' } | undefined,
+  young: boolean,
+): 'ask' | 'teen' | 'text' => {
+  if (me?.declared && me.age === 'adult') return 'text';
+  // somebody here said they were young: no new account makes them older the same day
+  if (young || me?.declared) return 'teen';
+  return me ? 'ask' : 'text';
+};
+
+/** Was somebody under 18 at this door within the last day, by what the device kept. */
+export const youngToday = (kept: string | null, now: number) => kept !== null && now - Number(kept) < 86_400_000;
 
 /** The ones that waiting, or saying one's age, can answer while the page stays as it is. */
 const passing = (why?: Stopped) => why === 'full' || why === 'adults';
