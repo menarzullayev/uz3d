@@ -46,7 +46,12 @@ export function createShopCard(
   opening.dataset.folds = ''; // what it unfolds is further down the panel
   const inside = add('div', card);
 
-  const paint = (code: string) => t(`play.paint.${code}`);
+  /** A colour's name; its code when it is sold no more and has no name. */
+  const paint = (code: string) => {
+    const key = `play.paint.${code}`;
+    const name = t(key);
+    return name === key ? code : name;
+  };
   const draw = () => {
     opening.textContent = t('play.shop.open');
     opening.setAttribute('aria-expanded', String(open));

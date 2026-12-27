@@ -82,8 +82,9 @@ export const playEvent = z.discriminatedUnion('type', [
             price: whole,
             table: z.string(),
             roll: z.number(),
-            pool: z.array(z.enum(PAINT_CODES)),
-            code: z.enum(PAINT_CODES),
+            // Not the colours of today: one refused here would lose the whole shop.
+            pool: z.array(z.string()),
+            code: z.string(),
           }),
         )
         .optional(),

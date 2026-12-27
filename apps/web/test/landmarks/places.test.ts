@@ -73,7 +73,7 @@ function stopped(from: [number, number], to: [number, number]): [number, number]
 const STATIONS: [code: string, x: number, z: number, heading: number][] = [
   ['metro-kosmonavtlar', -1254.5, 681.6, -21.8],
   ['metro-navoiy', -2120.4, -968.4, -94.9],
-  ['metro-mustaqillik', -704.4, -457.7, -20.1],
+  ['metro-mustaqillik', -702.9, -462.2, -20.1],
 ];
 
 test('from each station door to the far end of its platform', () => {

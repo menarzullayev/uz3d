@@ -1376,9 +1376,9 @@
     "towers": [[-54, 9]],
     "clock": { "height": 6.7, "out": 0.272, "radius": 0.2 },
     "silent": true,
-    "at": [-704.4, -457.7],
+    "at": [-702.9, -462.2],
     "heading": -20.1,
-    "ground": -0.9,
+    "ground": -0.85,
     "replaces": [],
     "source": [
       {
@@ -1435,9 +1435,9 @@
     "part": "street",
     "budget": [1500],
     "texture": 256,
-    "at": [-762.1, -451.3],
+    "at": [-760.6, -455.8],
     "heading": -20.1,
-    "ground": 7.3,
+    "ground": 7.35,
     "replaces": [],
     "source": [
       {
