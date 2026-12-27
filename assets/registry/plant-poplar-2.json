@@ -1,0 +1,79 @@
+{
+  "code": "plant-poplar-2",
+  "kind": "plant",
+  "name": {
+    "uz": "Terak 2",
+    "ru": "Тополь 2",
+    "en": "Poplar 2"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "plants/plant-poplar-2/low-0.glb",
+        "bytes": 118776,
+        "sha256": "df27d249f25bf5a8801e95eb12269c6c70b81c7d37daa122c0d75e3c52ead15f",
+        "triangles": 1200
+      },
+      {
+        "path": "plants/plant-poplar-2/low-1.glb",
+        "bytes": 56896,
+        "sha256": "f1b3e87961e58f3c476ef31fea61354dd52c7236320546c5817e1b8bf37223ad",
+        "triangles": 250
+      },
+      {
+        "path": "plants/plant-poplar-2/low-2.glb",
+        "bytes": 32116,
+        "sha256": "f87c5ca212b6910c90506098028329385ff325872d955ee5521fc25305a2639f",
+        "triangles": 6
+      }
+    ],
+    "mid": [
+      {
+        "path": "plants/plant-poplar-2/low-0.glb",
+        "bytes": 118776,
+        "sha256": "df27d249f25bf5a8801e95eb12269c6c70b81c7d37daa122c0d75e3c52ead15f",
+        "triangles": 1200
+      },
+      {
+        "path": "plants/plant-poplar-2/low-1.glb",
+        "bytes": 56896,
+        "sha256": "f1b3e87961e58f3c476ef31fea61354dd52c7236320546c5817e1b8bf37223ad",
+        "triangles": 250
+      },
+      {
+        "path": "plants/plant-poplar-2/low-2.glb",
+        "bytes": 32116,
+        "sha256": "f87c5ca212b6910c90506098028329385ff325872d955ee5521fc25305a2639f",
+        "triangles": 6
+      }
+    ],
+    "high": [
+      {
+        "path": "plants/plant-poplar-2/low-0.glb",
+        "bytes": 118776,
+        "sha256": "df27d249f25bf5a8801e95eb12269c6c70b81c7d37daa122c0d75e3c52ead15f",
+        "triangles": 1200
+      },
+      {
+        "path": "plants/plant-poplar-2/high-1.glb",
+        "bytes": 96400,
+        "sha256": "f3ffcc6ec1017107b0c995dd6cd2f626ca8bee0a0dbf37a31b4fe4c32c692405",
+        "triangles": 250
+      },
+      {
+        "path": "plants/plant-poplar-2/high-2.glb",
+        "bytes": 75644,
+        "sha256": "9b3b3580b27d0d7eba9b94e5f47526e35782a5a0a269276d31bcb81ce668f37f",
+        "triangles": 6
+      }
+    ]
+  },
+  "size": [4.724, 4.738, 15.755],
+  "source": [
+    {
+      "title": "Poplar 2 (own model, pipeline/assets/make/tree.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

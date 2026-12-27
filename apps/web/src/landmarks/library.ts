@@ -4,13 +4,14 @@ import type { Group, WebGLRenderer } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { sway } from './wind.ts';
 
 /** `assets` and `basis` are where the model files and the texture transcoder are served from. */
 export function createLibrary(renderer: WebGLRenderer, assets = 'assets/', basis = 'basis/') {
   const ktx2 = new KTX2Loader().setTranscoderPath(basis).detectSupport(renderer);
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx2);
   return {
-    /** Near to far. Every mesh casts and receives shadows. */
+    /** Near to far. Every mesh casts and receives shadows; plants move in the wind (see wind.ts). */
     load(entry: AssetEntry, tier: Tier): Promise<Group[]> {
       return Promise.all(
         entry.files[tier].map(async (file) => {
@@ -18,6 +19,7 @@ export function createLibrary(renderer: WebGLRenderer, assets = 'assets/', basis
           scene.traverse((o) => {
             o.castShadow = o.receiveShadow = true;
           });
+          if (entry.kind === 'plant') sway(scene, entry.size?.[2] ?? 1);
           return scene;
         }),
       );

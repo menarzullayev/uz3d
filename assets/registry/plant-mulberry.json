@@ -1,0 +1,79 @@
+{
+  "code": "plant-mulberry",
+  "kind": "plant",
+  "name": {
+    "uz": "Tut",
+    "ru": "Шелковица",
+    "en": "Mulberry"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "plants/plant-mulberry/low-0.glb",
+        "bytes": 107764,
+        "sha256": "04377061a03ddc2dd85724c1f1b0821c8d565286bc8b4846469170159fac1e25",
+        "triangles": 1234
+      },
+      {
+        "path": "plants/plant-mulberry/low-1.glb",
+        "bytes": 50868,
+        "sha256": "03b12d0d6e98f74c74bc3d468db6e0aeb5c31f0d0a8f42ba58cd782cfa55e371",
+        "triangles": 276
+      },
+      {
+        "path": "plants/plant-mulberry/low-2.glb",
+        "bytes": 26640,
+        "sha256": "a128b782001c0ba92457d6ff12cbbb6bf40aae10f9c28bddf32797ac81994255",
+        "triangles": 6
+      }
+    ],
+    "mid": [
+      {
+        "path": "plants/plant-mulberry/low-0.glb",
+        "bytes": 107764,
+        "sha256": "04377061a03ddc2dd85724c1f1b0821c8d565286bc8b4846469170159fac1e25",
+        "triangles": 1234
+      },
+      {
+        "path": "plants/plant-mulberry/low-1.glb",
+        "bytes": 50868,
+        "sha256": "03b12d0d6e98f74c74bc3d468db6e0aeb5c31f0d0a8f42ba58cd782cfa55e371",
+        "triangles": 276
+      },
+      {
+        "path": "plants/plant-mulberry/low-2.glb",
+        "bytes": 26640,
+        "sha256": "a128b782001c0ba92457d6ff12cbbb6bf40aae10f9c28bddf32797ac81994255",
+        "triangles": 6
+      }
+    ],
+    "high": [
+      {
+        "path": "plants/plant-mulberry/low-0.glb",
+        "bytes": 107764,
+        "sha256": "04377061a03ddc2dd85724c1f1b0821c8d565286bc8b4846469170159fac1e25",
+        "triangles": 1234
+      },
+      {
+        "path": "plants/plant-mulberry/high-1.glb",
+        "bytes": 84764,
+        "sha256": "e618f0a1586d6d0ea8db62007e5abe323766f8bbe3a83a862e9eac2c8cd74b2c",
+        "triangles": 276
+      },
+      {
+        "path": "plants/plant-mulberry/high-2.glb",
+        "bytes": 59184,
+        "sha256": "a0db5e5ea4f28e1e27107f3f41cdd36024b7a4bedc4ce42814acc700c0a20da4",
+        "triangles": 6
+      }
+    ]
+  },
+  "size": [6.636, 7.261, 6.377],
+  "source": [
+    {
+      "title": "Mulberry (own model, pipeline/assets/make/tree.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

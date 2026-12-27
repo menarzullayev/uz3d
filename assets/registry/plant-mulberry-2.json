@@ -1,0 +1,79 @@
+{
+  "code": "plant-mulberry-2",
+  "kind": "plant",
+  "name": {
+    "uz": "Tut 2",
+    "ru": "Шелковица 2",
+    "en": "Mulberry 2"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "plants/plant-mulberry-2/low-0.glb",
+        "bytes": 107784,
+        "sha256": "05dce8a8aa6ca748a0ff99822c0b70670566989eb41f7cfc15e93573752ecfae",
+        "triangles": 1234
+      },
+      {
+        "path": "plants/plant-mulberry-2/low-1.glb",
+        "bytes": 50844,
+        "sha256": "d6ee133f34adf8f4ca0d4cf61cbf8aa254a20c2f02ab6de587557d60e9cfc752",
+        "triangles": 276
+      },
+      {
+        "path": "plants/plant-mulberry-2/low-2.glb",
+        "bytes": 25168,
+        "sha256": "7c54a2fe19833c0e73562b61c86319e61e086a13853d85c069b22bf7b61932f9",
+        "triangles": 6
+      }
+    ],
+    "mid": [
+      {
+        "path": "plants/plant-mulberry-2/low-0.glb",
+        "bytes": 107784,
+        "sha256": "05dce8a8aa6ca748a0ff99822c0b70670566989eb41f7cfc15e93573752ecfae",
+        "triangles": 1234
+      },
+      {
+        "path": "plants/plant-mulberry-2/low-1.glb",
+        "bytes": 50844,
+        "sha256": "d6ee133f34adf8f4ca0d4cf61cbf8aa254a20c2f02ab6de587557d60e9cfc752",
+        "triangles": 276
+      },
+      {
+        "path": "plants/plant-mulberry-2/low-2.glb",
+        "bytes": 25168,
+        "sha256": "7c54a2fe19833c0e73562b61c86319e61e086a13853d85c069b22bf7b61932f9",
+        "triangles": 6
+      }
+    ],
+    "high": [
+      {
+        "path": "plants/plant-mulberry-2/low-0.glb",
+        "bytes": 107784,
+        "sha256": "05dce8a8aa6ca748a0ff99822c0b70670566989eb41f7cfc15e93573752ecfae",
+        "triangles": 1234
+      },
+      {
+        "path": "plants/plant-mulberry-2/high-1.glb",
+        "bytes": 84740,
+        "sha256": "20e05f77ca1cea386616b5e5515f4c02698dcbbd7c7b1d95952f878c1838e0af",
+        "triangles": 276
+      },
+      {
+        "path": "plants/plant-mulberry-2/high-2.glb",
+        "bytes": 56216,
+        "sha256": "b9bac0995bbdae7e50a625664d258b88787d1603fc26aed80696cddcc50cd9b6",
+        "triangles": 6
+      }
+    ]
+  },
+  "size": [6.457, 6.62, 6.373],
+  "source": [
+    {
+      "title": "Mulberry 2 (own model, pipeline/assets/make/tree.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "code": "plant-hedge-2",
+  "kind": "plant",
+  "name": {
+    "uz": "Dumaloq buta",
+    "ru": "Шаровидный куст",
+    "en": "Round bush"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "plants/plant-hedge-2/low-0.glb",
+        "bytes": 65364,
+        "sha256": "555f78d2d8fbca95e2214216ff0408f537c4b65743ca860eea12afa5ae89413c",
+        "triangles": 336
+      },
+      {
+        "path": "plants/plant-hedge-2/low-1.glb",
+        "bytes": 26480,
+        "sha256": "49e21524803b40f838022b091693e9ac7ccfad69f67cf690d24fdc82921f3ec6",
+        "triangles": 46
+      }
+    ],
+    "mid": [
+      {
+        "path": "plants/plant-hedge-2/low-0.glb",
+        "bytes": 65364,
+        "sha256": "555f78d2d8fbca95e2214216ff0408f537c4b65743ca860eea12afa5ae89413c",
+        "triangles": 336
+      },
+      {
+        "path": "plants/plant-hedge-2/low-1.glb",
+        "bytes": 26480,
+        "sha256": "49e21524803b40f838022b091693e9ac7ccfad69f67cf690d24fdc82921f3ec6",
+        "triangles": 46
+      }
+    ],
+    "high": [
+      {
+        "path": "plants/plant-hedge-2/high-0.glb",
+        "bytes": 112180,
+        "sha256": "fec642e73c8d654b137a884a7fb0a39f9f8f811f1348435189fb8985fbd70b9e",
+        "triangles": 336
+      },
+      {
+        "path": "plants/plant-hedge-2/high-1.glb",
+        "bytes": 58248,
+        "sha256": "ac711880b927970a433223476d1bd4eda45408c52eedb1229e6b5f9834c5ff9b",
+        "triangles": 46
+      }
+    ]
+  },
+  "size": [1.035, 1.038, 0.954],
+  "source": [
+    {
+      "title": "Round bush (own model, pipeline/assets/make/shrub.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}
