@@ -110,7 +110,7 @@ kassir `POST /staff/refunds` bilan yozib qöyadi. Kassir — `cashier` roli va o
 | `GET`, `POST`, `DELETE /blocks...`       | token     | röyxat; `POST /blocks/:code`, `DELETE /blocks/:code` → `204`                 |
 | `GET /me/sanctions`                      | token     | `[{id,kind,reason,from,until,revokedAt,appeal,mayAppeal}]`                   |
 | `POST /me/sanctions/:id/appeal`          | token     | `{body}` → `201`, ikkinçi marta `409`                                        |
-| `GET /mod/cases?state=open&page=0`       | nazoratçi | ochiq işlar, şoşilinçi birinçi                                               |
+| `GET /mod/cases?state=open&page=0`       | nazoratçi | ochiq işlar, navbat bilan (pastda); `?kind=child_safety`                     |
 | `GET /mod/cases/:id`                     | nazoratçi | `latest`, şikoyatlar va oldingi jazolar                                      |
 | `POST /mod/cases/:id`                    | nazoratçi | `{seen}` = rad; `{seen, sanction:{kind,reason,hours?}}`                      |
 | `GET /mod/appeals`                       | nazoratçi | kutayotgan arizalar, işning şikoyatlari bilan (`name`, `reports`, `own`)     |
@@ -142,6 +142,12 @@ akkaunt va kun muhrlangan 62 belgi; 30 kundan eski yoki buzilgani `400`). Şu ko
 oşa kod bilan turadi (kod faqat qaytarib olişga); har kodga alohida yozuv, ochiq kod unga tegmaydi. Eksportda
 bunday blok va şikoyat kimniki ekani yozilmaydi. `POST /reports` har doim bir xil javob beradi (`201`, boş):
 işga qoşilgan-qoşilmagani bilinmaydi, aks holda ikki kod bitta odamniki ekani korinib qolardi.
+
+Işlar röyxati (`/mod/cases`, bir sahifada 100 ta) navbat bilan tuziladi: avval har bir şikoyatçining bittadan
+işi, keyin ikkinçisi; bir tarmoqdan kelganlar öz içida ham şu tartibda turadi. Navbat içida avval `child_safety`,
+keyin şoşilinçlik, kirgan odam, eng eski akkaunt. Javob sarlavhalari: `X-Total-Count`; `X-Oldest-Unread-Since` va
+`X-Oldest-Unread-Kind` — hali köz tuşmagan eng eski şikoyat (bölmasa sarlavha yöq). Tarmoq manzili saqlanmaydi:
+faqat kunlik, xotiradagi tuz bilan olingan belgi, u iş hal bölgaç bir kundan keyin öçiriladi.
 
 Işga qoşiladigani:
 
@@ -206,7 +212,7 @@ yoş tekşiruvi va ariza matnlari tozalanadi. Akkaunt qatori nomsiz qoladi: pul 
 jazolar unga bog'langan. Jazo amalda bölsa, kiriş usuli jazo tugaguncha saqlanadi.
 
 **Muddatlar** (API har soatda özi bajaradi): öynamagan va 30 kun kelmagan mehmon öçiriladi; tugagan seans 30
-kundan keyin; yopilgan şikoyat va ariza matni 1 yildan keyin. Pul, tajriba va amallar jurnali saqlanadi.
+kundan keyin; yopilgan şikoyat va ariza matni 1 yildan keyin; şikoyatning tarmoq belgisi iş hal bölgandan 1 kun keyin. Pul, tajriba va amallar jurnali saqlanadi.
 
 Rozilik matnlari hali yöq (yuridik matnni egasi beradi): `iam.consent_document` ga çop etilgani qöşilguncha
 röyxat böş.

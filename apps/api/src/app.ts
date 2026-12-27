@@ -84,7 +84,13 @@ export async function createApp(issuers = configuredIssuers()): Promise<NestFast
   app.useGlobalPipes(new StandardSchemaValidationPipe());
   // the game page is served from another origin; no cookies are used, so no credentials are allowed across
   const origins = process.env.API_CORS_ORIGINS?.split(',').filter(Boolean);
-  if (origins?.length) app.enableCors({ origin: origins, methods: ['GET', 'POST', 'DELETE'] });
+  if (origins?.length)
+    app.enableCors({
+      origin: origins,
+      methods: ['GET', 'POST', 'DELETE'],
+      // what the moderators' page reads beside the list
+      exposedHeaders: ['X-Total-Count', 'X-Oldest-Unread-Since', 'X-Oldest-Unread-Kind'],
+    });
   app.enableShutdownHooks();
   return app;
 }

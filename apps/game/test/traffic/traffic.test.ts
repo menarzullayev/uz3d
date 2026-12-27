@@ -114,6 +114,17 @@ test('five minutes of traffic: nobody touches anybody and everybody keeps moving
   assert.ok(t.stuck < 16, `${t.stuck} cars had to be taken off the road`);
 });
 
+test('a long vehicle turning does not sweep its tail through a car beside it', () => {
+  // With this seed one did, 161 s in.
+  const t = new Traffic({ roads: new Roads(city()), models: fleet(), count: 160, seed: 1 });
+  let touched = 0;
+  for (let tick = 0; tick < 15 * 180; tick++) {
+    t.step(1 / 15);
+    if (tick % 3 === 0) touched += collisions(boxes(t));
+  }
+  assert.equal(touched, 0);
+});
+
 test('the same seed gives the same traffic', () => {
   const run = () => {
     const t = new Traffic({ roads: new Roads(city()), models: fleet(), count: 60, seed: 3 });
@@ -659,15 +670,15 @@ test('cars of two roads that join at a shallow angle stop clear of each other', 
 });
 
 test('of two cars side by side, each about to touch the other, the one farther along goes', () => {
-  // Two one-way roads drawn 1.6 m apart: nearer than two bodies can pass.
-  const at = { a: [0, 0], b: [400, 0], c: [0, 1.6], d: [400, 1.6] };
+  // Two one-way roads drawn 1.9 m apart: cars 1.8 m wide pass, but the circles that cover them touch.
+  const at = { a: [0, 0], b: [400, 0], c: [0, 1.9], d: [400, 1.9] };
   const roads = new Roads([road('a', 'b', at, [1, 0], 'primary'), road('c', 'd', at, [1, 0], 'primary')]);
   const way = (c: Traffic['cars'][number]) => c.legs[0]?.way.from;
   // One well ahead, and two level but for a hair: in both only one of them goes, the other waits.
   for (const ahead of [1, 0.001]) {
     let t!: Traffic;
     for (let seed = 1; !t || way(t.cars[0]) === way(t.cars[1]); seed++)
-      t = new Traffic({ roads, models: fleet(), count: 2, seed });
+      t = new Traffic({ roads, models: [{ ...fleet()[0], length: 4.5, width: 1.8 }], count: 2, seed });
     const [back, front] = t.cars,
       inner = t as unknown as {
         bodies: { add(c: typeof back): void; remove(c: typeof back): void };

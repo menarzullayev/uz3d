@@ -402,6 +402,13 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       sql`delete from social.report r where r.case_id is null and r.created_at < ${days(CODE_DAYS)}
         and not exists (select from social.voice_clip v where v.report_id = r.id)`.execute(this.db.q),
     );
+    // the mark counts one network's reports together while they wait; its key is gone after a day anyway
+    await this.step('report network marks', () =>
+      sql`update social.report r set network = null
+        where r.network is not null and coalesce(r.counted_at, r.created_at) < ${days(1)}
+          and not exists (select from social.moderation_case c where c.id = r.case_id
+            and (c.state in ('open', 'assigned') or c.updated_at > ${days(1)}))`.execute(this.db.q),
+    );
     await this.step('old report words', () =>
       sql`update social.report r set body = null, heard = null from social.moderation_case c
         where r.case_id = c.id and (r.body is not null or r.heard is not null) and c.state in ('closed', 'decided')
@@ -501,6 +508,7 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
     await q.deleteFrom('iam.session').where('account_id', '=', account).execute();
     await q.deleteFrom('iam.device').where('account_id', '=', account).execute();
     await q.deleteFrom('iam.setting').where('account_id', '=', account).execute();
+    await q.updateTable('social.report').set({ network: null }).where('reporter_id', '=', account).execute();
     await q
       .deleteFrom('iam.block')
       .where((e) => e.or([e('account_id', '=', account), e('blocked_id', '=', account)]))

@@ -94,6 +94,9 @@ export default {
   'net.adults.title': 'For adults only',
   'net.adults.text':
     'This server takes players of 18 and over right now. If you are 18 or over and have not said your age yet, say it in the account window.',
+  'net.adults.ask': 'This place is for people 18 and over. Before you come in, tell us your date of birth.',
+  'net.adults.teen':
+    'Thank you for telling us the truth. For now this place is for adults only; when it opens to younger players, we will be glad to see you.',
   'net.adults.action': 'Open the account',
   'net.signed-out.title': 'Signed out',
   'net.signed-out.text': 'Your session has ended. Sign in again to go on.',
@@ -800,6 +803,11 @@ export default {
   'panel.page.prev': 'Previous page',
   'panel.page.next': 'Next page',
   'panel.empty.page': 'Nothing is left on this page.',
+  'panel.child': 'Child safety',
+  'panel.empty.child': 'No open child safety cases.',
+  'panel.total': 'Cases in all: {n}.',
+  'panel.oldest': 'Oldest unread: {category}, waiting {age}.',
+  'panel.age.under': 'under an hour',
   'talk.key': '`E`: talk',
   'talk.start': 'Talk (E)',
   'talk.ask.gate': 'Do you know about the old gates?',

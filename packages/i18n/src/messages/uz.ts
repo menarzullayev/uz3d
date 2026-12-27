@@ -92,6 +92,9 @@ export default {
   'net.adults.title': 'Faqat kattalar uçun',
   'net.adults.text':
     'Hozir bu server 18 yoşga tölganlarni qabul qiladi. 18 ga tölgan bölib, yoşingizni hali aytmagan bölsangiz, hisob oynasida ayting.',
+  'net.adults.ask': 'Bu yerga 18 yoşdan kattalar kiradi. Kirişdan oldin tuğilgan sanangizni ayting.',
+  'net.adults.teen':
+    'Rostini aytganingiz uçun rahmat. Hozir bu yer faqat kattalar uçun; yoşlarga oçilganda sizni kutib qolamiz.',
   'net.adults.action': 'Hisobni oçiş',
   'net.signed-out.title': 'Hisobdan çiqildi',
   'net.signed-out.text': 'Seans tugadi. Davom etiş uçun qayta kiring.',
@@ -800,6 +803,11 @@ export default {
   'panel.page.prev': 'Oldingi sahifa',
   'panel.page.next': 'Keyingi sahifa',
   'panel.empty.page': 'Bu sahifada iş qolmadi.',
+  'panel.child': 'Bolalar xavfsizligi',
+  'panel.empty.child': 'Bolalarga oid oçiq iş yöq.',
+  'panel.total': 'Jami: {n} ta iş.',
+  'panel.oldest': 'Eng eski öqilmagan: {category}, {age} kutyapti.',
+  'panel.age.under': '1 soatdan kam',
   'talk.key': '`E`: gaplaşiş',
   'talk.start': 'Gaplaşiş (E)',
   'talk.ask.gate': 'Eski darvozalar haqida bilasizmi?',

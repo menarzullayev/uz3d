@@ -3,6 +3,13 @@ import type { Link } from '../net/index.ts';
 
 export type Stopped = 'elsewhere' | 'closed' | 'old' | 'signed-out' | 'full' | 'adults';
 
+/**
+ * What the adults-only door does with whoever stands at it: ask the date before turning anybody away, thank a young
+ * one, or (nothing known of them) say what the server is.
+ */
+export const doorFor = (me: { declared: boolean; age: 'teen' | 'adult' } | undefined): 'ask' | 'teen' | 'text' =>
+  me && !me.declared ? 'ask' : me?.age === 'teen' ? 'teen' : 'text';
+
 /** The ones that waiting, or saying one's age, can answer while the page stays as it is. */
 const passing = (why?: Stopped) => why === 'full' || why === 'adults';
 

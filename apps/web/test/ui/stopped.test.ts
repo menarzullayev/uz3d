@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { notices, type Stopped } from '../../src/ui/stopped.ts';
+import { doorFor, notices, type Stopped } from '../../src/ui/stopped.ts';
 
 const listen = () => {
   const told: (Stopped | 'gone')[] = [];
@@ -46,4 +46,12 @@ test('nothing is said of a line that is open, off or still opening', () => {
   const { told, on } = listen();
   for (const state of ['off', 'connecting', 'in'] as const) on.state(state);
   assert.deepEqual(told, []);
+});
+
+test('the adults-only door asks the date before turning anybody away, and thanks a young one', () => {
+  assert.equal(doorFor({ declared: false, age: 'teen' }), 'ask');
+  assert.equal(doorFor({ declared: true, age: 'teen' }), 'teen');
+  // nothing known, or an adult the server still refused: what the server is, and the way to the account
+  assert.equal(doorFor(undefined), 'text');
+  assert.equal(doorFor({ declared: true, age: 'adult' }), 'text');
 });

@@ -133,6 +133,8 @@ interface Place {
   kinds: Map<string, number>;
 }
 const places: Place[] = [];
+/** Who was in a square of 10 m, and the seconds cars stood there: for the time a car stands at a place. */
+const squares = new Map<string, { x: number; z: number; stood: number; cars: Set<string> }>();
 const all = new Map<string, number>();
 const add = (map: Map<string, number>, key: string) => map.set(key, (map.get(key) ?? 0) + 1);
 const spread = (map: Map<string, number>) =>
@@ -158,7 +160,8 @@ for (const [name, players] of runs) {
   let seen = 0,
     buses = 0,
     driven = 0,
-    spent = 0;
+    spent = 0,
+    stood = 0;
   inside.spawn = (car) => {
     // The count goes up just before a stuck car is put somewhere else.
     if (t.stuck > seen) {
@@ -185,8 +188,21 @@ for (const [name, players] of runs) {
     const from = performance.now();
     t.step(1 / 15, tick / 15);
     spent += performance.now() - from;
-    for (const car of t.cars) {
+    for (const [n, car] of t.cars.entries()) {
       if (!car.on) continue;
+      if (tick % 15 === 0) {
+        // Standing at a bus stop is no jam.
+        const still = +(car.speed < 0.3 && !car.route?.waited);
+        stood += still;
+        if (players.length) {
+          const [x, , z] = t.point(car, car.odo),
+            [sx, sz] = [Math.round(x / 10) * 10, Math.round(z / 10) * 10];
+          let square = squares.get(`${sx},${sz}`);
+          if (!square) squares.set(`${sx},${sz}`, (square = { x: sx, z: sz, stood: 0, cars: new Set() }));
+          square.stood += still;
+          square.cars.add(`${name} ${n} ${car.life}`);
+        }
+      }
       const was = last.get(car);
       if (was?.[0] === car.life) driven += car.odo - was[1];
       last.set(car, [car.life, car.odo]);
@@ -201,7 +217,7 @@ for (const [name, players] of runs) {
     }
   }
   console.log(
-    `${name}: taken away ${t.stuck}, buses among them ${buses}, driven ${Math.round(driven / 1000)} km, ` +
+    `${name}: taken away ${t.stuck}, buses among them ${buses}, driven ${Math.round(driven / 1000)} km, a car stands ${Math.round(stood / (driven / 1000))} s a km, ` +
       `step ${(spent / (15 * seconds)).toFixed(2)} ms\n  ${spread(kinds)}`,
   );
 }
@@ -212,14 +228,29 @@ const near = (x: number, z: number) => {
   );
   return `${stop.name} ${Math.round(Math.hypot(stop.x - x, stop.z - z))} m`;
 };
+/** Mean seconds a car stands within 35 m of a place, those that pass without stopping counted too. */
+const stands = (p: Place) => {
+  let stood = 0;
+  const cars = new Set<string>();
+  for (const s of squares.values())
+    if (Math.hypot(s.x - p.x, s.z - p.z) < 35) {
+      stood += s.stood;
+      for (const car of s.cars) cars.add(car);
+    }
+  return stood / (cars.size || 1);
+};
 places.sort((a, b) => b.taken - a.taken);
 const first = places.slice(0, 20).reduce((sum, p) => sum + p.taken, 0);
 console.log(`\nwith players: ${total} taken away at ${places.length} places; ${spread(all)}`);
-console.log(`the first 20 places: ${first} (${Math.round((100 * first) / (total || 1))}% of all)\n`);
-console.log('| # | x, z | nearest stop | taken | share | buses | why |\n|---|---|---|---|---|---|---|');
+const waits = places.slice(0, 20).map(stands);
+console.log(
+  `the first 20 places: ${first} (${Math.round((100 * first) / (total || 1))}% of all), ` +
+    `a car stands ${(waits.reduce((a, b) => a + b, 0) / (waits.length || 1)).toFixed(1)} s at each on average\n`,
+);
+console.log('| # | x, z | nearest stop | taken | share | buses | stands, s | why |\n|---|---|---|---|---|---|---|---|');
 for (const [n, p] of places.slice(0, 20).entries())
   console.log(
     `| ${n + 1} | ${Math.round(p.x)}, ${Math.round(p.z)} | ${near(p.x, p.z)} | ${p.taken} | ` +
-      `${((100 * p.taken) / (total || 1)).toFixed(1)}% | ${p.buses} | ${spread(p.kinds)} |`,
+      `${((100 * p.taken) / (total || 1)).toFixed(1)}% | ${p.buses} | ${waits[n].toFixed(1)} | ${spread(p.kinds)} |`,
   );
 process.exit(0);
