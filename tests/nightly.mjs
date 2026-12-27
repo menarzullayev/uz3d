@@ -10,28 +10,40 @@ import { read } from '../tools/phone/history.mjs';
 
 const root = path.join(import.meta.dirname, '..');
 
+/** Runs one program and says whether it passed, with its last words. */
+function call(command) {
+  // pnpm is a .cmd file on Windows and needs the shell there
+  const shell = process.platform === 'win32' && command[0] === 'pnpm';
+  const r = spawnSync(command[0], command.slice(1), {
+    cwd: root,
+    shell,
+    encoding: 'utf8',
+    maxBuffer: 64e6,
+    timeout: 3 * 3_600_000,
+  });
+  const said = `${r.stdout ?? ''}${r.stderr ?? ''}${r.error?.message ?? ''}`.trim().split('\n').slice(-12).join('\n');
+  return { ok: r.status === 0, said };
+}
+
 /** Runs the steps in order; one that fails does not stop the rest. */
 export function run(steps) {
-  return steps.map(({ name, command, skip, check }) => {
+  return steps.map(({ name, command, commands, skip, check }) => {
     if (skip) return { name, result: 'SKIPPED', minutes: 0, said: skip };
     const begun = Date.now();
-    let ok;
-    let said;
-    if (check) ({ ok, said } = check());
-    else {
-      // pnpm is a .cmd file on Windows and needs the shell there
-      const shell = process.platform === 'win32' && command[0] === 'pnpm';
-      const r = spawnSync(command[0], command.slice(1), {
-        cwd: root,
-        shell,
-        encoding: 'utf8',
-        maxBuffer: 64e6,
-        timeout: 3 * 3_600_000,
-      });
-      ok = r.status === 0;
-      said = `${r.stdout ?? ''}${r.stderr ?? ''}${r.error?.message ?? ''}`.trim().split('\n').slice(-12).join('\n');
+    let outcome;
+    try {
+      const all = check ? [check()] : (commands ?? [command]).map(call);
+      outcome = { ok: all.every((o) => o.ok), said: all.map((o) => o.said).join('\n') };
+    } catch (e) {
+      // a check that cannot even look (no build, no history) has not passed
+      outcome = { ok: false, said: e.message };
     }
-    return { name, result: ok ? 'PASSED' : 'FAILED', minutes: (Date.now() - begun) / 60_000, said };
+    return {
+      name,
+      result: outcome.ok ? 'PASSED' : 'FAILED',
+      minutes: (Date.now() - begun) / 60_000,
+      said: outcome.said,
+    };
   });
 }
 
@@ -49,27 +61,25 @@ export function page(results, { commit, date }) {
   ].join('\n');
 }
 
-/** The packed size of the built scripts, and the newest download the phone reported for each kind of run. */
-export function sizes(dist, history, budget) {
-  const over = [];
-  const lines = [];
-  const say = (line, too) => {
-    lines.push(line);
-    if (too) over.push(line);
-  };
+/** The packed size of every built script against the budget, in KB. */
+export function scripts(dist, budget) {
   const packed = fs
     .readdirSync(dist, { recursive: true })
     .filter((f) => f.endsWith('.js'))
     .reduce((sum, f) => sum + zlib.gzipSync(fs.readFileSync(path.join(dist, f))).length, 0);
   const kb = Math.round(packed / 1000);
-  say(`scripts, packed: ${kb} KB of ${budget.scriptKB}`, kb > budget.scriptKB);
-  for (const [query, limit] of Object.entries(budget.downloadMB)) {
-    const last = history.findLast((r) => r.query === query);
-    const name = query || 'flight';
-    if (last) say(`${name}: ${last.downloadMB} MB of ${limit}`, last.downloadMB > limit);
-    else say(`${name}: never measured`);
-  }
-  return { over, text: lines.join('\n') };
+  return { ok: kb <= budget, said: `scripts, packed: ${kb} KB of ${budget}` };
+}
+
+/** What the phone downloaded in the measurements made since `since`; a kind that was not measured has not passed. */
+export function downloads(history, budget, since) {
+  let ok = true;
+  const lines = Object.entries(budget).map(([query, limit]) => {
+    const last = history.findLast((r) => r.query === query && Date.parse(r.date) >= since);
+    ok &&= !!last && last.downloadMB <= limit;
+    return `${query || 'flight'}: ${last ? `${last.downloadMB} MB of ${limit}` : 'not measured tonight'}`;
+  });
+  return { ok, said: lines.join('\n') };
 }
 
 if (process.argv[1] === import.meta.filename) {
@@ -88,34 +98,43 @@ if (process.argv[1] === import.meta.filename) {
   };
   const phone = skip.includes('phone') ? 'asked to skip' : connected() ? undefined : 'no phone is connected';
   const budget = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'budget.json'), 'utf8'));
+  const python = process.platform === 'win32' ? 'python' : 'python3';
+  const dist = path.join(root, 'apps/web/dist');
+  // a build left from another day must not be judged as tonight's
+  if (!skip.includes('check')) fs.rmSync(dist, { recursive: true, force: true });
+  const unless = (part) => skip.includes(part) && 'asked to skip';
+  const since = Date.now();
   const results = run([
-    { name: 'check', command: ['pnpm', 'check'], skip: skip.includes('check') && 'asked to skip' },
+    { name: 'check', command: ['pnpm', 'check'], skip: unless('check') },
+    // what the pull request checks run besides `pnpm check`
     {
-      name: 'browser',
-      command: ['pnpm', '--filter', '@uz3d/tests', 'smoke'],
-      skip: skip.includes('browser') && 'asked to skip',
+      name: 'tools',
+      commands: [
+        [python, 'tools/vaqt.py', '--sinov'],
+        [python, 'tools/gpu.py', '--sinov'],
+        ['node', 'tools/owners.mjs', '--self-test'],
+        ['node', 'tools/secrets.mjs', '--self-test'],
+        ['node', '--test', 'tools/phone/history.test.mjs', 'deploy/server.test.mjs'],
+        [python, 'db/generate.py', '--check'],
+        ['bash', 'db/test.sh'],
+      ],
+      skip: unless('tools'),
     },
+    { name: 'browser', command: ['pnpm', '--filter', '@uz3d/tests', 'smoke'], skip: unless('browser') },
     {
       name: staging ? '500 players on the test server' : `${players} players here`,
       command: staging
         ? ['node', 'deploy/staging.mjs', 'load', seconds]
         : ['node', 'tools/load/load.mjs', '--players', players, '--seconds', seconds],
-      skip: skip.includes('load') && 'asked to skip',
+      skip: unless('load'),
     },
     // every line each night, not once a week
-    { name: 'phone', command: ['node', 'tools/phone/bench.mjs', '--weekly', '--days=0.5'], skip: phone },
+    { name: 'phone', command: ['node', 'tools/phone/bench.mjs', '--weekly', '--days=0'], skip: phone },
+    { name: 'script size', check: () => scripts(dist, budget.scriptKB), skip: skip.includes('check') && 'not built' },
     {
-      // after the phone: its downloads of tonight are what is judged
-      name: 'sizes',
-      check: () => {
-        const { over, text } = sizes(
-          path.join(root, 'apps/web/dist'),
-          read(path.join(root, 'tools/phone/history.csv')),
-          budget,
-        );
-        return { ok: !over.length, said: text };
-      },
-      skip: skip.includes('check') && 'the client was not built',
+      name: 'downloads',
+      check: () => downloads(read(path.join(root, 'tools/phone/history.csv')), budget.downloadMB, since),
+      skip: phone && 'measured by the phone, which did not run',
     },
   ]);
   const git = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();

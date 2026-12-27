@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { page, run, sizes } from './nightly.mjs';
+import { downloads, page, run, scripts } from './nightly.mjs';
 
 const node = (code) => ['node', '-e', code];
 
@@ -40,21 +40,45 @@ test('a night without failures says so, and a skipped step is not hidden by it',
   assert.match(text, /: PASSED, 1 skipped$/m);
 });
 
-test('the built scripts and what a phone downloaded are held against the budget', (t) => {
+test('a check that cannot even look is a failure, and the rest still runs', () => {
+  const results = run([
+    {
+      name: 'sizes',
+      check: () => {
+        throw new Error('ENOENT: dist');
+      },
+    },
+    { name: 'two', commands: [node('process.exit(1)'), node('console.log("second ran")')] },
+  ]);
+  assert.deepEqual(
+    results.map((r) => r.result),
+    ['FAILED', 'FAILED'],
+  );
+  assert.match(results[0].said, /ENOENT/);
+  assert.match(results[1].said, /second ran/);
+});
+
+test('the built scripts are held against the budget', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uz3d-night-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   // bytes that do not shrink, so the packed size is about the written one
   fs.writeFileSync(path.join(dir, 'a.js'), Buffer.from(Array.from({ length: 4000 }, () => Math.random() * 256)));
+  assert.equal(scripts(dir, 10).ok, true);
+  const tight = scripts(dir, 1);
+  assert.equal(tight.ok, false);
+  assert.match(tight.said, /4 KB of 1/);
+});
+
+test('what the phone downloaded is judged on tonight’s measurements only', () => {
+  const since = Date.parse('2026-12-27T00:00:00Z');
   const history = [
-    { query: 'views', downloadMB: 50 },
-    { query: 'views', downloadMB: 29 },
-    { query: '', downloadMB: 12 },
+    { date: '2026-12-20T10:00:00.000Z', query: '', downloadMB: 1 },
+    { date: '2026-12-27T01:00:00.000Z', query: 'views', downloadMB: 50 },
+    { date: '2026-12-27T02:00:00.000Z', query: 'views', downloadMB: 29 },
   ];
-  const fine = sizes(dir, history, { scriptKB: 10, downloadMB: { views: 45, '': 15 } });
-  assert.deepEqual(fine.over, []);
-  const tight = sizes(dir, history, { scriptKB: 1, downloadMB: { views: 20, '': 15, 'drive60&tier=low': 9 } });
-  assert.equal(tight.over.length, 2, tight.text);
-  // the newest run of a kind counts; a kind never measured is said, not passed over in silence
-  assert.match(tight.text, /views: 29 MB of 20/);
-  assert.match(tight.text, /drive60&tier=low: never measured/);
+  assert.equal(downloads(history, { views: 45 }, since).ok, true);
+  assert.equal(downloads(history, { views: 20 }, since).ok, false);
+  const old = downloads(history, { views: 45, '': 15 }, since);
+  assert.equal(old.ok, false);
+  assert.match(old.said, /flight: not measured tonight/);
 });

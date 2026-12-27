@@ -197,6 +197,18 @@ test('without a network address nothing is published on every interface', (t) =>
   assert.match(r.text, /no network address/);
 });
 
+test('a load run says which version it measured, and passes its failure on', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  const fine = s.run('load', '5');
+  assert.equal(fine.code, 0, fine.text);
+  assert.match(fine.text, /version aaa/);
+  s.make('no-start', 'aaa');
+  const failed = s.run('load', '5');
+  assert.notEqual(failed.code, 0);
+  assert.match(failed.text, /version aaa/);
+});
+
 test('a rollback with nothing to go back to says so and changes nothing', (t) => {
   const s = server(t);
   s.run('up', 'aaa');

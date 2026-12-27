@@ -168,8 +168,13 @@ rollback)
   echo "running $previous at $url"
   ;;
 load) # 500 artificial players against the running version's server, both in one container with no network
-  docker run --rm --name uz3d-load --network none --volume "$base/aktivlar:/aktivlar:ro" "uz3d-app:$(read_tag current)" \
-    node tools/load/load.mjs --players 500 --seconds "${2:-600}"
+  current=$(read_tag current)
+  result=0
+  docker run --rm --name uz3d-load --network none --volume "$base/aktivlar:/aktivlar:ro" "uz3d-app:$current" \
+    node tools/load/load.mjs --players 500 --seconds "${2:-600}" || result=$?
+  # last, so that a report that keeps only the end of this says which code was measured
+  echo "that was version $current"
+  exit "$result"
   ;;
 status)
   echo "current $(read_tag current), before it $(read_tag previous), at $url"
