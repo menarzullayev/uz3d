@@ -3,6 +3,7 @@
 //   node deploy/staging.mjs rollback      the version before
 //   node deploy/staging.mjs status|down
 //   node deploy/staging.mjs load [seconds] 500 artificial players on the running code, measured there
+//   node deploy/staging.mjs backup | drill [dump] | restore <dump>
 //   node deploy/staging.mjs assets        send the heavy files (models, sounds, the city)
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -47,13 +48,21 @@ if (command === 'up') {
   );
   await send('tar', ['-C', root, '-cf', '-', ...list], 'mkdir -p uz3d/aktivlar && tar -x -C uz3d/aktivlar');
   console.log(`sent ${list.join(', ')}`);
-} else if (['rollback', 'status', 'down'].includes(command)) {
+} else if (command === 'drill' || command === 'restore') {
+  // the name goes into a command line on the server
+  if (wanted !== undefined && !/^(daily|dumps)\/[\w.-]+\.dump$/.test(wanted))
+    throw new Error('a dump is named as the server names it: daily/<name>.dump or dumps/<name>.dump');
+  if (command === 'restore' && !wanted) throw new Error('say which dump to restore');
+  await ssh(`sh uz3d/server.sh ${command} ${wanted ?? ''}`);
+} else if (['rollback', 'status', 'down', 'backup'].includes(command)) {
   await ssh(`sh uz3d/server.sh ${command}`);
 } else if (command === 'load') {
   const seconds = Number(wanted ?? 600);
   if (!Number.isInteger(seconds) || seconds < 1) throw new Error('load takes a whole number of seconds');
   await ssh(`sh uz3d/server.sh load ${seconds}`);
 } else {
-  console.error('use: node deploy/staging.mjs up [commit] | rollback | status | down | load [seconds] | assets');
+  console.error(
+    'use: node deploy/staging.mjs up [commit] | rollback | status | down | load [seconds] | backup | drill [dump] | restore <dump> | assets',
+  );
   process.exit(2);
 }

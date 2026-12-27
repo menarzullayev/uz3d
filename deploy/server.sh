@@ -4,6 +4,9 @@
 #   server.sh rollback      back to the version before this one (the database keeps its newer tables)
 #   server.sh status|down
 #   server.sh load [seconds] 500 artificial players on the running version's code, on this computer
+#   server.sh backup         dump the database into daily/ now; the container uz3d-backup does it every day
+#   server.sh drill [file]   restore a dump, the newest by default, into a database thrown away afterwards
+#   server.sh restore <file> put the database back to a dump; what is there now is dumped first
 set -eu
 base=${UZ3D_DIR:-$HOME/uz3d}
 port=${UZ3D_PUBLISH_PORT:-8480}
@@ -12,9 +15,9 @@ ip=$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')
 url="http://$ip:$port"
 # An empty address would publish on every interface there is.
 case "${1:-}" in
-up | back | rollback) [ -n "$ip" ] || { echo "this computer has no network address" >&2; exit 1; } ;;
+up | back | rollback | restore) [ -n "$ip" ] || { echo "this computer has no network address" >&2; exit 1; } ;;
 esac
-mkdir -p "$base/dumps" "$base/aktivlar"
+mkdir -p "$base/dumps" "$base/daily" "$base/aktivlar"
 cd "$base"
 
 read_tag() { cat "$base/$1" 2>/dev/null || true; }
@@ -62,13 +65,49 @@ database() {
     docker run -d --name uz3d-db --restart unless-stopped --network uz3d-int --memory 2g \
       --env "POSTGRES_PASSWORD=$password" --env POSTGRES_DB=uz3d --volume uz3d-db:/var/lib/postgresql uz3d-pg:18 >/dev/null
   docker start uz3d-db >/dev/null
+  ready uz3d-db uz3d
+  # as the one who runs this, so that the files can be read and removed without being root
+  docker container inspect uz3d-backup >/dev/null 2>&1 ||
+    docker run -d --name uz3d-backup --restart unless-stopped --network uz3d-int --memory 512m \
+      --user "$(id -u):$(id -g)" --env "PGPASSWORD=$password" --volume "$base/daily:/daily" \
+      --entrypoint sh uz3d-pg:18 -c "$daily" >/dev/null
+  docker start uz3d-backup >/dev/null
+}
+
+# What the backup container does for ever: a dump a day, the newest 14 are kept. A failed one is tried again soon.
+daily='while :; do
+  f=/daily/$(date +%Y%m%d-%H%M%S).dump
+  if pg_dump -h uz3d-db -U postgres -Fc uz3d > "$f.part"; then
+    mv "$f.part" "$f"
+    ls -t /daily/*.dump | tail -n +15 | xargs -r rm -f
+    sleep 86400
+  else
+    rm -f "$f.part"
+    sleep 600
+  fi
+done'
+
+# $1 container, $2 database. Over TCP: the server that only prepares a new database listens on its socket alone.
+ready() {
   i=0
-  # over TCP: the server that only prepares a new database listens on its socket alone
-  until docker exec uz3d-db pg_isready -q -h 127.0.0.1 -U postgres -d uz3d; do
+  until docker exec "$1" pg_isready -q -h 127.0.0.1 -U postgres -d "$2"; do
     i=$((i + 1))
     [ "$i" -lt 60 ] || { echo "the database does not start" >&2; exit 1; }
     sleep 2
   done
+}
+
+# Whole or not at all: under another name until it is, so that half a dump never pushes a good one out.
+dump() {
+  docker exec uz3d-db pg_dump -U postgres -Fc uz3d > "$1.part" && mv "$1.part" "$1" || { rm -f "$1.part"; return 1; }
+}
+
+# Replaces the database with a dump and brings its tables up to the code of version $2. Chained: see `start`.
+replace() {
+  docker exec uz3d-db dropdb -U postgres --force uz3d &&
+    docker exec uz3d-db createdb -U postgres -T template0 uz3d &&
+    docker exec -i uz3d-db pg_restore -U postgres -d uz3d --exit-on-error < "$1" &&
+    python3 "src/$2/db/migrate.py" up -- docker exec -i uz3d-db psql -U postgres -d uz3d
 }
 
 remove() { docker rm -f uz3d-web uz3d-api uz3d-game >/dev/null 2>&1 || true; }
@@ -124,10 +163,7 @@ up)
   secrets "$tag"
   networks
   database "$tag"
-  dump="dumps/$(date +%Y%m%d-%H%M%S)-$tag.dump"
-  # under another name until it is whole: half a dump must not push a good one out
-  docker exec uz3d-db pg_dump -U postgres -Fc uz3d > "$dump.part" || { rm -f "$dump.part"; exit 1; }
-  mv "$dump.part" "$dump"
+  dump "dumps/$(date +%Y%m%d-%H%M%S)-$tag.dump" || exit 1
   python3 "src/$tag/db/migrate.py" up -- docker exec -i uz3d-db psql -U postgres -d uz3d
   # inside a condition `set -e` is off, so a container that cannot be made still ends in the way back
   if ! { start "$tag" && healthy; }; then
@@ -176,6 +212,50 @@ load) # 500 artificial players against the running version's server, both in one
   echo "that was version $current"
   exit "$result"
   ;;
+backup)
+  file="daily/$(date +%Y%m%d-%H%M%S).dump"
+  dump "$file" || exit 1
+  echo "saved $file, $(wc -c < "$file") bytes"
+  ;;
+drill)
+  file=${2:-$(ls -t daily/*.dump dumps/*.dump 2>/dev/null | head -n 1)}
+  [ -s "$file" ] || { echo "there is no dump to try" >&2; exit 1; }
+  begun=$(date +%s)
+  docker rm -f -v uz3d-drill >/dev/null 2>&1 || true
+  trap 'docker rm -f -v uz3d-drill >/dev/null 2>&1 || true' EXIT
+  # no network: it holds a copy of everything, and asks for no password
+  docker run -d --name uz3d-drill --network none --memory 2g --tmpfs /var/lib/postgresql \
+    --env POSTGRES_HOST_AUTH_METHOD=trust uz3d-pg:18 >/dev/null
+  ready uz3d-drill postgres
+  docker exec uz3d-drill createdb -U postgres -T template0 uz3d
+  docker exec -i uz3d-drill pg_restore -U postgres -d uz3d --exit-on-error < "$file" ||
+    { echo "$file does not restore" >&2; exit 1; }
+  found=$(docker exec uz3d-drill psql -U postgres -d uz3d -v ON_ERROR_STOP=1 -Atc "select
+    (select count(*) from public.schema_migration) || ' migrations, ' || (select count(*) from iam.account) ||
+    ' accounts, ' || (select count(*) from game.player) || ' players'") ||
+    { echo "$file restores, but the tables of the game are not in it" >&2; exit 1; }
+  echo "$file restores: $found, $(($(date +%s) - begun)) s"
+  ;;
+restore)
+  file=${2:-}
+  [ -s "$file" ] || { echo "use: server.sh restore <dump>, for example daily/<name>.dump" >&2; exit 2; }
+  current=$(read_tag current)
+  sh "$0" drill "$file" || exit 1
+  database "$current"
+  safety="dumps/$(date +%Y%m%d-%H%M%S)-before-restore.dump"
+  dump "$safety" || exit 1
+  # stopped, not killed: the game writes what it still holds, and nobody writes while the tables are replaced
+  docker stop uz3d-web uz3d-api uz3d-game >/dev/null 2>&1 || true
+  failed=0
+  if ! replace "$file" "$current"; then
+    failed=1
+    replace "$safety" "$current" && echo "$file could not be restored: what was there is back ($safety)" >&2 ||
+      echo "$file could not be restored, and neither could $safety: the database needs a person" >&2
+  fi
+  { start "$current" && healthy; } || { echo "$current does not answer after the restore" >&2; exit 1; }
+  [ "$failed" = 0 ] || exit 1
+  echo "restored $file; what was there before is in $safety"
+  ;;
 status)
   echo "current $(read_tag current), before it $(read_tag previous), at $url"
   docker ps -a --filter name=uz3d- --format '{{.Names}}: {{.Status}} ({{.Image}})'
@@ -183,11 +263,11 @@ status)
   echo
   ;;
 down)
-  docker stop uz3d-web uz3d-api uz3d-game uz3d-db >/dev/null
+  docker stop uz3d-web uz3d-api uz3d-game uz3d-backup uz3d-db >/dev/null
   echo "stopped; the database and the saves are kept"
   ;;
 *)
-  echo "use: server.sh up <tag> | rollback | status | down | load [seconds]" >&2
+  echo "use: server.sh up <tag> | rollback | status | down | load [seconds] | backup | drill [file] | restore <file>" >&2
   exit 2
   ;;
 esac

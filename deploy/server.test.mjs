@@ -25,7 +25,14 @@ for a in "$@"; do case "$a" in uz3d-app:*) if [ "$1" = run ]; then
   grep -qx "\${a#uz3d-app:}" ${unix(dir)}/no-start 2>/dev/null && exit 125
   echo "\${a#uz3d-app:}" > ${unix(dir)}/running
 fi ;; esac; done
-case "$*" in *pg_dump*) [ -f ${unix(dir)}/no-dump ] && { echo half; exit 1; } ;; esac
+case "$*" in
+  *pg_dump*) [ -f ${unix(dir)}/no-dump ] && { echo half; exit 1; }; echo dump ;;
+  # a dump that does not restore, anywhere or only into the running database
+  *"uz3d-drill pg_restore"*) grep -q broken && exit 1 ;;
+  *"uz3d-db pg_restore"*) grep -q sick && exit 1 ;;
+  # not there yet, so that it is made
+  *"container inspect uz3d-backup"*) exit 1 ;;
+esac
 exit 0`,
   );
   // Signing in as a browser does also needs the account service to know the page's address.
@@ -70,7 +77,8 @@ echo '{"failures":0}'`,
   const dumps = () => fs.readdirSync(path.join(base, 'dumps')).filter((f) => f.endsWith('.dump'));
   const calls = () => fs.readFileSync(path.join(dir, 'calls'), 'utf8');
   const running = () => fs.readFileSync(path.join(dir, 'running'), 'utf8').trim();
-  return { run, read, bad, calls, running, version, make, dumps };
+  const file = (name) => path.join(base, name);
+  return { run, read, bad, calls, running, version, make, dumps, file };
 }
 
 test('an update keeps the one before it, and a rollback swaps the two', (t) => {
@@ -216,4 +224,71 @@ test('a rollback with nothing to go back to says so and changes nothing', (t) =>
   assert.equal(r.code, 1);
   assert.match(r.text, /nothing to go back to/);
   assert.equal(s.read('current'), 'aaa');
+});
+
+/** A dump file as the server keeps them. */
+function keep(s, name, content = 'dump') {
+  fs.mkdirSync(path.dirname(s.file(name)), { recursive: true });
+  fs.writeFileSync(s.file(name), content);
+}
+const after = (text, mark) => text.slice(text.indexOf(mark));
+
+test('an update starts the daily backup, and a backup by hand is whole or not there', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  assert.match(s.calls(), /docker run -d --name uz3d-backup .*--restart unless-stopped/);
+  const made = s.run('backup');
+  assert.equal(made.code, 0, made.text);
+  assert.equal(fs.readdirSync(s.file('daily')).length, 1);
+  s.make('no-dump');
+  assert.notEqual(s.run('backup').code, 0);
+  assert.equal(fs.readdirSync(s.file('daily')).length, 1, 'half a dump is not kept');
+});
+
+test('the drill restores into a database of its own, with no network, and fails on a broken dump', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  keep(s, 'daily/1.dump');
+  const good = s.run('drill');
+  assert.equal(good.code, 0, good.text);
+  assert.match(s.calls(), /docker run -d --name uz3d-drill --network none/);
+  assert.match(after(s.calls(), 'uz3d-drill pg_restore'), /docker rm -f -v uz3d-drill/, 'nothing is left behind');
+  keep(s, 'daily/2.dump', 'broken');
+  const bad = s.run('drill', 'daily/2.dump');
+  assert.notEqual(bad.code, 0, bad.text);
+  assert.doesNotMatch(s.calls(), /uz3d-db (dropdb|pg_restore)/, 'the running database is not touched');
+});
+
+test('a restore tries the dump first, saves what is there, and puts it back if the restore fails', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  keep(s, 'daily/broken.dump', 'broken');
+  assert.notEqual(s.run('restore', 'daily/broken.dump').code, 0);
+  assert.doesNotMatch(s.calls(), /dropdb/);
+  assert.notEqual(s.run('restore').code, 0, 'which dump is never guessed');
+
+  keep(s, 'daily/good.dump');
+  const good = s.run('restore', 'daily/good.dump');
+  assert.equal(good.code, 0, good.text);
+  const calls = after(s.calls(), 'uz3d-drill pg_restore');
+  const order = [
+    'exec uz3d-db pg_dump',
+    'docker stop uz3d-web uz3d-api uz3d-game',
+    'dropdb',
+    'uz3d-db pg_restore',
+    'migrate',
+    'name uz3d-game',
+  ];
+  const at = order.map((mark) => calls.indexOf(mark));
+  assert.ok(
+    at.every((n, i) => n >= 0 && (!i || n > at[i - 1])),
+    `${order.join(' < ')}: ${at}`,
+  );
+  assert.equal(s.dumps().filter((f) => f.includes('before-restore')).length, 1);
+
+  // passes the drill, fails on the running database
+  keep(s, 'daily/sick.dump', 'sick');
+  const sick = s.run('restore', 'daily/sick.dump');
+  assert.notEqual(sick.code, 0, sick.text);
+  assert.match(sick.text, /what was there is back/);
 });

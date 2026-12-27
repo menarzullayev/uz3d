@@ -9,6 +9,9 @@ node deploy/staging.mjs up            # the committed HEAD; if it does not answe
 node deploy/staging.mjs rollback
 node deploy/staging.mjs status        # also: down
 node deploy/staging.mjs load 600      # 500 artificial players on the running code, measured on that computer
+node deploy/staging.mjs backup        # a dump now; one is also made every day
+node deploy/staging.mjs drill         # restore the newest dump into a throw-away database (every night)
+node deploy/staging.mjs restore daily/<name>.dump
 ```
 
 The page is at `http://<the computer's address>:8480`, on the home network only.
