@@ -104,6 +104,11 @@ const due = (account) =>
 test('the export holds what is the player’s and nothing else about others', async () => {
   const [a, b] = [await player(), await guest()];
   await earns(a.id);
+  await db.query(
+    `with i as (insert into game.item (code, name, kind) values ('paint:anor', '{"uz":"anor"}', 'paint') returning id)
+     insert into game.inventory (player_id, item_id, origin) select $1, i.id, 'bought_coin' from i`,
+    [await playerId(a.id)],
+  );
   await post('/reports', a.token, { player: b.code, subject: 'behaviour', category: 'spam', body: 'my words' });
   await post(`/blocks/${b.code}`, a.token);
   const friend = await player();
@@ -120,6 +125,10 @@ test('the export holds what is the player’s and nothing else about others', as
   assert.deepEqual([body.money[0].delta, body.money[0].balance, body.places[0].code], ['500', '500', 'chorsu']);
   assert.deepEqual([body.reports.map((r) => r.about), body.blocks.map((r) => r.code)], [[b.code], [b.code]]);
   assert.equal(body.identities[0].subject, a.sub);
+  assert.deepEqual(
+    body.items.map((i) => i.code),
+    ['paint:anor'],
+  );
   assert.deepEqual(
     body.friends.map((f) => f.code),
     [friend.code],
