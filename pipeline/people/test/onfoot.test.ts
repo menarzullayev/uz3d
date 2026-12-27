@@ -48,6 +48,7 @@ function game(outlines: number[][] = []) {
     player,
     world: { outlines, trunks: [], cars: { matrices: new Float32Array(0), count: 0 } },
     fleet: { info: { cobalt: { width: 1.74, length: 4.47 } }, size: new Float32Array(0) },
+    solidCars: { live: false, count: 0, matrices: new Float32Array(16), size: new Float32Array(3) },
   };
   const events = new Map<string, (place?: object) => void>();
   const ctx = {
@@ -80,7 +81,8 @@ function game(outlines: number[][] = []) {
     }
   };
   const send = (e: Event) => void target.dispatchEvent(e);
-  return { camera, player, people, carKeys, press, send, play, events, made, window, ui };
+  const solidCars = services.solidCars as { count: number; matrices: Float32Array; size: Float32Array };
+  return { camera, player, people, carKeys, press, send, play, events, made, window, ui, solidCars };
 }
 
 test('K changes clothes on foot and not in the car', () => {
@@ -108,6 +110,20 @@ test('on foot `player` is the person, the camera follows, and the car keeps its 
   assert.deepEqual(g.player.position.toArray(), me.position.toArray());
   assert.ok(g.camera.position.distanceTo(me.position) < 5, `camera ${g.camera.position.z}`);
   assert.ok([...buttons.values()].every((b) => b.off));
+});
+
+test('somebody on foot walks into the solid cars, not through them', () => {
+  const g = game();
+  // A car across the way, 4 m ahead: the server's, or a painted one; the walker is not told which.
+  g.solidCars.count = 1;
+  g.solidCars.matrices.set([0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 4, 1]);
+  g.solidCars.size.set([0.9, 1.5, 3]);
+  g.press('KeyG');
+  g.play(1);
+  g.press('KeyW');
+  g.play(6);
+  const [me] = g.people;
+  assert.ok(me.position.z > 1 && me.position.z < 3.2, `walked ${me.position.z}`);
 });
 
 test('getting in puts `player` back into the car', () => {

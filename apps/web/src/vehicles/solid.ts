@@ -30,12 +30,15 @@ export function solidCars(painted: Pick<Instances, 'count' | 'matrices'>, sizes:
   };
   for (let k = 0; k < count; k++) empty(k);
   return {
+    /** Whether the slots hold the server's cars (connected) and not the painted ones. */
+    live: false,
     count,
     matrices,
     size,
     ids,
     hidden,
     alone() {
+      this.live = false;
       slots.clear();
       matrices.set(painted.matrices.subarray(0, painted.count * 16));
       size.set(sizes.subarray(0, painted.count * 3));
@@ -44,6 +47,7 @@ export function solidCars(painted: Pick<Instances, 'count' | 'matrices'>, sizes:
     },
     /** `x`, `z`: where the player is. */
     connected(cars: readonly Solid[], x: number, z: number) {
+      this.live = true;
       const near = cars.filter((c) => Math.hypot(c.at[12] - x, c.at[14] - z) < NEAR),
         here = new Set(near.map((c) => c.id));
       for (const id of slots.keys()) if (!here.has(id)) slots.delete(id);

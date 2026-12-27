@@ -7,6 +7,8 @@ import { solidCars } from './solid.ts';
 declare module '../engine/feature.ts' {
   interface Services {
     fleet: Fleet;
+    /** The cars one can drive or walk into: the painted ones when alone, the server's near the player when connected. */
+    solidCars: ReturnType<typeof solidCars>;
   }
 }
 
@@ -33,6 +35,7 @@ export const vehicles: Feature = {
     ctx.provide('fleet', fleet);
     solid = solidCars(world.cars, fleet.size);
     solid.alone();
+    ctx.provide('solidCars', solid);
     others = drawOthers(ctx, fleet, solid);
     if (!ctx.params.has('still')) drive = await startDriving(ctx, world, fleet, solid);
   },
