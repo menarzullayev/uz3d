@@ -39,9 +39,9 @@ export const logicPath = (t: TileId, version: string) => `city/${version}/logic/
 const flat = z.array(z.number());
 /**
  * x and z are metres relative to the tile corner; heights are world y, the same zero as `heights`.
- * A building stands whole in every tile it touches, so its points may lie outside 0..256, and a reader that holds several
- * tiles keeps one copy per id. Its id is, as far as OpenStreetMap allows, the same in every version of the city: things that
- * players own are found again by it. A road is cut where it enters another tile: each piece stands in one tile, and the two
+ * A building stands whole in one tile only, the one that holds the middle of its outline, so its points may lie outside
+ * 0..256 (by 222 m at most in today's city): whoever looks for what stands at a place holds the tiles around it too. Its id
+ * is, as far as OpenStreetMap allows, the same in every version of the city: things that players own are found again by it. A road is cut where it enters another tile: each piece stands in one tile, and the two
  * pieces share a made-up node that begins with `c`.
  */
 export const tileLogic = z
