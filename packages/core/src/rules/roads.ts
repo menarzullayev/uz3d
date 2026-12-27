@@ -24,7 +24,7 @@ export interface Streets {
 }
 
 /** Junctions are only at the ends of a city road, so the points between, laid every few metres, may be thinned. */
-function thinned(line: number[]): number[] {
+function thinned(line: ArrayLike<number>): number[] {
   const out = [line[0], line[1]];
   for (let i = 2; i < line.length - 2; i += 2) {
     if (Math.hypot(line[i] - out[out.length - 2], line[i + 1] - out[out.length - 1]) >= 30)
@@ -34,12 +34,8 @@ function thinned(line: number[]): number[] {
   return out;
 }
 
-/**
- * The drivable streets of the whole city, `<assets>/build/city/roads.json` from the map team: lines in metres with
- * lanes along and against them.
- */
-export function cityRoads(json: string): Road[] {
-  const { roads } = JSON.parse(json) as { roads: { drive: boolean; lanes: [number, number]; line: number[] }[] };
+/** The drivable streets of the whole city from the graph of the map team: lines in metres, lanes along and against them. */
+export function cityRoads(roads: { drive: boolean; lanes: [number, number]; line: ArrayLike<number> }[]): Road[] {
   return roads.flatMap(({ drive, lanes: [along, against], line: full }) => {
     if (!drive) return [];
     const line = thinned(full);

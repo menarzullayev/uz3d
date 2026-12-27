@@ -6,8 +6,6 @@
  * f32 line[2 P], f32 y[P], u32 ends[N] (points before the end of each road), u32 a[N], u32 b[N], f32 width[N],
  * u8 speed[N], u8 forward[N], u8 back[N], u8 kind[N], u8 flags[N] (1 bridge, 2 tunnel).
  */
-import type { Road } from './lift.ts';
-
 /** What the server reads of one road: the same names as in roads.json. */
 export interface ServerRoad {
   id: string;
@@ -23,6 +21,12 @@ export interface ServerRoad {
   bridge: boolean;
   tunnel: boolean;
 }
+/** One road as the pipeline has it; the ones not driven on are left out of the file. */
+export type DrawnRoad = Omit<ServerRoad, 'line' | 'y' | 'drive'> & {
+  line: ArrayLike<number>;
+  y?: ArrayLike<number>;
+  drive: boolean;
+};
 export interface ServerGraph {
   roads: ServerRoad[];
   turns: [from: string, via: string, to: string, kind: 'no' | 'only'][];
@@ -41,7 +45,7 @@ interface Header {
 
 const MAGIC = 0x315a5255; // "URZ1"
 
-export function encodeRoads(graph: { roads: Road[] } & Pick<ServerGraph, 'turns' | 'signals'>): Uint8Array {
+export function encodeRoads(graph: { roads: DrawnRoad[] } & Pick<ServerGraph, 'turns' | 'signals'>): Uint8Array {
   const roads = graph.roads.filter((r) => r.drive);
   const points = roads.reduce((sum, r) => sum + r.line.length / 2, 0);
   const kinds = [...new Set(roads.map((r) => r.kind))];
@@ -78,12 +82,17 @@ export function encodeRoads(graph: { roads: Road[] } & Pick<ServerGraph, 'turns'
     signals: graph.signals,
   };
   const text = JSON.stringify(header);
-  const head = Buffer.from(text + ' '.repeat((4 - (Buffer.byteLength(text) % 4)) % 4));
-  const start = Buffer.alloc(8);
-  start.writeUInt32LE(MAGIC, 0);
-  start.writeUInt32LE(head.length, 4);
-  const parts = [line, y, ends, a, b, width, speed, forward, back, kind, flags];
-  return Buffer.concat([start, head, ...parts.map((p) => new Uint8Array(p.buffer))]);
+  const utf8 = new TextEncoder();
+  const head = utf8.encode(text + ' '.repeat((4 - (utf8.encode(text).length % 4)) % 4));
+  const start = new Uint32Array([MAGIC, head.length]);
+  const parts = [start, head, line, y, ends, a, b, width, speed, forward, back, kind, flags];
+  const file = new Uint8Array(parts.reduce((sum, p) => sum + p.byteLength, 0));
+  let to = 0;
+  for (const p of parts) {
+    file.set(new Uint8Array(p.buffer, p.byteOffset, p.byteLength), to);
+    to += p.byteLength;
+  }
+  return file;
 }
 
 export function readRoads(file: Uint8Array): ServerGraph {

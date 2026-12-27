@@ -28,8 +28,8 @@ interface Street {
   kind: string;
   lanes: [number, number];
   width: number;
-  line: number[];
-  y?: number[];
+  line: ArrayLike<number>;
+  y?: ArrayLike<number>;
 }
 /** Streets to start on: not motorways, not yards. */
 const KINDS = new Set(['primary', 'secondary', 'tertiary', 'residential', 'unclassified']);
@@ -61,7 +61,7 @@ function at(r: Street, pieces: number[], metres: number, forward: boolean): Spaw
   let k = 0;
   let left = metres;
   for (; k < pieces.length - 1 && left > pieces[k]; k++) left -= pieces[k];
-  const [ax, az, bx, bz] = r.line.slice(2 * k, 2 * k + 4);
+  const [ax, az, bx, bz] = [r.line[2 * k], r.line[2 * k + 1], r.line[2 * k + 2], r.line[2 * k + 3]];
   const t = pieces[k] ? left / pieces[k] : 0;
   const x = ax + (bx - ax) * t;
   const z = az + (bz - az) * t;
