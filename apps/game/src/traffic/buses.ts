@@ -4,8 +4,10 @@ import { busy, type Roads, type Way } from './roads.ts';
 export interface Line {
   /** A closed loop: the last way leads to the first. */
   ways: Way[];
-  /** `at`: metres along `ways[way]`, in the order they are reached. The first one is where the timetable starts. */
+  /** `at`: metres along `ways[way]`, in the order they are reached. */
   stops: { way: number; at: number }[];
+  /** Which of the stops the timetable starts from; the first when not said. */
+  start?: number;
 }
 
 /** Streets a bus runs on. */

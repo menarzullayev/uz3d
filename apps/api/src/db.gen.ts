@@ -2302,6 +2302,10 @@ export interface OpsSupportMessage {
   file_id: string | null;
   id: Generated<string>;
   is_internal: Generated<boolean>;
+  /**
+   * Sinovchi yuborgan o'yin rasmi (JPEG)
+   */
+  picture: Buffer | null;
   ticket_id: string;
   updated_at: Generated<Timestamp>;
 }
