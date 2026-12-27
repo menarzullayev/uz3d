@@ -155,7 +155,8 @@ export function createAlbum(
     tick(now: number, online: boolean, carrying: boolean) {
       const player = ctx.find('player');
       if (!carrying) told.clear();
-      else if (album && player && !story.textContent && now > radioAt) {
+      // Not while the story line is hidden from a newcomer: it would be read out long after the place was passed.
+      else if (album && player && panel.dataset.stage === 'all' && !story.textContent && now > radioAt) {
         // Places not yet found tell their story when they are, so the radio keeps to the others.
         const near = album.places.find((p) => p.found && !told.has(p.code) && away(p) < RADIO);
         if (near) {

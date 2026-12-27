@@ -272,7 +272,15 @@ const play: Feature = {
           to.target[1],
         );
       const side = live(job) ? job!.side : undefined;
-      if (side) second.position.set(side.at[0], height(side.at[0], side.at[1]) ?? here, side.at[1]);
+      if (side) {
+        // On a bridge the road is not the ground under it: the way's own height there says where it is.
+        const [x, z] = side.at;
+        const r = job!.route ?? [];
+        let k = -1;
+        for (let i = 0; i < r.length; i += 2)
+          if (k < 0 || Math.hypot(r[i] - x, r[i + 1] - z) < Math.hypot(r[2 * k] - x, r[2 * k + 1] - z)) k = i / 2;
+        second.position.set(x, onRoad(height(x, z), job!.heights?.[k]) ?? here, z);
+      }
       line.geometry.dispose();
       line.geometry = ribbon(to?.route ?? [], 1.8, height, here, to?.heights);
       layAt = performance.now() + 3000;
