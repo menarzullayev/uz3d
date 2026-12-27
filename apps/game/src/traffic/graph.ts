@@ -12,8 +12,12 @@ export function graphOf(file: string): ServerGraph {
   const written = (f: string) => fs.statSync(f, { throwIfNoEntry: false })?.mtimeMs;
   const made = path.basename(file) === 'roads.json' ? written(compact) : undefined;
   if (made !== undefined && made >= (written(file) ?? 0)) {
-    const graph = readRoads(fs.readFileSync(compact));
-    if (graph.roads.some((r) => !r.drive)) return graph;
+    try {
+      const graph = readRoads(fs.readFileSync(compact));
+      if (graph.roads.some((r) => !r.drive)) return graph;
+    } catch (e) {
+      console.error('roads.bin cannot be read, the traffic reads roads.json:', e); // half written, say
+    }
   }
   return JSON.parse(fs.readFileSync(file, 'utf8'));
 }

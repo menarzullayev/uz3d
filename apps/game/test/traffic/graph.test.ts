@@ -35,6 +35,9 @@ test('roads.bin is read when it keeps the closed roads and is not older than roa
   fs.writeFileSync(bin, encodeRoads({ ...graph, roads: [road('bin', true), road('shut', false)] }));
   assert.equal(first(), 'bin');
   assert.equal(graphOf(json).roads[1].drive, false);
+  fs.writeFileSync(bin, fs.readFileSync(bin).subarray(0, 20));
+  t.mock.method(console, 'error', () => {});
+  assert.equal(first(), 'json', 'a half written roads.bin');
   fs.utimesSync(bin, new Date(0), new Date(0));
   assert.equal(first(), 'json', 'a roads.bin older than roads.json');
 });
