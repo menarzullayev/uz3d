@@ -88,11 +88,13 @@ test('others get the public code of everybody who came with a ticket, a guest to
   const [member, guest] = [await connect(s.port), await connect(s.port)];
   member.hello(sign({ code: 'MEMBERCODE' }));
   await member.welcome();
-  guest.hello(sign({ guest: true, code: 'GUESTSCODE' }));
+  // as long as the sealed code of a visit: a client drops the whole message if the contract allows less
+  const sealed = 'g'.repeat(62);
+  guest.hello(sign({ guest: true, code: sealed }));
   await guest.welcome();
   const seen = (c: typeof member) => () => c.slow.flatMap((m) => (m.type === 'seen' ? m.list : [])).at(0);
   assert.equal((await until(seen(guest), 'the guest sees the member')).code, 'MEMBERCODE');
-  assert.equal((await until(seen(member), 'the member sees the guest')).code, 'GUESTSCODE', 'to report or block by');
+  assert.equal((await until(seen(member), 'the member sees the guest')).code, sealed, 'to report or block by');
   await s.stop();
 });
 
