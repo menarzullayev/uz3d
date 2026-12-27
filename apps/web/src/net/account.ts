@@ -135,8 +135,8 @@ export function account(o: {
     return { ok: false, why };
   };
 
-  /** The sign-in just refused as another account's: the same one again means "go there". */
-  let other: string | undefined;
+  /** The sign-in just refused as another account's, and to whom: the same again from there means "go there". */
+  let other: { who: string; session: string | undefined } | undefined;
   const signIn = (provider: Provider, idToken: string, verifier: string) =>
     locked(locks, async (): Promise<Result> => {
       if (switched()) return { ok: false, why: 'switched' };
@@ -144,7 +144,8 @@ export function account(o: {
         const old = kept.get();
         const who = `${provider} ${subject(idToken)}`;
         // signing out first would not get there: the game makes a new guest at once
-        const token = other === who ? undefined : old;
+        // only from the session that was told so: another one has not been warned
+        const token = other?.who === who && other.session === old ? undefined : old;
         const route = `/auth/login/${provider}`;
         const was = kept.signed();
         // if the answer is lost, the guest session may be gone already: then no new guest, but signing in again
@@ -156,7 +157,7 @@ export function account(o: {
         if (!r.ok) {
           kept.mark(was);
           const no = await refused(r, 'already-linked');
-          other = !no.ok && no.why === 'other-account' ? who : undefined;
+          other = !no.ok && no.why === 'other-account' ? { who, session: old } : undefined;
           return no;
         }
         const made = (await r.json()) as { token: string; account: Me };
