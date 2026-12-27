@@ -35,6 +35,9 @@ export interface Around {
   homes: Road[];
   outlines: number[][];
   trunks: number[];
+  /** Yard walls and fences, open lines, and the outlines of water; where the city has them. */
+  walls?: number[][];
+  water?: number[][];
 }
 
 /** Metres from the camera within which the furniture is there, and people at it, and at how many places. */
@@ -99,14 +102,31 @@ export function within(x: number, z: number, ring: number[]) {
   return inside;
 }
 
-export function onRoad(x: number, z: number, { line, width, lanes }: Road) {
-  const beside = lanes?.[0] || lanes?.[1] ? PAVEMENT : 0.4;
+/** Whether a place is nearer than `off` to a line of x, z pairs. */
+function beside(x: number, z: number, line: number[], off: number) {
   for (let i = 0; i + 3 < line.length; i += 2) {
     const [ex, ez] = [line[i + 2] - line[i], line[i + 3] - line[i + 1]];
     const t = Math.min(1, Math.max(0, ((x - line[i]) * ex + (z - line[i + 1]) * ez) / (ex * ex + ez * ez || 1)));
-    if (Math.hypot(x - line[i] - ex * t, z - line[i + 1] - ez * t) < width / 2 + beside) return true;
+    if (Math.hypot(x - line[i] - ex * t, z - line[i + 1] - ez * t) < off) return true;
   }
   return false;
+}
+
+export function onRoad(x: number, z: number, { line, width, lanes }: Road) {
+  return beside(x, z, line, width / 2 + (lanes?.[0] || lanes?.[1] ? PAVEMENT : 0.4));
+}
+
+/** Whether a place is in water, or nearer than `off` to a yard wall or to the water's edge. */
+export function barred(x: number, z: number, { walls = [], water = [] }: Pick<Around, 'walls' | 'water'>, off: number) {
+  return (
+    walls.some((line) => beside(x, z, line, off)) ||
+    water.some((ring) => within(x, z, ring) || beside(x, z, [...ring, ring[0], ring[1]], off))
+  );
+}
+
+/** Of the walls and waters, those that may come within r of a place. */
+export function nearby({ walls = [], water = [] }: Pick<Around, 'walls' | 'water'>, x: number, z: number, r: number) {
+  return { walls: walls.filter((l) => close(l, x, z, r)), water: water.filter((l) => close(l, x, z, r)) };
 }
 
 const bounds = new WeakMap<number[], [number, number, number, number]>();
@@ -131,12 +151,19 @@ export function clear(s: Spot, around: Around) {
   const outlines = around.outlines.filter((ring) => close(ring, s.x, s.z, reach));
   const roads = around.roads.filter((r) => close(r.line, s.x, s.z, reach + r.width / 2 + PAVEMENT));
   for (let i = 0; i < trunks.length; i += 2) if (Math.hypot(trunks[i] - s.x, trunks[i + 1] - s.z) < tree) return false;
+  // The places looked at are up to 1.9 m apart: a wall keeps a metre from each, so that none passes between them.
+  const off = 1;
+  const barriers = nearby(around, s.x, s.z, reach + off);
   // Looked over every metre and a half or so: a wall may not slip between.
   const across_ = (half: number) => Array.from({ length: 5 }, (_, i) => (half * (i - 2)) / 2);
   return across_(along).every((side) =>
     across_(across).every((ahead) => {
       const [x, z] = at(s, side, ahead);
-      return !outlines.some((ring) => within(x, z, ring)) && !roads.some((r) => onRoad(x, z, r));
+      return (
+        !outlines.some((ring) => within(x, z, ring)) &&
+        !roads.some((r) => onRoad(x, z, r)) &&
+        !barred(x, z, barriers, off)
+      );
     }),
   );
 }
@@ -479,9 +506,11 @@ export function startMahalla(
       if (!people) continue;
       movers_ ??= movers?.(dt) ?? [];
       const t = now() / 1000;
-      let walls: number[][] | undefined;
+      let houses: number[][] | undefined;
+      let barriers: Pick<Around, 'walls' | 'water'> | undefined;
       const indoors = (x: number, z: number) =>
-        (walls ??= ground!.outlines.filter((ring) => close(ring, s.x, s.z, 25))).some((ring) => within(x, z, ring));
+        (houses ??= ground!.outlines.filter((ring) => close(ring, s.x, s.z, 25))).some((ring) => within(x, z, ring)) ||
+        barred(x, z, (barriers ??= nearby(ground!, s.x, s.z, 25)), 0.5);
       for (const [i, c] of company(s, winter).entries()) {
         const p = people[i];
         const from = { x: p.position.x, z: p.position.z };
