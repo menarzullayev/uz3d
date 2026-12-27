@@ -39,7 +39,7 @@ export const vehicles: Feature = {
     solid.alone();
     ctx.provide('solidCars', solid);
     others = drawOthers(ctx, fleet, solid);
-    if (!ctx.params.has('still')) drive = await startDriving(ctx, world, fleet, solid);
+    if (!ctx.params.has('still')) drive = await startDriving(ctx, world, fleet, solid, others.cars);
   },
   update(dt, ctx) {
     drive?.(dt);

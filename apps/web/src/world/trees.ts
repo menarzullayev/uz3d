@@ -1,6 +1,6 @@
 // The trees of the tile city: where they stand comes from the `trees` layer, what they look like from team art's plant
 // models. One instanced mesh for every kind and detail level, filled again as the camera moves.
-import { type AssetEntry, type CityManifest, drawPath, parseTileKey, tileBounds, tileKey } from '@uz3d/core';
+import { type AssetEntry, type CityIndex, drawPath, parseTileKey, tileBounds, tileKey } from '@uz3d/core';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Ctx } from '../engine/feature.ts';
@@ -31,9 +31,8 @@ interface Part {
   local: THREE.Matrix4;
 }
 
-export function startTrees(ctx: Ctx, manifest: CityManifest, assets: string) {
+export function startTrees(ctx: Ctx, city: CityIndex, assets: string) {
   const { scene, camera, renderer, quality } = ctx.stage;
-  const layer = manifest.layers.trees ?? {};
   const caps = CAPS[quality.tier];
   const far = quality.treeRange;
   const ranges = [far * 0.1, far * 0.35, far] as const;
@@ -84,7 +83,7 @@ export function startTrees(ctx: Ctx, manifest: CityManifest, assets: string) {
   async function fetchGrove(key: string) {
     const t = parseTileKey(key);
     const { x, z } = tileBounds(t);
-    const response = await fetch(assets + drawPath('trees', t, manifest.version), {
+    const response = await fetch(assets + drawPath('trees', t, city.version), {
       signal: AbortSignal.timeout(20_000),
     });
     if (!response.ok) throw new Error(`${response.status} trees ${key}`);
@@ -113,7 +112,7 @@ export function startTrees(ctx: Ctx, manifest: CityManifest, assets: string) {
       for (let iz = Math.floor((pz - far) / tile); iz <= Math.floor((pz + far) / tile); iz++) {
         const t = { level: 0, ix, iz };
         const d = distance(t, px, pz);
-        if (d < far && layer[tileKey(t)]) near.push([d, tileKey(t)]);
+        if (d < far && city.has('trees', t)) near.push([d, tileKey(t)]);
       }
     near.sort((a, b) => a[0] - b[0]);
     for (const [, key] of near) {

@@ -71,6 +71,8 @@ export interface Saved {
   album?: { found: string[]; photos: string[] };
   /** A guest is not kept: what they own is free again when they leave. */
   guest?: boolean;
+  /** A guest account whose state is kept all the same: friendships with them last the visit only. */
+  visitor?: boolean;
   /** Said to be 18 or older. */
   adult?: boolean;
   /** social.friendship: who this player is friends with. */
@@ -107,6 +109,8 @@ export interface PlayOptions {
   send(id: number, events: PlayEvent[]): void;
   /** Must not throw: keep what could not be written and try again. */
   store?(change: Change): void;
+  /** Whether either of two players has blocked the other: they are hidden from each other. */
+  blocked?(a: string, b: string): boolean;
   /** The store keeps what runs in a building; without that only a guest, who keeps nothing anyway, may open one. */
   keepsBusiness?: boolean;
   /** The store keeps how often a building was renovated; without that only a guest may renovate. */
@@ -138,6 +142,7 @@ interface Seat {
   seen?: Sighting;
   job?: Job;
   guest: boolean;
+  visitor: boolean;
   adult: boolean;
   /** A job was finished since joining. */
   worked?: boolean;
@@ -206,7 +211,8 @@ export function createPlay(o: PlayOptions) {
 
   /** From what was done so far, so it needs nothing stored of its own. */
   const goalOf = ({ album, progress, worked }: Seat): Goal | undefined => {
-    if (!album.found.size) return 'find';
+    // A metro station is underground and cannot be photographed: finding one is not yet the first find.
+    if (!PLACES.some((p) => p.kind !== 'metro' && album.found.has(p.code))) return 'find';
     if (!album.photos.size) return 'photo';
     if (!worked && levelOf(progress.xp) < NEWCOMER_LEVEL) return 'job';
   };
@@ -514,7 +520,9 @@ export function createPlay(o: PlayOptions) {
       openWallet(book, player, saved?.balance);
       const album = newAlbum(saved?.album);
       const progress = saved?.progress ?? newProgress();
-      seats.set(id, { player, car, progress, album, warm: 0, guest: !!saved?.guest, adult: !!saved?.adult });
+      const guest = !!saved?.guest;
+      const visitor = guest || !!saved?.visitor;
+      seats.set(id, { player, car, progress, album, warm: 0, guest, visitor, adult: !!saved?.adult });
       social.join(player, saved?.friends);
       shop.join(player, saved ?? {});
       return true;
