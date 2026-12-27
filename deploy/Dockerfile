@@ -1,0 +1,19 @@
+# One build of the whole repository, two images: `app` runs the game and account servers, `web` serves the built client
+# with the heavy files and passes /ws and /api on. The build context is the repository.
+# trixie: the server's compiled WebSocket library needs a newer C library than bookworm has.
+FROM node:24-trixie-slim AS build
+WORKDIR /app
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 CI=1
+RUN corepack enable
+COPY . .
+RUN pnpm install --frozen-lockfile
+RUN VITE_GAME_URL=/ws VITE_API_URL=/api pnpm --filter @uz3d/web build && pnpm --filter @uz3d/api build
+
+FROM build AS app
+ENV NODE_ENV=production UZ3D_ASSETS=/aktivlar GAME_SAVE_DIR=/saves
+RUN mkdir /saves && chown node /saves
+USER node
+
+FROM caddy:2-alpine AS web
+COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /app/apps/web/dist /srv

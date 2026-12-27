@@ -25,6 +25,7 @@ import { z } from 'zod';
 import { Current, fresh, type Session, SessionGuard } from './auth.ts';
 import { Db, type Tables } from './db.ts';
 import { Limit } from './limit.ts';
+import { ordersOf } from './pay.ts';
 
 /** A signed-in player who asked to be removed can still come back for this long, by signing in. */
 const GRACE_DAYS = 14;
@@ -185,6 +186,7 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
         .where('account_id', '=', me)
         .execute(),
     ]);
+    const orders = await ordersOf(q, me);
     await q
       .insertInto('iam.data_request')
       .values({ account_id: me, kind: 'export', state: 'done', due_at: new Date() })
@@ -200,6 +202,7 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       reports,
       sanctions,
       appeals,
+      orders,
       blocks,
       consents,
       settings,
