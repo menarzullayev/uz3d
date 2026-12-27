@@ -201,7 +201,7 @@ test('in a whole city the cars come to where the players are, a few in each step
     id: `far-${e.id}`,
     a: `far-${e.a}`,
     b: `far-${e.b}`,
-    line: e.line.map((v) => v + 20_000),
+    line: Array.from(e.line, (v) => v + 20_000),
   }));
   let at: [number, number][] = [];
   const t = new Traffic({
