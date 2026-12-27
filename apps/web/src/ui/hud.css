@@ -136,6 +136,52 @@ body > #play .toast {
   }
 }
 
+/* the street's name on a plate like the ones on the houses, above the small map and as wide as it */
+#street {
+  position: fixed;
+  left: 12px;
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 4rem + 138px);
+  box-sizing: border-box;
+  width: 132px;
+  margin: 0;
+  padding: 3px 6px;
+  border: 2px solid var(--uz-cotton);
+  border-radius: 6px;
+  background: var(--uz-sign);
+  box-shadow: var(--uz-lift);
+  color: #fff;
+  font: 600 1rem / 1.15 var(--uz-figures);
+  text-align: center;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+/* not `display: none`: a screen reader must hear the next one */
+#street:empty {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+@media (orientation: landscape) {
+  #street {
+    left: auto;
+    right: 12px;
+    bottom: auto;
+    top: calc(max(12px, env(safe-area-inset-top)) + 138px);
+  }
+}
+
+/* a phone held sideways has the stick close under the map: the plate lies on the map's upper edge */
+@media (orientation: landscape) and (max-height: 420px) {
+  #street {
+    top: calc(max(12px, env(safe-area-inset-top)) + 2px);
+    right: 14px;
+    width: 128px;
+  }
+}
+
 /* the city's time, in the lower corner of the small map */
 #clock {
   position: fixed;
@@ -306,6 +352,10 @@ body > #play .toast {
 
   #clock {
     top: calc(max(12px, env(safe-area-inset-top)) + 76px);
+  }
+
+  #street {
+    width: 104px;
   }
 
   #top {
