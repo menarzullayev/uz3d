@@ -383,6 +383,24 @@ button.uz-row:hover {
   box-shadow: none;
 }
 
+/* ---- the account window ---- */
+
+.uz-account,
+.uz-account section {
+  display: grid;
+  gap: var(--uz-gap);
+  justify-items: start;
+}
+
+.uz-account p,
+.uz-account h3 {
+  margin: 0;
+}
+
+.uz-account .uz-field {
+  justify-self: stretch;
+}
+
 /* ---- the city map window ---- */
 
 .uz-map {
@@ -402,6 +420,19 @@ button.uz-row:hover {
   border-radius: 14px;
   background: var(--uz-sign);
   cursor: crosshair;
+  /* a finger on the map drags the map */
+  touch-action: none;
+}
+
+.uz-map__zoom {
+  display: flex;
+  justify-content: center;
+  gap: var(--uz-gap);
+}
+
+.uz-map__zoom button {
+  min-width: 56px;
+  font-size: 1.5rem;
 }
 
 .uz-map__go {

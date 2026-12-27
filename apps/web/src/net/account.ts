@@ -37,6 +37,17 @@ export interface Account {
   google(parent: HTMLElement, done: (r: Result) => void): Promise<void>;
   /** Gets ready and returns what the menu's button calls. It must be called straight from the click. */
   telegram(done: (r: Result) => void): Promise<() => void>;
+  /**
+   * Any other call of the service as the player the menu shows: reports, blocks, sanctions, sign-ins, export, removal
+   * (apps/api/README.md). `data` is the JSON answer, its `message` on a refusal. status 401: nobody is signed in any
+   * more. Ask `me` first: otherwise 'switched'. After a call that ends the session (removal, logout-all) call
+   * `logout`. Encode codes put into `path`; signing in does not go through here.
+   */
+  request(
+    method: 'GET' | 'POST' | 'DELETE',
+    path: `/${string}`,
+    body?: unknown,
+  ): Promise<{ status: number; data: unknown } | 'switched' | 'unreached'>;
 }
 
 interface Google {
@@ -135,8 +146,8 @@ export function account(o: {
     return { ok: false, why };
   };
 
-  /** The sign-in just refused as another account's: the same one again means "go there". */
-  let other: string | undefined;
+  /** The sign-in just refused as another account's, and to whom: the same again from there means "go there". */
+  let other: { who: string; session: string | undefined } | undefined;
   const signIn = (provider: Provider, idToken: string, verifier: string) =>
     locked(locks, async (): Promise<Result> => {
       if (switched()) return { ok: false, why: 'switched' };
@@ -144,7 +155,8 @@ export function account(o: {
         const old = kept.get();
         const who = `${provider} ${subject(idToken)}`;
         // signing out first would not get there: the game makes a new guest at once
-        const token = other === who ? undefined : old;
+        // only from the session that was told so: another one has not been warned
+        const token = other?.who === who && other.session === old ? undefined : old;
         const route = `/auth/login/${provider}`;
         const was = kept.signed();
         // if the answer is lost, the guest session may be gone already: then no new guest, but signing in again
@@ -156,7 +168,7 @@ export function account(o: {
         if (!r.ok) {
           kept.mark(was);
           const no = await refused(r, 'already-linked');
-          other = !no.ok && no.why === 'other-account' ? who : undefined;
+          other = !no.ok && no.why === 'other-account' ? { who, session: old } : undefined;
           return no;
         }
         const made = (await r.json()) as { token: string; account: Me };
@@ -222,6 +234,20 @@ export function account(o: {
         shown = undefined;
         changed();
         return told ? 'out' : 'unreached';
+      }),
+    request: (method, path, body) =>
+      locked(locks, async () => {
+        if (switched()) return 'switched';
+        const token = kept.get();
+        if (!token) return { status: 401, data: undefined };
+        // only on the account `me` last gave: asked again after 'switched', it still is not that one
+        if (token !== shown) return 'switched';
+        try {
+          const r = await call(path, token, body, method);
+          return { status: r.status, data: await r.json().catch(() => undefined) };
+        } catch {
+          return 'unreached';
+        }
       }),
     async google(parent, done) {
       const id = need('google');

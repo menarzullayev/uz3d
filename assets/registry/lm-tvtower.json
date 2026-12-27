@@ -1,0 +1,91 @@
+{
+  "code": "lm-tvtower",
+  "kind": "landmark",
+  "name": {
+    "uz": "Toşkent teleminorasi",
+    "ru": "Ташкентская телебашня",
+    "en": "Tashkent TV Tower"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-tvtower/low-0.glb",
+        "bytes": 13884,
+        "sha256": "4d714ea3bcba671e6a61103372bcf229124d1755487098e71de09ce70ccbb92e",
+        "triangles": 1456
+      },
+      {
+        "path": "landmarks/lm-tvtower/low-1.glb",
+        "bytes": 7872,
+        "sha256": "a46d25353a5f65ac0bbe915149ab7c562341f72677758d88b8d8d77334564a34",
+        "triangles": 640
+      },
+      {
+        "path": "landmarks/lm-tvtower/low-2.glb",
+        "bytes": 5032,
+        "sha256": "b8c00b8e462262571baf2d9a10cf8ca5714f87cd5fd7af494286c996fafa2af4",
+        "triangles": 296
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-tvtower/low-0.glb",
+        "bytes": 13884,
+        "sha256": "4d714ea3bcba671e6a61103372bcf229124d1755487098e71de09ce70ccbb92e",
+        "triangles": 1456
+      },
+      {
+        "path": "landmarks/lm-tvtower/low-1.glb",
+        "bytes": 7872,
+        "sha256": "a46d25353a5f65ac0bbe915149ab7c562341f72677758d88b8d8d77334564a34",
+        "triangles": 640
+      },
+      {
+        "path": "landmarks/lm-tvtower/low-2.glb",
+        "bytes": 5032,
+        "sha256": "b8c00b8e462262571baf2d9a10cf8ca5714f87cd5fd7af494286c996fafa2af4",
+        "triangles": 296
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-tvtower/low-0.glb",
+        "bytes": 13884,
+        "sha256": "4d714ea3bcba671e6a61103372bcf229124d1755487098e71de09ce70ccbb92e",
+        "triangles": 1456
+      },
+      {
+        "path": "landmarks/lm-tvtower/low-1.glb",
+        "bytes": 7872,
+        "sha256": "a46d25353a5f65ac0bbe915149ab7c562341f72677758d88b8d8d77334564a34",
+        "triangles": 640
+      },
+      {
+        "path": "landmarks/lm-tvtower/low-2.glb",
+        "bytes": 5032,
+        "sha256": "b8c00b8e462262571baf2d9a10cf8ca5714f87cd5fd7af494286c996fafa2af4",
+        "triangles": 296
+      }
+    ]
+  },
+  "size": [82.595, 93.935, 379.956],
+  "place": {
+    "lon": 69.28481386359361,
+    "lat": 41.34569562816531,
+    "yaw": 0,
+    "replaces": []
+  },
+  "source": [
+    {
+      "title": "Tashkent TV Tower (own model, pipeline/assets/make/tvtower.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    }
+  ]
+}

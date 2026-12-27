@@ -55,6 +55,8 @@ interface Client {
   joined: Promise<unknown>;
   /** Whom this client already knows by name, and in which look. */
   known: Map<number, { body: Body; look: number }>;
+  /** Of those, who has left and this client has not been told of yet. */
+  gone: number[];
   /** Left in this second. */
   slowLeft: number;
   inputsLeft: number;
@@ -253,6 +255,7 @@ export async function startServer(o: Options) {
         over: () => {},
         joined: Promise.resolve(),
         known: new Map(),
+        gone: [],
         slowLeft: SLOW_PER_SECOND,
         inputsLeft: INPUTS_PER_SECOND,
       };
@@ -342,6 +345,14 @@ export async function startServer(o: Options) {
     const fresh = ++ticks % TICK === 0;
     for (const f of features) guard(f.name, () => f.tick?.(1 / TICK));
     world.index();
+    // Found once, when a body leaves: looking through all that everybody knows, every tick, grew with the city.
+    for (const b of world.takeLeft())
+      for (const ws of sockets) {
+        const c = ws.getUserData();
+        if (c.known.get(b.id)?.body !== b) continue;
+        c.known.delete(b.id);
+        c.gone.push(b.id);
+      }
     for (const ws of [...sockets]) {
       const c = ws.getUserData();
       if (fresh) {
@@ -359,11 +370,12 @@ export async function startServer(o: Options) {
         const k = c.known.get(b.id);
         return !k || k.body !== b || k.look !== b.lookVersion;
       });
-      // What a slow reader did not get is not marked as told, so it is sent again.
-      if (news.length && send(ws, { type: 'seen', list: news.map((b) => ({ id: b.id, ...b.look })) }))
+      // What a slow reader did not get is not marked as told, so it is sent again. Who left is said first: the number
+      // may already be a newcomer's.
+      const told = !c.gone.length || send(ws, { type: 'gone', ids: c.gone });
+      if (told) c.gone = [];
+      if (told && news.length && send(ws, { type: 'seen', list: news.map((b) => ({ id: b.id, ...b.look })) }))
         for (const b of news) c.known.set(b.id, { body: b, look: b.lookVersion });
-      const gone = [...c.known].filter(([id, k]) => world.bodies.get(id) !== k.body).map(([id]) => id);
-      if (gone.length && send(ws, { type: 'gone', ids: gone })) for (const id of gone) c.known.delete(id);
       const n = writeSnapshot(out, { time, ack: me.ack, me, others });
       ws.send(out.buffer.slice(0, n) as ArrayBuffer, true);
     }

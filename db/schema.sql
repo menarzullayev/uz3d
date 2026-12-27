@@ -4134,11 +4134,16 @@ create table pay.payment (
   idempotency_key text not null,
   expires_at timestamptz,
   paid_at timestamptz,
+  prepare_no integer,
+  provider_time timestamptz,
+  cancelled_at timestamptz,
+  is_test boolean default false not null,
   created_at timestamptz default now() not null,
   updated_at timestamptz default now() not null,
   primary key (id),
   unique (provider_id, external_id),
-  unique (idempotency_key)
+  unique (idempotency_key),
+  unique (prepare_no)
 );
 create table pay.payment_event (
   id uuid default uuidv7() not null,
@@ -10111,6 +10116,9 @@ comment on table pay.promo_code is 'Chegirma kodi';
 comment on column pay.purchase.organisation_id is 'Yuridik shaxs xaridi';
 comment on table pay.purchase is 'Xarid (haqiqiy pul)';
 comment on table pay.order_item is 'Xarid bandi';
+comment on column pay.payment.prepare_no is 'Click ga qaytariladigan butun son (merchant_prepare_id)';
+comment on column pay.payment.provider_time is 'Provayder tranzaksiyani yaratgan vaqt (Payme)';
+comment on column pay.payment.is_test is 'Sinov rejimida ochilgan: haqiqiy pul emas';
 comment on table pay.payment is 'To''lov urinishi';
 comment on table pay.payment_event is 'Provayderdan kelgan xabar, takrorlansa ikki marta hisoblanmaydi';
 comment on table pay.card_token is 'Karta tokeni: karta raqami bizda saqlanmaydi';

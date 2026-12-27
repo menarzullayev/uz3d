@@ -131,3 +131,15 @@ test('a client that sits while its car is out of reach is sat in it, where it wa
   for (const now of [11_000, 13_000, 15_000]) go(now, b.x, 0);
   assert.ok(b.car && b.x > 200, 'still walking, far from the car');
 });
+
+test('a car on a bridge above somebody is not beside them, however long they say they sit in it', () => {
+  const w = new World();
+  const b = w.add(0, 6, 0, 0, { name: 'A', kind: 'player', model: 'car-damas' });
+  let seq = 0;
+  const go = (now: number, y: number, flags: number) =>
+    w.apply(b, { seq: ++seq, x: 0, y, z: 0, yaw: 0, gas: 0, steer: 0, flags }, now);
+  go(1000, 6, Flag.OnFoot); // the car stays on the deck
+  go(3000, 0, Flag.OnFoot); // down the stairs
+  for (const now of [5000, 7000, 9000]) go(now, 0, 0);
+  assert.ok(b.car && b.flags & Flag.OnFoot, 'still on foot under the bridge');
+});
