@@ -60,18 +60,22 @@ export function createGround() {
     if (!held) return Number.isFinite(y) ? y : 0;
     const cell = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
     const top = surface(held.t.heights, x - held.x, z - held.z).y;
-    const onRoad = held.roads.get(cell)?.some(([x0, z0, x1, z1, half]) => {
-      const [dx, dz] = [x1 - x0, z1 - z0];
-      const t = Math.min(1, Math.max(0, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1)));
-      return Math.hypot(x - x0 - dx * t, z - z0 - dz * t) <= half;
-    });
+    // A road or a deck of the next tile may reach across the border: every tile held is asked.
+    const all = [...tiles.values()];
+    const onRoad = all
+      .flatMap((h) => h.roads.get(cell) ?? [])
+      .some(([x0, z0, x1, z1, half]) => {
+        const [dx, dz] = [x1 - x0, z1 - z0];
+        const t = Math.min(1, Math.max(0, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1)));
+        return Math.hypot(x - x0 - dx * t, z - z0 - dz * t) <= half;
+      });
     let deck: number | undefined;
-    for (const triangle of held.decks.get(cell) ?? []) {
+    for (const triangle of all.flatMap((h) => h.decks.get(cell) ?? [])) {
       const h = under(triangle, x, z);
       if (h !== undefined && h <= y + FOOT.step && (deck === undefined || h > deck)) deck = h;
     }
     // In a cutting or a tunnel the ground above is not what one stands on.
-    if (deck !== undefined && inside(held.sunk, x, y, z, top)) return deck;
+    if (deck !== undefined && all.some((h) => inside(h.sunk, x, y, z, top))) return deck;
     return Math.max(top + (onRoad ? LIFT : 0), deck ?? Number.NEGATIVE_INFINITY);
   }
 
