@@ -310,6 +310,15 @@ export function replaced(registry: string): Set<string> {
   );
 }
 
+/**
+ * The ids of `replaced` that no building of the city has: a slip in one of the two lists, and the model would stand
+ * inside the house it was to take the place of.
+ */
+export function unknown(replaced: Set<string>, buildings: { id: string }[]): string[] {
+  const known = new Set(buildings.map((b) => b.id.split('.')[0]));
+  return [...replaced].filter((id) => !known.has(id));
+}
+
 /** Every tile of a level over the grid. */
 function* tilesOver(g: Grid, level: number): Generator<TileId> {
   const size = TILE * 2 ** level;
@@ -356,6 +365,8 @@ async function main() {
   const flatSpans = areas.map((a) => extent(a.rings[0]));
   const landmarks = replaced(fileURLToPath(new URL('../../../assets/registry/', import.meta.url)));
   console.log(`landmarks stand in for ${landmarks.size} buildings`);
+  const lost = unknown(landmarks, buildings);
+  if (lost.length) throw new Error(`assets/registry replaces buildings the city does not have: ${lost.join(', ')}`);
   for (let level = 0; level < LEVELS; level++) {
     const byTile = new Map<string, Building[]>();
     for (const b of buildings) {
