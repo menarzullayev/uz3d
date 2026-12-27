@@ -24,6 +24,8 @@ export default {
   'menu.volume': 'Tovuş balandligi',
   'menu.driving': 'Boşqaruv',
   'help.menu': '`Esc`: menyu',
+  'foot.leave': 'Maşinadan tuşiş',
+  'foot.enter': 'Maşinaga miniş',
   'hud.car': 'Maşina',
   'hud.car.change': 'Maşinani almaştiriş',
   'hud.paint': 'Rang',

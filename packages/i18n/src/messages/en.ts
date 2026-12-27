@@ -25,6 +25,8 @@ export default {
   'menu.volume': 'Volume',
   'menu.driving': 'Controls',
   'help.menu': '`Esc`: menu',
+  'foot.leave': 'Get out of the car',
+  'foot.enter': 'Get into the car',
   'hud.car': 'Car',
   'hud.car.change': 'Change car',
   'hud.paint': 'Colour',

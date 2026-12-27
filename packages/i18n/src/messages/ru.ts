@@ -25,6 +25,8 @@ export default {
   'menu.volume': 'Громкость',
   'menu.driving': 'Управление',
   'help.menu': '`Esc`: меню',
+  'foot.leave': 'Выйти из машины',
+  'foot.enter': 'Сесть в машину',
   'hud.car': 'Машина',
   'hud.car.change': 'Сменить машину',
   'hud.paint': 'Цвет',
