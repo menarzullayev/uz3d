@@ -113,3 +113,26 @@ test('a first race that is never finished does not leave the driver unfined for 
   speed();
   assert.equal(fines(), 1);
 });
+
+test('an offer to join a race that starts without you goes away, and blocks nothing', () => {
+  const t = newcomer();
+  accept(t, 'race');
+  t.drive(t.job().target);
+  const other = t.enter();
+  const ask = () => t.play.command(other.id, { type: 'job', kind: 'race', do: 'ask' }, t.at());
+  const last = () => other.sent.findLast((e) => e.type === 'job')!;
+  ask();
+  assert.equal(last().state, 'offered');
+  t.wait(RACE.countdownMs / 1000 + 1);
+  assert.deepEqual([last().state, last().why], ['cancelled', 'expired']);
+  ask();
+  assert.equal(last().state, 'offered');
+});
+
+test('somebody past the newcomer levels has the ordinary clock, even where the saves do not say what they did', () => {
+  const t = town();
+  t.play.leave(1);
+  t.play.join(1, 'p', t.car, { progress: { xp: 1_000_000, day: 0, today: {} } });
+  accept(t);
+  assert.ok(t.job().secondsLeft! > 0);
+});

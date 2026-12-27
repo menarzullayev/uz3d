@@ -36,6 +36,7 @@ import {
   type Sighting,
   sighting,
   stepJob,
+  TARIFF,
 } from './jobs.ts';
 import { type Book, isWorld, newBook, openWallet, type Row, transfer, worldAccount } from './ledger.ts';
 import { levelOf, newProgress, type Progress } from './level.ts';
@@ -555,7 +556,10 @@ export function createPlay(o: PlayOptions) {
       const guest = !!saved?.guest;
       const visitor = guest || !!saved?.visitor;
       const [adult, undeclared] = [!!saved?.adult, !!saved?.undeclared];
-      const done = new Set(saved?.done);
+      // Saves that do not say what was done: only a newcomer is taken to have done nothing, so that coming back does
+      // not make every job a first one again.
+      const before = levelOf(progress.xp) < NEWCOMER_LEVEL ? [] : (Object.keys(TARIFF) as JobKind[]);
+      const done = new Set(saved?.done ?? before);
       seats.set(id, { player, car, progress, album, warm: 0, guest, visitor, adult, undeclared, done });
       social.join(player, saved?.friends);
       shop.join(player, saved ?? {});

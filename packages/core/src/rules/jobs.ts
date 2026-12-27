@@ -462,7 +462,9 @@ const late = (job: Job, now: number) => !job.untimed && now >= job.deadline;
 /** Call often with the accepted position. True when the client has news to hear. */
 export function stepJob(job: Job, car: Car, now: number): boolean {
   if (job.state === 'offered') {
-    if (!late(job, now)) return false;
+    // An offer to join a race that has since started is nobody's to take, first of its kind or not.
+    const gone = !!job.grid?.startAt && now >= job.grid.startAt;
+    if (!gone && !late(job, now)) return false;
     job.why = 'expired';
     job.state = 'cancelled';
     return true;
