@@ -151,6 +151,8 @@ export function startPedestrians(
   let dress: Dress = 'usual';
   const market = (b: { x: number; z: number }) => BAZAARS.some((m) => Math.hypot(b.x - m.x, b.z - m.z) < MARKET.radius);
   let was: THREE.Vector3 | undefined;
+  /** By walker: whether they are out, as the hour had it when nobody could have seen it change. */
+  const abroad = new Map<number, boolean>();
   /** Where people are about at night: under the lamps of an avenue, by a bazaar, by a lit door. */
   const bright = (b: { x: number; z: number; street: { width: number } }) =>
     b.street.width >= 12 || [...BAZAARS, ...lit].some((p) => Math.hypot(b.x - p.x, b.z - p.z) < 200);
@@ -173,8 +175,7 @@ export function startPedestrians(
     const quiet = jumped ? 0 : QUIET;
     was = camera.position.clone();
     const hidden = unseen(camera, radius * 0.75);
-    // The hour of the city turns every few minutes: people come and go where nobody sees it happen.
-    const freely = (x: number, z: number) => jumped || hidden(x, height(x, z), z);
+    if (jumped) abroad.clear();
     for (const b of all) {
       if (Math.hypot(b.x - x, b.z - z) > radius * 1.15 + b.r) continue;
       const busy = market(b);
@@ -184,11 +185,15 @@ export function startPedestrians(
       for (const w of list) {
         const at = walkerAt(w, time);
         const d = Math.hypot(at.x - x, at.z - z);
-        // Who is there already stays a little farther out, and close by or in the picture whatever the hour says.
+        // The city's hour turns every few minutes: somebody comes out or goes home only where nobody sees it.
+        const due = w.rank < here;
+        let is = abroad.get(w.id);
+        if (is === undefined || (is !== due && hidden(at.x, height(at.x, at.z), at.z))) abroad.set(w.id, (is = due));
+        // Who is there already stays a little farther out, and close by stays whatever the hour says.
         if (shown.has(w.id)) {
           if (d < quiet) near.push([-1, w]);
-          else if (d < radius * 1.15 && (w.rank < here || !freely(at.x, at.z))) near.push([d * 0.85, w]);
-        } else if (w.rank < here && d >= quiet && d < radius && freely(at.x, at.z)) near.push([d, w]);
+          else if (is && d < radius * 1.15) near.push([d * 0.85, w]);
+        } else if (is && d >= quiet && d < radius) near.push([d, w]);
       }
     }
     near.sort((a, b) => a[0] - b[0]);

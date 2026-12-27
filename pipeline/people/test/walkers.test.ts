@@ -277,6 +277,8 @@ test('some walk two together, and stay together', () => {
     for (let t = 0; t < a.period; t += 7) {
       const [p, q] = [walkerAt(a, t), walkerAt(w, t)];
       assert.ok(Math.hypot(p.x - q.x, p.z - q.z) < 0.66, `${t}`);
+      // Neither past the pavement people keep to.
+      assert.ok(Math.abs(p.z) <= 8.31 && Math.abs(q.z) <= 8.31, `${p.z} ${q.z}`);
     }
   }
 });
@@ -301,4 +303,31 @@ test('a painted crossing follows the nearest light, and the other light keeps it
   const at = (d: number) => list.find((b) => b.to === d)?.may[1];
   assert.equal(at(100), first);
   assert.equal(at(128), second);
+});
+
+test('streets that arrive a moment after the camera has its people, in the picture too', () => {
+  const { people, crowd } = counted();
+  const camera = new THREE.PerspectiveCamera(60, 1.5, 0.1, 2000);
+  camera.position.set(500, 2, 0);
+  camera.lookAt(600, 1.5, 0);
+  let streets: ReturnType<typeof blocks> = [];
+  let version = 1;
+  const land = {
+    get version() {
+      return version;
+    },
+    blocks: () => streets,
+    floor: () => 0,
+  };
+  const update = startPedestrians(new THREE.Scene(), crowd, land, camera, {
+    radius: 150,
+    most: 1000,
+    hour: () => 8,
+    now: () => 5e6,
+  });
+  update(1 / 60);
+  streets = blocks([{ p: [0, 0, 3000, 0], width: 12 }]);
+  version = 2;
+  update(1.1);
+  assert.ok([...people].some((p) => p.position.x > 545 && p.position.x < 610));
 });

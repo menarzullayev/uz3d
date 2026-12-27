@@ -270,7 +270,8 @@ export function walkers(b: Block, busy = false): Walker[] {
     const beside = i % 3 === 1;
     const rnd = random(beside ? id - 1 : id);
     const speed = 1 + rnd() * 0.5;
-    const off = width / 2 + 1.1 + rnd() * 0.9;
+    // Who walk in pairs keep nearer the middle of the pavement, so that the second has room beside them.
+    const off = width / 2 + 1.1 + rnd() * (i % 3 < 2 ? 0.55 : 0.9);
     const forward = rnd() < 0.5;
     const phase = rnd() * 3600;
     const legs: Leg[] = [];

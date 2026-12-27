@@ -260,7 +260,8 @@ export function startMahalla(
   let near: Spot[] = [];
   const there = new Map<number, Person[]>();
   let due = 0;
-  let was: THREE.Vector3 | undefined;
+  /** By spot within reach: whether it has its company, as the hour had it when nobody could have seen it change. */
+  let kept = new Map<number, boolean>();
   const M = new THREE.Matrix4();
   const Q = new THREE.Quaternion();
   const UP = new THREE.Vector3(0, 1, 0);
@@ -301,24 +302,30 @@ export function startMahalla(
     }
     const [radius, most] = PEOPLE[tier];
     const h = hour();
+    // As the passers-by: a table fills and empties by the hour only where nobody sees it happen. One that has just come
+    // within reach has what the hour says.
+    const hidden = unseen(camera, radius * 0.75);
+    const reach = near.filter((s) => away(s) < radius);
+    kept = new Map(
+      reach.map((s) => {
+        const due = open(s.kind, h);
+        const is = kept.get(s.id);
+        return [s.id, is === undefined || (is !== due && hidden(s.x, land.floor(s.x, s.z), s.z)) ? due : is];
+      }),
+    );
     const busy = new Map(
-      near
-        .filter((s) => away(s) < radius && open(s.kind, h))
+      reach
+        .filter((s) => kept.get(s.id))
         .slice(0, most)
         .map((s) => [s.id, s]),
     );
-    // As the passers-by: a table fills and empties where nobody sees it happen, or after a jump of the camera.
-    const jumped = !was || was.distanceTo(camera.position) > 40;
-    was = camera.position.clone();
-    const hidden = unseen(camera, radius * 0.75);
-    const freely = (s: { x: number; z: number }) => jumped || hidden(s.x, land.floor(s.x, s.z), s.z);
     for (const [id, people] of there)
-      if (!busy.has(id) && freely(people[0].position)) {
+      if (!busy.has(id)) {
         for (const p of people) crowd.remove(p);
         there.delete(id);
       }
     for (const [id, s] of busy) {
-      if (there.has(id) || !freely(s)) continue;
+      if (there.has(id)) continue;
       there.set(
         id,
         company(s, winter).map((c, i) =>
