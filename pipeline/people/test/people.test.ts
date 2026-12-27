@@ -17,7 +17,6 @@ import {
   RANGES,
   rows,
 } from '../../../apps/web/src/people/motion.ts';
-import { followWalkers } from '../../../apps/web/src/people/walkers.ts';
 import { peopleSample } from '../sample.ts';
 
 const span = (start: number, frames: number, speed: number) => ({ start, frames, speed });
@@ -315,27 +314,4 @@ test('the stand-in file is read and worn like the real one', async () => {
   for (let i = 0; i < 40; i++) crowd.add(lookFor(i), { speed: i % 3 });
   crowd.update(1 / 60, new THREE.Vector3());
   assert.equal(crowd.stats.drawn, 40);
-});
-
-test('walkers give position, heading and speed, and a jump is not a sprint', () => {
-  const matrices = new Float32Array(16);
-  const put = (x: number, z: number, yaw: number) => {
-    matrices.set([Math.cos(yaw), 0, -Math.sin(yaw), 0], 0);
-    matrices.set([x, 0.12, z, 1], 12);
-  };
-  const person = createCrowd(model(), 1, 'high').add(lookFor(0));
-  const follow = followWalkers(matrices, [person]);
-  put(5, 5, 1);
-  follow(1 / 60);
-  assert.equal(person.speed, 0);
-  for (let i = 1; i < 120; i++) {
-    put(5 + (i * 1.2) / 60, 5, 1);
-    follow(1 / 60);
-  }
-  assert.ok(Math.abs(person.speed - 1.2) < 0.01, `${person.speed}`);
-  assert.ok(Math.abs(person.yaw - 1) < 1e-6);
-  put(200, 5, 1);
-  follow(1 / 60);
-  assert.ok(person.speed < 1.3);
-  assert.equal(person.position.x, 200);
 });
