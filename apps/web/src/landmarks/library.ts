@@ -1,10 +1,20 @@
 // Loads models built by pipeline/assets: the detail levels of one registry entry for one quality tier.
 import type { AssetEntry, Tier } from '@uz3d/core';
-import type { Group, WebGLRenderer } from 'three';
+import { type Group, type Mesh, MeshLambertMaterial, type MeshStandardMaterial, type WebGLRenderer } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { sway } from './wind.ts';
+
+/** A phone pays for every leaf it shades: there plants get the cheap material, as `stage.surface` gives. */
+export function cheapen(model: Group) {
+  model.traverse((node) => {
+    const mesh = node as Mesh;
+    if (!mesh.isMesh) return;
+    const { color, map, side, alphaTest } = mesh.material as MeshStandardMaterial;
+    mesh.material = new MeshLambertMaterial({ color, map, side, alphaTest });
+  });
+}
 
 /** `assets` and `basis` are where the model files and the texture transcoder are served from. */
 export function createLibrary(renderer: WebGLRenderer, assets = 'assets/', basis = 'basis/') {
@@ -19,7 +29,10 @@ export function createLibrary(renderer: WebGLRenderer, assets = 'assets/', basis
           scene.traverse((o) => {
             o.castShadow = o.receiveShadow = true;
           });
-          if (entry.kind === 'plant') sway(scene, entry.size?.[2] ?? 1);
+          if (entry.kind === 'plant') {
+            if (tier === 'low') cheapen(scene);
+            sway(scene, entry.size?.[2] ?? 1);
+          }
           return scene;
         }),
       );
