@@ -6,7 +6,7 @@ import { rideOf } from '@uz3d/core/physics';
 import { plateFor } from '@uz3d/core/physics/plates';
 import * as THREE from 'three';
 import type { Ctx } from '../../src/engine/feature.ts';
-import type { Fleet } from '../../src/vehicles/fleet.ts';
+import { damageLevel, type Fleet } from '../../src/vehicles/fleet.ts';
 import { drawOthers } from '../../src/vehicles/others.ts';
 import { solidCars } from '../../src/vehicles/solid.ts';
 
@@ -34,6 +34,7 @@ test('people and strangers are left out, cars stand on their wheels, lamps follo
     car(5, 'parked', 'car-cobalt', 0.5),
     car(6, 'parked', 'bus-man', 60),
   ];
+  Object.assign(others[5].look, { damage: 2 });
   const info = { length: 4, width: 1.8, height: 1.5, wheelRadius: 0.3 };
   const fleet = {
     info: { damas: info, cobalt: info, man: info },
@@ -69,6 +70,11 @@ test('people and strangers are left out, cars stand on their wheels, lamps follo
     ],
   );
   assert.ok(Math.abs(drawn[0].at.elements[13] - (1 - rideOf('damas'))) < 1e-9);
+  // How battered the server says a car is goes on to the drawing.
+  assert.deepEqual(
+    drawn.map((d) => d.damage),
+    [undefined, 2],
+  );
   // Of the two drawn, the near one can be driven into.
   assert.equal(solid.matrices[12], 10);
   assert.equal(solid.matrices[28], 1e9);
@@ -164,4 +170,11 @@ test("the own number is the welcome's when it tells one, else it follows from th
   welcome();
   welcome('not a number');
   assert.deepEqual(plates, ['01 A 123 BC', '01 A 123 BC', plateFor(5), plateFor(5)]);
+});
+
+test('the worst side says how battered the others see a car', () => {
+  assert.deepEqual(
+    [0, 0.04, 0.2, 0.5, 1].map((worst) => damageLevel([0, worst, 0, 0])),
+    [0, 0, 1, 2, 3],
+  );
 });

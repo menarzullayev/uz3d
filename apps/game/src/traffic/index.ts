@@ -79,7 +79,7 @@ export function trafficFeature(
   function show(cars: Float64Array) {
     for (let i = 0, k = 0; i < count; i++) {
       const on = k < cars.length && cars[k] === i;
-      const [, life, m, x, road, z, yaw, speed, braking, turn] = cars.subarray(k, on ? k + WIDTH : k);
+      const [, life, m, x, road, z, yaw, speed, braking, turn, doors] = cars.subarray(k, on ? k + WIDTH : k);
       let s = shown[i];
       // A car that started somewhere else is another car for whoever sees it.
       if (s && (!on || s.life !== life)) {
@@ -100,7 +100,9 @@ export function trafficFeature(
         s = shown[i] = { body, life };
       }
       Object.assign(s.body, { x, y, z, yaw, speed });
-      s.body.flags = (braking ? Flag.Brake : 0) | (turn < 0 ? Flag.Left : turn > 0 ? Flag.Right : 0);
+      // Both indicators: a bus standing at a stop with its doors open.
+      const lamps = doors ? Flag.Left | Flag.Right : turn < 0 ? Flag.Left : turn > 0 ? Flag.Right : 0;
+      s.body.flags = (braking ? Flag.Brake : 0) | lamps;
     }
   }
 
