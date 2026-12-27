@@ -3,27 +3,15 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createChat, fit } from '../src/chat.ts';
 
-test('what gives a person away is not heard', () => {
-  for (const [said, heard] of [
-    ['yozing: ali.v@example.org', 'yozing: •••'],
-    ['https://example.org/x?y=1 ga kir', '••• ga kir'],
-    ['www.sayt.uz va t.me/ali_07', '••• va •••'],
-    ['kanal: telegram.me/abc', 'kanal: •••'],
-    ['men @ali_2012 man', 'men ••• man'],
-    ['men ＠ali man', 'men ••• man'],
-    ['tel +998 (90) 123-45-67', 'tel +•••'],
-    ['9 0 1 2 3 4 5', '•••'],
-    ['９０１２３４５', '•••'],
-    ['90\u200b12\u00ad34\u202e5', '•••'],
-    ['@\ufe0fali va t.m\ufe0fe/ali', '••• va •••'],
-    ['tg://resolve?domain=ali', '•••'],
-    ['youtu.be/x va linktr.ee/ali', '••• va •••'],
-    // and what gives nothing away is left as it was said
-    ['uyim 45-12, soat 18:30', 'uyim 45-12, soat 18:30'],
-    ['Keldik.Biz boramiz.Yur', 'Keldik.Biz boramiz.Yur'],
-    ['oʻzbek gʻisht ❤️ 123456', 'oʻzbek gʻisht ❤️ 123456'],
+test('what is said is heard as it was said: numbers, links and names too', () => {
+  for (const said of [
+    'yozing: ali.v@example.org',
+    'https://example.org/x?y=1 ga kir',
+    'men @ali_2012 man',
+    'tel +998 (90) 123-45-67',
+    'oʻzbek gʻisht ❤️ 123456',
   ])
-    assert.equal(fit(said!), heard, said);
+    assert.equal(fit(said), said);
 });
 
 test('turned, unseen and empty signs are taken out, and a line has an end', () => {
