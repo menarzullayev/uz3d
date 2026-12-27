@@ -1,7 +1,7 @@
 // The Hazrati Imam square: the great mosque with its two minarets and blue domes, the Barak-khan madrasah, and the
 // smaller shrines around them. All rings and points in the spec are [x, z] from the model's place.
 import { dome, inward, minaret, niches, portal } from '../oriental.mjs';
-import { beside, offset, sides } from '../plan.mjs';
+import { beside, facades, offset, sides } from '../plan.mjs';
 
 const BRICK = '#c6a06a';
 const TRIM = '#dcc292';
@@ -36,7 +36,7 @@ export default function hazrati(k, level, spec) {
   };
   /** The portal in the middle of the side that looks most towards `way`. */
   const gate = (ring, way, width, height) => {
-    const long = sides(ring).filter((s) => s.length > 14);
+    const long = facades(ring).filter((s) => s.length > 14);
     const facing = (s) => s.out[0] * way[0] + s.out[1] * way[1];
     const side = long.sort((a, b) => facing(b) - facing(a))[0];
     const [x, z] = beside(side, side.length / 2, -1.4);
@@ -47,10 +47,10 @@ export default function hazrati(k, level, spec) {
   block(mosque.outer, mosque.court, 10);
   windows(sides(mosque.outer), 10);
   gate(mosque.outer, [1, 0], 16, 17);
-  // The wooden gallery around the courtyard.
-  for (const side of sides(mosque.court)
-    .map(inward)
-    .filter((s) => s.length > 6 && level < 2)) {
+  // The courtyard wall that faces east carries the tall hall front; the wooden gallery runs along the others.
+  const walls = facades(mosque.court).map(inward);
+  const west = [...walls].sort((a, b) => b.out[0] - a.out[0])[0];
+  for (const side of walls.filter((s) => s !== west && s.length > 6 && level < 2)) {
     const step = level ? 8 : 3.6;
     const count = Math.max(1, Math.round(side.length / step));
     for (let i = 0; i <= count; i++) {
@@ -60,8 +60,9 @@ export default function hazrati(k, level, spec) {
     const [x, z] = beside(side, side.length / 2, 1.25);
     k.box(side.length, 0.5, 2.6, WOOD, [x, 6, z], [0, side.angle, 0]);
   }
-  // The tall hall front that looks into the courtyard from the west.
-  portal(k, [spec.hall[0], 0, spec.hall[1]], Math.PI / 2 - 0.3, {
+  // Set into the wall, standing a little proud of it.
+  const [hx, hz] = beside(west, west.length / 2, 0.6 - 3);
+  portal(k, [hx, 0, hz], Math.atan2(west.out[0], west.out[1]), {
     width: 16,
     height: 23,
     depth: 6,

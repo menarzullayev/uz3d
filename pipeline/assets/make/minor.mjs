@@ -1,7 +1,7 @@
 // Minor mosque: white marble on its real footprint, a turquoise dome, and a tall portal between two minarets that
 // looks north-east, away from the prayer niche. `outline` in the spec is the [x, z] ring.
 import { dome, minaret, niches, portal } from '../oriental.mjs';
-import { beside, offset, sides } from '../plan.mjs';
+import { beside, facades, offset, sides } from '../plan.mjs';
 
 const WHITE = '#efede6';
 const SHADE = '#d8d4c8';
@@ -25,7 +25,7 @@ export default function minor(k, level, { outline, hall, niche }) {
         steps: level ? 2 : 6,
         frame: level ? undefined : TILE,
       });
-  const front = sides(outline)
+  const front = facades(outline)
     .filter((s) => s.length > 30)
     .sort((a, b) => b.out[0] - b.out[1] - (a.out[0] - a.out[1]))[0];
   const angle = Math.atan2(front.out[0], front.out[1]);

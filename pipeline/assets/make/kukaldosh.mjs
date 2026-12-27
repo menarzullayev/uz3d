@@ -1,7 +1,7 @@
 // Kukeldash madrasah: a brick courtyard building with two storeys of pointed niches, the tall portal on the south
 // and a tower with a small blue dome at each end of the front. `outer` and `court` in the spec are [x, z] rings.
 import { dome, inward, niches, portal } from '../oriental.mjs';
-import { beside, offset, sides } from '../plan.mjs';
+import { beside, facades, offset, sides } from '../plan.mjs';
 
 const BRICK = '#c29a62';
 const TRIM = '#d8bd8a';
@@ -14,7 +14,7 @@ export default function kukaldosh(k, level, { outer, court }) {
   k.prism(offset(outer, 0.4), 0, 1, BASE, [offset(court, -0.4)]);
   k.prism(outer, 1, height - 1, BRICK, [court]);
   k.prism(offset(outer, 0.3), height, 0.8, TRIM, [offset(court, -0.3)]);
-  const front = sides(outer)
+  const front = facades(outer)
     .filter((s) => s.length > 30)
     .sort((a, b) => b.mid[1] - a.mid[1])[0];
   if (level < 2) {

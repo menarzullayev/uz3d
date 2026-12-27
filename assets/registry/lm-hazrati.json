@@ -10,60 +10,60 @@
     "low": [
       {
         "path": "landmarks/lm-hazrati/low-0.glb",
-        "bytes": 67228,
-        "sha256": "fee96db1c8c34e908b92758b3dc3dbc32ae04ecdb54b6decaac7f5309324457e",
-        "triangles": 8558
+        "bytes": 64856,
+        "sha256": "8deb88de09d30a7706ae06d5dd910ffbb8518724ca62727403216989fea2ebd3",
+        "triangles": 8306
       },
       {
         "path": "landmarks/lm-hazrati/low-1.glb",
-        "bytes": 33716,
-        "sha256": "820d9ab621bea2d3053844e6a505ff787d50a58f5cedb160d136fd8b9ec68770",
-        "triangles": 3481
+        "bytes": 32456,
+        "sha256": "01934593b6c2ef1fc5c1654c34eb383355a7cf14f73cd5695d4cb9dc6f612d2e",
+        "triangles": 3365
       },
       {
         "path": "landmarks/lm-hazrati/low-2.glb",
-        "bytes": 12788,
-        "sha256": "aec6b859df0d3d27318d5a1cc15a3bcfcdb75b93d16ae8bc305ac3f317ebebef",
+        "bytes": 12784,
+        "sha256": "370aab94c32f7a4509438c117507a89bcc74bca6933f456ba2d33017f3c2d3b5",
         "triangles": 899
       }
     ],
     "mid": [
       {
         "path": "landmarks/lm-hazrati/low-0.glb",
-        "bytes": 67228,
-        "sha256": "fee96db1c8c34e908b92758b3dc3dbc32ae04ecdb54b6decaac7f5309324457e",
-        "triangles": 8558
+        "bytes": 64856,
+        "sha256": "8deb88de09d30a7706ae06d5dd910ffbb8518724ca62727403216989fea2ebd3",
+        "triangles": 8306
       },
       {
         "path": "landmarks/lm-hazrati/low-1.glb",
-        "bytes": 33716,
-        "sha256": "820d9ab621bea2d3053844e6a505ff787d50a58f5cedb160d136fd8b9ec68770",
-        "triangles": 3481
+        "bytes": 32456,
+        "sha256": "01934593b6c2ef1fc5c1654c34eb383355a7cf14f73cd5695d4cb9dc6f612d2e",
+        "triangles": 3365
       },
       {
         "path": "landmarks/lm-hazrati/mid-2.glb",
-        "bytes": 19232,
-        "sha256": "6a457c2dccf1e056173aca0bd3522f7140286f771848f339a1502508bfa37c42",
+        "bytes": 19220,
+        "sha256": "ef326f443c544aa9084d0ca9085819aa8ec4eaa9bf06e97f770b55d08c090b84",
         "triangles": 1744
       }
     ],
     "high": [
       {
         "path": "landmarks/lm-hazrati/low-0.glb",
-        "bytes": 67228,
-        "sha256": "fee96db1c8c34e908b92758b3dc3dbc32ae04ecdb54b6decaac7f5309324457e",
-        "triangles": 8558
+        "bytes": 64856,
+        "sha256": "8deb88de09d30a7706ae06d5dd910ffbb8518724ca62727403216989fea2ebd3",
+        "triangles": 8306
       },
       {
         "path": "landmarks/lm-hazrati/low-1.glb",
-        "bytes": 33716,
-        "sha256": "820d9ab621bea2d3053844e6a505ff787d50a58f5cedb160d136fd8b9ec68770",
-        "triangles": 3481
+        "bytes": 32456,
+        "sha256": "01934593b6c2ef1fc5c1654c34eb383355a7cf14f73cd5695d4cb9dc6f612d2e",
+        "triangles": 3365
       },
       {
         "path": "landmarks/lm-hazrati/high-2.glb",
-        "bytes": 19316,
-        "sha256": "248ec58859fe9bc6173d5485906528f8f0ea5c545579884f080b11e988e6a16b",
+        "bytes": 19308,
+        "sha256": "1e65e13a833ada83a1b2a941b1c567272ee5166a7cf8f14fe0974caeba9b4c30",
         "triangles": 1810
       }
     ]
