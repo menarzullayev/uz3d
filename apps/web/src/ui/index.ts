@@ -52,6 +52,10 @@ const ui: Feature = {
     ctx.provide('lang', lang);
     ctx.provide('i18n', { t: (key, values) => (isKey(key) ? translate(lang, key, values) : key) });
     hud = startHud(ctx);
+    // fetched while it still exists: after a release the server may no longer have this build's files
+    ctx.on('ready', () => {
+      if (ctx.find('link')?.state !== 'off') void import('./notice.tsx');
+    });
     const menu = () => void import('./menu.tsx').then((m) => m.openMenu(lang, ctx.find('sound')));
     const button = document.getElementById('menu')!;
     button.onclick = () => {
