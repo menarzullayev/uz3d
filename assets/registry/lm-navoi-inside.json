@@ -10,24 +10,24 @@
     "low": [
       {
         "path": "landmarks/lm-navoi-inside/low-0.glb",
-        "bytes": 236856,
-        "sha256": "d8d582767e884959175a8a50155b3283b20b30eec74222f9cb075da5dd3f405f",
+        "bytes": 239808,
+        "sha256": "f2c574e4b7aee31d09d5bbb385830f8046b40015d956b8cb14841a1eb1821fa5",
         "triangles": 12882
       }
     ],
     "mid": [
       {
         "path": "landmarks/lm-navoi-inside/low-0.glb",
-        "bytes": 236856,
-        "sha256": "d8d582767e884959175a8a50155b3283b20b30eec74222f9cb075da5dd3f405f",
+        "bytes": 239808,
+        "sha256": "f2c574e4b7aee31d09d5bbb385830f8046b40015d956b8cb14841a1eb1821fa5",
         "triangles": 12882
       }
     ],
     "high": [
       {
         "path": "landmarks/lm-navoi-inside/low-0.glb",
-        "bytes": 236856,
-        "sha256": "d8d582767e884959175a8a50155b3283b20b30eec74222f9cb075da5dd3f405f",
+        "bytes": 239808,
+        "sha256": "f2c574e4b7aee31d09d5bbb385830f8046b40015d956b8cb14841a1eb1821fa5",
         "triangles": 12882
       }
     ]
