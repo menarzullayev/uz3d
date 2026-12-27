@@ -84,10 +84,15 @@ const ui: Feature = {
     openSignIn = account;
     // everybody met is remembered from the start: one who drove off can still be reported
     let due = 0;
+    let listening = false;
     const around = () => {
       const link = ctx.find('link');
       const player = ctx.find('player');
       if (!link || !player) return [];
+      if (!listening) {
+        listening = true;
+        link.on('welcome', met.renumbered);
+      }
       const { x, z } = player.position;
       return met(nearby(link.others(), x, z, player.yaw), performance.now());
     };

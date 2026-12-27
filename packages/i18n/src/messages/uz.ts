@@ -91,7 +91,7 @@ export default {
   'near.title': 'Yaqindagi öyinçilar',
   'near.empty': 'Yaqinda boşqa öyinçi yöq.',
   'near.metres': '{metres} m',
-  'near.guest': 'Mehmon: unga hozirça şikoyat qilib yoki uni bloklab bölmaydi.',
+  'near.guest': 'Bu öyinçiga hozirça şikoyat qilib yoki uni bloklab bölmaydi.',
   'near.ago': '{minutes} daqiqa oldin',
   'near.ago.now': 'hozirgina',
   'near.car': 'maşinada',

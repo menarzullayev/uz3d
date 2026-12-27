@@ -73,3 +73,15 @@ test('one who blocks while in sight can still be reported: the code last seen st
   // long after, the number may be somebody else's: nothing is carried over
   assert.equal(met([hidden], 1001 + REMEMBER)[0].code, undefined);
 });
+
+test('on a new line the car numbers start anew: nobody takes the code of another', () => {
+  const met = memory();
+  met([{ id: 3, code: 'AB', name: 'Ali', metres: 5 } as Neighbour], 0);
+  met.renumbered();
+  const list = met([{ id: 3, code: undefined, name: '', metres: 6 } as Neighbour], 1000);
+  // the newcomer under that number has no code; the one met before can still be reported
+  assert.deepEqual(
+    list.map((p) => p.code),
+    [undefined, 'AB'],
+  );
+});

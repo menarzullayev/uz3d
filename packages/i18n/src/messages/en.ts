@@ -93,7 +93,7 @@ export default {
   'near.title': 'Players nearby',
   'near.empty': 'No other players nearby.',
   'near.metres': '{metres} m',
-  'near.guest': 'A guest: cannot be reported or blocked yet.',
+  'near.guest': 'This player cannot be reported or blocked right now.',
   'near.ago': '{minutes} min ago',
   'near.ago.now': 'less than a minute ago',
   'near.car': 'in a car',
