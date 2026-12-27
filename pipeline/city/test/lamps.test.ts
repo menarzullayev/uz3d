@@ -59,3 +59,16 @@ test('walks are lit in parks only, mapped lamps stand where the map has them and
   assert.deepEqual([mapped.x, mapped.z, mapped.nx, mapped.nz], [16, -5, 0, 1]);
   assert.ok(rest.every((l) => Math.hypot(l.x - 16, l.z + 5) >= 14));
 });
+
+test('a street cut into short pieces is lit like one; a mapped lamp on the road or a pole under a bridge is left out', () => {
+  const cut = Array.from({ length: 32 }, (_, i) => ({
+    ...road('residential', [i * 10, 0, i * 10 + 10, 0]),
+    id: `7:${i}`,
+  }));
+  assert.equal(lamps(cut, [], [], anywhere, nowhere).length, 10);
+  const off = (_: number, z: number) => Math.abs(z) > 3.5;
+  assert.ok(lamps([road('residential', [0, 0, 320, 0])], [16, 0], [], off, nowhere).every((l) => l.z !== 0));
+  const bridge = { ...road('primary', [144, -50, 144, 50]), bridge: true };
+  const under = lamps([road('residential', [0, 0, 320, 0]), bridge], [], [], anywhere, nowhere);
+  assert.ok(under.length === 9 && under.every((l) => Math.abs(l.x - 144) >= 4.5));
+});

@@ -31,24 +31,29 @@ const MEDIAN = 30;
 const CROWD = [14, 22, 14];
 const CELL = 32;
 
-/** [x, z, towards-x, towards-z] of the places `apart` metres along a line, evenly, clear of its ends. */
-function* along(line: number[], apart: number) {
-  let length = 0;
-  for (let i = 2; i < line.length; i += 2) length += Math.hypot(line[i] - line[i - 2], line[i + 1] - line[i - 1]);
-  const count = Math.round(length / apart);
-  let run = 0;
-  let k = 0;
-  for (let i = 2; i < line.length && k < count; i += 2) {
-    const [ax, az] = [line[i - 2], line[i - 1]];
-    const [dx, dz] = [line[i] - ax, line[i + 1] - az];
-    const part = Math.hypot(dx, dz);
-    if (!part) continue;
-    for (; k < count && ((k + 0.5) * length) / count <= run + part; k++) {
-      const t = (((k + 0.5) * length) / count - run) / part;
-      yield [ax + dx * t, az + dz * t, dx / part, dz / part, k] as const;
+/**
+ * The places of each road of one mapped way, `apart` metres along the whole way: it is cut at every junction, often
+ * into pieces shorter than that. Each place is [x, z, towards-x, towards-z, number along the way].
+ */
+function spaced() {
+  const gone = new Map<string, number>();
+  return function* ({ id, line }: Road, apart: number) {
+    const way = id.split(':')[0];
+    let run = gone.get(way) ?? 0;
+    let k = Math.ceil(run / apart - 0.5);
+    for (let i = 2; i < line.length; i += 2) {
+      const [ax, az] = [line[i - 2], line[i - 1]];
+      const [dx, dz] = [line[i] - ax, line[i + 1] - az];
+      const part = Math.hypot(dx, dz);
+      if (!part) continue;
+      for (; (k + 0.5) * apart < run + part; k++) {
+        const t = ((k + 0.5) * apart - run) / part;
+        yield [ax + dx * t, az + dz * t, dx / part, dz / part, k] as const;
+      }
+      run += part;
     }
-    run += part;
-  }
+    gone.set(way, run);
+  };
 }
 
 interface Segment {
@@ -120,6 +125,12 @@ export function lamps(
     return false;
   };
 
+  // No pole under a bridge: it would come through the deck.
+  const decks = segments(roads.filter((r) => r.bridge));
+  const stands = (x: number, z: number) =>
+    open(x, z) && !onCrossing(x, z) && !decks(x, z).some((s) => s.away < s.road.width / 2 + 1);
+  const along = spaced();
+
   const out: Lamp[] = [];
   const posts = new Map<string, Lamp[]>();
   const cell = (x: number, z: number) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
@@ -134,10 +145,11 @@ export function lamps(
     out.push(lamp);
   };
 
-  // The map's own stand where they were seen; they look at the nearest street or walk.
+  // The map's own stand where they were seen, unless that is on a carriageway; they look at the nearest street or walk.
   const walks = segments(ground.filter((r) => WALK.test(r.kind)));
   for (let i = 0; i < mapped.length; i += 2) {
     const [x, z] = [mapped[i], mapped[i + 1]];
+    if (!stands(x, z)) continue;
     const street = near(x, z).sort((a, b) => a.away - b.away)[0];
     const to = street ?? walks(x, z).sort((a, b) => a.away - b.away)[0];
     const [nx, nz] = to?.away ? [(to.px - x) / to.away, (to.pz - z) / to.away] : [1, 0];
@@ -147,21 +159,22 @@ export function lamps(
   for (const road of streets) {
     const one = way(road);
     const both = !one && (BIG.test(road.kind) || road.width >= WIDE);
-    for (const [px, pz, ux, uz, k] of along(road.line, both ? APART.wide : APART.street)) {
+    for (const [px, pz, ux, uz, k] of along(road, both ? APART.wide : APART.street)) {
       const flip = one || (both && k % 2 ? -1 : 1);
       // The kerb on the right of who drives this way: x east, z south.
       const [rx, rz] = [-uz * flip, ux * flip];
       if (one && BIG.test(road.kind)) {
         // The other carriageway of the avenue runs the other way, on the left.
-        const other = near(px, pz).find((s) => {
+        const across = near(px, pz).filter((s) => {
           const length = Math.hypot(s.bx - s.ax, s.bz - s.az);
           const opposite = ((s.bx - s.ax) * ux + (s.bz - s.az) * uz) * one * way(s.road) < -0.9 * length;
           const left = -((s.px - px) * rx + (s.pz - pz) * rz);
           return BIG.test(s.road.kind) && opposite && left > 4 && Math.abs((s.px - px) * ux + (s.pz - pz) * uz) < 3;
         });
+        const other = across.sort((a, b) => a.away - b.away)[0];
         if (other) {
           const [x, z] = [(px + other.px) / 2, (pz + other.pz) / 2];
-          if (open(x, z) && !onCrossing(x, z)) {
+          if (stands(x, z)) {
             add({ x, z, nx: rx, nz: rz, kind: AVENUE }, CROWD[AVENUE]);
             continue;
           }
@@ -169,16 +182,16 @@ export function lamps(
       }
       const off = road.width / 2 + 1;
       const [x, z] = [px + rx * off, pz + rz * off];
-      if (open(x, z) && !onCrossing(x, z)) add({ x, z, nx: -rx, nz: -rz, kind: ROAD }, CROWD[ROAD]);
+      if (stands(x, z)) add({ x, z, nx: -rx, nz: -rz, kind: ROAD }, CROWD[ROAD]);
     }
   }
 
   for (const road of ground) {
     if (!WALK.test(road.kind)) continue;
-    for (const [px, pz, ux, uz] of along(road.line, APART.walk)) {
+    for (const [px, pz, ux, uz] of along(road, APART.walk)) {
       const off = road.width / 2 + 0.6;
       const [x, z] = [px - uz * off, pz + ux * off];
-      if (park(x, z) && open(x, z) && !onCrossing(x, z)) add({ x, z, nx: uz, nz: -ux, kind: PARK }, CROWD[PARK]);
+      if (park(x, z) && stands(x, z)) add({ x, z, nx: uz, nz: -ux, kind: PARK }, CROWD[PARK]);
     }
   }
   return out;
