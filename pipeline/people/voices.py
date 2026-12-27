@@ -65,10 +65,10 @@ ours, asked = {}, False
 def blank(path, *a, **kw):
     with torch.device("cuda"):
         qwen = Qwen2ForCausalLM._from_config(AutoConfig.from_pretrained(path), torch_dtype=torch.float16)
-    # Except its norms, a few thousand numbers that half precision would round: they stay as they were. (Its word
-    # table is rounded too, and never used: CosyVoice gives the model embeddings of its own.)
+    # Except its word table and norms, which half precision would round: they stay as CosyVoice has them (the table
+    # takes 0.3 GB more on the card).
     for part in qwen.modules():
-        if type(part).__name__ == "Qwen2RMSNorm":
+        if isinstance(part, torch.nn.Embedding) or type(part).__name__ == "Qwen2RMSNorm":
             part.float()
     state = whole(HOME / "navoiy-tts" / "emotion_600h_joint.pt", map_location="cpu", weights_only=True, mmap=True)
     qwen.load_state_dict({k.removeprefix("llm.model."): v for k, v in state.items() if k.startswith("llm.model.")})
