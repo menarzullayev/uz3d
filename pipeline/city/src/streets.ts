@@ -20,9 +20,10 @@ const RULES: [RegExp, string | ((...found: string[]) => string)][] = [
   [/ (?:pereulok|proyezd)$/iu, ' tor köçasi'],
   [/^(?:prospekt|prospect) (.+)$/iu, '$1 şoh köçasi'],
   [/ (?:prospekt|prospect)$/iu, ' şoh köçasi'],
-  [/ tupik[- ]?(\d+)(?: köçasi)?$/iu, ' $1-berk köçasi'],
+  [/ tupik[- ]?(\d+)(?:[- ]köçasi)?$/iu, ' $1-berk köçasi'],
+  [/(\d+)-? ?(?:çi|inçi)?[- ]tupik(?: köçasi)?$/iu, '$1-berk köçasi'],
   [/^tupik (.+)$/iu, '$1 berk köçasi'],
-  [/ tupik$/iu, ' berk köçasi'],
+  [/ tupik(?: köçasi)?$/iu, ' berk köçasi'],
   [/^(?:ploşad|ploshad) (.+)$/iu, '$1 maydoni'],
   [/ (?:ploşad|ploshad)$/iu, ' maydoni'],
   [/(\d+)-(?:çi|inçi) (?=(?:berk|tor) k)/iu, '$1-'],
@@ -50,6 +51,7 @@ const RULES: [RegExp, string | ((...found: string[]) => string)][] = [
   [/ şo[hx](?: köçasi)?$/iu, ' şoh köçasi'],
   [/^(.+) \(\1\)$/u, '$1'],
   [/Amir Timur/giu, 'Amir Temur'],
+  [/^\p{Ll}/u, (first) => first.toUpperCase()],
   // One great street, written three ways.
   [/^(?:A\. |Ali[şs]h?er )Navoi[y]?(?= )/iu, 'Navoiy'],
 ];
@@ -122,6 +124,7 @@ const HAND: Record<string, string> = {
   'Universitetskaya köçasi': 'Universitet köçasi',
   'Usta-Olim köçasi': 'Usta Olim köçasi',
   'Xanabad köçasi': 'Xonobod köçasi',
+  'Yangi orol köçasi': 'Yangi Orol köçasi',
   'Yangi sirğali köçasi': 'Yangi Sirğali köçasi',
   'Yaxʼyo Gulomov köçasi': 'Yahyo Ğulomov köçasi',
   'Yukori Korakamiş köçasi': 'Yuqori Qoraqamiş köçasi',
