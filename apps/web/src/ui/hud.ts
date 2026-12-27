@@ -45,13 +45,29 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
   ctx.provide('minimap', { show: map.show });
 
   const waypoint = createWaypoint(world.streets, map.mark);
+  // the places the player has been to, as the game server tells: only there can one be taken for a fare
+  let found: ReadonlySet<string> = new Set();
+  ctx.on('ready', () => {
+    const link = ctx.find('link');
+    link?.on('play', ({ events }) => {
+      for (const e of events)
+        if (e.type === 'album') found = new Set(e.places.filter((p) => p.found).map((p) => p.code));
+    });
+    // the greeting with the album may have gone by while the city was loading: ask again
+    if (link?.state === 'in') link.send({ type: 'play', cmd: { type: 'me' } });
+  });
   const open = () => {
     const player = ctx.find('player');
     if (!player) return;
     const car = { x: player.position.x, z: player.position.z, yaw: player.yaw };
+    const link = ctx.find('link');
+    const travel =
+      link?.state === 'in' && !player.onFoot
+        ? { found, go: (code: string) => link.send({ type: 'play', cmd: { type: 'travel', code } }) }
+        : undefined;
     void openOnce(
       () => import('./map.tsx'),
-      (m) => m.openMap(lang, map.city, car, waypoint),
+      (m) => m.openMap({ lang, city: map.city, car, waypoint, travel }),
     );
   };
   const button = byId('map-open');

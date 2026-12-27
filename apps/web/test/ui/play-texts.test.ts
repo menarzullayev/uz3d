@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { JobKind } from '@uz3d/core/rules/jobs';
 import { isKey } from '@uz3d/i18n';
@@ -12,4 +13,18 @@ test('every state and failure of every job has a text', () => {
     .flatMap(([kind, also]) => [...EVERY, ...also, 'ask'].map((state) => `play.${kind}.${state}`))
     .filter((key) => !isKey(key));
   assert.deepEqual(missing, []);
+});
+
+test('every refusal the rules can send has a text', () => {
+  const folder = new URL('../../../../packages/core/src/rules/', import.meta.url);
+  const codes = readdirSync(folder).flatMap((file) =>
+    [...readFileSync(new URL(file, folder), 'utf8').matchAll(/(?:refuse\(|'refused', code: )'([a-z-]+)'/g)].map(
+      (m) => m[1],
+    ),
+  );
+  assert.ok(codes.length > 5, 'the search for refusals no longer finds them');
+  assert.deepEqual(
+    [...new Set(codes)].filter((c) => !isKey(`play.refused.${c}`)),
+    [],
+  );
 });
