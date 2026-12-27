@@ -11,6 +11,13 @@ import { distance, evict, plan, type View } from './select.ts';
 import { startTrees } from './trees.ts';
 import { createUploads } from './upload.ts';
 
+// lamps.ts declares it too; here for the packages that compile the world without the landmarks.
+declare module '../engine/feature.ts' {
+  interface Services {
+    cityManifest: CityManifest;
+  }
+}
+
 const ASSETS = 'assets/';
 const DRAWN = ['terrain', 'water', 'buildings', 'roads'] as const satisfies Layer[];
 /** The ground first, the flat areas on it next, everything that stands on them after. */
