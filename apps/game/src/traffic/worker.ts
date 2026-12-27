@@ -1,9 +1,11 @@
 // The traffic's own thread. The city's road graph keeps some 200 MB alive, and collecting garbage beside that stops a
 // thread for up to a third of a second: here it holds up the traffic for a moment, not the whole city.
+import { existsSync, readFileSync } from 'node:fs';
 import { parentPort, workerData } from 'node:worker_threads';
 import { mainLines } from './buses.ts';
 import { graphOf } from './graph.ts';
 import { Roads } from './roads.ts';
+import { realLines, type Transit } from './routes.ts';
 import { type Model, type Obstacle, Traffic } from './traffic.ts';
 
 /** What the server's thread asks for: one step of the traffic with what else is in the city. */
@@ -22,15 +24,33 @@ function roads(file: string) {
   return new Roads(graph.roads, graph.turns, graph.signals);
 }
 
-const { file, count, models, ...start } = workerData as {
+const { file, transit, count, models, ...start } = workerData as {
   file: string;
+  /** transit.json of the city; without it the buses drive made-up lines. */
+  transit?: string;
   count: number;
   models: Model[];
   players: Ask['players'];
 };
 let players = start.players;
 const city = roads(file);
-const traffic = new Traffic({ roads: city, models, count, focus: () => players, lines: mainLines(city) });
+/** The city's real bus routes, matched to its roads once, here. */
+function busLines() {
+  try {
+    if (transit && existsSync(transit)) {
+      const { lines, left } = realLines(city, JSON.parse(readFileSync(transit, 'utf8')) as Transit);
+      console.log(
+        `bus lines: ${lines.length} from ${transit}; left out: ${left.routes} routes, ${left.numbers} numbers, ${left.stops} stops`,
+      );
+      if (lines.length) return lines;
+    }
+  } catch (e) {
+    // A broken file costs the city its real routes, not its traffic.
+    console.error(`bus lines: ${transit}: ${(e as Error).message}`);
+  }
+  return mainLines(city);
+}
+const traffic = new Traffic({ roads: city, models, count, focus: () => players, lines: busLines() });
 
 parentPort!.postMessage(null); // ready: the roads are read
 parentPort!.on('message', (ask: Ask) => {

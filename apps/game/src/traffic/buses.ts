@@ -16,8 +16,11 @@ const SPACING = 450,
 /** Ways this close in cost share a place in the search queue, m. */
 const BUCKET = 20;
 
-/** The cheapest way round from `from` to `to` on bus streets, `from` left out; quiet streets count longer. */
-function path(roads: Roads, from: Way, to: Way): Way[] | undefined {
+/** What a way costs a made-up line: bus streets only, the quiet ones counted longer. */
+const onStreets = (w: Way) => (forBuses(w) ? w.length * (busy(w.edge.kind) >= 4 ? 1 : 1.6) : Number.POSITIVE_INFINITY);
+
+/** The cheapest way round from `from` to another way `to`, `from` left out; none that costs more than `limit`. */
+export function path(roads: Roads, from: Way, to: Way, limit = Number.MAX_VALUE, price = onStreets): Way[] | undefined {
   const came = new Map<Way, Way>(),
     cost = new Map<Way, number>([[from, 0]]),
     queue: Way[][] = [[from]];
@@ -30,9 +33,8 @@ function path(roads: Roads, from: Way, to: Way): Way[] | undefined {
         return out;
       }
       for (const next of roads.onward(way)) {
-        if (!forBuses(next)) continue;
-        const c = cost.get(way)! + next.length * (busy(next.edge.kind) >= 4 ? 1 : 1.6);
-        if (c >= (cost.get(next) ?? Number.POSITIVE_INFINITY)) continue;
+        const c = cost.get(way)! + price(next);
+        if (c > limit || c >= (cost.get(next) ?? Number.POSITIVE_INFINITY)) continue;
         cost.set(next, c);
         came.set(next, way);
         (queue[Math.floor(c / BUCKET)] ??= []).push(next);

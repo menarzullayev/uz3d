@@ -1,6 +1,7 @@
 /**
  * Traffic on the server: one body in the world for every car. It needs the road graph of the city (GAME_ROADS, the
- * roads.json of pipeline/city); without one the city has no traffic. GAME_TRAFFIC is the number of cars. The cars are
+ * roads.json of pipeline/city); without one the city has no traffic. GAME_TRAFFIC is the number of cars. The buses
+ * drive the real routes of transit.json (GAME_TRANSIT, by default the city's own beside those roads). The cars are
  * driven in a thread of their own (worker.ts); the server is a step behind it.
  */
 import fs from 'node:fs';
@@ -138,7 +139,9 @@ export function trafficFeature(
   /** Starts the traffic's thread; resolves when it has read the roads. */
   function run() {
     // Who is here already goes with it: the first cars are put into the city before the first step is asked for.
-    const thread = new Worker(code, { workerData: { file, count, models, players: where() } });
+    // <assets>/build/city/roads.json lies beside <assets>/city/transit.json.
+    const transit = process.env.GAME_TRANSIT ?? (file && path.resolve(file, '../../../city/transit.json'));
+    const thread = new Worker(code, { workerData: { file, transit, count, models, players: where() } });
     worker = thread;
     ready = busy = false;
     waited = 0;
