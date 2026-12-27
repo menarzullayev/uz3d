@@ -1,0 +1,10 @@
+{
+  "about": "The most a player may have to fetch, a third above what it was on 2026-12-27. Raising a number is a decision: say why in the pull request.",
+  "scriptKB": 2500,
+  "downloadMB": {
+    "": 15,
+    "drive60&tier=low": 15,
+    "page=src/people/preview.html&show=crowd&n=100&tier=low": 8,
+    "views&world=tiles&tier=low": 45
+  }
+}
