@@ -151,8 +151,12 @@ export async function openSaves(url: string, file: string) {
            where i.id = d.item_id and i.code = 'paint:' || w.code and d.box_version_id = $1 and d.weight is null`,
           [id, PAINT_CODES, PAINT_CODES.map((code) => PAINTS[code].weight)],
         );
-      await db.query(TIE_OPENINGS);
       await db.query('commit');
+      // housekeeping, on its own: the game is not kept waiting for it, and openings are found by their time meanwhile
+      await db.query(TIE_OPENINGS).catch((e: Error) => {
+        broken = e;
+        console.error('openings not tied to their payments:', e.message);
+      });
       return same;
     } catch (e) {
       // a connection that cannot even roll back goes, not back to the others with its transaction open
