@@ -9,13 +9,6 @@ import type { Ctx } from '../engine/feature.ts';
 
 /** Milliseconds before a file that failed is asked for again. */
 const RETRY = 10_000;
-declare module '../engine/feature.ts' {
-  interface Services {
-    /** The tile city's manifest, from the world once it has read it. */
-    cityManifest: CityManifest;
-  }
-}
-
 type Shape = 'road' | 'park';
 /**
  * The posts of Tashkent: the grey road lamp with its arm over the street, the same with two arms in the middle of an
