@@ -276,6 +276,7 @@ export default {
   'play.goal.find': 'First step: drive to the mark on the map (Amir Temur Square).',
   'play.goal.photo': 'Take a picture of a place you have found: face it and press `F`.',
   'play.goal.job': 'Take your first ride (`T`) and earn some money.',
+  'play.goal.drive': 'First drive a little: `W` `A` `S` `D` or the buttons on the screen.',
   'play.refused.busy': 'Finish your current job first.',
   'play.refused.wait': 'Please wait a moment.',
   'play.refused.no-ride-here': 'No jobs around here. Drive closer to the centre.',

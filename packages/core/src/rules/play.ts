@@ -154,8 +154,6 @@ interface Seat {
   visitor: boolean;
   adult: boolean;
   undeclared: boolean;
-  /** A job was finished since joining. */
-  worked?: boolean;
   /** The kinds of work ever finished: the first of a kind has no time limit. */
   done: Set<JobKind>;
   /** The first steps as the client last heard them. */
@@ -238,12 +236,12 @@ export function createPlay(o: PlayOptions) {
     return way?.heights ? { route, heights: way.heights.map(rounded) } : { route };
   };
 
-  /** From what was done so far, so it needs nothing stored of its own. */
-  const goalOf = ({ album, progress, worked }: Seat): Goal | undefined => {
+  /** From what was done so far, so it needs nothing stored of its own. Money first, then the city. */
+  const goalOf = ({ album, progress, done }: Seat): Goal | undefined => {
+    if (!done.size && levelOf(progress.xp) < NEWCOMER_LEVEL) return 'job';
     // A metro station is underground and cannot be photographed: finding one is not yet the first find.
     if (!PLACES.some((p) => p.kind !== 'metro' && album.found.has(p.code))) return 'find';
     if (!album.photos.size) return 'photo';
-    if (!worked && levelOf(progress.xp) < NEWCOMER_LEVEL) return 'job';
   };
 
   const goalEvent = (seat: Seat): PlayEvent => {
@@ -494,7 +492,6 @@ export function createPlay(o: PlayOptions) {
     }
     const paid = job.state === 'done' ? reward(book, seat.progress, jobReward(job, seat.player), now) : undefined;
     if (job.state === 'done') {
-      seat.worked = true;
       seat.done.add(job.kind);
     }
     const burned = job.state === 'done' ? refuel(seat, job) : [];
