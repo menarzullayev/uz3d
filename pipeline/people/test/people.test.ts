@@ -4,10 +4,11 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createCrowd, type Model, readModel } from '../../../apps/web/src/people/crowd.ts';
-import { type Kind, lookFor, PALETTE } from '../../../apps/web/src/people/looks.ts';
+import { type Kind, lookFor, PALETTE, REGIONS } from '../../../apps/web/src/people/looks.ts';
 import {
   type Action,
   advance,
+  CLIP_NAMES,
   type Clips,
   clipFor,
   FADE,
@@ -38,6 +39,9 @@ const CLIPS = {
           span(500 + b * 900 + i * 50, 30, clip === 'jog' ? 1.9 : clip === 'run' ? 3.8 : 0),
         ]),
     ),
+  ),
+  ...Object.fromEntries(
+    ['boy7', 'boy11', 'girl7', 'girl11'].flatMap((body) => CLIP_NAMES.map((c) => [`${body}_${c}`, span(1900, 30, 0)])),
   ),
 } as Clips;
 
@@ -210,6 +214,10 @@ function model(): Model {
     'f_romol',
     'f_koylak',
     ...garments,
+    ...['boy7', 'boy11'].flatMap((body) => ['body', 'kurtka', 'telpak', 'doppi'].map((part) => `${body}_${part}`)),
+    ...['girl7', 'girl11'].flatMap((body) =>
+      ['body', 'kurtka', 'telpak', 'skirt', 'bib'].map((part) => `${body}_${part}`),
+    ),
   ])
     for (const lod of [0, 1, 2]) {
       const g = new THREE.BufferGeometry();
@@ -285,7 +293,7 @@ test('each person gets its place, meshes, pose and colours', () => {
   assert.deepEqual([pose[4], pose[8]], [pose[0], pose[0]], 'every layer moves with the body');
   const colours = shader.uniforms.uColours.value.image.data as Float32Array;
   const coat = new THREE.Color().setHex(elder.layers[1].colour);
-  assert.ok(Math.abs(colours[2 * 5 * 4] - coat.r) < 1e-6, 'the chapan has its own colour');
+  assert.ok(Math.abs(colours[2 * REGIONS.length * 4] - coat.r) < 1e-6, 'the chapan has its own colour');
   crowd.remove(near);
   assert.equal(mesh.instanceCount, 1);
 });

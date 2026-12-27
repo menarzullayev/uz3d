@@ -4,6 +4,10 @@
 skeleton, three detail levels, clothing layers (doppi, chapan, romol, atlas dress; winter jacket, fur hat, work
 vest and white coat for both bodies) and the baked bone animations. Who wears what is in `apps/web/src/people/looks.ts`.
 
+`children.py` makes boys and girls of about seven and eleven from them: a child's proportions (5.7 and 6.2 heads),
+a short round face with eyes, one plain T-shirt, legs in shorts, trousers or bare under a knee-long skirt, a school
+pinafore, trainers, a plain standing pose, and the man's gaits on the short legs.
+
 Sources go to `aktivlar/source/people/<folder>` (authors and links end up in `assets/registry/person-*.json`):
 
 | Folder              | Sketchfab uid                      |
