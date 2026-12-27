@@ -56,6 +56,8 @@ export interface GameFeature {
   message?(p: Player, m: SlowFromClient): boolean;
   /** False keeps the chat of `from` from `to`. With `to` the speaker itself it asks whether they may speak at all. */
   hears?(to: Player, from: Player): boolean;
+  /** Whether this player may drive in this colour. Anything but true refuses it. */
+  mayPaint?(p: Player, paint: number): boolean;
   /** 15 times a second, dt in seconds. Not awaited. */
   tick?(dt: number): void;
   /** The server is going down: save what must not be lost. Everybody has left before. */

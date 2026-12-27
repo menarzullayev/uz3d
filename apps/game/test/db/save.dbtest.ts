@@ -75,6 +75,8 @@ test('what the rules hand over comes back to them, once however often it is writ
     progress: { xp: 0, day, today: {} },
     album: { found: [], photos: [] },
     friends: [],
+    items: [],
+    openings: [],
   });
   const id = randomUUID();
   const job: Job = {
@@ -89,6 +91,8 @@ test('what the rules hand over comes back to them, once however often it is writ
     progress: { xp: 50, day, today: { sight: 50 } },
     album: { found: ['chorsu'], photos: ['chorsu'] },
     friends: [],
+    items: [],
+    openings: [],
   });
   assert.deepEqual(await saves.deeds(), [deed]);
   // what runs in the building and its renovations are part of the deed, and each change replaces them whole
@@ -270,5 +274,34 @@ test('friends are one pair whoever asked, come back to both, and never with a gu
   await new Promise((r) => setTimeout(r, 300));
   await db.query('commit');
   assert.deepEqual([await friends(b), await pairs()], [[], 0]);
+  await saves.close();
+});
+
+test('colours and boxes are kept: a colour once, a box counted by the money it took', async () => {
+  const a = await account();
+  const saves = await openSaves(url, file('shop'));
+  saves.store(paid(a, `found:${a}:shop`, 1_000_000));
+  const spend = (reason: 'purchase' | 'loot_box', price: number, key: string) => [
+    { account: a, delta: -price, balance: 0, reason, key: `${key}@${a}` },
+  ];
+  const bought: Change = { player: a, rows: spend('purchase', 150_000, 'paint:anor'), item: 'anor' };
+  const opening = { at: Date.now(), price: 150_000 };
+  const box: Change = { player: a, rows: spend('loot_box', 150_000, 'box:1'), item: 'tun', opening };
+  for (const c of [bought, bought, box, box]) saves.store(c);
+  saves.store({ player: a, rows: spend('loot_box', 150_000, 'box:2'), item: 'tun', opening });
+  const got = (await saves.load(a))!;
+  assert.deepEqual(got.items, ['anor', 'tun']);
+  assert.deepEqual(
+    got.openings!.map((o) => o.price),
+    [150_000, 150_000],
+  );
+  assert.ok(got.openings!.every((o) => Math.abs(o.at - Date.now()) < 60_000));
+  assert.equal(got.balance, 550_000);
+  const player = 'select id from game.player where account_id = $1';
+  assert.deepEqual(
+    await rows(`select origin from game.inventory where player_id = (${player}) order by created_at`, [a]),
+    [{ origin: 'bought_coin' }, { origin: 'loot_box' }],
+  );
+  assert.equal((await rows(`select 1 from game.inventory_log where player_id = (${player})`, [a])).length, 2);
   await saves.close();
 });
