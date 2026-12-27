@@ -105,7 +105,8 @@ exit 0`,
   };
   /** Runs the script while somebody else holds its lock. */
   const locked = (...args) =>
-    spawnSync('flock', ['uz3d/lock', 'sh', 'uz3d/server.sh', ...args], {
+    // with the stand-ins: `tunnel off` runs in spite of the lock, and must not reach a real docker
+    spawnSync('sh', ['-c', `PATH="${unix(bin)}:$PATH" exec flock uz3d/lock sh uz3d/server.sh "$@"`, 'sh', ...args], {
       cwd: dir,
       env: { ...process.env, UZ3D_DIR: unix(base) },
       encoding: 'utf8',
