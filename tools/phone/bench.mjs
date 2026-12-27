@@ -121,6 +121,7 @@ const look = ([eye, aim]) =>
 /** 30 frames of the view as it stands, each finished by the graphics card. */
 const STILL = `(() => {
   const stage = window.uz3d.stage, ms = [];
+  stage.sharpen(1); // the game lowers it by itself on a slow phone: each view is measured with the same pixels
   for (let i = 0; i < 30; i++) {
     const a = performance.now();
     stage.render();
@@ -144,7 +145,16 @@ const drive = flag('drive');
 const views = flag('views');
 const page = args.find((a) => a.startsWith('--page='))?.slice('--page='.length);
 // What was measured, as it is remembered: runs are compared only with runs of the same kind.
-const query = [drive && 'drive60', views && 'views', page && `page=${page}`, extra].filter(Boolean).join('&');
+const queryOf = (list) =>
+  [
+    list.includes('--drive') && 'drive60',
+    list.includes('--views') && 'views',
+    list.find((a) => a.startsWith('--page='))?.slice(2),
+    list.filter((a) => !a.startsWith('--')).join('&'),
+  ]
+    .filter(Boolean)
+    .join('&');
+const query = queryOf(args);
 const history = read(file);
 
 if (flag('table')) {
@@ -152,19 +162,22 @@ if (flag('table')) {
   process.exit(0);
 }
 if (flag('weekly')) {
-  const plain = history.findLast((r) => r.query === '');
-  if (plain && Date.now() - Date.parse(plain.date) < 6.5 * 86_400_000) {
-    console.log(`measured on ${plain.date.slice(0, 10)}, not due yet`);
-    process.exit(0);
-  }
   const lines = [
     [],
     ['--drive', 'tier=low'],
     ['--page=src/people/preview.html', 'show=crowd', 'n=100', 'tier=low'],
     ['--views', 'world=tiles', 'tier=low'],
   ];
+  // Each line is due by itself, so one that failed is measured again the next night.
+  const due = lines.filter(
+    (line) => !history.some((r) => r.query === queryOf(line) && Date.now() - Date.parse(r.date) < 6.5 * 86_400_000),
+  );
+  if (!due.length) {
+    console.log('measured less than a week ago, not due yet');
+    process.exit(0);
+  }
   const kept = args.filter((a) => a === '--accept' || a === '--no-save');
-  const codes = lines.map((line) => {
+  const codes = due.map((line) => {
     console.log(`--- ${line.join(' ') || 'flight'}`);
     return spawnSync(process.execPath, [import.meta.filename, ...line, ...kept], { stdio: 'inherit' }).status ?? 1;
   });
@@ -280,6 +293,9 @@ try {
       loading.set(d.params.requestId, d.params.request.url);
     if (d.method === 'Network.loadingFinished' || d.method === 'Network.loadingFailed')
       loading.delete(d.params.requestId);
+    // A tile that did not arrive is only logged by the game, and the hole it leaves would read fast.
+    if (views && d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error')
+      errors.push(d.params.args.map((a) => a.description ?? a.value).join(' '));
     if (d.method === 'Runtime.exceptionThrown')
       errors.push(d.params.exceptionDetails.exception?.description ?? d.params.exceptionDetails.text);
     waiting.get(d.id)?.(d.result);
@@ -361,6 +377,8 @@ try {
     const loadSeconds = +((Date.now() - opened) / 1000).toFixed(1);
     await sleep(3000); // the fine car model and the first pictures
     result = { loadSeconds, ...(await value(DRIVE, 150_000)) };
+    // A minute covers about 500 m; a car wedged against a wall draws one view, which reads fast.
+    if (result.metres < 250) throw new Error(`the car got stuck: ${result.metres} m in a minute`);
   } else if (page) {
     await until('!!window.ready');
     const loadSeconds = +((Date.now() - opened) / 1000).toFixed(1);
