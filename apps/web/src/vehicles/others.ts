@@ -1,7 +1,7 @@
 // The cars of everybody else (other players, parked ones, the server's traffic) and the lamps of all of them.
 import { Flag, MAX_SEEN } from '@uz3d/core';
 import { isPlate, plateFor } from '@uz3d/core/physics/plates';
-import { rideOf, VEHICLES, type VehicleKey } from '@uz3d/core/physics/vehicles';
+import { rideOf, VEHICLES, type VehicleKey, type VehicleSpec } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
 import type { Fleet } from './fleet.ts';
@@ -12,15 +12,26 @@ import type { Solid, solidCars } from './solid.ts';
 const RED = new THREE.Color(0xff1a12),
   DIM = new THREE.Color(0x7a0d08),
   AMBER = new THREE.Color(0xffa018),
-  WARM = new THREE.Color(0xfff2c8);
+  WARM = new THREE.Color(0xfff2c8),
+  INSIDE = new THREE.Color(0x6b5f4e),
+  INSIDE_LIT = new THREE.Color(0xd9b979),
+  POLE = new THREE.Color(0xf2bb05),
+  LEAF = new THREE.Color(0x222a33);
+/** The floor and the top of a bus's doorway (m), and the seconds its doors take to slide. */
+const FLOOR = 0.4,
+  TOP = 2.4,
+  SLIDE = 0.8,
+  BOTH = Flag.Left | Flag.Right;
 /** Painted cars this near the eye have their lamps drawn at night, the nearest first. */
 const SHOWN = 40;
 
 export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof solidCars>) {
+  // Lamps and bus doors: boxes of any size, all in one draw call. Room for eight lamps a car and thirty open buses.
+  const boxes = (MAX_SEEN + 1 + SHOWN) * 8 + 30 * 8;
   const lamps = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(0.16, 0.06, 0.04),
+    new THREE.BoxGeometry(),
     new THREE.MeshBasicMaterial({ toneMapped: false }),
-    (MAX_SEEN + 1 + SHOWN) * 8,
+    boxes,
   );
   lamps.frustumCulled = false;
   lamps.count = 0;
@@ -28,7 +39,7 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
   // The small city is flat, while the server's heights are the real ground's: its cars would hang in the air there.
   const flat = ctx.params.get('world') === 'prototype';
   /** Wheel angle and last heading by server id. */
-  const turning = new Map<number, { spin: number; yaw: number; steer: number }>();
+  const turning = new Map<number, { spin: number; yaw: number; steer: number; open: number }>();
   const own = new THREE.Matrix4(),
     offset = new THREE.Matrix4(),
     one = new THREE.Vector3(1, 1, 1),
@@ -55,16 +66,35 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
     return Math.hypot(car.elements[12] - e.x, car.elements[13] - e.y, car.elements[14] - e.z);
   };
 
+  /** One box on a car: its middle and size in the model's metres. */
+  const box = (car: THREE.Matrix4, [x, y, z]: number[], [w, h, l]: number[], color: THREE.Color) => {
+    if (lamps.count === boxes) return;
+    offset.makeScale(w, h, l).setPosition(x, y, z);
+    lamps.setMatrixAt(lamps.count, offset.premultiply(car));
+    lamps.setColorAt(lamps.count++, color);
+  };
+
+  /** The doors of a bus on its kerb side (its right, -x), `open` from 0 to 1: the way in and two leaves slid aside. */
+  const doors = (kind: VehicleKey, car: THREE.Matrix4, open: number, night: boolean) => {
+    const side = -fleet.info[kind].width / 2,
+      y = (FLOOR + TOP) / 2,
+      high = TOP - FLOOR;
+    for (const [from, to] of (VEHICLES[kind] as VehicleSpec).doors!) {
+      const mid = (from + to) / 2,
+        half = (to - from) / 2;
+      box(car, [side - 0.01, y, mid], [0.02, high, to - from], night ? INSIDE_LIT : INSIDE);
+      box(car, [side - 0.03, y, mid], [0.02, high, 0.06], POLE);
+      for (const end of [-1, 1]) box(car, [side - 0.07, y, mid + end * half * (0.5 + open)], [0.04, high, half], LEAF);
+    }
+  };
+
   /** The lit lamps of one car, by the `Flag` bits. */
   const light = (kind: string, car: THREE.Matrix4, flags: number) => {
     const { length, width, height } = fleet.info[kind],
       // by the server's clock, so that everybody sees an indicator lit at the same moment
       blink = Math.floor(ctx.use('now')() / 333) % 2 === 0;
-    const put = (side: number, end: number, y: number, color: THREE.Color) => {
-      offset.makeTranslation(side * (width / 2 - 0.22), height * y, end * (length / 2 - 0.02));
-      lamps.setMatrixAt(lamps.count, offset.premultiply(car));
-      lamps.setColorAt(lamps.count++, color);
-    };
+    const put = (side: number, end: number, y: number, color: THREE.Color) =>
+      box(car, [side * (width / 2 - 0.22), height * y, end * (length / 2 - 0.02)], [0.16, 0.06, 0.04], color);
     for (const side of [1, -1]) {
       // The car looks along +z, so its left is +x.
       if (flags & Flag.Brake) put(side, -1, 0.5, RED);
@@ -135,7 +165,7 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
       )
         continue;
       let wheels = turning.get(r.id);
-      if (!wheels) turning.set(r.id, (wheels = { spin: 0, yaw: r.yaw, steer: 0 }));
+      if (!wheels) turning.set(r.id, (wheels = { spin: 0, yaw: r.yaw, steer: 0, open: 0 }));
       wheels.spin += (r.speed * dt) / fleet.info[kind].wheelRadius;
       const turned = Math.atan2(Math.sin(r.yaw - wheels.yaw), Math.cos(r.yaw - wheels.yaw));
       wheels.yaw = r.yaw;
@@ -153,8 +183,12 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
       const plate = r.look.plate && isPlate(r.look.plate) ? r.look.plate : plateFor(r.id);
       const { width, height, length } = fleet.info[kind];
       hard.push({ id: r.id, at: car.elements, half: [width / 2, height, length / 2], speed: r.speed });
+      // A bus at a stop says "doors open" with both indicators at once, which no player can set.
+      const stopped = !!(VEHICLES[kind as VehicleKey] as VehicleSpec).doors && (r.flags & BOTH) === BOTH;
+      wheels.open = Math.max(0, Math.min(1, wheels.open + (stopped ? dt : -dt) / SLIDE));
+      if (wheels.open) doors(kind as VehicleKey, car, wheels.open, night);
       // The server's traffic has no hand to switch its lamps: they are on by night.
-      const flags = r.flags | (night && r.look.kind === 'traffic' ? Flag.Lights : 0);
+      const flags = (stopped ? r.flags & ~BOTH : r.flags) | (night && r.look.kind === 'traffic' ? Flag.Lights : 0);
       const lamped = !!(flags & Flag.Lights) && r.look.kind !== 'parked';
       const { paint } = r.look,
         { spin, steer: turn } = wheels;
