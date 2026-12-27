@@ -24,6 +24,7 @@ import { type Kysely, sql } from 'kysely';
 import { z } from 'zod';
 import { Current, fresh, type Session, SessionGuard } from './auth.ts';
 import { Db, type Tables } from './db.ts';
+import { CODE_DAYS } from './guest-code.ts';
 import { Limit } from './limit.ts';
 import { ordersOf } from './pay.ts';
 
@@ -46,7 +47,7 @@ const sanctioned = (q: Kysely<Tables>, account: string) =>
     .where(sql<boolean>`active @> now()`)
     .limit(1)
     .executeTakeFirst();
-/** A guest who never played, has not come for long, and whom nothing else points to; `a` account, `p` player. */
+/** A guest who never played, has not come for long, and whom nothing still needs; `a` account, `p` player. */
 const idle = sql<boolean>`a.state = 'guest' and p.last_position is null
   and coalesce(a.last_seen_at, a.created_at) < ${days(IDLE_DAYS)}
   and not exists (select from iam.identity i where i.account_id = a.id)
@@ -54,9 +55,12 @@ const idle = sql<boolean>`a.state = 'guest' and p.last_position is null
   and not exists (select from game.xp_entry x where x.player_id = p.id)
   and not exists (select from game.deed d where d.player_id = p.id)
   and not exists (select from game.player_place l where l.player_id = p.id)
-  and not exists (select from social.report r where a.id in (r.reporter_id, r.target_account_id))
-  and not exists (select from social.sanction s where s.account_id = a.id)
-  and not exists (select from iam.data_request r where r.account_id = a.id)
+  and not exists (select from social.report r join social.moderation_case c on c.id = r.case_id
+    where a.id in (r.reporter_id, r.target_account_id) and c.state not in ('closed', 'decided'))
+  and not exists (select from social.sanction s where s.account_id = a.id and s.revoked_at is null
+    and s.kind <> 'warning' and (upper_inf(s.active) or upper(s.active) > now()))
+  and not exists (select from iam.data_request r where r.account_id = a.id and r.kind = 'delete'
+    and r.state = 'received')
   and not exists (select from iam.account_role r where r.account_id = a.id)`;
 
 @Injectable()
@@ -145,8 +149,14 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
         q
           .selectFrom('social.report as r')
           .leftJoin('iam.account as t', 't.id', 'r.target_account_id')
-          .select(['t.public_code as about', 'r.subject', 'r.category', 'r.body', 'r.created_at as at'])
+          .select(['r.subject', 'r.category', 'r.body', 'r.created_at as at'])
+          // who it was is not told of a report made by the code of a guest's visit
+          .select(sql<string | null>`case when r.guest_code = '' then t.public_code end`.as('about'))
           .where('r.reporter_id', '=', me)
+          // Older ones are either gone or part of a case about the other player: listing those that are left would
+          // tell which joined a case. A copy made for a new case reads as the one it was made from.
+          .where(sql<boolean>`r.created_at > ${days(CODE_DAYS)}`)
+          .distinct()
           .execute(),
         q
           .selectFrom('social.sanction')
@@ -165,7 +175,8 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       q
         .selectFrom('iam.block as b')
         .innerJoin('iam.account as t', 't.id', 'b.blocked_id')
-        .select(['t.public_code as code', 'b.created_at as at'])
+        .select('b.created_at as at')
+        .select(sql<string | null>`case when b.guest_code = '' then t.public_code end`.as('code'))
         .where('b.account_id', '=', me)
         .execute(),
       q
@@ -333,6 +344,24 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
         and not exists (select from social.sanction s where s.account_id = a.id and s.revoked_at is null
           and s.active @> now())`.execute(this.db.q),
     );
+    // Nothing can enforce what hangs on a removed account without a sign-in: it gets an end, and goes with it.
+    await this.step('sanctions of removed guests', () =>
+      sql`update social.sanction s set active = tstzrange(lower(s.active), now() + make_interval(days => ${WORDS_DAYS}))
+        from iam.account a where a.id = s.account_id and a.state = 'deleted' and upper_inf(s.active)
+          and not exists (select from iam.identity i where i.account_id = a.id)`.execute(this.db.q),
+    );
+    await this.step('ended sanctions of removed accounts', () =>
+      sql`with gone as (select s.id from social.sanction s join iam.account a on a.id = s.account_id
+          where a.state = 'deleted' and upper(s.active) < now()
+            and not exists (select from iam.identity i where i.account_id = a.id)),
+        words as (delete from social.appeal where sanction_id in (select id from gone))
+        delete from social.sanction where id in (select id from gone)`.execute(this.db.q),
+    );
+    // no moderator ever sees these, and the reporter is not shown older ones
+    await this.step('reports outside any case', () =>
+      sql`delete from social.report r where r.case_id is null and r.created_at < ${days(CODE_DAYS)}
+        and not exists (select from social.voice_clip v where v.report_id = r.id)`.execute(this.db.q),
+    );
     await this.step('old report words', () =>
       sql`update social.report r set body = null from social.moderation_case c
         where r.case_id = c.id and r.body is not null and c.state in ('closed', 'decided')
@@ -408,6 +437,9 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       .select('id')
       .where('account_id', '=', account)
       .executeTakeFirstOrThrow();
+    // a guest's consent proves nothing about anybody any more: it goes with them
+    await sql`delete from iam.consent c where c.account_id = ${account}
+      and not exists (select from iam.identity i where i.account_id = ${account})`.execute(q);
     if (!(await sanctioned(q, account))) await q.deleteFrom('iam.identity').where('account_id', '=', account).execute();
     await q.deleteFrom('iam.age_verification').where('account_id', '=', account).execute();
     await q.deleteFrom('iam.session').where('account_id', '=', account).execute();
@@ -473,6 +505,12 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       const { rows } = await sql`select 1 from iam.account a join game.player p on p.account_id = a.id
         where a.id = ${id} and ${idle}`.execute(q);
       if (!rows.length) return;
+      const past = await sql`select 1
+        where exists (select from social.report r where ${id} in (r.reporter_id, r.target_account_id))
+          or exists (select from social.sanction s where s.account_id = ${id})
+          or exists (select from social.moderation_case c where c.target_account_id = ${id})`.execute(q);
+      // records point to the row: it stays without a name, like that of anybody who is removed
+      if (past.rows.length) return this.erase(q, id);
       await q
         .deleteFrom('iam.block')
         .where((e) => e.or([e('account_id', '=', id), e('blocked_id', '=', id)]))
@@ -480,6 +518,7 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       await q.deleteFrom('iam.session').where('account_id', '=', id).execute();
       await q.deleteFrom('iam.age_verification').where('account_id', '=', id).execute();
       await q.deleteFrom('iam.consent').where('account_id', '=', id).execute();
+      await q.deleteFrom('iam.data_request').where('account_id', '=', id).execute();
       await q.deleteFrom('iam.profile').where('account_id', '=', id).execute();
       await q.deleteFrom('game.player').where('account_id', '=', id).execute();
       await q.deleteFrom('iam.account').where('id', '=', id).execute();

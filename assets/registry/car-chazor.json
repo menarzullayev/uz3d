@@ -9,7 +9,7 @@
       {
         "path": "cars/hero-low-chazor.glb",
         "bytes": 288916,
-        "sha256": "8b40a8655fdbe89ccf3b66039fca4b624cb0506d2d217a65d792a899235e0c7a",
+        "sha256": "bf2d075dd2d7cf7bd9b3ec096e0200a8e2dd0c756915597838bc717472b4f71d",
         "triangles": 17987
       }
     ],
@@ -17,7 +17,7 @@
       {
         "path": "cars/hero-high-chazor.glb",
         "bytes": 832356,
-        "sha256": "b19fe820f03a06de8fe3812f86b2bd99fe229a19e24f3193fb5458d68da71bc7",
+        "sha256": "93b275061b1e39c409b3775ae2130fd772487747f4939498b18140b8125fb74e",
         "triangles": 59985
       }
     ],
@@ -25,7 +25,7 @@
       {
         "path": "cars/hero-high-chazor.glb",
         "bytes": 832356,
-        "sha256": "b19fe820f03a06de8fe3812f86b2bd99fe229a19e24f3193fb5458d68da71bc7",
+        "sha256": "93b275061b1e39c409b3775ae2130fd772487747f4939498b18140b8125fb74e",
         "triangles": 59985
       }
     ]

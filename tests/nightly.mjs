@@ -129,6 +129,12 @@ if (process.argv[1] === import.meta.filename) {
         : ['node', 'tools/load/load.mjs', '--players', players, '--seconds', seconds],
       skip: unless('load'),
     },
+    // the newest backup is restored for real, into a database that is thrown away
+    {
+      name: 'restore drill',
+      command: ['node', 'deploy/staging.mjs', 'drill'],
+      skip: unless('drill') || (!staging && 'no test server'),
+    },
     // every line each night, not once a week
     { name: 'phone', command: ['node', 'tools/phone/bench.mjs', '--weekly', '--days=0'], skip: phone },
     // what a cache may keep, on the running test server

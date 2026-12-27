@@ -100,6 +100,9 @@ table report | Shikoyat
   body text
   location point
   case_id >? social.moderation_case
+  guest_code text! ='' | Shikoyat mehmonning muhrlangan kodi bilan qilingan bo'lsa o'sha kod: eksportda kimligi aytilmaydi
+  counted_at ts | Ishga qo'shilgan vaqt; bo'sh bo'lsa nazoratchiga ko'rinmaydi va 30 kundan keyin o'chiriladi
+  repeats int! =0 | Shu so'zlar shu kod bilan yana necha marta yuborilgan
 table voice_clip | Shikoyat paytida saqlangan oxirgi 60 soniya, 30 kundan keyin o'chiriladi
   report_id >! social.report
   file_id > asset.file

@@ -32,7 +32,7 @@ import type { Graph } from './graph.ts';
 import { type Grid, loadGrid, sample, tileHeights } from './grid.ts';
 import type { Road } from './lift.ts';
 import type { Building } from './merge.ts';
-import { addBuilding, Mesh, meshHeight, PATH, type Point, ROAD, sides, terrainMesh } from './mesh.ts';
+import { addBuilding, type Color, Mesh, meshHeight, PATH, type Point, ROAD, sides, terrainMesh } from './mesh.ts';
 import { writeOverview } from './overview.ts';
 import { covered, plant, SPECIES, type Tree, treeless } from './plant.ts';
 import { area, centroid } from './shapes.ts';
@@ -411,7 +411,7 @@ async function main() {
     ?.date.replaceAll('-', '')
     .slice(2);
   // The number at the end changes when the format of the files does; new data brings a new date.
-  const version = `tas-${day}-10`;
+  const version = `tas-${day}-11`;
   const city = path.join(assets, 'city');
   // Built aside and swapped in at the end, so that a run that fails leaves the version in use as it was.
   const aside = `${version}.tmp`;
@@ -458,16 +458,18 @@ async function main() {
         level,
         graph.zebras.filter(([x]) => near([x, x])),
       );
+      const floor = new Map<string, Color>();
       const flats = areaMeshes(
         grid,
         areas.filter((_, i) => near(flatSpans[i])),
         level,
+        floor,
       );
       for (const t of tilesOver(grid, level)) {
         if (tileBounds(t).x < west || tileBounds(t).x >= west + STRIP) continue;
         const key = tileKey(t);
         const meshes: [Layer, Mesh | undefined][] = [
-          ['terrain', terrainMesh(grid, t)],
+          ['terrain', terrainMesh(grid, t, floor)],
           // Water, green ground and parking share one layer: flat areas over the ground.
           ['water', flats.get(key)],
           ['roads', streets.get(`roads ${key}`)],

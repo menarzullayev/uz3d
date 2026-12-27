@@ -57,6 +57,8 @@ export async function startStreaming(ctx: Ctx) {
     water: ctx.stage.surface({ vertexColors: true, roughness: 0.9 }),
     roads: roadMaterial(ctx.stage.surface({ vertexColors: true, roughness: 0.95 })),
   };
+  // The ground of a tile with squares, lawns or water painted into it; older cities have it in one colour.
+  const painted = ctx.stage.surface({ vertexColors: true, roughness: 1 });
   // Drawn over the ground it lies on.
   Object.assign(materials.roads, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   // The flat areas lie centimetres apart, too little for the depth buffer from afar: they are painted over the terrain
@@ -96,7 +98,7 @@ export async function startStreaming(ctx: Ctx) {
         const gltf = await loader.parseAsync(file, '');
         gltf.scene.traverse((o) => {
           if (!(o instanceof THREE.Mesh)) return;
-          o.material = materials[layer];
+          o.material = layer === 'terrain' && o.geometry.getAttribute('color') ? painted : materials[layer];
           o.renderOrder = ORDER[layer];
           o.castShadow = layer === 'buildings' && t.level === 0;
           o.receiveShadow = t.level <= 1;

@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { test } from 'node:test';
+import { PROTOCOL } from '@uz3d/core';
 import { ticketIdentify } from '../src/identify.ts';
 import { network } from '../src/network.ts';
 import { startServer } from '../src/server.ts';
@@ -83,16 +84,18 @@ test('the game server takes a ticket, not a bare or a used one', async () => {
   await s.stop();
 });
 
-test('others get the public code of a player with an account, and none for a guest', async () => {
+test('others get the public code of everybody who came with a ticket, a guest too', async () => {
   const s = await startServer({ ...plain, identify: ticketIdentify(publicKey) });
   const [member, guest] = [await connect(s.port), await connect(s.port)];
   member.hello(sign({ code: 'MEMBERCODE' }));
   await member.welcome();
-  guest.hello(sign({ guest: true, code: 'GUESTSCODE' }));
+  // as long as the sealed code of a visit: a client drops the whole message if the contract allows less
+  const sealed = 'g'.repeat(62);
+  guest.hello(sign({ guest: true, code: sealed }));
   await guest.welcome();
   const seen = (c: typeof member) => () => c.slow.flatMap((m) => (m.type === 'seen' ? m.list : [])).at(0);
   assert.equal((await until(seen(guest), 'the guest sees the member')).code, 'MEMBERCODE');
-  assert.equal((await until(seen(member), 'the member sees the guest')).code, undefined);
+  assert.equal((await until(seen(member), 'the member sees the guest')).code, sealed, 'to report or block by');
   await s.stop();
 });
 
@@ -118,8 +121,12 @@ test('address limits count an IPv6 network, not one of its addresses', async () 
 
   const s = await startServer({ ...plain, maxPerAddress: 2, addressHeader: 'x-real-ip' });
   const from = (ip: string) => connect(s.port, { 'x-real-ip': ip });
-  await from('2001:db8:1:2::1');
-  await from('2001:db8:1:2::2');
+  // only lines that have said hello count
+  for (const ip of ['2001:db8:1:2::1', '2001:db8:1:2::2']) {
+    const line = await from(ip);
+    line.say({ type: 'hello', protocol: PROTOCOL });
+    await until(() => line.slow.find((m) => m.type === 'welcome'), 'welcome');
+  }
   await assert.rejects(from('2001:db8:1:2::3'), 'the third line of one /64');
   await from('2001:db8:1:3::1');
   await s.stop();

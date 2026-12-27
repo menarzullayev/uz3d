@@ -10,6 +10,9 @@ node deploy/staging.mjs rollback
 node deploy/staging.mjs status        # also: down
 node deploy/staging.mjs cache         # what a cache in front of the site may keep (every night)
 node deploy/staging.mjs load 600      # 500 artificial players on the running code, measured on that computer
+node deploy/staging.mjs backup        # a dump now; one is also made every day
+node deploy/staging.mjs drill         # restore the newest dump into a throw-away database (every night)
+node deploy/staging.mjs restore daily/<name>.dump
 ```
 
 The page is at `http://<the computer's address>:8480`, on the home network only.
@@ -21,6 +24,17 @@ The page is at `http://<the computer's address>:8480`, on the home network only.
   The image build has the network, as any build does.
 - The port is bound to the address the computer has at the time of the update: give it a fixed address in the router.
 - Old versions are removed after each update; Docker's build cache is not (`docker builder prune`, for the whole host).
+- A restore is first tried in a throw-away database with no network, then what is there now is dumped, so it can be
+  taken back. The dump goes into a database of another name, which takes the name only when it is whole: a restore that
+  fails or is cut short leaves the old one. Accounts erased and sessions ended after the dump was made come back with
+  it: erase them again.
+- Only one of restore, drill, update, rollback, backup and down runs at a time.
+- A drill fails on a dump with no account in it. The drill of the newest daily dump also fails when that one is older
+  than 26 hours, or holds less than half of the accounts of the last one the daily loop made.
+- One daily dump a day, and the dumps from before updates, are kept for 14 days. Nothing is saved or removed while the
+  database has no account, or less than half of those of the last daily dump (`~/uz3d/daily/seen`): a lost database
+  must not push the good dumps out. If the drop is right, remove that file. All dumps lie on the same disk as the
+  database, so a dead disk takes both. A copy elsewhere needs a place to put it.
 - Before every update the database is dumped to `~/uz3d/dumps`, then the migrations run. A rollback changes the code
   only: the newer tables stay, and `db/README.md` says how to undo a migration.
 - Passwords and ticket keys are made on the server at the first update and stay in `~/uz3d/secrets`.

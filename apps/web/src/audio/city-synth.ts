@@ -1,4 +1,4 @@
-// The sound of the streets, made in the browser like the car's: a far hum, birds and a bazaar's many voices.
+// The sound of the streets, made in the browser like the car's: a far hum, birds or crickets, a bazaar's many voices.
 import type { Mix } from './city.ts';
 import { noise } from './synth.ts';
 
@@ -20,7 +20,8 @@ export function startCity(audio: AudioContext, out: AudioNode) {
   };
 
   // the city far away
-  band(180, 0.5, gain(0.05, out));
+  const hum = gain(0.05, out);
+  band(180, 0.5, hum);
 
   // a crowd: a few bands where voices are, each swelling at its own slow pace
   const market = gain(0, out);
@@ -60,12 +61,37 @@ export function startCity(audio: AudioContext, out: AudioNode) {
     o.onended = () => g.disconnect();
   };
 
+  // a cricket is one high tone cut into four quick pulses
+  const trill = (level: number) => {
+    const o = audio.createOscillator();
+    o.frequency.value = 4200 + Math.random() * 500;
+    const g = gain(0, out);
+    o.connect(g);
+    let at = audio.currentTime;
+    for (let i = 0; i < 4; i++) {
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(level, at + 0.008);
+      g.gain.linearRampToValueAtTime(0, at + 0.025);
+      at += 0.045;
+    }
+    o.start();
+    o.stop(at);
+    o.onended = () => g.disconnect();
+  };
+
   let wait = 1;
+  let cricket = 0;
   return {
     update(mix: Mix, dt: number) {
       // a stopped clock would pile every chirp on one instant, to burst out together later
       if (audio.state !== 'running') return;
       market.gain.setTargetAtTime(mix.market, audio.currentTime, 0.4);
+      hum.gain.setTargetAtTime(0.05 * mix.traffic, audio.currentTime, 0.4);
+      cricket -= dt;
+      if (cricket <= 0) {
+        cricket = 0.35 + Math.random() * 0.5;
+        if (mix.crickets > 0.05) trill(0.025 * mix.crickets);
+      }
       wait -= dt;
       if (wait > 0) return;
       wait = 0.6 + Math.random() * 2.5;
