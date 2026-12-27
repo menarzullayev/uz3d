@@ -49,9 +49,9 @@ export default {
   'account.delete': 'Delete my account',
   'account.delete.sure': 'Yes, delete it',
   'account.delete.note':
-    'You are signed out everywhere; sign in again within 14 days to call it off. Then your name, date of birth, sign-ins and property are erased. Records of money, experience, consents, reports and sanctions stay without your name; while a sanction holds, the sign-in is kept too.',
+    'You are signed out everywhere; sign in again within 14 days to call it off. Then your name, date of birth, sign-ins and property are erased. Records of money, experience, consents, boxes opened, reports and sanctions stay without your name; while a sanction holds, the sign-in is kept too.',
   'account.delete.note.guest':
-    'A guest account is deleted with everything you have gathered, and it cannot be brought back.',
+    'A guest account is deleted with everything you have gathered, and it cannot be brought back. If you were penalised, the record stays for its term; one without a term is deleted after a year.',
   'account.delete.done': 'The account will be deleted in {days} days. Sign in before then to call it off.',
   'sanction.title': 'Sanctions',
   'sanction.kind.warning': 'Warning',
@@ -109,6 +109,7 @@ export default {
   'near.block': 'Block',
   'near.unblock': 'Unblock',
   'near.blocked.title': 'Blocked players',
+  'near.blocked.guest': 'Guest, blocked {date}',
   'near.blocked': 'Blocked: their messages will not reach you.',
   'near.unblocked': 'Unblocked.',
   'near.what': 'What happened?',
