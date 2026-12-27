@@ -1,0 +1,91 @@
+{
+  "code": "lm-temur",
+  "kind": "landmark",
+  "name": {
+    "uz": "Amir Temur haykali",
+    "ru": "Памятник Амиру Темуру",
+    "en": "Amir Temur monument"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-temur/low-0.glb",
+        "bytes": 28980,
+        "sha256": "bf2d17b2f848141a21bfcaa2d4d14a785c9d15170ff5e3903102cc4317c7a1fe",
+        "triangles": 3626
+      },
+      {
+        "path": "landmarks/lm-temur/low-1.glb",
+        "bytes": 13816,
+        "sha256": "b444c226bf1918e428adc1a49cd0f8313fbf93acc0fe371f4d65f1ff061a1676",
+        "triangles": 1536
+      },
+      {
+        "path": "landmarks/lm-temur/low-2.glb",
+        "bytes": 5756,
+        "sha256": "0878ac34b2601056dd4de6169de3a13c659276108a73285f3073d546d697fe90",
+        "triangles": 372
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-temur/low-0.glb",
+        "bytes": 28980,
+        "sha256": "bf2d17b2f848141a21bfcaa2d4d14a785c9d15170ff5e3903102cc4317c7a1fe",
+        "triangles": 3626
+      },
+      {
+        "path": "landmarks/lm-temur/low-1.glb",
+        "bytes": 13816,
+        "sha256": "b444c226bf1918e428adc1a49cd0f8313fbf93acc0fe371f4d65f1ff061a1676",
+        "triangles": 1536
+      },
+      {
+        "path": "landmarks/lm-temur/low-2.glb",
+        "bytes": 5756,
+        "sha256": "0878ac34b2601056dd4de6169de3a13c659276108a73285f3073d546d697fe90",
+        "triangles": 372
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-temur/low-0.glb",
+        "bytes": 28980,
+        "sha256": "bf2d17b2f848141a21bfcaa2d4d14a785c9d15170ff5e3903102cc4317c7a1fe",
+        "triangles": 3626
+      },
+      {
+        "path": "landmarks/lm-temur/low-1.glb",
+        "bytes": 13816,
+        "sha256": "b444c226bf1918e428adc1a49cd0f8313fbf93acc0fe371f4d65f1ff061a1676",
+        "triangles": 1536
+      },
+      {
+        "path": "landmarks/lm-temur/low-2.glb",
+        "bytes": 5756,
+        "sha256": "0878ac34b2601056dd4de6169de3a13c659276108a73285f3073d546d697fe90",
+        "triangles": 372
+      }
+    ]
+  },
+  "size": [9, 6.4, 10.726],
+  "place": {
+    "lon": 69.27980031262342,
+    "lat": 41.3112000550193,
+    "yaw": -90,
+    "replaces": []
+  },
+  "source": [
+    {
+      "title": "Amir Temur monument (own model, pipeline/assets/make/temur.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    }
+  ]
+}
