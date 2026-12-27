@@ -546,6 +546,13 @@ export function startOnFoot(
     }
     glide(dt);
   };
-  /** The player's own car while they are out of it. */
-  return Object.assign(frame, { parked: () => (state === 'car' ? undefined : { ...own(), y: car.y }) });
+  return Object.assign(frame, {
+    /** The player's own car while they are out of it. */
+    parked: () => (state === 'car' ? undefined : { ...own(), y: car.y }),
+    /** The player's body while they walk about, and whether a place beside it can be stood at. */
+    body: () =>
+      state === 'foot' && me
+        ? { person: me, free: (x: number, z: number) => reachable(inside?.solids ?? solids, w.x, w.z, { x, z }) }
+        : undefined,
+  });
 }
