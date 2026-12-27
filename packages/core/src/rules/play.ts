@@ -53,6 +53,7 @@ import {
 } from './property.ts';
 import { me, type Reward, reward, type XpEntry } from './reward.ts';
 import type { Streets } from './roads.ts';
+import { createSocial, SOCIAL } from './social.ts';
 
 /** A new offer comes no sooner than this, so asking cannot be used to shop for the best fare. */
 const BETWEEN_OFFERS = 5000;
@@ -65,6 +66,10 @@ export interface Saved {
   album?: { found: string[]; photos: string[] };
   /** A guest is not kept: what they own is free again when they leave. */
   guest?: boolean;
+  /** Said to be 18 or older. */
+  adult?: boolean;
+  /** social.friendship: who this player is friends with. */
+  friends?: string[];
 }
 /** What has to be stored after something was paid or a job ended. */
 export interface Change {
@@ -82,6 +87,9 @@ export interface Change {
   /** game.property and game.property_deal: bought or rent collected, or given up. */
   deed?: Deed;
   sold?: string;
+  /** social.friendship: begun or ended with this player. */
+  friend?: string;
+  unfriend?: string;
 }
 export interface PlayOptions {
   streets: Streets;
@@ -115,6 +123,7 @@ interface Seat {
   seen?: Sighting;
   job?: Job;
   guest: boolean;
+  adult: boolean;
   /** A job was finished since joining. */
   worked?: boolean;
   /** The first steps as the client last heard them. */
@@ -126,6 +135,7 @@ export function createPlay(o: PlayOptions) {
   const buildings = buildingIndex(o.buildings ?? []);
   const estate = createEstate(book, o.deeds);
   const seats = new Map<number, Seat>();
+  const social = createSocial(book, seats, o);
   /** By player, so that leaving and coming back does not skip the wait. */
   const nextOffer = new Map<string, number>();
 
@@ -387,6 +397,10 @@ export function createPlay(o: PlayOptions) {
   const ended = (id: number, seat: Seat, job: Job, now: number, offered = job.why === 'expired') => {
     // A holiday pays more for its kind of work: decided by when the job is finished.
     if (job.state === 'done') job.earned = boosted(job.kind, job.earned!, now);
+    // Working with a friend beside pays a little more.
+    if (job.state === 'done' && social.company(seat)) {
+      job.earned = Math.round((job.earned! * (100 + SOCIAL.companyPercent)) / 100);
+    }
     const paid = job.state === 'done' ? reward(book, seat.progress, jobReward(job, seat.player), now) : undefined;
     if (job.state === 'done') seat.worked = true;
     const kept = record(job, offered);
@@ -403,7 +417,8 @@ export function createPlay(o: PlayOptions) {
       openWallet(book, player, saved?.balance);
       const album = newAlbum(saved?.album);
       const progress = saved?.progress ?? newProgress();
-      seats.set(id, { player, car, progress, album, warm: 0, guest: !!saved?.guest });
+      seats.set(id, { player, car, progress, album, warm: 0, guest: !!saved?.guest, adult: !!saved?.adult });
+      social.join(player, saved?.friends);
       return true;
     },
     leave(id: number) {
@@ -415,6 +430,7 @@ export function createPlay(o: PlayOptions) {
       if (seat.guest) {
         for (const sold of estate.release(seat.player)) o.store?.({ player: seat.player, rows: [], sold });
       }
+      social.leave(id);
       book.balances.delete(seat.player);
       seats.delete(id);
     },
@@ -423,6 +439,7 @@ export function createPlay(o: PlayOptions) {
       if (!seat) return;
       const refuse = (code: string) => o.send(id, [{ type: 'refused', code }]);
       const { job } = seat;
+      if (cmd.type === 'social') return social.command(id, cmd, now);
       if (cmd.type === 'me') {
         // A client that (re)connects forgets its job and hears it again here.
         const running = job && jobLive(job) ? [report(seat, job, now)] : [];
@@ -430,7 +447,8 @@ export function createPlay(o: PlayOptions) {
         const state = [me(book, seat.progress, seat.player), albumOf(seat), estateOf(seat, now)];
         const on = eventsAt(now);
         const holiday: PlayEvent[] = on.length ? [{ type: 'events', on }] : [];
-        return o.send(id, [...state, ...holiday, ...first, ...running]);
+        o.send(id, [...state, ...holiday, ...first, ...running]);
+        return social.hello(id);
       }
       if (cmd.type === 'photo') return photograph(id, seat, now);
       if (cmd.type === 'travel') return travel(id, seat, cmd.code, now);
@@ -456,6 +474,7 @@ export function createPlay(o: PlayOptions) {
     },
     /** Call every server tick with the wall time in ms. */
     tick(now: number) {
+      social.tick(now);
       const on = eventsAt(now);
       if (on.join() !== holidays) {
         holidays = on.join();
