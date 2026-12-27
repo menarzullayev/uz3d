@@ -41,6 +41,8 @@ export function fleet(): Model[] {
 }
 
 /** A thread that says nothing for this long is taken to hang; reading the roads is given longer. s */
+/** Losses farther apart than this, ms, do not add up. */
+const PEACE = 3600_000;
 const SILENT = 2,
   READING = 60;
 
@@ -59,6 +61,8 @@ export function trafficFeature(
   let ready = false,
     restarts = 0,
     lost = false,
+    /** When the last thread was lost, ms: losses months apart are not one failing traffic. */
+    lostAt = 0,
     /** A thread was lost since the last tick: said once, so that /health counts it. */
     replaced = false,
     /** For how long the thread has owed an answer. */
@@ -159,6 +163,8 @@ export function trafficFeature(
         ready = false;
         waited = 0;
         replaced = true;
+        if (ctx.now() - lostAt > PEACE) restarts = 0;
+        lostAt = ctx.now();
         if (restarts++ < 3)
           run().catch(() => {
             lost = true;

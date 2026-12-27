@@ -362,10 +362,13 @@ test('a car standing well ahead in the other lane stops a lane change', () => {
 });
 
 test('a traffic thread that dies or hangs is replaced three times, and /health is told', async () => {
-  for (const how of ['crash', 'hang']) {
+  for (const how of ['crash', 'hang', 'crash-rarely']) {
     const world = new World(),
       feature = trafficFeature(how, 5, new URL('./broken-worker.ts', import.meta.url));
-    await feature.start!({ world, now: () => 0 } as unknown as GameCtx);
+    // Losses hours apart are each forgiven.
+    let clock = 0;
+    const now = () => (how === 'crash-rarely' ? (clock += 2 * 3600_000) : 0);
+    await feature.start!({ world, now } as unknown as GameCtx);
     feature.join!({ body: world.add(0, 0, 0, 0) } as unknown as Player);
     const said: string[] = [];
     for (let i = 0; i < 500 && !said.includes('the traffic is gone'); i++) {
@@ -378,6 +381,8 @@ test('a traffic thread that dies or hangs is replaced three times, and /health i
     }
     await feature.stop!();
     const again = 'the traffic thread was lost and is started again';
-    assert.deepEqual(said, [again, again, again, 'the traffic is gone'], how);
+    if (how === 'crash-rarely')
+      assert.ok(said.length > 3 && said.every((m) => m === again), `${said.length} ${said.at(-1)}`);
+    else assert.deepEqual(said, [again, again, again, 'the traffic is gone'], how);
   }
 });
