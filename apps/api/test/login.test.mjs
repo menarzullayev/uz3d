@@ -302,7 +302,13 @@ test("the menus' account service: sign in keeps the guest, sign out, the other a
     },
   };
   let changes = 0;
-  const locks = { request: (_, f) => f() };
+  let taken = 0;
+  const locks = {
+    request(_, f) {
+      taken++;
+      return f();
+    },
+  };
   const menu = account({
     api: url,
     kept,
@@ -348,7 +354,15 @@ test("the menus' account service: sign in keeps the guest, sign out, the other a
   assert.deepEqual(await menu.declareAge('2000-02-30'), { ok: false, why: 'invalid' });
   const aged = await menu.declareAge('2000-02-01');
   assert.deepEqual([aged.ok, aged.me.age, aged.me.declared], [true, 'adult', true]);
+  const sofar = changes;
   assert.deepEqual(await menu.declareAge('2015-01-01'), { ok: false, why: 'age-given' });
+  assert.equal(changes, sofar + 1, 'the line starts again with the age that is kept');
+
+  // an export holds no lock: the game may have to fetch a ticket while it is under way
+  await menu.me();
+  const held = taken;
+  assert.equal((await menu.request('GET', '/me/export')).status, 200);
+  assert.equal(taken, held);
 
   const own = kept.get();
   assert.equal(await menu.logout(), 'out');
@@ -381,6 +395,29 @@ test("the menus' account service: sign in keeps the guest, sign out, the other a
   assert.equal(back.me.code, guest.code, 'the account is where it was left');
   // an ended session does not stand in the way of signing in
   await call('/auth/logout', { token: kept.get() });
+  assert.equal((await google('menu-player')).me.code, guest.code);
+
+  // a session ended elsewhere: asking who one is tells the game line
+  await call('/auth/logout', { token: kept.get() });
+  const seen = changes;
+  assert.equal(await menu.me(), undefined);
+  assert.equal(changes, seen + 1);
+  await google('menu-player');
+
+  // signing in again calls off a removal, and says so
+  await menu.me();
+  const removed = await menu.request('POST', '/me/delete', { confirm: guest.code });
+  assert.equal(removed.status, 200);
+  await menu.logout();
+  const again = await google('menu-player');
+  assert.deepEqual([again.restored, again.me.code], [true, guest.code]);
+
+  // a warning is forgotten when the menu asks again: it is not consent hours later
+  await menu.logout();
+  await tickets(url, kept, fetch, locks)();
+  assert.deepEqual(await google('menu-player'), { ok: false, why: 'other-account' });
+  await menu.me();
+  assert.deepEqual(await google('menu-player'), { ok: false, why: 'other-account' });
   assert.equal((await google('menu-player')).me.code, guest.code);
 
   // another window changes the account: what this menu still shows is not acted on
@@ -430,6 +467,25 @@ test("the menus' account service: sign in keeps the guest, sign out, the other a
   assert.equal(found.me.state, 'active');
   assert.equal(await losing.logout(), 'unreached');
   assert.equal(kept.get(), undefined);
+
+  // the account changes while an export is under way: whoever is here now does not get it
+  await menu.logout();
+  await tickets(url, kept, fetch, locks)();
+  const slow = account({
+    api: url,
+    kept,
+    ids: {},
+    changed() {},
+    locks,
+    ask: async (u, init) => {
+      const r = await fetch(u, init);
+      if (u.endsWith('/me/export')) kept.set('somebody-else');
+      return r;
+    },
+  });
+  await slow.me();
+  assert.equal(await slow.request('GET', '/me/export'), 'switched');
+  kept.drop('somebody-else');
 
   const off = account({ api: url, kept, ids: {}, changed() {}, locks });
   assert.deepEqual(off.providers, []);

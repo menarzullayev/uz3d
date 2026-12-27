@@ -12,14 +12,15 @@ export interface Me {
   declared: boolean;
 }
 /**
- * other-account: that sign-in has an account of its own (to use it: sign in with it again; this session is left, and
- * a guest's progress with it). already-linked: this
+ * other-account: that sign-in has an account of its own (to use it: sign in with it again, with no `me()` in between,
+ * which forgets the warning; this session is left, and a guest's progress with it). already-linked: this
  * account has another sign-in of that provider. stale: sign in again before adding one. age-given: it is given once.
  * switched: another window changed the account since `me()`; show it again and ask again.
  */
 export type Why =
   'other-account' | 'already-linked' | 'stale' | 'closed' | 'age-given' | 'switched' | 'invalid' | 'failed';
-export type Result = { ok: true; me: Me } | { ok: false; why: Why };
+/** restored: this sign-in has called off a removal that had been asked for. */
+export type Result = { ok: true; me: Me; restored?: boolean } | { ok: false; why: Why };
 export type Provider = 'google' | 'telegram';
 export interface Account {
   /** Those the build was given a client id for: the others have no button. */
@@ -118,7 +119,7 @@ export function account(o: {
   locks?: LockManager;
 }): Account {
   const { api, kept, ids, changed, load = fromPage, ask = fetch, locks = navigator.locks } = o;
-  const call = (path: string, token?: string, body?: unknown, method = 'POST') =>
+  const call = (path: string, token?: string, body?: unknown, method = 'POST', wait = 8000) =>
     ask(api + path, {
       method,
       headers: {
@@ -126,7 +127,7 @@ export function account(o: {
         ...(body !== undefined && { 'content-type': 'application/json' }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(wait),
     });
   /** The session the menu last showed: what it then does must land on that account and no other. */
   let shown: string | undefined;
@@ -171,7 +172,7 @@ export function account(o: {
           other = !no.ok && no.why === 'other-account' ? { who, session: old } : undefined;
           return no;
         }
-        const made = (await r.json()) as { token: string; account: Me };
+        const made = (await r.json()) as { token: string; account: Me; restored?: boolean };
         kept.set(made.token);
         kept.mark(true);
         other = undefined;
@@ -179,7 +180,7 @@ export function account(o: {
         if (old && !token) await call('/auth/logout', old).catch(() => {});
         shown = made.token;
         changed();
-        return { ok: true, me: made.account };
+        return { ok: true, me: made.account, ...(made.restored && { restored: true }) };
       } catch {
         return { ok: false, why: 'failed' };
       }
@@ -196,9 +197,13 @@ export function account(o: {
     async me() {
       const token = kept.get();
       shown = token;
+      // asked anew: a warning given before this is not taken for consent hours later, at the price of a guest's progress
+      other = undefined;
       if (!token) return undefined;
       try {
         const r = await call('/me', token, undefined, 'GET');
+        // ended elsewhere: the game line finds out now, and then there is a way back to offer
+        if (r.status === 401 && kept.get() === token) changed();
         return r.ok ? ((await r.json()) as Me) : undefined;
       } catch {
         return undefined;
@@ -209,7 +214,11 @@ export function account(o: {
         if (switched()) return { ok: false, why: 'switched' };
         try {
           const r = await call('/me/age', kept.get(), { birthDate });
-          if (!r.ok) return await refused(r, 'age-given');
+          if (!r.ok) {
+            // given already, perhaps by a call whose answer was lost: the line starts again with the age that is kept
+            if (r.status === 409) changed();
+            return await refused(r, 'age-given');
+          }
           const me = (await r.json()) as Me;
           changed();
           return { ok: true, me };
@@ -235,20 +244,27 @@ export function account(o: {
         changed();
         return told ? 'out' : 'unreached';
       }),
-    request: (method, path, body) =>
-      locked(locks, async () => {
+    request: (method, path, body) => {
+      // The export only reads and may take minutes on a slow line: it holds up no other call, and has longer.
+      const long = path === '/me/export';
+      const work = async () => {
         if (switched()) return 'switched';
         const token = kept.get();
         if (!token) return { status: 401, data: undefined };
         // only on the account `me` last gave: asked again after 'switched', it still is not that one
         if (token !== shown) return 'switched';
         try {
-          const r = await call(path, token, body, method);
-          return { status: r.status, data: await r.json().catch(() => undefined) };
+          const r = await call(path, token, body, method, long ? 120_000 : undefined);
+          const data = await r.json().catch(() => undefined);
+          // without the lock the account may have changed meanwhile: one player's export is not the next one's
+          if (long && kept.get() !== token) return 'switched';
+          return { status: r.status, data };
         } catch {
           return 'unreached';
         }
-      }),
+      };
+      return long ? work() : locked(locks, work);
+    },
     async google(parent, done) {
       const id = need('google');
       const library = (await load('google')) as Google;
