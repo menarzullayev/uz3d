@@ -2,10 +2,13 @@
 //   node tools/load/load.mjs                        500 players for a minute, against a server it starts itself
 //   node tools/load/load.mjs --players 50 --seconds 5 --spread 100
 //   node tools/load/load.mjs --url ws://host/ws     against a running server of ours (never anybody else's)
+// Its own server takes a free port (UZ3D_GAME_PORT names one) and, where the assets have the road graph, the whole
+// city with its traffic: GAME_CITY=prototype GAME_ROADS= gives the server that older measurements were made on.
 // A running server takes 40 lines from one address: start it with GAME_ADDRESS_HEADER=x-load-address to load it.
 // Exit 1 when a player could not join or was dropped, the server reported a failure, or it did not keep up.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { monitorEventLoopDelay, performance } from 'node:perf_hooks';
@@ -41,9 +44,18 @@ const spread = Number(values.spread);
 for (const [name, v] of Object.entries({ players, seconds, spread }))
   if (!(v > 0)) throw new Error(`--${name} must be a number above zero`);
 
+/** A port nobody listens on: two runs, or a run beside a developer's server, must not meet on one. */
+const freePort = () =>
+  new Promise((ok) => {
+    const probe = net.createServer().listen(0, '127.0.0.1', () => {
+      const { port } = probe.address();
+      probe.close(() => ok(port));
+    });
+  });
+
 /** A server of our own, so that the run needs nothing to be set up. */
 async function start() {
-  const port = Number(process.env.UZ3D_GAME_PORT ?? 4580);
+  const port = Number(process.env.UZ3D_GAME_PORT ?? (await freePort()));
   const main = path.join(import.meta.dirname, '../../apps/game/src/main.ts');
   // Ours alone: whatever the shell has set must not turn on login or point the loaded server at a real database.
   const env = {
