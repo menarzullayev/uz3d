@@ -89,6 +89,12 @@ test('what the rules hand over comes back to them, once however often it is writ
     album: { found: ['chorsu'], photos: ['chorsu'] },
   });
   assert.deepEqual(await saves.deeds(), [deed]);
+  // what runs in the building and its renovations are part of the deed, and each change replaces them whole
+  const business = { kind: 'teahouse' as const, staff: 2, supplies: 24, till: 36_000, hours: 3, at: Date.now() };
+  saves.store({ player: a, rows: [], deed: { ...deed, business, level: 2 } });
+  assert.deepEqual(await saves.deeds(), [{ ...deed, business, level: 2 }]);
+  saves.store({ player: a, rows: [], deed: { ...deed, business: { ...business, till: 0 }, level: 2 } });
+  assert.deepEqual(await saves.deeds(), [{ ...deed, business: { ...business, till: 0 }, level: 2 }]);
   const [order] = await rows(
     'select state, fare, tip, route_m, ST_X(dropoff) as lon from game.job_order where id = $1',
     [id],

@@ -417,11 +417,19 @@ export interface GameDailyReward {
 export interface GameDeed {
   bought_at: Timestamp;
   building_code: string;
+  /**
+   * Binoda ishlayotgan biznes: turi, xodimlari, ta'minoti, kassasi (packages/core rules/business.ts)
+   */
+  business: Json | null;
   collected_at: Timestamp;
   created_at: Generated<Timestamp>;
   id: Generated<string>;
   player_id: string;
   price: Int8;
+  /**
+   * Necha marta ta'mirlangan; ijara shunga qarab o'sadi
+   */
+  renovations: Generated<number>;
   updated_at: Generated<Timestamp>;
 }
 
@@ -3127,4 +3135,4 @@ export interface DB {
 }
 
 /** The migration these types were made from. */
-export const SCHEMA = '0006_payments';
+export const SCHEMA = '0007_deed_business';
