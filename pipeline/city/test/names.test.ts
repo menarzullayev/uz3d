@@ -41,6 +41,18 @@ test('a feature gives its name in each language and its points in the city', () 
   assert.equal(named(feature('Point', [69.28, 41.31], { place: 'neighbourhood', name: 'Рахат' }))?.name, 'Рахат');
 });
 
+test('a station is listed once under its own name, spelt as it is said', () => {
+  const station = (name: string, ru: string) =>
+    named(feature('Point', [69.2, 41.3], { station: 'subway', name, 'name:ru': ru })) as Found;
+  const one = gather([station('Novza (Hamza)', 'Новза (Хамза)'), station('Novza', 'Новза')]);
+  assert.deepEqual(
+    one.map((p) => [p.name, p.ru]),
+    [['Novza', 'Новза']],
+  );
+  assert.equal(station('Tolarik', 'Таларык').name, 'Tolariq');
+  assert.equal(station('Qipchok', 'Кипчак').name, 'Qipçoq');
+});
+
 test('what is not looked for by name is left out', () => {
   const at = [69.28, 41.31];
   const line = [at, [69.281, 41.31]];

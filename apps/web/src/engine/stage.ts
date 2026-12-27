@@ -2,20 +2,23 @@
 import type { Tier } from '@uz3d/core';
 import * as THREE from 'three';
 import { createDay } from './day.ts';
+import { cheapShadows } from './shadow.ts';
 
 export interface Quality {
   tier: Tier;
   shadow: number;
   /** Side of the square around the player that gets sharp shadows, metres. */
   shadowRange: number;
+  /** The shadow map is drawn again every so many frames; more than 1 only suits what stands still. */
+  shadowEvery: number;
   far: number;
   pixelRatio: number;
   treeRange: number;
 }
 export const QUALITY: Record<Tier, Quality> = {
-  low: { tier: 'low', shadow: 1024, shadowRange: 160, far: 1100, pixelRatio: 1.25, treeRange: 240 },
-  mid: { tier: 'mid', shadow: 2048, shadowRange: 220, far: 2200, pixelRatio: 2, treeRange: 900 },
-  high: { tier: 'high', shadow: 2048, shadowRange: 300, far: 3000, pixelRatio: 2, treeRange: 1200 },
+  low: { tier: 'low', shadow: 1024, shadowRange: 160, shadowEvery: 3, far: 1100, pixelRatio: 1.25, treeRange: 240 },
+  mid: { tier: 'mid', shadow: 2048, shadowRange: 220, shadowEvery: 1, far: 2200, pixelRatio: 2, treeRange: 900 },
+  high: { tier: 'high', shadow: 2048, shadowRange: 300, shadowEvery: 1, far: 3000, pixelRatio: 2, treeRange: 1200 },
 };
 /** The sky over the roofs at noon, for what is painted once and for all. */
 export const SKY = [0.66, 0.78, 0.88] as const;
@@ -48,9 +51,11 @@ export type SurfaceOptions = Pick<
 export type Stage = ReturnType<typeof createStage>;
 export function createStage(canvas: HTMLCanvasElement, tier: Tier) {
   const quality = QUALITY[tier];
+  if (tier === 'low') cheapShadows(THREE.ShaderChunk);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.info.autoReset = false; // the shadow pass is counted too
   const scene = new THREE.Scene();
@@ -66,6 +71,7 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier) {
 
   const ahead = new THREE.Vector3();
   let sharpness = 1;
+  let frames = 0;
   const stage = {
     canvas,
     quality,
@@ -109,6 +115,8 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier) {
       const z = Math.round((camera.position.z + ahead.z) / step) * step;
       sun.target.position.set(x, Math.round(stage.floor / step) * step, z);
       sun.position.copy(day.toLight).multiplyScalar(420).add(sun.target.position);
+      // Between two drawings the map keeps the matrix it was drawn with, so the shadows stay in their places.
+      if (frames++ % quality.shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
       renderer.info.reset();
       renderer.render(scene, camera);
     },

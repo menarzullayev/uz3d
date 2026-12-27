@@ -177,7 +177,7 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
     const player = ctx.find('player');
     // still: not moving, and not in the middle of typing into a window
     const still = () => Math.abs(player?.speed ?? 0) < 0.5 && !document.querySelector('dialog[open]');
-    renewal(served, ctx.find('cityManifest')?.version, still, dt);
+    renewal(served, ctx.find('cityIndex')?.version, still, dt);
     if (waited < every || !player) return;
     waypoint.move(waited, player.position.x, player.position.z);
     help.hidden = (toldFor[Number(walking)] -= waited) < 0;

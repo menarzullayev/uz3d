@@ -95,6 +95,9 @@ function kindOf(tags: Record<string, string>, type: string): Kind | undefined {
   if (tags.leisure === 'stadium') return 'stadium';
 }
 
+/** Station names the map spells wrong. */
+const SPELT: Record<string, string> = { Qipçok: 'Qipçoq', Tolarik: 'Tolariq' };
+
 const cyrillic = (s: string) => /\p{Script=Cyrillic}/u.test(s);
 
 /** One GeoJSON feature of the OSM clip, or nothing when it is not looked for by name. */
@@ -114,10 +117,13 @@ export function named(line: string): Found | undefined {
         : type === 'Polygon'
           ? coordinates[0]
           : coordinates.flatMap((polygon: [number, number][][]) => polygon[0]);
+  // A former name kept in brackets would list a station a second time.
+  const own = <T extends string | undefined>(s: T) => (kind === 'metro' ? (s?.replace(/ \(.*\)$/, '') as T) : s);
+  const latin = own(newLatin(name));
   return {
-    name: newLatin(name),
-    ru: tags['name:ru'] ?? (tags.name && cyrillic(tags.name) ? tags.name : undefined),
-    en: tags['name:en'],
+    name: SPELT[latin] ?? latin,
+    ru: own(tags['name:ru'] ?? (tags.name && cyrillic(tags.name) ? tags.name : undefined)),
+    en: own(tags['name:en']),
     kind,
     points: lonLat.flatMap(([lon, lat]) => {
       const { x, z } = toWorld(lon, lat);

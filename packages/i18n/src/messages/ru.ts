@@ -573,7 +573,7 @@ export default {
   'panel.failed': 'Сервис не ответил. Попробуйте ещё раз.',
   'panel.game': 'Открыть игру',
   'panel.decided': 'Решения',
-  'panel.empty.decided': 'Нет дел с наказанием.',
+  'panel.empty.decided': 'Решённых дел нет.',
   'panel.new': 'Новая',
   'panel.basis': 'Жалобы, по которым дано наказание',
   'panel.appeal.own': 'Эту апелляцию решает другой модератор: вы дали это наказание или сами жаловались.',
@@ -583,4 +583,7 @@ export default {
   'panel.sure.lift': '{name}: отменить наказание «{what}»?',
   'panel.newer': 'Пришла новая жалоба. Прочтите её и решите заново.',
   'panel.stale': 'Для модерации вход должен быть не старше 12 часов. Выйдите из учётной записи в игре и войдите снова.',
+  'panel.at': 'Последнее решение: {date}',
+  'panel.page.newer': 'Новее',
+  'panel.page.older': 'Старее',
 } satisfies Record<keyof typeof uz, string>;

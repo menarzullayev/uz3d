@@ -1,7 +1,7 @@
 // The logic tiles around the car, for its physics: ground, decks, walls and trunks of the streamed city.
 import { logicPath, TILE, type TileId, type TileLogic, tileKey } from '@uz3d/core';
 import type { Physics } from '@uz3d/core/physics';
-import { readManifest } from '../engine/city.ts';
+import { readCity } from '../engine/city.ts';
 
 const ASSETS = 'assets/';
 /** A tile that did not arrive is asked for again after this long, ms. */
@@ -13,8 +13,7 @@ export async function followTiles(
   /** Told of every tile that comes (with its data) and goes. */
   changed?: (key: string, x: number, z: number, tile?: TileLogic) => void,
 ) {
-  const manifest = await readManifest();
-  const exist = new Set(manifest.logic);
+  const city = await readCity();
   const held = new Map<string, TileId>(),
     coming = new Set<string>(),
     failed = new Map<string, number>();
@@ -22,7 +21,7 @@ export async function followTiles(
   const load = async (key: string, t: TileId) => {
     coming.add(key);
     try {
-      const file = await fetch(ASSETS + logicPath(t, manifest.version), { signal: AbortSignal.timeout(TIMEOUT) });
+      const file = await fetch(ASSETS + logicPath(t, city.version), { signal: AbortSignal.timeout(TIMEOUT) });
       if (!file.ok) throw new Error(`${file.status}`);
       const tile = (await file.json()) as TileLogic;
       physics.add(key, t.ix * TILE, t.iz * TILE, tile);
@@ -45,7 +44,7 @@ export async function followTiles(
       for (let dz = -1; dz <= 1; dz++) {
         const t = { level: 0, ix: ix + dx, iz: iz + dz },
           key = tileKey(t);
-        if (!exist.has(key) || held.has(key) || coming.has(key) || (failed.get(key) ?? 0) > performance.now()) continue;
+        if (!city.logic(t) || held.has(key) || coming.has(key) || (failed.get(key) ?? 0) > performance.now()) continue;
         waits.push(load(key, t));
       }
     // One ring further is kept, so that driving along a border does not load the same tiles again and again.
