@@ -25,10 +25,10 @@ export function shots(name: string) {
   return (file: string) => path.join(dir, `${file}.png`);
 }
 
-export async function serve(port: number, outDir?: string) {
+export async function serve(port: number, outDir?: string, root = web) {
   const options = {
-    root: web,
-    configFile: path.join(web, 'vite.config.ts'),
+    root,
+    configFile: path.join(root, 'vite.config.ts'),
     logLevel: 'error' as const,
     build: outDir ? { outDir, emptyOutDir: true } : {},
   };
@@ -53,6 +53,8 @@ export async function open(
   url: string,
   options: BrowserContextOptions = {},
   expected?: Pick<RegExp, 'test'>,
+  /** Runs before the page is loaded. */
+  prepare?: (page: Page) => Promise<void>,
 ) {
   const context = await at.browser.newContext({ viewport: { width: 640, height: 360 }, ...options });
   const page = await context.newPage();
@@ -74,6 +76,7 @@ export async function open(
     else if (r.request().resourceType() !== 'document' && r.headers()['content-type']?.startsWith('text/html'))
       errors.push(`missing file: ${r.url()}`);
   });
+  await prepare?.(page);
   // The stand-in assets hold only the small flat city.
   const address = new URL(at.base + url);
   if (!address.searchParams.has('world')) address.searchParams.set('world', 'prototype');
@@ -101,7 +104,7 @@ export async function open(
       throw new Error(`${(e as Error).message}\npage errors:\n${seen}`, { cause: e });
     }
   };
-  return { page, check, close: () => context.close() };
+  return { page, check, settle, close: () => context.close() };
 }
 
 /** One page, one check. */
@@ -117,7 +120,13 @@ export async function on(at: Where, url: string, options: BrowserContextOptions,
 export interface Game {
   renderer: { info: { render: { triangles: number } } };
   uz3d: {
-    stage: { counters(): { calls: number; triangles: number } };
+    stage: {
+      counters(): { calls: number; triangles: number };
+      camera: {
+        position: { set(x: number, y: number, z: number): void };
+        lookAt(x: number, y: number, z: number): void;
+      };
+    };
     use(name: 'link'): { state: string; id?: number; others(): readonly { id: number; x: number; z: number }[] };
   };
   uz3dDrive: { player: { position: { x: number; z: number }; yaw: number; speed: number } };
