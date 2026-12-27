@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Feature } from '../engine/feature.ts';
 import { followTiles } from '../vehicles/tiles.ts';
 import { type Crowd, createCrowd, loadModel } from './crowd.ts';
+import { movers } from './dodge.ts';
 import { createGround } from './ground.ts';
 import { winterAt } from './looks.ts';
 import { startOnFoot } from './onfoot.ts';
@@ -18,7 +19,7 @@ declare module '../engine/feature.ts' {
 /** Room for everyone on the street and the players around. */
 const CAPACITY = 800;
 let pedestrians: ((dt: number) => void) | undefined;
-let onFoot: ((dt: number) => void) | undefined;
+let onFoot: ReturnType<typeof startOnFoot> | undefined;
 let others: (() => void) | undefined;
 let follow: ((dt: number) => void) | undefined;
 
@@ -72,6 +73,7 @@ export const people: Feature = {
         most: Math.min(asked, CAPACITY - 100),
         hour: hour === null ? undefined : Number(hour),
         winter,
+        movers: movers(ctx, () => onFoot?.parked()),
       });
   },
   update(dt, ctx) {

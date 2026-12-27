@@ -12,6 +12,7 @@ import {
   walkers,
 } from '../../../game/src/life/walkers.ts';
 import type { Crowd, Person } from './crowd.ts';
+import { giveWay, type Mover } from './dodge.ts';
 import { isWinter, lookFor } from './looks.ts';
 
 /** Metres round the camera and most people drawn, by graphics tier. */
@@ -66,6 +67,8 @@ export interface Options {
   hour?: number;
   /** Warm clothes; by the calendar when not given. */
   winter?: boolean;
+  /** Cars and players on foot, for the passers-by to give way to. */
+  movers?: (dt: number) => Mover[];
 }
 
 type Floor = (x: number, z: number) => number;
@@ -81,7 +84,7 @@ export function startPedestrians(
   crowd: Crowd,
   land: Street[] | Land,
   camera: THREE.Camera,
-  { radius, most, now = Date.now, hour, winter = isWinter(now()) }: Options,
+  { radius, most, now = Date.now, hour, winter = isWinter(now()), movers }: Options,
 ) {
   const fixed = Array.isArray(land) ? land : undefined;
   const live = Array.isArray(land) ? undefined : land;
@@ -157,12 +160,23 @@ export function startPedestrians(
       due = 1;
       choose(time);
     }
+    const about = movers?.(dt) ?? [];
     for (const [w, p] of shown.values()) {
       const at = walkerAt(w, time);
-      p.position.set(at.x, height(at.x, at.z), at.z);
-      p.yaw = at.yaw;
-      p.speed = at.speed;
-      p.onPhone = w.phone && at.speed === 0;
+      const { x: px, y, z: pz } = p.position;
+      // Only what is close, and on the same level: a car on the bridge above troubles nobody below.
+      const close = about.filter((m) => Math.abs(m.x - px) < 40 && Math.abs(m.z - pz) < 40 && Math.abs(m.y - y) < 2.5);
+      const [x, z] = giveWay(p.position, at, close, dt);
+      if (Math.hypot(x - at.x, z - at.z) < 0.05) {
+        p.yaw = at.yaw;
+        p.speed = at.speed;
+      } else {
+        // Off the clock's path: the legs and the face go where the body goes.
+        p.speed = Math.hypot(x - px, z - pz) / Math.max(dt, 1e-3);
+        if (p.speed > 0.2) p.yaw = Math.atan2(x - px, z - pz);
+      }
+      p.position.set(x, height(x, z), z);
+      p.onPhone = w.phone && p.speed === 0;
     }
   };
 }
