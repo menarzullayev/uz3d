@@ -35,9 +35,11 @@ const claimed = await more(80, 30, (i) => [`203.0.113.${i + 101}`, `192.0.2.${i 
 if (claimed < 1 || claimed >= 30) wrong.push(`on the open port ${claimed} lines of 30 under claimed addresses`);
 for (const socket of lines) socket.close();
 
-// The staff's page and routes, and the phone check, are not for the internet. Asked as their users would, so that an open one does not say 404.
+// The staff's page and routes, the phone check and the game server's figures are not for the internet. Asked as their
+// users would, so that an open one does not say 404.
 for (const [method, path] of [
   ['GET', '/panel/'],
+  ['GET', '/health/game'],
   ['GET', '/check/'],
   ['GET', '/check/report'],
   ['GET', '/api/mod/cases'],

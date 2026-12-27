@@ -1,0 +1,79 @@
+{
+  "code": "prop-melon-2",
+  "kind": "prop",
+  "name": {
+    "uz": "Anor va xurmo uyumi",
+    "ru": "Гранаты и хурма",
+    "en": "Pomegranate stand"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-melon-2/low-0.glb",
+        "bytes": 25148,
+        "sha256": "a9693cffb71bcb3a3ea6d175848181fba6c685cd36de0e0a32c5320698222d23",
+        "triangles": 2542
+      },
+      {
+        "path": "props/prop-melon-2/low-1.glb",
+        "bytes": 7312,
+        "sha256": "e64e1bf385bb89fb3610325ea6423c67343dae6cea43756c735f61b7f99bee54",
+        "triangles": 572
+      },
+      {
+        "path": "props/prop-melon-2/low-2.glb",
+        "bytes": 3408,
+        "sha256": "f2f163d27a9847e090f10b811211e211bb0ef0e78e26a2958563f641421e5086",
+        "triangles": 84
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-melon-2/low-0.glb",
+        "bytes": 25148,
+        "sha256": "a9693cffb71bcb3a3ea6d175848181fba6c685cd36de0e0a32c5320698222d23",
+        "triangles": 2542
+      },
+      {
+        "path": "props/prop-melon-2/low-1.glb",
+        "bytes": 7312,
+        "sha256": "e64e1bf385bb89fb3610325ea6423c67343dae6cea43756c735f61b7f99bee54",
+        "triangles": 572
+      },
+      {
+        "path": "props/prop-melon-2/low-2.glb",
+        "bytes": 3408,
+        "sha256": "f2f163d27a9847e090f10b811211e211bb0ef0e78e26a2958563f641421e5086",
+        "triangles": 84
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-melon-2/low-0.glb",
+        "bytes": 25148,
+        "sha256": "a9693cffb71bcb3a3ea6d175848181fba6c685cd36de0e0a32c5320698222d23",
+        "triangles": 2542
+      },
+      {
+        "path": "props/prop-melon-2/low-1.glb",
+        "bytes": 7312,
+        "sha256": "e64e1bf385bb89fb3610325ea6423c67343dae6cea43756c735f61b7f99bee54",
+        "triangles": 572
+      },
+      {
+        "path": "props/prop-melon-2/low-2.glb",
+        "bytes": 3408,
+        "sha256": "f2f163d27a9847e090f10b811211e211bb0ef0e78e26a2958563f641421e5086",
+        "triangles": 84
+      }
+    ]
+  },
+  "size": [1.15, 2.61, 1.25],
+  "source": [
+    {
+      "title": "Pomegranate stand (own model, pipeline/assets/make/melon.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

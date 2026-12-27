@@ -1,6 +1,7 @@
 // The menu: language, picture quality and how to drive. Loaded only when somebody opens it.
 import { type Key, LANG_NAMES, LANGS, type Lang, translate } from '@uz3d/i18n';
 import type { Services } from '../engine/feature.ts';
+import { openOnce } from './open.ts';
 import { chosenQuery, QUALITY_CHOICES, read, STEADY_KEY, TIER_KEY, write } from './settings.ts';
 import { Sheet, show } from './sheet.tsx';
 
@@ -48,7 +49,7 @@ function Menu({ lang, sound, account, near, onFoot, onClose }: MenuProps) {
   const tier = new URLSearchParams(location.search).get('tier') ?? read(TIER_KEY) ?? 'auto';
   const moving: Key[] = onFoot
     ? ['help.walk', 'help.run', 'help.jump', 'help.car', 'help.door', 'help.clothes']
-    : ['help.drive', 'help.handbrake', 'help.keys', 'help.lamps', 'help.foot'];
+    : ['help.drive', 'help.handbrake', 'help.keys', 'help.lamps', 'help.horn', 'help.foot'];
   const keys: Key[] = matchMedia('(pointer:coarse)').matches
     ? [onFoot ? 'hud.stick.walk' : 'hud.stick']
     : [...moving, 'help.map', 'help.chat', 'help.phone', 'help.menu'];
@@ -105,6 +106,23 @@ function Menu({ lang, sound, account, near, onFoot, onClose }: MenuProps) {
               {t(title)}
             </button>
           ),
+      )}
+      {/* only where there is a server of ours to tell */}
+      {import.meta.env.VITE_API_URL && (
+        <button
+          type="button"
+          className="uz-btn"
+          onClick={(e) => {
+            // closed first, or the picture would be taken behind this window
+            e.currentTarget.closest('dialog')!.close();
+            void openOnce(
+              () => import('./feedback.tsx'),
+              (m) => m.openFeedback(lang),
+            );
+          }}
+        >
+          {t('feedback.title')}
+        </button>
       )}
       <h3>{t('menu.driving')}</h3>
       {/* the car reads this while it drives: no restart */}

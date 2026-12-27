@@ -7,12 +7,18 @@
 //   node deploy/staging.mjs assets        send the heavy files (models, sounds, the city, its road graph when it differs)
 //   node deploy/staging.mjs cache         check what a cache in front of the site may keep
 //   node deploy/staging.mjs iphone        what phones sent from the check page
+//   node deploy/staging.mjs faults        what went wrong on players' devices, the most frequent first
+//   node deploy/staging.mjs daily         the beta's daily figures: players, newcomers, faults, frames
+//   node deploy/staging.mjs reports [dir] what testers wrote, the worst first; their pictures go into dir
 //   node deploy/staging.mjs tunnel check|on|off    the public way in, off unless turned on (deploy/README.md)
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { assetsDir } from '../tools/home.mjs';
 import { check } from './cache.mjs';
+import { QUERY as DAY, format as formatDay } from './daily.mjs';
+import { format, formatReports, QUERY, REPORTS } from './faults.mjs';
 import { reports } from './iphone.mjs';
 import { roadsToSend } from './roads.mjs';
 
@@ -40,8 +46,8 @@ const send = async (program, args, unpack) => {
 };
 
 /** What a command over there prints. */
-const ask = (command) =>
-  execFileSync('ssh', ['-o', 'BatchMode=yes', host, command], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+const ask = (command, input) =>
+  execFileSync('ssh', ['-o', 'BatchMode=yes', host, command], { encoding: 'utf8', input, maxBuffer: 16 * 1024 * 1024 });
 const address = () => ask('sh uz3d/server.sh status').match(/http:\/\/\S+/)[0];
 
 const [command, wanted] = process.argv.slice(2);
@@ -90,6 +96,30 @@ if (command === 'up') {
   const files = 'cat /reports/check.log; zcat /reports/check-*.log.gz; true';
   const rows = reports(ask(`docker exec uz3d-web sh -c "(${files}) 2>/dev/null"`));
   console.log(rows.length ? rows.join('\n') : `no report yet: open ${address()}/check/ on the phone`);
+} else if (command === 'faults') {
+  const faults = JSON.parse(ask('docker exec -i uz3d-db psql -U postgres -d uz3d -At -v ON_ERROR_STOP=1', QUERY));
+  const mapOf = (file) => {
+    try {
+      return ask(`docker exec uz3d-web cat /srv/code/${file}.map 2>/dev/null`);
+    } catch {
+      return undefined; // a build that is not the one running now
+    }
+  };
+  console.log(faults.length ? format(faults, mapOf) : 'no fault was reported');
+} else if (command === 'reports') {
+  const reports = JSON.parse(ask('docker exec -i uz3d-db psql -U postgres -d uz3d -At -v ON_ERROR_STOP=1', REPORTS));
+  // outside the repository: a picture is a tester's
+  const folder = path.resolve(wanted ?? path.join(os.tmpdir(), 'uz3d-reports'));
+  fs.mkdirSync(folder, { recursive: true });
+  const save = (name, bytes) => {
+    const file = path.join(folder, path.basename(name));
+    fs.writeFileSync(file, bytes);
+    return file;
+  };
+  console.log(reports.length ? formatReports(reports, save) : 'no report yet');
+} else if (command === 'daily') {
+  const day = JSON.parse(ask('docker exec -i uz3d-db psql -U postgres -d uz3d -At -v ON_ERROR_STOP=1', DAY));
+  console.log(formatDay(day));
 } else if (command === 'cache') {
   const wrong = await check(address());
   console.log(wrong.length ? wrong.join('\n') : 'cache rules hold');
@@ -102,7 +132,7 @@ if (command === 'up') {
   await ssh(`sh uz3d/server.sh load ${seconds}`);
 } else {
   console.error(
-    'use: node deploy/staging.mjs up [commit] | rollback | status | down | load [seconds] | backup | drill [dump] | restore <dump> [--no-safety] | assets | cache | tunnel check|on|off | iphone',
+    'use: node deploy/staging.mjs up [commit] | rollback | status | down | load [seconds] | backup | drill [dump] | restore <dump> [--no-safety] | assets | cache | tunnel check|on|off | iphone | faults | reports [dir] | daily',
   );
   process.exit(2);
 }

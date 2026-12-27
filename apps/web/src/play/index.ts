@@ -9,12 +9,12 @@ import type { Feature } from '../engine/feature.ts';
 import { createAlbum } from './album.ts';
 import { clock, createJam } from './ask.ts';
 import { createEstateCard } from './estate.ts';
-import { DRIVE_FIRST, stageOf } from './first.ts';
+import { DRIVE_FIRST, holdsBack, stageOf, TOUCH_STEPS, withoutKeys } from './first.ts';
 import { createRemarks } from './remarks.ts';
 import { onRoad, ribbon } from './ribbon.ts';
 import { createShopCard } from './shop.ts';
 import { createFriendsCard } from './social.ts';
-import { strayed } from './way.ts';
+import { again, asked, strayed } from './way.ts';
 
 type Job = Extract<PlayEvent, { type: 'job' }>;
 type Goal = Extract<PlayEvent, { type: 'goal' }>;
@@ -50,12 +50,19 @@ const play: Feature = {
     if (link.state === 'off') return; // built without a server, nothing to play with
     /** The way last asked for: an answer about anything else, or one that comes after it was closed, is dropped. */
     let wanted: Extract<PlayCommand, { type: 'way' }> | undefined;
+    let wantedAt = 0;
     const send = (cmd: PlayCommand) => {
-      if (cmd.type === 'way') wanted = cmd;
+      if (cmd.type === 'way') {
+        wanted = cmd;
+        wantedAt = performance.now();
+      }
       link.send({ type: 'play', cmd });
     };
-    const t = (key: string, values: Record<string, string | number> = {}) =>
-      ctx.find('i18n')?.t(key, values) ?? [key, ...Object.values(values)].join(' ');
+    const touch = matchMedia('(pointer:coarse)').matches;
+    const t = (key: string, values: Record<string, string | number> = {}) => {
+      const said = ctx.find('i18n')?.t(key, values) ?? [key, ...Object.values(values)].join(' ');
+      return touch ? withoutKeys(said) : said;
+    };
 
     const add = <K extends keyof HTMLElementTagNameMap>(tag: K, parent: Element, className = '') => {
       const e = parent.appendChild(document.createElement(tag));
@@ -251,7 +258,8 @@ const play: Feature = {
       const to = live(job) ? job : (guide ?? goal);
       ctx.find('minimap')?.show(to?.target, to?.route);
       const step = panel.dataset.stage === 'drive' ? 'drive' : goal?.step;
-      const key = !job && !guide && step ? `play.goal.${step}` : '';
+      const key =
+        !job && !guide && step ? `play.goal.${step}${touch && TOUCH_STEPS.includes(step) ? '.touch' : ''}` : '';
       const said = key ? t(key) : '';
       hint.textContent = said === key ? '' : said; // nothing rather than a bare key, until `ui` has the text
     };
@@ -287,6 +295,8 @@ const play: Feature = {
     };
 
     const show = (next: Job | undefined) => {
+      // An order taken is a way asked for: the map's own mark gives way to it, once.
+      if (next?.state === 'accepted' && job?.state !== 'accepted') ctx.emit('way:asked', 'play');
       job = next;
       if (live(job)) guide = wanted = undefined;
       fadeAt = performance.now() + 8000;
@@ -352,16 +362,17 @@ const play: Feature = {
           say(t('play.level_up', { level: e.level }));
         }
         if (e.type === 'xp' && panel.dataset.stage === 'all') say(t('play.xp', { gained: e.gained }));
-        if (e.type === 'fine') {
+        if (e.type === 'fine' && !holdsBack(!!e.hint, panel.dataset.stage, job?.state)) {
           const what = t(`play.offence.${e.kind}`);
           const key = e.hint ? 'play.fine.hint' : e.amount ? 'play.fine.paid' : 'play.fine.warned';
           say(t(key, { what, amount: e.amount }));
         }
         if (e.type === 'refused') say(t(`play.refused.${e.code}`));
         if (e.type === 'job') show(e);
-        if (e.type === 'way' && wanted && ('code' in wanted ? e.code === wanted.code : e.friend === wanted.friend)) {
+        // What was last pressed, or the way already shown, looked up anew.
+        if (e.type === 'way' && wanted && (asked(wanted, e) || (guide && asked(again(guide), e)))) {
           const at = ctx.find('player')?.position;
-          const other = guide?.code !== e.code || guide?.friend !== e.friend;
+          const other = guide?.code !== e.code || guide?.friend !== e.friend || guide?.building !== e.building;
           if (live(job)) {
             wanted = undefined;
             say(t('play.refused.busy'));
@@ -452,12 +463,15 @@ const play: Feature = {
         if (near(to.target[0], to.target[1]) || (guide!.route.length > 1 && near(x, z))) {
           close();
           lead();
-        } else if (now > guideAt && strayed(guide!.route, ledTo, to.target, player.position)) {
+        } else if (
+          now > guideAt &&
+          // Not while another press waits for its answer: this one would take its place in the server's queue.
+          (asked(wanted!, guide!) || now - wantedAt > 5000) &&
+          strayed(guide!.route, ledTo, to.target, player.position)
+        ) {
           // A search costs the server: only when the car has left the line or the friend has moved far.
           guideAt = now + 5000;
-          send(
-            guide!.friend === undefined ? { type: 'way', code: guide!.code! } : { type: 'way', friend: guide!.friend },
-          );
+          send(again(guide!));
         }
         return;
       }

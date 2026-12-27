@@ -13,8 +13,9 @@ with mine as (
 )
 select line from (
   select 'extension ' || extname from pg_extension
-  union all select format('schema %s %s', n.nspname, n.nspacl) from mine join pg_namespace n using (oid)
-  union all select format('relation %s %s %s %s %s %s %s %s %s', oid::regclass, relkind, pg_get_partkeydef(oid), pg_get_expr(relpartbound, oid), relacl,
+  union all select format('schema %s %s', n.nspname, nullif(n.nspacl::text, acldefault('n', n.nspowner)::text)) from mine join pg_namespace n using (oid)
+  union all select format('relation %s %s %s %s %s %s %s %s %s', oid::regclass, relkind, pg_get_partkeydef(oid), pg_get_expr(relpartbound, oid),
+      nullif(relacl::text, acldefault((case relkind when 'S' then 's' else 'r' end)::"char", relowner)::text),
       relpersistence, relrowsecurity, relforcerowsecurity, reloptions)
     from rel where relkind in ('r', 'p', 'v', 'm', 'S', 'f')
   union all select format('view %s %s', oid::regclass, pg_get_viewdef(oid)) from rel where relkind in ('v', 'm')

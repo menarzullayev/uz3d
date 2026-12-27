@@ -38,6 +38,9 @@ The page is at `http://<the computer's address>:8480`, on the home network only.
 - Before every update the database is dumped to `~/uz3d/dumps`, then the migrations run. A rollback changes the code
   only: the newer tables stay, and `db/README.md` says how to undo a migration.
 - Passwords and ticket keys are made on the server at the first update and stay in `~/uz3d/secrets`.
+- The account server and the game server log in to the database as their own roles (`uz3d_api`, `uz3d_game`), which an
+  update gives new passwords each time; only migrations, dumps and the commands of this file use the superuser. Neither
+  server is started when its login is a superuser's or does not work.
 - Behind this proxy the account service sees one address for everybody, so its request limit is shared. The limit on new
   guests is raised to 300 in ten minutes for the same reason.
 
@@ -64,7 +67,7 @@ out, and reaches the web server from inside at `http://uz3d-web:81`. Before turn
    Access policy covers the hostname. A route to `:80` would open the staff's page, without the public headers.
 4. On the server: `TUNNEL_TOKEN=…` in `~/uz3d/tunnel.env`, the public address in `~/uz3d/public-url`.
 5. `staging.mjs tunnel check` passes: both servers tell players apart through port 81 and believe no claimed address on port 80; and port 81
-   has no `/panel/`, `/api/mod/*` or `/api/staff/*` (moderators work from the house network).
+   has no `/panel/`, `/health/game`, `/api/mod/*` or `/api/staff/*` (moderators work from the house network).
 
 6. The `cloudflared` container is on a network of its own with the web server (`uz3d-edge`): from it there is no way to
    the database, the game or the account server except through the proxy.
@@ -83,5 +86,22 @@ firewall rule on the server, which is not there.
 
 Open `http://<server>:8480/check/` on the phone, held sideways. The page loads the game, drives for a minute as
 `tools/phone/bench.mjs --drive` does and sends the numbers; `node deploy/staging.mjs iphone` prints what has arrived.
+
+Faults on players' devices (the page sends them to `/api/faults`, kept 30 days): `node deploy/staging.mjs faults`
+prints the thirty most frequent, with the place in the source for the build that is running now.
 The page runs the game as a new guest each time and keeps nothing on the phone. It is for the house network only
 (port 81 answers 404).
+
+## Closed beta
+
+Nobody is invited before the owner says so. The testers get `/sinov/` (deploy/sinov) beside the address of the game;
+that page tells them what is kept about them and for how long.
+
+Once a day, from this computer:
+
+1. `node deploy/staging.mjs reports`: what testers wrote, BLOCKS first. A blocker goes to the owning team the same day.
+2. `node deploy/staging.mjs faults`: what broke without anybody writing. A new one with many meetings is a blocker too.
+3. `node deploy/staging.mjs daily`: players, how far newcomers got in ten minutes, frames by tier. The step where
+   most stop is the next thing to make easier; a `low` tier under 25 frames goes to the performance queue.
+
+Scale: blocks (cannot go on, or loses money or the account), hurts (something does not work), annoys (looks wrong).

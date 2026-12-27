@@ -1,0 +1,61 @@
+{
+  "code": "prop-atm-2",
+  "kind": "prop",
+  "name": {
+    "uz": "Tölov terminali",
+    "ru": "Платёжный терминал",
+    "en": "Payment terminal"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-atm-2/low-0.glb",
+        "bytes": 5228,
+        "sha256": "82a0bd438391846f13272f280b5955f36d24ebcd5ab8234def1a6e5a35dd46aa",
+        "triangles": 240
+      },
+      {
+        "path": "props/prop-atm-2/low-1.glb",
+        "bytes": 2740,
+        "sha256": "e31cdcacfa0fe68ba43cfdd55f4eb55a0a9dca1673ad746e019308798899506b",
+        "triangles": 36
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-atm-2/low-0.glb",
+        "bytes": 5228,
+        "sha256": "82a0bd438391846f13272f280b5955f36d24ebcd5ab8234def1a6e5a35dd46aa",
+        "triangles": 240
+      },
+      {
+        "path": "props/prop-atm-2/low-1.glb",
+        "bytes": 2740,
+        "sha256": "e31cdcacfa0fe68ba43cfdd55f4eb55a0a9dca1673ad746e019308798899506b",
+        "triangles": 36
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-atm-2/low-0.glb",
+        "bytes": 5228,
+        "sha256": "82a0bd438391846f13272f280b5955f36d24ebcd5ab8234def1a6e5a35dd46aa",
+        "triangles": 240
+      },
+      {
+        "path": "props/prop-atm-2/low-1.glb",
+        "bytes": 2740,
+        "sha256": "e31cdcacfa0fe68ba43cfdd55f4eb55a0a9dca1673ad746e019308798899506b",
+        "triangles": 36
+      }
+    ]
+  },
+  "size": [0.64, 0.66, 1.81],
+  "source": [
+    {
+      "title": "Payment terminal (own model, pipeline/assets/make/atm.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}
