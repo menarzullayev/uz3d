@@ -1,10 +1,12 @@
 // Stands every landmark of the registry at its real place. Buildings of the city data that a landmark replaces are
 // listed in its registry entry (`place.replaces`); the world does not draw those.
 import type { AssetEntry } from '@uz3d/core';
+import type * as THREE from 'three';
 import type { Feature } from '../engine/feature.ts';
 import { createBell, createHands, type Dials, struck } from './clock.ts';
 import { createLibrary } from './library.ts';
 import { placeLandmark } from './place.ts';
+import { lit, type Place, within } from './places.ts';
 
 const entries = Object.values(
   import.meta.glob<AssetEntry>('../../../../assets/registry/lm-*.json', { eager: true, import: 'default' }),
@@ -19,6 +21,12 @@ const specs = Object.values(
   ),
 )[0];
 
+const places = Object.values(
+  import.meta.glob<Place>('../../../../assets/places/*.json', { eager: true, import: 'default' }),
+);
+/** The inside of every place that has been loaded, hidden until the camera goes down to it. */
+const halls: { place: Place; model: THREE.Object3D }[] = [];
+
 const clocks: { hands: ReturnType<typeof createHands>; at: { x: number; z: number }; hour?: number }[] = [];
 let ring: (loudness: number) => void;
 
@@ -30,12 +38,16 @@ const landmarks: Feature = {
     const library = createLibrary(renderer);
     ring = createBell();
     // Not awaited: the game starts at once and each landmark appears when its files have arrived.
-    for (const entry of entries)
+    // The prototype world is flat and has no underground: places are entered in the tiled one only.
+    const tiles = ctx.params.get('world') === 'tiles';
+    for (const entry of entries) {
+      const place = places.find((p) => p.models.hall === entry.code);
+      if (place && !tiles) continue;
       library
         .load(entry, quality.tier)
         .then((levels) => {
           // The prototype world is flat; the tiled one has terrain, and the spec knows its height here.
-          const ground = ctx.params.get('world') === 'tiles' ? (specs?.[entry.code]?.ground ?? 0) : 0;
+          const ground = tiles ? (specs?.[entry.code]?.ground ?? 0) : 0;
           const lod = placeLandmark(entry, levels, quality.tier, ground);
           const { towers, clock } = specs?.[entry.code] ?? {};
           if (towers && clock) {
@@ -43,12 +55,19 @@ const landmarks: Feature = {
             levels[0].add(hands.group); // further away they are smaller than a pixel
             clocks.push({ hands, at: lod.position });
           }
+          if (place) {
+            lit(lod);
+            lod.visible = false;
+            halls.push({ place, model: lod });
+          }
           scene.add(lod);
         })
         .catch((e) => console.error(`${entry.code}:`, e));
+    }
   },
   update(_dt, ctx) {
     const eye = ctx.stage.camera.position;
+    for (const hall of halls) hall.model.visible = within(hall.place, eye);
     for (const c of clocks) {
       const hour = c.hands.set(Date.now());
       if (c.hour !== undefined && hour !== c.hour && struck(Date.now())) {
