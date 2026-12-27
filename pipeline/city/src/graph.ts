@@ -1,5 +1,6 @@
 /** The road network as a graph: ways cut at junctions and traffic lights, turn restrictions, and what reaches what. */
 import { toWorld } from '@uz3d/core';
+import { nameByAddresses } from './addresses.ts';
 import { type Highway, highway } from './highway.ts';
 import { mapped } from './names.ts';
 import type { Osm, Tags } from './opl.ts';
@@ -131,6 +132,7 @@ export function buildGraph(osm: Osm): Graph {
         if (!back || way(f) !== way(t) || f.id === t.id)
           turns.push([f.id, at, t.id, rule.startsWith('no') ? 'no' : 'only']);
   }
+  nameByAddresses(osm, edges);
   return { edges, turns, signals: [...signals], zebras: zebras(osm, ways), skippedTurns };
 }
 

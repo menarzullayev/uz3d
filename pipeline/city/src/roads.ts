@@ -25,7 +25,7 @@ const osmFile = sourceFile('osm-city');
 docker(work, [
   'sh',
   '-c',
-  `osmium tags-filter /src/${osmFile} w/highway r/type=restriction -o /tmp/r.pbf --overwrite && ` +
+  `osmium tags-filter /src/${osmFile} w/highway r/type=restriction nw/addr:street -o /tmp/r.pbf --overwrite && ` +
     'osmium cat /tmp/r.pbf -f opl,add_metadata=false -o /out/roads.opl --overwrite',
 ]);
 

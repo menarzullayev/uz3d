@@ -248,3 +248,46 @@ test('a painted crossing is kept with the direction and width of its road, other
   assert.ok(Math.abs(ux) > 0.99 && Math.abs(uz) < 0.1);
   assert.equal(width, 6);
 });
+
+test('a street without a name takes the one its houses give, unless they stand by the street that has it', () => {
+  const addressed = (name: string) => `addr:street=${name.replaceAll(' ', '%20%')}`;
+  const graph = buildGraph(
+    parseOpl(
+      opl(
+        {
+          1: [0, 0],
+          2: [100, 0],
+          3: [0, 100],
+          4: [100, 100],
+          // Two houses by the first street, one of the three says otherwise.
+          10: [20, 15, addressed('Gulzor')],
+          11: [50, 15, addressed('Gulzor ko‘chasi')],
+          12: [80, 15, addressed('Bog‘')],
+          // By the second: corner houses of the named street, and a single voice.
+          13: [20, 115, addressed('Navoiy')],
+          14: [50, 115, addressed('Navoiy')],
+          15: [80, 115, addressed('Lola')],
+          5: [0, 150],
+          6: [100, 150],
+          // Quarters are not streets.
+          20: [20, 215, addressed('Chilonzor 5-kvartal')],
+          21: [50, 215, addressed('Chilonzor 5-kvartal')],
+          22: [60, 215, addressed('Sebzor daxasi')],
+          23: [80, 215, addressed('Sebzor daxasi')],
+          7: [0, 200],
+          8: [100, 200],
+        },
+        [
+          [1, 'highway=residential', [1, 2]],
+          [2, 'highway=residential', [3, 4]],
+          [3, `highway=primary,name=Navoiy${'%20%'}ko‘chasi`, [5, 6]],
+          [4, 'highway=residential', [7, 8]],
+        ],
+      ),
+    ),
+  );
+  assert.deepEqual(
+    graph.edges.map((e) => e.name),
+    ['Gulzor', undefined, 'Navoiy ko‘chasi', undefined],
+  );
+});
