@@ -55,6 +55,7 @@ import { area, centroid } from './shapes.ts';
 import { hang } from './signs.ts';
 import type { Source } from './sources.ts';
 import { deck, type Face, type Free, junctions, kerbs, pillars, trim, type Zebra, zebra } from './street.ts';
+import { streetName } from './streets.ts';
 import { clearWay, entranceRings, hull, type Ring } from './ways.ts';
 
 /** Which buildings a level still shows: footprint in square metres, height in metres. */
@@ -340,8 +341,7 @@ export function logicTiles(
 
   const seen = new Map<string, Set<string>>();
   roads.forEach((road, i) => {
-    // No name rather than an empty one.
-    const name = road.name && written(road.name).trim();
+    const name = road.name ? streetName(written(road.name)) : undefined;
     for (const p of cuts[i]) {
       const { x, z } = tileBounds(parseTileKey(p.tile));
       const tile = of(p.tile);
