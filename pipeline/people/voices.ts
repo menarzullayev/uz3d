@@ -3,7 +3,7 @@
 // Writes the mp3 files into the assets folder and the registry entry person-voice. Needs ffmpeg.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { said, voiceFile } from '../../apps/web/src/people/talk.ts';
 import uz from '../../packages/i18n/src/messages/uz.ts';
@@ -17,19 +17,24 @@ const source = path.join(assets, 'source', 'people', 'voice');
 mkdirSync(source, { recursive: true });
 mkdirSync(path.join(assets, 'people', 'voice'), { recursive: true });
 
-const lines = path.join(source, 'lines.tsv');
-writeFileSync(
-  lines,
-  said()
-    .map((key) => `${key}\t${toOldLatin(uz[key])}\n`)
-    .join(''),
+const read = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8') : undefined);
+/** A line is made again only when its words have changed. */
+const todo = said().filter(
+  (key) =>
+    !existsSync(path.join(source, `${key}.wav`)) || read(path.join(source, `${key}.txt`)) !== toOldLatin(uz[key]),
 );
-const python = process.env.NAVOIY_PYTHON;
-if (!python || !process.env.NAVOIY) throw new Error('set NAVOIY and NAVOIY_PYTHON: see the top of this file');
-execFileSync('python', ['tools/gpu.py', 'life: voices', '--', python, 'pipeline/people/voices.py', lines, source], {
-  cwd: root,
-  stdio: 'inherit',
-});
+if (todo.length) {
+  const lines = path.join(source, 'lines.tsv');
+  writeFileSync(lines, todo.map((key) => `${key}\t${toOldLatin(uz[key])}\n`).join(''));
+  const python = process.env.NAVOIY_PYTHON;
+  if (!python || !process.env.NAVOIY) throw new Error('set NAVOIY and NAVOIY_PYTHON: see the top of this file');
+  execFileSync('python', ['tools/gpu.py', 'life: voices', '--', python, 'pipeline/people/voices.py', lines, source], {
+    cwd: root,
+    stdio: 'inherit',
+    // The model needs much more than the queue asks for by itself.
+    env: { UZ3D_NEED_GB: '12', ...process.env },
+  });
+}
 
 const files = said().map((key) => {
   const file = voiceFile(key);

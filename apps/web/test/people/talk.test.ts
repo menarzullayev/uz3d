@@ -29,16 +29,19 @@ test('every conversation can be read in full, always ends, and has its words', (
   }
 });
 
-test('one grown-up of each place can be spoken to, and never a child', () => {
+test('one grown-up of each place can be spoken to, and nobody where children play', () => {
   const roles = new Set<Role>();
-  for (const kind of ['choyxona', 'tandir', 'toy'] as const)
+  const grown = ['man', 'man-doppi', 'man-winter', 'elder-man'];
+  for (const kind of ['choyxona', 'tandir', 'toy', 'play'] as const)
     for (let id = 1; id < 200; id++) {
       const spot: Spot = { id, kind, x: 0, z: 0, yaw: 0 };
       for (const winter of [false, true]) {
         const speakers = company(spot, winter).filter((c) => c.role);
-        assert.equal(speakers.length, 1, kind);
-        assert.doesNotMatch(speakers[0].kind, /child|boy|girl/);
-        roles.add(speakers[0].role!);
+        assert.equal(speakers.length, kind === 'play' ? 0 : 1, kind);
+        for (const { kind: who, role } of speakers) {
+          assert.ok(grown.includes(who), who);
+          roles.add(role!);
+        }
       }
     }
   assert.deepEqual([...roles].sort(), Object.keys(TALKS).sort());
@@ -98,14 +101,21 @@ test('talking turns the person round, and going away gives them back their own b
     made.push(e);
     return e;
   };
+  let key: (e: object) => void = () => {};
+  /** Another window than the talk is open: the menu, the map. */
+  let window_ = false;
+  const press = (code: string) =>
+    key({ code, repeat: false, preventDefault: () => {}, stopImmediatePropagation: () => heard.push('kept') });
   Object.assign(globalThis, {
     document: {
       createElement: element,
       getElementById: () => element('div'),
-      querySelector: () => null,
+      querySelector: () => (window_ ? {} : null),
       body: element('body'),
     },
-    addEventListener: () => {},
+    addEventListener: (_: string, listener: typeof key) => {
+      key = listener;
+    },
     Audio: class {
       src = '';
       volume = 1;
@@ -156,4 +166,22 @@ test('talking turns the person round, and going away gives them back their own b
   me.onFoot = false;
   frame(1);
   assert.equal(offer.hidden, true);
+
+  // The keys: E opens, Escape closes and is not passed on to the menu.
+  me.onFoot = true;
+  frame(1);
+  window_ = true;
+  press('KeyE');
+  assert.equal(panel.open, false, 'a window has the keys');
+  window_ = false;
+  press('KeyE');
+  assert.equal(panel.open, true);
+  window_ = true;
+  press('Escape');
+  assert.equal(panel.open, true, 'the window over the talk closes first');
+  window_ = false;
+  heard.length = 0;
+  press('Escape');
+  assert.equal(panel.open, false);
+  assert.ok(heard.includes('kept'));
 });

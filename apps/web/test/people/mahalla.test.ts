@@ -147,6 +147,12 @@ test('a table comes to life as one walks up to it, and does not empty under oneâ
   stand(55);
   mahalla.update(1);
   assert.equal(people.size, company(spot).length);
+  // The keeper, at the end of the table, is the one to speak to.
+  const [who, ...others] = mahalla.speakers();
+  assert.equal(others.length, 0);
+  assert.equal(who.role, 'keeper');
+  assert.ok(people.has(who.person));
+  assert.deepEqual([who.person.position.x, who.person.position.z], at(spot, 1.25, 0));
   stand(30);
   hour = 23;
   mahalla.update(1);
@@ -154,6 +160,24 @@ test('a table comes to life as one walks up to it, and does not empty under oneâ
   camera.lookAt(spot.x, 1, spot.z + 100);
   mahalla.update(1);
   assert.equal(people.size, 0);
+  assert.deepEqual(mahalla.speakers(), []);
+});
+
+test('the baker reaches into the oven again and again, but not while spoken to', () => {
+  const { road, spot } = with_('tandir');
+  const land = { version: 1, around: () => ({ ...empty, roads: [road], homes: [road] }), floor: () => 0 };
+  const crowd = { add: (_: unknown, p: object) => p as never, remove: () => {} };
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(spot.x, 2, spot.z + 10);
+  const mahalla = startMahalla(new THREE.Scene(), crowd, land, camera, { tier: 'low', hour: () => 8 });
+  mahalla.update(1);
+  const [{ role, person }] = mahalla.speakers();
+  assert.equal(role, 'baker');
+  mahalla.update(4);
+  assert.equal(person.action, 'door');
+  person.action = 'talk';
+  mahalla.update(5);
+  assert.equal(person.action, 'talk');
 });
 
 test('a wedding is an evening thing: two dance, the rest look on, and all of it on its own ground', () => {

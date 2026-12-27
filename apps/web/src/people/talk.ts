@@ -133,13 +133,16 @@ export function startTalk(
   // Not a modal window: the street goes on. While it is open the person does not walk (onfoot.ts).
   const panel = make('dialog', 'uz-talk');
   panel.style.cssText =
-    'position:fixed;inset:auto 0 12px;margin:auto;width:min(34rem,calc(100% - 24px));box-sizing:border-box;' +
+    'position:fixed;inset:auto 0 max(12px,env(safe-area-inset-bottom));margin:auto;box-sizing:border-box;' +
+    'width:min(34rem,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;' +
     'border:0;border-radius:14px;padding:14px;background:var(--uz-cotton);color:var(--uz-ink);' +
     'font-family:var(--uz-text);box-shadow:var(--uz-lift);z-index:5';
   const name = make('strong');
   name.id = 'uz-talk-name';
   const words = make('p');
   words.setAttribute('role', 'status'); // read out when it changes
+  words.id = 'uz-talk-words'; // and with the name when the panel opens
+  panel.setAttribute('aria-describedby', words.id);
   const answers = make('div');
   answers.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px';
   panel.setAttribute('aria-labelledby', name.id);
@@ -186,7 +189,8 @@ export function startTalk(
     'keydown',
     (e) => {
       if (e.repeat) return;
-      if (e.code === 'Escape' && talking) {
+      // A window opened over the talk (the menu, the map) closes first.
+      if (e.code === 'Escape' && talking && !document.querySelector('dialog[open]:not(.uz-talk)')) {
         e.preventDefault();
         e.stopImmediatePropagation(); // or the same press opens the menu
         close();
