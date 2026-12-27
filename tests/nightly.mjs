@@ -122,6 +122,7 @@ if (process.argv[1] === import.meta.filename) {
           'deploy/publish.test.mjs',
           'deploy/iphone.test.mjs',
         ],
+        ['node', '--test', 'tools/load/soak-report.test.mjs'],
         [python, 'db/generate.py', '--check'],
         ['bash', 'db/test.sh'],
       ],
