@@ -10,6 +10,7 @@ import { buildGraph, connected, length } from './graph.ts';
 import { loadGrid, sample } from './grid.ts';
 import { clearance, gap, lift } from './lift.ts';
 import { parseOpl } from './opl.ts';
+import { encodeRoads } from './roadfile.ts';
 
 const start = performance.now();
 const stage = (n: number, name: string) =>
@@ -57,6 +58,8 @@ fs.writeFileSync(
   path.join(out, 'roads.json'),
   JSON.stringify({ stats, turns: graph.turns, signals: graph.signals, zebras: graph.zebras, roads }),
 );
+// The same roads for the game server, without the cost of parsing them.
+fs.writeFileSync(path.join(out, 'roads.bin'), encodeRoads({ roads, turns: graph.turns, signals: graph.signals }));
 fs.rmSync(work, { recursive: true, force: true });
 console.log(stats);
 console.log(`done in ${((performance.now() - start) / 1000).toFixed(0)} s`);
