@@ -1,0 +1,56 @@
+{
+  "code": "person-man",
+  "kind": "person",
+  "name": {
+    "uz": "Erkak",
+    "ru": "Мужчина",
+    "en": "Man"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "people/people.glb",
+        "bytes": 719548,
+        "sha256": "2f672d7bafe0bc55a1d1ecc80284c859187c3931b661460a622ed778d4443704",
+        "triangles": 1552
+      }
+    ],
+    "mid": [
+      {
+        "path": "people/people.glb",
+        "bytes": 719548,
+        "sha256": "2f672d7bafe0bc55a1d1ecc80284c859187c3931b661460a622ed778d4443704",
+        "triangles": 1552
+      }
+    ],
+    "high": [
+      {
+        "path": "people/people.glb",
+        "bytes": 719548,
+        "sha256": "2f672d7bafe0bc55a1d1ecc80284c859187c3931b661460a622ed778d4443704",
+        "triangles": 1552
+      }
+    ]
+  },
+  "size": [0.33, 0.62, 1.82],
+  "source": [
+    {
+      "title": "Male Basic Walk (30 frames loop)",
+      "author": "Denys Almaral",
+      "url": "https://sketchfab.com/3d-models/male-basic-walk-30-frames-loop-2e17b1413acf413eb28a553b072cfd98",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Male Slow Walk (40 frames loop)",
+      "author": "Denys Almaral",
+      "url": "https://sketchfab.com/3d-models/male-slow-walk-40-frames-loop-44b52c09d8de40ecb9c8322dc6def8c3",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Male Phone Walking (40 frames loop)",
+      "author": "Denys Almaral",
+      "url": "https://sketchfab.com/3d-models/male-phone-walking-40-frames-loop-b293815188874ddb9963b6c41981c84f",
+      "date": "2026-12-27"
+    }
+  ]
+}

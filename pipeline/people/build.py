@@ -1,0 +1,566 @@
+"""Builds aktivlar/people/people.glb (bodies, clothing layers, baked bone animations) from two rigged source models.
+
+  python tools/gpu.py "life: people" -- blender -b --factory-startup -P pipeline/people/build.py
+
+Sources (aktivlar/source/people, fetched with pipeline/assets/sketchfab.py, see README.md) share one 3ds Max Biped
+skeleton and one colour palette. Output space is glTF: x left, y up, z forward, metres, feet on y = 0.
+
+A vertex colour is either a fixed colour (region 0) or, for skin, hair, top, bottom and shoes, the values
+(shade, stripe coordinate, pattern, region): the game multiplies the shade with the colour of each person, so one mesh
+gives many people in one draw call, and draws stripes or the atlas ikat from the stripe coordinate (in metres).
+"""
+import hashlib
+import json
+import math
+import os
+import re
+import struct
+import subprocess
+from array import array
+from datetime import date
+from pathlib import Path
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
+REPO = Path(__file__).resolve().parents[2]
+# Per body: the mesh comes from the first file, every file gives one clip.
+SOURCES = {
+    'm': {'walk': 'male-basic-walk', 'stroll': 'male-slow-walk', 'phone': 'male-phone-walk'},
+    'f': {'walk': 'female-basic-walk', 'stroll': 'female-slow-walk', 'phone': 'female-phone-walk'},
+}
+BONES = ['_rootJoint', 'bip', 'bip Pelvis', 'bip Spine', 'bip Spine1', 'bip Neck', 'bip Head'] + [
+    f'bip {s} {b}' for s in 'LR' for b in ('Clavicle', 'UpperArm', 'Forearm', 'Hand')] + [
+    f'bip {s} {b}' for s in 'LR' for b in ('Thigh', 'Calf', 'Foot')]
+INDEX = {n: i for i, n in enumerate(BONES)}
+REGIONS = {'keep': 0, 'skin': 1, 'hair': 2, 'top': 3, 'bottom': 4, 'shoes': 5}
+# Palette colours of the two source models by the part of the person they paint.
+PALETTE = {
+    'skin': 'fdc4a4 fcbc99 fbb48e fdc2a3 faae85 fdb994 fbb189',
+    'hair': '000000 282828 795f46 a2876a ce9d00 be9000 724400 856700 a07400 7d5d00',
+    'top': '9bb8dc 78a0d0 052d4c ffe09d ffeac1 ffce66',
+    'bottom': '061e32 080e13 284a69 163955 39536f 9aaec1',
+    'shoes': 'd6deee f2f5fa 8711c1 b211cb 040303 080f16',
+    'keep': 'fbc2af f9a590 f48b6d f6644e',
+}
+LODS = (1.0, 0.42, 0.17)
+CAP_SEGMENTS = (12, 8, 6)
+SKIRT_SEGMENTS = (16, 10, 6)
+FPS = 30
+# Blender (z up) to glTF (y up).
+TO_GLTF = Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))
+
+
+def assets_dir():
+    if os.environ.get('UZ3D_ASSETS'):
+        return Path(os.environ['UZ3D_ASSETS'])
+    if os.environ.get('UZ3D_HOME'):
+        return Path(os.environ['UZ3D_HOME']) / 'aktivlar'
+    common = subprocess.run(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], capture_output=True,
+                            text=True, check=True, cwd=REPO).stdout.strip()
+    return Path(common).parent / 'aktivlar'
+
+
+def luminance(rgb):
+    return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+
+
+def hex_rgb(h):
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+# The shade of a recolourable face is its brightness compared with the first colour of its group in the same model.
+REGION_OF = {hex_rgb(h): name for name, list_ in PALETTE.items() for h in list_.split()}
+BASE = {'m': {'skin': 'fdc4a4', 'hair': '282828', 'top': '9bb8dc', 'bottom': '061e32', 'shoes': 'f2f5fa'},
+        'f': {'skin': 'fdc2a3', 'hair': 'be9000', 'top': 'ffe09d', 'bottom': '284a69', 'shoes': '8711c1'}}
+
+
+def colour_of(body, rgb):
+    """Four bytes, see the top of the file. A shade is stored halved, so 2x brighter still fits."""
+    name = REGION_OF.get(rgb)
+    assert name, f'palette colour #{bytes(rgb).hex()} is not classified'
+    if name == 'keep':
+        return (*rgb, 0)
+    base = luminance(hex_rgb(BASE[body][name]))
+    shade = max(0.25, min(2.0, (luminance(rgb) + 12) / (base + 12)))
+    return (round(shade / 2 * 255), 0, 0, REGIONS[name])
+
+
+def bone_name(name):
+    name = re.sub(r'_0\d+$', '', name)
+    name = re.sub(r' (Finger\d+|Toe\d+)$', lambda m: ' Hand' if m[1].startswith('Finger') else ' Foot', name)
+    return name
+
+
+class Source:
+    """One imported model: bind geometry, skeleton and the walking animation."""
+
+    def __init__(self, body, path):
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        bpy.context.scene.render.fps = FPS
+        bpy.ops.import_scene.gltf(filepath=str(path))
+        self.body = body
+        self.arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
+        self.mesh = next(o for o in bpy.data.objects if o.type == 'MESH' and o.vertex_groups)
+        self.bones = {bone_name(b.name): b for b in self.arm.data.bones if bone_name(b.name) == re.sub(r'_0\d+$', '', b.name)}
+        missing = [n for n in BONES if n not in self.bones]
+        assert not missing, f'{path.name}: bones missing {missing}'
+        self.head = {n: self.arm.matrix_world @ self.bones[n].head_local for n in BONES}
+
+    def palette(self):
+        """Face index -> palette colour, read before the mesh is changed."""
+        me = self.mesh.data
+        img = bpy.data.images['Image_0']
+        w, h = img.size
+        px = list(img.pixels)
+        uv = me.uv_layers[0].data
+        out = []
+        for p in me.polygons:
+            u = sum(uv[i].uv.x for i in p.loop_indices) / p.loop_total % 1
+            v = sum(uv[i].uv.y for i in p.loop_indices) / p.loop_total % 1
+            k = (min(h - 1, int(v * h)) * w + min(w - 1, int(u * w))) * 4
+            out.append(tuple(round(px[k + j] * 255) for j in range(3)))
+        return out
+
+    def prepare(self):
+        """One material per palette colour (decimation keeps it per face), split vertices welded so it cannot tear."""
+        colours = self.palette()
+        me = self.mesh.data
+        me.materials.clear()
+        order = sorted(set(colours))
+        for c in order:
+            me.materials.append(bpy.data.materials.new(bytes(c).hex()))
+        for p, c in zip(me.polygons, colours):
+            p.material_index = order.index(c)
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+        bm.to_mesh(me)
+        bm.free()
+        for m in list(self.mesh.modifiers):
+            self.mesh.modifiers.remove(m)
+
+    def lod(self, ratio):
+        o = self.mesh.copy()
+        o.data = self.mesh.data.copy()
+        bpy.context.collection.objects.link(o)
+        if ratio < 1:
+            mod = o.modifiers.new('d', 'DECIMATE')
+            mod.ratio = ratio
+            mod.use_collapse_triangulate = True
+            bpy.context.view_layer.objects.active = o
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+        return o
+
+    def weights(self, o, v):
+        total = {}
+        for g in v.groups:
+            n = bone_name(o.vertex_groups[g.group].name)
+            total[n] = total.get(n, 0) + g.weight
+        return total or {'bip Pelvis': 1.0}
+
+    def soup(self, o):
+        """Triangles of a Blender object: each corner is (position, normal, colour, weights)."""
+        me = o.data
+        me.calc_loop_triangles()
+        mw = o.matrix_world
+        rot = mw.to_3x3().normalized()
+        normals = me.corner_normals
+        out = []
+        for t in me.loop_triangles:
+            rgb = hex_rgb(me.materials[t.material_index].name)
+            colour = colour_of(self.body, rgb)
+            out.append([(mw @ me.vertices[me.loops[i].vertex_index].co, (rot @ normals[i].vector).normalized(), colour,
+                         self.weights(o, me.vertices[me.loops[i].vertex_index])) for i in t.loops])
+        return out
+
+    # Animation. A bone matrix maps a bind position to the posed position, in output space.
+
+    def walk(self):
+        scene = bpy.context.scene
+        action = bpy.data.actions[0]
+        first, last = (int(round(v)) for v in action.frame_range)
+        bind = {n: (self.arm.matrix_world @ self.bones[n].matrix_local).inverted() for n in BONES}
+        pose = {bone_name(b.name): b for b in self.arm.pose.bones if bone_name(b.name) == re.sub(r'_0\d+$', '', b.name)}
+        frames = []
+        for f in range(first, last):  # the last frame equals the first
+            scene.frame_set(f)
+            bpy.context.view_layer.update()
+            frames.append([TO_GLTF @ self.arm.matrix_world @ pose[n].matrix @ bind[n] for n in BONES])
+        return frames
+
+    def check(self, frames):
+        """Our skinning must give what Blender shows: compares the full mesh at one frame."""
+        scene = bpy.context.scene
+        first = int(round(bpy.data.actions[0].frame_range[0]))
+        k = len(frames) // 3
+        o = self.lod(1.0)
+        mod = o.modifiers.new('a', 'ARMATURE')
+        mod.object = self.arm
+        scene.frame_set(first + k)
+        shown = o.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        worst = 0.0
+        for v, s in zip(o.data.vertices, shown.data.vertices):
+            p = o.matrix_world @ v.co
+            w = self.weights(o, v)
+            total = sum(w.values())
+            mine = sum(((frames[k][INDEX[n]] @ p) * (x / total) for n, x in w.items()), Vector())
+            worst = max(worst, (mine - TO_GLTF @ (shown.matrix_world @ s.co)).length)
+        bpy.data.objects.remove(o)
+        # Fingers and toes follow the hand and foot here, so a few centimetres are expected at their tips.
+        assert worst < 0.08, f'{self.body}: skinning differs from Blender by {worst:.3f} m'
+        print(f'{self.body}: skinning check, largest difference {worst * 100:.1f} cm')
+
+    def stride_speed(self, frames):
+        """How fast the ground passes under the lower foot: the walking speed at which the feet do not slide."""
+        feet = [[frames[f][INDEX[f'bip {s} Foot']] @ self.head[f'bip {s} Foot'] for s in 'LR']
+                for f in range(len(frames))]
+        moved = []
+        for f in range(len(frames)):
+            low = min((0, 1), key=lambda s: feet[f][s].y)
+            step = feet[f][low].z - feet[(f + 1) % len(frames)][low].z
+            if step > 0:
+                moved.append(step)
+        return sum(moved) / len(moved) * FPS
+
+    def idle(self, seconds=4):
+        """Standing: arms down, a little breathing and looking around. Rotations are about bind joints."""
+        parent = {n: next((p for p in BONES if self.bones[n].parent and bone_name(self.bones[n].parent.name) == p), None)
+                  for n in BONES}
+        frames = []
+        for f in range(int(seconds * FPS)):
+            a = 2 * math.pi * f / (seconds * FPS)
+            turn = {}
+            for s, sign in (('L', 1), ('R', -1)):
+                turn[f'bip {s} UpperArm'] = Matrix.Rotation(math.radians(-sign * (79 + 1.5 * math.sin(a))), 4, 'Z')
+                turn[f'bip {s} Forearm'] = Matrix.Rotation(math.radians(-sign * 14), 4, 'Y')
+            turn['bip Spine1'] = Matrix.Rotation(math.radians(1.2 * math.sin(2 * a)), 4, 'X')
+            turn['bip Head'] = Matrix.Rotation(math.radians(9 * math.sin(a)), 4, 'Y')
+            done = {}
+            for n in BONES:  # parents come before children in BONES
+                m = done[parent[n]] if parent[n] else Matrix.Identity(4)
+                if n in turn:
+                    h = Matrix.Translation(self.head[n])
+                    m = m @ h @ turn[n] @ h.inverted()
+                done[n] = m
+            frames.append([done[n] for n in BONES])
+        return frames
+
+
+PLAIN, STRIPES, ATLAS = 0, 1, 2
+
+
+def fabric(shade, u=0.0, pattern=PLAIN):
+    """Cloth in the colour of the person. u: metres across the stripes."""
+    return (round(shade / 2 * 255), round((max(-1.0, min(1.0, u)) + 1) * 127.5), pattern, REGIONS['top'])
+
+
+def quad(a, b, c, d, colours):
+    """a-b-c-d counter-clockwise seen from outside; corners are (position, weights, normal). One colour or four."""
+    if isinstance(colours[0], int):
+        colours = [colours] * 4
+    v = [(p[0], p[2], col, p[1]) for p, col in zip((a, b, c, d), colours)]
+    return [[v[0], v[1], v[2]], [v[0], v[2], v[3]]]
+
+
+def flip(p):
+    return (p[0], p[1], -p[2])
+
+
+def shell(source, body_soup, bones, offset, pattern=PLAIN, keep=lambda centre, tri: True):
+    """A layer over the body: the triangles that belong to some bones, pushed out along the normals."""
+    key = lambda p: (round(p.x, 3), round(p.y, 3), round(p.z, 3))
+    out_of = {}  # one direction per point, so that neighbouring triangles do not come apart
+    for tri in body_soup:
+        for c in tri:
+            out_of[key(c[0])] = out_of.get(key(c[0]), Vector()) + c[1]
+    out = []
+    for tri in body_soup:
+        owners = [max(c[3], key=c[3].get) for c in tri]
+        centre = sum((c[0] for c in tri), Vector()) / 3
+        if sum(o in bones for o in owners) >= 2 and keep(centre, tri):
+            # Stripes run down the trunk and along the sleeves (the arms of the bind pose lie along x).
+            shoulder = source.head['bip L UpperArm'].y
+            across = (lambda p: p.x) if abs(centre.x) < 0.2 else (lambda p: p.y - shoulder)
+            out.append([(c[0] + out_of[key(c[0])].normalized() * offset, c[1], fabric(1.0, across(c[0]), pattern),
+                         c[3]) for c in tri])
+    return out
+
+
+def skirt(source, segments, top_y, hem_y, hem, pattern):
+    """A loose skirt from the waist down: it follows the pelvis at the top and the two thighs at the hem."""
+    pelvis = source.head['bip Pelvis']
+    waist = (0.17, 0.12)
+    rings = 3
+
+    def point(r, i):
+        t = r / (rings - 1)
+        rx = waist[0] + (hem[0] - waist[0]) * t
+        rz = waist[1] + (hem[1] - waist[1]) * t
+        a = 2 * math.pi * i / segments
+        x, z = math.sin(a) * rx, math.cos(a) * rz
+        left = max(0.0, min(1.0, 0.5 + x / (2 * rx) * 1.6))
+        follow = t * 0.8
+        w = {'bip Pelvis': 1 - follow, 'bip L Thigh': follow * left, 'bip R Thigh': follow * (1 - left)}
+        normal = Vector((math.sin(a) / rx, 1.2, math.cos(a) / rz)).normalized()
+        return Vector((x, top_y + (hem_y - top_y) * t, pelvis.z + z)), w, normal
+
+    out = []
+    for r in range(rings - 1):
+        for i in range(segments):
+            a, b, c, d = point(r, i), point(r + 1, i), point(r + 1, i + 1), point(r, i + 1)
+            # Unwrapped angles, so the stripes do not squeeze at the seam.
+            u0, u1 = ((2 * k / segments - 1) * 0.55 for k in (i, i + 1))
+            colours = [fabric(1.0, u, pattern) for u in (u0, u0, u1, u1)]
+            out += quad(a, b, c, d, colours)
+            out += quad(flip(d), flip(c), flip(b), flip(a), fabric(0.45))  # the inside, seen when a leg lifts the hem
+    return out
+
+
+def cap(source, body_soup, segments, detail):
+    """Doppi: the square black skullcap with white embroidery, fitted to the top of the head."""
+    head = [c[0] for t in body_soup for c in t if max(c[3], key=c[3].get) == 'bip Head']
+    top = max(p.y for p in head)
+    low = top - 0.075
+    band = [p for p in head if abs(p.y - low) < 0.03] or head
+    hx = max(abs(p.x) for p in band) + 0.006
+    front, back = max(p.z for p in band) + 0.004, min(p.z for p in band) - 0.006
+    cz, hz = (front + back) / 2, (front - back) / 2
+    levels = [(low, 1.0), (low + 0.007, 1.0), (low + 0.04, 0.99), (top + 0.004, 0.82)]
+    w = {'bip Head': 1.0}
+    black, white = (16, 16, 18, 0), (206, 204, 196, 0)
+
+    def point(r, i):
+        y, k = levels[r]
+        a = 2 * math.pi * i / segments + math.pi / 4
+        sq = lambda v: math.copysign(abs(v) ** 0.6, v)  # between a circle and a square
+        return (Vector((sq(math.sin(a)) * hx * k, y, cz + sq(math.cos(a)) * hz * k)), w,
+                Vector((math.sin(a), 0.25, math.cos(a))).normalized())
+
+    out = []
+    for r in range(len(levels) - 1):
+        for i in range(segments):
+            out += quad(point(r, i), point(r, i + 1), point(r + 1, i + 1), point(r + 1, i), white if r == 0 else black)
+    up = Vector((0, 1, 0))
+    centre = (Vector((0, top + 0.022, cz)), w, up)
+    for i in range(segments):
+        out.append([(p[0], up, black, p[1]) for p in (point(3, i), point(3, i + 1), centre)])
+    if detail:  # an almond ornament on each side
+        y = low + 0.024
+        for k in range(4):
+            a = k * math.pi / 2
+            n = Vector((math.sin(a), 0, math.cos(a)))
+            along = Vector((math.cos(a), 0, -math.sin(a)))
+            c = Vector((math.sin(a) * (hx + 0.002), y, cz + math.cos(a) * (hz + 0.002)))
+            corners = [(c - along * 0.017, w, n), (c - Vector((0, 0.011, 0)), w, n), (c + along * 0.017, w, n),
+                       (c + Vector((0, 0.013, 0)), w, n)]
+            out += quad(*corners, white)
+    return out
+
+
+def scarf(source, body_soup, lod):
+    """Romol: covers hair, ears and neck, leaves the face free and falls on the back."""
+    head = source.head['bip Head']
+    neck = source.head['bip Neck']
+    top = max(c[0].y for t in body_soup for c in t)
+    # All hair goes under the scarf; of the skin only what is not the face.
+    face = lambda p: p.z > head.z + 0.045 and p.y < top - 0.07
+    covered = lambda p, tri: tri[0][2][3] == REGIONS['hair'] or not face(p)
+    out = shell(source, body_soup, {'bip Head', 'bip Neck'}, 0.016, keep=covered)
+    back = head.z - 0.11
+    rows = [(top - 0.10, 0.085, back, {'bip Head': 1.0}),
+            (neck.y - 0.02, 0.13, back - 0.045, {'bip Neck': 0.5, 'bip Spine1': 0.5}),
+            (neck.y - 0.20, 0.02, back - 0.035, {'bip Spine1': 1.0})]
+    cols = 4 if lod < 2 else 2
+    point = lambda r, i: (Vector(((i / cols * 2 - 1) * rows[r][1], rows[r][0],
+                                  rows[r][2] + abs(i / cols * 2 - 1) * 0.04)), rows[r][3],
+                          Vector((i / cols * 2 - 1, 0.3, -1)).normalized())
+    for r in range(len(rows) - 1):
+        for i in range(cols):
+            a, b, c, d = point(r, i), point(r, i + 1), point(r + 1, i + 1), point(r + 1, i)
+            out += quad(a, b, c, d, fabric(0.92)) + quad(flip(d), flip(c), flip(b), flip(a), fabric(0.6))
+    return out
+
+
+TRUNK = {f'bip {s} {b}' for s in 'LR' for b in ('Clavicle', 'UpperArm', 'Forearm')} | {
+    'bip Spine', 'bip Spine1', 'bip Pelvis'}
+
+
+def coat(source, body_soup, lod):
+    """Chapan: a long open coat with stripes."""
+    out = shell(source, body_soup, TRUNK, 0.022, STRIPES, keep=lambda p, tri: not (p.z > 0.02 and abs(p.x) < 0.022))
+    waist = source.head['bip Spine'].y + 0.02
+    return out + skirt(source, SKIRT_SEGMENTS[lod], waist, 0.52, (0.21, 0.155), STRIPES)
+
+
+def dress(source, body_soup, lod):
+    """A long dress of atlas silk."""
+    out = shell(source, body_soup, TRUNK, 0.016, ATLAS)
+    waist = source.head['bip Spine'].y + 0.03
+    return out + skirt(source, SKIRT_SEGMENTS[lod], waist, 0.30, (0.22, 0.175), ATLAS)
+
+
+def under(body_soup, hem, open_front):
+    """The body below a long garment: what the cloth hides is left out, so no knee comes through it."""
+    hidden = TRUNK | {f'bip {s} {b}' for s in 'LR' for b in ('Thigh', 'Calf')}
+    out = []
+    for tri in body_soup:
+        centre = sum((c[0] for c in tri), Vector()) / 3
+        in_front = open_front and centre.y > 1.0 and centre.z > 0 and abs(centre.x) < 0.06  # the shirt in the slit
+        covered = all(max(c[3], key=c[3].get) in hidden and c[0].y > hem for c in tri)
+        if in_front or not covered:
+            out.append(tri)
+    return out
+
+
+def pack(soup_):
+    """Deduplicated vertex arrays, quantised: float positions and normals, bytes for colour, bones and weights."""
+    pos, nor, col, joint, weight = array('f'), array('f'), bytearray(), bytearray(), bytearray()
+    index, seen = array('H'), {}
+    for tri in soup_:
+        for p, n, c, w in tri:
+            top = sorted(w.items(), key=lambda x: -x[1])[:4]
+            total = sum(x for _, x in top)
+            byte = [round(x / total * 255) for _, x in top]
+            byte[0] += 255 - sum(byte)  # the weights add up to exactly one
+            j = [INDEX[b] for b, _ in top] + [0] * (4 - len(top))
+            byte += [0] * (4 - len(byte))
+            key = (round(p.x, 4), round(p.y, 4), round(p.z, 4), round(n.x, 2), round(n.y, 2), round(n.z, 2), c,
+                   tuple(j), tuple(byte))
+            i = seen.get(key)
+            if i is None:
+                i = seen[key] = len(seen)
+                pos.extend(p)
+                nor.extend(n)
+                col.extend(c)
+                joint.extend(j)
+                weight.extend(byte)
+            index.append(i)
+    assert len(seen) < 65536
+    return dict(position=pos, normal=nor, color=col, joint=joint, weight=weight, index=index, count=len(seen))
+
+
+def write_glb(path, meshes, anim, extras):
+    blob = bytearray()
+    views, accessors, gmeshes, nodes = [], [], [], []
+
+    def view(data, target=None):
+        while len(blob) % 4:
+            blob.append(0)
+        v = dict(buffer=0, byteOffset=len(blob), byteLength=len(bytes(data)))
+        if target:
+            v['target'] = target
+        blob.extend(bytes(data))
+        views.append(v)
+        return len(views) - 1
+
+    def accessor(data, component, kind, count, normalized=False, target=34962, **more):
+        accessors.append(dict(bufferView=view(data, target), componentType=component, count=count, type=kind,
+                              **({'normalized': True} if normalized else {}), **more))
+        return len(accessors) - 1
+
+    for name, m in meshes.items():
+        n = m['count']
+        xyz = [m['position'][i::3] for i in range(3)]
+        attributes = {
+            'POSITION': accessor(m['position'], 5126, 'VEC3', n, min=[min(a) for a in xyz], max=[max(a) for a in xyz]),
+            'NORMAL': accessor(m['normal'], 5126, 'VEC3', n),
+            'COLOR_0': accessor(m['color'], 5121, 'VEC4', n, True),
+            'JOINTS_0': accessor(m['joint'], 5121, 'VEC4', n),
+            'WEIGHTS_0': accessor(m['weight'], 5121, 'VEC4', n, True),
+        }
+        indices = accessor(m['index'], 5123, 'SCALAR', len(m['index']), target=34963)
+        gmeshes.append(dict(name=name, primitives=[dict(attributes=attributes, indices=indices)]))
+        nodes.append(dict(name=name, mesh=len(gmeshes) - 1))
+    extras['animView'] = view(anim)
+    head = dict(asset=dict(version='2.0', generator='uz3d pipeline/people'), extras=extras, scene=0,
+                scenes=[dict(nodes=list(range(len(nodes))))], nodes=nodes, meshes=gmeshes, accessors=accessors,
+                bufferViews=views, buffers=[dict(byteLength=len(blob))])
+    text = json.dumps(head, separators=(',', ':')).encode()
+    text += b' ' * (-len(text) % 4)
+    blob += b'\0' * (-len(blob) % 4)
+    total = 12 + 8 + len(text) + 8 + len(blob)
+    path.write_bytes(struct.pack('<4sII', b'glTF', 2, total) + struct.pack('<I4s', len(text), b'JSON') + text
+                     + struct.pack('<I4s', len(blob), b'BIN\0') + bytes(blob))
+
+
+def registry(path, manba, triangles, size):
+    day = date.fromtimestamp(max((path.parent.parent / 'source' / 'people' / f / f'{f}.glb').stat().st_mtime
+                                 for files in SOURCES.values() for f in files.values())).isoformat()
+    for body, code, name in (('m', 'person-man', dict(uz='Erkak', ru='Мужчина', en='Man')),
+                             ('f', 'person-woman', dict(uz='Ayol', ru='Женщина', en='Woman'))):
+        file = dict(path='people/people.glb', bytes=path.stat().st_size,
+                    sha256=hashlib.sha256(path.read_bytes()).hexdigest(), triangles=triangles[body])
+        entry = dict(code=code, kind='person', name=name, files={t: [file] for t in ('low', 'mid', 'high')},
+                     size=size[body],
+                     source=[dict(title=m['nomi'], author=m['muallif'], url=m['havola'], date=day) for m in manba[body]])
+        out = REPO / 'assets' / 'registry' / f'{code}.json'
+        out.parent.mkdir(parents=True, exist_ok=True)
+        text = json.dumps(entry, ensure_ascii=False, indent=2)
+        text = re.sub(r'\[\s+([-\d.,\s]+?)\s+\]', lambda m: f"[{' '.join(m[1].split())}]", text)  # as biome writes it
+        out.write_text(text + '\n', encoding='utf-8', newline='\n')
+
+
+def main():
+    src = assets_dir() / 'source' / 'people'
+    out = assets_dir() / 'people'
+    out.mkdir(parents=True, exist_ok=True)
+    meshes, clips, rows, manba, triangles, size = {}, {}, [], {}, {}, {}
+    for body, files in SOURCES.items():
+        path_of = lambda folder: src / folder / f'{folder}.glb'
+        manba[body] = [json.loads((src / f / 'manba.json').read_text(encoding='utf-8')) for f in files.values()]
+        base = Source(body, path_of(files['walk']))
+        base.prepare()
+        walk = base.walk()
+        base.check(walk)
+        for lod, ratio in enumerate(LODS):
+            obj = base.lod(ratio)
+            soup_ = base.soup(obj)
+            bpy.data.objects.remove(obj)
+            meshes[f'{body}_body_{lod}'] = pack(soup_)
+            layers = dict(doppi=cap(base, soup_, CAP_SEGMENTS[lod], lod < 2), chapan=coat(base, soup_, lod)) if body == 'm' \
+                else dict(romol=scarf(base, soup_, lod), koylak=dress(base, soup_, lod))
+            for layer, g in layers.items():
+                meshes[f'{body}_{layer}_{lod}'] = pack(g)
+            meshes[f'{body}_body_coat_{lod}' if body == 'm' else f'{body}_body_long_{lod}'] = pack(
+                under(soup_, 0.62, True) if body == 'm' else under(soup_, 0.36, False))
+            if lod == 0:
+                triangles[body] = len(soup_)
+                stand = base.idle()
+                xs = [sum(((stand[0][INDEX[b]] @ c[0]) * (w / sum(c[3].values())) for b, w in c[3].items()), Vector())
+                      for t in soup_ for c in t]  # measured standing, not in the T pose
+                size[body] = [round(max(p[i] for p in xs) - min(p[i] for p in xs), 2) for i in (2, 0, 1)]
+        done = {'walk': (walk, base.stride_speed(walk)), 'idle': (base.idle(), 0)}
+        heads = base.head  # loading another file drops the objects of this one
+        for name, folder in files.items():
+            if name == 'walk':
+                continue
+            other = Source(body, path_of(folder))
+            apart = max((other.head[n] - heads[n]).length for n in BONES)
+            assert apart < 0.02, f'{folder}: another skeleton, joints {apart:.3f} m apart'
+            frames = other.walk()
+            done[name] = (frames, other.stride_speed(frames))
+        for name, (frames, v) in done.items():
+            clips[f'{body}_{name}'] = dict(start=len(rows), frames=len(frames), speed=round(v, 3))
+            rows += frames
+        print(f'{body}: ' + ', '.join(f"{k} {len(f)} frames {v:.2f} m/s" for k, (f, v) in done.items()))
+        print(f'{body}: triangles ' +
+              ', '.join(f"{k[2:]} {len(m['index']) // 3}" for k, m in meshes.items() if k.startswith(body)))
+    # Three texels of RGBA half floats per bone: the three rows of its 3x4 matrix.
+    width = 64
+    half = bytearray()
+    for frame in rows:
+        line = []
+        for m in frame:
+            for r in range(3):
+                line += [m[r][0], m[r][1], m[r][2], m[r][3]]
+        line += [0.0] * (width * 4 - len(line))
+        half += struct.pack(f'<{len(line)}e', *line)
+    path = out / 'people.glb'
+    write_glb(path, meshes, half, dict(version=1, fps=FPS, bones=len(BONES), width=width, rows=len(rows), clips=clips))
+    registry(path, manba, triangles, size)
+    print(f'ready: {path} {path.stat().st_size / 1e3:.0f} kB, {len(meshes)} meshes, {len(rows)} animation rows')
+
+
+main()

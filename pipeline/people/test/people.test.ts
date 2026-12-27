@@ -1,0 +1,236 @@
+// The logic of apps/web/src/people: looks, animation choice, detail levels and the one-draw-call crowd.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createCrowd, type Model, readModel } from '../../../apps/web/src/people/crowd.ts';
+import { type Kind, lookFor, PALETTE } from '../../../apps/web/src/people/looks.ts';
+import {
+  advance,
+  type Clips,
+  clipFor,
+  FADE,
+  lodFor,
+  motion,
+  nearRadius,
+  RANGES,
+  rows,
+} from '../../../apps/web/src/people/motion.ts';
+import { followWalkers } from '../../../apps/web/src/people/walkers.ts';
+import { peopleSample } from '../sample.ts';
+
+const span = (start: number, frames: number, speed: number) => ({ start, frames, speed });
+const CLIPS: Clips = {
+  m_walk: span(0, 30, 1.4),
+  m_stroll: span(30, 40, 0.6),
+  m_phone: span(70, 40, 0.6),
+  m_idle: span(110, 120, 0),
+  f_walk: span(230, 30, 1.5),
+  f_stroll: span(260, 40, 0.6),
+  f_phone: span(300, 40, 0.6),
+  f_idle: span(340, 120, 0),
+};
+
+test('a look is repeatable and dressed for its body', () => {
+  const seen = new Map<string, number>();
+  for (let i = 0; i < 2000; i++) {
+    const look = lookFor(i);
+    assert.deepEqual(look, lookFor(i));
+    for (const l of look.layers) {
+      assert.ok((look.body === 'm' ? ['doppi', 'chapan'] : ['romol', 'koylak']).includes(l.name), l.name);
+      seen.set(l.name, (seen.get(l.name) ?? 0) + 1);
+    }
+    assert.ok(look.scale > 0.9 && look.scale < 1.05);
+    assert.ok((look.body === 'm' ? PALETTE.shirt : PALETTE.blouse).includes(look.colours.top));
+  }
+  assert.deepEqual([...seen.keys()].sort(), ['chapan', 'doppi', 'koylak', 'romol']);
+  const elder = lookFor(3, 'elder-man' as Kind);
+  assert.deepEqual(
+    elder.layers.map((l) => l.name),
+    ['doppi', 'chapan'],
+  );
+  assert.ok(PALETTE.greyHair.includes(elder.colours.hair));
+});
+
+test('the clip follows the speed without flapping at the border', () => {
+  assert.equal(clipFor(0, false, 'walk'), 'idle');
+  assert.equal(clipFor(0.6, false, 'idle'), 'stroll');
+  assert.equal(clipFor(1.4, false, 'stroll'), 'walk');
+  assert.equal(clipFor(1.0, false, 'walk'), 'walk');
+  assert.equal(clipFor(1.0, false, 'stroll'), 'stroll');
+  assert.equal(clipFor(0.8, true, 'walk'), 'phone');
+  assert.equal(clipFor(1.3, true, 'walk'), 'walk');
+  assert.equal(clipFor(1.3, true, 'phone'), 'phone');
+  assert.equal(clipFor(1.6, true, 'walk'), 'walk');
+});
+
+test('a change of gait keeps the step and fades in', () => {
+  const m = motion();
+  advance(m, CLIPS, 'm', 1.4, false, 30, 0.5);
+  assert.equal(m.clip, 'walk');
+  assert.equal(m.fade, Math.max(1 - 0.5 / FADE, 0));
+  m.time = 15; // half of the walking cycle
+  advance(m, CLIPS, 'm', 0.6, false, 30, 0);
+  assert.equal(m.clip, 'stroll');
+  assert.equal(m.time, 20); // half of the strolling cycle
+  assert.equal(m.fade, 1);
+  const [now, before, fade] = rows(m, CLIPS, 'm');
+  assert.deepEqual([now, before, fade], [50, 15, 1]);
+});
+
+test('rows never leave their clip and the pace is limited', () => {
+  for (const body of ['m', 'f'] as const) {
+    const m = motion('walk');
+    for (let i = 0; i < 500; i++) {
+      advance(m, CLIPS, body, 30, false, 30, 1 / 60);
+      const span_ = CLIPS[`${body}_walk`];
+      const [row] = rows(m, CLIPS, body);
+      assert.ok(row >= span_.start && row < span_.start + span_.frames, `${row}`);
+    }
+    assert.ok(Math.abs(m.time - (500 / 60) * 30 * 1.8) < 1, 'a person at 30 m/s does not spin the legs');
+  }
+});
+
+test('detail falls with distance and the finest level goes to the nearest', () => {
+  const r = RANGES.low;
+  assert.equal(lodFor(1, r), 0);
+  assert.equal(lodFor(r.near, r), 1);
+  assert.equal(lodFor(r.mid + 1, r), 2);
+  assert.equal(lodFor(r.far, r), -1);
+  assert.equal(nearRadius([1, 2], r), r.near);
+  // People listed first must not take the places of nearer ones listed later.
+  const distances = [...Array.from({ length: 20 }, (_, i) => 11 - i * 0.1), 0.5];
+  const finest = nearRadius(distances, r);
+  assert.equal(distances.filter((d) => lodFor(d, r, finest) === 0).length, r.nearCap);
+  assert.equal(lodFor(0.5, r, finest), 0);
+  assert.equal(lodFor(11, r, finest), 1);
+});
+
+/** A model with one triangle per mesh is enough to see what the crowd does with its instances. */
+function model(): Model {
+  const geometries = new Map<string, THREE.BufferGeometry>();
+  for (const name of ['m_body', 'm_body_coat', 'm_doppi', 'm_chapan', 'f_body', 'f_body_long', 'f_romol', 'f_koylak'])
+    for (const lod of [0, 1, 2]) {
+      const g = new THREE.BufferGeometry();
+      for (const [attribute, size] of [
+        ['position', 3],
+        ['normal', 3],
+        ['tint', 4],
+        ['skinIndex', 4],
+        ['skinWeight', 4],
+      ] as const)
+        g.setAttribute(attribute, new THREE.BufferAttribute(new Float32Array(3 * size), size));
+      g.setIndex([0, 1, 2]);
+      geometries.set(`${name}_${lod}`, g);
+    }
+  return { geometries, anim: new ArrayBuffer(64 * 460 * 8), fps: 30, width: 64, rows: 460, clips: CLIPS };
+}
+
+test('three hundred people are one mesh, each with its own place and level', () => {
+  const crowd = createCrowd(model(), 300, 'low');
+  const people = Array.from({ length: 300 }, (_, i) =>
+    crowd.add(lookFor(i), { position: new THREE.Vector3(i, 0, 0), speed: 1.2 }),
+  );
+  const parts = people.reduce((n, p) => n + 1 + p.look.layers.length, 0);
+  assert.equal(crowd.mesh.instanceCount, parts);
+  crowd.update(1 / 60, new THREE.Vector3(0, 1.7, 0));
+  assert.equal(crowd.stats.drawn, RANGES.low.far); // one person per metre, so those past the range are hidden
+  assert.equal(crowd.stats.near, 12);
+  assert.throws(() => crowd.add(lookFor(1)), /full/);
+  for (const p of people) crowd.remove(p);
+  crowd.remove(people[0]); // twice is harmless
+  assert.equal(crowd.mesh.instanceCount, 0);
+  crowd.add(lookFor(1));
+  assert.equal(crowd.stats.people, 300); // the numbers are those of the last frame
+});
+
+test('each person gets its place, meshes, pose and colours', () => {
+  const m = model();
+  const names = [...m.geometries.keys()];
+  const crowd = createCrowd(m, 10, 'high');
+  const elder = lookFor(0, 'elder-man');
+  const near = crowd.add(elder, { position: new THREE.Vector3(3, 0, -4), yaw: Math.PI / 2, speed: 1.4 });
+  crowd.add(lookFor(1, 'woman'), { position: new THREE.Vector3(100, 0, 0) });
+  crowd.update(1 / 60, new THREE.Vector3(0, 0, 0));
+
+  const mesh = crowd.mesh;
+  const meshOf = (id: number) => names[mesh.getGeometryIdAt(id)];
+  assert.deepEqual([0, 1, 2].map(meshOf), ['m_body_coat_0', 'm_doppi_0', 'm_chapan_0']);
+  assert.equal(meshOf(3), 'f_body_2');
+  assert.ok([0, 1, 2, 3].every((id) => mesh.getVisibleAt(id)));
+  const at = new THREE.Vector3().setFromMatrixPosition(mesh.getMatrixAt(2, new THREE.Matrix4()));
+  assert.deepEqual(at.toArray(), [3, 0, -4]);
+  const ahead = new THREE.Vector3(0, 0, 1).applyMatrix4(mesh.getMatrixAt(0, new THREE.Matrix4())).sub(at);
+  assert.ok(ahead.x > 0.9 * elder.scale && Math.abs(ahead.z) < 1e-6, 'the person looks along the yaw');
+
+  // The textures the shader reads, taken the way the renderer takes them.
+  const shader = { uniforms: {} as Record<string, THREE.IUniform>, vertexShader: '', fragmentShader: '' };
+  (mesh.material as THREE.Material).onBeforeCompile(shader as never, undefined as never);
+  const pose = shader.uniforms.uPose.value.image.data as Float32Array;
+  assert.ok(pose[0] >= CLIPS.m_walk.start && pose[0] < CLIPS.m_walk.start + CLIPS.m_walk.frames, `${pose[0]}`);
+  assert.deepEqual([pose[4], pose[8]], [pose[0], pose[0]], 'every layer moves with the body');
+  const colours = shader.uniforms.uColours.value.image.data as Float32Array;
+  const coat = new THREE.Color().setHex(elder.layers[1].colour);
+  assert.ok(Math.abs(colours[2 * 5 * 4] - coat.r) < 1e-6, 'the chapan has its own colour');
+  crowd.remove(near);
+  assert.equal(mesh.instanceCount, 1);
+});
+
+test('the shader patches find their places in three.js', () => {
+  const mesh = createCrowd(model(), 1, 'low').mesh;
+  const skin = ['skinAt( int( pose.x ) )', 'transformed = ( skin * vec4( transformed, 1. ) ).xyz;'];
+  for (const [material, lib, marks] of [
+    [mesh.material, THREE.ShaderLib.standard, [...skin, 'objectNormal = mat3( skin ) * objectNormal;']],
+    [mesh.customDepthMaterial, THREE.ShaderLib.depth, skin],
+  ] as const) {
+    const shader = { uniforms: {}, vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader };
+    (material as THREE.Material).onBeforeCompile(shader as never, undefined as never);
+    for (const mark of marks) assert.ok(shader.vertexShader.includes(mark), mark);
+    assert.equal(shader.fragmentShader.includes('diffuseColor.rgb *= cloth( vTint );'), material === mesh.material);
+  }
+});
+
+test('under a long garment the trimmed body is used', () => {
+  const m = model();
+  m.geometries.delete('f_body_long_2');
+  assert.throws(() => createCrowd(m, 5, 'high').add(lookFor(0, 'woman-atlas')), /f_body_long_2/);
+  createCrowd(m, 5, 'high').add(lookFor(0, 'woman'));
+});
+
+test('a missing mesh is named', () => {
+  const m = model();
+  m.geometries.delete('m_doppi_2');
+  assert.throws(() => createCrowd(m, 5, 'high').add(lookFor(0, 'man-doppi')), /m_doppi_2/);
+});
+
+test('the stand-in file is read and worn like the real one', async () => {
+  const bytes = peopleSample();
+  const file = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  const crowd = createCrowd(await readModel(await new GLTFLoader().parseAsync(file, '')), 40, 'low');
+  for (let i = 0; i < 40; i++) crowd.add(lookFor(i), { speed: i % 3 });
+  crowd.update(1 / 60, new THREE.Vector3());
+  assert.equal(crowd.stats.drawn, 40);
+});
+
+test('walkers give position, heading and speed, and a jump is not a sprint', () => {
+  const matrices = new Float32Array(16);
+  const put = (x: number, z: number, yaw: number) => {
+    matrices.set([Math.cos(yaw), 0, -Math.sin(yaw), 0], 0);
+    matrices.set([x, 0.12, z, 1], 12);
+  };
+  const person = createCrowd(model(), 1, 'high').add(lookFor(0));
+  const follow = followWalkers(matrices, [person]);
+  put(5, 5, 1);
+  follow(1 / 60);
+  assert.equal(person.speed, 0);
+  for (let i = 1; i < 120; i++) {
+    put(5 + (i * 1.2) / 60, 5, 1);
+    follow(1 / 60);
+  }
+  assert.ok(Math.abs(person.speed - 1.2) < 0.01, `${person.speed}`);
+  assert.ok(Math.abs(person.yaw - 1) < 1e-6);
+  put(200, 5, 1);
+  follow(1 / 60);
+  assert.ok(person.speed < 1.3);
+  assert.equal(person.position.x, 200);
+});

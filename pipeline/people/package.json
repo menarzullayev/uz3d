@@ -1,0 +1,15 @@
+{
+  "name": "@uz3d/pipeline-people",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "types": "tsc --noEmit",
+    "test": "node --test \"test/**/*.test.ts\""
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/three": "catalog:",
+    "three": "catalog:",
+    "typescript": "catalog:"
+  }
+}

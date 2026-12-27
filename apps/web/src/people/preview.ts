@@ -1,0 +1,101 @@
+// Development page of the people: http://localhost:4400/src/people/preview.html
+//   ?show=lineup   every kind of person, standing, strolling, walking and on the phone
+//   ?show=crowd    ?n=300 people walking in front of the camera (default)
+//   ?show=street   the city's walkers with these bodies, as they look in the game
+//   ?tier=low|mid|high, ?people=0 to see what the city costs without them, ?frames=240 to measure.
+import * as THREE from 'three';
+import { createCtx } from '../engine/feature.ts';
+import { chooseTier, createStage } from '../engine/stage.ts';
+import { world } from '../world/index.ts';
+import type { Person } from './crowd.ts';
+import { people } from './index.ts';
+import { type Kind, lookFor, random } from './looks.ts';
+
+const params = new URLSearchParams(location.search);
+const show = params.get('show') ?? 'crowd';
+if (show !== 'street') params.set('walkers', '0');
+const stage = createStage(document.getElementById('view') as HTMLCanvasElement, chooseTier(params));
+const ctx = createCtx(stage, params);
+const on = params.get('people') !== '0';
+const features = on ? [world, people] : [world];
+for (const f of features) await f.start(ctx);
+const { camera } = stage;
+const crowd = ctx.find('people');
+
+const moving: Person[] = [];
+const centre = new THREE.Vector3(0, 0.12, 0);
+const rnd = random(11);
+if (show === 'lineup' && crowd) {
+  const kinds: Kind[] = ['man', 'man-doppi', 'elder-man', 'woman', 'woman-atlas', 'elder-woman'];
+  for (const [row, speed] of [0, 0.6, 1.4].entries())
+    for (const [i, kind] of kinds.entries()) {
+      const at = new THREE.Vector3((i - 2.5) * 0.9, 0.12, -row * 1.6);
+      crowd.add(lookFor(i + row * 7, kind), { position: at, speed, onPhone: row === 1 && i % 3 === 0 });
+    }
+  camera.position.set(0.4, 1.9, 4.4);
+  camera.lookAt(0, 0.8, -1.4);
+} else if (show === 'crowd' && crowd) {
+  const n = Number(params.get('n') ?? 300);
+  const side = Math.ceil(Math.sqrt(n));
+  for (let i = 0; i < n; i++) {
+    const at = new THREE.Vector3(((i % side) - side / 2) * 1.6 + rnd(), 0.12, -Math.floor(i / side) * 1.8 + rnd());
+    moving.push(crowd.add(lookFor(i), { position: at, yaw: rnd() < 0.5 ? 0 : Math.PI, speed: 0.6 + rnd() * 1.1 }));
+  }
+  camera.position.set(side * 0.55, 7, 9);
+  camera.lookAt(0, 0, -side * 0.55);
+} else if (crowd) {
+  const walkers = ctx.use('world').people;
+  let best = 0;
+  for (let i = 0; i < walkers.count; i++) {
+    const d = (k: number) => Math.hypot(walkers.matrices[k * 16 + 12], walkers.matrices[k * 16 + 14]);
+    if (d(i) < d(best)) best = i;
+  }
+  centre.set(walkers.matrices[best * 16 + 12], 0.12, walkers.matrices[best * 16 + 14]);
+  camera.position.set(centre.x + 6, 2.4, centre.z + 6);
+  camera.lookAt(centre.x, 1, centre.z);
+} else {
+  camera.position.set(9, 7, 9);
+  camera.lookAt(0, 0, -9);
+}
+
+const frame = (dt: number) => {
+  const depth = 1.8 * Math.ceil(Math.sqrt(moving.length || 1));
+  for (const p of moving) {
+    p.position.z += Math.cos(p.yaw) * p.speed * dt;
+    // Those who leave the square come back from the other side.
+    if (p.position.z > 2) p.position.z -= depth;
+    if (p.position.z < -depth) p.position.z += depth;
+  }
+  for (const f of features) f.update?.(dt, ctx);
+  stage.render();
+};
+let last = 0;
+let still = false;
+stage.renderer.setAnimationLoop((t: number) => {
+  if (!still) frame(Math.min((t - (last || t)) / 1000, 0.1));
+  last = t;
+});
+
+/** Frame times with the graphics card finished every time, the same way as /bench.html. */
+function measure(frames = 240) {
+  still = true;
+  const ms: number[] = [];
+  for (let i = 0; i < frames; i++) {
+    const a = performance.now();
+    frame(1 / 60);
+    stage.finish();
+    ms.push(performance.now() - a);
+  }
+  still = false;
+  ms.sort((a, b) => a - b);
+  return {
+    tier: stage.quality.tier,
+    show,
+    people: crowd ? { ...crowd.stats } : null,
+    ...stage.counters(),
+    ms: +(ms.reduce((a, b) => a + b, 0) / frames).toFixed(2),
+    p95ms: +ms[Math.floor(frames * 0.95)].toFixed(2),
+    screen: `${stage.canvas.width}x${stage.canvas.height}`,
+  };
+}
+Object.assign(window, { uz3d: ctx, measure, ready: true });
