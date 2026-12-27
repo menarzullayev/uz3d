@@ -115,6 +115,7 @@ if (process.argv[1] === import.meta.filename) {
         ['node', 'tools/owners.mjs', '--self-test'],
         ['node', 'tools/secrets.mjs', '--self-test'],
         ['node', '--test', 'tools/phone/history.test.mjs', 'deploy/server.test.mjs', 'deploy/publish.test.mjs'],
+        ['node', '--test', 'tools/load/soak-report.test.mjs'],
         [python, 'db/generate.py', '--check'],
         ['bash', 'db/test.sh'],
       ],
