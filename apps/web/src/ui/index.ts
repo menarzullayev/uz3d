@@ -42,6 +42,7 @@ if (query) history.replaceState(history.state, '', query);
 document.documentElement.lang = HTML_LANG[lang];
 localizePage(document, lang);
 
+let told = false;
 let hud: ((dt: number) => void) | undefined;
 
 const ui: Feature = {
@@ -65,7 +66,14 @@ const ui: Feature = {
       }
     });
   },
-  update: (dt) => hud?.(dt),
+  update(dt, ctx) {
+    hud?.(dt);
+    const state = ctx.find('link')?.state;
+    if (!told && (state === 'elsewhere' || state === 'closed' || state === 'old')) {
+      told = true;
+      void import('./notice.tsx').then((m) => m.openNotice(lang, state));
+    }
+  },
 };
 
 export default ui;
