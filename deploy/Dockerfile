@@ -7,7 +7,7 @@ ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 CI=1
 RUN corepack enable
 COPY . .
 RUN pnpm install --frozen-lockfile
-RUN VITE_GAME_URL=/ws VITE_API_URL=/api pnpm --filter @uz3d/web build && pnpm --filter @uz3d/api build && pnpm --filter @uz3d/panel build
+RUN VITE_GAME_URL=/ws VITE_API_URL=/api pnpm --filter @uz3d/web build && pnpm --filter @uz3d/api build && pnpm --filter @uz3d/panel build && node deploy/alone.ts apps/web/dist
 
 FROM build AS app
 ENV NODE_ENV=production UZ3D_ASSETS=/aktivlar GAME_SAVE_DIR=/saves

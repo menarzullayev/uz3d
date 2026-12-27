@@ -33,6 +33,8 @@
 	# the one header the report needs
 	log_append user_agent {header.User-Agent}
 	handle /check/report {
+		@stranger vars {http.request.local.port} 81
+		respond @stranger 404
 		respond 204
 	}
 	# nobody else's page frames the game to steal clicks (the check page does, from here), and no file is guessed to be
@@ -46,6 +48,8 @@
 	# page that loads nothing from anywhere else
 	# 'unsafe-eval': the texture decoder's worker builds its functions from text, and it has the page's policy
 	@public vars {http.request.local.port} 81
+	# the check is for the house: from outside nothing of it is served and nothing is written
+	log_skip @public
 	header @public {
 		Strict-Transport-Security max-age=31536000
 		X-Robots-Tag "noindex, nofollow"
@@ -101,11 +105,11 @@
 		file_server
 	}
 	handle {
-		@panel {
+		@house_only {
 			vars {http.request.local.port} 81
-			path /panel /panel/*
+			path /panel /panel/* /check /check/*
 		}
-		respond @panel 404
+		respond @house_only 404
 		root * /srv
 		@built {
 			path /code/*

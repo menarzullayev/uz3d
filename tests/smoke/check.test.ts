@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { alone } from '../../deploy/alone.ts';
 import { launch, open, serve, shots, useAssets } from './harness.ts';
 
 const repo = path.join(import.meta.dirname, '../..');
@@ -22,6 +23,7 @@ test('the check page drives the game and sends its numbers', { timeout: 240_000 
     fs.rmSync(dist, { recursive: true, force: true });
   });
   // as deploy/Dockerfile puts them into the web image
+  alone(dist);
   fs.cpSync(path.join(repo, 'deploy/check'), path.join(dist, 'check'), { recursive: true });
   fs.cpSync(path.join(repo, 'tools/phone/drive.js'), path.join(dist, 'check/drive.js'));
 
@@ -44,6 +46,12 @@ test('the check page drives the game and sends its numbers', { timeout: 240_000 
     assert.equal(sent?.tier, 'low');
     // the drive is as long as the address asks, not the phone tool's minute
     assert.ok((sent?.drivenSeconds as number) <= 8, JSON.stringify(sent));
+    // the game it drove keeps nothing in this browser: not the player whose phone it is
+    const seen = await page.evaluate(() => {
+      (document.getElementById('game') as HTMLIFrameElement).contentWindow!.localStorage.setItem('probe', '1');
+      return localStorage.getItem('probe');
+    });
+    assert.equal(seen, null);
   });
   await close();
 });

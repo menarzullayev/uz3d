@@ -19,7 +19,9 @@ export function reports(log) {
       const numbers = NUMBERS.filter((name) => Number.isFinite(sent[name])).map((name) => `${name} ${sent[name]}`);
       const tier = ['low', 'mid', 'high'].includes(sent.tier) ? sent.tier : '?';
       const screen = sent.screen ? `, screen ${clean(sent.screen)}` : '';
-      return [`${at} UTC  ${device}, ${tier}: ${numbers.join(', ')}${screen}`];
+      // iOS and Android hold a page at 30 pictures a second while they save power
+      const low = Math.round(sent.fps) === 30 ? ' (perhaps low power mode)' : '';
+      return [`${at} UTC  ${device}, ${tier}: ${numbers.join(', ')}${screen}${low}`];
     } catch {
       return []; // not a report
     }

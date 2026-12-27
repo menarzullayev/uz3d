@@ -26,6 +26,6 @@ test('each report is a line, and nothing a stranger sent reaches the terminal as
 test('reports from an older file come first, and the screen is printed as text', () => {
   const older = line(JSON.stringify({ fps: 30, screen: '844x390@3\u001b' }), 1797000000);
   const rows = reports([line(JSON.stringify({ fps: 60 })), older].join('\n'));
-  assert.match(rows[0], /fps 30, screen 844x390@3$/);
+  assert.match(rows[0], /fps 30, screen 844x390@3 \(perhaps low power mode\)$/);
   assert.match(rows[1], /fps 60$/);
 });

@@ -2,7 +2,8 @@
 <html lang="uz">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- viewport-fit as in the game: held sideways, a phone with a notch would otherwise draw fewer dots -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Telefon tekshiruvi</title>
     <style>
       html,
@@ -57,7 +58,8 @@
       document.addEventListener('visibilitychange', () => (hidden = true));
       try {
         const opened = performance.now();
-        frame.src = `../?debug&hour=10.5&${asked}`;
+        // the game as a page that keeps nothing (deploy/alone.ts): a new guest each time, and nobody's save is touched
+        frame.src = `game.html?debug&hour=10.5&${asked}`;
         const game = () => frame.contentWindow;
         while (!(game().uz3dDrive && game().document.getElementById('wait')?.hidden)) {
           const waiting = game().document?.getElementById('wait')?.textContent ?? '';
@@ -76,7 +78,8 @@
         if (hidden) throw new Error('sahifa ekranda turmadi');
         const screen = `${innerWidth}x${innerHeight}@${devicePixelRatio}`;
         await report({ fps, p95ms, tier, pixelRatio, metres, calls, triangles, loadSeconds, screen, drivenSeconds });
-        say(`Tayyor: ${fps} kadr/s. Natija yozib olindi, sahifani yopsangiz bo‘ladi.`);
+        const low = Math.round(fps) === 30 ? ' Roppa-rosa 30: quvvat tejash rejimi yoqiq bo‘lishi mumkin.' : '';
+        say(`Tayyor: ${fps} kadr/s. Natija yozib olindi, sahifani yopsangiz bo‘ladi.${low}`);
       } catch (e) {
         say(`O‘lchab bo‘lmadi: ${e.message}`);
         report({ error: String(e.message).slice(0, 200) });
