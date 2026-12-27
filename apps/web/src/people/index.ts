@@ -23,7 +23,15 @@ export const people: Feature = {
   after: ['world', 'vehicles'],
   async start(ctx) {
     const { scene, quality } = ctx.stage;
-    const crowd = createCrowd(await loadModel(), CAPACITY, quality.tier);
+    let crowd: Crowd;
+    try {
+      const material = ctx.stage.surface({ roughness: 0.85 });
+      crowd = createCrowd(await loadModel(), CAPACITY, quality.tier, material);
+    } catch (e) {
+      // A crowd must never be the reason that nobody can drive.
+      console.error(`people: assets/people/people.glb did not load, the city runs without people: ${e}`);
+      return;
+    }
     scene.add(crowd.mesh);
     ctx.provide('people', crowd);
     if (ctx.find('player') && ctx.find('fleet')) onFoot = startOnFoot(ctx, crowd);
@@ -40,7 +48,7 @@ export const people: Feature = {
   update(dt, ctx) {
     walk?.(dt);
     onFoot?.(dt);
-    ctx.use('people').update(dt, ctx.stage.camera.position);
+    ctx.find('people')?.update(dt, ctx.stage.camera.position);
   },
 };
 export default people;
