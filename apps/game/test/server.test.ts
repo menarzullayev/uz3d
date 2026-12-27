@@ -610,3 +610,36 @@ test('a colour a feature does not allow is refused, also when the check itself f
   await until(() => s.world.bodies.get(id)!.look.model === 'car-cobalt', 'no colour named needs no leave');
   await s.stop();
 });
+
+test('who has not said their age neither chats, is chatted to, nor asks for a friend', async () => {
+  const s = await startServer({
+    ...plain,
+    identify: async (token) => ({
+      account: token!,
+      guest: false,
+      name: '',
+      adult: false,
+      undeclared: token === 'mute',
+    }),
+    features: [{ name: 'f', message: () => true }],
+  });
+  const enter = async (token: string) => {
+    const c = await connect(s.port);
+    c.say({ type: 'hello', protocol: PROTOCOL, token });
+    await until(() => c.slow.find((m) => m.type === 'welcome'), 'welcome');
+    return c;
+  };
+  const [said, other, mute] = [await enter('said'), await enter('other'), await enter('mute')];
+  const heard = (c: typeof said) => c.slow.flatMap((m) => (m.type === 'chat' ? [m.text] : []));
+  const refused = () => mute.slow.filter((m) => m.type === 'error' && m.code === 'say-age-first').length;
+  await new Promise((r) => setTimeout(r, 300));
+  mute.say({ type: 'chat', text: 'hello' });
+  mute.say({ type: 'play', cmd: { type: 'social', do: 'friend' } });
+  await until(() => refused() === 2, 'both refused');
+  mute.say({ type: 'play', cmd: { type: 'social', do: 'unfriend', id: 1 } });
+  said.say({ type: 'chat', text: 'from one who said' });
+  await until(() => heard(other).includes('from one who said'), 'others hear');
+  await new Promise((r) => setTimeout(r, 200));
+  assert.deepEqual([heard(mute), heard(said), refused()], [[], ['from one who said'], 2]);
+  await s.stop();
+});

@@ -23,7 +23,7 @@ import { cityBuildings } from './buildings.ts';
 declare module '../feature.ts' {
   interface GameServices {
     /** By account: whether either of the two has blocked the other (the moderation feature). */
-    moderation: { blocked(a: string, b: string): boolean };
+    moderation: { blocked(a: string, b: string): boolean; cut(a: string, b: string): boolean };
   }
 }
 
@@ -69,13 +69,13 @@ const behind = new Set<number>();
  * How the rules take a player. Only what was loaded is kept: a guest without a ticket has no account. A guest with a
  * ticket has one, and is a visitor all the same.
  */
-export const joining = (p: Pick<Player, 'guest' | 'adult'>, saved: Saved | undefined) => ({
+export const joining = (p: Pick<Player, 'guest' | 'adult' | 'undeclared'>, saved: Saved | undefined) => ({
   ...saved,
   guest: !saved,
   visitor: p.guest,
   adult: p.adult,
   // The account service says it on the ticket (SRV-32).
-  undeclared: (p as { undeclared?: boolean }).undeclared,
+  undeclared: p.undeclared,
 });
 
 /** Somebody whose state cannot be read is not seated: taken for a newcomer, they would start with an empty wallet. */
@@ -121,6 +121,7 @@ const play: GameFeature = {
         store: saves?.store,
         // Asked each time: the moderation feature provides it, and says yes too while it cannot tell.
         blocked: (a, b) => ctx.find('moderation')?.blocked(a, b) ?? false,
+        cut: (a, b) => ctx.find('moderation')?.cut(a, b) ?? false,
         // A deed is saved with its business and renovations, so accounts may have both.
         keepsBusiness: true,
         keepsRenovation: true,

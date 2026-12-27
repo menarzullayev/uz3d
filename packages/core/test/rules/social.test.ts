@@ -26,8 +26,12 @@ function meeting(o: { adults?: boolean[]; xp?: number; balance?: number } = {}) 
   let now = START;
   /** Who has blocked whom, as `from>to`. */
   const blocks = new Set<string>();
+  /** Pairs whose blocks cannot be read just now, as `from>to`. */
+  const dark = new Set<string>();
+  const cut = (a: string, b: string) => blocks.has(`${a}>${b}`) || blocks.has(`${b}>${a}`);
   const play = createPlay({
-    blocked: (a, b) => blocks.has(`${a}>${b}`) || blocks.has(`${b}>${a}`),
+    blocked: (a, b) => cut(a, b) || dark.has(`${a}>${b}`) || dark.has(`${b}>${a}`),
+    cut,
     streets: streetsOf([{ line: [0, 0, 100, 0] }]),
     send: (id, events) => sent[id].push(...events),
     store: (c) => stored.push(c),
@@ -81,7 +85,24 @@ function meeting(o: { adults?: boolean[]; xp?: number; balance?: number } = {}) 
   const check = () => {
     for (const events of Object.values(sent)) for (const e of events) playEvent.parse(e);
   };
-  return { play, cars, say, last, refused, ask, give, befriend, balanceOf, pass, stored, sent, join, check, blocks };
+  return {
+    play,
+    cars,
+    say,
+    last,
+    refused,
+    ask,
+    give,
+    befriend,
+    balanceOf,
+    pass,
+    stored,
+    sent,
+    join,
+    check,
+    blocks,
+    dark,
+  };
 }
 
 test('whoever stands near is noticed across any line the city is divided by', () => {
@@ -193,14 +214,26 @@ test('a blocked friend gets no place in the very next message, and lifting the b
   assert.equal(m.stored.at(-1)?.friend, 'p1', 'a new yes of both is stored anew');
 });
 
+test('an outage hides friends and ends nothing, not even a friendship seen open before it', () => {
+  const m = meeting();
+  m.befriend();
+  m.pass(SOCIAL.every);
+  m.dark.add('p1>p2');
+  m.pass(SOCIAL.every);
+  assert.deepEqual([places(m, 1), places(m, 2)], [[], []]);
+  m.dark.clear();
+  m.pass(SOCIAL.every);
+  assert.deepEqual([places(m, 1), places(m, 2)], [[2], [1]]);
+});
+
 test('a friend whose blocks cannot be read yet is hidden, not forgotten', () => {
   const m = meeting();
   m.play.leave(2);
-  m.blocks.add('p1>p2');
+  m.dark.add('p1>p2');
   m.join(2, false, ['p1']);
   m.pass(SOCIAL.every);
   assert.deepEqual(places(m, 1) ?? [], []);
-  m.blocks.clear();
+  m.dark.clear();
   m.pass(SOCIAL.every);
   assert.deepEqual(places(m, 1), [2]);
 });
