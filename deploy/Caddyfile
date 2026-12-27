@@ -3,24 +3,56 @@
 {
 	auto_https off
 	admin off
+	# Port 81 is not published: only containers reach it, and the one that does is the tunnel. It alone is believed
+	# about who the client is (`server.sh tunnel check` tries this).
+	servers :81 {
+		trusted_proxies static private_ranges
+		client_ip_headers Cf-Connecting-Ip
+	}
 }
 
-:80 {
+:80, :81 {
 	encode zstd gzip
 	# nobody frames the game to steal clicks, and no file is guessed to be a script
 	header {
-		Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
 		X-Content-Type-Options nosniff
 	}
+	@house not vars {http.request.local.port} 81
+	header @house Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+	# The public comes in through the tunnel, on port 81 only: HTTPS only, nothing for search engines to list, and a
+	# page that loads nothing from anywhere else
+	# 'unsafe-eval': the texture decoder's worker builds its functions from text, and it has the page's policy
+	@public vars {http.request.local.port} 81
+	header @public {
+		Strict-Transport-Security max-age=31536000
+		X-Robots-Tag "noindex, nofollow"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+	}
+	@plain {
+		vars {http.request.local.port} 81
+		header X-Forwarded-Proto http
+	}
+	redir @plain https://{host}{uri} permanent
 	handle /ws {
-		reverse_proxy uz3d-game:4500
+		reverse_proxy uz3d-game:4500 {
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 	handle /health/game {
 		rewrite * /health
 		reverse_proxy uz3d-game:4500
 	}
+	# The staff's page and routes are for the network of the house: never through the tunnel, login or not. Inside the two
+	# handles, because a `respond` outside them is never reached.
 	handle_path /api/* {
-		reverse_proxy uz3d-api:4600
+		@staff {
+			vars {http.request.local.port} 81
+			path /mod /mod/* /staff /staff/*
+		}
+		respond @staff 404
+		reverse_proxy uz3d-api:4600 {
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 	# /assets/ holds both: the heavy files from outside the repository, and the built client's own scripts
 	@heavy {
@@ -29,9 +61,15 @@
 			root /heavy
 		}
 	}
+	# Kept for a year: an address that never gets other content, a city folder named by what is in it (publish.py)
+	# and the client's scripts, named by the build. Every other one is asked about each time. A missing file is
+	# never kept: a cache would hold the 404 for a year.
 	handle @heavy {
 		root * /heavy
-		header Cache-Control no-cache
+		@versioned path_regexp ^/assets/city/tas-[0-9]+-[0-9]+-[0-9a-f]{8}/
+		header @versioned Cache-Control "public, max-age=31536000, immutable"
+		@fixed not path_regexp ^/assets/city/tas-[0-9]+-[0-9]+-[0-9a-f]{8}/
+		header @fixed Cache-Control no-cache
 		# The city's list of tiles shrinks to a third, but is of a type that is not packed unless named.
 		@list path *.bin
 		encode @list zstd gzip {
@@ -40,7 +78,19 @@
 		file_server
 	}
 	handle {
+		@panel {
+			vars {http.request.local.port} 81
+			path /panel /panel/*
+		}
+		respond @panel 404
 		root * /srv
+		@built {
+			path /code/*
+			file
+		}
+		header @built Cache-Control "public, max-age=31536000, immutable"
+		@rest not path /code/*
+		header @rest Cache-Control no-cache
 		file_server
 	}
 }

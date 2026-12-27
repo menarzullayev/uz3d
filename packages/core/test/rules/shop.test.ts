@@ -229,4 +229,7 @@ test('an opening with a colour no longer sold is still shown, and the message st
   const old = { at: START - 40 * DAY, price: BOX.price, table: 'deadbeef', roll: 0.5, pool: ['gone'], code: 'gone' };
   // `shelf` reads every event through the schema the client reads it with.
   assert.deepEqual(counter({ openings: [old] }).shelf().box.history, [old]);
+  const long = 'g'.repeat(33);
+  assert.throws(() => counter({ openings: [{ ...old, code: long }] }).shelf());
+  assert.throws(() => counter({ openings: [{ ...old, pool: [long] }] }).shelf());
 });

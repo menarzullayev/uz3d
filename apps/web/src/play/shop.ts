@@ -46,11 +46,11 @@ export function createShopCard(
   opening.dataset.folds = ''; // what it unfolds is further down the panel
   const inside = add('div', card);
 
-  /** A colour's name; its code when it is sold no more and has no name. */
+  /** A colour's name; one sold no more has none, and is said so with its code. */
   const paint = (code: string) => {
     const key = `play.paint.${code}`;
     const name = t(key);
-    return name === key ? code : name;
+    return name === key ? t('play.box.retired', { paint: code }) : name;
   };
   const draw = () => {
     opening.textContent = t('play.shop.open');
@@ -71,6 +71,7 @@ export function createShopCard(
     const { box } = shelf;
     const odds = box.odds.map(([code, percent]) => `${paint(code)} ${percent}%`).join(', ');
     add('p', inside).textContent = t('play.box.odds', { odds });
+    add('p', inside).textContent = t('play.box.once', { count: shelf.paints.length });
     add('p', inside).textContent = t('play.box.limits', {
       day: box.spentDay,
       perDay: box.perDay,
