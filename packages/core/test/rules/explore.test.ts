@@ -50,6 +50,10 @@ test('a metro station pays less than a sight and joins the album only once found
   const shown = of(events, 'album')[0].places.map((q) => q.code);
   assert.ok(shown.includes('metro-chilonzor') && !shown.includes('metro-sergeli'));
   assert.deepEqual(of(t.photo(), 'photo'), [], 'a station is not photographed');
+  assert.ok(
+    of(events, 'goal').every((e) => e.step === 'find'),
+    'nor does it ask for a picture',
+  );
   assert.equal(PLACES.filter((q) => q.kind === 'metro').length, 50);
 });
 
