@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fold } from '@uz3d/i18n';
+import { startMap } from '../../src/ui/minimap.ts';
 import { openOnce } from '../../src/ui/open.ts';
 import { findCity, findPlaces, labelled, loadCity, readCity } from '../../src/ui/places.ts';
 import { boundsOf, fromOverview, tileStreets } from '../../src/ui/roads.ts';
@@ -87,6 +88,27 @@ test('a mark that stands is a way asked for; a cleared one, or one already reach
   waypoint.set(undefined, 0, 0);
   waypoint.set([5, 0], 0, 0); // where the car already is
   assert.equal(asked, 1);
+});
+
+test('the small map draws one line: the player’s own mark keeps the job’s to its sign', () => {
+  const drawn: string[] = [];
+  const pen: Record<string, unknown> = {};
+  const g = new Proxy(pen, {
+    get: (t, k: string) => t[k] ?? (k === 'stroke' ? () => drawn.push(`${t.strokeStyle}`) : () => {}),
+  });
+  Object.assign(globalThis, { devicePixelRatio: 1 });
+  const map = startMap({ clientWidth: 130, getContext: () => g } as unknown as HTMLCanvasElement, () => []);
+  const lines = () => {
+    drawn.length = 0;
+    map.draw(0, 0, 0);
+    return drawn.filter((colour) => colour === '#ffb100' || colour === '#2fd4c4');
+  };
+  map.show([50, 0], [0, 0, 50, 0]);
+  assert.deepEqual(lines(), ['#ffb100']);
+  map.mark([0, 50], [0, 0, 0, 50]);
+  assert.deepEqual(lines(), ['#2fd4c4']);
+  map.mark();
+  assert.deepEqual(lines(), ['#ffb100']);
 });
 
 test('a second press while a window is being fetched opens nothing more', async () => {
