@@ -1117,5 +1117,105 @@
         "date": "2026-12-25"
       }
     ]
+  },
+  "lm-metro-kosmonavtlar": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Kosmonavtlar bekati",
+      "ru": "Станция метро «Космонавтлар»",
+      "en": "Kosmonavtlar metro station"
+    },
+    "make": "kosmonavtlar",
+    "part": "hall",
+    "budget": [20000],
+    "texture": 1024,
+    "at": [-1254.5, 681.6],
+    "heading": -21.8,
+    "ground": 2.7,
+    "replaces": [],
+    "source": [
+      {
+        "title": "Kosmonavtlar station (own model, pipeline/assets/make/kosmonavtlar.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Platform line and entrance: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      },
+      {
+        "title": "Kosmonaut 1, Metrostation Kosmonavtlar in Taschkent.jpg",
+        "author": "Schokifaktor",
+        "url": "https://commons.wikimedia.org/wiki/File:Kosmonaut_1,_Metrostation_Kosmonavtlar_in_Taschkent.jpg",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Kosmonaut 2, Metrostation Kosmonavtlar in Taschkent.jpg",
+        "author": "Schokifaktor",
+        "url": "https://commons.wikimedia.org/wiki/File:Kosmonaut_2,_Metrostation_Kosmonavtlar_in_Taschkent.jpg",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Kosmonaut 3, Metrostation Kosmonavtlar in Taschkent.jpg",
+        "author": "Schokifaktor",
+        "url": "https://commons.wikimedia.org/wiki/File:Kosmonaut_3,_Metrostation_Kosmonavtlar_in_Taschkent.jpg",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Kosmonaut 5, Metrostation Kosmonavtlar in Taschkent.jpg",
+        "author": "Schokifaktor",
+        "url": "https://commons.wikimedia.org/wiki/File:Kosmonaut_5,_Metrostation_Kosmonavtlar_in_Taschkent.jpg",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Kosmonaut 6, Metrostation Kosmonavtlar in Taschkent.jpg",
+        "author": "Schokifaktor",
+        "url": "https://commons.wikimedia.org/wiki/File:Kosmonaut_6,_Metrostation_Kosmonavtlar_in_Taschkent.jpg",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Metro Taschkent - Walentina Wladimirowna Tereschkowa.jpg",
+        "author": "Schokifaktor",
+        "url": "https://commons.wikimedia.org/wiki/File:Metro_Taschkent_-_Walentina_Wladimirowna_Tereschkowa.jpg",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "lm-metro-kosmonavtlar-kirish": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Kosmonavtlar bekatiga kiriş",
+      "ru": "Вход на станцию «Космонавтлар»",
+      "en": "Kosmonavtlar station entrance"
+    },
+    "make": "kosmonavtlar",
+    "part": "street",
+    "budget": [1500],
+    "texture": 256,
+    "at": [-1310.6, 681.9],
+    "heading": -21.8,
+    "ground": 10.9,
+    "replaces": [],
+    "source": [
+      {
+        "title": "Kosmonavtlar station (own model, pipeline/assets/make/kosmonavtlar.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Platform line and entrance: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      },
+      {
+        "title": "Entrance photo (reference only)",
+        "author": "Virtual trip",
+        "url": "https://commons.wikimedia.org/w/index.php?search=Kosmonavtlar+metro+station+Tashkent",
+        "date": "2026-12-27"
+      }
+    ]
   }
 }

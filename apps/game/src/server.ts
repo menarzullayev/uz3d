@@ -55,6 +55,8 @@ interface Client {
   over(): void | Promise<void>;
   /** Finished when every feature has seen the player come in. */
   joined: Promise<unknown>;
+  /** Who is near, as last asked: it is asked every `NEAR_EVERY` ticks, their places are sent every tick. */
+  near?: Body[];
   /** Whom this client already knows by name, and in which look. */
   known: Map<number, { body: Body; look: number }>;
   /** Of those, who has left and this client has not been told of yet. */
@@ -65,6 +67,8 @@ interface Client {
 }
 type Socket = uWS.WebSocket<Client>;
 
+/** Who is near somebody is looked up every this many ticks: the search is most of a tick in a crowd. */
+const NEAR_EVERY = 3;
 const SLOW_PER_SECOND = 10;
 /** A chat line goes to everybody near, so it costs more than other messages. */
 const CHAT_COST = 5;
@@ -353,6 +357,8 @@ export async function startServer(o: Options) {
     for (const b of world.takeLeft())
       for (const ws of sockets) {
         const c = ws.getUserData();
+        const at = c.near?.indexOf(b) ?? -1;
+        if (at >= 0) c.near!.splice(at, 1);
         if (c.known.get(b.id)?.body !== b) continue;
         c.known.delete(b.id);
         c.gone.push(b.id);
@@ -369,19 +375,23 @@ export async function startServer(o: Options) {
       }
       if (!c.player) continue;
       const me = c.player.body;
-      const others = world.near(me);
-      const news = others.filter((b) => {
-        const k = c.known.get(b.id);
-        return !k || k.body !== b || k.look !== b.lookVersion;
-      });
       // What a slow reader did not get is not marked as told, so it is sent again. Who left is said first: the number
       // may already be a newcomer's.
       const told = !c.gone.length || send(ws, { type: 'gone', ids: c.gone });
       if (told) c.gone = [];
-      if (told && news.length && send(ws, { type: 'seen', list: news.map((b) => ({ id: b.id, ...b.look })) }))
-        for (const b of news) c.known.set(b.id, { body: b, look: b.lookVersion });
-      const n = writeSnapshot(out, { time, ack: me.ack, me, others });
-      ws.send(out.buffer.slice(0, n) as ArrayBuffer, true);
+      // the neighbours of a third of the players are looked up each tick
+      if (!c.near || (me.id + ticks) % NEAR_EVERY === 0) {
+        c.near = world.near(me).slice();
+        const news = c.near.filter((b) => {
+          const k = c.known.get(b.id);
+          return !k || k.body !== b || k.look !== b.lookVersion;
+        });
+        if (told && news.length && send(ws, { type: 'seen', list: news.map((b) => ({ id: b.id, ...b.look })) }))
+          for (const b of news) c.known.set(b.id, { body: b, look: b.lookVersion });
+      }
+      const n = writeSnapshot(out, { time, ack: me.ack, me, others: c.near });
+      // a view, not a copy: what cannot be written at once is copied by the library
+      ws.send(new Uint8Array(out.buffer, 0, n), true);
     }
     tickMs += (performance.now() - t - tickMs) * 0.05;
   };

@@ -134,6 +134,32 @@ test('two players see each other move, a teleport is refused, leaving is announc
   await until(() => server.world.bodies.size === 0, 'empty world');
 });
 
+test('who has left is in no later snapshot, though neighbours are looked up only now and then', async () => {
+  const a = await join();
+  // after the first tick, which looks up out of turn
+  await until(() => a.snapshot(), 'a first snapshot');
+  // a car put beside the player, and taken away as soon as the player is told of it: that was a tick that looked the
+  // neighbours up, so the two ticks after it go by the list kept from then
+  const car = server.world.add(12, 0.6, -20, 0, { name: '', kind: 'traffic', model: 'x' });
+  let after = 0;
+  let ghosts = 0;
+  let gone = false;
+  a.ws.addEventListener('message', (e) => {
+    const s = readSnapshot(e.data);
+    if (s && gone) {
+      after++;
+      if (s.others.some((o) => o.id === car.id)) ghosts++;
+    }
+    const m = readSlow(slowFromServer, e.data);
+    if (m?.type === 'seen' && m.list.some((l) => l.id === car.id)) server.world.remove(car.id);
+    if (m?.type === 'gone' && m.ids.includes(car.id)) gone = true;
+  });
+  await until(() => after >= 5, 'snapshots after the farewell');
+  assert.equal(ghosts, 0);
+  a.ws.close();
+  await until(() => server.world.bodies.size === 0, 'empty world');
+});
+
 test('the chosen car: others see model and paint, unknown models and a change on foot are refused', async () => {
   const a = await join();
   const b = await join();
@@ -351,6 +377,10 @@ test('a flood of steps, messages and chat gets nobody farther', async () => {
 test('an account is in the city once: the new session waits until the old one is saved', async () => {
   const seen: string[] = [];
   let n = 0;
+  let saved = () => {};
+  const saving = new Promise<void>((done) => {
+    saved = done;
+  });
   const s = await startServer({
     ...plain,
     identify: async () => ({ account: 'a-1', guest: false, name: 'Ali', adult: false }),
@@ -360,7 +390,7 @@ test('an account is in the city once: the new session waits until the old one is
         join: () => void seen.push(`load ${++n}`),
         async leave() {
           const k = n;
-          await new Promise((r) => setTimeout(r, 80));
+          await saving;
           seen.push(`saved ${k}`);
         },
       },
@@ -373,6 +403,10 @@ test('an account is in the city once: the new session waits until the old one is
     lines.push(c);
     await new Promise((r) => setTimeout(r, 25));
   }
+  // The first is saved only now, however slow this computer is: the second must have been sent away while it waited.
+  await until(() => lines[1].slow.some((m) => m.type === 'error' && m.code === 'elsewhere'), 'the second gives way');
+  assert.deepEqual(seen, ['load 1']);
+  saved();
   await until(() => lines[2].slow.some((m) => m.type === 'welcome'), 'the newest session is in');
   assert.deepEqual(seen, ['load 1', 'saved 1', 'load 2']);
   assert.equal(s.world.bodies.size, 1);

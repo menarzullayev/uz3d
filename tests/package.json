@@ -5,7 +5,8 @@
   "scripts": {
     "test": "node --test nightly.test.mjs security/hostile.test.ts",
     "smoke": "node --test --test-concurrency=1 --test-reporter=spec smoke/smoke.test.ts smoke/net.test.ts",
-    "types": "tsc --noEmit"
+    "types": "tsc --noEmit",
+    "visual": "node visual/diff.ts"
   },
   "devDependencies": {
     "@types/node": "catalog:",
