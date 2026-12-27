@@ -44,7 +44,7 @@ try {
     { encoding: 'utf8' },
   );
   if (migrate.status !== 0) throw new Error(`migrations failed:\n${migrate.stdout}${migrate.stderr}`);
-  // the servers' own roles (migration 0014): the tests run each server as its role, as a deployment does
+  // the servers' own roles (migration 0015): the tests run each server as its role, as a deployment does
   const logins = `alter role uz3d_api login password '${password}'; alter role uz3d_game login password '${password}';`;
   execFileSync('docker', ['exec', '-i', name, 'psql', '-qv', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'uz3d'], {
     input: logins,

@@ -15,7 +15,7 @@ import { Privacy } from '../dist/privacy.js';
 import { issuer } from '../dist/providers.js';
 
 // the server as its own role, the test's own hands as the superuser
-process.env.DATABASE_URL = process.env.TEST_API_DATABASE_URL ?? process.env.TEST_DATABASE_URL;
+process.env.DATABASE_URL = process.env.TEST_API_DATABASE_URL;
 assert.ok(process.env.DATABASE_URL, 'run through `pnpm test`, which starts the database');
 
 const keys = await generateKeyPair('RS256', { extractable: true });
@@ -454,7 +454,7 @@ test('what the game still holds about a removed account is not written back', as
   await privacy.sweep();
   assert.equal((await friendships()).length, 0, 'gone with the account');
   const file = path.join(mkdtempSync(path.join(tmpdir(), 'uz3d-')), 'journal.jsonl');
-  const saves = await openSaves(process.env.TEST_GAME_DATABASE_URL ?? process.env.TEST_DATABASE_URL, file);
+  const saves = await openSaves(process.env.TEST_GAME_DATABASE_URL, file);
   const p = await playerId(a.id);
   saves.keep(a.id, [1, 0, 1, 0]);
   saves.store({ player: friend.id, rows: [], friend: a.id });

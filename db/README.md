@@ -20,7 +20,7 @@ PostgreSQL 18 + PostGIS + pgvector (`db/Dockerfile`).
 
 ## Serverlarning rollari
 
-API va öyin serveri bazaga `postgres` bölib emas, öz roli bilan ulanadi (`uz3d_api`, `uz3d_game`, migratsiya 0014).
+API va öyin serveri bazaga `postgres` bölib emas, öz roli bilan ulanadi (`uz3d_api`, `uz3d_game`, migratsiya 0015).
 Har rolga faqat serverning kodi qiladigan iş berilgan: jadval, kerak joyda ustun. Rol hech narsa yarata va öçira
 olmaydi. `postgres` faqat migratsiya va zaxira uçun.
 
@@ -30,6 +30,8 @@ olmaydi. `postgres` faqat migratsiya va zaxira uçun.
   `grant` yoziladi. Trigger, `on conflict`, `returning` va `for update` ham ruxsat söraydi.
 - Zaxirani toza bazaga (yangi server yoki tiklaş maşqi) tiklaşdan oldin rollar yaratiladi, aks holda `pg_restore`
   töxtaydi: `create role uz3d_api; create role uz3d_game;`
+- Server buzib kirilgan deb gumon qilinsa: `alter role uz3d_api reset all;` va yangi parol (`uz3d_game` ham). Rol öz
+  paroli va sozlamasini özgartira oladi.
 
 ## Serverda qöllaş
 

@@ -11,7 +11,7 @@ import { tiyin } from '../dist/click.js';
 import { configuredShop } from '../dist/pay.js';
 
 // the server as its own role, the test's own hands as the superuser
-process.env.DATABASE_URL = process.env.TEST_API_DATABASE_URL ?? process.env.TEST_DATABASE_URL;
+process.env.DATABASE_URL = process.env.TEST_API_DATABASE_URL;
 assert.ok(process.env.DATABASE_URL, 'run through `pnpm test`, which starts the database');
 const secret = () => randomBytes(18).toString('hex');
 const KEYS = {

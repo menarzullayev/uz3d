@@ -12,8 +12,8 @@ import { connect, until } from '../client.ts';
 
 // the features as the game server's own role, the test's own hands as the superuser
 const admin = process.env.TEST_DATABASE_URL!;
-const url = process.env.TEST_GAME_DATABASE_URL ?? admin;
-assert.ok(admin, 'run through `pnpm test`, which starts the database');
+const url = process.env.TEST_GAME_DATABASE_URL!;
+assert.ok(admin && url, 'run through `pnpm test`, which starts the database');
 const db = new pg.Client({ connectionString: admin });
 let server: Awaited<ReturnType<typeof startServer>>;
 let service: GameServices['moderation'];

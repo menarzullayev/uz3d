@@ -3180,4 +3180,4 @@ export interface DB {
 }
 
 /** The migration these types were made from. */
-export const SCHEMA = '0014_db_roles';
+export const SCHEMA = '0015_db_roles';

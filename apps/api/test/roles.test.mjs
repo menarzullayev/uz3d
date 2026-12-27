@@ -1,4 +1,4 @@
-// What the two servers' database roles may not do, tried on their own connections (migration 0014). That they may do
+// What the two servers' database roles may not do, tried on their own connections (migration 0015). That they may do
 // all their work is proven by every other test here and in apps/game/test/db, which run the servers as these roles.
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
@@ -40,6 +40,15 @@ const NOT = {
     'update game.wallet set balance = 1000000',
     'insert into iam.account_role default values',
     'delete from pay.ledger_entry',
+    // whose a player is and what they earned, what a payment was for, and when a thing happened
+    'update game.player set account_id = id',
+    'update game.player set xp = 1000000',
+    'update pay.payment set amount = 1',
+    'update pay.purchase set total = 1',
+    'update pay.purchase set account_id = id',
+    'update pay.entitlement set active = active',
+    'insert into iam.audit (action, at) values (null, now())',
+    'insert into pay.ledger_entry (booked_at) values (now())',
   ],
   game: [
     // of the account server's tables only what a rule asks
@@ -57,6 +66,11 @@ const NOT = {
     'delete from social.report',
     'update social.report set target_account_id = reporter_id',
     'update game.player set account_id = id',
+    // a balance moves only by a ledger entry, also for one who sets the flag the guard looks at
+    "select set_config('game.wallet_entry', 'on', false); update game.wallet set balance = 1000000",
+    'insert into game.wallet (player_id, coin_id, balance) values (null, null, 1000000)',
+    'update game.loot_box_version set version = 9',
+    'update game.loot_drop set probability = 1',
   ],
 };
 
