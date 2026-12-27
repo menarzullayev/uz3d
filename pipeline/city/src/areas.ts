@@ -38,6 +38,8 @@ export interface Areas {
   /** Outer rings of the markets (a market mapped as a point is a ring of one) and of the parks and gardens. */
   markets?: number[][];
   parks?: number[][];
+  /** Outer rings of the shopping centres and hotels. */
+  centres?: number[][];
 }
 
 /** Width of a water course that says nothing about itself, metres. */
@@ -104,7 +106,8 @@ function stopPlace(type: string, coordinates: ReturnType<typeof JSON.parse>, tag
   const play = tags.leisure === 'playground';
   const market = tags.amenity === 'marketplace';
   const park = /^(park|garden)$/.test(tags.leisure ?? '');
-  if (!(choyxona || atm || play || market || park)) return;
+  const centre = tags.shop === 'mall' || tags.tourism === 'hotel';
+  if (!(choyxona || atm || play || market || park || centre)) return;
   const ring: [number, number][] =
     type === 'Point' ? [coordinates] : (type === 'Polygon' ? coordinates[0] : coordinates[0][0]).slice(0, -1);
   const at = flat(ring, false);
@@ -114,6 +117,7 @@ function stopPlace(type: string, coordinates: ReturnType<typeof JSON.parse>, tag
   if (play) (out.playgrounds ??= []).push(...middle);
   if (market) (out.markets ??= []).push(at);
   if (park && type !== 'Point') (out.parks ??= []).push(at);
+  if (centre && type !== 'Point') (out.centres ??= []).push(at);
 }
 
 /** Adds what one line of `osmium export -f geojsonseq` holds. */
@@ -204,6 +208,7 @@ async function main() {
     'nw/amenity=atm',
     'nwr/leisure=playground',
     'n/amenity=marketplace',
+    'wr/tourism=hotel',
   ];
   docker(work, [
     'sh',

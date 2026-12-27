@@ -8,3 +8,16 @@ export function stageOf(step: string | undefined, live: boolean, moved: number):
   if (step !== 'job') return 'all'; // somebody who has been paid, or has played before
   return !live && moved < DRIVE_FIRST ? 'drive' : 'first';
 }
+
+/** A finger has no keys: "(T)" is left out of what is said. */
+export const withoutKeys = (said: string) => said.replace(/ \([A-Z]\)/g, '');
+
+/** These steps say in their sentence which key to press, so a finger has its own words for them. */
+export const TOUCH_STEPS: readonly (string | undefined)[] = ['drive', 'photo'];
+
+/**
+ * Until the first pay the card asks one thing. A warning that cost nothing does not go under it: it comes with a later
+ * offence, when the job is under way.
+ */
+export const holdsBack = (free: boolean, stage: string | undefined, job: string | undefined) =>
+  free && stage !== 'all' && job !== 'accepted' && job !== 'picked_up';

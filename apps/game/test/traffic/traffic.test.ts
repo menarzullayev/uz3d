@@ -539,6 +539,64 @@ test('the pavement beside a place is the first spot off every road to its right'
   assert.deepEqual(kerb(100, -8, Math.PI / 2 + Math.PI, 1)!.map(Math.round), [100, -9]);
 });
 
+test('a bus asked to pull in stops soon outside a junction, opens its doors and goes on', () => {
+  const at = { a: [0, 0] as [number, number], b: [1500, 0] as [number, number] };
+  const roads = new Roads([road('a', 'b', at, [2, 2], 'primary')]);
+  const [out, back] = ['a', 'b'].map((from) => roads.ways.find((w) => w.from === from)!);
+  const t = new Traffic({
+    roads,
+    models: fleet(),
+    count: 5,
+    seed: 3,
+    // No stop of its own: whatever opens its doors is the asking.
+    lines: [{ ways: [out, back], stops: [] }],
+  });
+  const i = t.cars.findIndex((c) => c.route),
+    bus = t.cars[i];
+  for (let tick = 0; tick < 15 * 10; tick++) t.step(1 / 15);
+  const from = bus.odo;
+  let opened: number | undefined;
+  for (let tick = 0; tick < 15 * 40; tick++) {
+    if (opened === undefined) t.pullIn(i);
+    t.step(1 / 15);
+    if (bus.route!.waited > 0) opened ??= bus.odo;
+  }
+  assert.ok(opened !== undefined && opened - from < 250, `${from} -> ${opened}`);
+  assert.ok(bus.odo > opened + 20 && !bus.route!.waited, 'on its way again');
+});
+
+test('a pull-in is never where the bus would stand in a junction', () => {
+  const at = {
+    a: [0, 0] as [number, number],
+    b: [200, 0] as [number, number],
+    c: [216, 0] as [number, number],
+    d: [500, 0] as [number, number],
+    e: [200, 200] as [number, number],
+    f: [216, 200] as [number, number],
+  };
+  const roads = new Roads(
+    ['ab', 'bc', 'cd', 'be', 'cf'].map(([x, y]) => road(x as 'a', y as 'a', at, [2, 2], 'primary')),
+  );
+  const way = (from: string, to: string) => roads.ways.find((w) => w.from === from && w.to === to)!;
+  const ways = [way('a', 'b'), way('b', 'c'), way('c', 'd'), way('d', 'c'), way('c', 'b'), way('b', 'a')];
+  const t = new Traffic({ roads, models: fleet(), count: 5, seed: 3, lines: [{ ways, stops: [] }] });
+  const i = t.cars.findIndex((c) => c.route),
+    bus = t.cars[i];
+  let asked = 0;
+  for (let tick = 0; tick < 15 * 200; tick++) {
+    t.step(1 / 15);
+    bus.route!.halts.length = 0;
+    t.pullIn(i);
+    const halt = bus.route!.halts[0];
+    bus.route!.halts.length = 0;
+    if (!halt) continue;
+    asked++;
+    const inside = bus.zones.find((z) => halt.at > z.from && halt.at - bus.model.length < z.to);
+    assert.ok(!inside, `front at ${halt.at}, junction ${inside?.from} - ${inside?.to}`);
+  }
+  assert.ok(asked > 500, `${asked}`);
+});
+
 test('a long stretch with no listed stop is given stops, where the map has one of any route first', () => {
   const at = Object.fromEntries(Array.from({ length: 31 }, (_, i) => [`n${i}`, [i * 200, 0] as [number, number]]));
   const roads = new Roads(Array.from({ length: 30 }, (_, i) => road(`n${i}`, `n${i + 1}`, at, [2, 2], 'primary')));

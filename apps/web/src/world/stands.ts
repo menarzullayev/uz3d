@@ -60,7 +60,7 @@ export function startStands(ctx: Ctx, city: CityIndex, assets: string) {
   const entries = new Map(
     Object.values(
       import.meta.glob<AssetEntry>(
-        '../../../../assets/registry/prop-{playground,playground-2,power,power-2,atm,atm-2,tapchan,tapchan-2,melon,melon-2,gate}.json',
+        '../../../../assets/registry/prop-{playground,playground-2,power,power-2,atm,atm-2,tapchan,tapchan-2,melon,melon-2,gate,ev}.json',
         { eager: true, import: 'default' },
       ),
     ).map((entry) => [entry.code, entry]),

@@ -3,23 +3,28 @@
 // at bazaars and along the big roads out of town. The client draws team art's models at these places.
 import { densify, type Road } from './lift.ts';
 import type { Building } from './merge.ts';
+import { blankSpots } from './mesh.ts';
 import { covered } from './plant.ts';
 import { minRect } from './shapes.ts';
 import { lineIndex, type Piece, toPiece, type Wall, ways } from './walls.ts';
 
-/** Team art's codes, in the order stands.json names them; with the room each takes around its middle, metres. */
+/**
+ * Team art's codes, in the order the `props` layer names them; with the room each takes around its middle, and half its
+ * width and depth on the ground, metres (a pole's arms are high up).
+ */
 export const STANDS = [
-  ['prop-playground', 4.2],
-  ['prop-playground-2', 3.6],
-  ['prop-power', 0.55],
-  ['prop-power-2', 0.4],
-  ['prop-atm', 0.6],
-  ['prop-atm-2', 0.5],
-  ['prop-tapchan', 1.5],
-  ['prop-tapchan-2', 1.7],
-  ['prop-melon', 1.4],
-  ['prop-melon-2', 1.4],
-  ['prop-gate', 2],
+  ['prop-playground', 4.2, 3.72, 1.97],
+  ['prop-playground-2', 3.6, 3.07, 1.83],
+  ['prop-power', 0.55, 0.75, 0.45],
+  ['prop-power-2', 0.4, 0.2, 0.2],
+  ['prop-atm', 0.6, 0.45, 0.45],
+  ['prop-atm-2', 0.5, 0.33, 0.32],
+  ['prop-tapchan', 1.55, 1.1, 1.1],
+  ['prop-tapchan-2', 1.8, 1.27, 1.27],
+  ['prop-melon', 1.45, 1.34, 0.58],
+  ['prop-melon-2', 1.45, 1.31, 0.58],
+  ['prop-gate', 2, 1.98, 0.4],
+  ['prop-ev', 2.9, 1.25, 2.67],
 ] as const;
 const kind = (code: (typeof STANDS)[number][0]) => STANDS.findIndex(([c]) => c === code);
 
@@ -49,6 +54,40 @@ export interface Ground {
   parks: number[][];
   /** Bus stops, x, z pairs: a gate beside one is worth a model, like one beside a choyxona. */
   stops: number[];
+  /** The buildings whose walls the city draws: a cash machine stands against one. */
+  faces: Building[];
+  /** Outer rings of the shopping centres and hotels. */
+  centres: number[][];
+}
+
+/** How many of the largest centres and hotels have a charging point. */
+const CHARGERS = 8;
+
+/** The middle and eight points round the edge of the ground a stand covers. */
+function footing({ kind: k, x, z, nx, nz }: Stand): [number, number][] {
+  const [, , wide, deep] = STANDS[k];
+  return [-1, 0, 1].flatMap((a) =>
+    [-1, 0, 1].map((b): [number, number] => [x + a * -nz * wide + b * nx * deep, z + a * nx * wide + b * nz * deep]),
+  );
+}
+
+/** How many stands cover a carriageway or a footway on the ground, and how many a building. */
+export function misplaced(list: Stand[], roads: Road[], buildings: Building[]) {
+  const near = lineIndex(
+    ways(
+      roads.filter((r) => !r.bridge),
+      0,
+      0,
+    ),
+  );
+  const inside = covered(
+    buildings.filter((b) => !b.from).map((b) => b.rings),
+    0,
+  );
+  return {
+    onWay: list.filter((s) => footing(s).some(([x, z]) => near(x, z).some((p) => toPiece(x, z, p) < p[4]))).length,
+    inBuilding: list.filter((s) => footing(s).some(([x, z]) => inside(x, z))).length,
+  };
 }
 
 const hash = (text: string) => {
@@ -61,6 +100,8 @@ const BIG_ROAD = /^(trunk|primary)$/;
 /** Metres between the poles of a street, and how many of them go to a transformer. */
 const POLES = 35;
 const TRANSFORMER = 10;
+/** How far from a bank or a bazaar the wall its machine stands against may be, metres. */
+const NEAR_WALL = 25;
 /** Farther from the middle of the city than this a big road is out of town. */
 const TOWN = 9000;
 /** Square metres from which a park has a playground. */
@@ -102,12 +143,67 @@ export function stands(g: Ground): Stand[] {
     if (list) list.push(stand);
     else taken.set(key, [stand]);
   };
+  const ways0 = lineIndex(
+    ways(
+      g.roads.filter((r) => !r.bridge),
+      0,
+      0,
+    ),
+  );
+  const built = covered(
+    g.buildings.filter((b) => !b.from).map((b) => b.rings),
+    0,
+  );
+  /** Whether the ground it covers is off every way and out of every building. */
+  const fits = (stand: Stand) =>
+    footing(stand).every(([x, z]) => !built(x, z) && !ways0(x, z).some((p) => toPiece(x, z, p) < p[4]));
   const put = (code: (typeof STANDS)[number][0], x: number, z: number, nx: number, nz: number) => {
     const k = kind(code);
-    if (!free(x, z, STANDS[k][1])) return false;
     const length = Math.hypot(nx, nz) || 1;
-    add({ kind: k, x, z, nx: nx / length, nz: nz / length });
+    const stand = { kind: k, x, z, nx: nx / length, nz: nz / length };
+    if (!free(x, z, STANDS[k][1]) || !fits(stand)) return false;
+    add(stand);
     return true;
+  };
+
+  const fronts = new Map<string, Building[]>();
+  for (const b of g.faces) {
+    const key = cell(b.rings[0][0], b.rings[0][1]);
+    const list = fronts.get(key);
+    if (list) list.push(b);
+    else fronts.set(key, [b]);
+  }
+  /**
+   * A cash machine or a terminal with its back to a wall near a place, on the street side of it, before no window and no
+   * door. Says whether there was such a wall.
+   */
+  const atWall = (x: number, z: number, code: 'prop-atm' | 'prop-atm-2') => {
+    const k = kind(code);
+    const [, , wide, deep] = STANDS[k];
+    const spots: { stand: Stand; d: number }[] = [];
+    for (let dx = -64; dx <= 64; dx += 64)
+      for (let dz = -64; dz <= 64; dz += 64)
+        for (const b of fronts.get(cell(x + dx, z + dz)) ?? [])
+          for (const [wx, wz, nx, nz] of blankSpots(b, wide)) {
+            const d = Math.hypot(wx - x, wz - z);
+            if (d > NEAR_WALL) continue;
+            const stand = { kind: k, x: wx + nx * (deep + 0.05), z: wz + nz * (deep + 0.05), nx, nz };
+            spots.push({ stand, d });
+          }
+    spots.sort((a, b) => a.d - b.d);
+    for (const { stand } of spots) {
+      const street = toStreet(stand.x, stand.z);
+      if (!street || stand.nx * street[0] + stand.nz * street[1] < 0.5) continue;
+      // Its back is at the wall, so the room around it is looked at in front only.
+      if (!fits(stand)) continue;
+      if (wallsNear(stand.x, stand.z).some((p) => toPiece(stand.x, stand.z, p) < wide + 0.2)) continue;
+      if (spotted(stand.x, stand.z).some((p) => toPiece(stand.x, stand.z, p) < p[4] - 5 + wide + 0.2)) continue;
+      const close = (s: Stand) => Math.hypot(s.x - stand.x, s.z - stand.z) < wide + STANDS[s.kind][1];
+      if ((taken.get(cell(stand.x, stand.z)) ?? []).some(close)) continue;
+      add(stand);
+      return true;
+    }
+    return false;
   };
 
   const drives = lineIndex(
@@ -176,24 +272,43 @@ export function stands(g: Ground): Stand[] {
 
   // The places of the map first: what is added of our own keeps clear of them.
   for (const [x, z] of pairs(g.playgrounds)) byPlace(x, z, [(x + z) & 1 ? 'prop-playground-2' : 'prop-playground'], 0);
-  for (const [x, z] of pairs(g.atms)) byPlace(x, z, [(x + z) & 1 ? 'prop-atm-2' : 'prop-atm'], 0);
+  for (const [x, z] of pairs(g.atms)) atWall(x, z, (x + z) & 1 ? 'prop-atm-2' : 'prop-atm');
   for (const [x, z] of pairs(g.choyxonas)) byPlace(x, z, ['prop-tapchan', 'prop-tapchan-2'], 3.6);
   for (const ring of g.markets) {
     // At the corners of the market, the ones nearest a street first, until there is room.
     const off = ([x, z]: number[]) => Math.min(...drives(x, z).map((p) => toPiece(x, z, p)), 1000);
     const corners = pairs(ring).sort((a, b) => off(a) - off(b));
     corners.some(([x, z]) => byPlace(x, z, ['prop-melon', 'prop-melon-2', 'prop-melon'], 3));
-    corners.some(([x, z]) => byPlace(x, z, ['prop-atm-2'], 0));
+    corners.some(([x, z]) => atWall(x, z, 'prop-atm-2'));
+  }
+
+  // A charging point at the street side of the largest centres and hotels, its bay towards the street.
+  const size = (ring: number[]) => {
+    let sum = 0;
+    for (let i = 0; i < ring.length; i += 2) {
+      const j = (i + 2) % ring.length;
+      sum += ring[i] * ring[j + 1] - ring[j] * ring[i + 1];
+    }
+    return sum / 2;
+  };
+  let chargers = 0;
+  for (const ring of [...g.centres].sort((a, b) => Math.abs(size(b)) - Math.abs(size(a)))) {
+    const turn = Math.sign(size(ring));
+    const stood = pairs(ring).some(([ax, az], i, all) => {
+      const [bx, bz] = all[(i + 1) % all.length];
+      const length = Math.hypot(bx - ax, bz - az);
+      if (length < 6) return false;
+      const [nx, nz] = [(turn * (bz - az)) / length, (turn * (ax - bx)) / length];
+      const [x, z] = [(ax + bx) / 2 + nx * 3.2, (az + bz) / 2 + nz * 3.2];
+      const street = toStreet(x, z);
+      return !!street && nx * street[0] + nz * street[1] > 0.5 && put('prop-ev', x, z, nx, nz);
+    });
+    if (stood && ++chargers === CHARGERS) break;
   }
 
   // A playground in every park of some size that the map gives none.
   for (const ring of g.parks) {
-    let area = 0;
-    for (let i = 0; i < ring.length; i += 2) {
-      const j = (i + 2) % ring.length;
-      area += ring[i] * ring[j + 1] - ring[j] * ring[i + 1];
-    }
-    if (Math.abs(area) < 2 * PARK) continue;
+    if (Math.abs(size(ring)) < PARK) continue;
     const within = covered([[ring]], 0);
     if (pairs(g.playgrounds).some(([x, z]) => within(x, z))) continue;
     const corners = pairs(ring);
