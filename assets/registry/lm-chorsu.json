@@ -10,65 +10,65 @@
     "low": [
       {
         "path": "landmarks/lm-chorsu/low-0.glb",
-        "bytes": 56164,
-        "sha256": "9c8842f1a44e2906af3dd0f892cb528e1d824258eb1ee1f12d9b0e9627a4bda1",
-        "triangles": 7008
+        "bytes": 60952,
+        "sha256": "5c0ea8385b621f433545c3ad03911d129d39f0dcaa44b5df3dac763de3d1a8dd",
+        "triangles": 7544
       },
       {
         "path": "landmarks/lm-chorsu/low-1.glb",
-        "bytes": 29036,
-        "sha256": "91c121598f7f3b9d95dc2257c26b91b8ad975b90fc0562879fe497351cce8579",
-        "triangles": 2944
+        "bytes": 33796,
+        "sha256": "589d21d840fa6a035355714ec871f6c5ea649306d4b4c13639dc03f2ed950213",
+        "triangles": 3480
       },
       {
         "path": "landmarks/lm-chorsu/low-2.glb",
-        "bytes": 5372,
-        "sha256": "8f1948bd14c73eaf98f847d94e5b6e6d9a038439774c38384fbbaab59baec493",
+        "bytes": 5400,
+        "sha256": "47a5a8742683cae9c18344000f2ab83610d744fefaaca83884633da0e10a45fc",
         "triangles": 368
       }
     ],
     "mid": [
       {
         "path": "landmarks/lm-chorsu/low-0.glb",
-        "bytes": 56164,
-        "sha256": "9c8842f1a44e2906af3dd0f892cb528e1d824258eb1ee1f12d9b0e9627a4bda1",
-        "triangles": 7008
+        "bytes": 60952,
+        "sha256": "5c0ea8385b621f433545c3ad03911d129d39f0dcaa44b5df3dac763de3d1a8dd",
+        "triangles": 7544
       },
       {
         "path": "landmarks/lm-chorsu/low-1.glb",
-        "bytes": 29036,
-        "sha256": "91c121598f7f3b9d95dc2257c26b91b8ad975b90fc0562879fe497351cce8579",
-        "triangles": 2944
+        "bytes": 33796,
+        "sha256": "589d21d840fa6a035355714ec871f6c5ea649306d4b4c13639dc03f2ed950213",
+        "triangles": 3480
       },
       {
         "path": "landmarks/lm-chorsu/low-2.glb",
-        "bytes": 5372,
-        "sha256": "8f1948bd14c73eaf98f847d94e5b6e6d9a038439774c38384fbbaab59baec493",
+        "bytes": 5400,
+        "sha256": "47a5a8742683cae9c18344000f2ab83610d744fefaaca83884633da0e10a45fc",
         "triangles": 368
       }
     ],
     "high": [
       {
         "path": "landmarks/lm-chorsu/low-0.glb",
-        "bytes": 56164,
-        "sha256": "9c8842f1a44e2906af3dd0f892cb528e1d824258eb1ee1f12d9b0e9627a4bda1",
-        "triangles": 7008
+        "bytes": 60952,
+        "sha256": "5c0ea8385b621f433545c3ad03911d129d39f0dcaa44b5df3dac763de3d1a8dd",
+        "triangles": 7544
       },
       {
         "path": "landmarks/lm-chorsu/low-1.glb",
-        "bytes": 29036,
-        "sha256": "91c121598f7f3b9d95dc2257c26b91b8ad975b90fc0562879fe497351cce8579",
-        "triangles": 2944
+        "bytes": 33796,
+        "sha256": "589d21d840fa6a035355714ec871f6c5ea649306d4b4c13639dc03f2ed950213",
+        "triangles": 3480
       },
       {
         "path": "landmarks/lm-chorsu/low-2.glb",
-        "bytes": 5372,
-        "sha256": "8f1948bd14c73eaf98f847d94e5b6e6d9a038439774c38384fbbaab59baec493",
+        "bytes": 5400,
+        "sha256": "47a5a8742683cae9c18344000f2ab83610d744fefaaca83884633da0e10a45fc",
         "triangles": 368
       }
     ]
   },
-  "size": [93, 93, 38.4],
+  "size": [91.427, 91.471, 38.4],
   "place": {
     "lon": 69.23510997655328,
     "lat": 41.32677847709921,
