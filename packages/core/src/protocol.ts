@@ -204,6 +204,7 @@ export const slowFromServer = z.discriminatedUnion('type', [
   z.object({ type: z.literal('seen'), list: z.array(appearance) }),
   z.object({ type: z.literal('gone'), ids: z.array(z.number().int()) }),
   z.object({ type: z.literal('chat'), from: z.number().int(), text: z.string() }),
+  /** `server` is Unix time in ms: what goes by the clock for everybody, such as traffic lights, goes by this one. */
   z.object({ type: z.literal('pong'), at: z.number(), server: z.number() }),
   z.object({ type: z.literal('play'), events: z.array(playEvent) }),
   z.object({ type: z.literal('error'), code: z.string() }),

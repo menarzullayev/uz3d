@@ -276,7 +276,7 @@ export async function startServer(o: Options) {
       if (m.type === 'hello') return void hello(ws, c, m);
       const { player } = c;
       if (!player) return void send(ws, { type: 'error', code: 'hello-first' });
-      if (m.type === 'ping') return void send(ws, { type: 'pong', at: m.at, server: clock() });
+      if (m.type === 'ping') return void send(ws, { type: 'pong', at: m.at, server: Date.now() });
       if (m.type === 'chat') {
         c.slowLeft -= CHAT_COST - 1;
         const packet = writeSlow({ type: 'chat', from: player.body.id, text: m.text });

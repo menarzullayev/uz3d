@@ -30,6 +30,7 @@ let gas = false;
 
 const audio: Feature = {
   name: 'audio',
+  late: true,
   after: ['vehicles'], // this frame's speed, not the last one's
   start(ctx) {
     let volume = remembered();

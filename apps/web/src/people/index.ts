@@ -21,6 +21,7 @@ let others: (() => void) | undefined;
 
 export const people: Feature = {
   name: 'people',
+  late: true,
   // After the car, so that on foot the camera and `player` are the person's.
   after: ['world', 'vehicles'],
   async start(ctx) {
