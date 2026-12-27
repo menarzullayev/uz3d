@@ -15,9 +15,11 @@ const entries = new Map(
   ).map((entry) => [entry.code, entry]),
 );
 /** Trees of one kind per detail level, for each tier: what the graphics of such a device draws with ease. */
-const CAPS = { low: [15, 120, 1200], mid: [50, 500, 4000], high: [100, 1000, 8000] } as const;
+const CAPS = { low: [6, 40, 800], mid: [25, 200, 2000], high: [60, 600, 6000] } as const;
 /** Tree files asked for at a time: the tiles of the ground come first. */
 const AT_ONCE = 3;
+/** Milliseconds before a file that failed is asked for again. */
+const RETRY = 10_000;
 
 interface Part {
   mesh: THREE.InstancedMesh;
@@ -35,9 +37,17 @@ export function startTrees(ctx: Ctx, manifest: CityManifest, assets: string) {
   const loader = new GLTFLoader();
   const groves = new Map<string, Grove>();
   const coming = new Set<string>();
+  /** When each tile file that failed may be tried again. */
+  const later = new Map<string, number>();
   /** For each kind, one part a detail level; empty while its model is on the way. */
   const kinds = new Map<string, Part[]>();
   let stale = true;
+
+  const load = (kind: string) =>
+    model(kind).catch((e) => {
+      console.error(kind, e);
+      setTimeout(load, RETRY, kind);
+    });
 
   async function model(kind: string) {
     const entry = entries.get(kind);
@@ -82,7 +92,7 @@ export function startTrees(ctx: Ctx, manifest: CityManifest, assets: string) {
       grove.set(o.name, places);
       if (!kinds.has(o.name)) {
         kinds.set(o.name, []);
-        model(o.name).catch((e) => console.error(o.name, e));
+        load(o.name);
       }
     });
     groves.set(key, grove);
@@ -102,11 +112,13 @@ export function startTrees(ctx: Ctx, manifest: CityManifest, assets: string) {
     near.sort((a, b) => a[0] - b[0]);
     for (const [, key] of near) {
       if (coming.size >= AT_ONCE) break;
-      if (groves.has(key) || coming.has(key)) continue;
+      if (groves.has(key) || coming.has(key) || (later.get(key) ?? 0) > performance.now()) continue;
       coming.add(key);
-      // shortcut: a file that fails is asked for again at the next look, four times a second at most.
       fetchGrove(key)
-        .catch((e) => console.error(`trees ${key}`, e))
+        .catch((e) => {
+          console.error(`trees ${key}`, e);
+          later.set(key, performance.now() + RETRY);
+        })
         .finally(() => coming.delete(key));
     }
     for (const key of groves.keys()) if (distance(parseTileKey(key), px, pz) > far + 2 * tile) groves.delete(key);
@@ -133,6 +145,10 @@ export function startTrees(ctx: Ctx, manifest: CityManifest, assets: string) {
     for (const [kind, parts] of kinds)
       for (const [level, { mesh }] of parts.entries()) {
         mesh.count = counts.get(kind)?.[level] ?? 0;
+        // Only what is drawn goes to the graphics card again (a range of zero would mean all of it).
+        if (!mesh.count) continue;
+        mesh.instanceMatrix.clearUpdateRanges();
+        mesh.instanceMatrix.addUpdateRange(0, mesh.count * 16);
         mesh.instanceMatrix.needsUpdate = true;
       }
   }

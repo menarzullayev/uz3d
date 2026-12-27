@@ -320,7 +320,8 @@ export function startArea(tiles: Iterable<[TileId, TileLogic]>): StartArea {
     if (Math.hypot(Math.max(x, 0, -x - size), Math.max(z, 0, -z - size)) >= START) continue;
     const moved = (line: number[]) => line.map((v, i) => round(v + (i % 2 ? z : x)));
     for (const b of logic.buildings) if (fresh(b.id)) out.outlines.push(moved(b.outline));
-    for (let i = 0; i < logic.posts.length; i += 3) out.trunks.push(logic.posts[i] + x, logic.posts[i + 1] + z);
+    for (let i = 0; i < logic.posts.length; i += 3)
+      out.trunks.push(round(logic.posts[i] + x), round(logic.posts[i + 1] + z));
     for (const r of logic.roads) if (fresh(r.id)) out.streets.push({ p: moved(r.line), width: r.width });
   }
   return out;
@@ -375,7 +376,7 @@ async function main() {
     ?.date.replaceAll('-', '')
     .slice(2);
   // The number at the end changes when the format of the files does; new data brings a new date.
-  const version = `tas-${day}-7`;
+  const version = `tas-${day}-8`;
   const city = path.join(assets, 'city');
   // Built aside and swapped in at the end, so that a run that fails leaves the version in use as it was.
   const aside = `${version}.tmp`;
@@ -466,8 +467,9 @@ async function main() {
   }
 
   // Trees: places only, the client draws team art's models there.
-  const water = areas.filter((a) => a.kind === 'water').map((a) => a.rings);
-  const built = covered([...buildings.map((b) => b.rings), ...water], 2);
+  // Water, pitches and car parks stay open.
+  const bare = areas.filter((a) => a.kind !== 'grass' && a.kind !== 'wood').map((a) => a.rings);
+  const built = covered([...buildings.map((b) => b.rings), ...bare], 2);
   const planted = new Map<string, Tree[]>();
   for (const tree of plant(roads, { areas, trees: mapped }, built, clear(roads))) {
     const key = tileKey(tileAt(tree.x, tree.z));
