@@ -14,16 +14,18 @@ import {
   type Decision,
   type Health,
   health,
+  type Listed,
   type Machine,
   PER_PAGE,
   type Report,
   storedSession,
   type Trouble,
+  whole,
 } from './api.ts';
 import { Players } from './players.tsx';
 import { Server } from './server.tsx';
 import { Lift, Past, Sure, useSure, Verdict } from './verdict.tsx';
-import { lang, t, when } from './words.ts';
+import { lang, length, t, when } from './words.ts';
 
 // lines of a chat stand seconds apart
 const clock = new Intl.DateTimeFormat('ru', { timeStyle: 'medium' });
@@ -171,11 +173,14 @@ function AppealItem({ a, busy, send }: { a: Appeal; busy: boolean; send(state: '
 
 function Panel() {
   // 'decided' holds what was decided, newest first: a mistake is taken back from there
-  const [tab, setTab] = useState<'cases' | 'decided' | 'appeals' | 'players' | 'server'>('cases');
+  const [tab, setTab] = useState<'cases' | 'child' | 'decided' | 'appeals' | 'players' | 'server'>('cases');
   const [server, setServer] = useState<Health>();
   const [machine, setMachine] = useState<Machine>();
   const [page, setPage] = useState(0);
-  const [cases, setCases] = useState<Case[]>();
+  const [queue, setQueue] = useState<Listed>();
+  const cases = queue?.cases;
+  // the service tells children's cases apart: an older one would answer that tab with every case
+  const [kinds, setKinds] = useState(false);
   const [appeals, setAppeals] = useState<Appeal[]>();
   const [open, setOpen] = useState<{ id: string; file: CaseFile; fresh?: ReadonlySet<string> }>();
   const [trouble, setTrouble] = useState<Trouble | 'unsure'>();
@@ -189,11 +194,19 @@ function Panel() {
   const listed = useRef(0);
   const turned = useRef(false);
 
+  const waiting = tab === 'cases' || tab === 'child';
+  const more = queue?.total === undefined ? cases?.length === PER_PAGE : (page + 1) * PER_PAGE < queue.total;
+  /** How long it has waited, in whole hours, then whole days. */
+  const age = (since: string) => {
+    const hours = Math.floor((Date.now() - Date.parse(since)) / 3_600_000);
+    return hours < 1 ? t('panel.age.under') : length(hours < 24 ? hours : Math.floor(hours / 24) * 24);
+  };
+
   const fail = (why: Trouble) => {
     setTrouble(why);
     // whoever may not look is shown nothing that was loaded before
     if (why === 'signed-out' || why === 'stale' || why === 'not-moderator') {
-      setCases(undefined);
+      setQueue(undefined);
       setAppeals(undefined);
       setOpen(undefined);
     }
@@ -224,9 +237,15 @@ function Panel() {
       fail(a.trouble);
       return a.trouble;
     }
-    const a = await call<Case[]>(`/mod/cases?${tab === 'cases' ? '' : 'state=done&'}page=${page}`);
+    const which = tab === 'decided' ? 'state=done&' : tab === 'child' ? 'kind=child_safety&' : '';
+    let head: Headers | undefined;
+    const a = await call<Case[]>(`/mod/cases?${which}page=${page}`, undefined, (h) => (head = h));
     if (mine !== listed.current) return;
-    if ('data' in a) return void setCases(a.data);
+    if ('data' in a) {
+      const about = whole(head);
+      if (about.total !== undefined) setKinds(true);
+      return void setQueue({ cases: a.data, ...about });
+    }
     fail(a.trouble);
     return a.trouble;
   };
@@ -268,7 +287,7 @@ function Panel() {
   const turn = (to: number) => {
     turned.current = true;
     setPage(to);
-    setCases(undefined);
+    setQueue(undefined);
     close();
   };
   const send = async (path: `/${string}`, body: object) => {
@@ -332,7 +351,9 @@ function Panel() {
       <main className="panel" data-open={open ? '' : undefined}>
         {!locked && (
           <nav className="uz-seg panel-tabs" aria-label={t('panel.title')}>
-            {(['cases', 'decided', 'appeals', 'players', 'server'] as const).map((k) => (
+            {(
+              ['cases', ...(kinds ? (['child'] as const) : []), 'decided', 'appeals', 'players', 'server'] as const
+            ).map((k) => (
               <button
                 key={k}
                 type="button"
@@ -345,7 +366,7 @@ function Panel() {
                   if (k === tab && !page) return;
                   setTab(k);
                   setPage(0);
-                  setCases(undefined);
+                  setQueue(undefined);
                 }}
               >
                 {t(`panel.${k}`)}
@@ -364,8 +385,28 @@ function Panel() {
         {tab !== 'appeals' && cases && (
           <div className="panel-cases">
             <div className="panel-queue">
+              {queue?.total !== undefined && (
+                <p className="panel-meta">
+                  {t('panel.total', { n: queue.total })}
+                  {waiting && queue.oldest && (
+                    <strong>
+                      {' '}
+                      {t('panel.oldest', {
+                        category: t(`near.category.${queue.oldest.category}`),
+                        age: age(queue.oldest.since),
+                      })}
+                    </strong>
+                  )}
+                </p>
+              )}
               {!cases.length && (
-                <p>{t(page ? 'panel.empty.page' : tab === 'cases' ? 'panel.empty.cases' : 'panel.empty.decided')}</p>
+                <p>
+                  {t(
+                    page
+                      ? 'panel.empty.page'
+                      : `panel.empty.${tab === 'child' ? 'child' : waiting ? 'cases' : 'decided'}`,
+                  )}
+                </p>
               )}
               <ul className="uz-list">
                 {cases.map((c) => {
@@ -403,18 +444,13 @@ function Panel() {
                   );
                 })}
               </ul>
-              {(page > 0 || cases.length === PER_PAGE) && (
+              {(page > 0 || more) && (
                 <div className="panel-acts">
                   <button type="button" className="uz-btn" disabled={busy || !page} onClick={() => turn(page - 1)}>
-                    {t(tab === 'cases' ? 'panel.page.prev' : 'panel.page.newer')}
+                    {t(waiting ? 'panel.page.prev' : 'panel.page.newer')}
                   </button>
-                  <button
-                    type="button"
-                    className="uz-btn"
-                    disabled={busy || cases.length < PER_PAGE}
-                    onClick={() => turn(page + 1)}
-                  >
-                    {t(tab === 'cases' ? 'panel.page.next' : 'panel.page.older')}
+                  <button type="button" className="uz-btn" disabled={busy || !more} onClick={() => turn(page + 1)}>
+                    {t(waiting ? 'panel.page.next' : 'panel.page.older')}
                   </button>
                 </div>
               )}

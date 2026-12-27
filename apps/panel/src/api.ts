@@ -28,6 +28,23 @@ export interface Case {
   /** Decided cases only: when it was decided or, if appealed, when the appeal was settled. */
   at?: string;
 }
+/** A page of cases, with how many there are in all and the open one no moderator has opened that waits longest. */
+export interface Listed {
+  cases: Case[];
+  /** Absent from an older service, which says nothing about the whole list. */
+  total?: number;
+  oldest?: { category: Category; since: string };
+}
+/** What the service says about the whole list, in the headers of its answer. */
+export function whole(h: Headers | undefined): Omit<Listed, 'cases'> {
+  const total = h?.get('x-total-count');
+  const since = h?.get('x-oldest-unread-since');
+  const category = h?.get('x-oldest-unread-kind') as Category | null | undefined;
+  return {
+    total: total ? Number(total) : undefined,
+    oldest: since && category ? { since, category } : undefined,
+  };
+}
 export interface Sanction {
   id: string;
   kind: Kind;
@@ -144,7 +161,7 @@ export type Client = ReturnType<typeof client>;
 
 /** `session` is asked before every call, so signing in or out in the game counts at once. A body makes it a POST. */
 export function client(api: string, session: () => string | null, ask: typeof fetch = fetch) {
-  return async function call<T>(path: `/${string}`, body?: object): Promise<Answer<T>> {
+  return async function call<T>(path: `/${string}`, body?: object, head?: (h: Headers) => void): Promise<Answer<T>> {
     const token = session();
     if (!token) return { trouble: 'signed-out' };
     try {
@@ -155,6 +172,7 @@ export function client(api: string, session: () => string | null, ask: typeof fe
         signal: AbortSignal.timeout(8000),
       });
       if (!r.ok) return { trouble: await troubleOf(r) };
+      head?.(r.headers);
       return { data: (r.status === 204 ? undefined : await r.json()) as T };
     } catch {
       return { trouble: 'failed' };
