@@ -221,6 +221,6 @@ export function startTalk(
     offer.hidden = key.hidden = !near;
     if (!near) return;
     offer.textContent = `💬 ${t('talk.start')}`;
-    key.textContent = t('talk.key').replaceAll('`', '');
+    key.textContent = t('talk.key');
   };
 }

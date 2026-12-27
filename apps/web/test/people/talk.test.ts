@@ -101,6 +101,7 @@ test('talking turns the person round, and going away gives them back their own b
     made.push(e);
     return e;
   };
+  const byId: Record<string, Element> = {};
   let key: (e: object) => void = () => {};
   /** Another window than the talk is open: the menu, the map. */
   let window_ = false;
@@ -109,7 +110,10 @@ test('talking turns the person round, and going away gives them back their own b
   Object.assign(globalThis, {
     document: {
       createElement: element,
-      getElementById: () => element('div'),
+      getElementById: (id: string) => {
+        byId[id] ??= element('div');
+        return byId[id];
+      },
       querySelector: () => (window_ ? {} : null),
       body: element('body'),
     },
@@ -142,7 +146,8 @@ test('talking turns the person round, and going away gives them back their own b
   const offer = made.find((e) => e.tag === 'button')!;
   const panel = made.find((e) => e.tag === 'dialog')!;
   assert.equal(offer.hidden, false);
-  const hint = made.find((e) => e.textContent === 'talk.key')!;
+  const [hint] = byId['help-foot'].children;
+  assert.equal(hint.textContent, 'talk.key');
   assert.equal(hint.hidden, false, 'the key is in the list while somebody can be spoken to');
   offer.onclick!();
   assert.equal(hint.hidden, true);
@@ -163,12 +168,15 @@ test('talking turns the person round, and going away gives them back their own b
   assert.equal(person.action, 'door');
   assert.equal(person.yaw, 1);
   assert.equal(heard.at(-1), 'stop');
+  frame(1);
+  assert.equal(hint.hidden, true, 'too far to speak');
 
   // In the car there is nobody to speak to.
   me.position.z = 2;
   me.onFoot = false;
   frame(1);
   assert.equal(offer.hidden, true);
+  assert.equal(hint.hidden, true);
 
   // The keys: E opens, Escape closes and is not passed on to the menu.
   me.onFoot = true;
