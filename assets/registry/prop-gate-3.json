@@ -1,0 +1,61 @@
+{
+  "code": "prop-gate-3",
+  "kind": "prop",
+  "name": {
+    "uz": "Naqşli temir darvoza",
+    "ru": "Расписные железные ворота",
+    "en": "Painted iron gate"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-gate-3/low-0.glb",
+        "bytes": 49972,
+        "sha256": "d5d95b73ea1752ea12850e2dbcf18badca6e0afb078b9bc31cb48b6e8e05bc63",
+        "triangles": 332
+      },
+      {
+        "path": "props/prop-gate-3/low-1.glb",
+        "bytes": 2696,
+        "sha256": "a6f85d4ebdb66d884ff07b5ac2c535007d4278157e90cbd3871b1b2cb0eaa028",
+        "triangles": 36
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-gate-3/low-0.glb",
+        "bytes": 49972,
+        "sha256": "d5d95b73ea1752ea12850e2dbcf18badca6e0afb078b9bc31cb48b6e8e05bc63",
+        "triangles": 332
+      },
+      {
+        "path": "props/prop-gate-3/low-1.glb",
+        "bytes": 2696,
+        "sha256": "a6f85d4ebdb66d884ff07b5ac2c535007d4278157e90cbd3871b1b2cb0eaa028",
+        "triangles": 36
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-gate-3/low-0.glb",
+        "bytes": 49972,
+        "sha256": "d5d95b73ea1752ea12850e2dbcf18badca6e0afb078b9bc31cb48b6e8e05bc63",
+        "triangles": 332
+      },
+      {
+        "path": "props/prop-gate-3/low-1.glb",
+        "bytes": 2696,
+        "sha256": "a6f85d4ebdb66d884ff07b5ac2c535007d4278157e90cbd3871b1b2cb0eaa028",
+        "triangles": 36
+      }
+    ]
+  },
+  "size": [0.52, 3.96, 2.89],
+  "source": [
+    {
+      "title": "Painted iron gate (own model, pipeline/assets/make/gates.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-28"
+    }
+  ]
+}
