@@ -161,6 +161,9 @@ test('a dog far off is drawn with the far shape', () => {
   const animals = startAnimals(scene, land, camera, { tier: 'high', hour: () => 12, material });
   animals.update(0.05);
   const count = (name: string) => (scene.getObjectByName(name) as THREE.InstancedMesh).count;
+  for (const kind of ['cat', 'dog'])
+    for (const name of [kind, `${kind}-far`])
+      assert.ok((scene.getObjectByName(name) as THREE.InstancedMesh).instanceColor);
   assert.ok(count('cat-far') + count('dog-far') > 0, 'some are beyond 25 m');
   for (const kind of ['cat', 'dog']) {
     const near = scene.getObjectByName(kind) as THREE.InstancedMesh;
@@ -169,4 +172,9 @@ test('a dog far off is drawn with the far shape', () => {
       assert.ok(Math.hypot(e[i * 16 + 12] - 1000, e[i * 16 + 14]) <= 26, `${kind}: a near shape far off`);
     }
   }
+  // Beside one of them, it has the near shape.
+  const beast = homesOf(road, []).find((h) => h.kind !== 'myna')!;
+  camera.position.set(beast.x + 3, 2, beast.z);
+  animals.update(1.1);
+  assert.ok(count(beast.kind) >= 1, `${beast.kind} beside the camera`);
 });

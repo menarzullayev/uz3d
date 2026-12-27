@@ -324,6 +324,8 @@ export function startAnimals(
         geometry.setAttribute('pose', new THREE.InstancedBufferAttribute(new Float32Array(4 * MOST[tier][kind]), 4));
         const mesh = new THREE.InstancedMesh(geometry, surface, MOST[tier][kind]);
         mesh.name = far ? `${kind}-far` : kind;
+        // Near and far share a material: both have colours from the start, or the shader is chosen anew each frame.
+        mesh.setColorAt(0, new THREE.Color());
         mesh.count = 0;
         mesh.frustumCulled = false; // the instances are far apart
         scene.add(mesh);
