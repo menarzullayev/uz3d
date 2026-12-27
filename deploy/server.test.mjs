@@ -25,7 +25,16 @@ for a in "$@"; do case "$a" in uz3d-app:*) if [ "$1" = run ]; then
   grep -qx "\${a#uz3d-app:}" ${unix(dir)}/no-start 2>/dev/null && exit 125
   echo "\${a#uz3d-app:}" > ${unix(dir)}/running
 fi ;; esac; done
-case "$*" in *pg_dump*) [ -f ${unix(dir)}/no-dump ] && { echo half; exit 1; } ;; esac
+case "$*" in
+  *"exec uz3d-db pg_dump"*) [ -f ${unix(dir)}/no-dump ] && { echo half; exit 1; }; echo dump ;;
+  # a dump that does not restore, anywhere or only into the running database
+  *"uz3d-drill pg_restore"*) grep -q broken && exit 1 ;;
+  *"uz3d-db pg_restore"*) grep -q sick && exit 1 ;;
+  *"uz3d-drill psql"*) echo "6 migrations, $(cat ${unix(dir)}/accounts 2>/dev/null || echo 20) accounts, 20 players" ;;
+  *"container inspect uz3d-db"*) [ -f ${unix(dir)}/no-container ] && exit 1 ;;
+  # how many accounts the running database has
+  *"exec uz3d-db psql"*) cat ${unix(dir)}/live 2>/dev/null || echo 20 ;;
+esac
 exit 0`,
   );
   // Signing in as a browser does also needs the account service to know the page's address.
@@ -36,7 +45,14 @@ grep -qx "$(cat ${unix(dir)}/running)" ${unix(dir)}/bad 2>/dev/null && exit 22
 case "$*" in *"-X POST"*) grep -q API_CORS_ORIGINS api.env || exit 22 ;; esac
 echo '{"failures":0}'`,
   );
-  stub('python3', `echo "migrate $*" >> ${log}`);
+  // `newer-tables`: the database has what this code does not know. `bad-migrate`: a migration that fails.
+  stub(
+    'python3',
+    `echo "migrate $*" >> ${log}
+[ -f ${unix(dir)}/newer-tables ] && { echo "ERROR:  the database has a migration this checkout does not know"; exit 1; }
+[ -f ${unix(dir)}/bad-migrate ] && { echo "ERROR:  relation already exists"; exit 1; }
+exit 0`,
+  );
   stub('ip', `[ -f ${unix(dir)}/no-network ] || echo "1.1.1.1 via 192.0.2.1 dev eth0 src 192.0.2.2 uid 1000"`);
   stub('sleep', 'exit 0');
   const base = path.join(dir, 'uz3d');
@@ -51,7 +67,10 @@ echo '{"failures":0}'`,
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, changed.get(args[1]) ?? fs.readFileSync(script, 'utf8'));
     }
-    const r = spawnSync('sh', ['-c', `PATH="${unix(bin)}:$PATH" sh "$0" "$@"`, unix(file), ...args], {
+    // by a relative path, from the directory above, as `ssh server sh uz3d/server.sh` does
+    const from = unix(path.relative(dir, file));
+    const r = spawnSync('sh', ['-c', `PATH="${unix(bin)}:$PATH" sh "$0" "$@"`, from, ...args], {
+      cwd: dir,
       env: { ...process.env, UZ3D_DIR: unix(base), UZ3D_HEALTH_TRIES: '2' },
       encoding: 'utf8',
     });
@@ -70,7 +89,28 @@ echo '{"failures":0}'`,
   const dumps = () => fs.readdirSync(path.join(base, 'dumps')).filter((f) => f.endsWith('.dump'));
   const calls = () => fs.readFileSync(path.join(dir, 'calls'), 'utf8');
   const running = () => fs.readFileSync(path.join(dir, 'running'), 'utf8').trim();
-  return { run, read, bad, calls, running, version, make, dumps };
+  const file = (name) => path.join(base, name);
+  /** The shell text of the backup container's loop, run here once: its sleep ends it. */
+  const backupLoop = (folder) => {
+    const loop = /daily='([^']*)'/.exec(fs.readFileSync(script, 'utf8'))[1].replaceAll('/daily', unix(folder));
+    stub('sleep', 'kill $PPID');
+    stub('psql', `cat ${unix(dir)}/live 2>/dev/null || echo 20`);
+    stub('pg_dump', `echo loop-dump >> ${log}; [ -f ${unix(dir)}/no-dump ] && exit 1; echo dump`);
+    spawnSync('sh', ['-c', `PATH="${unix(bin)}:$PATH" sh -c "$0"`, loop], { cwd: dir });
+    stub('sleep', 'exit 0');
+  };
+  /** Runs the script while somebody else holds its lock. */
+  const locked = (...args) =>
+    spawnSync('flock', ['uz3d/lock', 'sh', 'uz3d/server.sh', ...args], {
+      cwd: dir,
+      env: { ...process.env, UZ3D_DIR: unix(base) },
+      encoding: 'utf8',
+    });
+  /** How many accounts a dump holds, as the drill finds them. */
+  const holds = (n) => fs.writeFileSync(path.join(dir, 'accounts'), `${n}\n`);
+  /** How many accounts the running database has. */
+  const has = (n) => fs.writeFileSync(path.join(dir, 'live'), `${n}\n`);
+  return { run, read, bad, calls, running, version, make, holds, has, dumps, file, backupLoop, locked };
 }
 
 test('an update keeps the one before it, and a rollback swaps the two', (t) => {
@@ -109,7 +149,7 @@ test('the database is saved before it is changed, and only our containers are to
   const saved = calls.indexOf('pg_dump');
   assert.ok(saved >= 0 && saved < calls.indexOf('migrate '), calls);
   const named = [
-    ...[...calls.matchAll(/docker (?:rm -f|stop|start) (.+)/g)].flatMap((m) => m[1].split(' ')),
+    ...[...calls.matchAll(/docker (?:rm -f(?: -v)?|stop|start) (.+)/g)].flatMap((m) => m[1].split(' ')),
     ...[...calls.matchAll(/--name (\S+)/g)].map((m) => m[1]),
   ];
   assert.ok(named.length > 5, calls);
@@ -216,4 +256,242 @@ test('a rollback with nothing to go back to says so and changes nothing', (t) =>
   assert.equal(r.code, 1);
   assert.match(r.text, /nothing to go back to/);
   assert.equal(s.read('current'), 'aaa');
+});
+
+/** A dump file as the server keeps them. */
+function keep(s, name, content = 'dump') {
+  fs.mkdirSync(path.dirname(s.file(name)), { recursive: true });
+  fs.writeFileSync(s.file(name), content);
+}
+const after = (text, mark) => text.slice(text.indexOf(mark));
+
+test('an update starts the daily backup, and a backup by hand is whole or not there', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  // made anew by every update: the one already there would keep the old rule for ever
+  assert.match(
+    s.calls(),
+    /docker rm -f -v uz3d-backup[\s\S]*docker run -d --name uz3d-backup .*--restart unless-stopped/,
+  );
+  const made = s.run('backup');
+  assert.equal(made.code, 0, made.text);
+  assert.equal(fs.readdirSync(s.file('daily')).length, 1);
+  s.make('no-dump');
+  assert.notEqual(s.run('backup').code, 0);
+  assert.equal(fs.readdirSync(s.file('daily')).length, 1, 'half a dump is not kept');
+});
+
+test('the drill restores into a database of its own, with no network, and fails on a broken dump', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  keep(s, 'daily/1.dump');
+  const good = s.run('drill');
+  assert.equal(good.code, 0, good.text);
+  assert.match(s.calls(), /docker run -d --name uz3d-drill --network none/);
+  assert.match(after(s.calls(), 'uz3d-drill pg_restore'), /docker rm -f -v uz3d-drill/, 'nothing is left behind');
+  keep(s, 'daily/2.dump', 'broken');
+  const bad = s.run('drill', 'daily/2.dump');
+  assert.notEqual(bad.code, 0, bad.text);
+  assert.doesNotMatch(s.calls(), /uz3d-db (dropdb|pg_restore)/, 'the running database is not touched');
+});
+
+test('a restore tries the dump first, saves what is there, and puts it back if the restore fails', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  keep(s, 'daily/broken.dump', 'broken');
+  assert.notEqual(s.run('restore', 'daily/broken.dump').code, 0);
+  assert.doesNotMatch(s.calls(), /dropdb/);
+  assert.notEqual(s.run('restore').code, 0, 'which dump is never guessed');
+
+  keep(s, 'daily/good.dump');
+  const good = s.run('restore', 'daily/good.dump');
+  assert.equal(good.code, 0, good.text);
+  const calls = after(s.calls(), 'uz3d-drill pg_restore');
+  const order = [
+    'exec uz3d-db pg_dump',
+    'docker stop uz3d-web uz3d-api uz3d-game',
+    'createdb -U postgres -T template0 uz3d_new',
+    'uz3d-db pg_restore -U postgres -d uz3d_new',
+    'up -- docker exec -i uz3d-db psql -U postgres -d uz3d_new',
+    'alter database uz3d_new rename to uz3d',
+    'docker start uz3d-backup',
+    'name uz3d-game',
+  ];
+  const at = order.map((mark) => calls.indexOf(mark));
+  assert.ok(
+    at.every((n, i) => n >= 0 && (!i || n > at[i - 1])),
+    `${order.join(' < ')}: ${at}`,
+  );
+  assert.equal(s.dumps().filter((f) => f.includes('before-restore')).length, 1);
+  assert.doesNotMatch(s.calls(), /dropdb .*uz3d$/m, 'the database that runs is never dropped');
+
+  // passes the drill, fails on the running database
+  keep(s, 'daily/sick.dump', 'sick');
+  const before = s.calls().length;
+  const sick = s.run('restore', 'daily/sick.dump');
+  assert.notEqual(sick.code, 0, sick.text);
+  assert.match(sick.text, /the database is as it was/);
+  assert.doesNotMatch(s.calls().slice(before), /rename to/);
+});
+
+const daysAgo = (file, days) => fs.utimesSync(file, new Date(), new Date(Date.now() - days * 86_400_000));
+
+test('the drill looks at the newest daily dump, and an old one is a failure', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  keep(s, 'daily/old.dump');
+  daysAgo(s.file('daily/old.dump'), 27 / 24);
+  // a newer one from an update must not stand in for the daily backup that stopped
+  keep(s, 'dumps/fresh.dump');
+  const r = s.run('drill');
+  assert.notEqual(r.code, 0, r.text);
+  assert.match(r.text, /older than 26 hours/);
+});
+
+test('dumps are removed by their age, not by their number, and only after a good one', (t) => {
+  const s = server(t);
+  const folder = s.file('daily');
+  for (let i = 0; i < 20; i++) {
+    keep(s, `daily/recent-${i}.dump`);
+    daysAgo(s.file(`daily/recent-${i}.dump`), 2);
+  }
+  keep(s, 'daily/cut-short.dump.part');
+  keep(s, 'daily/ancient.dump');
+  daysAgo(s.file('daily/ancient.dump'), 20);
+  s.make('no-dump');
+  s.backupLoop(folder);
+  assert.ok(fs.existsSync(s.file('daily/ancient.dump')), 'nothing is removed while no dump can be made');
+  fs.rmSync(path.join(s.file('..'), 'no-dump'));
+  s.backupLoop(folder);
+  const left = fs.readdirSync(folder);
+  assert.ok(!left.includes('ancient.dump'), left.join());
+  assert.equal(left.length, 22, '20 recent ones, the new one and the count, no half dump');
+  const dumped = () => s.calls().split('loop-dump').length;
+  const before = dumped();
+  s.backupLoop(folder);
+  assert.equal(dumped(), before, 'one a day: a restart of the container does not make another');
+});
+
+test('a restore goes on over tables newer than the code, and stops early at a migration that fails', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  keep(s, 'daily/good.dump');
+  s.make('bad-migrate');
+  const bad = s.run('restore', 'daily/good.dump');
+  assert.notEqual(bad.code, 0, bad.text);
+  assert.doesNotMatch(s.calls(), /dropdb/, 'tried on the throw-away database first');
+  fs.rmSync(path.join(s.file('..'), 'bad-migrate'));
+  s.make('newer-tables');
+  const newer = s.run('restore', 'daily/good.dump');
+  assert.equal(newer.code, 0, newer.text);
+});
+
+test('a database that cannot be dumped can still be restored, when that is said', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  keep(s, 'daily/good.dump');
+  s.make('no-dump');
+  assert.notEqual(s.run('restore', 'daily/good.dump').code, 0);
+  assert.doesNotMatch(s.calls(), /dropdb/);
+  const r = s.run('restore', 'daily/good.dump', '--no-safety');
+  assert.equal(r.code, 0, r.text);
+});
+
+test('one run at a time: a second restore, drill or update is turned away', (t) => {
+  if (spawnSync('flock', ['--version']).status !== 0) return t.skip('no flock here; CI and the server have it');
+  const s = server(t);
+  s.run('up', 'aaa');
+  keep(s, 'daily/good.dump');
+  for (const args of [['drill'], ['restore', 'daily/good.dump'], ['backup'], ['rollback']]) {
+    const r = s.locked(...args);
+    assert.notEqual(r.status, 0, args.join(' '));
+    assert.match(r.stdout + r.stderr, /another run/);
+  }
+});
+
+test('the drill fails on a dump with nobody in it, or with far fewer than the last daily dump held', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  keep(s, 'daily/1.dump');
+  s.holds(0);
+  const nobody = s.run('drill');
+  assert.notEqual(nobody.code, 0, nobody.text);
+  assert.notEqual(s.run('restore', 'daily/1.dump').code, 0, 'nor is it put back');
+  assert.doesNotMatch(s.calls(), /rename to/);
+  keep(s, 'daily/seen', '100\n');
+  s.holds(49);
+  const shrunk = s.run('drill');
+  assert.notEqual(shrunk.code, 0, shrunk.text);
+  assert.match(shrunk.text, /49 accounts, the last daily dump held 100/);
+  assert.equal(s.run('drill', 'daily/1.dump').code, 0, 'a dump named by hand is not compared');
+  assert.equal(s.run('restore', 'daily/1.dump').code, 0);
+  assert.equal(s.run('drill').code, 0, 'after a restore the count starts again');
+});
+
+test('an empty database is not dumped and pushes nothing out, and the daily dump is named by its day', (t) => {
+  const s = server(t);
+  const folder = s.file('daily');
+  keep(s, 'daily/ancient.dump');
+  daysAgo(s.file('daily/ancient.dump'), 20);
+  s.has(0);
+  s.backupLoop(folder);
+  assert.deepEqual(fs.readdirSync(folder), ['ancient.dump']);
+  s.has(20);
+  s.backupLoop(folder);
+  assert.match(fs.readdirSync(folder).sort().join(), /^\d{8}\.dump,seen$/);
+  assert.equal(s.read('daily/seen'), '20');
+});
+
+test('a database that was lost and is filling again pushes nothing out', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  const folder = s.file('daily');
+  keep(s, 'daily/seen', '100\n');
+  for (const f of ['daily/ancient.dump', 'dumps/ancient.dump']) {
+    keep(s, f);
+    daysAgo(s.file(f), 20);
+  }
+  // the update's own health check signs a guest in, so it is never quite empty
+  s.has(1);
+  s.run('up', 'bbb');
+  s.backupLoop(folder);
+  assert.deepEqual(fs.readdirSync(folder).sort(), ['ancient.dump', 'seen']);
+  assert.ok(s.dumps().includes('ancient.dump'), s.dumps().join());
+  s.has(60);
+  s.run('up', 'ccc');
+  s.backupLoop(folder);
+  assert.ok(!fs.readdirSync(folder).includes('ancient.dump'));
+  assert.ok(!s.dumps().includes('ancient.dump'), s.dumps().join());
+  assert.equal(s.read('daily/seen'), '60');
+});
+
+test('dumps of updates are removed by their age, and not at all while the database is empty', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  for (let i = 0; i < 12; i++) keep(s, `dumps/today-${i}.dump`);
+  keep(s, 'dumps/ancient.dump');
+  daysAgo(s.file('dumps/ancient.dump'), 20);
+  s.has(0);
+  s.run('up', 'bbb');
+  assert.ok(s.dumps().includes('ancient.dump'), s.dumps().join());
+  s.has(20);
+  s.run('up', 'ccc');
+  assert.ok(!s.dumps().includes('ancient.dump'), s.dumps().join());
+  assert.ok(s.dumps().length >= 14, `all the young ones stay: ${s.dumps().join()}`);
+});
+
+test('the password is in no command line, and what holds it or the data is for its owner alone', (t) => {
+  const s = server(t);
+  s.make('no-container'); // so that the database is made too
+  s.run('up', 'aaa');
+  const password = /password=(\w+)/.exec(s.read('secrets'))[1];
+  assert.ok(password.length > 20);
+  assert.ok(!s.calls().includes(password), 'in the arguments of a command');
+  assert.match(s.calls(), /--name uz3d-db .*--env-file db\.env/);
+  assert.match(s.calls(), /--name uz3d-backup .*--env-file db\.env/);
+  assert.match(s.read('db.env'), new RegExp(`^PGPASSWORD=${password}$`, 'm'));
+  if (process.platform === 'win32') return; // no file modes there
+  assert.equal(s.run('backup').code, 0);
+  const made = [...fs.readdirSync(s.file('daily')).map((f) => `daily/${f}`), ...s.dumps().map((f) => `dumps/${f}`)];
+  for (const f of ['db.env', 'dumps', 'daily', ...made]) assert.equal(fs.statSync(s.file(f)).mode & 0o077, 0, f);
 });
