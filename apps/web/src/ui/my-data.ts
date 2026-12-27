@@ -26,3 +26,10 @@ export function saveFile(data: unknown): void {
   // not at once: some browsers read the file after the click has returned
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
+
+/** Whole years since a YYYY-MM-DD date of birth. */
+export function years(born: string, today = new Date()): number {
+  const [y, m, d] = born.split('-').map(Number);
+  const had = today.getMonth() + 1 > m || (today.getMonth() + 1 === m && today.getDate() >= d);
+  return today.getFullYear() - y - (had ? 0 : 1);
+}
