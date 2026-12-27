@@ -62,3 +62,16 @@ test('neighbours who work together are each paid, and see how far it has got', (
   assert.equal(t.stored.flatMap((c) => c.rows).filter((r) => r.key.startsWith('hashar:')).length, 2);
   for (const e of t.sent) playEvent.parse(e);
 });
+
+test('what is shown follows the week and the home', () => {
+  const monday = Date.parse('2027-05-10T00:00:00+05:00');
+  const t = town(undefined, monday - 2000, { buildings: [house('a', 0)], deeds: [deed('a', 'p')] });
+  const heard = () => t.sent.filter((e) => e.type === 'mahalla');
+  t.step();
+  assert.equal(heard().length, 0);
+  t.wait(3);
+  assert.equal(heard().length, 1, 'told once that a new week has begun');
+  t.play.command(1, { type: 'property', do: 'sell', building: 'a' }, t.at());
+  t.wait(2);
+  assert.equal(heard().length, 1, 'without a home there is nothing to say');
+});

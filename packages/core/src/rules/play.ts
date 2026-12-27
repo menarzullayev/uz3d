@@ -126,14 +126,22 @@ export function createPlay(o: PlayOptions) {
   const estate = createEstate(book, o.deeds);
   const seats = new Map<number, Seat>();
   const hashar = createHashar();
+  const cells = new Map<string, string>();
   /** Where this player lives: the mahalla of the first building owned. */
   const home = (seat: Seat) => {
     const deed = estate.owned(seat.player)[0];
-    const b = deed && buildings.get(deed.building);
-    if (!b) return;
-    const { x, z } = footprint(b.outline);
-    return mahallaOf(x, z);
+    if (!deed) return;
+    // Worked out once a building: every finished job asks this of every player.
+    let mahalla = cells.get(deed.building);
+    const b = mahalla ? undefined : buildings.get(deed.building);
+    if (b) {
+      const { x, z } = footprint(b.outline);
+      cells.set(deed.building, (mahalla = mahallaOf(x, z)));
+    }
+    return mahalla;
   };
+  /** The week the players were last told of. */
+  let week: number | undefined;
   const hasharOf = (seat: Seat, now: number): PlayEvent[] => {
     const mahalla = home(seat);
     if (!mahalla) return [];
@@ -333,7 +341,7 @@ export function createPlay(o: PlayOptions) {
     const deal = estate.sell(player, cmd.building, now);
     if (!deal.ok) return refuse(deal.why);
     const events = settled(seat, deal, { sold: cmd.building });
-    o.send(id, [...events, ...(b ? [buildingEvent(seat, b, now)] : []), estateOf(seat, now)]);
+    o.send(id, [...events, ...(b ? [buildingEvent(seat, b, now)] : []), estateOf(seat, now), ...hasharOf(seat, now)]);
   };
 
   /**
@@ -455,6 +463,16 @@ export function createPlay(o: PlayOptions) {
       if (on.join() !== holidays) {
         holidays = on.join();
         for (const id of seats.keys()) o.send(id, [{ type: 'events', on }]);
+      }
+      if (weekOf(now) !== week) {
+        // A new week begins at nothing, and whoever is looking should see that.
+        if (week !== undefined) {
+          for (const [id, seat] of seats) {
+            const events = hasharOf(seat, now);
+            if (events.length) o.send(id, events);
+          }
+        }
+        week = weekOf(now);
       }
       for (const [id, seat] of seats) {
         explore(id, seat, now);
