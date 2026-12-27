@@ -60,7 +60,7 @@ let openSignIn: (() => void) | undefined;
 const stopped = notices(
   (why) => void import('./notice.tsx').then((m) => m.openNotice(lang, why, openSignIn)),
   // the way in has opened while the player was still reading why it was shut
-  () => document.querySelector<HTMLDialogElement>('dialog:has([data-passing])')?.close(),
+  () => document.querySelector('[data-passing]')?.closest('dialog')?.close(),
 );
 let hearing = false;
 let hud: ((dt: number) => void) | undefined;

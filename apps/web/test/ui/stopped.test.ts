@@ -13,11 +13,14 @@ const listen = () => {
 
 test('a full server is told once, however often the line tries again, and anew after one has been in', () => {
   const { told, on } = listen();
-  for (const state of ['connecting', 'full', 'full', 'full'] as const) on.state(state);
+  for (let tries = 0; tries < 3; tries++) {
+    on.refused('full');
+    on.state('full');
+  }
   assert.deepEqual(told, ['full']);
   on.state('in');
   on.state('in');
-  on.state('full');
+  on.refused('full');
   assert.deepEqual(told, ['full', 'gone', 'full']);
 });
 
@@ -28,6 +31,15 @@ test('an adults-only server is told once, and other words at the door are not', 
   on.state('connecting');
   on.refused('adults-only');
   assert.deepEqual(told, ['adults']);
+});
+
+test('a new reason takes the old notice away, and the line still calling itself full brings nothing back', () => {
+  const { told, on } = listen();
+  on.refused('full');
+  on.refused('adults-only');
+  for (let frame = 0; frame < 3; frame++) on.state('full');
+  on.state('signed-out');
+  assert.deepEqual(told, ['full', 'gone', 'adults', 'gone', 'signed-out']);
 });
 
 test('nothing is said of a line that is open, off or still opening', () => {
