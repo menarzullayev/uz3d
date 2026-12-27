@@ -3,11 +3,13 @@ import { Flag } from '@uz3d/core';
 import type { Input, Level, Prop } from '@uz3d/core/physics';
 import { VEHICLES, type VehicleKey, type VehicleSpec } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
+import { NOON } from '../engine/day.ts';
 import type { Ctx } from '../engine/feature.ts';
 // For the type of the `wardrobe` service only.
 import type {} from '../play/shop.ts';
 import type { World } from '../world/prototype.ts';
 import type { Fleet } from './fleet.ts';
+import { DUSK } from './night.ts';
 import { drawSignals } from './signals.ts';
 import type { solidCars } from './solid.ts';
 import { followTiles } from './tiles.ts';
@@ -36,6 +38,7 @@ declare module '../engine/feature.ts' {
 
 const STEP = 1 / 120;
 const PAINT = [0xf3f3f0, 0xb9bec3, 0x17191c, 0x1f3f6e, 0x7b1c22, 0x2f5a45];
+const LAMP_KEYS: Record<string, string> = { KeyL: 'lights', KeyQ: 'left', KeyE: 'right' };
 const KEYS: Record<string, string> = {
   ArrowUp: 'w',
   ArrowDown: 's',
@@ -83,6 +86,7 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet, solid: 
     trafficCount: solid.count,
     trafficSize: solid.size,
     trafficIds: solid.ids,
+    trafficSpeeds: solid.speeds,
   };
   const asked = ctx.params.get('car') ?? '';
   let kind = (fleet.info[asked] ? asked : 'cobalt') as VehicleKey;
@@ -116,7 +120,11 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet, solid: 
     ctx.emit('car:changed', kind);
   };
   choose();
+  // By daylight, whatever the hour is: `day.mirrors` darkens it for the night.
+  const { hour } = ctx.stage.day;
+  ctx.stage.day.set(NOON);
   fleet.reflect(scene, start.x, start.z);
+  ctx.stage.day.set(hour);
 
   /** The car and colour the server has been told, so that others see them; empty when the line is new. */
   let told = '',
@@ -152,6 +160,7 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet, solid: 
   /** Alone: back to the start. With others in the city: upright where it stands, because only the server moves players. */
   const reset = () => {
     if (player.onFoot) return;
+    physics.repair(); // Restart gives a sound car; the server putting it somewhere does not
     const { x, z } = player.position;
     place(ctx.find('link')?.state === 'in' ? { x, z, yaw: player.yaw } : start);
   };
@@ -187,8 +196,21 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet, solid: 
   });
 
   const keys = new Set<string>();
-  /** Headlights and indicators, switched by keys; the brake lamp follows the pedal. */
-  let lamps = 0;
+  /** Headlights and indicators, switched by keys and buttons; the brake lamp follows the pedal. */
+  let lamps = 0,
+    /** The head lamps go on by themselves the first time it gets dark; after that they are the driver's. */
+    switched = false;
+  const flick = (lamp: string | undefined) => {
+    if (player.onFoot) return;
+    if (lamp === 'lights') lamps ^= Flag.Lights;
+    // One indicator at a time.
+    if (lamp === 'left') lamps = (lamps & ~Flag.Right) ^ Flag.Left;
+    if (lamp === 'right') lamps = (lamps & ~Flag.Left) ^ Flag.Right;
+  };
+  // Delegated: the buttons of a touch screen are the interface's, and may come later.
+  addEventListener('click', (e) => {
+    if (e.target instanceof Element) flick(e.target.closest<HTMLElement>('[data-lamp]')?.dataset.lamp);
+  });
   addEventListener('keydown', (e) => {
     const k = KEYS[e.code];
     // A button reached with Tab is pressed with Space. (Clicked ones give up the focus, so Space brakes again.)
@@ -199,11 +221,7 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet, solid: 
     }
     if (e.code === 'KeyR') reset();
     if (e.code === 'KeyC') view = (view + 1) % 3;
-    if (e.repeat || player.onFoot) return;
-    if (e.code === 'KeyL') lamps ^= Flag.Lights;
-    // One indicator at a time.
-    if (e.code === 'KeyQ') lamps = (lamps & ~Flag.Right) ^ Flag.Left;
-    if (e.code === 'KeyE') lamps = (lamps & ~Flag.Left) ^ Flag.Right;
+    if (!e.repeat) flick(LAMP_KEYS[e.code]);
   });
   addEventListener('keyup', (e) => keys.delete(KEYS[e.code]));
   addEventListener('blur', () => keys.clear());
@@ -228,6 +246,10 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet, solid: 
   return (dt: number) => {
     tell();
     signals?.update();
+    if (!switched && ctx.stage.day.dark.value > DUSK) {
+      switched = true;
+      lamps |= Flag.Lights;
+    }
     if (player.onFoot) {
       // The bits of the lamps mean a gesture on foot. Only once: from then on `people` writes them.
       if (!outside) player.flags = 0;

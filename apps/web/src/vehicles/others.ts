@@ -1,21 +1,25 @@
 // The cars of everybody else (other players, parked ones, the server's traffic) and the lamps of all of them.
 import { Flag, MAX_SEEN } from '@uz3d/core';
+import { isPlate, plateFor } from '@uz3d/core/physics/plates';
 import { rideOf, VEHICLES, type VehicleKey } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
 import type { Fleet } from './fleet.ts';
+import { createBeams, DUSK, PATCHES } from './night.ts';
 import type { Solid, solidCars } from './solid.ts';
 
 const RED = new THREE.Color(0xff1a12),
   DIM = new THREE.Color(0x7a0d08),
   AMBER = new THREE.Color(0xffa018),
   WARM = new THREE.Color(0xfff2c8);
+/** Painted cars this near the eye have their lamps drawn at night, the nearest first. */
+const SHOWN = 40;
 
 export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof solidCars>) {
   const lamps = new THREE.InstancedMesh(
     new THREE.BoxGeometry(0.16, 0.06, 0.04),
     new THREE.MeshBasicMaterial({ toneMapped: false }),
-    (MAX_SEEN + 1) * 8,
+    (MAX_SEEN + 1 + SHOWN) * 8,
   );
   lamps.frustumCulled = false;
   lamps.count = 0;
@@ -28,12 +32,20 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
     offset = new THREE.Matrix4(),
     one = new THREE.Vector3(1, 1, 1),
     up = new THREE.Vector3(0, 1, 0);
-  let time = 0;
+  let plated: number | undefined;
+  const beams = createBeams(ctx.stage.scene, ctx.stage.quality.tier !== 'low', (x, z) => ctx.find('ground')?.(x, z));
+  /** Cars of the traffic with their head lamps on, this frame. */
+  const lit: { kind: string; at: THREE.Matrix4; away: number }[] = [];
+  const away = (car: THREE.Matrix4) => {
+    const e = ctx.stage.camera.position;
+    return Math.hypot(car.elements[12] - e.x, car.elements[13] - e.y, car.elements[14] - e.z);
+  };
 
   /** The lit lamps of one car, by the `Flag` bits. */
   const light = (kind: string, car: THREE.Matrix4, flags: number) => {
     const { length, width, height } = fleet.info[kind],
-      blink = Math.floor(time * 3) % 2 === 0;
+      // by the server's clock, so that everybody sees an indicator lit at the same moment
+      blink = Math.floor(ctx.use('now')() / 333) % 2 === 0;
     const put = (side: number, end: number, y: number, color: THREE.Color) => {
       offset.makeTranslation(side * (width / 2 - 0.22), height * y, end * (length / 2 - 0.02));
       lamps.setMatrixAt(lamps.count, offset.premultiply(car));
@@ -52,15 +64,29 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
   };
 
   return (dt: number) => {
-    time += dt;
     lamps.count = 0;
+    lit.length = 0;
+    const dark = ctx.stage.day.dark.value,
+      night = dark > DUSK;
     const player = ctx.find('player'),
       mine = fleet.own(own);
+    beams.begin(dark);
     if (player && mine && !player.onFoot) light(mine, own, player.flags);
+    const headlit = !!player && !player.onFoot && !!mine && !!(player.flags & Flag.Lights);
+    beams.lamp(headlit ? own : undefined, mine ? fleet.info[mine].length : 0);
+    // Where there is no real light, the player's car has a patch like the others, and it comes first.
+    if (headlit && night && ctx.stage.quality.tier === 'low')
+      beams.patch(own, fleet.info[mine!].length, fleet.info[mine!].width);
+    const link = ctx.find('link');
+    // The number the others see on this car: it follows from the id the server gave.
+    if (link?.id !== undefined && link.id !== plated) {
+      plated = link.id;
+      fleet.plate(plateFor(plated));
+    }
     const list: Parameters<Fleet['guests']>[0][number][] = [];
     const seen = new Set<number>(),
       hard: Solid[] = [];
-    for (const r of ctx.find('link')?.others() ?? []) {
+    for (const r of link?.others() ?? []) {
       // People are drawn by the life feature.
       if (r.flags & Flag.OnFoot || r.look.kind === 'walker') continue;
       const kind = r.look.model.replace(/^(car|bus)-/, '');
@@ -88,14 +114,40 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
         new THREE.Quaternion().setFromAxisAngle(up, r.yaw),
         one,
       );
+      // A number the plate cannot show (another shape, a letter it has not got) would come out as a wrong one.
+      const plate = r.look.plate && isPlate(r.look.plate) ? r.look.plate : plateFor(r.id);
       const { width, height, length } = fleet.info[kind];
-      hard.push({ id: r.id, at: car.elements, half: [width / 2, height, length / 2] });
-      list.push({ kind, at: car, paint: r.look.paint, spin: wheels.spin, steer: wheels.steer });
-      if (r.flags) light(kind, car, r.flags);
+      hard.push({ id: r.id, at: car.elements, half: [width / 2, height, length / 2], speed: r.speed });
+      list.push({ kind, at: car, paint: r.look.paint, plate, spin: wheels.spin, steer: wheels.steer });
+      // The server's traffic has no hand to switch its lamps: they are on by night.
+      const flags = r.flags | (night && r.look.kind === 'traffic' ? Flag.Lights : 0);
+      if (flags) light(kind, car, flags);
+      if (night && flags & Flag.Lights && r.look.kind !== 'parked') lit.push({ kind, at: car, away: away(car) });
     }
     for (const id of turning.keys()) if (!seen.has(id)) turning.delete(id);
     if (ctx.find('link')?.state === 'in') solid.connected(hard, player?.position.x ?? 0, player?.position.z ?? 0);
-    else solid.alone();
+    else {
+      solid.alone();
+      // The painted cars are the traffic then.
+      if (night) {
+        const { matrices, count } = ctx.use('world').cars,
+          e = ctx.stage.camera.position;
+        // A matrix is made only for the cars that are drawn: the city has far more than are near.
+        const near: { n: number; far: number }[] = [];
+        for (let n = 0; n < count; n++) {
+          const far = Math.hypot(matrices[n * 16 + 12] - e.x, matrices[n * 16 + 14] - e.z);
+          if (far < 150) near.push({ n, far });
+        }
+        for (const { n, far } of near.sort((a, b) => a.far - b.far).slice(0, SHOWN)) {
+          const c = { kind: fleet.kindOf(n), at: new THREE.Matrix4().fromArray(matrices, n * 16), away: far };
+          light(c.kind, c.at, Flag.Lights);
+          lit.push(c);
+        }
+      }
+    }
+    // The nearest twenty throw light on the road.
+    for (const c of lit.sort((a, b) => a.away - b.away).slice(0, PATCHES - 1))
+      beams.patch(c.at, fleet.info[c.kind].length, fleet.info[c.kind].width);
     fleet.guests(list, ctx.stage.camera.position, ctx.stage.quality.far);
     lamps.instanceMatrix.needsUpdate = true;
     if (lamps.instanceColor) lamps.instanceColor.needsUpdate = true;

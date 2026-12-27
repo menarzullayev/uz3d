@@ -6,7 +6,7 @@ import { type Solid, solidCars } from '../../src/vehicles/solid.ts';
 const car = (id: number, x: number, length = 2.2): Solid => {
   const at = new Float32Array(16);
   at[12] = x;
-  return { id, at, half: [0.9, 1.5, length] };
+  return { id, at, half: [0.9, 1.5, length], speed: -id };
 };
 
 test('connected, the near cars of the server take the place of the painted ones and keep their slots', () => {
@@ -37,6 +37,8 @@ test('connected, the near cars of the server take the place of the painted ones 
   ]);
   assert.equal(pool.hidden[12], 1e9);
   assert.deepEqual([...pool.ids.slice(0, 2)], [4, 2]);
+  assert.deepEqual([...pool.speeds.slice(0, 2)], [-4, -2]);
   pool.alone();
+  assert.deepEqual([...pool.speeds.slice(0, 2)], [0, 0]);
   assert.equal(near().length, 2);
 });

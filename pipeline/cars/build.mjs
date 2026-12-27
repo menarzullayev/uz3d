@@ -66,10 +66,13 @@ function addPlates(m, at, height, heights, face, sign) {
     };
   for (const dir of [1, -1]) {
     const end = dir > 0 ? 0 : 1,
-      y = height * heights[end],
-      near = face[end].slice(Math.floor((y - 0.07) / 0.02), Math.ceil((y + 0.07) / 0.02)).filter((v) => v > -1e8);
-    if (!near.length) throw new Error('no surface to hang the number plate on');
-    quad(at, 0.26, 0.057, y, (Math.max(...near) + 0.012) * dir, dir);
+      tip = Math.max(...face[end]),
+      reach = (y) => Math.max(...face[end].slice(Math.floor((y - 0.07) / 0.02), Math.ceil((y + 0.07) / 0.02)));
+    let y = height * heights[end];
+    // Below a tailgate or an overhang there is nothing at the end of the car: the plate goes up to where there is.
+    while (reach(y) < tip - 0.7 && y < height * 0.55) y += 0.02;
+    if (reach(y) < tip - 0.7) throw new Error('no surface to hang the number plate on');
+    quad(at, 0.26, 0.057, y, (reach(y) + 0.012) * dir, dir);
   }
   if (sign) for (const dir of [1, -1]) quad(SIGN, 0.235, 0.055, sign.y, sign.z[dir > 0 ? 0 : 1], dir);
   return { P: Float32Array.from(P), N: Float32Array.from(N), T: Float32Array.from(T), I: Uint32Array.from(I) };

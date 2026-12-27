@@ -262,3 +262,48 @@ test('beside a missing tile a car changes, starts and lands without getting stuc
   run(r, 5, back);
   assert.ok(r.pose().p[2] < held - 2, `backs away after the fall: ${held} -> ${r.pose().p[2]}`);
 });
+
+const idle: Input = { gas: 0, brake: 0, steer: 0, hand: false };
+
+test('with no key pressed a car stands on a slope, whichever way it faces', async () => {
+  for (const slope of [0.05, 0.2])
+    for (const yaw of [0, Math.PI, Math.PI / 2, 2.4]) {
+      const p = await drivingPhysics(level(128, 128, yaw), 'cobalt');
+      p.add(
+        'a',
+        0,
+        0,
+        tile(0, 0, (_x, z) => slope * z),
+      );
+      run(p, 3, idle);
+      const [x, , z] = p.pose().p;
+      run(p, 30, idle);
+      const [x1, , z1] = p.pose().p;
+      const moved = Math.hypot(x1 - x, z1 - z);
+      assert.ok(moved < 0.3, `${slope} at yaw ${yaw}: crept ${moved} m in 30 s`);
+      assert.ok(Math.abs(p.pose().speed) < 0.05, `${slope} at yaw ${yaw}: ${p.pose().speed} m/s`);
+    }
+});
+
+test('keys let go at walking pace stop the car gently, and gas still moves it off the hold', async () => {
+  const p = await drivingPhysics(level(128, 20), 'cobalt');
+  const hill = (_x: number, z: number) => 0.2 * z;
+  p.add('a', 0, 0, tile(0, 0, hill));
+  run(p, 2, idle);
+  run(p, 5, full);
+  assert.ok(p.pose().speed > 3, `drove off uphill at ${p.pose().speed} m/s`);
+  // Gravity takes the speed off; under 2 m/s the brakes take the rest.
+  run(p, 8, idle);
+  assert.ok(Math.abs(p.pose().speed) < 0.05, `stands: ${p.pose().speed}`);
+  const z = p.pose().p[2];
+  run(p, 10, idle);
+  assert.ok(Math.abs(p.pose().p[2] - z) < 0.1);
+});
+
+test('the unseen fence round a tile that has not come stops the car and dents nothing', async () => {
+  const p = await drivingPhysics(level(128, 20), 'cobalt');
+  p.add('a', 0, 0, tile(0, 0, flat));
+  run(p, 20, full);
+  assert.ok(p.pose().p[2] < 256 && p.pose().p[2] > 240, `stopped at ${p.pose().p[2]}`);
+  assert.deepEqual(p.pose().damage, [0, 0, 0, 0]);
+});

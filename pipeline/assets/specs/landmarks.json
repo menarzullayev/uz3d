@@ -89,7 +89,7 @@
     "texture": 1024,
     "at": [-59.7, -264.6],
     "heading": 0,
-    "replaces": ["w1348266537", "w1348266536"],
+    "replaces": ["w1348266537", "w1348266536", "w1348266535", "w523383977"],
     "ground": 4.01,
     "source": [
       {
@@ -340,6 +340,7 @@
       "en": "Chorsu Bazaar dome"
     },
     "make": "chorsu",
+    "doors": [[0, 0], [180, 2.5]],
     "budget": [14000, 4000, 500],
     "texture": 1024,
     "at": [-3733.0, -1720.0],
@@ -1127,8 +1128,11 @@
     },
     "make": "kosmonavtlar",
     "part": "hall",
-    "budget": [20000],
+    "budget": [30000],
     "texture": 1024,
+    "towers": [[-54, 9]],
+    "clock": { "height": 6.7, "out": 0.272, "radius": 0.2 },
+    "silent": true,
     "at": [-1254.5, 681.6],
     "heading": -21.8,
     "ground": 2.7,
@@ -1214,6 +1218,56 @@
         "title": "Entrance photo (reference only)",
         "author": "Virtual trip",
         "url": "https://commons.wikimedia.org/w/index.php?search=Kosmonavtlar+metro+station+Tashkent",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "lm-chorsu-inside": {
+    "kind": "landmark",
+    "name": { "uz": "Chorsu bozori ichi", "ru": "Внутри базара Чорсу", "en": "Inside Chorsu Bazaar" },
+    "make": "chorsu-inside",
+    "part": "hall",
+    "budget": [30000],
+    "texture": 256,
+    "at": [-3733.0, -1720.0],
+    "heading": 0,
+    "replaces": [],
+    "ground": -15.41,
+    "source": [
+      {
+        "title": "Inside of Chorsu (own model, pipeline/assets/make/chorsu-inside.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Inside Chorsu bazaar in Tashkent, Uzbekistan.jpg (reference only)",
+        "author": "Benjamin Goetzinger",
+        "url": "https://commons.wikimedia.org/wiki/File:Inside_Chorsu_bazaar_in_Tashkent,_Uzbekistan.jpg",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "lm-temurids-inside": {
+    "kind": "landmark",
+    "name": { "uz": "Temuriylar muzeyi ichi", "ru": "Внутри музея Темуридов", "en": "Inside the Temurids Museum" },
+    "make": "temurids-inside",
+    "part": "hall",
+    "budget": [30000],
+    "texture": 256,
+    "at": [-59.7, -264.6],
+    "heading": 0,
+    "replaces": [],
+    "ground": 4.01,
+    "source": [
+      {
+        "title": "Inside of the Temurids museum (own model, pipeline/assets/make/temurids-inside.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Потолок и люстра в музеи Темуридов.jpg (reference only)",
+        "author": "Khamirajjj",
+        "url": "https://commons.wikimedia.org/wiki/File:%D0%9F%D0%BE%D1%82%D0%BE%D0%BB%D0%BE%D0%BA_%D0%B8_%D0%BB%D1%8E%D1%81%D1%82%D1%80%D0%B0_%D0%B2_%D0%BC%D1%83%D0%B7%D0%B5%D0%B8_%D0%A2%D0%B5%D0%BC%D1%83%D1%80%D0%B8%D0%B4%D0%BE%D0%B2.jpg",
         "date": "2026-12-27"
       }
     ]
