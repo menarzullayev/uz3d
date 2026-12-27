@@ -268,6 +268,12 @@ test('friends are one pair whoever asked, come back to both, and never with a gu
   assert.deepEqual([await friends(a), await friends(b), await pairs()], [[], [], 1], 'only the hidden one is left');
   saves.store({ player: c, rows: [], unfriend: a });
   await db.query('delete from iam.block where account_id = $1', [c]);
+  // a block by the code of a visit does not leave a later friendship unkept, which would tell who that guest was
+  await db.query(`insert into iam.block (account_id, blocked_id, guest_code) values ($1, $2, 'sealed')`, [c, a]);
+  make(a, c);
+  assert.deepEqual(await friends(a), [c]);
+  saves.store({ player: c, rows: [], unfriend: a });
+  await db.query('delete from iam.block where account_id = $1', [c]);
 
   // a block being written while the friendship is saved: it is waited for, and none is made
   await db.query('begin');
@@ -334,7 +340,8 @@ test('a box opening is written with what it was drawn from, once, under the publ
   assert.equal((await saves.load(b))!.openings![0].price, 150);
   const [odds] = await rows(
     `select count(distinct v.id)::int as versions, sum(d.probability)::text as total, bool_and(v.published_at is not null) as out,
-            (select count(*)::int from game.loot_opening) as openings
+            (select count(*)::int from game.loot_opening o join game.loot_box_version w on w.id = o.box_version_id
+             where w.table_hash = 'aaaa0001') as openings
      from game.loot_box_version v join game.loot_drop d on d.box_version_id = v.id where v.table_hash = 'aaaa0001'`,
     [],
   );

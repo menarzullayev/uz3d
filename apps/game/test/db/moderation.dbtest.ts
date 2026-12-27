@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import net from 'node:net';
 import { after, before, test } from 'node:test';
+import { Flag, writeInput } from '@uz3d/core';
 import pg from 'pg';
 import type { GameServices } from '../../src/feature.ts';
 import { moderationFeature } from '../../src/moderation/index.ts';
@@ -202,17 +203,20 @@ test('rules older than their time keep people apart, until they can be read agai
   through.port = String((way.address() as net.AddressInfo).port);
   const { s, blocked, cut } = await city({ url: through.href, everySeconds: 0.1, staleSeconds: 1 });
   const one = await player(a, s.port);
-  await player(b, s.port);
-  await pause();
+  const { id } = await (await player(b, s.port)).welcome();
+  const name = () => one.slow.flatMap((m) => (m.type === 'seen' ? m.list : [])).findLast((l) => l.id === id)?.name;
+  await until(() => name() === 'x', 'named while the rules are fresh');
   assert.equal(blocked(a, b), false);
   severed = true;
   for (const line of lines) line.destroy();
   await until(() => blocked(a, b), 'too old to trust', 4000);
   assert.equal(cut(a, b), false, 'hidden, but no friendship is ended for what cannot be read');
+  await until(() => name() === '', 'and the name is left out');
   one.chat('anybody?');
   await one.error('muted');
   severed = false;
   await until(() => !blocked(a, b), 'read again', 8000);
+  await until(() => name() === 'x', 'named again');
   await s.stop();
   way.close();
 });
@@ -252,6 +256,15 @@ test('a blocked pair sees the car, not the name, number and code; nothing that w
   // a stored friend is hidden both ways, and the friendship is not ended: it would say whose code it was
   assert.deepEqual([await told(E, F), await told(F, E), blocked(e, f), cut(e, f)], [none, none, true, false]);
   assert.deepEqual([cut(a, b), cut(c, d)], [true, true]);
+  // the number stays on the car somebody gets out of
+  const parked = (viewer: (typeof lines)[number]) =>
+    viewer.slow.flatMap((m) => (m.type === 'seen' ? m.list : [])).findLast((l) => l.kind === 'parked');
+  let seq = 0;
+  await until(() => {
+    B.ws.send(writeInput({ seq: ++seq, gas: 0, steer: 0, flags: Flag.OnFoot, x: 0, y: 0, z: 0, yaw: 0 }));
+    return parked(A) && parked(C);
+  }, 'the parked car');
+  assert.deepEqual([!!parked(A)!.plate, !!parked(C)!.plate], [false, true]);
   await db.query('delete from iam.block where account_id = $1', [a]);
   await db.query(`select pg_notify('moderation', $1)`, [a]);
   await until(() => sees(B, A)?.name === 'x', 'told again once the block is gone');

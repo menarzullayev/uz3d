@@ -82,8 +82,9 @@ function kindOf(tags: Record<string, string>, type: string): Kind | undefined {
     return (type === 'LineString' || tags.area === 'yes') && !NOT_STREETS.test(tags.highway) ? 'street' : undefined;
   if (tags.station === 'subway') return 'metro';
   if (tags.railway === 'station') return 'station';
-  if (/^(district|suburb)$/.test(tags.place)) return 'district';
-  if (/^(neighbourhood|quarter|village|hamlet|locality)$/.test(tags.place)) return 'mahalla';
+  // A suburb shares its name with the district around it: listed as that, the district would be there twice.
+  if (tags.place === 'district') return 'district';
+  if (/^(suburb|neighbourhood|quarter|village|hamlet|locality)$/.test(tags.place)) return 'mahalla';
   if (tags.tourism === 'museum') return 'museum';
   if (/^(attraction|zoo|theme_park)$/.test(tags.tourism)) return 'sight';
   if (/^(theatre|cinema)$/.test(tags.amenity)) return 'theatre';
@@ -99,6 +100,48 @@ function kindOf(tags: Record<string, string>, type: string): Kind | undefined {
 export const SPELT: Record<string, string> = { Qipçok: 'Qipçoq', Tolarik: 'Tolariq' };
 
 const cyrillic = (s: string) => /\p{Script=Cyrillic}/u.test(s);
+
+const LETTERS: Record<string, string> = Object.fromEntries(
+  'а:a б:b в:v г:g д:d е:e ё:yo ж:j з:z и:i й:y к:k л:l м:m н:n о:o п:p р:r с:s т:t у:u ф:f х:x ц:s ч:ç ш:ş щ:ş ъ:ʼ ы:i ь: э:e ю:yu я:ya ў:ö қ:q ғ:ğ ҳ:h ә:a ө:ö ү:u ұ:u і:i ң:ng һ:h'
+    .split(' ')
+    .map((pair) => pair.split(':')),
+);
+/** Russian words for a kind of way or ground, and what stands after the name instead. */
+const WORDS: [RegExp, string][] = [
+  [/(^| )(улица|ул\.|кучаси|кўчаси)(?= |$)/i, 'köçasi'],
+  [/(^| )проезд(?= |$)/i, 'tor köçasi'],
+  [/(^| )тупик(?= |$)/i, 'berk köçasi'],
+  [/(^| )район(?= |$)/i, 'tumani'],
+];
+/** Districts mapped in Russian only: their Uzbek names are not their Russian adjectives spelt over. */
+const DISTRICTS: Record<string, string> = {
+  'Учтепинский район': 'Uçtepa tumani',
+  'Шайхонтохурский район': 'Şayxontohur tumani',
+};
+
+/** A name mapped in Cyrillic only, in the 2026 alphabet; "улица X" turns into "X köçasi". */
+export function fromCyrillic(name: string): string {
+  if (DISTRICTS[name]) return DISTRICTS[name];
+  let rest = name;
+  let after = '';
+  for (const [word, instead] of WORDS)
+    if (word.test(rest)) {
+      rest = rest.replace(word, '').trim();
+      after = instead;
+      break;
+    }
+  // "1-й проезд X" is "X 1-tor köçasi".
+  const count = after ? /(?:^| )(\d+)-?(?:й|ый|ий|ой|я|ая)?(?= |$)/i.exec(rest) : null;
+  if (count) rest = rest.replace(count[0], '').trim();
+  const latin = rest.replace(/\p{Script=Cyrillic}/gu, (letter, at: number) => {
+    const small = letter.toLowerCase();
+    // "е" at the start of a word or after a vowel is read "ye".
+    const to =
+      small === 'е' && /(^|[^\p{L}]|[аеёиоуўэюя])$/iu.test(rest.slice(0, at)) ? 'ye' : (LETTERS[small] ?? letter);
+    return letter === small ? to : to.charAt(0).toUpperCase() + to.slice(1);
+  });
+  return [latin, count ? `${count[1]}-${after}` : after].filter(Boolean).join(' ');
+}
 
 /** One GeoJSON feature of the OSM clip, or nothing when it is not looked for by name. */
 export function named(line: string): Found | undefined {
@@ -119,7 +162,11 @@ export function named(line: string): Found | undefined {
           : coordinates.flatMap((polygon: [number, number][][]) => polygon[0]);
   // A former name kept in brackets would list a station a second time.
   const own = <T extends string | undefined>(s: T) => (kind === 'metro' ? (s?.replace(/ \(.*\)$/, '') as T) : s);
-  const latin = own(newLatin(name));
+  // A language mark typed into the name itself.
+  const bare = name.replace(/^(uz|ru|en):\s*/, '');
+  // Latin first: a name may be written in both scripts.
+  const spelt = newLatin(bare);
+  const latin = own(cyrillic(spelt) ? fromCyrillic(spelt) : spelt);
   return {
     name: SPELT[latin] ?? latin,
     ru: own(tags['name:ru'] ?? (tags.name && cyrillic(tags.name) ? tags.name : undefined)),

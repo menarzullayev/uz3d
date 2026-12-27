@@ -35,6 +35,8 @@ interface Member {
   car: { x: number; z: number };
   progress: Progress;
   adult: boolean;
+  /** Has not said their age yet: nobody's friend and nobody to ask. */
+  undeclared: boolean;
   /** Nothing of theirs is kept, so no money crosses between them and an account. */
   guest: boolean;
   /** A guest, with a ticket or without: a friendship with them lasts the visit, or a friend could follow them for days. */
@@ -89,9 +91,11 @@ export function createSocial(
   const tied = (a: Member, b: Member) => friends.get(a.player)?.has(b.player) ?? false;
   /** Not to be shown to each other. Asked every time: a block may be made in the middle of a visit. */
   const blocked = (a: Member, b: Member) => o.blocked?.(a.player, b.player) ?? false;
+  /** Of one age group, both having said which. */
+  const peers = (a: Member, b: Member) => a.adult === b.adult && !a.undeclared && !b.undeclared;
   /** Friends who may act as such now: the age group is checked every time, it can be said anew between visits. */
   const are = (a: Member, b: Member) => {
-    if (!tied(a, b) || a.adult !== b.adult) return false;
+    if (!tied(a, b) || !peers(a, b)) return false;
     if (!blocked(a, b)) return true;
     // A block that ends a friendship has ended it in the store too, so it is forgotten here or lifting the block would
     // bring it back. `blocked` alone is said also while nothing can be read: that only hides.
@@ -101,7 +105,7 @@ export function createSocial(
   const waiting = (from: Member, to: Member, now: number) =>
     now - (asked.get(`${from.player}>${to.player}`) ?? Number.NEGATIVE_INFINITY) < SOCIAL.askFor;
   /** Somebody one could ask, as far as `me` can tell: a blocked one passes too, or the block would show. */
-  const stranger = (me: Member) => (other: Member) => other.adult === me.adult && !are(me, other);
+  const stranger = (me: Member) => (other: Member) => peers(me, other) && !are(me, other);
   const tie = (a: string, b: string) => {
     for (const [x, y] of [
       [a, b],

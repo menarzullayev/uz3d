@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { at, clear, company, open, spotOf, startMahalla } from '../../src/people/mahalla.ts';
+import { lookFor } from '../../src/people/looks.ts';
+import { at, clear, company, open, playing, type Spot, spotOf, startMahalla } from '../../src/people/mahalla.ts';
 
 const street = (id: string) => ({ id, width: 5, line: [0, 0, 60, 0, 120, 0] });
 const empty = { roads: [], homes: [], outlines: [], trunks: [] };
 /** The first street that has a spot of this kind. */
-function with_(kind: 'choyxona' | 'tandir' | 'toy') {
+function with_(kind: 'choyxona' | 'tandir' | 'toy' | 'play') {
   for (let i = 0; ; i++) {
     const s = spotOf(street(`w${i}`));
     if (s?.kind === kind) return { road: street(`w${i}`), spot: s };
@@ -174,4 +175,208 @@ test('a wedding is an evening thing: two dance, the rest look on, and all of it 
   // A house whose front reaches into the back of it leaves no room.
   const house = [at(spot, -4, -2), at(spot, 4, -2), at(spot, 4, -8), at(spot, -4, -8)].flat();
   assert.ok(!clear(spot, { ...empty, roads: [road], outlines: [house] }));
+});
+
+test('children play by daylight only, clothed, and never without grown-ups', () => {
+  const { road, spot } = with_('play');
+  assert.deepEqual(
+    [8, 9, 16, 17, 22, 3].map((h) => open('play', h)),
+    [false, true, true, false, false, false],
+  );
+  for (const winter of [false, true]) {
+    const people = company(spot, winter);
+    const young = people.filter((p) => p.kind === 'boy' || p.kind === 'girl');
+    assert.equal(young.length, 3);
+    assert.equal(people.length - young.length, 3);
+    for (const [i, c] of young.entries()) {
+      const look = lookFor(spot.id + i, c.kind, winter);
+      assert.ok(look.child && look.scale < 0.75);
+      if (winter) assert.ok(look.layers.some((l) => l.name === 'kurtka'));
+    }
+    // Everybody stays on the game's own ground, at any time.
+    for (const [i, c] of people.entries())
+      for (let t = 0; t < 8; t += 0.1) {
+        const at_ = playing(spot, i, t, c);
+        assert.ok(Math.hypot(at_.x - spot.x, at_.z - spot.z) < Math.hypot(2.8, 2.4), `${i} ${t}`);
+      }
+  }
+  assert.ok(clear(spot, { ...empty, roads: [road] }));
+});
+
+/** A game on its own, with whoever comes by in `coming`; the people as they are drawn. */
+function game(
+  coming: () => { x: number; z: number; yaw: number; speed: number; halfWidth: number; halfLength: number }[],
+  outlines: (spot: Spot) => number[][] = () => [],
+) {
+  const { road, spot } = with_('play');
+  const walls = outlines(spot);
+  const land = {
+    version: 1,
+    around: () => ({ ...empty, outlines: walls, roads: [road], homes: [road] }),
+    floor: () => 0,
+  };
+  const people: { position: THREE.Vector3; speed: number }[] = [];
+  const crowd = {
+    add: (_: unknown, p: object) => {
+      people.push(p as never);
+      return p as never;
+    },
+    remove: () => {},
+  };
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(spot.x, 2, spot.z + 10);
+  let ms = 0;
+  const mahalla = startMahalla(new THREE.Scene(), crowd, land, camera, {
+    tier: 'low',
+    hour: () => 12,
+    now: () => ms,
+    movers: () => coming().map((m) => ({ ...m, y: 0 })),
+  });
+  const step = (dt: number) => {
+    ms += dt * 1000;
+    mahalla.update(dt);
+  };
+  return { spot, mahalla, people, step };
+}
+
+test('no car ever reaches the children or their grown-ups, from any side and at any speed', () => {
+  for (const speed of [3, 12, 30])
+    for (const yaw of [0, 1, Math.PI / 2, 2.5, Math.PI, -1.2])
+      for (const off of [-1.5, 0, 1.2]) {
+        let car = { x: 1e9, z: 1e9, yaw, speed, halfWidth: 0.95, halfLength: 2.3 };
+        const { spot, people, step } = game(() => [car]);
+        step(1.1);
+        const [fx, fz] = [Math.sin(yaw), Math.cos(yaw)];
+        for (let d = -25; d < 25; d += speed / 30) {
+          car = { ...car, x: spot.x + fx * d + fz * off, z: spot.z + fz * d - fx * off };
+          step(1 / 30);
+          for (const p of people) {
+            const [dx, dz] = [p.position.x - car.x, p.position.z - car.z];
+            const along = Math.abs(dx * fx + dz * fz);
+            const across = Math.abs(dx * fz - dz * fx);
+            assert.ok(along > 2.5 || across > 1.15, `speed ${speed} yaw ${yaw} off ${off}: ${along} ${across}`);
+          }
+        }
+      }
+});
+
+test('nor does somebody on foot, and no gesture is made beside them', () => {
+  let walker = { x: 1e9, z: 1e9, yaw: 0, speed: 0, halfWidth: 0.2, halfLength: 0.2 };
+  const { spot, mahalla, people, step } = game(() => [walker]);
+  assert.ok(!mahalla.children(spot.x, spot.z), 'nobody has come out yet');
+  step(1.1);
+  assert.ok(mahalla.children(spot.x + 6, spot.z));
+  assert.ok(!mahalla.children(spot.x + 20, spot.z));
+  for (let t = 0; t < 6; t += 1 / 30) {
+    // Stands where one of them is about to be.
+    const next = playing(spot, 0, t + 1.1, company(spot)[0]);
+    walker = { ...walker, x: next.x, z: next.z };
+    step(1 / 30);
+    for (const p of people) assert.ok(Math.hypot(p.position.x - walker.x, p.position.z - walker.z) > 0.45, `${t}`);
+  }
+});
+
+test('two cars side by side leave no child between them in either', () => {
+  let cars: { x: number; z: number; yaw: number; speed: number; halfWidth: number; halfLength: number }[] = [];
+  const { spot, people, step } = game(() => cars);
+  step(1.1);
+  // Parked along the street's direction, overlapping, right over the game.
+  const yaw = spot.yaw;
+  cars = [-0.7, 0.8].map((side) => {
+    const [x, z] = at(spot, side, 0.3);
+    return { x, z, yaw, speed: 0, halfWidth: 0.95, halfLength: 2.3 };
+  });
+  for (let i = 0; i < 90; i++) step(1 / 30);
+  for (const p of people)
+    for (const car of cars) {
+      const [dx, dz] = [p.position.x - car.x, p.position.z - car.z];
+      const along = Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw));
+      const across = Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw));
+      assert.ok(along > 2.5 || across > 1.15, `${along} ${across}`);
+    }
+});
+
+test('a watched game ends by half past closing, watched or not', () => {
+  const { road, spot } = with_('play');
+  const land = { version: 1, around: () => ({ ...empty, roads: [road], homes: [road] }), floor: () => 0 };
+  const people = new Set<object>();
+  const crowd = {
+    add: (_: unknown, p: object) => {
+      people.add(p);
+      return p as never;
+    },
+    remove: (p: object) => void people.delete(p),
+  };
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(spot.x, 2, spot.z + 10);
+  camera.lookAt(spot.x, 1, spot.z);
+  let hour = 16;
+  const mahalla = startMahalla(new THREE.Scene(), crowd, land, camera, { tier: 'low', hour: () => hour });
+  mahalla.update(1);
+  assert.equal(people.size, 6);
+  hour = 17.2;
+  mahalla.update(1);
+  assert.equal(people.size, 6, 'closing time, but one is looking');
+  hour = 17.6;
+  mahalla.update(1);
+  assert.equal(people.size, 0);
+});
+
+test('getting out of the way of cars takes nobody into a house', () => {
+  let cars: { x: number; z: number; yaw: number; speed: number; halfWidth: number; halfLength: number }[] = [];
+  // A house behind the game, from 3 m back.
+  const house = (spot: Spot) => [
+    [
+      [-15, -3],
+      [15, -3],
+      [15, -20],
+      [-15, -20],
+    ].flatMap(([side, ahead]) => at(spot, side, ahead)),
+  ];
+  const { spot, people, step } = game(() => cars, house);
+  step(1.1);
+  assert.equal(people.length, 6);
+  // A wall of cars across the game: the short way out is back, and the house is there.
+  cars = [-4.5, -3, -1.5, 0, 1.5, 3, 4.5].map((side) => {
+    const [x, z] = at(spot, side, -0.5);
+    return { x, z, yaw: spot.yaw, speed: 0, halfWidth: 0.95, halfLength: 3 };
+  });
+  for (let i = 0; i < 90; i++) {
+    step(1 / 30);
+    for (const p of people) {
+      const [dx, dz] = [p.position.x - spot.x, p.position.z - spot.z];
+      assert.ok(dx * Math.sin(spot.yaw) + dz * Math.cos(spot.yaw) > -3, 'inside the house');
+      for (const car of cars) {
+        const [cx, cz] = [p.position.x - car.x, p.position.z - car.z];
+        const along = Math.abs(cx * Math.sin(spot.yaw) + cz * Math.cos(spot.yaw));
+        const across = Math.abs(cx * Math.cos(spot.yaw) - cz * Math.sin(spot.yaw));
+        assert.ok(along > 3.2 || across > 1.15, `${along} ${across}`);
+      }
+    }
+  }
+});
+
+test('nor does the sideways push of a car', () => {
+  let cars: { x: number; z: number; yaw: number; speed: number; halfWidth: number; halfLength: number }[] = [];
+  // A house beside the game, and a car that would push the grown-ups there into it.
+  const house = (spot: Spot) => [
+    [
+      [2.95, -10],
+      [20, -10],
+      [20, 10],
+      [2.95, 10],
+    ].flatMap(([side, ahead]) => at(spot, side, ahead)),
+  ];
+  const { spot, people, step } = game(() => cars, house);
+  step(1.1);
+  assert.equal(people.length, 6);
+  const [x, z] = at(spot, 1.85, 0.3);
+  cars = [{ x, z, yaw: spot.yaw, speed: 0, halfWidth: 0.95, halfLength: 2.3 }];
+  for (let i = 0; i < 90; i++) {
+    step(1 / 30);
+    for (const p of people) {
+      const [dx, dz] = [p.position.x - spot.x, p.position.z - spot.z];
+      assert.ok(dx * Math.cos(spot.yaw) - dz * Math.sin(spot.yaw) < 2.95, 'inside the house');
+    }
+  }
 });

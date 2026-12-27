@@ -1,18 +1,21 @@
 // Mahalla life beside the residential streets of the streamed city: men over tea at a choyxona table, a baker at the
-// tandoor, and here and there a wedding of an evening. Which street has one, and where, follows from the street's id
-// alone, so everybody sees the same.
+// tandoor, here and there a wedding of an evening, and children at play by day. Which street has one, and where, follows
+// from the street's id alone, so everybody sees the same.
+// Children: always clothed, always with grown-ups, only by day, and nothing can be done to them: they and their grown-ups
+// get out of the way of every car and player (`giveWay`), and no gesture is made beside them.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tashkentHour } from '../../../game/src/life/walkers.ts';
 import type { Crowd, Person } from './crowd.ts';
+import { giveWay, inCar, type Mover } from './dodge.ts';
 import type { Box } from './foot.ts';
-import { type Kind, lookFor, random } from './looks.ts';
+import { type Child, type Kind, lookFor, random } from './looks.ts';
 import { unseen } from './pedestrians.ts';
 import type { Role, Speaker } from './talk.ts';
 
 export interface Spot {
   id: number;
-  kind: 'choyxona' | 'tandir' | 'toy';
+  kind: 'choyxona' | 'tandir' | 'toy' | 'play';
   x: number;
   z: number;
   /** Towards its street, radians. */
@@ -41,7 +44,7 @@ const MOST = 64;
 /** Spots looked over for room in one second: all of them at once would cost a weak phone a frame or more. */
 const CHECKS = 4;
 /** Half of the room a spot needs, along its street and across, and how far the nearest tree has to be. */
-const ROOM = { choyxona: [1.4, 1.2, 1.8], tandir: [1.4, 1.2, 1.8], toy: [3, 2.2, 4] } as const;
+const ROOM = { choyxona: [1.4, 1.2, 1.8], tandir: [1.4, 1.2, 1.8], toy: [3, 2.2, 4], play: [2.8, 2.4, 3.8] } as const;
 /** What the passers-by keep to beside a road with traffic, past its kerb (game/src/life/walkers.ts). */
 const PAVEMENT = 2.3;
 
@@ -62,8 +65,8 @@ export function spotOf({ id, width, line }: Road): Spot | undefined {
   const h = number(id);
   const rnd = random(h);
   const what = rnd();
-  if (what >= 0.76) return;
-  const kind = what < 0.45 ? 'choyxona' : what < 0.7 ? 'tandir' : 'toy';
+  if (what >= 0.84) return;
+  const kind = what < 0.45 ? 'choyxona' : what < 0.7 ? 'tandir' : what < 0.76 ? 'toy' : 'play';
   const lengths: number[] = [];
   for (let i = 0; i + 3 < line.length; i += 2)
     lengths.push(Math.hypot(line[i + 2] - line[i], line[i + 3] - line[i + 1]));
@@ -138,22 +141,35 @@ export function clear(s: Spot, around: Around) {
   );
 }
 
-export const open = (kind: Spot['kind'], hour: number) =>
-  kind === 'choyxona'
-    ? hour >= 7 && hour < 22
-    : kind === 'toy'
-      ? hour >= 17 && hour < 22
-      : (hour >= 6 && hour < 11) || (hour >= 16 && hour < 19);
+const HOURS = {
+  choyxona: [[7, 22]],
+  tandir: [
+    [6, 11],
+    [16, 19],
+  ],
+  toy: [[17, 22]],
+  // By daylight only: no child is out at night.
+  play: [[9, 17]],
+};
+export const open = (kind: Spot['kind'], hour: number) => HOURS[kind].some(([from, to]) => hour >= from && hour < to);
+
+/** Metres from a game within which no gesture is made. */
+const HUSH = 8;
+/** The children's ring: how wide, its middle ahead of the spot, and radians a second. */
+const RING = 1.3;
+const RING_AHEAD = 0.3;
+const TURN = 1.6;
 
 /** Who is at the spot: where each stands (the feet), which way they look, and what they do. */
 export function company(s: Spot, winter = false) {
   const rnd = random(s.id + 1);
+  type Does = 'sit' | 'talk' | 'door' | 'dance' | undefined;
   const place = (
     side: number,
     ahead: number,
     yaw: number,
-    action: 'sit' | 'talk' | 'door' | 'dance',
-    kind: Kind,
+    action: Does,
+    kind: Kind | Child,
     /** Who can be spoken to (talk.ts). */
     role?: Role,
   ) => {
@@ -167,6 +183,17 @@ export function company(s: Spot, winter = false) {
     const r = rnd();
     return r < 0.5 ? 'elder-man' : winter ? 'man-winter' : r < 0.8 ? 'man-doppi' : 'man';
   };
+  if (s.kind === 'play') {
+    const ring = (i: number): Child => (i % 2 ? 'girl' : 'boy');
+    return [
+      // Three chase each other round; where each is by the clock is `playing`.
+      ...[0, 1, 2].map((i) => place(0, RING_AHEAD, 0, undefined, ring(i))),
+      // A grandmother on the bench and two grown-ups standing by.
+      place(0, -1.67, 0, 'sit', 'elder-woman'),
+      place(2.3, -0.2, -Math.PI / 2, 'talk', keeper),
+      place(2.3, 0.8, -Math.PI * 0.7, 'talk', winter ? 'woman-winter' : 'woman'),
+    ];
+  }
   if (s.kind === 'toy') {
     const woman = (): Kind => (winter ? 'woman-winter' : rnd() < 0.7 ? 'woman-atlas' : 'elder-woman');
     return [
@@ -251,6 +278,53 @@ const tandir = () =>
     ...[-0.14, 0.14].flatMap((x) => [-0.2, 0.08, 0.34].map((z) => disc(0.13, 0.035, -1 + x, 0.765, z, BREAD))),
   ])!;
 
+/** Where somebody of a game is by the clock, `t` in seconds: the first three run round, the rest stand. */
+export function playing(s: Spot, i: number, t: number, still: { x: number; z: number; yaw: number }) {
+  if (i > 2) return still;
+  const a = t * TURN + (i * 2 * Math.PI) / 3 + s.id;
+  const [x, z] = at(s, RING * Math.cos(a), RING_AHEAD + RING * Math.sin(a));
+  return { x, z, yaw: still.yaw };
+}
+
+/** Between cars side by side there is no way out sideways: the nearest place clear of them back from the street, or
+ * along it. A way ends at the first wall. */
+export function outOfTheWay(
+  s: Spot,
+  x: number,
+  z: number,
+  movers: Mover[],
+  indoors: (x: number, z: number) => boolean,
+): readonly [number, number] {
+  if (!inCar(x, z, movers)) return [x, z];
+  const from = { ...s, x, z };
+  const ways = [
+    [0, -1],
+    [1, 0],
+    [-1, 0],
+  ];
+  const shut = ways.map(() => false);
+  for (let d = 0.5; d <= 20; d += 0.5)
+    for (const [i, [side, ahead]] of ways.entries()) {
+      const [px, pz] = at(from, side * d, ahead * d);
+      shut[i] ||= indoors(px, pz);
+      if (!shut[i] && !inCar(px, pz, movers)) return [px, pz];
+    }
+  return [x, z];
+}
+
+/** A bench for the grandmother and hopscotch chalked on the ground. */
+const play = () =>
+  mergeGeometries([
+    box(1.5, 0.06, 0.34, 0, 0.42, -2),
+    ...[-0.65, 0.65].map((x) => box(0.08, 0.4, 0.28, x, 0.2, -2)),
+    ...[0, 1, 2, 3].flatMap((i) =>
+      [-0.25, 0.25].map((z) => box(0.45, 0.008, 0.03, -2.2, 0.008, -0.9 + i * 0.5 + z, 0xe9e7df)),
+    ),
+    ...[0, 1, 2, 3].flatMap((i) =>
+      [-0.22, 0.22].map((x) => box(0.03, 0.008, 0.5, -2.2 + x, 0.008, -0.9 + i * 0.5, 0xe9e7df)),
+    ),
+  ])!;
+
 /** A long table under a white cloth with a bench behind, and strings of little flags on four poles. */
 const toy = () =>
   mergeGeometries([
@@ -276,6 +350,8 @@ export interface Options {
   now?: () => number;
   hour?: () => number;
   winter?: boolean;
+  /** The cars and players on foot, out of whose way a game goes. */
+  movers?: (dt: number) => Mover[];
 }
 export interface Land {
   version: number;
@@ -288,10 +364,10 @@ export function startMahalla(
   crowd: Pick<Crowd, 'add' | 'remove'>,
   land: Land,
   camera: THREE.Camera,
-  { tier, now = Date.now, hour = () => tashkentHour(now()), winter = false }: Options,
+  { tier, now = Date.now, hour = () => tashkentHour(now()), winter = false, movers }: Options,
 ) {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const meshes = { choyxona: choyxona(), tandir: tandir(), toy: toy() };
+  const meshes = { choyxona: choyxona(), tandir: tandir(), toy: toy(), play: play() };
   const furniture = Object.fromEntries(
     Object.entries(meshes).map(([kind, geometry]) => {
       const mesh = new THREE.InstancedMesh(geometry, material, MOST);
@@ -363,7 +439,9 @@ export function startMahalla(
       reach.map((s) => {
         const due = open(s.kind, h);
         const is = kept.get(s.id);
-        return [s.id, is === undefined || (is !== due && hidden(s.x, land.floor(s.x, s.z), s.z)) ? due : is];
+        // A game that is being watched goes on half an hour at most: children are not out into the evening.
+        const over = s.kind === 'play' && !open('play', h - 0.5);
+        return [s.id, over || is === undefined || (is !== due && hidden(s.x, land.floor(s.x, s.z), s.z)) ? due : is];
       }),
     );
     const busy = new Map(
@@ -393,14 +471,44 @@ export function startMahalla(
     }
   }
 
+  /** Moves the games, each frame: by the clock, and out of the way of whoever comes. */
+  function run(dt: number) {
+    let movers_: Mover[] | undefined;
+    for (const s of near) {
+      const people = s.kind === 'play' ? there.get(s.id) : undefined;
+      if (!people) continue;
+      movers_ ??= movers?.(dt) ?? [];
+      const t = now() / 1000;
+      let walls: number[][] | undefined;
+      const indoors = (x: number, z: number) =>
+        (walls ??= ground!.outlines.filter((ring) => close(ring, s.x, s.z, 25))).some((ring) => within(x, z, ring));
+      for (const [i, c] of company(s, winter).entries()) {
+        const p = people[i];
+        const from = { x: p.position.x, z: p.position.z };
+        let [x, z] = giveWay(from, playing(s, i, t, c), movers_, dt);
+        // No push takes anybody into a house.
+        if (indoors(x, z)) ({ x, z } = from);
+        [x, z] = outOfTheWay(s, x, z, movers_, indoors);
+        const went = Math.hypot(x - from.x, z - from.z);
+        p.speed = went / (dt || 1);
+        p.yaw = went > 0.01 ? Math.atan2(x - from.x, z - from.z) : c.yaw;
+        p.position.set(x, land.floor(x, z), z);
+      }
+    }
+  }
+
   let baked = 0;
   return {
+    /** Whether children play near a place. */
+    children: (x: number, z: number) =>
+      near.some((s) => s.kind === 'play' && there.has(s.id) && Math.hypot(s.x - x, s.z - z) < HUSH),
     update(dt: number) {
       due -= dt;
       if (due <= 0) {
         due = 1;
         choose();
       }
+      run(dt);
       if ((baked -= dt) > 0) return;
       baked = 4;
       for (const s of near)
@@ -422,7 +530,11 @@ export function startMahalla(
         if (Math.abs(s.x - x) > 5 || Math.abs(s.z - z) > 5) continue;
         const { yaw } = s;
         if (s.kind === 'choyxona') solid({ x: s.x, z: s.z, yaw, halfWidth: 0.85, halfLength: 0.95 });
-        else if (s.kind === 'toy') {
+        else if (s.kind === 'play') {
+          // Only the bench: the children get out of the way themselves.
+          const [bx, bz] = at(s, 0, -2);
+          solid({ x: bx, z: bz, yaw, halfWidth: 0.75, halfLength: 0.17 });
+        } else if (s.kind === 'toy') {
           // The table and its bench; one may walk in among the dancers.
           const [tx, tz] = at(s, 0, -0.77);
           solid({ x: tx, z: tz, yaw, halfWidth: 2, halfLength: 0.62 });

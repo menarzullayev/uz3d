@@ -7,6 +7,7 @@ import {
   type Building,
   cityRoads,
   createPlay,
+  FREE_PAINTS,
   footprint,
   type Road,
   type Saved,
@@ -56,7 +57,8 @@ let server: GameCtx;
 let rules: ReturnType<typeof createPlay> | undefined;
 let open: () => Promise<void>;
 /** Nothing without a database: then nothing is kept and everybody is a newcomer. */
-let saves: Saves | undefined;
+/** `keepsOpenings`: it writes game.loot_opening, so boxes may be sold to accounts. */
+let saves: (Saves & { keepsOpenings?: boolean }) | undefined;
 /** By body id: players not seated yet, because their saved state could not be read or their old seat is still taken. */
 const waiting = new Map<number, Player>();
 let tried = 0;
@@ -67,11 +69,13 @@ const behind = new Set<number>();
  * How the rules take a player. Only what was loaded is kept: a guest without a ticket has no account. A guest with a
  * ticket has one, and is a visitor all the same.
  */
-export const joining = (p: Pick<Player, 'guest' | 'adult'>, saved: Saved | undefined) => ({
+export const joining = (p: Pick<Player, 'guest' | 'adult' | 'undeclared'>, saved: Saved | undefined) => ({
   ...saved,
   guest: !saved,
   visitor: p.guest,
   adult: p.adult,
+  // The account service says it on the ticket (SRV-32).
+  undeclared: p.undeclared,
 });
 
 /** Somebody whose state cannot be read is not seated: taken for a newcomer, they would start with an empty wallet. */
@@ -121,6 +125,8 @@ const play: GameFeature = {
         // A deed is saved with its business and renovations, so accounts may have both.
         keepsBusiness: true,
         keepsRenovation: true,
+        // Colours and boxes are sold to accounts only when every opening is written down.
+        keepsItems: !!saves?.keepsOpenings,
         deeds,
         streets,
         buildings,
@@ -135,6 +141,8 @@ const play: GameFeature = {
     // A database that is not up yet must not leave the city without the game until the next restart.
     await open().catch(report);
   },
+  // Free colours first: there are no rules yet while the database is down.
+  mayPaint: (p, paint) => FREE_PAINTS.includes(paint) || !!rules?.mayPaint(p.body.id, paint),
   join(p) {
     waiting.set(p.body.id, p);
     return seat(p);
