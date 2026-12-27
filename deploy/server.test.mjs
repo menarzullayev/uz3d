@@ -125,7 +125,7 @@ test('an update that does not answer is taken back, and the command fails', (t) 
 test('a version whose own script is at fault is undone with the script of the version before', (t) => {
   const s = server(t);
   s.run('up', 'aaa');
-  s.version('bbb', (text) => text.replace(' "API_CORS_ORIGINS=$url${site:+,$site}"', ''));
+  s.version('bbb', (text) => text.replace(/ "API_CORS_ORIGINS=[^"]*"/, ''));
   const r = s.run('up', 'bbb');
   assert.equal(r.code, 1, r.text);
   assert.match(r.text, /back on aaa/);
