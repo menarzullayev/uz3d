@@ -5,6 +5,8 @@
 // A running server takes 40 lines from one address: start it with GAME_ADDRESS_HEADER=x-load-address to load it.
 // Exit 1 when a player could not join or was dropped, the server reported a failure, or it did not keep up.
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { monitorEventLoopDelay, performance } from 'node:perf_hooks';
 import { createInterface } from 'node:readline';
@@ -18,6 +20,7 @@ import {
   writeInput,
   writeSlow,
 } from '../../packages/core/src/protocol.ts';
+import { assetsDir } from '../home.mjs';
 
 /** What "keeping up" means: nearly every tick arrives, and the server's answer about an input is fresh. */
 const LEAST_RATE = TICK * 0.9;
@@ -53,6 +56,13 @@ async function start() {
     TICKET_PUBLIC_KEY: '',
     DATABASE_URL: '',
   };
+  // The server's features read the city. Where there is none (CI, a fresh clone), the tests' stand-in is made.
+  if (!fs.existsSync(path.join(assetsDir(), 'city/prototype/scene.json'))) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uz3d-load-'));
+    process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
+    await (await import('../../tests/smoke/sample.ts')).writeSample(dir);
+    env.UZ3D_ASSETS = dir;
+  }
   const child = spawn(process.execPath, [main], { env, stdio: ['ignore', 'pipe', 'inherit'] });
   process.on('exit', () => child.kill());
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, () => process.exit(130));
