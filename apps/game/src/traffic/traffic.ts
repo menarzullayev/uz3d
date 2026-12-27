@@ -4,7 +4,9 @@
  * No network code here, so it can be tested and measured alone.
  */
 import { colour, type Junction } from '@uz3d/core/physics/signals';
+import { VEHICLES, type VehicleKey, type VehicleSpec } from '@uz3d/core/physics/vehicles';
 import type { Line } from './buses.ts';
+import { createKerbs } from './kerb.ts';
 import { busy, type Point, type Roads, type Way } from './roads.ts';
 
 export interface Model {
@@ -38,7 +40,7 @@ export interface Options {
 }
 
 /** Numbers per car in `snapshot`. */
-export const WIDTH = 11;
+export const WIDTH = 13;
 /** A bus for about this much of a line, m, and never more than this share of all cars. */
 const BUS_EVERY = 1500,
   BUS_SHARE = 0.2;
@@ -217,6 +219,8 @@ class Space {
 export class Traffic {
   readonly cars: Car[] = [];
   private readonly roads: Roads;
+  /** The pavement beside a place; only where there are buses. */
+  private kerbs?: ReturnType<typeof createKerbs>;
   private readonly models: Model[];
   /** Those that drive where they like, and those that drive the lines. */
   private readonly free: Model[];
@@ -261,6 +265,7 @@ export class Traffic {
     this.buses = this.models.filter((m) => m.bus);
     const lines = this.buses.length ? (o.lines ?? []) : [];
     this.free = lines.length ? this.models.filter((m) => !m.bus) : this.models;
+    if (lines.length) this.kerbs = createKerbs(o.roads);
     // One bus to every line in turn while there are buses to give, then each line's own spread evenly along it.
     const wanted = lines.map((l) => Math.ceil(l.ways.reduce((sum, w) => sum + w.length, 0) / BUS_EVERY)),
       given = lines.map(() => 0);
@@ -394,7 +399,8 @@ export class Traffic {
 
   /**
    * Every car on the road as numbers, `WIDTH` of them each: index, life, model, x, y, z, yaw, speed, braking (0 or 1),
-   * indicator, doors open (0 or 1). In the order of the cars.
+   * indicator, doors open (0 or 1), and x, z of the pavement beside its front door while they are open (else NaN).
+   * In the order of the cars.
    */
   snapshot(): Float64Array<ArrayBuffer> {
     const out: number[] = [];
@@ -402,6 +408,7 @@ export class Traffic {
       if (!car.on) continue;
       const { x, y, z, yaw } = this.pose(car);
       const doors = +!!car.route?.waited;
+      const kerb = doors ? this.kerb(car, x, z, yaw) : undefined;
       out.push(
         i,
         car.life,
@@ -414,9 +421,18 @@ export class Traffic {
         +car.braking,
         this.signal(car),
         doors,
+        ...(kerb ?? [Number.NaN, Number.NaN]),
       );
     }
     return Float64Array.from(out);
+  }
+
+  /** Where a rider of a standing bus is let down: beside its front door, off every road. */
+  private kerb(car: Car, x: number, z: number, yaw: number) {
+    const spec = VEHICLES[car.model.code.slice(4) as VehicleKey] as VehicleSpec | undefined,
+      [from, to] = spec?.doors?.[0] ?? [0, 0],
+      along = (from + to) / 2;
+    return this.kerbs?.(x + Math.sin(yaw) * along, z + Math.cos(yaw) * along, yaw, car.model.width / 2 + 1);
   }
 
   private cover(car: Car, odo: number, into: number[]) {

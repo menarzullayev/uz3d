@@ -14,6 +14,7 @@ import { LIFT } from '@uz3d/core/physics/terrain';
 import type { VehicleKey } from '@uz3d/core/physics/vehicles';
 import type { GameCtx, GameFeature, Player } from '../feature.ts';
 import type { Body } from '../world.ts';
+import { createRides } from './ride.ts';
 import { type Model, type Obstacle, WIDTH } from './traffic.ts';
 import type { Offence } from './watch.ts';
 import type { Ask } from './worker.ts';
@@ -73,6 +74,9 @@ export function trafficFeature(
   /** Where every player was when the traffic was last asked for a step. */
   const places = new WeakMap<Body, [x: number, z: number]>();
   let ctx: GameCtx;
+  let rides: ReturnType<typeof createRides>;
+  /** The pavement beside each bus at its last stop, as the traffic found it. */
+  const kerbs = new WeakMap<Body, [x: number, z: number]>();
   /** The traffic's thread, also while it is still reading the roads; undefined once stopped. */
   let worker: Worker | undefined;
   let ready = false,
@@ -96,7 +100,7 @@ export function trafficFeature(
   function show(cars: Float64Array) {
     for (let i = 0, k = 0; i < count; i++) {
       const on = k < cars.length && cars[k] === i;
-      const [, life, m, x, road, z, yaw, speed, braking, turn, doors] = cars.subarray(k, on ? k + WIDTH : k);
+      const [, life, m, x, road, z, yaw, speed, braking, turn, doors, kx, kz] = cars.subarray(k, on ? k + WIDTH : k);
       let s = shown[i];
       // A car that started somewhere else is another car for whoever sees it.
       if (s && (!on || s.life !== life)) {
@@ -117,6 +121,7 @@ export function trafficFeature(
         s = shown[i] = { body, life };
       }
       Object.assign(s.body, { x, y, z, yaw, speed });
+      if (doors && !Number.isNaN(kx)) kerbs.set(s.body, [kx, kz]);
       // Both indicators: a bus standing at a stop with its doors open.
       const lamps = doors ? Flag.Left | Flag.Right : turn < 0 ? Flag.Left : turn > 0 ? Flag.Right : 0;
       s.body.flags = (braking ? Flag.Brake : 0) | lamps;
@@ -129,7 +134,8 @@ export function trafficFeature(
   function ask(dt: number): Ask {
     const others: Obstacle[] = [];
     for (const b of ctx.world.bodies.values()) {
-      if (b.look.kind === 'traffic') continue;
+      // Riders are inside a bus: it must not brake for them.
+      if (b.look.kind === 'traffic' || b.held) continue;
       const car = b.look.kind !== 'walker' && !(b.flags & Flag.OnFoot) ? sizes.get(b.look.model) : undefined;
       others.push({
         x: b.x,
@@ -203,6 +209,11 @@ export function trafficFeature(
     name: 'traffic',
     start(c) {
       ctx = c;
+      rides = createRides(
+        c,
+        (bus) => bus.y - rideHeight(bus.look.model),
+        (bus) => kerbs.get(bus),
+      );
       if (!file) return;
       models = fleet();
       sizes = new Map(models.map((m) => [m.code, m]));
@@ -217,11 +228,15 @@ export function trafficFeature(
       players.add(p.body);
       seated.set(p.body.id, p);
     },
+    message: (p, m) => rides.message(p, m),
     leave: (p) => {
+      rides.leave(p);
       players.delete(p.body);
       seated.delete(p.body.id);
     },
     tick(dt) {
+      // Before anything that may give up: a rider whose bus is gone with the traffic is let down all the same.
+      rides.tick();
       if (lost) throw new Error('the traffic is gone'); // counted in /health
       if (replaced) {
         replaced = false;

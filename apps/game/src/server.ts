@@ -384,7 +384,7 @@ export async function startServer(o: Options) {
         const packet = writeSlow({ type: 'chat', from: player.body.id, text: line.text });
         ws.send(packet, true);
         // neighbours as of the last tick
-        for (const b of world.near(player.body)) {
+        for (const b of world.near(player.body, true)) {
           const other = players.get(b.id);
           const to = other?.getUserData().player;
           // one who reads too slowly is not sent it, and so has not heard it
