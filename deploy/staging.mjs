@@ -2,6 +2,7 @@
 //   node deploy/staging.mjs up [commit]   send that commit and switch to it (the old one comes back if it fails)
 //   node deploy/staging.mjs rollback      the version before
 //   node deploy/staging.mjs status|down
+//   node deploy/staging.mjs load [seconds] 500 artificial players on the running code, measured there
 //   node deploy/staging.mjs assets        send the heavy files (models, sounds, the city)
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -48,7 +49,11 @@ if (command === 'up') {
   console.log(`sent ${list.join(', ')}`);
 } else if (['rollback', 'status', 'down'].includes(command)) {
   await ssh(`sh uz3d/server.sh ${command}`);
+} else if (command === 'load') {
+  const seconds = Number(wanted ?? 600);
+  if (!Number.isInteger(seconds) || seconds < 1) throw new Error('load takes a whole number of seconds');
+  await ssh(`sh uz3d/server.sh load ${seconds}`);
 } else {
-  console.error('use: node deploy/staging.mjs up [commit] | rollback | status | down | assets');
+  console.error('use: node deploy/staging.mjs up [commit] | rollback | status | down | load [seconds] | assets');
   process.exit(2);
 }

@@ -192,7 +192,10 @@ export function startTrees(ctx: Ctx, manifest: CityManifest, assets: string) {
     }
     const now = view();
     // A turn shows at once; files that arrived and a move wait for the next tick.
-    const turned = now.fx * chosen.fx + now.fz * chosen.fz < TURNED || now.half !== chosen.half;
+    // From above the direction does not matter. The lens widens with speed, a little each frame: that can wait.
+    const turned =
+      (now.half < Math.PI && now.fx * chosen.fx + now.fz * chosen.fz < TURNED) ||
+      Math.abs(now.half - chosen.half) > 0.05;
     if (!turned && !(tick && (stale || Math.hypot(x - last.x, z - last.y) >= far * 0.02))) return;
     stale = false;
     last.set(x, z);

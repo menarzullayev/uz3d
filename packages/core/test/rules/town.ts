@@ -8,6 +8,7 @@ import {
   newProgress,
   PLACES,
   type PlayEvent,
+  type PlayOptions,
   type Road,
   streetsOf,
 } from '../../src/rules/index.ts';
@@ -22,7 +23,11 @@ export const streets = streetsOf(roads);
 export const START = Date.UTC(2027, 4, 3, 6);
 
 /** By default every place is already known, so that only jobs pay; the explore tests start with an empty album. */
-export function town(album = { found: PLACES.map((p) => p.code), photos: [] as string[] }, start = START) {
+export function town(
+  album = { found: PLACES.map((p) => p.code), photos: [] as string[] },
+  start = START,
+  city: Pick<PlayOptions, 'buildings' | 'deeds'> = {},
+) {
   let seed = 5;
   let ids = 0;
   const sent: PlayEvent[] = [];
@@ -38,6 +43,7 @@ export function town(album = { found: PLACES.map((p) => p.code), photos: [] as s
     store: (c) => stored.push(c),
     random: () => (seed = (seed * 48271) % 2147483647) / 2147483647,
     newId: () => `job-${++ids}`,
+    ...city,
   });
   const car: Car = { x: 0, z: 0, speed: 0, yaw: 0, moved: start };
   assert.equal(play.join(1, 'p', car, { balance: 0, progress: newProgress(), album }), true);
