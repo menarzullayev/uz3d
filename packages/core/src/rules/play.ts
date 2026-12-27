@@ -36,6 +36,7 @@ import {
 } from './jobs.ts';
 import { type Book, isWorld, newBook, openWallet, type Row, transfer, worldAccount } from './ledger.ts';
 import { levelOf, newProgress, type Progress } from './level.ts';
+import { createHashar, HASHAR, mahallaOf, weekOf } from './mahalla.ts';
 import type { PlayCommand, PlayEvent } from './messages.ts';
 import {
   type Building,
@@ -145,6 +146,29 @@ export function createPlay(o: PlayOptions) {
   const estate = createEstate(book, o.deeds);
   const seats = new Map<number, Seat>();
   const social = createSocial(book, seats, o);
+  const hashar = createHashar();
+  const cells = new Map<string, string>();
+  /** Where this player lives: the mahalla of the first building owned. */
+  const home = (seat: Seat) => {
+    const deed = estate.owned(seat.player)[0];
+    if (!deed) return;
+    // Worked out once a building: every finished job asks this of every player.
+    let mahalla = cells.get(deed.building);
+    const b = mahalla ? undefined : buildings.get(deed.building);
+    if (b) {
+      const { x, z } = footprint(b.outline);
+      cells.set(deed.building, (mahalla = mahallaOf(x, z)));
+    }
+    return mahalla;
+  };
+  /** The week the players were last told of. */
+  let week: number | undefined;
+  const hasharOf = (seat: Seat, now: number): PlayEvent[] => {
+    const mahalla = home(seat);
+    if (!mahalla) return [];
+    const { done, paid } = hashar.goal(mahalla, now);
+    return [{ type: 'mahalla', done: Math.min(done, HASHAR.jobs), jobs: HASHAR.jobs, paid }];
+  };
   const shop = createShop(book, seats, o);
   /** By player, so that leaving and coming back does not skip the wait. */
   const nextOffer = new Map<string, number>();
@@ -375,7 +399,12 @@ export function createPlay(o: PlayOptions) {
       if (!b || distanceTo(b.outline, car.x, car.z) > PROPERTY.reach) return refuse('no-building');
       const deal = estate.buy(player, levelOf(seat.progress.xp), b, now);
       if (!deal.ok) return refuse(deal.why);
-      return o.send(id, [...settled(seat, deal, { deed: deal.deed }), ...shown(seat, b, now), estateOf(seat, now)]);
+      return o.send(id, [
+        ...settled(seat, deal, { deed: deal.deed }),
+        ...shown(seat, b, now),
+        estateOf(seat, now),
+        ...hasharOf(seat, now),
+      ]);
     }
     // What waits in the till goes to the seller before the building does.
     const held = estate.get(cmd.building);
@@ -383,7 +412,7 @@ export function createPlay(o: PlayOptions) {
     const deal = estate.sell(player, cmd.building, now);
     if (!deal.ok) return refuse(deal.why);
     const events = [...till, ...settled(seat, deal, { sold: cmd.building })];
-    o.send(id, [...events, ...(b ? [buildingEvent(seat, b, now)] : []), estateOf(seat, now)]);
+    o.send(id, [...events, ...(b ? [buildingEvent(seat, b, now)] : []), estateOf(seat, now), ...hasharOf(seat, now)]);
   };
 
   /**
@@ -418,6 +447,32 @@ export function createPlay(o: PlayOptions) {
       o.store?.({ player: seat.player, rows: paid?.rows ?? [], xp: paid?.xp, job: kept });
     }
     o.send(id, [report(seat, job, now), ...(paid?.events ?? [])]);
+    if (job.state === 'done') together(seat, now);
+  };
+
+  /** A finished job counts for the mahalla; when the hashar is reached, those who helped and are here get their share. */
+  const together = (seat: Seat, now: number) => {
+    const mahalla = home(seat);
+    if (!mahalla) return;
+    const helpers = new Set(hashar.add(mahalla, seat.player, now));
+    for (const [id, neighbour] of seats) {
+      const share = helpers.has(neighbour.player)
+        ? reward(
+            book,
+            neighbour.progress,
+            // A new id each time: after a restart the week begins anew, and its share is a new row in the database.
+            {
+              key: `hashar:${mahalla}:${weekOf(now)}:${o.newId()}`,
+              player: neighbour.player,
+              reason: 'reward',
+              money: HASHAR.prize,
+            },
+            now,
+          )
+        : undefined;
+      if (share?.rows.length) o.store?.({ player: neighbour.player, rows: share.rows });
+      if (share || home(neighbour) === mahalla) o.send(id, [...(share?.events ?? []), ...hasharOf(neighbour, now)]);
+    }
   };
 
   return {
@@ -462,7 +517,7 @@ export function createPlay(o: PlayOptions) {
         const state = [me(book, seat.progress, seat.player), albumOf(seat), estateOf(seat, now)];
         const on = eventsAt(now);
         const holiday: PlayEvent[] = on.length ? [{ type: 'events', on }] : [];
-        o.send(id, [...state, ...holiday, ...first, ...running]);
+        o.send(id, [...state, ...hasharOf(seat, now), ...holiday, ...first, ...running]);
         return social.hello(id);
       }
       if (cmd.type === 'photo') return photograph(id, seat, now);
@@ -494,6 +549,16 @@ export function createPlay(o: PlayOptions) {
       if (on.join() !== holidays) {
         holidays = on.join();
         for (const id of seats.keys()) o.send(id, [{ type: 'events', on }]);
+      }
+      if (weekOf(now) !== week) {
+        // A new week begins at nothing, and whoever is looking should see that.
+        if (week !== undefined) {
+          for (const [id, seat] of seats) {
+            const events = hasharOf(seat, now);
+            if (events.length) o.send(id, events);
+          }
+        }
+        week = weekOf(now);
       }
       for (const [id, seat] of seats) {
         explore(id, seat, now);

@@ -1,5 +1,5 @@
 /** A mesh as a GLB file, quantized and meshopt compressed. */
-import { Document, Logger, NodeIO } from '@gltf-transform/core';
+import { Document, Logger, NodeIO, Primitive } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { meshopt } from '@gltf-transform/functions';
 import { MeshoptEncoder } from 'meshoptimizer';
@@ -27,5 +27,18 @@ export async function glb(mesh: Mesh): Promise<Uint8Array> {
   doc.createScene().addChild(doc.createNode().setMesh(doc.createMesh().addPrimitive(primitive)));
   // 14 bits would be 25 cm on the largest tiles, more than a road lies above its ground.
   await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 16 }));
+  return io.writeBinary(doc);
+}
+
+/** Places of things, one set of points for each name: the client stands its own model of that name on every point. */
+export async function pointsGlb(sets: [name: string, position: number[]][]): Promise<Uint8Array> {
+  const doc = new Document().setLogger(new Logger(Logger.Verbosity.ERROR));
+  const buffer = doc.createBuffer();
+  const scene = doc.createScene();
+  for (const [name, position] of sets) {
+    const places = doc.createAccessor().setType('VEC3').setArray(new Float32Array(position)).setBuffer(buffer);
+    const points = doc.createPrimitive().setMode(Primitive.Mode.POINTS).setAttribute('POSITION', places);
+    scene.addChild(doc.createNode(name).setMesh(doc.createMesh().addPrimitive(points)));
+  }
   return io.writeBinary(doc);
 }

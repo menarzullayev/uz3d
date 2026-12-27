@@ -60,6 +60,8 @@ export const playEvent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('friend'), state: z.enum(['asked', 'asked-you', 'friends']) }),
   z.object({ type: z.literal('money'), delta: whole, balance: whole, reason: z.enum(REASONS) }),
   z.object({ type: z.literal('xp'), gained: whole, total: whole }),
+  /** The hashar of one's mahalla this week: jobs done of those needed, and whether it has been shared out. */
+  z.object({ type: z.literal('mahalla'), done: whole, jobs: whole, paid: z.boolean() }),
   /** The colours for sale, and the box with the chance of each colour and what has been spent on boxes. */
   z.object({
     type: z.literal('shop'),
