@@ -4,7 +4,7 @@
 import { BUSINESS, BUSINESS_KINDS, hireFee, TRADE } from '@uz3d/core/rules/business';
 import { HASHAR } from '@uz3d/core/rules/mahalla';
 import type { PlayCommand, PlayEvent } from '@uz3d/core/rules/messages';
-import { distanceTo, PROPERTY } from '@uz3d/core/rules/property';
+import { deedLimit, distanceTo, PROPERTY } from '@uz3d/core/rules/property';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
 import { createSure } from './ask.ts';
@@ -172,6 +172,8 @@ export function createEstateCard(
       if (e.type === 'me') view = undefined;
       else if (e.type === 'building') view = e;
       else if (e.type === 'estate') estate = e;
+      // A new level may make room for one more building: `estate` itself is not sent again for it.
+      else if (e.type === 'level' && estate) estate = { ...estate, limit: deedLimit(e.level) };
       else if (e.type === 'business') shops.set(e.building, e);
       else if (e.type === 'mahalla') hashar = e;
       else return;
