@@ -4,6 +4,10 @@
  */
 export const PLATE_LETTERS = 'ABCDEFHKLMNOPRSTUVXYZ';
 
+const SHAPE = new RegExp(`^\\d\\d [${PLATE_LETTERS}] \\d{3} [${PLATE_LETTERS}]{2}$`);
+/** Whether a plate can show this number as it is. */
+export const isPlate = (text: string) => SHAPE.test(text);
+
 /** A Tashkent number for the vehicle with this id: `01 A 123 BC`. */
 export function plateFor(id: number) {
   // Neighbouring ids must not get neighbouring numbers.

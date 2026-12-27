@@ -189,7 +189,7 @@ export async function loadFleet(
   mesh.add(plates.mesh);
   const numbers = cars.map((_, n) => plateFor(1_000_000 + n));
   let ownPlate = plateFor(0),
-    theirs: [text: string, at: THREE.Matrix4, spot: PlateSpot][] = [];
+    theirs: [text: string, at: THREE.Matrix4, spot: PlateSpot, away: number][] = [];
   let stills = 0;
   const under = (n: number, k: string, body: THREE.Matrix4) => {
     spot.setMatrixAt(
@@ -368,7 +368,7 @@ export async function loadFleet(
         mesh.setMatrixAt(body, car.at);
         under(count + 1 + g, car.kind, car.at);
         const at = spots.get(car.kind);
-        if (lod === 0 && at) theirs.push([car.plate, car.at, at]);
+        if (lod === 0 && at) theirs.push([car.plate, car.at, at, d]);
         if (lod === 0)
           CORNERS.forEach((c, i) => {
             const w = info[car.kind].wheels[c];
@@ -380,6 +380,8 @@ export async function loadFleet(
             mesh.setMatrixAt(wheels[i], M);
           });
       }
+      // Nearest first: in a crowd there are not numbers for all, and the far ones are the ones to go without.
+      theirs.sort((a, b) => a[3] - b[3]);
       shownGuests = n;
       spot.instanceMatrix.needsUpdate = true;
     },

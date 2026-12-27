@@ -1,7 +1,7 @@
 // Each vehicle's own registration number, and where it is drawn.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { plateFor } from '@uz3d/core/physics/plates';
+import { isPlate, plateFor } from '@uz3d/core/physics/plates';
 import * as THREE from 'three';
 import { layout, plateSpot } from '../../src/vehicles/plates.ts';
 
@@ -14,6 +14,9 @@ test('a number in the Tashkent form, its own for every vehicle', () => {
   }
   assert.ok(all.size > 19_950, `${all.size} different`);
   assert.equal(plateFor(7), plateFor(7));
+  assert.ok(isPlate(plateFor(7)));
+  for (const odd of ['01 a 123 bc', '01 G 123 BC', '01A123BC', '01 A 123 BCD', 'VIP', ''])
+    assert.equal(isPlate(odd), false, odd);
 });
 
 test('a plate is the empty plate and its eight characters from left to right', () => {

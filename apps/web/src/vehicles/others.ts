@@ -1,6 +1,6 @@
 // The cars of everybody else (other players, parked ones, the server's traffic) and the lamps of all of them.
 import { Flag, MAX_SEEN } from '@uz3d/core';
-import { plateFor } from '@uz3d/core/physics/plates';
+import { isPlate, plateFor } from '@uz3d/core/physics/plates';
 import { rideOf, VEHICLES, type VehicleKey } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
@@ -92,7 +92,8 @@ export function drawOthers(ctx: Ctx, fleet: Fleet) {
         new THREE.Quaternion().setFromAxisAngle(up, r.yaw),
         one,
       );
-      const plate = r.look.plate ?? plateFor(r.id);
+      // A number the plate cannot show (another shape, a letter it has not got) would come out as a wrong one.
+      const plate = r.look.plate && isPlate(r.look.plate) ? r.look.plate : plateFor(r.id);
       list.push({ kind, at: car, paint: r.look.paint, plate, spin: wheels.spin, steer: wheels.steer });
       if (r.flags) light(kind, car, r.flags);
     }
