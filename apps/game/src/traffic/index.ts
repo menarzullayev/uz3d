@@ -158,7 +158,8 @@ export function trafficFeature(
     const drivers: Ask['drivers'] = [];
     for (const b of players)
       if (b.look.kind === 'player' && !(b.flags & Flag.OnFoot)) drivers.push([b.id, b.x, b.z, b.yaw, b.y - RIDE]);
-    return { dt, time: ctx.now() / 1000, players: where(), put, others, drivers };
+    const halt = rides.waiting().map((bus) => shown.findIndex((s) => s?.body === bus));
+    return { dt, time: ctx.now() / 1000, players: where(), put, others, drivers, halt };
   }
 
   /** Starts the traffic's thread; resolves when it has read the roads. */

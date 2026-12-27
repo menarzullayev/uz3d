@@ -187,6 +187,9 @@ test('a city of bent and one-way streets: the same length as brute force, from a
     const [a, b] = [all[Math.floor(random() * all.length)], all[Math.floor(random() * all.length)]];
     const metres = from(a).get(key(b))!;
     for (const s of [prepared, plain]) {
+      // Told how long is too long, the same way or none.
+      assert.equal(s.way(a, b, metres + 1e-6)?.metres, s.way(a, b)!.metres);
+      if (metres > 0) assert.equal(s.way(a, b, metres * 0.99), undefined);
       const way = s.way(a, b)!;
       assert.ok(Math.abs(way.metres - metres) < 1e-6, `${a} to ${b}: ${way.metres} is not ${metres}`);
       let drawn = 0;
@@ -202,6 +205,27 @@ test('a city of bent and one-way streets: the same length as brute force, from a
       assert.ok(Math.abs(drawn - metres) < 1e-6, `${a} to ${b}: the line measures ${drawn}, not ${metres}`);
     }
   }
+});
+
+test('a point that is nowhere, in the streets or asked about, spoils nothing else', () => {
+  const s = streetsOf([{ line: [0, 0, 100, 0, Number.NaN, 0] }, { line: [0, 0, 100, 0] }]);
+  assert.equal(s.way([0, 0], [100, 0])?.metres, 100);
+  assert.equal(
+    s.pick(0, Number.NaN, 0, 6000, () => 0),
+    undefined,
+  );
+});
+
+test('places may be asked for on wide streets only, and a way says how much of it is not', () => {
+  const s = streetsOf([{ line: [0, 0, 100, 0], wide: true }, { line: [100, 0, 100, 300] }]);
+  for (const r of [0, 0.3, 0.7, 0.99]) assert.equal(s.pick(0, 0, 0, 500, () => r, true)![1], 0);
+  assert.equal(s.narrow!(s.way([0, 0], [100, 300])!.line), 300);
+  assert.equal(s.narrow!(s.way([0, 0], [100, 0])!.line), 0);
+});
+
+test('a city road of seven metres or more is wide', () => {
+  const road = (width: number) => cityRoads([{ drive: true, lanes: [1, 1], line: [0, 0, 100, 0], width }])[0].wide;
+  assert.deepEqual([road(14), road(7), road(6)], [true, true, undefined]);
 });
 
 test('no streets, no places', () => {

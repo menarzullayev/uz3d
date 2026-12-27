@@ -1,0 +1,79 @@
+{
+  "code": "prop-cafe",
+  "kind": "prop",
+  "name": {
+    "uz": "Yozgi kafe stoli",
+    "ru": "Столик летнего кафе",
+    "en": "Summer cafe table"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-cafe/low-0.glb",
+        "bytes": 9080,
+        "sha256": "f683d088973338f2472a9c681a8875173de025952fda2d3d1048562477124e7a",
+        "triangles": 584
+      },
+      {
+        "path": "props/prop-cafe/low-1.glb",
+        "bytes": 5320,
+        "sha256": "ce727addb2874c3407fd8fca505807b5d1c3135af5e54bfb6c6bdff1f3aa324c",
+        "triangles": 240
+      },
+      {
+        "path": "props/prop-cafe/low-2.glb",
+        "bytes": 2768,
+        "sha256": "ba0d3df9e51c4122cebc0f17e07d8f457c066f9541e4de815a5fd2f60ed1132a",
+        "triangles": 28
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-cafe/low-0.glb",
+        "bytes": 9080,
+        "sha256": "f683d088973338f2472a9c681a8875173de025952fda2d3d1048562477124e7a",
+        "triangles": 584
+      },
+      {
+        "path": "props/prop-cafe/low-1.glb",
+        "bytes": 5320,
+        "sha256": "ce727addb2874c3407fd8fca505807b5d1c3135af5e54bfb6c6bdff1f3aa324c",
+        "triangles": 240
+      },
+      {
+        "path": "props/prop-cafe/low-2.glb",
+        "bytes": 2768,
+        "sha256": "ba0d3df9e51c4122cebc0f17e07d8f457c066f9541e4de815a5fd2f60ed1132a",
+        "triangles": 28
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-cafe/low-0.glb",
+        "bytes": 9080,
+        "sha256": "f683d088973338f2472a9c681a8875173de025952fda2d3d1048562477124e7a",
+        "triangles": 584
+      },
+      {
+        "path": "props/prop-cafe/low-1.glb",
+        "bytes": 5320,
+        "sha256": "ce727addb2874c3407fd8fca505807b5d1c3135af5e54bfb6c6bdff1f3aa324c",
+        "triangles": 240
+      },
+      {
+        "path": "props/prop-cafe/low-2.glb",
+        "bytes": 2768,
+        "sha256": "ba0d3df9e51c4122cebc0f17e07d8f457c066f9541e4de815a5fd2f60ed1132a",
+        "triangles": 28
+      }
+    ]
+  },
+  "size": [2.7, 2.7, 2.65],
+  "source": [
+    {
+      "title": "Summer cafe table (own model, pipeline/assets/make/cafe.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

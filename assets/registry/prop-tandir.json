@@ -1,0 +1,61 @@
+{
+  "code": "prop-tandir",
+  "kind": "prop",
+  "name": {
+    "uz": "Tandir va non rastasi",
+    "ru": "Тандыр и прилавок с лепёшками",
+    "en": "Tandir and bread stall"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-tandir/low-0.glb",
+        "bytes": 12976,
+        "sha256": "3f87241ae4a200d05b1e5fab8a1fc1c9b6abcf629b2cac64374e2e614c73cb50",
+        "triangles": 1166
+      },
+      {
+        "path": "props/prop-tandir/low-1.glb",
+        "bytes": 5552,
+        "sha256": "7636fad79b4f0bb471feb0d3464b6443896753b6f713acedd643870641e3ed80",
+        "triangles": 303
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-tandir/low-0.glb",
+        "bytes": 12976,
+        "sha256": "3f87241ae4a200d05b1e5fab8a1fc1c9b6abcf629b2cac64374e2e614c73cb50",
+        "triangles": 1166
+      },
+      {
+        "path": "props/prop-tandir/low-1.glb",
+        "bytes": 5552,
+        "sha256": "7636fad79b4f0bb471feb0d3464b6443896753b6f713acedd643870641e3ed80",
+        "triangles": 303
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-tandir/low-0.glb",
+        "bytes": 12976,
+        "sha256": "3f87241ae4a200d05b1e5fab8a1fc1c9b6abcf629b2cac64374e2e614c73cb50",
+        "triangles": 1166
+      },
+      {
+        "path": "props/prop-tandir/low-1.glb",
+        "bytes": 5552,
+        "sha256": "7636fad79b4f0bb471feb0d3464b6443896753b6f713acedd643870641e3ed80",
+        "triangles": 303
+      }
+    ]
+  },
+  "size": [2.2, 3.7, 2.38],
+  "source": [
+    {
+      "title": "Tandir and bread stall (own model, pipeline/assets/make/tandir.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

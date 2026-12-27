@@ -1,0 +1,79 @@
+{
+  "code": "prop-melon",
+  "kind": "prop",
+  "name": {
+    "uz": "Tarvuz va qovun uyumi",
+    "ru": "Арбузы и дыни",
+    "en": "Melon stand"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-melon/low-0.glb",
+        "bytes": 26004,
+        "sha256": "437d548607507053fcca2ba6b5cbbfadeb73b0f0aa36122f51f402e23d2ab5ab",
+        "triangles": 2550
+      },
+      {
+        "path": "props/prop-melon/low-1.glb",
+        "bytes": 7448,
+        "sha256": "c692dbcc971351d3dd1543ef1d8058f9f99babb6d48841c7467669b30089dd3c",
+        "triangles": 572
+      },
+      {
+        "path": "props/prop-melon/low-2.glb",
+        "bytes": 3408,
+        "sha256": "469ed4d20be11a365ef9b730377b6627fe276537c37350bfc51ac29c4224691a",
+        "triangles": 84
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-melon/low-0.glb",
+        "bytes": 26004,
+        "sha256": "437d548607507053fcca2ba6b5cbbfadeb73b0f0aa36122f51f402e23d2ab5ab",
+        "triangles": 2550
+      },
+      {
+        "path": "props/prop-melon/low-1.glb",
+        "bytes": 7448,
+        "sha256": "c692dbcc971351d3dd1543ef1d8058f9f99babb6d48841c7467669b30089dd3c",
+        "triangles": 572
+      },
+      {
+        "path": "props/prop-melon/low-2.glb",
+        "bytes": 3408,
+        "sha256": "469ed4d20be11a365ef9b730377b6627fe276537c37350bfc51ac29c4224691a",
+        "triangles": 84
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-melon/low-0.glb",
+        "bytes": 26004,
+        "sha256": "437d548607507053fcca2ba6b5cbbfadeb73b0f0aa36122f51f402e23d2ab5ab",
+        "triangles": 2550
+      },
+      {
+        "path": "props/prop-melon/low-1.glb",
+        "bytes": 7448,
+        "sha256": "c692dbcc971351d3dd1543ef1d8058f9f99babb6d48841c7467669b30089dd3c",
+        "triangles": 572
+      },
+      {
+        "path": "props/prop-melon/low-2.glb",
+        "bytes": 3408,
+        "sha256": "469ed4d20be11a365ef9b730377b6627fe276537c37350bfc51ac29c4224691a",
+        "triangles": 84
+      }
+    ]
+  },
+  "size": [1.15, 2.673, 1.25],
+  "source": [
+    {
+      "title": "Melon stand (own model, pipeline/assets/make/melon.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

@@ -35,7 +35,7 @@ export function prototypeRoads(json: string): Road[] {
   const { roads } = JSON.parse(json) as { roads: [number, boolean, number[]][] };
   return roads
     .filter(([width, onFoot]) => !onFoot && width >= 50)
-    .map(([, , points]) => ({ line: points.map((v) => v / 10) }));
+    .map(([width, , points]) => ({ line: points.map((v) => v / 10), ...(width >= 70 && { wide: true }) }));
 }
 
 /**

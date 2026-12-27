@@ -21,6 +21,9 @@ export const JOB = {
   /** Length of a ride by road, metres. */
   rideShort: 600,
   rideLong: 6000,
+  /** A newcomer's first ride: no longer than this, at most this share of it off the wide streets. */
+  firstLong: 900,
+  firstNarrow: 0.2,
   /** m/s: slower than this is standing still; faster than `fast` frightens a passenger and shakes cargo. */
   stopped: 1,
   fast: 22,
@@ -230,10 +233,20 @@ function passed(from: { x: number; z: number }, car: Car, [x, z]: Point) {
 }
 
 /** One leg from a point, its length by road within the two limits. */
-function legFrom(from: Point, short: number, long: number, streets: Streets, random: () => number): Leg | undefined {
-  const to = streets.pick(from[0], from[1], short * 0.6, long, random);
-  const way = to && streets.way(from, to);
-  return way && way.metres >= short && way.metres <= long ? { to: to!, metres: way.metres, waiting: 0 } : undefined;
+function legFrom(
+  from: Point,
+  short: number,
+  long: number,
+  streets: Streets,
+  random: () => number,
+  wide?: boolean,
+): Leg | undefined {
+  const to = streets.pick(from[0], from[1], short * 0.6, long, random, wide);
+  const way = to && streets.way(from, to, long);
+  if (!way || way.metres < short || way.metres > long) return undefined;
+  // Two ends on wide streets may still be joined through the yards.
+  if (wide && (streets.narrow?.(way.line) ?? 0) > way.metres * JOB.firstNarrow) return undefined;
+  return { to: to!, metres: way.metres, waiting: 0 };
 }
 
 /** The stops of a bus run or the gates of a race. */
@@ -286,15 +299,22 @@ export function offerJob(
   streets: Streets,
   random: () => number,
   now: number,
+  /** A newcomer's first ride: short, on wide streets. Where there is none, an ordinary one. */
+  first?: boolean,
 ): Job | undefined {
   const several = kind === 'bus' || kind === 'race';
-  for (let attempt = 0; attempt < 12; attempt++) {
-    const from = streets.pick(car.x, car.z, JOB.pickupNear, JOB.pickupFar, random);
-    if (!from) return undefined;
-    const there = streets.way([car.x, car.z], from);
+  // A short ride on wide streets is rarer than any ride, so it is looked for longer; each look is cheap.
+  const tries = first ? 60 : 12;
+  const near = first ? JOB.firstLong : JOB.pickupRoad;
+  for (let attempt = 0; attempt < tries; attempt++) {
+    const from = streets.pick(car.x, car.z, JOB.pickupNear, JOB.pickupFar, random, first);
+    if (!from) break;
     // The last tries take any way: better a long drive to the start than no work at all.
-    if (!there || (attempt < 6 && there.metres > JOB.pickupRoad)) continue;
-    const one = several ? undefined : legFrom(from, JOB.rideShort, JOB.rideLong, streets, random);
+    const strict = attempt < tries / 2;
+    const there = streets.way([car.x, car.z], from, strict ? near : undefined);
+    if (!there || (strict && there.metres > near)) continue;
+    const long = first ? JOB.firstLong : JOB.rideLong;
+    const one = several ? undefined : legFrom(from, JOB.rideShort, long, streets, random, first);
     const legs = several ? tour(from, streets, random) : one && [one];
     if (!legs) continue;
     if (kind === 'bus') for (const leg of legs.slice(0, -1)) leg.waiting = 1 + Math.floor(random() * BUS.crowd);
@@ -319,7 +339,7 @@ export function offerJob(
       ...(kind === 'race' ? { grid: { startAt: 0, entrants: 0, finished: 0 } } : {}),
     };
   }
-  return undefined;
+  return first ? offerJob(kind, id, car, streets, random, now) : undefined;
 }
 
 /** `metres` is the way to the pick-up by road: on the whole city it can be many times the straight line. */

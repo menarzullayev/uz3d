@@ -1,0 +1,61 @@
+{
+  "code": "prop-power",
+  "kind": "prop",
+  "name": {
+    "uz": "Transformator qutisi",
+    "ru": "Трансформаторный шкаф",
+    "en": "Transformer cabinet"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-power/low-0.glb",
+        "bytes": 4556,
+        "sha256": "08c80f0e505fa17f61a2739d78d4a5a9278afabe7721cafd4af917232a1899af",
+        "triangles": 170
+      },
+      {
+        "path": "props/prop-power/low-1.glb",
+        "bytes": 2724,
+        "sha256": "9cf7ca20672d191f995d9e2cb70f8fb3828e023c9387cf671756f2c9b75a7c44",
+        "triangles": 36
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-power/low-0.glb",
+        "bytes": 4556,
+        "sha256": "08c80f0e505fa17f61a2739d78d4a5a9278afabe7721cafd4af917232a1899af",
+        "triangles": 170
+      },
+      {
+        "path": "props/prop-power/low-1.glb",
+        "bytes": 2724,
+        "sha256": "9cf7ca20672d191f995d9e2cb70f8fb3828e023c9387cf671756f2c9b75a7c44",
+        "triangles": 36
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-power/low-0.glb",
+        "bytes": 4556,
+        "sha256": "08c80f0e505fa17f61a2739d78d4a5a9278afabe7721cafd4af917232a1899af",
+        "triangles": 170
+      },
+      {
+        "path": "props/prop-power/low-1.glb",
+        "bytes": 2724,
+        "sha256": "9cf7ca20672d191f995d9e2cb70f8fb3828e023c9387cf671756f2c9b75a7c44",
+        "triangles": 36
+      }
+    ]
+  },
+  "size": [0.9, 1.5, 1.58],
+  "source": [
+    {
+      "title": "Transformer cabinet (own model, pipeline/assets/make/power.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

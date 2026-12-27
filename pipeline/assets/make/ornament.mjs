@@ -19,6 +19,8 @@ export const PALETTES = {
   wood: { ground: '#1c120c', star: '#1c120c', heart: '#1c120c', strap: '#8a5a32' },
   // The carved skin of a wooden column (ustun.mjs).
   carved: { ground: '#6b4226', star: '#8a5a32', heart: '#a5713f', strap: '#b9854f' },
+  // Gold lines on painted iron (gates.mjs).
+  iron: { ground: '#27566b', star: '#27566b', heart: '#2f7f8c', strap: '#d8c48a' },
   // Colours of single halls: the same lines in their own stone, glaze or wood.
   ivory: { ground: '#efe6cf', star: '#e2d3ab', heart: '#8c1f2b', strap: '#c49a3f' },
   mirror: { ground: '#9fb2b8', star: '#f4f2ea', heart: '#c9d6da', strap: '#ffffff' },
