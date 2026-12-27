@@ -2,7 +2,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { blocks, green, place, share, tashkentHour, walkerAt, walkers } from '../../../apps/game/src/life/walkers.ts';
+import {
+  blocks,
+  dayOf,
+  green,
+  place,
+  share,
+  tashkentHour,
+  walkerAt,
+  walkers,
+} from '../../../apps/game/src/life/walkers.ts';
 import { startPedestrians } from '../../../apps/web/src/people/pedestrians.ts';
 
 // A straight street along x, 12 m wide, so z is the distance from its middle.
@@ -152,4 +161,33 @@ test('only those near the camera are drawn, no more than asked, and fewer at nig
   people.clear();
   start(1000, 3)(1 / 60);
   assert.ok(people.size < count / 5, `${people.size}`);
+});
+
+test('Friday, the weekend and holidays by the calendar of Tashkent', () => {
+  const noon = (date: string) => Date.parse(`${date}T12:00:00+05:00`);
+  assert.equal(dayOf(noon('2027-01-07')), 'work');
+  assert.equal(dayOf(noon('2027-01-08')), 'friday');
+  assert.equal(dayOf(noon('2027-01-09')), 'weekend');
+  assert.equal(dayOf(noon('2027-03-21')), 'feast');
+  assert.equal(dayOf(noon('2027-05-17')), 'feast');
+  // Half past midnight in Tashkent is still the evening before in Greenwich.
+  assert.equal(dayOf(Date.parse('2027-08-31T19:30:00Z')), 'feast');
+  assert.ok(share(12, 'feast') > share(12));
+  assert.ok(share(3, 'feast') === share(3));
+  assert.ok(share(7, 'weekend') < share(7));
+  assert.equal(share(14, 'weekend'), share(14));
+  // Nobody vanishes from one minute to the next.
+  for (let h = 0; h < 24; h += 1 / 60)
+    assert.ok(Math.abs(share(h + 1 / 60, 'weekend') - share(h, 'weekend')) < 0.03, `${h}`);
+});
+
+test('near a bazaar a block has twice the people, and the same ones first', () => {
+  const [block] = blocks([{ p: [0, 0, 160, 0], width: 12 }]);
+  const usual = walkers(block);
+  const busy = walkers(block, true);
+  assert.ok(busy.length >= usual.length * 2 - 1, `${busy.length} of ${usual.length}`);
+  assert.deepEqual(
+    busy.slice(0, usual.length).map((w) => w.id),
+    usual.map((w) => w.id),
+  );
 });
