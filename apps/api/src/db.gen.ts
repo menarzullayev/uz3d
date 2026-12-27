@@ -2801,18 +2801,26 @@ export interface SocialQuickPhrase {
 }
 
 export interface SocialReport {
-  /**
-   * Shikoyat mehmonning muhrlangan kodi bilan qilingan: eksportda kimligi aytilmaydi
-   */
-  as_guest: Generated<boolean>;
   body: string | null;
   case_id: string | null;
   category: string;
+  /**
+   * Ishga qo'shilgan vaqt; bo'sh bo'lsa nazoratchiga ko'rinmaydi va 30 kundan keyin o'chiriladi
+   */
+  counted_at: Timestamp | null;
   created_at: Generated<Timestamp>;
+  /**
+   * Shikoyat mehmonning muhrlangan kodi bilan qilingan bo'lsa o'sha kod: eksportda kimligi aytilmaydi
+   */
+  guest_code: Generated<string>;
   id: Generated<string>;
   location: string | null;
   message_id: string | null;
   message_sent_at: Timestamp | null;
+  /**
+   * Shu so'zlar shu kod bilan yana necha marta yuborilgan
+   */
+  repeats: Generated<number>;
   reporter_id: string;
   subject: string;
   target_account_id: string | null;

@@ -3,7 +3,7 @@
 import { createCipheriv, createDecipheriv, hkdfSync, type KeyObject, randomBytes } from 'node:crypto';
 
 /** A code in an old screenshot stops working. */
-const DAYS = 30;
+export const CODE_DAYS = 30;
 /** 12 bytes of nonce, 18 sealed, 16 of the tag, in base64url. A public code is at most 16 long. */
 export const SEALED = /^[A-Za-z0-9_-]{62}$/;
 const today = () => Math.floor(Date.now() / 86_400_000);
@@ -28,7 +28,7 @@ export function guestCodes(ticketKey: KeyObject) {
       d.setAuthTag(b.subarray(30));
       try {
         const plain = Buffer.concat([d.update(b.subarray(12, 30)), d.final()]);
-        if (today() - plain.readUInt16BE(16) > DAYS) return;
+        if (today() - plain.readUInt16BE(16) > CODE_DAYS) return;
         return plain.toString('hex', 0, 16).replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
       } catch {
         return;

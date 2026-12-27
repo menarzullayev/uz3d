@@ -6416,7 +6416,9 @@ create table social.report (
   body text,
   location geometry(Point,4326),
   case_id uuid,
-  as_guest boolean default false not null,
+  guest_code text default '' not null,
+  counted_at timestamptz,
+  repeats integer default 0 not null,
   created_at timestamptz default now() not null,
   updated_at timestamptz default now() not null,
   primary key (id)
@@ -10315,7 +10317,9 @@ comment on column social.voice_room.server_region is 'Ovoz oqimi O''zbekistondag
 comment on table social.voice_room is 'Ovozli xona';
 comment on table social.voice_presence is 'Ovozli xonada bo''lish: kim va qachon, ovozning o''zi yozilmaydi';
 comment on table social.voice_mute is 'Boshqa o''yinchining ovozini o''chirish';
-comment on column social.report.as_guest is 'Shikoyat mehmonning muhrlangan kodi bilan qilingan: eksportda kimligi aytilmaydi';
+comment on column social.report.guest_code is 'Shikoyat mehmonning muhrlangan kodi bilan qilingan bo''lsa o''sha kod: eksportda kimligi aytilmaydi';
+comment on column social.report.counted_at is 'Ishga qo''shilgan vaqt; bo''sh bo''lsa nazoratchiga ko''rinmaydi va 30 kundan keyin o''chiriladi';
+comment on column social.report.repeats is 'Shu so''zlar shu kod bilan yana necha marta yuborilgan';
 comment on table social.report is 'Shikoyat';
 comment on table social.voice_clip is 'Shikoyat paytida saqlangan oxirgi 60 soniya, 30 kundan keyin o''chiriladi';
 comment on table social.moderation_case is 'Nazorat ishi';

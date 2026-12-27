@@ -24,6 +24,7 @@ import { type Kysely, sql } from 'kysely';
 import { z } from 'zod';
 import { Current, fresh, type Session, SessionGuard } from './auth.ts';
 import { Db, type Tables } from './db.ts';
+import { CODE_DAYS } from './guest-code.ts';
 import { Limit } from './limit.ts';
 import { ordersOf } from './pay.ts';
 
@@ -150,8 +151,12 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
           .leftJoin('iam.account as t', 't.id', 'r.target_account_id')
           .select(['r.subject', 'r.category', 'r.body', 'r.created_at as at'])
           // who it was is not told of a report made by the code of a guest's visit
-          .select(sql<string | null>`case when r.as_guest then null else t.public_code end`.as('about'))
+          .select(sql<string | null>`case when r.guest_code = '' then t.public_code end`.as('about'))
           .where('r.reporter_id', '=', me)
+          // Older ones are either gone or part of a case about the other player: listing those that are left would
+          // tell which joined a case. A copy made for a new case reads as the one it was made from.
+          .where(sql<boolean>`r.created_at > ${days(CODE_DAYS)}`)
+          .distinct()
           .execute(),
         q
           .selectFrom('social.sanction')
@@ -352,12 +357,15 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
         words as (delete from social.appeal where sanction_id in (select id from gone))
         delete from social.sanction where id in (select id from gone)`.execute(this.db.q),
     );
+    // no moderator ever sees these, and the reporter is not shown older ones
+    await this.step('reports outside any case', () =>
+      sql`delete from social.report r where r.case_id is null and r.created_at < ${days(CODE_DAYS)}
+        and not exists (select from social.voice_clip v where v.report_id = r.id)`.execute(this.db.q),
+    );
     await this.step('old report words', () =>
-      // with the case that holds them, or by their own age for those outside any case
-      sql`update social.report r set body = null where r.body is not null
-        and (r.case_id is null and r.created_at < ${days(WORDS_DAYS)}
-          or exists (select from social.moderation_case c where c.id = r.case_id
-            and c.state in ('closed', 'decided') and c.updated_at < ${days(WORDS_DAYS)}))`.execute(this.db.q),
+      sql`update social.report r set body = null from social.moderation_case c
+        where r.case_id = c.id and r.body is not null and c.state in ('closed', 'decided')
+          and c.updated_at < ${days(WORDS_DAYS)}`.execute(this.db.q),
     );
     await this.step('old appeal words', () =>
       this.db.q

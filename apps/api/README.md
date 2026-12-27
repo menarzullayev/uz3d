@@ -125,9 +125,17 @@ akkaunt va kun muhrlangan 62 belgi; 30 kundan eski yoki buzilgani `400`). Şu ko
 `/blocks` ishlaydi, hammasi akkaunt boyiça saqlanadi. Mehmon kodi bilan qoyilgan blok royxatda `Mehmon`, sana va
 oşa kod bilan turadi (kod faqat qaytarib olişga); har kodga alohida yozuv, ochiq kod unga tegmaydi. Eksportda
 bunday blok va şikoyat kimniki ekani yozilmaydi. `POST /reports` har doim bir xil javob beradi (`201`, boş):
-işga qoşilgan-qoşilmagani bilinmaydi, aks holda ikki kod bitta odamniki ekani korinib qolardi. Işga qoşilmaydi,
-lekin saqlanadi: takror, kuniga 3 tadan ortiği (hali aytilmagan xavfli turdan taşqari) va bitta odamdan 5 tadan
-keyingi eski turlar.
+işga qoşilgan-qoşilmagani bilinmaydi, aks holda ikki kod bitta odamniki ekani korinib qolardi.
+
+Işga qoşiladigani:
+
+- xavf haqidagi (`child_safety`, `threat`) yangi soz — doim, oldin nima aytilganidan qatʼi nazar; iş yopilgan bolsa
+  yangisi oçiladi. Bitta odamdan kuniga 20 tagaça;
+- qolgani — bir odam haqida kuniga 3 ta; bitta işda 5 tadan keyin faqat yangi turdagi.
+
+Qoşilmagani nazoratçiga korinmaydi va 30 kundan keyin oçadi. Aynan oşa soz oşa kod bilan qayta yuborilsa, yangi qator
+emas, sanoq (`repeats`) oşadi. Eksportda faqat oxirgi 30 kundagi şikoyatlar turadi: eskilaridan qolganini korsatiş
+qaysi biri işga qoşilganini bildirib qoyardi.
 
 Jazo mehmonning çiqişiga va öçirtirişiga toşqinlik qilmaydi. Öçirilgan mehmondan jazo yozuvi (tur, sabab,
 muddat) qoladi, muddatsizi bir yildan keyin tugaydi va öçadi. Oyinga kirmagan mehmon 30 kundan keyin

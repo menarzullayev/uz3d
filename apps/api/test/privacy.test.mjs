@@ -280,12 +280,13 @@ test('time throws away idle guests, ended sessions and old words, and leaves the
   await earns(played.id);
   const words = { player: reported.code, subject: 'name', category: 'other', body: 'old words' };
   await post('/reports', recent.token, words);
-  // said again: kept outside the case, and its words age by themselves
-  await post('/reports', recent.token, words);
-  await db.query(
-    `update social.report set created_at = now() - interval '2 years' where target_account_id = $1 and case_id is null`,
-    [reported.id],
-  );
+  // the same about another thing joins nothing: no moderator sees it, and it goes after a month
+  await post('/reports', recent.token, { ...words, subject: 'avatar' });
+  await db.query(`update social.report set created_at = now() - interval '31 days' where target_account_id = $1`, [
+    reported.id,
+  ]);
+  // what is that old is not listed to its author either, joined or not
+  assert.deepEqual((await call('/me/export', recent.token)).body.reports, []);
   for (const g of [idle, played, reported])
     await db.query(
       `update iam.account set created_at = now() - interval '31 days', last_seen_at = null where id = $1`,
@@ -306,9 +307,8 @@ test('time throws away idle guests, ended sessions and old words, and leaves the
   ]);
   assert.deepEqual(left.map((r) => r.id).sort(), [played.id, recent.id, reported.id].sort());
   assert.equal((await rows('select 1 from iam.session where account_id = $1', [recent.id])).length, 0);
-  assert.deepEqual(await rows('select body from social.report where target_account_id = $1', [reported.id]), [
-    { body: null },
-    { body: null },
+  assert.deepEqual(await rows('select body, subject from social.report where target_account_id = $1', [reported.id]), [
+    { body: null, subject: 'name' },
   ]);
   // a closed case keeps the row for the record, without the person
   assert.equal((await one('select state from iam.account where id = $1', [reported.id])).state, 'deleted');

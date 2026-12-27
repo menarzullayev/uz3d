@@ -1,6 +1,7 @@
 // Reports, blocks, sanctions, appeals and the moderator's side, against the real database.
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
 import { signingKey } from '@uz3d/game/ticket';
 import pg from 'pg';
@@ -266,11 +267,11 @@ test('a guest is reported and muted like anybody, and may log out', async () => 
   assert.deepEqual(said, ['and again later', 'rude once']);
 
   // after five from one reporter only a new kind of complaint is added
-  await db.query(`update social.report set created_at = now() - interval '2 days' where target_account_id = $1`, [
+  await db.query(`update social.report set counted_at = now() - interval '2 days' where target_account_id = $1`, [
     bad.id,
   ]);
   for (const body of ['three', 'four', 'five']) await report(reporter, bad, 'insult', body);
-  await db.query(`update social.report set created_at = now() - interval '2 days' where target_account_id = $1`, [
+  await db.query(`update social.report set counted_at = now() - interval '2 days' where target_account_id = $1`, [
     bad.id,
   ]);
   assert.equal(await count(), 5);
@@ -354,25 +355,90 @@ test('nothing tells that two codes are one person, or whose they were after sign
   assert.deepEqual(await listed(), []);
 });
 
+test('words about a danger to a child always reach a moderator', async () => {
+  const [child, adult] = [await guest(), await guest()];
+  const words = async () =>
+    (
+      await rows(
+        `select r.body from social.report r join social.moderation_case c on c.id = r.case_id
+         where r.reporter_id = $1 and c.state = 'open' and r.category = 'child_safety' order by r.counted_at`,
+        [child.id],
+      )
+    ).map((r) => r.body);
+  for (const category of ['insult', 'spam', 'hate', 'child_safety']) await report(child, adult, category);
+  await report(child, adult, 'child_safety', 'asks for my address');
+  assert.deepEqual(await words(), [null, 'asks for my address']);
+  // past five in one case, and on the day a case was closed
+  await report(child, adult, 'child_safety', 'asks me to meet');
+  assert.equal((await words()).length, 3);
+  await db.query(`update social.moderation_case set state = 'closed' where target_account_id = $1`, [adult.id]);
+  await report(child, adult, 'child_safety', 'asks me to meet tonight');
+  assert.deepEqual(await words(), ['asks me to meet tonight']);
+  // said before by the same code, but no case open now: it goes to the moderator again, and is still one to its author
+  await db.query(`update social.moderation_case set state = 'closed' where target_account_id = $1`, [adult.id]);
+  await report(child, adult, 'child_safety', 'asks for my address');
+  assert.deepEqual(await words(), ['asks for my address']);
+  const out = (await call('/me/export', child.token)).body.reports;
+  assert.equal(out.filter((r) => r.body === 'asks for my address').length, 1);
+
+  // twenty a day from one reporter, then they are kept but join nothing
+  await db.query(
+    `insert into social.report (reporter_id, target_account_id, subject, category, case_id, counted_at)
+     select $1, $2, 'behaviour', 'threat', (select id from social.moderation_case where target_account_id = $2
+       and state = 'open'), now() from generate_series(1, 15)`,
+    [child.id, adult.id],
+  );
+  assert.equal((await report(child, adult, 'threat', 'one too many')).status, 201);
+  assert.deepEqual(
+    await rows(`select case_id from social.report where reporter_id = $1 and body = 'one too many'`, [child.id]),
+    [{ case_id: null }],
+  );
+});
+
 test('nobody floods one player with reports, and nothing tells a blocked player', async () => {
   const [a, b] = [await guest(), await guest()];
   const joined = async () =>
     (await rows('select 1 from social.report where target_account_id = $1 and case_id is not null', [b.id])).length;
-  // past three a day nothing joins the case, except a danger not yet told of
+  // past three of manners a day nothing joins the case; a danger does
   for (const category of ['insult', 'spam', 'hate', 'fraud', 'threat', 'other'])
     assert.equal((await report(a, b, category)).status, 201, category);
   assert.equal(await joined(), 4);
   assert.equal((await caseOf(b)).priority, 1);
   await report(a, b, 'insult');
   assert.equal(await joined(), 4, 'what was already said is not counted again');
-  // closing the case does not give the day's reports anew
+  // the same again is one row with a count, not a new one
+  const [row] = await rows(`select repeats from social.report where target_account_id = $1 and category = 'insult'`, [
+    b.id,
+  ]);
+  assert.equal(row.repeats, 1);
+  // closing the case does not give the day's reports of manners anew; new words about a danger open another
   await db.query(`update social.moderation_case set state = 'closed' where target_account_id = $1`, [b.id]);
   await report(a, b, 'threat', 'again');
   await report(a, b, 'insult', 'again');
-  assert.equal(await joined(), 4);
+  assert.equal(await joined(), 5);
+  assert.equal((await caseOf(b)).state, 'open');
 
   await post(`/blocks/${b.code}`, a.token);
   assert.deepEqual((await call('/blocks', b.token)).body, []);
   for (const route of ['/me', '/me/sanctions'])
     assert.ok(!JSON.stringify((await call(route, b.token)).body).includes(a.code));
+});
+
+test('going back a version leaves nothing that would show a sealed guest', async () => {
+  const [me, them] = [await guest(), await guest()];
+  const { ticket } = (await post('/game/ticket', them.token)).body;
+  const { code } = JSON.parse(Buffer.from(ticket.split('.')[0], 'base64url'));
+  await post(`/blocks/${code}`, me.token);
+  await report(me, { code });
+  const down = await readFile(new URL('../../../db/migrations/0008_guest_marks.down.sql', import.meta.url), 'utf8');
+  await db.query('begin');
+  try {
+    await db.query(down);
+    assert.deepEqual(await rows('select 1 from iam.block where account_id = $1', [me.id]), []);
+    assert.deepEqual(await rows('select target_account_id as t from social.report where reporter_id = $1', [me.id]), [
+      { t: null },
+    ]);
+  } finally {
+    await db.query('rollback');
+  }
 });
