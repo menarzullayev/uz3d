@@ -1,0 +1,79 @@
+{
+  "code": "plant-chinar-3",
+  "kind": "plant",
+  "name": {
+    "uz": "Çinor 3",
+    "ru": "Чинара 3",
+    "en": "Plane tree 3"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "plants/plant-chinar-3/low-0.glb",
+        "bytes": 117988,
+        "sha256": "7c8bc2a82caa959ce75d43a73201cd8bebae797ac14d29ee601926bedf86880e",
+        "triangles": 1234
+      },
+      {
+        "path": "plants/plant-chinar-3/low-1.glb",
+        "bytes": 55760,
+        "sha256": "b18af339cc24bb668404a9248bc3958dbd53b31ba17d875d40694e48b08f0a32",
+        "triangles": 276
+      },
+      {
+        "path": "plants/plant-chinar-3/low-2.glb",
+        "bytes": 27316,
+        "sha256": "be44f0a6874f08c26081a1deb89a64ab722508091256be94c0401ceca02bc509",
+        "triangles": 6
+      }
+    ],
+    "mid": [
+      {
+        "path": "plants/plant-chinar-3/low-0.glb",
+        "bytes": 117988,
+        "sha256": "7c8bc2a82caa959ce75d43a73201cd8bebae797ac14d29ee601926bedf86880e",
+        "triangles": 1234
+      },
+      {
+        "path": "plants/plant-chinar-3/low-1.glb",
+        "bytes": 55760,
+        "sha256": "b18af339cc24bb668404a9248bc3958dbd53b31ba17d875d40694e48b08f0a32",
+        "triangles": 276
+      },
+      {
+        "path": "plants/plant-chinar-3/low-2.glb",
+        "bytes": 27316,
+        "sha256": "be44f0a6874f08c26081a1deb89a64ab722508091256be94c0401ceca02bc509",
+        "triangles": 6
+      }
+    ],
+    "high": [
+      {
+        "path": "plants/plant-chinar-3/low-0.glb",
+        "bytes": 117988,
+        "sha256": "7c8bc2a82caa959ce75d43a73201cd8bebae797ac14d29ee601926bedf86880e",
+        "triangles": 1234
+      },
+      {
+        "path": "plants/plant-chinar-3/high-1.glb",
+        "bytes": 95016,
+        "sha256": "8ead056c6d840aa779b0f13dac896ee7f55d23b41abc0f3b840c7c688fddae83",
+        "triangles": 276
+      },
+      {
+        "path": "plants/plant-chinar-3/high-2.glb",
+        "bytes": 61372,
+        "sha256": "5fbe0c0a6c2e34e4e4a580e6b2682586fe0d529a456b620656a788378c20f186",
+        "triangles": 6
+      }
+    ]
+  },
+  "size": [11.128, 10.95, 14.192],
+  "source": [
+    {
+      "title": "Plane tree 3 (own model, pipeline/assets/make/tree.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

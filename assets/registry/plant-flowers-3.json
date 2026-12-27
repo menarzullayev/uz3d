@@ -1,0 +1,61 @@
+{
+  "code": "plant-flowers-3",
+  "kind": "plant",
+  "name": {
+    "uz": "Petuniyazor",
+    "ru": "Клумба петуний",
+    "en": "Petunia bed"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "plants/plant-flowers-3/low-0.glb",
+        "bytes": 45812,
+        "sha256": "484b922ecc820cbc256fec59f2994143ebc95b03880fa159887b8735c45ea608",
+        "triangles": 392
+      },
+      {
+        "path": "plants/plant-flowers-3/low-1.glb",
+        "bytes": 19760,
+        "sha256": "8152c927c90ff9c2b56f61c0479a537713561104fb011e1f0eb6faa0767874c9",
+        "triangles": 58
+      }
+    ],
+    "mid": [
+      {
+        "path": "plants/plant-flowers-3/low-0.glb",
+        "bytes": 45812,
+        "sha256": "484b922ecc820cbc256fec59f2994143ebc95b03880fa159887b8735c45ea608",
+        "triangles": 392
+      },
+      {
+        "path": "plants/plant-flowers-3/low-1.glb",
+        "bytes": 19760,
+        "sha256": "8152c927c90ff9c2b56f61c0479a537713561104fb011e1f0eb6faa0767874c9",
+        "triangles": 58
+      }
+    ],
+    "high": [
+      {
+        "path": "plants/plant-flowers-3/high-0.glb",
+        "bytes": 70436,
+        "sha256": "d08644f7f76d2a5679991e227894b10030afa0d0eb790b9a264efbc66885d313",
+        "triangles": 392
+      },
+      {
+        "path": "plants/plant-flowers-3/high-1.glb",
+        "bytes": 38216,
+        "sha256": "c8f10f55fb52bf0a0527e712d3fbf5123d2a187cb60109c06ba7b0ad329e6c0f",
+        "triangles": 58
+      }
+    ]
+  },
+  "size": [1.493, 1.493, 0.251],
+  "source": [
+    {
+      "title": "Petunia bed (own model, pipeline/assets/make/flowers.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

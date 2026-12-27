@@ -6,6 +6,7 @@ import { network } from '@uz3d/game/network';
 import { Auth, AuthController, SessionGuard } from './auth.ts';
 import { Db } from './db.ts';
 import { Limit } from './limit.ts';
+import { configuredIssuers, IdTokens, PROVIDERS } from './providers.ts';
 
 @Controller()
 class HealthController {
@@ -20,9 +21,11 @@ class HealthController {
 @Module({ controllers: [HealthController, AuthController], providers: [Db, Auth, SessionGuard] })
 class AppModule {}
 
-export async function createApp(): Promise<NestFastifyApplication> {
+export async function createApp(issuers = configuredIssuers()): Promise<NestFastifyApplication> {
+  for (const p of PROVIDERS)
+    if (!issuers[p]) console.warn(`${p.toUpperCase()}_CLIENT_ID is not set: ${p} login is off`);
   const app = await NestFactory.create<NestFastifyApplication>(
-    AppModule,
+    { module: AppModule, providers: [{ provide: IdTokens, useValue: new IdTokens(issuers) }] },
     // the client address comes from the tunnel's X-Forwarded-For, and only the tunnel on this machine is believed
     new FastifyAdapter({ bodyLimit: 256 * 1024, trustProxy: 'loopback' }),
     {
