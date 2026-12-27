@@ -1,0 +1,85 @@
+{
+  "code": "lm-metro-mustaqillik",
+  "kind": "landmark",
+  "name": {
+    "uz": "Mustaqillik maydoni bekati",
+    "ru": "Станция метро «Мустакиллик майдони»",
+    "en": "Mustaqillik Maydoni metro station"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-metro-mustaqillik/low-0.glb",
+        "bytes": 321244,
+        "sha256": "b3524a7f53b70119bc5e52c77452e3c2aac78ba7248ab3fdf21267e16d880188",
+        "triangles": 26321
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-metro-mustaqillik/low-0.glb",
+        "bytes": 321244,
+        "sha256": "b3524a7f53b70119bc5e52c77452e3c2aac78ba7248ab3fdf21267e16d880188",
+        "triangles": 26321
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-metro-mustaqillik/low-0.glb",
+        "bytes": 321244,
+        "sha256": "b3524a7f53b70119bc5e52c77452e3c2aac78ba7248ab3fdf21267e16d880188",
+        "triangles": 26321
+      }
+    ]
+  },
+  "size": [32.2, 108.02, 8.1],
+  "place": {
+    "lon": 69.27128752739506,
+    "lat": 41.315420890568845,
+    "yaw": -20.1,
+    "replaces": []
+  },
+  "source": [
+    {
+      "title": "Mustaqillik maydoni station (own model, pipeline/assets/make/metro-mustaqillik.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Platform line and entrances: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    },
+    {
+      "title": "Entrance station Mustaqilliq Maidoni.JPG",
+      "author": "Bobyrr",
+      "url": "https://commons.wikimedia.org/wiki/File:Entrance_station_Mustaqilliq_Maidoni.JPG",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Mustaqillik Maydoni station of Chilanzar Line in Tashkent Uzbekistan.jpg",
+      "author": "Tim Adams",
+      "url": "https://commons.wikimedia.org/wiki/File:Mustaqillik_Maydoni_station_of_Chilanzar_Line_in_Tashkent_Uzbekistan.jpg",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Mustaqillik Maydoni station of Chilanzar Line of Tashkent Metro in Tashkent Uzbekistan.jpg",
+      "author": "Tim Adams",
+      "url": "https://commons.wikimedia.org/wiki/File:Mustaqillik_Maydoni_station_of_Chilanzar_Line_of_Tashkent_Metro_in_Tashkent_Uzbekistan.jpg",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Ornament on the Independence square station.jpg",
+      "author": "Xkmvch",
+      "url": "https://commons.wikimedia.org/wiki/File:Ornament_on_the_Independence_square_station.jpg",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Tashkent Metro station Lenin square stamp.jpg",
+      "author": "Post of the Soviet Union, designer V. Martynov / Почта СССР, художник В. Мартынов",
+      "url": "https://commons.wikimedia.org/wiki/File:Tashkent_Metro_station_Lenin_square_stamp.jpg",
+      "date": "2026-12-27"
+    }
+  ]
+}

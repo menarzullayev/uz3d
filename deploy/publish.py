@@ -16,6 +16,9 @@ manifest = json.loads((new / 'city/manifest.json').read_text('utf-8'))
 folder = new / 'city' / manifest['version']
 if not folder.is_dir():
     sys.exit(f"the upload has no city/{manifest['version']}: nothing is changed")
+# since format 2 the list of tiles is a file beside them: without it neither the game server nor a browser starts
+if manifest.get('format') == 2 and not (folder / 'index.bin').is_file():
+    sys.exit(f"city/{manifest['version']} has no index.bin, which its manifest needs: nothing is changed")
 
 digest = hashlib.sha256()
 for file in sorted(p for p in folder.rglob('*') if p.is_file()):

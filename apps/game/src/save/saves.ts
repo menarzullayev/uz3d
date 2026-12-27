@@ -151,6 +151,49 @@ export async function openSaves(url: string, file: string) {
       if (!owned.rowCount) throw Object.assign(new Error(`${c.deed.building} has another owner`), { code: '23000' });
     }
     if (c.sold) await db.query('delete from game.deed where building_code = $1 and player_id = $2', [c.sold, player]);
+    if (c.item) {
+      const code = `paint:${c.item}`;
+      await db.query(
+        `insert into game.item (code, name, kind) values ($1, jsonb_build_object('uz', $2::text), 'paint')
+         on conflict (code) do nothing`,
+        [code, c.item],
+      );
+      // once per colour: one bought again after it was lost gives nothing more
+      await db.query(
+        `with got as (
+           insert into game.inventory (player_id, item_id, origin, created_at)
+           select $1::uuid, i.id, $3::text, to_timestamp($4::bigint / 1000.0) from game.item i
+           where i.code = $2 and not exists (select from game.inventory v where v.player_id = $1::uuid and v.item_id = i.id)
+           returning item_id)
+         insert into game.inventory_log (player_id, item_id, delta_quantity, reason, created_at)
+         select $1::uuid, item_id, 1, $3::text, to_timestamp($4::bigint / 1000.0) from got`,
+        [player, code, c.opening ? 'loot_box' : 'bought_coin', at],
+      );
+    }
+    if (c.unfriend && isAccount(c.unfriend))
+      await db.query(
+        'delete from social.friendship where (requester_id, addressee_id) in (($1::uuid, $2::uuid), ($2::uuid, $1::uuid))',
+        [c.player, c.unfriend],
+      );
+    if (c.friend && isAccount(c.friend)) {
+      // what a block of theirs is writing now is waited for, and then seen; in the order of the ids, against deadlock
+      await db.query('select from iam.account where id in ($1, $2) order by id for no key update', [
+        c.player,
+        c.friend,
+      ]);
+      // One row for a pair, whoever asked first. A guest's friendship lasts the visit: kept, it would let the friend
+      // follow them from day to day.
+      await db.query(
+        `insert into social.friendship (requester_id, addressee_id, state, accepted_at)
+         select $1::uuid, $2::uuid, 'accepted', to_timestamp($3::bigint / 1000.0)
+         where (select count(*) from iam.account where id in ($1::uuid, $2::uuid) and state in ('active', 'suspended')) = 2
+           and not exists (select from iam.block
+             where (account_id, blocked_id) in (($1::uuid, $2::uuid), ($2::uuid, $1::uuid)))
+           and not exists (select from social.friendship
+             where (requester_id, addressee_id) in (($1::uuid, $2::uuid), ($2::uuid, $1::uuid)))`,
+        [c.player, c.friend, at],
+      );
+    }
   }
 
   async function apply(e: Entry) {
@@ -225,7 +268,30 @@ export async function openSaves(url: string, file: string) {
     const found = await pool.query('select code, found_at, photo_at from game.player_place where player_id = $1', [
       p.id,
     ]);
+    // a block hides a friend even where one made before it is still on record
+    const friends = await pool.query(
+      `select a.id from social.friendship f
+       join iam.account a on a.id = case when f.requester_id = $1 then f.addressee_id else f.requester_id end
+       where $1 in (f.requester_id, f.addressee_id) and f.state = 'accepted' and a.state in ('active', 'suspended')
+         and not exists (select from iam.block b where (b.account_id, b.blocked_id) in (($1, a.id), (a.id, $1)))`,
+      [account],
+    );
+    const items = await pool.query(
+      `select substr(i.code, 7) as code from game.inventory v join game.item i on i.id = v.item_id
+       where v.player_id = $1 and i.code like 'paint:%' order by v.created_at`,
+      [p.id],
+    );
+    // A box is paid for with what it gives, so the wallet is the record of what went on boxes; 32 days cover a month.
+    const boxes = await pool.query(
+      `select e.created_at, e.delta from game.wallet_entry e join game.wallet w on w.id = e.wallet_id
+       where w.player_id = $1 and e.reason = 'loot_box' and e.created_at > now() - interval '32 days'
+       order by e.created_at`,
+      [p.id],
+    );
     return {
+      items: items.rows.map((r) => r.code),
+      openings: boxes.rows.map((r) => ({ at: r.created_at.getTime(), price: -Number(r.delta) })),
+      friends: friends.rows.map((r) => r.id),
       balance: Number(wallet?.balance ?? 0),
       progress: {
         xp: Number(p.xp),

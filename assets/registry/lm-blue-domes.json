@@ -10,15 +10,15 @@
     "low": [
       {
         "path": "landmarks/lm-blue-domes/low-0.glb",
-        "bytes": 23732,
-        "sha256": "179e64bbc7d5407b3b3e3065eeb40cbeb514a7fd819518220bc519c8a16eb4e6",
-        "triangles": 2724
+        "bytes": 26712,
+        "sha256": "6c78aafa04f284750eb082a9e91dc354ebe154f83f67b3b2397d9fdd0bca0fd2",
+        "triangles": 2976
       },
       {
         "path": "landmarks/lm-blue-domes/low-1.glb",
-        "bytes": 12524,
-        "sha256": "89b7d365dbe5e4a632d897a699612b8153d75773c2e97455befabbd8672b55db",
-        "triangles": 1127
+        "bytes": 13476,
+        "sha256": "f0459bac8346c98462abae9c13e7bab02dea2c19043fc490674158b03d6f23c3",
+        "triangles": 1201
       },
       {
         "path": "landmarks/lm-blue-domes/low-2.glb",
@@ -30,15 +30,15 @@
     "mid": [
       {
         "path": "landmarks/lm-blue-domes/low-0.glb",
-        "bytes": 23732,
-        "sha256": "179e64bbc7d5407b3b3e3065eeb40cbeb514a7fd819518220bc519c8a16eb4e6",
-        "triangles": 2724
+        "bytes": 26712,
+        "sha256": "6c78aafa04f284750eb082a9e91dc354ebe154f83f67b3b2397d9fdd0bca0fd2",
+        "triangles": 2976
       },
       {
         "path": "landmarks/lm-blue-domes/low-1.glb",
-        "bytes": 12524,
-        "sha256": "89b7d365dbe5e4a632d897a699612b8153d75773c2e97455befabbd8672b55db",
-        "triangles": 1127
+        "bytes": 13476,
+        "sha256": "f0459bac8346c98462abae9c13e7bab02dea2c19043fc490674158b03d6f23c3",
+        "triangles": 1201
       },
       {
         "path": "landmarks/lm-blue-domes/mid-2.glb",
@@ -50,15 +50,15 @@
     "high": [
       {
         "path": "landmarks/lm-blue-domes/low-0.glb",
-        "bytes": 23732,
-        "sha256": "179e64bbc7d5407b3b3e3065eeb40cbeb514a7fd819518220bc519c8a16eb4e6",
-        "triangles": 2724
+        "bytes": 26712,
+        "sha256": "6c78aafa04f284750eb082a9e91dc354ebe154f83f67b3b2397d9fdd0bca0fd2",
+        "triangles": 2976
       },
       {
         "path": "landmarks/lm-blue-domes/low-1.glb",
-        "bytes": 12524,
-        "sha256": "89b7d365dbe5e4a632d897a699612b8153d75773c2e97455befabbd8672b55db",
-        "triangles": 1127
+        "bytes": 13476,
+        "sha256": "f0459bac8346c98462abae9c13e7bab02dea2c19043fc490674158b03d6f23c3",
+        "triangles": 1201
       },
       {
         "path": "landmarks/lm-blue-domes/mid-2.glb",

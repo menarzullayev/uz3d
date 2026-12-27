@@ -7,18 +7,23 @@ import test from 'node:test';
 import { toWorld } from '../src/geo.ts';
 import { bilinear } from '../src/physics/terrain.ts';
 import { drivingPhysics, type PhysicsTile } from '../src/physics.ts';
-import { type CityManifest, logicPath, TILE, tileKey } from '../src/tile.ts';
+import { type CityIndex, cityIndex, cityManifest, indexPath, logicPath, TILE } from '../src/tile.ts';
 
 // A plain script without types: imported by its address.
 const { assetsDir } = await import(new URL('../../../tools/home.mjs', import.meta.url).href);
 const root: string = assetsDir();
 const file = path.join(root, 'city', 'manifest.json');
-const manifest: CityManifest | undefined = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : undefined;
-const have = new Set(manifest?.logic);
+function cityOnDisk(): CityIndex | undefined {
+  if (!fs.existsSync(file)) return;
+  const manifest = cityManifest.parse(JSON.parse(fs.readFileSync(file, 'utf8')));
+  const index = manifest.format === 2 ? fs.readFileSync(path.join(root, indexPath(manifest.version))) : undefined;
+  return cityIndex(manifest, index);
+}
+const listed = cityOnDisk();
 const read = (ix: number, iz: number): PhysicsTile | undefined => {
   const t = { level: 0, ix, iz };
-  if (!manifest || !have.has(tileKey(t))) return;
-  return JSON.parse(fs.readFileSync(path.join(root, logicPath(t, manifest.version)), 'utf8'));
+  if (!listed?.logic(t)) return;
+  return JSON.parse(fs.readFileSync(path.join(root, logicPath(t, listed.version)), 'utf8'));
 };
 
 interface Step {
@@ -97,7 +102,7 @@ const nearest = (next: Map<string, Step[]>, p: { x: number; z: number }, among: 
 };
 
 test('from Amir Temur square to Chorsu over a bridge, on the real ground', {
-  skip: !manifest && 'no city tiles',
+  skip: !listed && 'no city tiles',
   timeout: 900_000,
 }, async () => {
   const square = toWorld(69.2797, 41.3111),

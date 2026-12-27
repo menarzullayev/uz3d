@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
+import { packIndex } from '@uz3d/core/tile';
 import { cityBuildings } from '../../src/play/buildings.ts';
 
 const assets = mkdtempSync(path.join(tmpdir(), 'uz3d-buildings-'));
@@ -57,4 +58,26 @@ test('owned buildings are found wherever they stand', async () => {
   await city.find(['w3', 'gone']);
   assert.deepEqual(city.get('w3')?.outline.slice(0, 2), [8 * 256 + 50, 8 * 256 + 50]);
   assert.equal(city.get('gone'), undefined);
+});
+
+test('a city told by an index is read the same way, and every logic tile is looked through', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'uz3d-indexed-'));
+  after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(path.join(dir, 'city', 'test-2', 'logic'), { recursive: true });
+  const { grid, layers, bytes } = packIndex({ terrain: { '0/0_0': 512, '0/3_1': 512 } });
+  const about = { version: 'test-2', created: '2027-01-01T00:00:00Z', sources: [] };
+  writeFileSync(path.join(dir, 'city', 'manifest.json'), JSON.stringify({ format: 2, ...about, grid, layers }));
+  writeFileSync(path.join(dir, 'city', 'test-2', 'index.bin'), bytes);
+  writeFileSync(
+    path.join(dir, 'city', 'test-2', 'logic', '0_0.json'),
+    JSON.stringify({ buildings: [square('w5', 5, 5)] }),
+  );
+  writeFileSync(
+    path.join(dir, 'city', 'test-2', 'logic', '3_1.json'),
+    JSON.stringify({ buildings: [square('w6', 9, 9)] }),
+  );
+  const city = cityBuildings(dir);
+  assert.equal(city.nearest(10, 10)?.id, 'w5');
+  await city.find(['w6']);
+  assert.equal(city.get('w6')?.id, 'w6');
 });

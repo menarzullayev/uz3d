@@ -98,6 +98,12 @@ test('people and strangers are left out, cars stand on their wheels, lamps follo
   const [lit, patches] = night.children as THREE.InstancedMesh[];
   assert.equal(lit.count, 4);
   assert.equal(patches.count, 1);
+  // What the mirror is told of: both cars, the traffic with its lamps on.
+  const behind = () => dusk.cars().map((c) => [c.at.elements[12], c.width, c.lamps]);
+  assert.deepEqual(behind(), [
+    [10, 1.8, true],
+    [20, 1.8, false],
+  ]);
   // The player's own lamps: without a real light, a patch too.
   player.flags = Flag.Lights;
   dusk(0.016);
@@ -110,6 +116,7 @@ test('people and strangers are left out, cars stand on their wheels, lamps follo
   dusk(0.016);
   assert.equal(lit.count, 4);
   assert.equal(patches.count, 1);
+  assert.deepEqual(behind(), [[30, 1.8, true]]);
 });
 
 test("the own number is the welcome's when it tells one, else it follows from the id", () => {
