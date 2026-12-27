@@ -25,13 +25,16 @@ writeFileSync(
     created: '2027-01-01T00:00:00Z',
     sources: [],
     layers: {},
-    logic: ['0/0_0', '0/1_0', '0/8_8'],
+    // 0/9_9 is listed but its file is missing.
+    logic: ['0/0_0', '0/1_0', '0/9_9', '0/8_8', '0/20_0'],
   }),
 );
 // Its centre is in the next tile, but its wall comes 20 m into this one.
 tile('1_0', [{ id: 'w1', outline: [-20, 100, 120, 100, 120, 110, -20, 110], height: 9, base: 0 }]);
 tile('0_0', [square('w2', 10, 10)]);
 tile('8_8', [square('w3', 50, 50)]);
+// A wall 500 m long: its first corner is far from its other end.
+tile('20_0', [{ id: 'w4', outline: [-120, 100, 380, 100, 380, 110, -120, 110], height: 9, base: 0 }]);
 
 test('the nearest building is found in world metres, also from across a tile border', () => {
   const city = cityBuildings(assets);
@@ -43,6 +46,10 @@ test('the nearest building is found in world metres, also from across a tile bor
   assert.equal(city.nearest(12, 40)?.id, 'w2');
   assert.equal(city.nearest(-4000, 0), undefined, 'no tiles there');
   assert.equal(city.nearest(150, 40), undefined, 'none within reach');
+});
+
+test('a very long building is found at its far end', () => {
+  assert.equal(cityBuildings(assets).nearest(20 * 256 + 370, 90)?.id, 'w4');
 });
 
 test('owned buildings are found wherever they stand', async () => {

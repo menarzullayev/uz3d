@@ -51,8 +51,6 @@ export function cityBuildings(assets: string): BuildingIndex & { find(ids: reado
       for (let ix = from.ix; ix <= to.ix; ix++) {
         for (let iz = from.iz; iz <= to.iz; iz++) {
           for (const b of load({ level: 0, ix, iz })) {
-            // By its first corner first: a building farther than it is wide is not looked at closely.
-            if (Math.abs(b.outline[0]! - x) > far || Math.abs(b.outline[1]! - z) > far) continue;
             const d = distanceTo(b.outline, x, z);
             if (d <= near) {
               best = b;
@@ -71,7 +69,12 @@ export function cityBuildings(assets: string): BuildingIndex & { find(ids: reado
         if (!wanted.size) return;
         const [ix, iz] = key.slice(2).split('_').map(Number) as [number, number];
         const t = { level: 0, ix, iz };
-        for (const b of parse(await readFile(file(t), 'utf8'), t)) if (wanted.delete(b.id)) kept.set(b.id, b);
+        try {
+          for (const b of parse(await readFile(file(t), 'utf8'), t)) if (wanted.delete(b.id)) kept.set(b.id, b);
+        } catch (e) {
+          // One broken tile does not hide the buildings in all the others.
+          console.error(`play: tile ${key} could not be read,`, (e as Error).message);
+        }
       }
     },
   };
