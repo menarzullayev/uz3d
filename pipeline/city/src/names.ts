@@ -51,11 +51,15 @@ const TURNED: Record<string, string> = { o: 'ö', O: 'Ö', g: 'ğ', G: 'Ğ' };
 
 /** The current Uzbek Latin (oʻ gʻ sh ch) written in the 2026 alphabet (ö ğ ş ç). */
 export function newLatin(text: string): string {
+  // Where a single quote opens, the same sign after a word closes it and is no part of the last letter.
+  const quoted = /(?<!\p{L})['‘](?=\p{L})/u.test(text);
   return text.replace(WORD, (word) => {
     // Uzbek has no W and no C of its own: such a word is somebody's name.
     if (/w|c(?!h)/i.test(word)) return word;
+    const tail = quoted && /['’]$/.test(word) ? word.slice(-1) : '';
     return (
       word
+        .slice(0, word.length - tail.length)
         .replace(MARKED, (_, c: string) => TURNED[c])
         .replace(/sh|ch/gi, (pair) => {
           const to = pair[0].toLowerCase() === 's' ? 'ş' : 'ç';
@@ -63,7 +67,7 @@ export function newLatin(text: string): string {
         })
         // "s" and "h" apart need no mark between them any more; the other marks are the tutuq belgisi.
         .replace(PARTED, '')
-        .replace(/(?<=\p{L})['‘’ʻ`´](?=\p{L})/gu, 'ʼ')
+        .replace(/(?<=\p{L})['‘’ʻ`´](?=\p{L})/gu, 'ʼ') + tail
     );
   });
 }
@@ -73,7 +77,9 @@ const NOT_STREETS = /^(footway|path|steps|platform|corridor|cycleway|elevator|pr
 
 function kindOf(tags: Record<string, string>, type: string): Kind | undefined {
   if (tags.place === 'square') return 'square';
-  if (tags.highway) return type === 'LineString' && !NOT_STREETS.test(tags.highway) ? 'street' : undefined;
+  // A walking street may be mapped as the ground it takes, not as a line.
+  if (tags.highway)
+    return (type === 'LineString' || tags.area === 'yes') && !NOT_STREETS.test(tags.highway) ? 'street' : undefined;
   if (tags.station === 'subway') return 'metro';
   if (tags.railway === 'station') return 'station';
   if (/^(district|suburb)$/.test(tags.place)) return 'district';
@@ -136,16 +142,20 @@ export function gather(found: Found[]): Place[] {
   for (const pieces of names.values()) {
     const owner = pieces.map((_, i) => i);
     const first = (i: number): number => (owner[i] === i ? i : (owner[i] = first(owner[i])));
-    const cells = new Map<string, number>();
+    // Points by square of the size of NEAR, so that each is compared with those around it only.
+    const cells = new Map<string, [x: number, z: number, piece: number][]>();
     pieces.forEach(({ points }, i) => {
       for (let k = 0; k < points.length; k += 2) {
-        const [cx, cz] = [Math.floor(points[k] / NEAR), Math.floor(points[k + 1] / NEAR)];
+        const [x, z] = [points[k], points[k + 1]];
+        const [cx, cz] = [Math.floor(x / NEAR), Math.floor(z / NEAR)];
         for (let dx = -1; dx <= 1; dx++)
-          for (let dz = -1; dz <= 1; dz++) {
-            const other = cells.get(`${cx + dx} ${cz + dz}`);
-            if (other !== undefined) owner[first(other)] = first(i);
-          }
-        cells.set(`${cx} ${cz}`, i);
+          for (let dz = -1; dz <= 1; dz++)
+            for (const [ox, oz, j] of cells.get(`${cx + dx} ${cz + dz}`) ?? [])
+              if (Math.hypot(ox - x, oz - z) <= NEAR) owner[first(j)] = first(i);
+        const at = `${cx} ${cz}`;
+        const list = cells.get(at);
+        if (list) list.push([x, z, i]);
+        else cells.set(at, [[x, z, i]]);
       }
     });
     const clusters = new Map<number, Found[]>();

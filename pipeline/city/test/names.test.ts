@@ -13,6 +13,9 @@ test('the current Latin is written in the 2026 alphabet', () => {
   assert.equal(newLatin('SHAYXONTOHUR koʻchasi'), 'ŞAYXONTOHUR köçasi');
   // The mark that kept "s" and "h" apart goes; the tutuq belgisi stays.
   assert.equal(newLatin("Is'hoqxon, Ma'rifat"), 'Ishoqxon, Maʼrifat');
+  // A closing quote is not the mark of the letter before it; without an opening one the mark is.
+  assert.equal(newLatin('‘Humo’ saroyi'), '‘Humo’ saroyi');
+  assert.equal(newLatin("Tog' yo'li"), 'Toğ yöli');
   // A foreign name is left as it is written, and so is Cyrillic.
   assert.equal(newLatin('Cosmos showroom, Чорсу'), 'Cosmos showroom, Чорсу');
 });
@@ -46,6 +49,8 @@ test('what is not looked for by name is left out', () => {
   assert.equal(named(feature('LineString', line, { highway: 'residential' })), undefined);
   assert.equal(named(feature('Point', at, { shop: 'bakery', name: 'x' })), undefined);
   assert.equal(named(feature('LineString', line, { highway: 'pedestrian', name: 'x' }))?.kind, 'street');
+  const ground = feature('Polygon', [[...line, at]], { highway: 'pedestrian', area: 'yes', name: 'x' });
+  assert.equal(named(ground)?.kind, 'street');
 });
 
 test('pieces of one street are one place; the same name far away is another; known places come first', () => {
@@ -55,6 +60,8 @@ test('pieces of one street are one place; the same name far away is another; kno
     street('Bog köçasi', [5000, 0, 5100, 0]),
     { name: 'Çorsu', kind: 'metro', points: [10, 10] },
   ]);
+  // Further than a street may break, though in squares side by side.
+  assert.equal(gather([street('a', [0, 0]), street('a', [599, 599])]).length, 2);
   assert.deepEqual(
     places.map((p) => [p.kind, p.x, p.ru]),
     [
