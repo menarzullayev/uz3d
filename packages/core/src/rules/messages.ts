@@ -74,6 +74,20 @@ export const playEvent = z.discriminatedUnion('type', [
       spentMonth: whole,
       odds: z.array(z.tuple([z.enum(PAINT_CODES), z.number()])),
       closed: z.enum(['box-age', 'shop-not-yet', 'box-empty', 'box-day', 'box-month']).optional(),
+      /** The buyer's own openings, with what proves each (see shop.ts). */
+      history: z
+        .array(
+          z.object({
+            at: z.number(),
+            price: whole,
+            table: z.string(),
+            roll: z.number(),
+            // Not the colours of today: one refused here would lose the whole shop.
+            pool: z.array(z.string().max(32)),
+            code: z.string().max(32),
+          }),
+        )
+        .optional(),
     }),
   }),
   /** What a box gave. */

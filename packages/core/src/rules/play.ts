@@ -73,6 +73,8 @@ export interface Saved {
   guest?: boolean;
   /** A guest account whose state is kept all the same: friendships with them last the visit only. */
   visitor?: boolean;
+  /** Has not said their age yet. */
+  undeclared?: boolean;
   /** Said to be 18 or older. */
   adult?: boolean;
   /** social.friendship: who this player is friends with. */
@@ -146,6 +148,7 @@ interface Seat {
   guest: boolean;
   visitor: boolean;
   adult: boolean;
+  undeclared: boolean;
   /** A job was finished since joining. */
   worked?: boolean;
   /** The first steps as the client last heard them. */
@@ -530,7 +533,8 @@ export function createPlay(o: PlayOptions) {
       const progress = saved?.progress ?? newProgress();
       const guest = !!saved?.guest;
       const visitor = guest || !!saved?.visitor;
-      seats.set(id, { player, car, progress, album, warm: 0, guest, visitor, adult: !!saved?.adult });
+      const [adult, undeclared] = [!!saved?.adult, !!saved?.undeclared];
+      seats.set(id, { player, car, progress, album, warm: 0, guest, visitor, adult, undeclared });
       social.join(player, saved?.friends);
       shop.join(player, saved ?? {});
       return true;

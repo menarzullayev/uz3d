@@ -340,7 +340,8 @@ test('a box opening is written with what it was drawn from, once, under the publ
   assert.equal((await saves.load(b))!.openings![0].price, 150);
   const [odds] = await rows(
     `select count(distinct v.id)::int as versions, sum(d.probability)::text as total, bool_and(v.published_at is not null) as out,
-            (select count(*)::int from game.loot_opening) as openings
+            (select count(*)::int from game.loot_opening o join game.loot_box_version w on w.id = o.box_version_id
+             where w.table_hash = 'aaaa0001') as openings
      from game.loot_box_version v join game.loot_drop d on d.box_version_id = v.id where v.table_hash = 'aaaa0001'`,
     [],
   );
