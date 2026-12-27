@@ -1,4 +1,5 @@
 // The road graph as traffic drives it: which way one may go at a node, and where each lane runs.
+import { type Junction, junctions } from '@uz3d/core/physics/signals';
 
 /** One piece of road between two nodes. The road graph of pipeline/city (roads.json) has this shape. */
 export interface Edge {
@@ -60,7 +61,14 @@ export class Roads {
   private readonly banned = new Set<string>();
   private readonly only = new Map<string, Set<string>>();
 
-  constructor(edges: Edge[], turns: Turn[] = []) {
+  /** The traffic lights by node. */
+  readonly lights: Map<string, Junction>;
+
+  constructor(edges: Edge[], turns: Turn[] = [], signals: string[] = []) {
+    this.lights = junctions(
+      edges.filter((e) => e.drive !== false && e.line.length >= 4).map((e) => ({ ...e, nodes: [e.a, e.b] })),
+      signals,
+    );
     for (const edge of edges) {
       if (edge.drive === false || edge.lanes[0] + edge.lanes[1] === 0 || edge.line.length < 4) continue;
       let length = 0;

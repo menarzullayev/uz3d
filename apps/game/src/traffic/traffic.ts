@@ -3,6 +3,7 @@
  * through it, and room behind it, is free. Two bodies never overlap: a car moves only into free road.
  * No network code here, so it can be tested and measured alone.
  */
+import { colour, type Junction } from '@uz3d/core/physics/signals';
 import { busy, type Point, type Roads, type Way } from './roads.ts';
 
 export interface Model {
@@ -73,6 +74,8 @@ interface Zone {
   side: number;
   major: number;
   held: boolean;
+  /** The light before it, and the direction the car faces it from. */
+  light?: { j: Junction; yaw: number };
   /** Circles claimed while held. */
   at: number[];
 }
@@ -116,6 +119,8 @@ export interface Car {
   d: number[];
   legs: Leg[];
   zones: Zone[];
+  /** The light last put on the way: inside its junction no other one stops the car. */
+  lit?: { j: Junction; at: number };
   body: Shape;
   claim: Shape;
   /** The way a long-waiting car wants through its junction. */
@@ -202,6 +207,8 @@ export class Traffic {
   private readonly blocks = new Map<string, Start[]>();
   private readonly others: Car[] = [];
   private seed: number;
+  /** The server's clock, seconds: what the lights go by. */
+  private time = 0;
   /** Cars taken off the road because they stopped moving. */
   stuck = 0;
 
@@ -400,8 +407,9 @@ export class Traffic {
         this.push(car, [a * ax + b * cx + c * bx, ay + (by - ay) * s, a * az + b * cz + c * bz]);
       }
       const angle = Math.atan2(cross, dot);
+      const light = this.lightAt(car, last.way.to, ax, az, u, from);
       // In a sharp bend the turning lanes cross as well, so it is taken like a junction.
-      if (this.roads.junction(last.way.to) || Math.abs(angle) > 0.6) {
+      if (light || this.roads.junction(last.way.to) || Math.abs(angle) > 0.6) {
         const size = this.end(car) - from;
         const zone: Zone = {
             from: from - 0.5,
@@ -413,6 +421,7 @@ export class Traffic {
             side: Math.cos(angle) < -0.9 ? -1 : angle > 0.5 ? 1 : angle < -0.5 ? -1 : 0,
             major: busy(last.way.edge.kind),
             held: false,
+            light,
             at: [],
           },
           before = car.zones.at(-1);
@@ -421,6 +430,7 @@ export class Traffic {
           before.to = zone.to;
           before.speed = Math.min(before.speed, zone.speed);
           before.side ||= zone.side;
+          before.light ??= zone.light;
         } else car.zones.push(zone);
       }
     } else this.push(car, points[0]);
@@ -474,6 +484,7 @@ export class Traffic {
     this.wants.remove(car);
     car.want.at = [];
     car.claim.at.length = 0;
+    car.lit = undefined;
     car.on = false;
     car.life++;
     const players = this.focus(),
@@ -520,6 +531,24 @@ export class Traffic {
   private clear(car: Car, at: number[], radius: number) {
     for (let i = 0; i < at.length; i += 3) if (this.bodies.hit(at[i], at[i + 1], at[i + 2], radius, car)) return false;
     return true;
+  }
+
+  /** The light a car meets at a node: only one that guards what lies ahead, and one for each junction. */
+  private lightAt(car: Car, node: string, x: number, z: number, [ux, uz]: number[], at: number) {
+    const j = this.roads.lights.get(node);
+    if (!j || (car.lit?.j === j && at - car.lit.at < 60)) return undefined;
+    // Behind the car: the light at the far side of a junction, which is for who comes the other way.
+    const [dx, dz] = [j.x - x, j.z - z];
+    if (Math.hypot(dx, dz) > 12 && dx * ux + dz * uz < 0) return undefined;
+    car.lit = { j, at };
+    return { j, yaw: Math.atan2(ux, uz) };
+  }
+
+  /** Whether a car `room` metres before a light has to stop at it. */
+  private stops(car: Car, { j, yaw }: { j: Junction; yaw: number }, room: number) {
+    const shown = colour(j, yaw, this.time);
+    // At yellow who can no longer stop gently drives on.
+    return shown === 'red' || (shown === 'yellow' && room > car.speed ** 2 / (2 * BRAKE));
   }
 
   /**
@@ -572,7 +601,9 @@ export class Traffic {
       for (const zone of car.zones) {
         if (zone.held || at < zone.from) continue;
         if (zone.from - car.odo > ask) return { free: Number.POSITIVE_INFINITY, lead: 0 };
-        if (!this.take(car, zone)) return { free: Math.max(0, zone.from - car.odo), lead: 0 };
+        const room = zone.from - car.odo;
+        if ((zone.light && this.stops(car, zone.light, room)) || !this.take(car, zone))
+          return { free: Math.max(0, room), lead: 0 };
       }
       if (at > this.end(car)) return { free: Math.max(0, this.end(car) - car.odo), lead: 0 };
       const [x, y, z] = this.point(car, at);
@@ -628,13 +659,16 @@ export class Traffic {
       for (const p of path.slice(1)) this.push(car, p);
       car.legs.length = car.legs.indexOf(leg) + 1;
       car.zones.length = 0;
+      // A light not yet reached is put back with its zone.
+      if (car.lit && car.lit.at > car.odo) car.lit = undefined;
       Object.assign(leg, { lane, along, from: car.odo, to: this.end(car) });
       car.changed = 6;
       this.extend(car);
       return;
     }
   }
-  step(dt: number) {
+  step(dt: number, time = this.time + dt) {
+    this.time = time;
     // Who has waited longest, then who comes on the bigger road, gets the junction first.
     const rank = (c: Car) => c.waiting * 2 + (c.zones[0]?.major ?? 0);
     const players = this.focus();
