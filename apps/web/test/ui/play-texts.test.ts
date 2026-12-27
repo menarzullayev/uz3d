@@ -17,11 +17,14 @@ test('every state and failure of every job has a text', () => {
 
 test('every refusal the rules can send has a text', () => {
   const folder = new URL('../../../../packages/core/src/rules/', import.meta.url);
-  const codes = readdirSync(folder).flatMap((file) =>
-    [...readFileSync(new URL(file, folder), 'utf8').matchAll(/(?:refuse\(|'refused', code: )'([a-z-]+)'/g)].map(
-      (m) => m[1],
-    ),
-  );
+  const codes = readdirSync(folder).flatMap((file) => {
+    // friends answer with the bare code, which the caller turns into a refusal
+    const said =
+      file === 'social.ts'
+        ? /(?:refuse\(|code: |return |why = |\? | : )'([a-z-]+)'/g
+        : /(?:refuse\(|'refused', code: )'([a-z-]+)'/g;
+    return [...readFileSync(new URL(file, folder), 'utf8').matchAll(said)].map((m) => m[1]);
+  });
   assert.ok(codes.length > 5, 'the search for refusals no longer finds them');
   assert.deepEqual(
     [...new Set(codes)].filter((c) => !isKey(`play.refused.${c}`)),

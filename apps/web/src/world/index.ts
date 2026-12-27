@@ -1,6 +1,6 @@
 /**
- * The city. `?world=tiles` streams the tiles of pipeline/city; without it the small prototype is drawn, until the car
- * physics can follow real terrain.
+ * The city: the tiles of pipeline/city, streamed around the camera. `?world=prototype` draws the small flat city instead,
+ * for tests and the flight benchmark.
  */
 import type { Feature } from '../engine/feature.ts';
 import type { World } from './prototype.ts';
