@@ -174,3 +174,8 @@ body {
     display: none;
   }
 }
+
+/* the pages of the decided cases */
+.panel-queue .panel-acts {
+  margin-top: 12px;
+}
