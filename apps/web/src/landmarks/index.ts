@@ -9,12 +9,13 @@ import { startLamps } from './lamps.ts';
 import { createLibrary } from './library.ts';
 import { placeLandmark } from './place.ts';
 import { lit, type Place, wanted, within } from './places.ts';
+import { type Lit, shineAt, shining } from './windows.ts';
 
 const entries = Object.values(
   import.meta.glob<AssetEntry>('../../../../assets/registry/lm-*.json', { eager: true, import: 'default' }),
 );
 const specs = Object.values(
-  import.meta.glob<Record<string, Partial<Dials> & { ground: number }>>(
+  import.meta.glob<Record<string, Partial<Dials> & { ground: number; lit?: Lit }>>(
     '../../../../pipeline/assets/specs/landmarks.json',
     {
       eager: true,
@@ -38,6 +39,8 @@ const clocks: {
   silent?: boolean;
 }[] = [];
 let ring: (loudness: number) => void;
+/** The landmarks whose windows shine at night. */
+const windows: { lit: Lit; shine: { value: number } }[] = [];
 let lamps: ((dt: number) => void) | undefined;
 
 const landmarks: Feature = {
@@ -61,7 +64,12 @@ const landmarks: Feature = {
             // The prototype world is flat; the tiled one has terrain, and the spec knows its height here.
             const ground = tiles ? (specs?.[entry.code]?.ground ?? 0) : 0;
             const lod = placeLandmark(entry, levels, quality.tier, ground);
-            const { towers, clock, silent } = specs?.[entry.code] ?? {};
+            const { towers, clock, silent, lit: panes } = specs?.[entry.code] ?? {};
+            if (panes) {
+              const shine = { value: 0 };
+              shining(lod, panes.colours, shine);
+              windows.push({ lit: panes, shine });
+            }
             if (towers && clock) {
               const hands = createHands({ towers, clock });
               levels[0].add(hands.group); // further away they are smaller than a pixel
@@ -83,6 +91,8 @@ const landmarks: Feature = {
   },
   update(dt, ctx) {
     lamps?.(dt);
+    const { hour, dark } = ctx.stage.day;
+    for (const w of windows) w.shine.value = shineAt(w.lit, hour, dark.value);
     const eye = ctx.stage.camera.position;
     for (let i = waiting.length - 1; i >= 0; i--) if (wanted(waiting[i].place, eye)) waiting.splice(i, 1)[0].load();
     for (const { place, model, gates } of halls) {
