@@ -6,7 +6,7 @@ import type { Building } from './merge.ts';
 import { blankSpots } from './mesh.ts';
 import { covered } from './plant.ts';
 import { minRect } from './shapes.ts';
-import { lineIndex, type Piece, toPiece, type Wall, ways } from './walls.ts';
+import { atGate, lineIndex, type Piece, toPiece, type Wall, ways } from './walls.ts';
 
 /**
  * Team art's codes, in the order the `props` layer names them; with the room each takes around its middle, and half its
@@ -115,6 +115,7 @@ export function stands(g: Ground): Stand[] {
         for (let i = 2; i < line.length; i += 2) yield [line[i - 2], line[i - 1], line[i], line[i + 1], 5];
     })(),
   );
+  const gated = atGate(g.walls);
   const inside = covered([...g.buildings.map((b) => b.rings), ...g.areas], 0.2);
   const spotted = lineIndex(g.spots.map(([x, z, r]): Piece => [x, z, x, z, r + 5]));
 
@@ -123,6 +124,7 @@ export function stands(g: Ground): Stand[] {
   const cell = (x: number, z: number) => `${Math.floor(x / 64)},${Math.floor(z / 64)}`;
   /** Whether nothing is within `r` metres of the place: no way, wall, house, water, door or stand. */
   const free = (x: number, z: number, r: number) => {
+    if (gated(x, z)) return false;
     if (roadsNear(x, z).some((p) => toPiece(x, z, p) < p[4] + r)) return false;
     if (wallsNear(x, z).some((p) => toPiece(x, z, p) < r + 0.2)) return false;
     if (spotted(x, z).some((p) => toPiece(x, z, p) < p[4] - 5 + r)) return false;
