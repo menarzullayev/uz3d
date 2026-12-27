@@ -33,6 +33,11 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
   let ctx: GameCtx;
   const inside = new Set<Player>();
   const rules = new Map<string, Rules>();
+  /**
+   * Who has no block and whose rules are fresh (or who cannot have any). Between two of them there is nothing to hide,
+   * and that is asked for every body in sight every tick. Whoever is not here is looked at in full.
+   */
+  const clear = new Set<string>();
   const every = o.everySeconds ?? 10;
   const stale = (o.staleSeconds ?? 60) * 1000;
   let since = 0;
@@ -80,6 +85,9 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
       if (b.named || b.friend) r?.unseen.add(b.blocked_id);
       if (b.named || !b.friend) r?.ends.add(b.blocked_id);
     }
+    for (const [a, r] of fresh)
+      if (r.blocked.size) clear.delete(a);
+      else clear.add(a);
     for (const { id } of gone.rows) {
       const r = fresh.get(id);
       if (r) r.banned = true;
@@ -170,17 +178,20 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
     },
     join(p) {
       inside.add(p);
+      if (!isAccount(p.account)) clear.add(p.account);
       // not from inside the join: the server has first to note that joining is under way
       queueMicrotask(enforce);
     },
     leave(p) {
       inside.delete(p);
       rules.delete(p.account);
+      clear.delete(p.account);
     },
     // a block works both ways; a mute is asked with the speaker as the listener too
     hears(to, from) {
       return !rules.get(from.account)?.muted && !blocked(from.account, to.account);
     },
+    plain: (p) => clear.has(p.account),
     // Whether `to` is not told the name, number and code of `of`. Those of a guest are of one visit only, and leaving
     // them out would mark every later visit; so would leaving out, to the blocker, a stranger blocked by a visit's code.
     hides(of, to) {
@@ -189,13 +200,19 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
       return !!rules.get(of.account)?.blocked.has(to.account) || !!rules.get(to.account)?.unseen.has(of.account);
     },
     tick(dt) {
+      const now = performance.now();
+      for (const [account, r] of rules) if (!(now - r.at < stale)) clear.delete(account);
       since += dt;
       if (since < every || busy) return;
       since = 0;
       listen();
       // of those who never came in, or had left before their read answered
       const here = new Set([...inside].map((p) => p.account).filter(isAccount));
-      for (const account of rules.keys()) if (!here.has(account) && unread(account)) rules.delete(account);
+      for (const account of rules.keys())
+        if (!here.has(account) && unread(account)) {
+          rules.delete(account);
+          clear.delete(account);
+        }
       busy = true;
       read([...here])
         .then(enforce, report)
