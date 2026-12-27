@@ -4,6 +4,7 @@ import type { Feature } from '../engine/feature.ts';
 import { startHud } from './hud.ts';
 import { memory, type Neighbour, nearby } from './near.ts';
 import { openOnce } from './open.ts';
+import { phoneStore } from './phone.ts';
 import { LANG_KEY, read, TIER_KEY, withTier, write } from './settings.ts';
 
 declare module '../engine/feature.ts' {
@@ -59,6 +60,7 @@ let openSignIn: (() => void) | undefined;
 let hud: ((dt: number) => void) | undefined;
 let watch: ((dt: number) => void) | undefined;
 const met = memory();
+const heard = phoneStore();
 
 const ui: Feature = {
   name: 'ui',
@@ -82,6 +84,12 @@ const ui: Feature = {
         );
     };
     openSignIn = account;
+    // the link may not be there yet; the first place the server gives comes before anything it has to tell
+    let subscribed = false;
+    ctx.on('net:place', () => {
+      if (!subscribed) ctx.find('link')?.on('play', ({ events }) => heard.hear(events));
+      subscribed = true;
+    });
     // everybody met is remembered from the start: one who drove off can still be reported
     let due = 0;
     let listening = false;
@@ -110,6 +118,28 @@ const ui: Feature = {
           (m) => m.openNear(lang, service, line ? [line] : around(), line !== undefined),
         );
     };
+    const phone = () =>
+      void openOnce(
+        () => import('./phone.tsx'),
+        (m) =>
+          m.openPhone({
+            lang,
+            store: heard,
+            at: ctx.find('player')?.position,
+            send: (cmd) => void ctx.find('link')?.send({ type: 'play', cmd }),
+            account: ctx.find('account') && account,
+            near: ctx.find('account') && (() => near()),
+          }),
+      );
+    const handset = document.getElementById('phone')!;
+    handset.onclick = (e) => {
+      if (e.detail) handset.blur(); // a finger or a mouse; from the keyboard the focus comes back here
+      phone();
+    };
+    addEventListener('keydown', (e) => {
+      if (e.code !== 'KeyO' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (ctx.find('link')?.state === 'in') phone();
+    });
     const menu = () =>
       void openOnce(
         () => import('./menu.tsx'),
@@ -141,6 +171,9 @@ const ui: Feature = {
     const state = ctx.find('link')?.state;
     // back on the line: a later stop is news again; so is another reason to stop
     if (state === 'in') told = undefined;
+    // the phone shows what the server says: without the server there is nothing in it
+    const handset = document.getElementById('phone');
+    if (handset && handset.hidden !== (state !== 'in')) handset.hidden = state !== 'in';
     if (told !== state && (state === 'elsewhere' || state === 'closed' || state === 'old' || state === 'signed-out')) {
       told = state;
       void import('./notice.tsx').then((m) => m.openNotice(lang, state, openSignIn));

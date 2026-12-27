@@ -386,15 +386,39 @@ button.uz-row:hover {
 /* ---- the account window ---- */
 
 .uz-account,
-.uz-account section {
+.uz-account section,
+.uz-phone,
+.uz-phone section {
   display: grid;
   gap: var(--uz-gap);
   justify-items: start;
 }
 
 .uz-account p,
-.uz-account h3 {
+.uz-account h3,
+.uz-phone p,
+.uz-phone h3 {
   margin: 0;
+}
+
+.uz-phone section,
+.uz-phone ul {
+  justify-self: stretch;
+}
+
+.uz-phone__jobs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--uz-gap);
+}
+
+/* what and how much, at the two ends of a line */
+.uz-phone li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--uz-gap);
+  padding: 6px 0;
+  border-bottom: 1px solid rgb(0 0 0 / 0.15);
 }
 
 .uz-account .uz-field {
