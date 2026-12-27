@@ -1,7 +1,17 @@
 // The driving model chosen in 0002.A17-mixed-physics: Rapier holds the body, the collisions and the suspension, the tyre
 // and engine forces are our own. Metres, seconds, y up, the car looks along +z at yaw 0, positive steer = left.
 import RAPIER from '@dimforge/rapier3d-deterministic-compat';
-import { decks, inside, LIFT, type Mesh, type PhysicsTile, type Sunk, surface, terrain } from './physics/terrain.ts';
+import {
+  decks,
+  inside,
+  LIFT,
+  type Mesh,
+  type PhysicsTile,
+  type Sunk,
+  surface,
+  terrain,
+  yard,
+} from './physics/terrain.ts';
 import {
   aero,
   engine,
@@ -344,6 +354,17 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
     const { deck, sunk } = decks(x, z, t),
       colliders = [solid(terrain(x, z, t.heights), TERRAIN)];
     if (deck.indices.length) colliders.push(solid(deck, DECK));
+    // The yard walls of the whole tile in one collider: nine tiles are held at once.
+    const walls = yard(x, z, t);
+    if (walls.indices.length)
+      colliders.push(
+        w.createCollider(
+          RAPIER.ColliderDesc.trimesh(new Float32Array(walls.vertices), new Uint32Array(walls.indices)).setFriction(
+            0.35,
+          ),
+          fixed,
+        ),
+      );
     for (const b of t.buildings) {
       const h = houses.get(b.id);
       if (h) h.tiles++;

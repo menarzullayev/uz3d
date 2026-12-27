@@ -147,6 +147,25 @@ test('walls and trunks come and go with their tiles, a building shared by two is
   assert.ok(drive() < 60, 'stopped by the trunk');
 });
 
+test('a yard wall stops the fastest run at it, and goes with its tile', async () => {
+  const flat = () => 0;
+  const p = await drivingPhysics(level(128, 20), 'malibu');
+  // Two kilometres of flat ground: the car needs most of it to pass 150 km/h.
+  for (let iz = 0; iz < 8; iz++) p.add(`t${iz}`, 0, iz * 256, tile(0, iz * 256, flat));
+  const walled = { ...tile(0, 1536, flat), walls: [{ line: [60, 1900 - 1536, 196, 1900 - 1536], height: 1.2 }] };
+  p.add('t6', 0, 1536, walled);
+  let fastest = 0;
+  run(p, 60, go, () => {
+    fastest = Math.max(fastest, p.pose().speed);
+  });
+  assert.ok(fastest > 150 / 3.6, `it came at ${fastest * 3.6} km/h`);
+  assert.ok(p.pose().p[2] < 1900, `stopped before the wall, at z ${p.pose().p[2]}`);
+  p.add('t6', 0, 1536, tile(0, 1536, flat));
+  p.reset();
+  run(p, 60);
+  assert.ok(p.pose().p[2] > 1900, 'gone with its tile');
+});
+
 test('the terrain height follows the two triangles a cell is drawn with', () => {
   const heights = new Array(289).fill(0);
   heights[17 + 1] = 4; // the far corner of the first cell
