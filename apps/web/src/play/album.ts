@@ -104,7 +104,7 @@ export function createAlbum(
   }
   addEventListener('keydown', (e) => {
     if (e.repeat) return;
-    if (e.code === 'KeyP') shoot(); // F gets out of the car
+    if (e.code === 'KeyF') shoot();
     if (e.code === 'KeyB') toggle();
   });
 
