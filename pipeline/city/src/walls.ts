@@ -79,6 +79,16 @@ export function* ways(roads: Road[], road: number, path: number): Generator<Piec
         yield [line[i - 2], line[i - 1], line[i], line[i + 1], width / 2 + (drive ? road : path)];
 }
 
+/** Metres round a gate that stay clear of trees, lamps and poles. */
+const CLEAR = 2.5;
+/** Whether a place is before a gate. */
+export function atGate(walls: Wall[]) {
+  const near = lineIndex(
+    walls.flatMap((w): Piece[] => (w.gate ? [[w.line[0], w.line[1], w.line.at(-2)!, w.line.at(-1)!, CLEAR]] : [])),
+  );
+  return (x: number, z: number) => near(x, z).some((piece) => toPiece(x, z, piece) < CLEAR);
+}
+
 /** Whether a wall may stand at a place. */
 export function freeOf(roads: Road[], { areas, spots }: Keep) {
   const near = lineIndex(ways(roads, OFF_ROAD, OFF_PATH));

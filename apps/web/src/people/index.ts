@@ -98,6 +98,7 @@ export const people: Feature = {
         winter,
         now,
         movers: movers(ctx, () => onFoot?.parked()),
+        stands: (x, z, far) => ctx.find('stands')?.near(x, z, far) ?? [],
       });
     // ?animals=0 leaves them out, to see what the city costs without.
     if (ground && ctx.params.get('animals') !== '0')

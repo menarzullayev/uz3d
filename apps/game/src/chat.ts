@@ -5,31 +5,17 @@
 const KEPT_MS = 10 * 60_000;
 const LONGEST = 200;
 
-// e-mail, links, @names, and seven or more digits however they are spaced. The code is public, so this stops the
-// careless, not somebody who spells a number out or sends it in two lines.
-const PRIVATE = [
-  /[^\s@]+@[^\s@]+\.\p{L}{2,}/gu,
-  /(?:[a-z][a-z0-9+.-]*:\/\/|www\.)\S+/giu,
-  // any name with a path, whatever it ends in
-  /(?<![\p{L}\p{N}])[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}\/\S*/gu,
-  // no `.biz` or `.top`: they are words here, and a full stop with no space after it is common
-  /(?<![\p{L}\p{N}])[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.(?:com|net|org|uz|ru|su|kz|me|io|gg|ly|tv|info|xyz|app|dev|online|site|shop|link|page|club|pro)(?![\p{L}\p{N}])(?:\/\S*)?/giu,
-  /@[\p{L}\p{N}_.]+/gu,
-  /\p{Nd}(?:[^\p{L}\p{N}]*\p{Nd}){6,}/gu,
-];
-
 /** As others may hear it; empty when nothing is left. */
 export function fit(text: string): string {
-  // cut before it is written out and again after: some signs grow many times, and the patterns below are slow on long text
+  // cut before it is written out and again after: some signs grow many times
   const cut = (t: string) => [...t].slice(0, LONGEST).join('');
-  let s = cut(cut(text).normalize('NFKC'))
+  const s = cut(cut(text).normalize('NFKC'))
     // signs that turn the direction or are not seen at all; the one that keeps an emoji in colour stays, after one only
     .replace(
       /(?<!\p{Extended_Pictographic})\u{FE0F}|(?!\u{FE0F})[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cs}\p{Co}\p{Cn}\u{2800}]/gu,
       '',
     )
     .replace(/[\s\p{Cc}]+/gu, ' ');
-  for (const p of PRIVATE) s = s.replace(p, '•••');
   return cut(s.trim()).trim();
 }
 

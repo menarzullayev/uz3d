@@ -39,6 +39,10 @@ export const busy = (kind: string) => BUSY[kind.replace(/_link$/, '')] ?? 0.5;
 const NARROWEST = 2.8;
 /** Lanes driven each way: more would spread into the opposite carriageway where the map draws them close. */
 const MOST_LANES = 3;
+/** A lane of another road nearer than this and half a car's own width: the two touch, m. A bus may be the other. */
+const BESIDE = 1.6;
+/** How far back from its end a lane is looked along for other roads running into it, m. */
+const MERGE = 40;
 
 /** A point of a path: x, height, z. */
 export type Point = [number, number, number];
@@ -56,6 +60,9 @@ export interface Way {
 export class Roads {
   readonly ways: Way[] = [];
   private readonly leaving = new Map<string, Way[]>();
+  private readonly arriving = new Map<string, Way[]>();
+  /** `short` by width, then way. */
+  private readonly shorts = new Map<number, Map<Way, number>>();
   /** Number of drivable edges that meet at a node, and the widest of them. */
   private readonly meet = new Map<string, { count: number; width: number }>();
   private readonly banned = new Set<string>();
@@ -87,6 +94,9 @@ export class Roads {
         const list = this.leaving.get(way.from);
         if (list) list.push(way);
         else this.leaving.set(way.from, [way]);
+        const into = this.arriving.get(way.to);
+        if (into) into.push(way);
+        else this.arriving.set(way.to, [way]);
       }
     }
     for (const [from, via, to, kind] of turns) {
@@ -115,6 +125,42 @@ export class Roads {
     const m = this.meet.get(node);
     const wanted = m && m.count !== 2 ? m.width / 2 + 2 : 2;
     return Math.min(wanted, length * 0.4);
+  }
+
+  /**
+   * How far before the end of its lanes a car on `way` must stop to keep clear of the other roads at that node. Where two
+   * roads join at a shallow angle their lanes run into each other before they end, and two cars side by side there could
+   * neither move. 0 mostly.
+   */
+  short(way: Way, width: number): number {
+    let known = this.shorts.get(width);
+    if (!known) this.shorts.set(width, (known = new Map()));
+    let back = known.get(way);
+    if (back !== undefined) return back;
+    back = 0;
+    const touching = width / 2 + BESIDE;
+    const others: Point[][] = [];
+    for (const w of [...this.arriving.get(way.to)!, ...(this.leaving.get(way.to) ?? [])])
+      if (w.edge !== way.edge) for (let lane = 0; lane < w.lanes; lane++) others.push(this.lane(w, lane));
+    for (let lane = 0; others.length && lane < way.lanes; lane++) {
+      const points = this.lane(way, lane);
+      // Back from the end of the lane, a metre at a time.
+      let gone = 0;
+      for (let i = points.length - 1; i > 0 && gone < MERGE; i--) {
+        const [ax, , az] = points[i],
+          [bx, , bz] = points[i - 1],
+          size = Math.hypot(bx - ax, bz - az);
+        for (let t = 0; t < size && gone + t < MERGE; t++)
+          if (gone + t > back) {
+            const x = ax + ((bx - ax) * t) / size,
+              z = az + ((bz - az) * t) / size;
+            if (others.some((o) => near(o, x, z, touching))) back = gone + t;
+          }
+        gone += size;
+      }
+    }
+    known.set(way, back);
+    return back;
   }
 
   /**
@@ -167,4 +213,16 @@ export class Roads {
     }
     return out;
   }
+}
+
+/** Whether a lane passes within `within` of a place. */
+function near(lane: Point[], x: number, z: number, within: number) {
+  for (let i = 1; i < lane.length; i++) {
+    const [ax, , az] = lane[i - 1],
+      dx = lane[i][0] - ax,
+      dz = lane[i][2] - az,
+      f = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    if (Math.hypot(ax + dx * f - x, az + dz * f - z) < within) return true;
+  }
+  return false;
 }

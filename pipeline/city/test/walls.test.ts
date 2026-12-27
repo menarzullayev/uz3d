@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { Road } from '../src/lift.ts';
 import type { Building } from '../src/merge.ts';
 import { logicWall } from '../src/tiles.ts';
-import { trespass, type Wall, yardWalls } from '../src/walls.ts';
+import { atGate, trespass, type Wall, yardWalls } from '../src/walls.ts';
 
 const way = (kind: string, line: number[], width: number, drive = true) => ({ kind, line, width, drive }) as Road;
 const street = way('residential', [0, 0, 300, 0], 6);
@@ -64,4 +64,13 @@ test('the logic tells a gate from a wall and a fence', () => {
   assert.deepEqual(logicWall(wall, 256, 0), { line: [4, 4, 7, 4], height: 2, kind: undefined });
   assert.equal(logicWall({ ...wall, gate: true }, 256, 0).kind, 2);
   assert.equal(logicWall({ ...wall, kind: 1 }, 256, 0).kind, 1);
+});
+
+test('the ground before a gate is kept clear, beside a plain wall it is not', () => {
+  const before = atGate([
+    { line: [0, 0, 3, 0], height: 2, gate: true, tone: 0 },
+    { line: [20, 0, 23, 0], height: 2, tone: 0 },
+  ]);
+  assert.ok(before(1.5, -2) && before(1.5, 2) && before(5, 0));
+  assert.ok(!before(1.5, -3) && !before(6, 0) && !before(21.5, -0.8));
 });

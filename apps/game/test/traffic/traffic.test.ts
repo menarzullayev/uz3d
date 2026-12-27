@@ -635,3 +635,58 @@ test('a long stretch with no listed stop is given stops, where the map has one o
     `${x[lines[0].start!]}`,
   );
 });
+
+test('cars of two roads that join at a shallow angle stop clear of each other', () => {
+  const at = {
+    a: [-145, -39] as [number, number],
+    b: [-145, 39] as [number, number],
+    m: [0, 0] as [number, number],
+    c: [150, 0] as [number, number],
+    d: [0, 150] as [number, number],
+  };
+  const merge = new Roads(['am', 'bm', 'mc'].map(([x, y]) => road(x as 'a', y as 'a', at, [2, 0], 'primary')));
+  const into = merge.ways.find((w) => w.from === 'a')!;
+  const short = merge.short(into, 1.8);
+  assert.ok(short > 4, `${short}`);
+  // A bus needs more room beside it.
+  assert.ok(merge.short(into, 2.55) > short, `${merge.short(into, 2.55)}`);
+  // A crossing at a right angle needs nothing: the lanes end clear of each other.
+  const square = new Roads(['am', 'dm', 'mc'].map(([x, y]) => road(x as 'a', y as 'a', at, [2, 0], 'primary')));
+  assert.equal(square.short(square.ways.find((w) => w.from === 'd')!, 2.55), 0);
+  const t = new Traffic({ roads: merge, models: fleet(), count: 16, seed: 3 });
+  for (let tick = 0; tick < 15 * 900; tick++) t.step(1 / 15);
+  assert.equal(t.stuck, 0);
+});
+
+test('of two cars side by side, each about to touch the other, the one farther along goes', () => {
+  // Two one-way roads drawn 1.6 m apart: nearer than two bodies can pass.
+  const at = { a: [0, 0], b: [400, 0], c: [0, 1.6], d: [400, 1.6] };
+  const roads = new Roads([road('a', 'b', at, [1, 0], 'primary'), road('c', 'd', at, [1, 0], 'primary')]);
+  const way = (c: Traffic['cars'][number]) => c.legs[0]?.way.from;
+  // One well ahead, and two level but for a hair: in both only one of them goes, the other waits.
+  for (const ahead of [1, 0.001]) {
+    let t!: Traffic;
+    for (let seed = 1; !t || way(t.cars[0]) === way(t.cars[1]); seed++)
+      t = new Traffic({ roads, models: fleet(), count: 2, seed });
+    const [back, front] = t.cars,
+      inner = t as unknown as {
+        bodies: { add(c: typeof back): void; remove(c: typeof back): void };
+        cover(c: typeof back, odo: number, into: number[]): number;
+      };
+    for (const [car, odo] of [
+      [back, 100],
+      // Lengths differ: it is their middles that are `ahead` apart.
+      [front, 100 + (front.model.length - back.model.length) / 2 + ahead],
+    ] as const) {
+      inner.bodies.remove(car);
+      car.odo = odo;
+      car.body.radius = inner.cover(car, odo, car.body.at);
+      inner.bodies.add(car);
+    }
+    const from = [back.odo, front.odo];
+    for (let tick = 0; tick < 15 * 1.5; tick++) t.step(1 / 15);
+    const gone = [back.odo - from[0], front.odo - from[1]].sort((x, y) => x - y);
+    assert.ok(gone[0] < 0.3 && gone[1] > 1.5, `${ahead}: ${gone}`);
+    assert.equal(t.stuck, 0);
+  }
+});
