@@ -256,13 +256,16 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
       rules.delete(p.account);
       clear.delete(p.account);
     },
-    // `trade_lock`: no gifts and no selling. Unread rules refuse too: money does not come back.
+    // `trade_lock`: no gifts either way and no selling. Unread rules refuse too: money does not come back.
     refuses(p, msg) {
       const cmd = msg.type === 'play' ? msg.cmd : undefined;
       const trade = (cmd?.type === 'social' && cmd.do === 'gift') || (cmd?.type === 'property' && cmd.do === 'sell');
       if (!trade) return undefined;
       if (unread(p.account)) return 'wait';
-      return rules.get(p.account)?.locked ? 'trade-locked' : undefined;
+      if (rules.get(p.account)?.locked) return 'trade-locked';
+      // nor does one reach somebody locked: said as the day's limit, which tells nothing about them
+      const to = cmd.type === 'social' && cmd.do === 'gift' && [...inside].find((x) => x.body.id === cmd.id);
+      return to && rules.get(to.account)?.locked ? 'gift-limit' : undefined;
     },
     // a block works both ways; a mute is asked with the speaker as the listener too
     hears(to, from) {

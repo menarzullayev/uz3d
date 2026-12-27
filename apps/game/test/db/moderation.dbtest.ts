@@ -362,6 +362,13 @@ test('a trade lock keeps gifts and sales back, and nothing else', async () => {
   // what is not trade goes on to whoever handles it (nobody does here)
   one.say({ type: 'play', cmd: { type: 'me' } });
   await until(() => unheard() === 1, 'passed on');
+  const other = await player(await account());
+  other.say({ type: 'play', cmd: { ...gift, id: (await one.welcome()).id } });
+  await until(
+    () => other.slow.some((m) => m.type === 'play' && m.events.some((e) => 'code' in e && e.code === 'gift-limit')),
+    'nothing reaches the locked one',
+  );
+  other.ws.close();
   await db.query('update social.sanction set revoked_at = now() where account_id = $1', [a]);
   await db.query(`select pg_notify('moderation', $1)`, [a]);
   await until(
