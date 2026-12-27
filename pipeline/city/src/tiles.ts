@@ -356,7 +356,8 @@ async function main() {
     const byTile = new Map<string, Building[]>();
     for (const b of buildings) {
       const size = Math.abs(area(b.rings[0]));
-      if (landmarks.has(b.id) || !shown(level, size, b.height)) continue;
+      // `r5.1` is one part of relation r5: the entry names the relation.
+      if (landmarks.has(b.id.split('.')[0]) || !shown(level, size, b.height)) continue;
       const key = tileKey(tileAt(...centroid(b.rings[0]), level));
       const bucket = byTile.get(key);
       if (bucket) bucket.push(b);
