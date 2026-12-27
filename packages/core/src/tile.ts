@@ -39,9 +39,10 @@ export const logicPath = (t: TileId, version: string) => `city/${version}/logic/
 const flat = z.array(z.number());
 /**
  * x and z are metres relative to the tile corner; heights are world y, the same zero as `heights`.
- * Nothing is cut at a tile border: a building or a road stands whole in every tile it touches, so its points may lie outside
- * 0..256, and a reader that holds several tiles keeps one copy per id. Ids are the same in every tile and, as far as
- * OpenStreetMap allows, in every version of the city: things that players own are found again by them.
+ * A building stands whole in every tile it touches, so its points may lie outside 0..256, and a reader that holds several
+ * tiles keeps one copy per id. Its id is, as far as OpenStreetMap allows, the same in every version of the city: things that
+ * players own are found again by it. A road is cut where it enters another tile: each piece stands in one tile, and the two
+ * pieces share a made-up node that begins with `c`.
  */
 export const tileLogic = z
   .object({
@@ -49,12 +50,12 @@ export const tileLogic = z
     buildings: z.array(z.object({ id: z.string(), outline: flat, height: z.number(), base: z.number() })),
     /** Tree trunks and poles: x, z, radius triples, each in the one tile that holds its centre. */
     posts: flat,
-    /** Centre lines, each from one junction, dead end or traffic light to the next. */
+    /** Centre lines, each from one junction, dead end, traffic light or tile border to the next. */
     roads: z.array(
       z.object({
         /** `<OSM way>:<first node>:<last node>` */
         id: z.string(),
-        /** OSM ids of both ends; roads that share one are joined there. */
+        /** OSM ids of both ends, `c...` at a tile border; roads that share one are joined there. */
         nodes: z.tuple([z.string(), z.string()]),
         /** Runs from the first node to the last: that direction is "forward". */
         line: flat,
