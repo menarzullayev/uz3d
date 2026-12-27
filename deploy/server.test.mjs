@@ -1,0 +1,219 @@
+// The order of an update and a rollback, with docker, curl and python replaced by stand-ins that write down their calls.
+//   node --test deploy/server.test.mjs
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+
+const script = path.join(import.meta.dirname, 'server.sh');
+const unix = (p) => p.replace(/\\/g, '/').replace(/^([A-Za-z]):/, (_, d) => `/${d.toLowerCase()}`);
+
+function server(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uz3d-deploy-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const bin = path.join(dir, 'bin');
+  fs.mkdirSync(bin);
+  const stub = (name, body) => fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+  const log = unix(path.join(dir, 'calls'));
+  // "bad" lists the tags whose health check fails.
+  stub(
+    'docker',
+    `echo "docker $*" >> ${log}
+for a in "$@"; do case "$a" in uz3d-app:*) if [ "$1" = run ]; then
+  grep -qx "\${a#uz3d-app:}" ${unix(dir)}/no-start 2>/dev/null && exit 125
+  echo "\${a#uz3d-app:}" > ${unix(dir)}/running
+fi ;; esac; done
+case "$*" in *pg_dump*) [ -f ${unix(dir)}/no-dump ] && { echo half; exit 1; } ;; esac
+exit 0`,
+  );
+  // Signing in as a browser does also needs the account service to know the page's address.
+  stub(
+    'curl',
+    `echo "curl $*" >> ${log}
+grep -qx "$(cat ${unix(dir)}/running)" ${unix(dir)}/bad 2>/dev/null && exit 22
+case "$*" in *"-X POST"*) grep -q API_CORS_ORIGINS api.env || exit 22 ;; esac
+echo '{"failures":0}'`,
+  );
+  stub('python3', `echo "migrate $*" >> ${log}`);
+  stub('ip', `[ -f ${unix(dir)}/no-network ] || echo "1.1.1.1 via 192.0.2.1 dev eth0 src 192.0.2.2 uid 1000"`);
+  stub('sleep', 'exit 0');
+  const base = path.join(dir, 'uz3d');
+  /** The deploy script a version carries, when it is not the one in the repository. */
+  const changed = new Map();
+  const version = (tag, change) => changed.set(tag, change(fs.readFileSync(script, 'utf8')));
+  const run = (...args) => {
+    // as staging.mjs does: an update runs the script it brought, everything else the one the server keeps
+    let file = path.join(base, 'server.sh');
+    if (args[0] === 'up') {
+      file = path.join(base, 'src', args[1], 'deploy/server.sh');
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, changed.get(args[1]) ?? fs.readFileSync(script, 'utf8'));
+    }
+    const r = spawnSync('sh', ['-c', `PATH="${unix(bin)}:$PATH" sh "$0" "$@"`, unix(file), ...args], {
+      env: { ...process.env, UZ3D_DIR: unix(base), UZ3D_HEALTH_TRIES: '2' },
+      encoding: 'utf8',
+    });
+    return { code: r.status, text: r.stdout + r.stderr };
+  };
+  const read = (file) => {
+    try {
+      return fs.readFileSync(path.join(base, file), 'utf8').trim();
+    } catch {
+      return '';
+    }
+  };
+  const bad = (tag) => fs.appendFileSync(path.join(dir, 'bad'), `${tag}\n`);
+  /** Makes a stand-in fail: `no-start <tag>`, `no-dump`, `no-network`. */
+  const make = (what, line = '') => fs.appendFileSync(path.join(dir, what), `${line}\n`);
+  const dumps = () => fs.readdirSync(path.join(base, 'dumps')).filter((f) => f.endsWith('.dump'));
+  const calls = () => fs.readFileSync(path.join(dir, 'calls'), 'utf8');
+  const running = () => fs.readFileSync(path.join(dir, 'running'), 'utf8').trim();
+  return { run, read, bad, calls, running, version, make, dumps };
+}
+
+test('an update keeps the one before it, and a rollback swaps the two', (t) => {
+  const s = server(t);
+  assert.equal(s.run('up', 'aaa').code, 0);
+  assert.equal(s.run('up', 'bbb').code, 0);
+  assert.deepEqual([s.read('current'), s.read('previous'), s.running()], ['bbb', 'aaa', 'bbb']);
+  assert.equal(s.run('rollback').code, 0);
+  assert.deepEqual([s.read('current'), s.read('previous'), s.running()], ['aaa', 'bbb', 'aaa']);
+});
+
+test('an update that does not answer is taken back, and the command fails', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  s.bad('bbb');
+  const r = s.run('up', 'bbb');
+  assert.equal(r.code, 1, r.text);
+  assert.deepEqual([s.read('current'), s.running()], ['aaa', 'aaa']);
+});
+
+test('a version whose own script is at fault is undone with the script of the version before', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  s.version('bbb', (text) => text.replace(' "API_CORS_ORIGINS=$url"', ''));
+  const r = s.run('up', 'bbb');
+  assert.equal(r.code, 1, r.text);
+  assert.match(r.text, /back on aaa/);
+  assert.doesNotMatch(r.text, /either/);
+  assert.match(s.read('api.env'), /API_CORS_ORIGINS/);
+});
+
+test('the database is saved before it is changed, and only our containers are touched', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  const calls = s.calls();
+  const saved = calls.indexOf('pg_dump');
+  assert.ok(saved >= 0 && saved < calls.indexOf('migrate '), calls);
+  const named = [
+    ...[...calls.matchAll(/docker (?:rm -f|stop|start) (.+)/g)].flatMap((m) => m[1].split(' ')),
+    ...[...calls.matchAll(/--name (\S+)/g)].map((m) => m[1]),
+  ];
+  assert.ok(named.length > 5, calls);
+  assert.deepEqual(
+    named.filter((name) => !name.startsWith('uz3d-')),
+    [],
+  );
+  assert.match(calls, /--publish 192\.0\.2\.2:8480:80/);
+});
+
+test('healthy means a browser can sign in: the account service is told the page’s address', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  assert.match(s.read('api.env'), /^API_CORS_ORIGINS=http:\/\/192\.0\.2\.2:8480$/m);
+  assert.match(
+    s.calls(),
+    /curl .*-X POST -H Origin: http:\/\/192\.0\.2\.2:8480 http:\/\/192\.0\.2\.2:8480\/api\/auth\/guest/,
+  );
+});
+
+test('a version whose containers cannot even be made is undone too', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  s.make('no-start', 'bbb');
+  const r = s.run('up', 'bbb');
+  assert.equal(r.code, 1, r.text);
+  assert.match(r.text, /back on aaa/);
+  assert.deepEqual([s.read('current'), s.running()], ['aaa', 'aaa']);
+});
+
+test('a rollback to a version that no longer answers leaves the one that was running', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  s.run('up', 'bbb');
+  s.bad('aaa');
+  const r = s.run('rollback');
+  assert.equal(r.code, 1, r.text);
+  assert.deepEqual([s.read('current'), s.running()], ['bbb', 'bbb']);
+});
+
+test('a rollback starts the database first, which `down` or a reboot after it leaves stopped', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  s.run('up', 'bbb');
+  s.run('down');
+  const before = s.calls().length;
+  assert.equal(s.run('rollback').code, 0);
+  assert.match(s.calls().slice(before), /docker start uz3d-db/);
+  // the volume has the same name as the container, so only a container may answer
+  assert.match(s.calls(), /docker container inspect uz3d-db/);
+});
+
+test('a first update that fails leaves nothing published', (t) => {
+  const s = server(t);
+  s.bad('aaa');
+  assert.equal(s.run('up', 'aaa').code, 1);
+  assert.match(
+    s
+      .calls()
+      .trim()
+      .split('\n')
+      .filter((l) => l.startsWith('docker rm -f'))
+      .at(-1),
+    /uz3d-web/,
+  );
+  assert.doesNotMatch(s.calls().split('docker rm -f').at(-1), /docker (run -d|start uz3d-web)/);
+});
+
+test('a dump that failed is not kept and stops the update before the database is changed', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  const kept = s.dumps().length;
+  s.make('no-dump');
+  const before = s.calls().length;
+  assert.notEqual(s.run('up', 'bbb').code, 0);
+  assert.doesNotMatch(s.calls().slice(before), /migrate /);
+  assert.equal(s.dumps().length, kept);
+});
+
+test('without a network address nothing is published on every interface', (t) => {
+  const s = server(t);
+  s.make('no-network');
+  const r = s.run('up', 'aaa');
+  assert.equal(r.code, 1, r.text);
+  assert.match(r.text, /no network address/);
+});
+
+test('a load run says which version it measured, and passes its failure on', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  const fine = s.run('load', '5');
+  assert.equal(fine.code, 0, fine.text);
+  assert.match(fine.text, /version aaa/);
+  s.make('no-start', 'aaa');
+  const failed = s.run('load', '5');
+  assert.notEqual(failed.code, 0);
+  assert.match(failed.text, /version aaa/);
+});
+
+test('a rollback with nothing to go back to says so and changes nothing', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  const r = s.run('rollback');
+  assert.equal(r.code, 1);
+  assert.match(r.text, /nothing to go back to/);
+  assert.equal(s.read('current'), 'aaa');
+});
