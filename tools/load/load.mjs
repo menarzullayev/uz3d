@@ -55,7 +55,7 @@ const freePort = () =>
 
 /** A server of our own, so that the run needs nothing to be set up. */
 async function start() {
-  const port = Number(process.env.UZ3D_GAME_PORT ?? (await freePort()));
+  const port = Number(process.env.UZ3D_GAME_PORT || (await freePort()));
   const main = path.join(import.meta.dirname, '../../apps/game/src/main.ts');
   // Ours alone: whatever the shell has set must not turn on login or point the loaded server at a real database.
   const env = {
