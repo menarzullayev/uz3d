@@ -376,7 +376,11 @@ export function createPlay(o: PlayOptions) {
         : undefined;
       last = seat.offered = { front: front.id, at: now, near };
     }
-    return last.near ? [{ ...front, near: last.near }, ...events.slice(1)] : events;
+    if (!last.near) return events;
+    // One that can be bought from where the car stands takes the card itself: there is no way to be shown to it.
+    const other = last.near.price <= money ? buildings.get(last.near.id) : undefined;
+    if (other && distanceTo(other.outline, seat.car.x, seat.car.z) <= PROPERTY.reach) return shown(seat, other, now);
+    return [{ ...front, near: last.near }, ...events.slice(1)];
   };
 
   const estateOf = (seat: Seat, now: number): PlayEvent => ({

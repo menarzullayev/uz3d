@@ -181,3 +181,11 @@ test('somebody the building in front is too dear for is told of one within their
   assert.equal(way.building, 'c');
   assert.deepEqual(way.target, [205, 5]);
 });
+
+test('one within means and within reach takes the card, and is bought where the car stands', () => {
+  const m = market(1_000_000, [], false, true, [house('a', 0), house('s', 15, 4)]);
+  assert.ok(priceOf(house('a', 0)) > 1_000_000);
+  const look = m.of(m.say(1, { type: 'property', do: 'look' }), 'building');
+  assert.deepEqual([look.id, look.near], ['s', undefined]);
+  assert.equal(m.of(m.buy(1, 's'), 'building').owner, 'mine');
+});
