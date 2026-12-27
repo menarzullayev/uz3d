@@ -1,9 +1,16 @@
 // The same 60 second flight on every device. ?n=240 frames, each timed until the graphics card has finished.
+
+import { inOrder } from '@uz3d/core';
 import * as THREE from 'three';
-import { createCtx } from './engine/feature.ts';
+import { createCtx, type Feature } from './engine/feature.ts';
 import { chooseTier, createStage } from './engine/stage.ts';
-import { vehicles } from './vehicles/index.ts';
-import { world } from './world/index.ts';
+
+/** Everything that draws the city; a folder that does not exist yet is simply not there. */
+const drawn = inOrder(
+  Object.values(
+    import.meta.glob<Feature>('./{world,vehicles,people,landmarks}/index.ts', { eager: true, import: 'default' }),
+  ),
+);
 
 type P = [number, number, number];
 const PATH: [number, P, P][] = [
@@ -39,10 +46,10 @@ const out = document.getElementById('out')!;
 const begun = performance.now();
 const stage = createStage(document.getElementById('view') as HTMLCanvasElement, chooseTier(params));
 const ctx = createCtx(stage, params);
-for (const f of [world, vehicles]) await f.start(ctx);
+for (const f of drawn) await f.start(ctx);
 const frame = (t: number, dt: number) => {
   fly(stage.camera, t);
-  for (const f of [world, vehicles]) f.update?.(dt, ctx);
+  for (const f of drawn) f.update?.(dt, ctx);
   stage.render();
   stage.finish();
 };
