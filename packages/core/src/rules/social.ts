@@ -242,6 +242,8 @@ export function createSocial(
 
   return {
     has: (player: string) => !!friends.get(player)?.size,
+    /** Where an online friend is, as the friends list says it; nothing for anybody else. */
+    where: (me: Member, id: number) => whereabouts(me).list.find((f) => f.id === id),
     /** Friends as they were stored: what the store says replaces what was held. */
     join(player: string, saved?: readonly string[]) {
       if (!saved) return;

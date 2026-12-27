@@ -88,6 +88,10 @@ export function createAlbum(
       add('span', row, name);
       const far = add('small', row, p.found ? '✓' : '');
       if (!p.found) waiting.push({ row, far, x: p.x, z: p.z });
+      button(row, 'play.way.show', () => {
+        list.hidden = true;
+        send({ type: 'way', code: p.code });
+      });
       let picture: string | null = null;
       try {
         if (p.photo) picture = localStorage.getItem(PHOTO + p.code);
