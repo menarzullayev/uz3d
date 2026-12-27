@@ -28,7 +28,15 @@ function Choices({ legend, value, options, onChoose }: Choice) {
   );
 }
 
-function Menu({ lang, sound, onClose }: { lang: Lang; sound: Sound; onClose(): void }) {
+interface MenuProps {
+  lang: Lang;
+  sound: Sound;
+  /** Not there when the game has no account service. */
+  account: (() => void) | undefined;
+  onClose(): void;
+}
+
+function Menu({ lang, sound, account, onClose }: MenuProps) {
   const t = (key: Key) => translate(lang, key);
   // the city, the car and every text are built at start: a new choice is a new start
   const restart = (name: 'lang' | 'tier', value: string) => {
@@ -70,6 +78,19 @@ function Menu({ lang, sound, onClose }: { lang: Lang; sound: Sound; onClose(): v
           />
         </label>
       )}
+      {account && (
+        <button
+          type="button"
+          className="uz-btn"
+          onClick={(e) => {
+            // closed first, at once: only one window is opened at a time
+            e.currentTarget.closest('dialog')!.close();
+            account();
+          }}
+        >
+          {t('account.title')}
+        </button>
+      )}
       <h3>{t('menu.driving')}</h3>
       {driving.map((key) => (
         <p key={key}>{t(key).replaceAll('`', '')}</p>
@@ -78,19 +99,6 @@ function Menu({ lang, sound, onClose }: { lang: Lang; sound: Sound; onClose(): v
   );
 }
 
-let open = false;
-
-export function openMenu(lang: Lang, sound: Sound): void {
-  if (open) return;
-  open = true;
-  show((close) => (
-    <Menu
-      lang={lang}
-      sound={sound}
-      onClose={() => {
-        open = false;
-        close();
-      }}
-    />
-  ));
+export function openMenu(lang: Lang, sound: Sound, account?: () => void): void {
+  show((close) => <Menu lang={lang} sound={sound} account={account} onClose={close} />);
 }

@@ -373,6 +373,24 @@ button.uz-row:hover {
   font: 400 max(16px, 1rem) var(--uz-text);
 }
 
+/* ---- the account window ---- */
+
+.uz-account,
+.uz-account section {
+  display: grid;
+  gap: var(--uz-gap);
+  justify-items: start;
+}
+
+.uz-account p,
+.uz-account h3 {
+  margin: 0;
+}
+
+.uz-account .uz-field {
+  justify-self: stretch;
+}
+
 /* ---- the city map window ---- */
 
 .uz-map {
