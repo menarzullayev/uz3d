@@ -412,7 +412,8 @@ test('buses keep to their line, stop with open doors and leave the first stop by
   const open = new Set<number>();
   for (let tick = 0; tick < 15 * 600; tick++) {
     const before = buses.map((b) => ({ halt: b.route!.halts[0], waited: b.route!.waited, life: b.life }));
-    time += dt;
+    // A server whose steps come late: the clock runs ahead of what each step is told.
+    time += 2.5 * dt;
     t.step(dt, time);
     for (const [i, b] of buses.entries()) {
       const { halt, waited, life } = before[i];
@@ -427,7 +428,9 @@ test('buses keep to their line, stop with open doors and leave the first stop by
         assert.ok(waited + dt >= 12, `left after ${waited.toFixed(1)} s`);
         if (halt!.first) {
           timed++;
-          assert.ok(time % 40 < dt + 1e-6, `left the first stop at ${time.toFixed(2)} s`);
+          assert.ok(time % 40 < 2.5 * dt + 1e-6, `left the first stop at ${time.toFixed(2)} s`);
+          // At the first turn of the clock after its twelve seconds: none is slept through.
+          assert.ok(waited < 12 + 40 / 2.5 + 1, `waited ${waited.toFixed(1)} s`);
         }
       }
     }
@@ -438,4 +441,37 @@ test('buses keep to their line, stop with open doors and leave the first stop by
   assert.equal(open.size, buses.length, 'every bus opened its doors');
   const doors = t.snapshot().filter((_, n) => n % WIDTH === 10);
   assert.ok(doors.every((d) => d === 0 || d === 1));
+});
+
+test('a bus drives round a car left in its lane and is back at the kerb for its stop', () => {
+  const at = { a: [0, 0], b: [800, 0] };
+  const roads = new Roads([road('a', 'b', at, [2, 2], 'primary')]);
+  const [out, back] = ['a', 'b'].map((from) => roads.ways.find((w) => w.from === from)!);
+  const line = { ways: [out, back], stops: [{ way: 0, at: 600 }] };
+  const t = new Traffic({ roads, models: fleet(), count: 5, seed: 3, lines: [line] });
+  const bus = t.cars.find((c) => c.route)!,
+    kerb = roads.lane(out, 1)[0][2],
+    life = bus.life;
+  const left: Obstacle = { x: 300, y: 0, z: kerb, yaw: Math.PI / 2, speed: 0, length: 4.5, width: 1.8 };
+  t.obstacles([left]);
+  let touched = 0,
+    passed = 0,
+    stops = 0,
+    last = t.pose(bus);
+  for (let tick = 0; tick < 15 * 600; tick++) {
+    const waited = bus.route!.waited;
+    t.step(1 / 15);
+    const p = t.pose(bus),
+      east = Math.sin(p.yaw) > 0.9;
+    for (const b of boxes(t)) if (overlap(b, left)) touched++;
+    if (east && last.x < left.x && p.x >= left.x) passed++;
+    if (bus.route!.waited > 0 && !waited) {
+      stops++;
+      assert.ok(Math.abs(p.z - kerb) < 0.3, `stopped ${Math.abs(p.z - kerb).toFixed(1)} m from the kerb lane`);
+    }
+    last = p;
+  }
+  assert.equal(touched, 0);
+  assert.equal(bus.life, life, 'never taken away and put elsewhere');
+  assert.ok(passed >= 3 && stops >= 3, `passed ${passed} times, ${stops} stops`);
 });
