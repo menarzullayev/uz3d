@@ -201,12 +201,16 @@ export function roadMeshes(grid: Grid, roads: Road[], level: number, zebras: Zeb
 }
 
 /** Logic of the level 0 tiles: what physics and rules need. */
-export function logicTiles(roads: Road[], buildings: Building[], rules: Pick<Graph, 'turns' | 'signals'>) {
-  type Tile = Pick<TileLogic, 'buildings' | 'roads' | 'turns' | 'signals'>;
+export function logicTiles(
+  roads: Road[],
+  buildings: Building[],
+  rules: Pick<Graph, 'turns' | 'signals'> & Partial<Pick<Graph, 'zebras'>>,
+) {
+  type Tile = Pick<TileLogic, 'buildings' | 'roads' | 'turns' | 'signals'> & { zebras: Zebra[] };
   const tiles = new Map<string, Tile>();
   const of = (key: string) => {
     let t = tiles.get(key);
-    if (!t) tiles.set(key, (t = { buildings: [], roads: [], turns: [], signals: [] }));
+    if (!t) tiles.set(key, (t = { buildings: [], roads: [], turns: [], signals: [], zebras: [] }));
     return t;
   };
   for (const b of buildings) {
@@ -220,6 +224,12 @@ export function logicTiles(roads: Road[], buildings: Building[], rules: Pick<Gra
       height: b.height,
       base: b.base,
     });
+  }
+
+  for (const [zx, zz, ux, uz, width] of rules.zebras ?? []) {
+    const t = tileAt(zx, zz);
+    const { x, z } = tileBounds(t);
+    of(tileKey(t)).zebras.push([round(zx - x), round(zz - z), round(ux), round(uz), width]);
   }
 
   // Names of the pieces, as the contract has them.
@@ -377,7 +387,7 @@ async function main() {
     ?.date.replaceAll('-', '')
     .slice(2);
   // The number at the end changes when the format of the files does; new data brings a new date.
-  const version = `tas-${day}-6`;
+  const version = `tas-${day}-9`;
   const city = path.join(assets, 'city');
   // Built aside and swapped in at the end, so that a run that fails leaves the version in use as it was.
   const aside = `${version}.tmp`;
@@ -478,6 +488,7 @@ async function main() {
       roads: own?.roads ?? [],
       turns: own?.turns ?? [],
       signals: own?.signals ?? [],
+      zebras: own?.zebras ?? [],
       heights: tileHeights(grid, t).map(round),
     });
     write(logicPath(t, aside), JSON.stringify(tile));
