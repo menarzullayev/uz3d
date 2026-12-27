@@ -6,6 +6,7 @@ import type { PlayCommand, PlayEvent } from '@uz3d/core/rules/messages';
 import { distanceTo, PROPERTY } from '@uz3d/core/rules/property';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
+import { createSure } from './ask.ts';
 import { ribbon } from './ribbon.ts';
 
 type View = Extract<PlayEvent, { type: 'building' }>;
@@ -42,10 +43,16 @@ export function createEstateCard(
 
   const look = () => send({ type: 'property', do: 'look' });
   const collect = () => send({ type: 'property', do: 'collect' });
+  // Selling gets back less than was paid and is not undone: it is asked for twice.
+  const sure = createSure();
   const deal = () => {
-    if (view && view.owner !== 'taken') {
-      send({ type: 'property', do: view.owner === 'mine' ? 'sell' : 'buy', building: view.id });
+    if (!view || view.owner === 'taken') return;
+    const selling = view.owner === 'mine';
+    if (selling && !sure.press(view.id, performance.now())) {
+      setTimeout(draw, 4100); // the button's own words come back
+      return draw();
     }
+    send({ type: 'property', do: selling ? 'sell' : 'buy', building: view.id });
   };
   const mahalla = add('p', card);
   const looking = button(more, look);
@@ -101,7 +108,9 @@ export function createEstateCard(
     info.textContent = view
       ? [
           t(`play.property.${view.owner}`),
-          t('play.property.price', { price: view.owner === 'mine' ? view.resale : view.price }),
+          view.owner === 'mine'
+            ? t('play.property.resale', { price: view.resale })
+            : t('play.property.price', { price: view.price }),
           t('play.property.rent', { rent: view.rentPerDay }),
           estate ? t('play.property.count', { count: estate.owned.length, limit: estate.limit }) : '',
           view.level ? t('play.property.level', { level: view.level }) : '',
@@ -114,7 +123,9 @@ export function createEstateCard(
         : '';
     looking.textContent = t('play.property.look');
     dealing.hidden = !view || view.owner === 'taken';
-    dealing.textContent = view ? t(view.owner === 'mine' ? 'play.property.sell' : 'play.property.buy') : '';
+    const mine = view?.owner === 'mine';
+    const asked = mine && sure.armed(view!.id, performance.now());
+    dealing.textContent = view ? t(asked ? 'play.sure' : mine ? 'play.property.sell' : 'play.property.buy') : '';
     renovating.hidden = !view?.renovate;
     renovating.textContent = view?.renovate
       ? t('play.property.renovate', { price: view.renovate, level: (view.level ?? 0) + 1 })
