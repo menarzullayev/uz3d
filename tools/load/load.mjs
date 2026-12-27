@@ -42,9 +42,20 @@ for (const [name, v] of Object.entries({ players, seconds, spread }))
 async function start() {
   const port = Number(process.env.UZ3D_GAME_PORT ?? 4580);
   const main = path.join(import.meta.dirname, '../../apps/game/src/main.ts');
-  const env = { ...process.env, GAME_PORT: String(port), GAME_ADDRESS_HEADER: 'x-load-address' };
+  // Ours alone: whatever the shell has set must not turn on login or point the loaded server at a real database.
+  const env = {
+    ...process.env,
+    GAME_PORT: String(port),
+    GAME_HOST: '127.0.0.1',
+    GAME_MAX_PLAYERS: String(players),
+    GAME_ADDRESS_HEADER: 'x-load-address',
+    GAME_ADULTS_ONLY: '0',
+    TICKET_PUBLIC_KEY: '',
+    DATABASE_URL: '',
+  };
   const child = spawn(process.execPath, [main], { env, stdio: ['ignore', 'pipe', 'inherit'] });
   process.on('exit', () => child.kill());
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, () => process.exit(130));
   await new Promise((ok, fail) => {
     child.once('exit', (code) => fail(new Error(`the game server ended with ${code}`)));
     setTimeout(() => fail(new Error('the game server did not start within 30 s')), 30_000).unref();
@@ -213,10 +224,10 @@ console.log(
     `neighbours        ${(neighbours / (snapshots || 1)).toFixed(1)} in a snapshot`,
     `input answered in ${answer.at(0.5)} ms half, ${answer.at(0.95)} ms 95%, ${answer.at(0.99)} ms 99%`,
     `ping              ${ping.at(0.5)} ms half, ${ping.at(0.95)} ms 95%`,
-    `server tick       ${(tickSum / (asked || 1)).toFixed(1)} ms of ${(1000 / TICK).toFixed(0)} ms, most ${tickMost}`,
+    `server tick       ${(tickSum / (asked || 1)).toFixed(1)} ms of ${(1000 / TICK).toFixed(0)} ms (smoothed; highest sample ${tickMost})`,
     `payload for one   ${kB(down)} kB/s down, ${kB(up)} kB/s up (without WebSocket and TCP headers)`,
     `server sends      ${((down * 8) / ran / 1e6).toFixed(1)} Mbit/s`,
-    `this generator    was late by ${(lag.percentile(99) / 1e6).toFixed(0)} ms at most, 99% of the time`,
+    `this generator    99% timer interval ${(lag.percentile(99) / 1e6).toFixed(0)} ms (10–25 ms when idle)`,
   ].join('\n'),
 );
 const bad = [
