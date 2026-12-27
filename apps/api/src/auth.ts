@@ -309,6 +309,7 @@ export class Auth {
         account: s.account,
         player: p.player,
         name: p.display_name.slice(0, 40),
+        code: p.public_code,
         guest: p.state === 'guest',
         age: this.describe(p).age,
         id: randomUUID(),

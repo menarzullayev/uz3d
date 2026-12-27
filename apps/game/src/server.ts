@@ -200,7 +200,12 @@ export async function startServer(o: Options) {
     if ((c.state as Client['state']) === 'closed') return;
     if (players.size >= o.maxPlayers) return refuse(ws, 'full');
     const [x, y, z, yaw] = spawn;
-    const body = world.add(x, y, z, clock(), { name: who.name, kind: 'player', model: 'car-cobalt' });
+    const body = world.add(x, y, z, clock(), {
+      name: who.name,
+      code: who.code,
+      kind: 'player',
+      model: 'car-cobalt',
+    });
     body.yaw = yaw;
     const player: Player = { ...who, body };
     players.set(body.id, ws);
