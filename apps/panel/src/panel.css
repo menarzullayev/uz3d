@@ -1,0 +1,176 @@
+/* The moderator's page on the game's own signs (theme.css): one column on a phone, the queue and the case side by
+   side on a wide screen. */
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--uz-cotton);
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--uz-gap);
+  padding: 10px 16px;
+  background: var(--uz-sign);
+  color: var(--uz-cotton);
+}
+
+.panel-head h1 {
+  margin: 0;
+  font: 600 1.6rem / 1.15 var(--uz-figures);
+}
+
+.panel {
+  display: grid;
+  gap: var(--uz-gap);
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 16px 16px max(16px, env(safe-area-inset-bottom));
+}
+
+.panel p,
+.panel h2,
+.panel h3,
+.panel blockquote {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.panel-tabs {
+  max-width: 24rem;
+}
+
+.panel-status {
+  font-weight: 600;
+}
+
+.panel-status:empty {
+  display: none;
+}
+
+.panel-cases article,
+.panel-case,
+.panel-verdict,
+.panel-form {
+  display: grid;
+  gap: var(--uz-gap);
+  align-content: start;
+  justify-items: start;
+}
+
+.panel-case article,
+.panel-case .uz-list,
+.panel-verdict,
+.panel-form,
+.panel-form .uz-field {
+  justify-self: stretch;
+}
+
+/* the priority is a stripe, and the first one is named in words as well */
+.panel-row {
+  padding-inline-start: 12px;
+  border-inline-start: 6px solid var(--uz-glaze);
+}
+
+.panel-row[data-priority="2"] {
+  border-inline-start-color: var(--uz-apricot);
+}
+
+.panel-row[data-priority="1"] {
+  border-inline-start-color: var(--uz-pomegranate);
+}
+
+.panel-row[aria-current] {
+  background: rgb(15 61 130 / 12%);
+}
+
+.panel-row small[data-late] {
+  color: var(--uz-pomegranate);
+  font-weight: 600;
+}
+
+.panel-item {
+  display: grid;
+  gap: 6px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--uz-line);
+}
+
+/* what a player wrote, kept apart from what the panel says */
+.panel blockquote {
+  padding: 8px 12px;
+  border: 1px solid var(--uz-line);
+  border-radius: 9px;
+  background: #fff;
+  white-space: pre-wrap;
+}
+
+.panel-meta {
+  color: var(--uz-muted);
+}
+
+.panel-new {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--uz-apricot);
+  color: var(--uz-ink);
+  font-weight: 600;
+}
+
+.panel summary {
+  min-height: 40px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.panel-form[hidden] {
+  display: none;
+}
+
+.panel-acts,
+.panel-sure {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--uz-gap);
+}
+
+.panel-sure {
+  margin: 0;
+  padding: 12px;
+  border: 2px solid var(--uz-pomegranate);
+  border-radius: 9px;
+}
+
+.panel-sure legend {
+  padding: 0 6px;
+  font-weight: 600;
+}
+
+/* while a decision is being asked about */
+.panel-verdict[hidden],
+.panel-acts[hidden] {
+  display: none;
+}
+
+/* narrow: the case takes the place of the queue */
+.panel[data-open] .panel-queue {
+  display: none;
+}
+
+@media (min-width: 800px) {
+  .panel-cases {
+    display: grid;
+    grid-template-columns: 22rem 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+
+  .panel[data-open] .panel-queue {
+    display: block;
+  }
+
+  .panel-back {
+    display: none;
+  }
+}

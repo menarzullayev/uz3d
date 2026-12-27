@@ -8,6 +8,8 @@ export interface Sanction {
   until: string | null;
   revokedAt: string | null;
   appeal: 'pending' | 'upheld' | 'overturned' | null;
+  /** The service's word: a permanent ban may be appealed a second time. */
+  mayAppeal?: boolean;
 }
 
 /** A warning has no end: it is shown this long. */
