@@ -15,7 +15,7 @@ const live = process.env.TEST_DATABASE_URL;
 assert.ok(live, 'run through `pnpm test`, which starts the database');
 const { privateKey, publicKey } = generateKeyPairSync('ed25519');
 const env = {
-  DATABASE_URL: live,
+  DATABASE_URL: process.env.TEST_API_DATABASE_URL,
   TICKET_PRIVATE_KEY: privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64'),
   API_CORS_ORIGINS: 'http://game.test',
   API_GUEST_LIMIT: '8',

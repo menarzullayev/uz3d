@@ -10,7 +10,8 @@ import { keptSession, accounts as tickets } from '../../web/src/net/ticket.ts';
 import { createApp } from '../dist/app.js';
 import { IdTokens, issuer } from '../dist/providers.js';
 
-process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
+// the server as its own role, the test's own hands as the superuser
+process.env.DATABASE_URL = process.env.TEST_API_DATABASE_URL;
 assert.ok(process.env.DATABASE_URL, 'run through `pnpm test`, which starts the database');
 
 const mine = await generateKeyPair('RS256', { extractable: true });
@@ -28,7 +29,7 @@ const issuers = () => {
 
 let app;
 let url;
-const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
 const rows = async (sql, values) => (await db.query(sql, values)).rows;
 const start = async (with_ = issuers()) => {
   await app?.close();
