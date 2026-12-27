@@ -181,8 +181,15 @@ const play: Feature = {
     // Its first words may have come while this feature was still waiting for the cars, and nobody heard them.
     if (link.state === 'in') send({ type: 'me' });
 
+    // Its first words may have come while this feature was still waiting for the cars, and a question asked before
+    // the server has finished the join is refused: ask until heard.
+    let askAt = 0;
     update = () => {
       const now = performance.now();
+      if (!known && link.state === 'in' && now >= askAt) {
+        askAt = now + 2000;
+        send({ type: 'me' });
+      }
       panel.hidden = !known || link.state !== 'in';
       album.tick(now, !panel.hidden);
       estate.tick();
