@@ -7,3 +7,4 @@ export * from './play.ts';
 export * from './property.ts';
 export * from './reward.ts';
 export * from './roads.ts';
+export * from './social.ts';

@@ -4,12 +4,24 @@
  */
 import { z } from 'zod';
 import { REASONS } from './ledger.ts';
+import { SOCIAL } from './social.ts';
 
 const whole = z.number().int();
 const job = z.enum(['taxi', 'delivery', 'bus', 'race']);
 
+const social = [
+  z.object({ type: z.literal('social'), do: z.literal('friend') }),
+  z.object({
+    type: z.literal('social'),
+    do: z.literal('gift'),
+    amount: z.number().int().min(SOCIAL.least).max(SOCIAL.most),
+  }),
+  z.object({ type: z.literal('social'), do: z.literal('unfriend'), id: z.number().int().nonnegative() }),
+] as const;
+
 export const playCommand = z.union([
   z.object({ type: z.literal('me') }),
+  ...social,
   z.object({ type: z.literal('job'), kind: job, do: z.enum(['ask', 'accept', 'cancel']) }),
   z.object({ type: z.literal('photo') }),
   /** From the map to a place already found, for a fare. */
@@ -24,6 +36,13 @@ export type PlayCommand = z.infer<typeof playCommand>;
 
 export const playEvent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('me'), balance: whole, xp: whole, level: whole }),
+  /** Friends online and where they are; `near` says whether somebody is close enough to ask or to give to. */
+  z.object({
+    type: z.literal('friends'),
+    list: z.array(z.object({ id: whole, x: z.number(), z: z.number() })),
+    near: z.enum(['friend', 'other']).optional(),
+  }),
+  z.object({ type: z.literal('friend'), state: z.enum(['asked', 'asked-you', 'friends']) }),
   z.object({ type: z.literal('money'), delta: whole, balance: whole, reason: z.enum(REASONS) }),
   z.object({ type: z.literal('xp'), gained: whole, total: whole }),
   z.object({ type: z.literal('level'), level: whole }),
