@@ -113,14 +113,16 @@ export class Moderation {
         .forNoKeyUpdate()
         .executeTakeFirst();
       if (found) {
-        const same = await q
+        const said = await q
           .selectFrom('social.report')
-          .select('id')
+          .select(['id', 'body'])
           .where('case_id', '=', found.id)
           .where('reporter_id', '=', s.account)
           .where('category', '=', r.category)
-          .executeTakeFirst();
-        if (same) return same;
+          .execute();
+        // the same thing said again changes nothing; new words are added to the case
+        const same = said.find((x) => !r.body || x.body === r.body);
+        if (same) return { id: same.id };
         if (priority < found.priority)
           await q
             .updateTable('social.moderation_case')

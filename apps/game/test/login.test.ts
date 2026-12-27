@@ -83,7 +83,7 @@ test('the game server takes a ticket, not a bare or a used one', async () => {
   await s.stop();
 });
 
-test('others get the public code of a player with an account, and none for a guest', async () => {
+test('others get the public code of everybody who came with a ticket, a guest too', async () => {
   const s = await startServer({ ...plain, identify: ticketIdentify(publicKey) });
   const [member, guest] = [await connect(s.port), await connect(s.port)];
   member.hello(sign({ code: 'MEMBERCODE' }));
@@ -92,7 +92,7 @@ test('others get the public code of a player with an account, and none for a gue
   await guest.welcome();
   const seen = (c: typeof member) => () => c.slow.flatMap((m) => (m.type === 'seen' ? m.list : [])).at(0);
   assert.equal((await until(seen(guest), 'the guest sees the member')).code, 'MEMBERCODE');
-  assert.equal((await until(seen(member), 'the member sees the guest')).code, undefined);
+  assert.equal((await until(seen(member), 'the member sees the guest')).code, 'GUESTSCODE', 'to report or block by');
   await s.stop();
 });
 

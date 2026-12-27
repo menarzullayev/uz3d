@@ -120,6 +120,11 @@ kassir `POST /staff/refunds` bilan yozib qöyadi. Kassir — `cashier` roli va o
 seans qoladi, sababni körib ariza berişi mumkin. `text_mute` va blok öyin chatiga ta'sir qiladi. `voice_mute`,
 `trade_lock` yozib qöyiladi, hali qöllanmaydi.
 
+Çipta bilan kirgan mehmonning ham ochiq kodi bor: uni boşqalar koradi, şikoyat qiladi va bloklaydi, nazoratçi
+jazolaydi. Jazo (ogohlantirişdan boşqa) amal qilayotgan mehmon çiqa olmaydi va öçirişni soray olmaydi (`403`):
+uni brauzeriga bog'laydigan yagona narsa — seansi, barmoq izi olinmaydi. Brauzer xotirasini tozalagan odam yangi
+mehmon boladi. Oçiq işga şu odamdan yangi matn kelsa qoşiladi, takrori qoşilmaydi (kuniga 3 ta).
+
 Nazoratçi rolini faqat baza egasi qölda beradi (mehmon bölmagan, ochiq akkauntga):
 
 ```sql

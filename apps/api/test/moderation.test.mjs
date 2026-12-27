@@ -245,6 +245,31 @@ test('the block list has an end, also for requests sent together', async () => {
   assert.deepEqual(statuses.sort(), [204, 409, 409]);
 });
 
+test('a guest is reported and muted like anybody, and cannot log out of it', async () => {
+  const [reporter, bad] = [await guest(), await guest()];
+  const mod = await moderator();
+  // the same words again are one report; new words are added to the open case
+  const first = await report(reporter, bad, 'insult', 'rude once');
+  assert.equal(first.status, 201);
+  assert.equal((await report(reporter, bad, 'insult', 'rude once')).body.id, first.body.id);
+  assert.equal((await report(reporter, bad, 'insult')).body.id, first.body.id);
+  assert.notEqual((await report(reporter, bad, 'insult', 'and again later')).body.id, first.body.id);
+  const { id } = await caseOf(bad);
+  const said = (await call(`/mod/cases/${id}`, mod.token)).body.reports.map((r) => r.body).sort();
+  assert.deepEqual(said, ['and again later', 'rude once']);
+
+  const muted = await post(`/mod/cases/${id}`, mod.token, { sanction: { kind: 'text_mute', hours: 24, reason: 'x' } });
+  assert.equal(muted.status, 200);
+  assert.equal((await post('/auth/logout', bad.token)).status, 403);
+  assert.equal((await post('/auth/logout-all', bad.token)).status, 403);
+  assert.equal((await post('/me/delete', bad.token, { confirm: bad.code })).status, 403);
+  assert.equal((await call('/me', bad.token)).status, 200, 'the session stands');
+  assert.equal((await rows('select 1 from iam.data_request where account_id = $1', [bad.id])).length, 0);
+  // somebody who has signed in can come back and is still muted, so they may leave
+  await db.query(`update iam.account set state = 'active' where id = $1`, [bad.id]);
+  assert.ok((await post('/auth/logout', bad.token)).status < 300);
+});
+
 test('nobody floods one player with reports, and nothing tells a blocked player', async () => {
   const [a, b] = [await guest(), await guest()];
   const statuses = [];

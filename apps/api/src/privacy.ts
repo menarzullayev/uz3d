@@ -22,7 +22,7 @@ import {
 } from '@nestjs/common';
 import { type Kysely, sql } from 'kysely';
 import { z } from 'zod';
-import { Current, fresh, type Session, SessionGuard } from './auth.ts';
+import { Current, fresh, held, type Session, SessionGuard } from './auth.ts';
 import { Db, type Tables } from './db.ts';
 import { Limit } from './limit.ts';
 import { ordersOf } from './pay.ts';
@@ -64,8 +64,9 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
   private timers: NodeJS.Timeout[] = [];
   constructor(private readonly db: Db) {}
 
-  logoutAll(s: Session): Promise<void> {
-    return this.endSessions(this.db.q, s.account);
+  async logoutAll(s: Session): Promise<void> {
+    await held(this.db.q, s.account);
+    await this.endSessions(this.db.q, s.account);
   }
 
   onApplicationBootstrap() {
@@ -222,6 +223,7 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
         .executeTakeFirstOrThrow();
       if (code !== a.public_code) throw new BadRequestException('that is not your code');
       await fresh(q, s);
+      await held(q, s.account);
       // a guest cannot come back anyway; the hour lets the game server close their line and save first
       const due = new Date(Date.now() + (a.state === 'guest' ? HOUR : GRACE_DAYS * 24 * HOUR));
       await q.updateTable('iam.account').set({ state: 'deletion_requested' }).where('id', '=', s.account).execute();

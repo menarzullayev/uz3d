@@ -30,9 +30,10 @@ export interface Account {
   declareAge(birthDate: string): Promise<Result>;
   /**
    * A guest who signs out cannot come back to that account: the menu asks first. unreached: forgotten here, but the
-   * service could not be told, so the session lives on there. switched: nothing was done, as for `Why`.
+   * service could not be told, so the session lives on there. switched: nothing was done, as for `Why`. closed:
+   * nothing was done either, the service refuses a guest under a sanction.
    */
-  logout(): Promise<'out' | 'unreached' | 'switched'>;
+  logout(): Promise<'out' | 'unreached' | 'switched' | 'closed'>;
   /** Puts Google's own button into `parent`; `done` hears how it went after the player has used it. */
   google(parent: HTMLElement, done: (r: Result) => void): Promise<void>;
   /** Gets ready and returns what the menu's button calls. It must be called straight from the click. */
@@ -224,10 +225,13 @@ export function account(o: {
         let told = true;
         if (token) {
           // forgotten here even if the service cannot be told; 401: it had ended already
-          told = await call('/auth/logout', token).then(
-            (r) => r.ok || r.status === 401,
-            () => false,
+          const status = await call('/auth/logout', token).then(
+            (r) => r.status,
+            () => 0,
           );
+          // kept: a guest under a sanction stays who they are until it ends
+          if (status === 403) return 'closed';
+          told = (status >= 200 && status < 300) || status === 401;
           kept.drop(token);
         }
         kept.mark(false);

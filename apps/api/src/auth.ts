@@ -59,6 +59,25 @@ export async function fresh(q: Kysely<Tables>, s: Session): Promise<void> {
     throw new ForbiddenException('sign in again first');
 }
 
+/**
+ * A guest's session is all that holds a ban or a mute to their browser, so it is not ended while one lasts: asking to
+ * log out or be removed would be a way out of it. A warning holds nothing.
+ */
+export async function held(q: Kysely<Tables>, account: string): Promise<void> {
+  const s = await q
+    .selectFrom('social.sanction as s')
+    .innerJoin('iam.account as a', 'a.id', 's.account_id')
+    .select('s.id')
+    .where('s.account_id', '=', account)
+    .where('a.state', '=', 'guest')
+    .where('s.kind', '<>', 'warning')
+    .where('s.revoked_at', 'is', null)
+    .where(sql<boolean>`s.active @> now()`)
+    .limit(1)
+    .executeTakeFirst();
+  if (s) throw new ForbiddenException('a sanction is in force');
+}
+
 /** A ban that holds now: the account keeps its session, to read why and appeal, but gets no ticket. */
 export const activeSanction = (q: Kysely<Tables>, account: string) =>
   q
@@ -309,6 +328,7 @@ export class Auth {
   }
 
   async logout(s: Session): Promise<void> {
+    await held(this.db.q, s.account);
     await this.db.q.updateTable('iam.session').set({ revoked_at: new Date() }).where('id', '=', s.id).execute();
   }
 
