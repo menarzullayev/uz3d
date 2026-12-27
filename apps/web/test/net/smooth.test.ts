@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Seen, Snapshot } from '@uz3d/core';
-import { Claims, Smoother } from '../../src/net/smooth.ts';
+import { Claims, Disagreement, Smoother } from '../../src/net/smooth.ts';
 
 const seen = (x: number, more: Partial<Seen> = {}): Seen => ({
   id: 1,
@@ -77,4 +77,14 @@ test('a claim the server did not accept is noticed', () => {
   assert.equal(c.error(77, 0, 0), 0);
   for (let i = 3; i < 200; i++) c.add(i, 0, 0);
   assert.equal(c.error(2, 10, 0), 0, 'old claims are forgotten');
+});
+
+test('a disagreement about being on foot counts only when it lasts', () => {
+  const d = new Disagreement(3000);
+  assert.ok(!d.lasted(true, false, 0));
+  assert.ok(!d.lasted(true, false, 2999));
+  assert.ok(!d.lasted(true, true, 3500), 'agreed meanwhile');
+  assert.ok(!d.lasted(false, true, 4000));
+  assert.ok(d.lasted(false, true, 7001));
+  assert.ok(!d.lasted(false, true, 7100), 'told once, then counted anew');
 });
