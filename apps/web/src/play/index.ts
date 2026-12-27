@@ -6,6 +6,7 @@ import type { PlayCommand, PlayEvent } from '@uz3d/core/rules/messages';
 import * as THREE from 'three';
 import type { Feature } from '../engine/feature.ts';
 import { createAlbum } from './album.ts';
+import { createEstateCard } from './estate.ts';
 import { ribbon } from './ribbon.ts';
 
 type Job = Extract<PlayEvent, { type: 'job' }>;
@@ -128,6 +129,7 @@ const play: Feature = {
     });
 
     const album = createAlbum(ctx, panel, t, send, say);
+    const estate = createEstateCard(ctx, panel, t, send);
 
     const show = (next: Job | undefined) => {
       job = next;
@@ -158,6 +160,7 @@ const play: Feature = {
         if (e.type === 'refused') say(t(`play.refused.${e.code}`));
         if (e.type === 'job') show(e);
         album.hear(e);
+        estate.hear(e);
       }
     });
     show(undefined); // the server introduces the player when the connection is made, and again after every reconnect
@@ -166,6 +169,7 @@ const play: Feature = {
       const now = performance.now();
       panel.hidden = !known || link.state !== 'in';
       album.tick(now, !panel.hidden);
+      estate.tick();
       if (toast.textContent && now > toastUntil) toast.textContent = '';
       // Without a line the job is not known to be running; the server says so again after a reconnect.
       if (job && link.state !== 'in') show(undefined);
