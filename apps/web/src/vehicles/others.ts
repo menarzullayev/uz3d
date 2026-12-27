@@ -89,7 +89,7 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
         one,
       );
       const { width, height, length } = fleet.info[kind];
-      hard.push({ id: r.id, at: car.elements, half: [width / 2, height, length / 2] });
+      hard.push({ id: r.id, at: car.elements, half: [width / 2, height, length / 2], speed: r.speed });
       list.push({ kind, at: car, paint: r.look.paint, spin: wheels.spin, steer: wheels.steer });
       if (r.flags) light(kind, car, r.flags);
     }

@@ -394,3 +394,42 @@ test('a wall beside the road does not make the car from behind thin air', async 
   });
   assert.ok(p.pose().p[2] > 3, `pushed to ${p.pose().p[2]}`);
 });
+
+/** A car behind the player that says it drives `speed`, at `z`. */
+async function behind(z: number, speed: number) {
+  const traffic = new Float32Array(16);
+  traffic.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, z, 1]);
+  const l = { ...level(), traffic, trafficCount: 1, trafficSize: new Float32Array([0.9, 1.5, 2.2]) };
+  return {
+    p: await ready('cobalt', { ...l, trafficSpeeds: [speed] }),
+    put: (to: number) => {
+      traffic[14] = to;
+    },
+  };
+}
+
+test('a standing car that is corrected into the player does not drive into them', async () => {
+  for (const by of [1, 2, 3.9]) {
+    const { p, put } = await behind(-5, 0);
+    run(p, 1, idle);
+    put(-5 + by);
+    let fastest = 0;
+    run(p, 2, idle, () => {
+      fastest = Math.max(fastest, Math.abs(p.pose().speed));
+    });
+    assert.ok(fastest < 0.5 && Math.hypot(p.pose().p[0], p.pose().p[2]) < 0.1, `by ${by}: ${fastest} m/s`);
+  }
+});
+
+test('a quarter of a second without news of a car does not make it hit harder', async () => {
+  const { p, put } = await behind(-12, 14);
+  let steps = 0,
+    fastest = 0;
+  run(p, 2, idle, () => {
+    const t = ++steps / 120;
+    // Told every frame at 60 a second, but not between 0.43 and 0.68 s: by then it has gone 3.5 m into the player.
+    if (steps % 2 === 0 && (t < 0.43 || t > 0.68)) put(-12 + 14 * t);
+    fastest = Math.max(fastest, Math.abs(p.pose().speed));
+  });
+  assert.ok(fastest < 14 * 1.5, `pushed at ${fastest} m/s by a car of 14`);
+});

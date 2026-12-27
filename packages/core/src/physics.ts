@@ -70,6 +70,8 @@ export interface Level {
   trafficSize?: Float32Array;
   /** Which car is in every slot: when it changes, the box is put where the new one is. */
   trafficIds?: ArrayLike<number>;
+  /** What every car says it drives, m/s: its box is never driven much faster than that. */
+  trafficSpeeds?: ArrayLike<number>;
 }
 export interface Physics {
   step(dt: number, i: Input): void;
@@ -593,14 +595,14 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
         }
         const now = cars[k].translation(),
           id = L.trafficIds?.[k] ?? 0,
-          told_ = k * 3;
+          told_ = k * 3,
+          // The car's own speed and a little over, so that a box that fell behind comes up again.
+          most = Math.min(FASTEST, Math.abs(L.trafficSpeeds?.[k] ?? FASTEST) * 1.3 + 1);
         since[k] += dt;
         const moved = Math.hypot(x - told[told_], y - told[told_ + 1], z - told[told_ + 2]);
-        // A new car in the slot, or a move no car makes in that time (the server's correction): it is put there, not
-        // driven through what lies between.
-        // (A car that stood still has been told nothing for long: that time does not count.)
-        const jump = !on[k] || whose[k] !== id || (moved > 2 && moved > FASTEST * Math.min(since[k], 1 / 15));
-        if (jump || Math.hypot(x - now.x, y - now.y, z - now.z) > 6) {
+        // A new car in the slot, or more to make up than it could drive in a slow frame (the server's correction, a
+        // hitch): the box is put there, not driven through what lies between.
+        if (!on[k] || whose[k] !== id || Math.hypot(x - now.x, y - now.y, z - now.z) > 0.15 + most / 15) {
           // Never onto the player: a car that turns up where this one stands is thin air until they are apart.
           whose[k] = id;
           told.set([x, y, z], told_);
@@ -623,8 +625,7 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
           told.set([x, y, z], told_);
         }
         const left = Math.hypot(x - now.x, y - now.y, z - now.z),
-          // a little over the car's own speed, so that a box that fell behind comes up again
-          pace = took[k] > 0 ? Math.min(FASTEST, (gone[k] / took[k]) * 1.1) : 0;
+          pace = took[k] > 0 ? Math.min(most, (gone[k] / took[k]) * 1.1) : 0;
         const share = left > 0 ? Math.min(1, (pace * dt) / left) : 0,
           next = {
             x: now.x + (x - now.x) * share,
