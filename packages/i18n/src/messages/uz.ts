@@ -38,7 +38,8 @@ export default {
   'account.done': 'Tayyor.',
   'account.out': 'Çiqdingiz.',
   'account.unreached': 'Bu qurilmada çiqdingiz, lekin serverga xabar yetmadi.',
-  'account.why.other-account': 'Bu kiriş boşqa hisobga tegişli, uni bu hisobga qöşib bölmaydi.',
+  'account.why.other-account':
+    'Bu kiriş boşqa hisobga tegişli. Unga ötiş uçun şu kiriş bilan yana bir marta kiring: hozirgi seans yopiladi, mehmon yiğğanlari yöqoladi.',
   'account.why.already-linked': 'Bu hisobga şu xizmatning boşqa kirişi allaqaçon ulangan.',
   'account.why.stale': 'Yana bir kiriş usulini faqat kirgan zahotingiz qöşiş mumkin.',
   'account.why.closed': 'Bu hisob yopilgan.',

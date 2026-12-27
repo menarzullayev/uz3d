@@ -38,7 +38,8 @@ export default {
   'account.done': 'Done.',
   'account.out': 'You have signed out.',
   'account.unreached': 'Signed out on this device, but the server could not be told.',
-  'account.why.other-account': 'That sign-in belongs to another account and cannot be added to this one.',
+  'account.why.other-account':
+    'That sign-in belongs to another account. To go there, sign in with it again: this session ends, and what a guest has gathered is lost.',
   'account.why.already-linked': 'This account already has another sign-in from that service.',
   'account.why.stale': 'Another way to sign in can only be added right after signing in.',
   'account.why.closed': 'This account is closed.',
