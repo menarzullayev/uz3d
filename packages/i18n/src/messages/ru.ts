@@ -122,6 +122,8 @@ export default {
   'help.drive': '`W A S D` или стрелки: управление',
   'help.handbrake': 'Пробел: ручной тормоз',
   'help.keys': '`C`: камера, `R`: начать заново',
+  'play.work': 'Работа',
+  'play.more': 'Ещё',
   'play.money': '{amount} сум',
   'play.level': 'Уровень {level}',
   'play.level_up': 'Новый уровень: {level}!',

@@ -122,6 +122,8 @@ export default {
   'help.drive': '`W A S D` or arrow keys: drive',
   'help.handbrake': 'Space: handbrake',
   'help.keys': '`C`: camera, `R`: restart',
+  'play.work': 'Work',
+  'play.more': 'More',
   'play.money': '{amount} soum',
   'play.level': 'Level {level}',
   'play.level_up': 'New level: {level}!',

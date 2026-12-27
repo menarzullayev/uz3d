@@ -18,6 +18,7 @@ const live = (job?: Job) => !!job && ['offered', 'accepted', 'picked_up'].includ
 
 const CSS = `#play{position:fixed;left:16px;top:64px;width:min(280px,calc(100vw - 32px));box-sizing:border-box;max-height:calc(100vh - 150px);overflow-y:auto;background:rgba(10,30,36,.74);
 border-radius:10px;padding:10px 14px}#play p{margin:6px 0 0}#play p:empty{display:none}#play b{font-size:20px;font-variant-numeric:tabular-nums}
+#play .menu{display:flex;flex-wrap:wrap}#play .menu>div{order:1;flex-basis:100%}#play .menu>button{min-width:72px}#play .menu.on>button{order:2}
 #play .way span{display:inline-block;margin-right:10px;font-variant-numeric:tabular-nums}#play button{margin:8px 8px 0 0}
 #play .toast{color:#ffd98a}`;
 
@@ -56,14 +57,42 @@ const play: Feature = {
     arrow.textContent = '↑';
     const far = add('span', way);
     const left = add('span', way);
-    const main = add('button', panel);
-    const parcel = add('button', panel);
-    const bus = add('button', panel);
-    const race = add('button', panel);
-    const cancel = add('button', panel);
+    // The panel stays small: the jobs are behind one button, and what can wait behind another. What a button opens
+    // follows it in the page, so that Tab goes into it; the style sheet still shows the two buttons side by side.
+    const menu = add('div', panel, 'menu');
+    const jobs = add('button', menu);
+    const work = add('div', menu);
+    const extras = add('button', menu);
+    const more = add('div', menu);
+    const main = add('button', work);
+    const parcel = add('button', work);
+    const bus = add('button', work);
+    const race = add('button', work);
+    const cancel = add('button', work);
     const toast = add('p', panel, 'toast');
     toast.setAttribute('role', 'status');
-    main.type = parcel.type = bus.type = race.type = cancel.type = 'button';
+    jobs.type = extras.type = main.type = parcel.type = bus.type = race.type = cancel.type = 'button';
+
+    let unfolded: HTMLElement | undefined;
+    const fold = (open?: HTMLElement) => {
+      unfolded = open;
+      jobs.hidden = live(job);
+      work.hidden = !live(job) && open !== work; // a job on offer keeps its button in sight
+      more.hidden = open !== more;
+      jobs.setAttribute('aria-expanded', String(open === work));
+      extras.setAttribute('aria-expanded', String(open === more));
+    };
+    for (const [button, part] of [
+      [jobs, work],
+      [extras, more],
+    ] as const) {
+      button.onclick = (e) => {
+        if (e.detail) button.blur(); // a finger or a mouse; from the keyboard the focus stays where it is
+        fold(unfolded === part ? undefined : part);
+      };
+    }
+    // a button that shows something elsewhere in the panel folds the menu out of its way
+    more.addEventListener('click', (e) => (e.target as Element).closest('[data-folds]') && fold());
 
     let job: Job | undefined;
     let goal: Goal | undefined;
@@ -93,8 +122,12 @@ const play: Feature = {
       marker.visible = line.visible = on;
       way.hidden = !on;
       cancel.hidden = !on;
+      menu.classList.toggle('on', on); // the running job's buttons first, "Yana" after them
       main.hidden = on && job?.state !== 'offered';
       parcel.hidden = bus.hidden = race.hidden = on;
+      jobs.textContent = t('play.work');
+      extras.textContent = t('play.more');
+      fold(unfolded);
       main.textContent = t(job?.state === 'offered' ? 'play.taxi.accept' : 'play.taxi.ask');
       parcel.textContent = t('play.delivery.ask');
       bus.textContent = t('play.bus.ask');
@@ -116,10 +149,12 @@ const play: Feature = {
     };
 
     const primary = () => {
+      fold();
       if (job?.state === 'offered') send({ type: 'job', kind: job.kind, do: 'accept' });
       else if (!live(job)) send({ type: 'job', kind: 'taxi', do: 'ask' });
     };
     const order = (kind: Job['kind']) => () => {
+      fold();
       if (!live(job)) send({ type: 'job', kind, do: 'ask' });
     };
     const [deliver, drive, run] = [order('delivery'), order('bus'), order('race')];
@@ -147,10 +182,10 @@ const play: Feature = {
       if (e.code === 'KeyX') drop();
     });
 
-    const album = createAlbum(ctx, panel, t, send, say);
-    const estate = createEstateCard(ctx, panel, t, send);
-    const friends = createFriendsCard(ctx, panel, t, send, say);
-    const shop = createShopCard(ctx, panel, t, send, say);
+    const album = createAlbum(ctx, panel, more, t, send, say);
+    const estate = createEstateCard(ctx, panel, more, t, send);
+    const friends = createFriendsCard(ctx, panel, more, t, send, say);
+    const shop = createShopCard(ctx, panel, more, t, send, say);
 
     /** Where to go and what to do: the running job, else a newcomer's next step. */
     const point = () => {

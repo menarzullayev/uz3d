@@ -1,10 +1,16 @@
 // The album: places found, the hidden gates, their stories, and the pictures the camera takes. The pictures stay
 // in this browser; the server only knows that a place was photographed.
+import { EXPLORE, PLACES } from '@uz3d/core/rules/explore';
 import type { PlayCommand, PlayEvent } from '@uz3d/core/rules/messages';
 import type { Ctx } from '../engine/feature.ts';
 
 type Album = Extract<PlayEvent, { type: 'album' }>;
 const PHOTO = 'uz3d.photo.';
+
+const REACH = new Map(PLACES.map((p) => [p.code, p.reach]));
+/** Whether a picture of some place can be taken from here; the server still decides, by the way one looks too. */
+export const atPhotoSpot = (places: Album['places'], x: number, z: number) =>
+  places.some((p) => Math.hypot(p.x - x, p.z - z) <= (REACH.get(p.code) ?? 0) + EXPLORE.photoExtra);
 
 const CSS = `#album{position:fixed;right:16px;top:64px;width:min(280px,calc(100vw - 32px));max-height:calc(100vh - 220px);
 overflow:auto;background:rgba(10,30,36,.88);border-radius:10px;padding:10px 14px}#album h2{margin:0;font-size:18px}
@@ -25,6 +31,7 @@ function snapshot(ctx: Ctx) {
 export function createAlbum(
   ctx: Ctx,
   panel: HTMLElement,
+  more: HTMLElement,
   t: (key: string, values?: Record<string, string | number>) => string,
   send: (cmd: PlayCommand) => void,
   say: (message: string) => void,
@@ -91,17 +98,18 @@ export function createAlbum(
     list.hidden = !list.hidden;
     draw();
   };
-  for (const [key, act] of [
-    ['play.photo.shoot', shoot],
-    ['play.album.open', toggle],
-  ] as const) {
-    const button = add('button', panel, t(key));
-    button.type = 'button';
-    button.onclick = () => {
-      button.blur(); // otherwise the space bar presses it again instead of braking
+  const button = (parent: Element, key: string, act: () => void) => {
+    const b = add('button', parent, t(key));
+    b.type = 'button';
+    b.onclick = () => {
+      b.blur(); // otherwise the space bar presses it again instead of braking
       act();
     };
-  }
+    return b;
+  };
+  const camera = button(panel, 'play.photo.shoot', shoot);
+  camera.hidden = true; // until the car stands where there is something to photograph
+  button(more, 'play.album.open', toggle).dataset.folds = '';
   addEventListener('keydown', (e) => {
     if (e.repeat) return;
     if (e.code === 'KeyF') shoot();
@@ -130,6 +138,8 @@ export function createAlbum(
     },
     /** Every frame. */
     tick(now: number, online: boolean) {
+      const player = ctx.find('player');
+      camera.hidden = !(player && album && atPhotoSpot(album.places, player.position.x, player.position.z));
       if (story.textContent && now > storyUntil) story.textContent = '';
       if (!online) list.hidden = true;
       if (!list.hidden && now - measured > 1000) {

@@ -121,6 +121,8 @@ export default {
   'help.drive': '`W A S D` yoki strelkalar: haydaş',
   'help.handbrake': 'Probel: qöl tormozi',
   'help.keys': '`C`: kamera, `R`: boşidan',
+  'play.work': 'Iş',
+  'play.more': 'Yana',
   'play.money': '{amount} söm',
   'play.level': '{level}-daraja',
   'play.level_up': 'Yangi daraja: {level}!',
