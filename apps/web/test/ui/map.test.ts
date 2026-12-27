@@ -73,6 +73,22 @@ test('a tapped mark moves to where its road ends, and none is left where the car
   assert.deepEqual(waypoint.route, []);
 });
 
+test('a mark that stands is a way asked for; a cleared one, or one already reached, is not', () => {
+  const streets = [{ p: [0, 0, 100, 0], width: 8 }];
+  let asked = 0;
+  const waypoint = createWaypoint(
+    () => streets,
+    () => {},
+    () => asked++,
+  );
+  waypoint.set([90, 0], 0, 0);
+  waypoint.move(5, 10, 0);
+  assert.equal(asked, 1);
+  waypoint.set(undefined, 0, 0);
+  waypoint.set([5, 0], 0, 0); // where the car already is
+  assert.equal(asked, 1);
+});
+
 test('a second press while a window is being fetched opens nothing more', async () => {
   Object.defineProperty(globalThis, 'document', { configurable: true, value: { querySelector: () => null } });
   let opened = 0;
