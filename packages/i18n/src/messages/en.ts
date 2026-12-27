@@ -623,6 +623,26 @@ export default {
   'panel.page.older': 'Older',
   'talk.key': '`E`: talk',
   'talk.start': 'Talk (E)',
+  'talk.ask.gate': 'Do you know about the old gates?',
+  'talk.seller.name': 'Stallholder',
+  'talk.seller.hello': 'Come in, come in! Chorsu is the old bazaar of the old city. What are you looking for?',
+  'talk.seller.ask.what': 'Tell me about the bazaar',
+  'talk.seller.about':
+    'Under the big blue dome the trade goes on summer and winter. If you get lost, look for the dome: it shows from far off.',
+  'talk.seller.gate':
+    'The Samarkand Gate stood south-west of here, about two kilometres off. The wall is gone, but you will feel it when you are close.',
+  'talk.attendant.name': 'Station attendant',
+  'talk.attendant.hello': 'Assalomu alaykum. The Tashkent metro opened in 1977. Do you have a question?',
+  'talk.attendant.ask.station': 'Tell me about this station',
+  'talk.attendant.about': 'This is Paxtakor, one of the first stations of the metro. The name means a cotton grower.',
+  'talk.attendant.gate':
+    'The Koymas Gate stood south-east of here, about a kilometre off. A quarter of an hour on foot.',
+  'talk.gateman.name': 'Old man at the gate',
+  'talk.gateman.hello': 'Vaalaykum assalom, child. Stay a moment, do not hurry.',
+  'talk.gateman.ask.place': 'What neighbourhood is this?',
+  'talk.gateman.about':
+    'This is the old city. Narrow lanes, a yard behind every gate. Neighbours look after one another.',
+  'talk.gateman.gate': 'The Karasaray Gate stood north of here, less than a kilometre. My grandfather used to tell me.',
   'talk.thanks': 'Thank you!',
   'talk.bye': 'Goodbye, all the best.',
   'talk.keeper.name': 'Teahouse keeper',
