@@ -23,6 +23,10 @@ The page is at `http://<the computer's address>:8480`, on the home network only.
   The image build has the network, as any build does.
 - The port is bound to the address the computer has at the time of the update: give it a fixed address in the router.
 - Old versions are removed after each update; Docker's build cache is not (`docker builder prune`, for the whole host).
+- A restore is first tried in a throw-away database with no network, then what is there now is dumped, so it can be
+  taken back. Accounts erased and sessions ended after the dump was made come back with it: erase them again.
+- Daily dumps are kept for 14 days and the 10 newest from updates; all of them lie on the same disk as the database,
+  so a dead disk takes both. A copy elsewhere needs a place to put it.
 - Before every update the database is dumped to `~/uz3d/dumps`, then the migrations run. A rollback changes the code
   only: the newer tables stay, and `db/README.md` says how to undo a migration.
 - Passwords and ticket keys are made on the server at the first update and stay in `~/uz3d/secrets`.
