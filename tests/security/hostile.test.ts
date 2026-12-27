@@ -205,7 +205,7 @@ test('thousands of made up messages: each is answered or ignored, and nothing is
 test('raw bytes, odd frames and oversized ones', async () => {
   const slow = (text: string | Uint8Array) =>
     Buffer.concat([Buffer.from([Msg.Slow]), typeof text === 'string' ? Buffer.from(text) : text]);
-  const frames: (Uint8Array | string)[] = [
+  const frames: (Uint8Array<ArrayBuffer> | string)[] = [
     new Uint8Array(0),
     ...[1, 2, 21, 22, 23, 100, 16 * 1024].map((n) => randomBytes(n)),
     ...['', '{', 'null', '[]', '"x"', '1', '{"type":"play","cmd":{"__proto__":{"type":"me"}}}'].map(slow),
