@@ -1,10 +1,10 @@
-// Places one can enter. Their inside lies under the ground: it is drawn only while the camera is down there, unlit,
-// so that it looks the same by day and by night.
+// Places one can enter. Their inside is drawn only while the camera is in or close to it, unlit, so that it looks the
+// same by day and by night.
 import * as THREE from 'three';
 
 /** The walk data of `assets/places/<code>.json`, as far as drawing needs it. */
 export interface Place {
-  models: { hall: string; street: string };
+  models: { hall: string; street?: string };
   /** The camera height under which the inside may be seen. */
   top: number;
   doors: { street: { x: number; z: number } }[];
@@ -31,7 +31,7 @@ export function lit(model: THREE.Object3D) {
   });
 }
 
-/** True while `eye` is under the street over the place or close beside it: a chase camera trails the walker. */
+/** True while `eye` is inside the place or close beside it: a chase camera trails the walker. */
 export function within(place: Place, eye: { x: number; y: number; z: number }) {
   if (eye.y > place.top) return false;
   const { decks } = place;
