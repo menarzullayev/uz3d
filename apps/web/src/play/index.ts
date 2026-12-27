@@ -178,6 +178,8 @@ const play: Feature = {
       }
     });
     show(undefined); // the server introduces the player when the connection is made, and again after every reconnect
+    // Its first words may have come while this feature was still waiting for the cars, and nobody heard them.
+    if (link.state === 'in') send({ type: 'me' });
 
     update = () => {
       const now = performance.now();
