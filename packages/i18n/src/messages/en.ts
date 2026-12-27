@@ -64,7 +64,7 @@ export default {
   'play.property.taken': 'This building has an owner.',
   'play.property.price': 'Price: {price} soum.',
   'play.property.rent': 'Rent: {rent} soum a day.',
-  'play.property.count': 'You own {count} / {limit}.',
+  'play.property.count': 'Your buildings: {count} of {limit}.',
   'play.property.buy': 'Buy',
   'play.property.sell': 'Sell',
   'play.property.collect': 'Collect rent: {due} soum (`H`)',
@@ -74,7 +74,7 @@ export default {
   'play.refused.not-enough': 'You do not have enough money.',
   'play.refused.not-yours': 'This building is not yours.',
   'play.refused.too-soon': 'Please wait a moment.',
-  'play.refused.nothing-due': 'There is no rent to collect yet.',
+  'play.refused.nothing-due': 'Nothing to collect right now: each building pays out at most once an hour.',
   'place.amir-temur': 'Amir Temur Square',
   'story.amir-temur':
     'The centre of the city. A statue of Amir Temur has stood in the middle of the square since 1993.',
