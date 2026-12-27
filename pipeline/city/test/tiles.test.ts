@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 import type { Grid } from '../src/grid.ts';
 import type { Road } from '../src/lift.ts';
-import { clear, extent, logicTiles, pieces, roadMeshes, shown, showsRoad } from '../src/tiles.ts';
+import { clear, extent, logicTiles, pieces, replaced, roadMeshes, shown, showsRoad } from '../src/tiles.ts';
 
 test('a road is cut where it leaves a tile and both sides share a node', () => {
   const road = { id: '7:0', a: 'a', b: 'b', line: [240, 10, 250, 10, 264, 10, 270, 10, 264, 10] } as Road;
@@ -92,4 +95,14 @@ test('a place is clear when no carriageway runs there, over bridges aside', () =
 
 test('a line spans from its westmost to its eastmost point', () => {
   assert.deepEqual(extent([5, 100, -3, 200, 9, -50]), [-3, 9]);
+});
+
+test('buildings that a landmark stands in for are read from its registry entry', () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'uz3d-lm-'));
+  fs.writeFileSync(path.join(folder, 'lm-a.json'), JSON.stringify({ place: { replaces: ['w1', 'r2'] } }));
+  fs.writeFileSync(path.join(folder, 'lm-b.json'), JSON.stringify({ code: 'lm-b' }));
+  fs.writeFileSync(path.join(folder, 'car-c.json'), JSON.stringify({ place: { replaces: ['w3'] } }));
+  assert.deepEqual([...replaced(folder)], ['w1', 'r2']);
+  assert.equal(replaced(path.join(folder, 'none')).size, 0);
+  fs.rmSync(folder, { recursive: true });
 });
