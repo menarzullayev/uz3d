@@ -77,9 +77,9 @@ export async function open(
       errors.push(`missing file: ${r.url()}`);
   });
   await prepare?.(page);
-  // The stand-in assets hold only the small flat city.
+  // The stand-in assets hold only the small flat city. UZ3D_WORLD=tiles draws the city of the assets folder instead.
   const address = new URL(at.base + url);
-  if (!address.searchParams.has('world')) address.searchParams.set('world', 'prototype');
+  if (!address.searchParams.has('world')) address.searchParams.set('world', process.env.UZ3D_WORLD ?? 'prototype');
   await page.goto(address.href);
 
   /** Waits for half a second without anything being loaded: a file asked for by the last click must count too. */
