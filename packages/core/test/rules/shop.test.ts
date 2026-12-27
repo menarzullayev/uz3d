@@ -74,7 +74,12 @@ function counter(
     now += ms;
   };
   const balance = () => (say({ type: 'me' }).find((e) => e.type === 'me') as { balance: number }).balance;
-  return { say, shelf, buy, box, pass, balance, stored, play };
+  /** Out and in again, with nothing kept. */
+  const again = () => {
+    play.leave(1);
+    play.join(1, 'p', car, { balance: 5_000_000, progress: newProgress(), adult: true });
+  };
+  return { say, shelf, buy, box, pass, balance, stored, play, again };
 }
 
 test('a colour is bought once, for its price, and stored with the money', () => {
@@ -104,6 +109,14 @@ test("only the free colours and one's own may be driven in", () => {
   assert.ok(!c.play.mayPaint(2, PAINTS.anor.color), 'nor a stranger');
 });
 
+test('a purchase that was not kept can be made again', () => {
+  const c = counter();
+  assert.equal(c.buy('anor'), undefined);
+  c.again();
+  c.pass(1000);
+  assert.equal(c.buy('anor'), undefined);
+});
+
 test('the odds shown are the odds drawn by, among what is not yet owned', () => {
   const none = new Set<string>();
   const odds = boxOdds(none);
@@ -128,7 +141,9 @@ test('a box gives a new colour for its price, until the day limit', () => {
   assert.equal(c.balance(), 5_000_000 - BOX.perDay);
   assert.equal(c.shelf().box.closed, 'box-day');
   assert.deepEqual(c.stored.at(-1)!.opening?.price, BOX.price);
-  c.pass(DAY);
+  c.pass(-DAY);
+  assert.equal(c.box(), 'box-day', 'a clock stepped back forgets nothing');
+  c.pass(2 * DAY);
   assert.equal(c.box(0.999999), 'oltin');
 });
 
@@ -144,5 +159,6 @@ test('a box is closed to anybody not said to be 18, to an unkept account and whe
   assert.equal(minor.balance(), 5_000_000);
   assert.equal(minor.shelf().box.closed, 'box-age');
   assert.equal(counter({ keepsItems: false }).box(), 'shop-not-yet');
+  assert.equal(counter({ guest: true }).box(), 'shop-not-yet', 'a guest who comes back is somebody new');
   assert.equal(counter({ items: [...PAINT_CODES] }).box(), 'box-empty');
 });

@@ -33,13 +33,14 @@ export interface Opening {
 
 const month = (ms: number) => new Date(ms + 5 * 3_600_000).toISOString().slice(0, 7);
 export const boxSpent = (openings: readonly Opening[], now: number) => {
-  const sum = (same: (at: number) => boolean) => openings.reduce((all, o) => all + (same(o.at) ? o.price : 0), 0);
-  return { day: sum((at) => tashkentDay(at) === tashkentDay(now)), month: sum((at) => month(at) === month(now)) };
+  const sum = (counts: (at: number) => boolean) => openings.reduce((all, o) => all + (counts(o.at) ? o.price : 0), 0);
+  // Not only today's: a clock stepped back over midnight must not forget what was spent.
+  return { day: sum((at) => tashkentDay(at) >= tashkentDay(now)), month: sum((at) => month(at) >= month(now)) };
 };
 
 const left = (owned: ReadonlySet<string>) => PAINT_CODES.filter((code) => !owned.has(code));
 const weight = (codes: PaintCode[]) => codes.reduce((all, code) => all + PAINTS[code].weight, 0);
-/** What a box may give this owner, with the chance of each in percent: the very numbers it is drawn by. */
+/** What a box may give this owner, with the chance of each in percent, to a tenth: from the weights it is drawn by. */
 export const boxOdds = (owned: ReadonlySet<string>): [PaintCode, number][] => {
   const codes = left(owned);
   return codes.map((code) => [code, Math.round((PAINTS[code].weight / weight(codes)) * 1000) / 10]);
@@ -84,8 +85,8 @@ export function createShop(
   /** Why this member may not open a box now; nothing when they may. */
   const closed = (me: Member, now: number) => {
     if (!me.adult) return 'box-age';
-    // A limit that a restart forgets is no limit.
-    if (!o.keepsItems) return 'shop-not-yet';
+    // A limit that a restart or coming back forgets is no limit.
+    if (!o.keepsItems || me.guest) return 'shop-not-yet';
     if (!left(owned(me.player)).length) return 'box-empty';
     const spent = boxSpent(openings.get(me.player) ?? [], now);
     if (spent.day + BOX.price > BOX.perDay) return 'box-day';
@@ -123,10 +124,11 @@ export function createShop(
     items.set(me.player, have.add(code));
   };
 
-  const buy = (id: number, me: Member, code: PaintCode) => {
+  const buy = (id: number, me: Member, code: PaintCode, now: number) => {
     if (owned(me.player).has(code)) return 'owned';
     if (!me.guest && !o.keepsItems) return 'shop-not-yet';
-    const rows = pay(id, me, `paint:${me.player}:${code}`, 'purchase', PAINTS[code].price);
+    // The time is in the key: a purchase the store lost can be made again. What is owned is not sold twice anyway.
+    const rows = pay(id, me, `paint:${me.player}:${code}:${now}`, 'purchase', PAINTS[code].price);
     if (typeof rows === 'string') return rows;
     give(me, code);
     o.store?.({ player: me.player, rows, item: code });
@@ -160,7 +162,7 @@ export function createShop(
     command(id: number, cmd: Command, now: number) {
       const me = members.get(id);
       if (!me) return;
-      const why = cmd.do === 'buy' ? buy(id, me, cmd.code) : cmd.do === 'box' ? box(id, me, now) : undefined;
+      const why = cmd.do === 'buy' ? buy(id, me, cmd.code, now) : cmd.do === 'box' ? box(id, me, now) : undefined;
       if (why) o.send(id, [{ type: 'refused', code: why }]);
       o.send(id, [shelf(me, now)]);
     },
