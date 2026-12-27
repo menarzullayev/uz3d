@@ -66,7 +66,7 @@ yozuv `*.failed` faylida qoladi. Hozircha bitta bazaga bitta öyin serveri: hamy
 | `GET`, `POST`, `DELETE /blocks...` | token     | röyxat; `POST /blocks/:code`, `DELETE /blocks/:code` → `204`                |
 | `GET /me/sanctions`                | token     | `[{id,kind,reason,from,until,revokedAt,appeal}]`                            |
 | `POST /me/sanctions/:id/appeal`    | token     | `{body}` → `201`, ikkinçi marta `409`                                       |
-| `GET /mod/cases?state=open`        | nazoratçi | ochiq işlar, şoşilinçi birinçi                                              |
+| `GET /mod/cases?state=open&page=0` | nazoratçi | ochiq işlar, şoşilinçi birinçi                                              |
 | `GET /mod/cases/:id`               | nazoratçi | şikoyatlar va oldingi jazolar                                               |
 | `POST /mod/cases/:id`              | nazoratçi | `{}` = rad; `{sanction:{kind,reason,hours?}}`                               |
 | `GET /mod/appeals`                 | nazoratçi | kutayotgan arizalar                                                         |

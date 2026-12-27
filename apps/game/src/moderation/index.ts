@@ -51,7 +51,8 @@ export function moderationFeature(o: { url?: string; everySeconds?: number } = {
     start(c) {
       ctx = c;
       if (!o.url) return console.warn('DATABASE_URL is not set: bans, mutes and blocks are not applied');
-      pool = new pg.Pool({ connectionString: o.url, max: 2, connectionTimeoutMillis: 3000 });
+      // without a limit one query that never answers would end the refreshing for good
+      pool = new pg.Pool({ connectionString: o.url, max: 2, connectionTimeoutMillis: 3000, query_timeout: 3000 });
       pool.on('error', (e) => console.error('moderation database:', e.message));
     },
     // asked before the welcome: a muted player has no moment to speak in
@@ -61,17 +62,21 @@ export function moderationFeature(o: { url?: string; everySeconds?: number } = {
     },
     join(p) {
       inside.add(p);
-      enforce();
+      // not from inside the join: the server has first to note that joining is under way
+      queueMicrotask(enforce);
     },
     leave(p) {
       inside.delete(p);
       rules.delete(p.account);
     },
     // a block works both ways; a mute is asked with the speaker as the listener too
-    hears: (to, from) =>
-      !rules.get(from.account)?.muted &&
-      !rules.get(to.account)?.blocked.has(from.account) &&
-      !rules.get(from.account)?.blocked.has(to.account),
+    hears(to, from) {
+      // rules that could not be read yet keep the chat closed: the next refresh tries again
+      const unread = (p: Player) => pool !== undefined && isAccount(p.account) && !rules.has(p.account);
+      if (unread(from) || unread(to)) return false;
+      const speaker = rules.get(from.account);
+      return !speaker?.muted && !speaker?.blocked.has(to.account) && !rules.get(to.account)?.blocked.has(from.account);
+    },
     tick(dt) {
       since += dt;
       if (since < every || busy) return;

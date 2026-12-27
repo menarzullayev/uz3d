@@ -73,6 +73,8 @@ const DECIDE = z.strictObject({
 });
 const OUTCOME = z.strictObject({ state: z.enum(['upheld', 'overturned']) });
 const CASES = z.enum(['open', 'assigned', 'decided', 'appealed', 'closed']).default('open');
+const PAGE = z.coerce.number().int().min(0).max(100_000).default(0);
+const PER_PAGE = 100;
 
 @Injectable()
 export class Moderation {
@@ -93,6 +95,7 @@ export class Moderation {
   /** All reports about one player meet in one open case; saying the same thing again changes nothing. */
   report(s: Session, r: z.infer<typeof REPORT>): Promise<{ id: string }> {
     return this.db.q.transaction().execute(async (q) => {
+      if (await activeSanction(q, s.account)) throw new ForbiddenException('suspended');
       const target = await this.player(q, r.player);
       if (target === s.account) throw new BadRequestException('that is you');
       // others reporting the same player wait here, so there is one open case and not two
@@ -104,6 +107,8 @@ export class Moderation {
         .select(['id', 'priority'])
         .where('target_account_id', '=', target)
         .where('state', 'in', OPEN)
+        // a decision under way is waited for, and a case it closes is not added to
+        .forNoKeyUpdate()
         .executeTakeFirst();
       if (found) {
         const same = await q
@@ -153,20 +158,24 @@ export class Moderation {
       .execute();
   }
 
-  async block(s: Session, code: string): Promise<void> {
-    const blocked = await this.player(this.db.q, code);
-    if (blocked === s.account) throw new BadRequestException('that is you');
-    const { n } = await this.db.q
-      .selectFrom('iam.block')
-      .select(({ fn }) => fn.countAll<string>().as('n'))
-      .where('account_id', '=', s.account)
-      .executeTakeFirstOrThrow();
-    if (Number(n) >= MOST_BLOCKS) throw new ConflictException('too many blocked players');
-    await this.db.q
-      .insertInto('iam.block')
-      .values({ account_id: s.account, blocked_id: blocked })
-      .onConflict((c) => c.doNothing())
-      .execute();
+  block(s: Session, code: string): Promise<void> {
+    return this.db.q.transaction().execute(async (q) => {
+      const blocked = await this.player(q, code);
+      if (blocked === s.account) throw new BadRequestException('that is you');
+      // counting and adding must not be overtaken by the same account's other requests
+      await q.selectFrom('iam.account').select('id').where('id', '=', s.account).forNoKeyUpdate().execute();
+      const { n } = await q
+        .selectFrom('iam.block')
+        .select(({ fn }) => fn.countAll<string>().as('n'))
+        .where('account_id', '=', s.account)
+        .executeTakeFirstOrThrow();
+      if (Number(n) >= MOST_BLOCKS) throw new ConflictException('too many blocked players');
+      await q
+        .insertInto('iam.block')
+        .values({ account_id: s.account, blocked_id: blocked })
+        .onConflict((c) => c.doNothing())
+        .execute();
+    });
   }
 
   async unblock(s: Session, code: string): Promise<void> {
@@ -259,30 +268,40 @@ export class Moderation {
       .execute();
   }
 
-  async cases(s: Session, state: string) {
+  async cases(s: Session, state: string, page: number) {
     await this.may(this.db.q, s, 'moderation.read');
-    return this.db.q
-      .selectFrom('social.moderation_case as c')
-      .innerJoin('iam.account as a', 'a.id', 'c.target_account_id')
-      .innerJoin('iam.profile as p', 'p.account_id', 'a.id')
-      .select((e) => [
-        'c.id',
-        'c.priority',
-        'c.state',
-        'c.due_at as due',
-        'a.public_code as player',
-        'p.display_name as name',
-        e
-          .selectFrom('social.report')
-          .select(({ fn }) => fn.countAll<string>().as('n'))
-          .whereRef('case_id', '=', 'c.id')
-          .as('reports'),
-      ])
-      .where('c.state', '=', state)
-      .orderBy('c.priority')
-      .orderBy('c.due_at')
-      .limit(100)
-      .execute();
+    return (
+      this.db.q
+        .selectFrom('social.moderation_case as c')
+        .innerJoin('iam.account as a', 'a.id', 'c.target_account_id')
+        .innerJoin('iam.profile as p', 'p.account_id', 'a.id')
+        .select((e) => [
+          'c.id',
+          'c.priority',
+          'c.state',
+          'c.due_at as due',
+          'a.public_code as player',
+          'p.display_name as name',
+          e
+            .selectFrom('social.report')
+            .select(({ fn }) => fn.countAll<string>().as('n'))
+            .whereRef('case_id', '=', 'c.id')
+            .as('reports'),
+        ])
+        .where('c.state', '=', state)
+        .orderBy('c.priority')
+        // guest accounts cost nothing: what somebody who signed in says comes first
+        .orderBy(
+          sql`exists (select 1 from social.report r join iam.account x on x.id = r.reporter_id
+          where r.case_id = c.id and x.state <> 'guest')`,
+          'desc',
+        )
+        .orderBy('c.due_at')
+        .orderBy('c.id')
+        .limit(PER_PAGE)
+        .offset(page * PER_PAGE)
+        .execute()
+    );
   }
 
   async one(s: Session, id: string) {
@@ -412,13 +431,14 @@ const TEN_MINUTES = 600_000;
 @UseGuards(SessionGuard)
 export class ModerationController {
   private readonly reports = new Limit(Number(process.env.API_REPORT_LIMIT ?? 10), TEN_MINUTES);
-  /** Guest accounts are cheap: the network is limited as well. */
+  /** Guest accounts are cheap: the network is limited as well, and the /48 one subscriber can hold. */
   private readonly from = new Limit(6 * Number(process.env.API_REPORT_LIMIT ?? 10), TEN_MINUTES);
+  private readonly wide = new Limit(20 * Number(process.env.API_REPORT_LIMIT ?? 10), TEN_MINUTES);
   constructor(private readonly moderation: Moderation) {}
 
   @Post('reports')
   report(@Current() s: Session, @Body({ schema: REPORT }) body: z.infer<typeof REPORT>, @Req() req: FastifyRequest) {
-    if (!this.reports.take(s.account) || !this.from.take(network(req.ip)))
+    if (!this.reports.take(s.account) || !this.from.take(network(req.ip)) || !this.wide.take(network(req.ip, 48)))
       throw new HttpException('too many reports', 429);
     return this.moderation.report(s, body);
   }
@@ -458,8 +478,12 @@ export class ModerationController {
 
   @Get('mod/cases')
   @Header('Cache-Control', 'no-store')
-  cases(@Current() s: Session, @Query('state', { schema: CASES }) state: string) {
-    return this.moderation.cases(s, state);
+  cases(
+    @Current() s: Session,
+    @Query('state', { schema: CASES }) state: string,
+    @Query('page', { schema: PAGE }) page: number,
+  ) {
+    return this.moderation.cases(s, state, page);
   }
 
   @Get('mod/cases/:id')

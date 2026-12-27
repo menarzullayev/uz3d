@@ -192,3 +192,51 @@ test('a moderator does not judge themselves, and reports that do not hold close 
   const all = await rows('select state from social.moderation_case where target_account_id = $1', [mod.id]);
   assert.equal(all.length, 2);
 });
+
+test('the queue: signed-in reporters first, pages; a suspended player reports nobody', async () => {
+  const mod = await moderator();
+  const [guestSays, realSays, one, two] = [await guest(), await guest(), await guest(), await guest()];
+  await db.query("update iam.account set state = 'active' where id = $1", [realSays.id]);
+  await report(guestSays, one, 'child_safety');
+  await report(realSays, two, 'child_safety');
+  const ids = (await call('/mod/cases', mod.token)).body.map((c) => c.id);
+  assert.ok(ids.indexOf((await caseOf(two)).id) < ids.indexOf((await caseOf(one)).id), 'the guest report is later');
+  assert.deepEqual((await call('/mod/cases?page=7', mod.token)).body, []);
+  assert.equal((await call('/mod/cases?page=-1', mod.token)).status, 400);
+  assert.equal((await call('/mod/cases?page=x', mod.token)).status, 400);
+
+  await db.query(
+    `insert into social.sanction (account_id, kind, reason, active) values ($1, 'suspension', '{"uz":"x"}', tstzrange(now(), null))`,
+    [guestSays.id],
+  );
+  assert.equal((await report(guestSays, two)).status, 403);
+});
+
+test('a report that meets a decision under way goes into a new case', async () => {
+  const [a, b, about] = [await guest(), await guest(), await guest()];
+  await report(a, about);
+  const first = await caseOf(about);
+  await db.query('begin');
+  await db.query("update social.moderation_case set state = 'closed' where id = $1", [first.id]);
+  const late = report(b, about);
+  await new Promise((r) => setTimeout(r, 300));
+  await db.query('commit');
+  assert.equal((await late).status, 201);
+  const second = await caseOf(about);
+  assert.notEqual(second.id, first.id);
+  assert.equal((await rows('select 1 from social.report where case_id = $1', [second.id])).length, 1);
+});
+
+test('the block list has an end, also for requests sent together', async () => {
+  const a = await guest();
+  await db.query(
+    `with made as (
+       insert into iam.account (public_code) select 'BL' || upper(substr(md5($1 || i::text), 1, 10))
+       from generate_series(1, 499) i returning id)
+     insert into iam.block (account_id, blocked_id) select $1::uuid, id from made`,
+    [a.id],
+  );
+  const more = [await guest(), await guest(), await guest()];
+  const statuses = await Promise.all(more.map(async (m) => (await post(`/blocks/${m.code}`, a.token)).status));
+  assert.deepEqual(statuses.sort(), [204, 409, 409]);
+});

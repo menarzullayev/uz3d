@@ -98,3 +98,24 @@ test('a muted or banned account has no moment to speak in when it comes back', a
   await banned.error('banned');
   await until(() => banned.ws.readyState === WebSocket.CLOSED, 'the line closes');
 });
+
+test('while the rules cannot be read the chat stays closed, and opens when they can', async () => {
+  const a = await account();
+  await db.query('begin');
+  await db.query('lock table social.sanction in access exclusive mode');
+  const c = await connect(server.port);
+  c.hello(a);
+  // the join waits for the query to be given up
+  await until(() => c.slow.find((m) => m.type === 'welcome'), 'welcome', 8000);
+  c.say({ type: 'chat', text: 'too early' });
+  await c.error('muted');
+  await db.query('commit');
+  await until(
+    () => {
+      c.say({ type: 'chat', text: 'now' });
+      return c.slow.some((m) => m.type === 'chat' && m.text === 'now');
+    },
+    'the chat opens',
+    8000,
+  );
+});
