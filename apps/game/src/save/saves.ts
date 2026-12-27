@@ -5,6 +5,7 @@ import { isWorld } from '@uz3d/core/rules/ledger';
 import { levelOf, tashkentDay } from '@uz3d/core/rules/level';
 import type { Change, Saved } from '@uz3d/core/rules/play';
 import type { Deed } from '@uz3d/core/rules/property';
+import { PAINT_CODES, PAINTS, type PaintCode } from '@uz3d/core/rules/shop';
 import pg from 'pg';
 import { openJournal } from './journal.ts';
 
@@ -52,7 +53,61 @@ export async function openSaves(url: string, file: string) {
       )
     )?.id;
 
-  async function change(db: pg.PoolClient, at: number, c: Change) {
+  /** What play's shop says of a box it opened, besides `at` and `price`. */
+  type Drawn = { table: string; roll: number; pool: PaintCode[]; code: PaintCode };
+
+  const itemOf = (db: pg.PoolClient, paint: PaintCode) =>
+    db.query(
+      `insert into game.item (code, name, kind) values ($1, jsonb_build_object('uz', $2::text), 'paint')
+       on conflict (code) do nothing`,
+      [`paint:${paint}`, paint],
+    );
+
+  /** The published version of the odds a box was drawn by, made the first time one is opened by it. */
+  async function oddsVersion(db: pg.PoolClient, table: string): Promise<string> {
+    const find = () =>
+      one(
+        db,
+        `select v.id from game.loot_box_version v join game.loot_box b on b.id = v.loot_box_id
+         where b.code = 'paint_box' and v.table_hash = $1`,
+        [table],
+      );
+    const found = await find();
+    if (found) return found.id;
+    await db.query(`select pg_advisory_xact_lock(hashtext('paint_box'))`);
+    const meanwhile = await find();
+    if (meanwhile) return meanwhile.id;
+    await db.query(
+      `insert into game.loot_box (code, name, is_active) values ('paint_box', '{"uz":"Rang qutisi"}', true)
+       on conflict (code) do nothing`,
+    );
+    const { id } = await one(
+      db,
+      `insert into game.loot_box_version (loot_box_id, version, table_hash)
+       select b.id, 1 + (select coalesce(max(version), 0) from game.loot_box_version where loot_box_id = b.id), $1
+       from game.loot_box b where b.code = 'paint_box' returning id`,
+      [table],
+    );
+    // shortcut: the chances are those of the running rules, so a change replayed from the journal after the weights
+    // were changed gets the new ones under the old hash; register the table at start if weights ever change often
+    for (const paint of PAINT_CODES) await itemOf(db, paint);
+    // the chances must add up to exactly one, or the version is not published: the last takes what rounding left
+    await db.query(
+      `with w as (
+         select t.code, t.n, round(t.weight / sum(t.weight) over (), 8) as p, count(*) over () as last
+         from unnest($2::text[], $3::numeric[]) with ordinality as t(code, weight, n))
+       insert into game.loot_drop (box_version_id, item_id, probability)
+       select $1, i.id, case when w.n = w.last then 1 - (select sum(o.p) from w o where o.n < o.last) else w.p end
+       from w join game.item i on i.code = 'paint:' || w.code`,
+      [id, PAINT_CODES, PAINT_CODES.map((code) => PAINTS[code].weight)],
+    );
+    await db.query('update game.loot_box_version set published_at = now() where id = $1', [id]);
+    return id;
+  }
+
+  async function change(db: pg.PoolClient, stored: number, c: Change) {
+    // A box by the moment the rules drew it, which its key holds too: two never share it, so `load` pairs them right.
+    const at = c.opening?.at ?? stored;
     const player = await playerOf(db, c.player);
     if (!player) return; // the account has been deleted since
     // A change is one transaction: if one of its keys is there, all of it is, and a repeat must not touch what
@@ -153,11 +208,7 @@ export async function openSaves(url: string, file: string) {
     if (c.sold) await db.query('delete from game.deed where building_code = $1 and player_id = $2', [c.sold, player]);
     if (c.item) {
       const code = `paint:${c.item}`;
-      await db.query(
-        `insert into game.item (code, name, kind) values ($1, jsonb_build_object('uz', $2::text), 'paint')
-         on conflict (code) do nothing`,
-        [code, c.item],
-      );
+      await itemOf(db, c.item);
       // once per colour: one bought again after it was lost gives nothing more
       await db.query(
         `with got as (
@@ -169,6 +220,20 @@ export async function openSaves(url: string, file: string) {
          select $1::uuid, item_id, 1, $3::text, to_timestamp($4::bigint / 1000.0) from got`,
         [player, code, c.opening ? 'loot_box' : 'bought_coin', at],
       );
+    }
+    const drawn = c.opening as Partial<Drawn> | undefined;
+    if (drawn?.table && drawn.code && drawn.pool && drawn.roll !== undefined) {
+      const version = await oddsVersion(db, drawn.table);
+      // at the time of the payment for it, by which `load` finds the two together
+      const written = await db.query(
+        `insert into game.loot_opening (player_id, box_version_id, drop_id, roll, pool, created_at)
+         select $1, $2, d.id, $3, $4, to_timestamp($5::bigint / 1000.0)
+         from game.loot_drop d join game.item i on i.id = d.item_id
+         where d.box_version_id = $2 and i.code = $6`,
+        [player, version, drawn.roll, drawn.pool, at, `paint:${drawn.code}`],
+      );
+      // a colour the version does not have: nothing of the change is taken
+      if (!written.rowCount) throw Object.assign(new Error(`no drop of ${drawn.code}`), { code: '23000' });
     }
     if (c.unfriend && isAccount(c.unfriend))
       await db.query(
@@ -285,14 +350,23 @@ export async function openSaves(url: string, file: string) {
     );
     // A box is paid for with what it gives, so the wallet is the record of what went on boxes; 32 days cover a month.
     const boxes = await pool.query(
-      `select e.created_at, e.delta from game.wallet_entry e join game.wallet w on w.id = e.wallet_id
+      `select e.created_at, e.delta, v.table_hash, o.roll, o.pool, substr(i.code, 7) as code
+       from game.wallet_entry e join game.wallet w on w.id = e.wallet_id
+       left join game.loot_opening o on o.player_id = w.player_id and o.created_at = e.created_at
+       left join game.loot_box_version v on v.id = o.box_version_id
+       left join game.loot_drop d on d.id = o.drop_id
+       left join game.item i on i.id = d.item_id
        where w.player_id = $1 and e.reason = 'loot_box' and e.created_at > now() - interval '32 days'
        order by e.created_at`,
       [p.id],
     );
     return {
       items: items.rows.map((r) => r.code),
-      openings: boxes.rows.map((r) => ({ at: r.created_at.getTime(), price: -Number(r.delta) })),
+      openings: boxes.rows.map((r) => ({
+        at: r.created_at.getTime(),
+        price: -Number(r.delta),
+        ...(r.table_hash && r.pool && { table: r.table_hash, roll: Number(r.roll), pool: r.pool, code: r.code }),
+      })),
       friends: friends.rows.map((r) => r.id),
       balance: Number(wallet?.balance ?? 0),
       progress: {
@@ -319,6 +393,8 @@ export async function openSaves(url: string, file: string) {
   }
 
   return {
+    /** A box opening is written down with what it was drawn from. */
+    keepsOpenings: true,
     /** The `store` of the play rules. Never throws. */
     store(c: Change) {
       // the disk is waited for only when money or experience moved: free actions must not stall the game
