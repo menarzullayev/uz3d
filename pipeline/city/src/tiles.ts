@@ -218,9 +218,8 @@ export function logicTiles(roads: Road[], buildings: Building[], rules: Pick<Gra
     });
   }
 
-  // Names of the pieces, as the contract has them, and the two ends of each road of the graph.
+  // Names of the pieces, as the contract has them.
   const taken = new Set<string>();
-  const ends = new Map<string, [a: string, first: string, last: string]>();
   const cuts = roads.map((road) =>
     pieces(road).map((p) => {
       let way = road.id.split(':')[0];
@@ -231,8 +230,14 @@ export function logicTiles(roads: Road[], buildings: Building[], rules: Pick<Gra
       return { ...p, id };
     }),
   );
+  // For each road of the graph: the piece a car is on when it reaches a node by it, and the one it leaves the node on.
+  // Both ends of a ring are at the node: it is reached by its last piece and left by its first, the other way round if
+  // it only runs backward.
+  const ends = new Map<string, (via: string) => [arrive: string, leave: string]>();
   roads.forEach((road, i) => {
-    ends.set(road.id, [road.a, cuts[i][0].id, cuts[i][cuts[i].length - 1].id]);
+    const [first, last] = [cuts[i][0].id, cuts[i][cuts[i].length - 1].id];
+    const ring: [string, string] = road.lanes[0] ? [last, first] : [first, last];
+    ends.set(road.id, (via) => (road.a === road.b ? ring : via === road.a ? [first, first] : [last, last]));
   });
   const rulesAt = new Map<string, TileLogic['turns']>();
   for (const [from, via, to, kind] of rules.turns) {
@@ -240,8 +245,7 @@ export function logicTiles(roads: Road[], buildings: Building[], rules: Pick<Gra
     if (!f || !t) continue;
     let list = rulesAt.get(via);
     if (!list) rulesAt.set(via, (list = []));
-    // The piece that touches the node; a ring is left by its first piece and reached by its last.
-    list.push([f[0] === via && from !== to ? f[1] : f[2], via, t[0] === via ? t[1] : t[2], kind]);
+    list.push([f(via)[0], via, t(via)[1], kind]);
   }
   const lights = new Set(rules.signals);
 

@@ -1,0 +1,91 @@
+{
+  "code": "lm-motam",
+  "kind": "landmark",
+  "name": {
+    "uz": "Motamsaro ona va Abadiy alanga",
+    "ru": "Скорбящая мать и Вечный огонь",
+    "en": "Mourning Mother and Eternal Flame"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-motam/low-0.glb",
+        "bytes": 42620,
+        "sha256": "2067c1f91887c80a15b837dfec3e81c389531fe3f19a5ee763992cbbd3583b5a",
+        "triangles": 4920
+      },
+      {
+        "path": "landmarks/lm-motam/low-1.glb",
+        "bytes": 10392,
+        "sha256": "b667c00478e90a22760c839842442730ac0d0dcce8ee79701fd46b0a2ca8d8cc",
+        "triangles": 852
+      },
+      {
+        "path": "landmarks/lm-motam/low-2.glb",
+        "bytes": 7052,
+        "sha256": "adafc73eeec0e142fe6fb952553989ce9a2157c4f365861fa03cc555d4f13ddd",
+        "triangles": 400
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-motam/low-0.glb",
+        "bytes": 42620,
+        "sha256": "2067c1f91887c80a15b837dfec3e81c389531fe3f19a5ee763992cbbd3583b5a",
+        "triangles": 4920
+      },
+      {
+        "path": "landmarks/lm-motam/low-1.glb",
+        "bytes": 10392,
+        "sha256": "b667c00478e90a22760c839842442730ac0d0dcce8ee79701fd46b0a2ca8d8cc",
+        "triangles": 852
+      },
+      {
+        "path": "landmarks/lm-motam/mid-2.glb",
+        "bytes": 7984,
+        "sha256": "bea13a29b1dbe8951da1244008556b47ec7447edb3085b7870dcedf232b2aa87",
+        "triangles": 564
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-motam/low-0.glb",
+        "bytes": 42620,
+        "sha256": "2067c1f91887c80a15b837dfec3e81c389531fe3f19a5ee763992cbbd3583b5a",
+        "triangles": 4920
+      },
+      {
+        "path": "landmarks/lm-motam/low-1.glb",
+        "bytes": 10392,
+        "sha256": "b667c00478e90a22760c839842442730ac0d0dcce8ee79701fd46b0a2ca8d8cc",
+        "triangles": 852
+      },
+      {
+        "path": "landmarks/lm-motam/mid-2.glb",
+        "bytes": 7984,
+        "sha256": "bea13a29b1dbe8951da1244008556b47ec7447edb3085b7870dcedf232b2aa87",
+        "triangles": 564
+      }
+    ]
+  },
+  "size": [80.24, 80.553, 5.5],
+  "place": {
+    "lon": 69.2691062998694,
+    "lat": 41.318394777526585,
+    "yaw": 0,
+    "replaces": ["w182175766", "w182175764"]
+  },
+  "source": [
+    {
+      "title": "Mourning Mother and Eternal Flame (own model, pipeline/assets/make/motam.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    }
+  ]
+}
