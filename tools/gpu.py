@@ -1,10 +1,11 @@
-"""One heavy graphics card or memory job at a time on this computer. Everybody else waits in line.
+"""One heavy graphics card or memory job at a time on this computer. Everybody else waits in line, also until enough
+memory is free. A job inside a job (a script that queues itself, started through the queue) does not wait again.
 
   python tools/gpu.py "<who and what>" -- blender -b scene.blend ...
   python tools/gpu.py --kim         who is working now
   python tools/gpu.py --sinov       self-check
 """
-import json, os, subprocess, sys, tempfile, time
+import json, os, re, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
 
 
@@ -23,24 +24,42 @@ def lock(f):
     except OSError: return False
 
 
+def free_gb():
+    if os.name != 'nt': return int(re.search(r'MemAvailable:\s+(\d+)', Path('/proc/meminfo').read_text())[1]) / 2**20
+    import ctypes
+    m = (ctypes.c_uint64 * 8)(); ctypes.c_uint32.from_buffer(m).value = 64; ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)); return m[2] / 2**30
+
+
+def room(need, patience):
+    """Waits for `need` GB of free memory. After `patience` seconds it goes on anyway: a job that never starts helps nobody."""
+    t0 = said = time.monotonic(); first = True
+    while (now := free_gb()) < need and time.monotonic() - t0 < patience:
+        if first or time.monotonic() - said > 60: said = time.monotonic(); print(f"xotira kutilmoqda: {now:.1f} GB bo'sh, {need:g} GB kerak", flush=True); first = False
+        time.sleep(2)
+
+
 def start(command, f):
     """If this process is killed, its job must not keep the card while the next one starts."""
-    if os.name != 'nt': return subprocess.Popen(command, pass_fds=[f.fileno()])  # the job holds the same lock until it ends
+    env = {**os.environ, 'UZ3D_IN_QUEUE': '1'}
+    if os.name != 'nt': return subprocess.Popen(command, env=env, pass_fds=[f.fileno()])  # the job holds the same lock until it ends
     import ctypes
     from ctypes import wintypes as w
     k = ctypes.WinDLL('kernel32', use_last_error=True); k.CreateJobObjectW.restype = w.HANDLE; k.CreateJobObjectW.argtypes = [w.LPVOID, w.LPCWSTR]; k.SetInformationJobObject.argtypes = [w.HANDLE, ctypes.c_int, w.LPVOID, w.DWORD]; k.AssignProcessToJobObject.argtypes = [w.HANDLE, w.HANDLE]
     info = (ctypes.c_byte * 144)(); ctypes.c_uint32.from_buffer(info, 16).value = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE in the extended limits
-    job = k.CreateJobObjectW(None, None); p = subprocess.Popen(command)
+    job = k.CreateJobObjectW(None, None); p = subprocess.Popen(command, env=env)
     if not (job and k.SetInformationJobObject(job, 9, info, 144) and k.AssignProcessToJobObject(job, int(p._handle))): p.kill(); raise ctypes.WinError(ctypes.get_last_error())
     return p  # the job handle stays open on purpose: Windows closes it, and kills the job, when this process ends
 
 
 def run(base, who, command):
+    if os.name == 'nt': command = [shutil.which(command[0]) or command[0], *command[1:]]  # pnpm and npx are .cmd files there
+    if os.environ.get('UZ3D_IN_QUEUE'): return subprocess.run(command).returncode
     f = open(base / 'gpu.lock', 'a+b'); info = base / 'gpu.json'; t0 = said = time.monotonic(); waited = False
     while not lock(f):
         if not waited or time.monotonic() - said > 60: said = time.monotonic(); print(f'navbat: hozir {holder(info)}, kutildi {said - t0:.0f} s', flush=True); waited = True
         time.sleep(1)
     try:
+        room(float(os.environ.get('UZ3D_NEED_GB', 5)), float(os.environ.get('UZ3D_PATIENCE', 900)))
         info.write_text(json.dumps(dict(kim=who, pid=os.getpid(), boshlandi=time.strftime('%Y-%m-%d %H:%M:%S'))), encoding='utf-8'); return start(command, f).wait()
     finally:
         try: info.unlink(missing_ok=True)
@@ -57,7 +76,7 @@ def holder(info):
 
 def check():
     with tempfile.TemporaryDirectory() as t:
-        env = {**os.environ, 'UZ3D_HOME': t}; log = Path(t) / 'log'; job = f"import time;f=open(r'{log}','a');f.write('<');f.flush();time.sleep(.4);f.write('>')"
+        env = {**os.environ, 'UZ3D_HOME': t, 'UZ3D_NEED_GB': '0'}; env.pop('UZ3D_IN_QUEUE', None); log = Path(t) / 'log'; job = f"import time;f=open(r'{log}','a');f.write('<');f.flush();time.sleep(.4);f.write('>')"
         P = [subprocess.Popen([sys.executable, __file__, f'ish {i}', '--', sys.executable, '-c', job], env=env, stdout=subprocess.DEVNULL) for i in range(4)]; [p.wait() for p in P]
         assert log.read_text() == '<>' * 4, log.read_text()  # never two at once
         assert subprocess.run([sys.executable, __file__, 'x', '--', sys.executable, '-c', 'raise SystemExit(7)'], env=env).returncode == 7
@@ -65,6 +84,9 @@ def check():
         assert subprocess.run([sys.executable, __file__, 'x', '--', sys.executable, '-c', job], env=env).returncode == 0; time.sleep(2.5)
         assert log.read_text() in ('<<>', '<><>'), log.read_text()  # Windows: the orphan is killed; Linux: it keeps its place until it ends
         assert 'hech kim' in subprocess.run([sys.executable, __file__, '--kim'], env=env, capture_output=True, text=True).stdout
+        inner = [sys.executable, __file__, 'ichki', '--', sys.executable, '-c', 'raise SystemExit(3)']; assert subprocess.run([sys.executable, __file__, 'tashqi', '--', *inner], env=env, timeout=20).returncode == 3  # no waiting for itself
+        r = subprocess.run([sys.executable, __file__, 'x', '--', sys.executable, '-c', ''], env={**env, 'UZ3D_NEED_GB': '99999', 'UZ3D_PATIENCE': '3'}, capture_output=True, text=True, encoding='utf-8', timeout=30); assert r.returncode == 0 and 'xotira kutilmoqda' in r.stdout, r.stdout + r.stderr
+        assert 0.05 < free_gb() < 4096
     print("sinov: hammasi o'tdi")
 
 
