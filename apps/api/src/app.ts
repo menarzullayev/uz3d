@@ -7,6 +7,7 @@ import { Auth, AuthController, SessionGuard } from './auth.ts';
 import { Db } from './db.ts';
 import { Limit } from './limit.ts';
 import { Moderation, ModerationController } from './moderation.ts';
+import { Privacy, PrivacyController } from './privacy.ts';
 import { configuredIssuers, IdTokens, PROVIDERS } from './providers.ts';
 
 @Controller()
@@ -20,8 +21,8 @@ class HealthController {
 }
 
 @Module({
-  controllers: [HealthController, AuthController, ModerationController],
-  providers: [Db, Auth, SessionGuard, Moderation],
+  controllers: [HealthController, AuthController, ModerationController, PrivacyController],
+  providers: [Db, Auth, SessionGuard, Moderation, Privacy],
 })
 class AppModule {}
 

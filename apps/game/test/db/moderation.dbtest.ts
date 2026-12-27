@@ -119,3 +119,11 @@ test('while the rules cannot be read the chat stays closed, and opens when they 
     8000,
   );
 });
+
+test('an account whose removal was asked for is sent away', async () => {
+  const a = await account();
+  const c = await player(a);
+  await db.query(`update iam.account set state = 'deletion_requested' where id = $1`, [a]);
+  await c.error('banned');
+  await until(() => c.ws.readyState === WebSocket.CLOSED, 'the line closes');
+});

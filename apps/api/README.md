@@ -92,6 +92,31 @@ select a.id, r.id from iam.account a, iam.role r where a.public_code = '<kod>' a
 `accounts.google.com` va `oauth.telegram.org` ga ruxsat, `Cross-Origin-Opener-Policy` esa `same-origin` bölmasligi
 kerak.
 
+## Şaxsiy ma'lumot
+
+| Sörov                             | Javob                                                                                   |
+| --------------------------------- | --------------------------------------------------------------------------------------- |
+| `GET /me/export`                  | o'yinçi haqida saqlangan hamma narsa (JSON); soatiga 3 marta                            |
+| `POST /me/delete`                 | `{confirm:"<öz kodi>"}` → `{due}`: hamma seans yopiladi                                 |
+| `GET /me/identities`              | kiriş usullari                                                                          |
+| `DELETE /me/identities/:provider` | `204`; oxirgisini va jazo amal qilayotganda uzib bölmaydi; boşqa seanslar yopiladi      |
+| `POST /auth/logout-all`           | `204`, hamma joydan çiqiş                                                               |
+| `GET /me/consents`                | har turdagi eng yangi matn va rozilik                                                   |
+| `POST`, `DELETE /me/consents/:id` | rozilik berildi / qaytarib olindi; bolalar roziligini (`minor`) bu yerda berib bölmaydi |
+
+Export, öçiriş va uziş uçun kirgan akkauntda seans 10 daqiqadan yangi bölişi kerak (`403 sign in again first`).
+
+**Öçiriş.** Kirgan o'yinçida 14 kun muhlat: şu muddatda yana kirsa, bekor böladi (javobda `restored:true`).
+Mehmonda 1 soat. Keyin: kiriş usullari, seanslar, ism, tuğilgan sana, bloklar, turgan joyi va mulki öçiriladi,
+yoş tekşiruvi va ariza matnlari tozalanadi. Akkaunt qatori nomsiz qoladi: pul yozuvlari, roziliklar, şikoyat va
+jazolar unga bog'langan. Jazo amalda bölsa, kiriş usuli jazo tugaguncha saqlanadi.
+
+**Muddatlar** (API har soatda özi bajaradi): öynamagan va 30 kun kelmagan mehmon öçiriladi; tugagan seans 30
+kundan keyin; yopilgan şikoyat va ariza matni 1 yildan keyin. Pul, tajriba va amallar jurnali saqlanadi.
+
+Rozilik matnlari hali yöq (yuridik matnni egasi beradi): `iam.consent_document` ga çop etilgani qöşilguncha
+röyxat böş.
+
 ## Sozlamalar
 
 | Özgaruvçi              | Qayerda   | Nima                                                    |
@@ -107,6 +132,7 @@ kerak.
 | `API_GUEST_LIMIT`      | API       | bitta tarmoqdan 10 daqiqada yangi mehmon, odatda 30     |
 | `API_GUEST_LIMIT_ALL`  | API       | hammadan 10 daqiqada, odatda 3000                       |
 | `API_REPORT_LIMIT`     | API       | bitta akkauntdan 10 daqiqada şikoyat, odatda 10         |
+| `API_EXPORT_LIMIT`     | API       | bitta akkauntdan soatiga export, odatda 3               |
 | `API_PORT`, `API_HOST` | API       | odatda 4600, 127.0.0.1                                  |
 
 Kalit juftini yasaş (ekranga çiqmaydi, faylga qoşiladi):

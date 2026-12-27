@@ -22,7 +22,7 @@ export function moderationFeature(o: { url?: string; everySeconds?: number } = {
 
   const read = async (accounts: string[]) => {
     if (!pool || !accounts.length) return;
-    const [sanctions, blocks] = await Promise.all([
+    const [sanctions, blocks, gone] = await Promise.all([
       pool.query<{ account_id: string; kind: string }>(
         `select account_id, kind from social.sanction
          where account_id = any($1::uuid[]) and revoked_at is null and active @> now()`,
@@ -30,6 +30,11 @@ export function moderationFeature(o: { url?: string; everySeconds?: number } = {
       ),
       pool.query<{ account_id: string; blocked_id: string }>(
         'select account_id, blocked_id from iam.block where account_id = any($1::uuid[])',
+        [accounts],
+      ),
+      // the owner has asked for the account to be removed: whoever still plays on it stops
+      pool.query<{ id: string }>(
+        `select id from iam.account where id = any($1::uuid[]) and state in ('deletion_requested', 'deleted')`,
         [accounts],
       ),
     ]);
@@ -40,6 +45,7 @@ export function moderationFeature(o: { url?: string; everySeconds?: number } = {
       r.muted ||= kind === 'text_mute';
     }
     for (const b of blocks.rows) rules.get(b.account_id)!.blocked.add(b.blocked_id);
+    for (const { id } of gone.rows) rules.get(id)!.banned = true;
   };
   /** The line is closed; asking for a new ticket then says that the account may not play. */
   const enforce = () => {
