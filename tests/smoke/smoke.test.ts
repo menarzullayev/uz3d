@@ -61,10 +61,16 @@ describe('smoke', () => {
       const name = await page.locator('#car').textContent();
       // The new car must really be fetched, not only its name shown.
       const fine = page.waitForResponse(/\/assets\/cars\/hero-[a-z]+-[a-z0-9]+\.glb$/, { timeout: 30_000 });
-      await page.locator('#car').dispatchEvent('click');
+      // as a player would: a button that is not on the screen is pressed from the menu
+      const press = async (id: string) => {
+        if (await page.locator(`#${id}`).isVisible()) return page.locator(`#${id}`).click();
+        await page.locator('#menu').click();
+        await page.locator(`[data-for="${id}"]`).click();
+      };
+      await press('car');
       await fine;
       await page.waitForFunction((was) => document.getElementById('car')!.textContent !== was, name);
-      await page.locator('#paint').dispatchEvent('click');
+      await press('paint');
     }),
   );
 
