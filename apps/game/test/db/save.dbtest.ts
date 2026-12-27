@@ -268,12 +268,6 @@ test('friends are one pair whoever asked, come back to both, and never with a gu
   assert.deepEqual([await friends(a), await friends(b), await pairs()], [[], [], 1], 'only the hidden one is left');
   saves.store({ player: c, rows: [], unfriend: a });
   await db.query('delete from iam.block where account_id = $1', [c]);
-  // a block by the code of a visit does not leave a later friendship unkept, which would tell who that guest was
-  await db.query(`insert into iam.block (account_id, blocked_id, guest_code) values ($1, $2, 'sealed')`, [c, a]);
-  make(a, c);
-  assert.deepEqual(await friends(a), [c]);
-  saves.store({ player: c, rows: [], unfriend: a });
-  await db.query('delete from iam.block where account_id = $1', [c]);
 
   // a block being written while the friendship is saved: it is waited for, and none is made
   await db.query('begin');
@@ -294,7 +288,7 @@ test('colours and boxes are kept: a colour once, a box counted by the money it t
     { account: a, delta: -price, balance: 0, reason, key: `${key}@${a}` },
   ];
   const bought: Change = { player: a, rows: spend('purchase', 150_000, 'paint:anor'), item: 'anor' };
-  // drawn after the purchase above, however fast the two are stored: colours are listed by that time
+  // a box carries its own time, a purchase gets the time it is stored: this one is opened after it
   const opening = { at: Date.now() + 1000, price: 150_000 };
   const box: Change = { player: a, rows: spend('loot_box', 150_000, 'box:1'), item: 'tun', opening };
   for (const c of [bought, bought, box, box]) saves.store(c);

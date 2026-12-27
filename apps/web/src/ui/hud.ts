@@ -132,6 +132,8 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
     ctx.find('link')?.on('play', ({ events }) => {
       for (const e of events) {
         if (e.type === 'album') found = new Set(e.places.filter((p) => p.found).map((p) => p.code));
+        // one reached just now shows on the map without joining again
+        if (e.type === 'found') found = new Set([...found, e.code]);
         if (e.type === 'friends') map.friends(e.list.map((f) => [f.x, f.z]));
         // said again on every join, and friends after it: the marks of before are gone
         if (e.type === 'me') map.friends([]);
@@ -145,11 +147,11 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
     const link = ctx.find('link');
     const travel =
       link?.state === 'in' && !player.onFoot
-        ? { found, go: (code: string) => link.send({ type: 'play', cmd: { type: 'travel', code } }) }
+        ? { go: (code: string) => link.send({ type: 'play', cmd: { type: 'travel', code } }) }
         : undefined;
     void openOnce(
       () => import('./map.tsx'),
-      (m) => m.openMap({ lang, streets, car, waypoint, travel }),
+      (m) => m.openMap({ lang, streets, car, waypoint, been: found, travel }),
     );
   };
   const button = byId('map-open');

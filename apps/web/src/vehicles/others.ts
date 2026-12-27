@@ -158,7 +158,8 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
       const lamped = !!(flags & Flag.Lights) && r.look.kind !== 'parked';
       const { paint } = r.look,
         { spin, steer: turn } = wheels;
-      list.push({ kind, at: car, paint, plate, spin, steer: turn, width, height, lamps: lamped });
+      const { damage } = r.look;
+      list.push({ kind, at: car, paint, plate, damage, spin, steer: turn, width, height, lamps: lamped });
       if (flags) light(kind, car, flags);
       if (night && flags & Flag.Lights && r.look.kind !== 'parked') lit.push({ kind, at: car, away: away(car) });
     }
