@@ -1,8 +1,9 @@
 // Streams the tiles of the city around the camera and provides what driving needs from the logic files.
-import { type CityManifest, cityManifest, drawPath, type Layer, type TileId, tileBounds, tileKey } from '@uz3d/core';
+import { drawPath, type Layer, type TileId, tileBounds, tileKey } from '@uz3d/core';
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { readManifest } from '../engine/city.ts';
 import type { Ctx } from '../engine/feature.ts';
 import { roadMaterial } from './asphalt.ts';
 import { facadeMaterial } from './facades.ts';
@@ -38,9 +39,7 @@ interface Loaded {
 
 export async function startStreaming(ctx: Ctx) {
   const { scene, camera, quality } = ctx.stage;
-  const response = await fetch(`${ASSETS}city/manifest.json`);
-  if (!response.ok) throw new Error('no city tiles: pnpm --filter @uz3d/pipeline-city tiles');
-  const manifest: CityManifest = cityManifest.parse(await response.json());
+  const manifest = await readManifest();
   // The lamps of team art read where the props tiles are.
   ctx.provide('cityManifest', manifest);
   // Unpacking off the main thread, so that a tile that arrives does not hold up a frame.
