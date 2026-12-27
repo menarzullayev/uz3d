@@ -94,7 +94,7 @@ test('a jump to the passenger or to the drop-off is not paid, however long one w
   t.command('ask');
   t.command('accept');
   t.wait(30);
-  t.car.x += 140;
+  t.car.x += 190;
   t.wait(0.1);
   assert.deepEqual([t.job().state, t.job().why], ['failed', 'too-fast']);
 });
@@ -192,4 +192,15 @@ test('the fare grows with the road and has a floor', () => {
   assert.equal(fareFor('delivery', 5000), 17_500);
   assert.equal(tipFor(21_000, 5), 4000);
   assert.equal(tipFor(21_000, 3), 0);
+});
+
+test('a car at its full speed is not taken for a cheat', () => {
+  const t = town();
+  t.wait(5);
+  t.command('ask');
+  t.command('accept');
+  t.drive(t.job().target);
+  // The game's car tops out near 50 m/s; 52 leaves a little for a slope.
+  t.drive(t.job().target, 52);
+  assert.equal(t.job().state, 'done');
 });

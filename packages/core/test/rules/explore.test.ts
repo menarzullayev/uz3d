@@ -75,7 +75,7 @@ test('hopping faster than a car drives finds nothing', () => {
   const p = place('courage-monument');
   Object.assign(t.car, { x: p.x - 600, z: p.z });
   t.wait(400);
-  for (let x = p.x - 600; x < p.x + 600; x += 7.5) {
+  for (let x = p.x - 600; x < p.x + 600; x += 12) {
     t.car.x = x;
     t.step();
   }

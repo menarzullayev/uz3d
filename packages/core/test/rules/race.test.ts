@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { offerJob, type PlayEvent, RACE, sighting, stepJob } from '../../src/rules/index.ts';
+import { streets, town } from './town.ts';
+
+type Town = ReturnType<typeof town>;
+type Driver = { id: number; car: Town['car']; sent: PlayEvent[] };
+const jobOf = (d: Driver) => d.sent.findLast((e) => e.type === 'job')!;
+
+/** Asks, accepts and drives to the start line. */
+function line(t: Town, d: Driver) {
+  const say = (what: 'ask' | 'accept') => t.play.command(d.id, { type: 'job', kind: 'race', do: what }, t.at());
+  say('ask');
+  assert.equal(jobOf(d).state, 'offered');
+  say('accept');
+  t.drive(jobOf(d).target, 12, 0, d.car);
+}
+/** Gate after gate without stopping. */
+function lap(t: Town, d: Driver, speed: number) {
+  while (jobOf(d).state === 'picked_up') t.drive(jobOf(d).target, speed, speed, d.car);
+}
+const one = (t: Town): Driver => ({ id: 1, car: t.car, sent: t.sent });
+
+test('a race starts after the countdown, gates are passed at speed and a medal pays', () => {
+  const t = town();
+  t.wait(5);
+  const d = one(t);
+  line(t, d);
+  assert.equal(jobOf(d).state, 'accepted');
+  assert.ok(jobOf(d).secondsLeft <= RACE.countdownMs / 1000);
+  t.wait(RACE.countdownMs / 1000);
+  assert.equal(jobOf(d).state, 'picked_up');
+  lap(t, d, 30);
+  const done = jobOf(d);
+  assert.equal(done.state, 'done');
+  assert.equal(done.rating, 3, 'gold');
+  assert.equal(done.earned, done.fare);
+  assert.equal(done.place, 1);
+  assert.equal(t.me().balance, done.earned);
+});
+
+test('a slow race wins nothing, and driving off before the start ends it', () => {
+  const t = town();
+  t.wait(5);
+  const d = one(t);
+  line(t, d);
+  t.wait(RACE.countdownMs / 1000);
+  lap(t, d, 9);
+  assert.equal(jobOf(d).state, 'done');
+  assert.equal(jobOf(d).earned, 0);
+  assert.equal(t.me().balance, 0);
+  t.wait(30);
+  line(t, d);
+  d.car.x += 100;
+  t.wait(RACE.countdownMs / 1000);
+  assert.equal(jobOf(d).state, 'failed');
+  assert.equal(jobOf(d).why, 'missed-start');
+});
+
+test('two at the line race the same gates; only the first gets the winner bonus', () => {
+  const t = town();
+  const second = t.enter();
+  t.wait(5);
+  const d = one(t);
+  line(t, d);
+  second.car.x = d.car.x;
+  second.car.z = d.car.z;
+  line(t, second);
+  assert.deepEqual(jobOf(second).target, jobOf(d).target);
+  t.wait(RACE.countdownMs / 1000);
+  assert.equal(jobOf(d).state, 'picked_up');
+  assert.equal(jobOf(second).state, 'picked_up');
+  lap(t, d, 30);
+  lap(t, second, 30);
+  const [a, b] = [jobOf(d), jobOf(second)];
+  assert.deepEqual([a.place, b.place], [1, 2]);
+  assert.equal(a.earned, a.fare + a.tip!);
+  assert.ok(a.tip! > 0);
+  assert.equal(b.tip, 0);
+});
+
+test('a race that has started is not joined', () => {
+  const t = town();
+  const late = t.enter();
+  t.wait(5);
+  const d = one(t);
+  line(t, d);
+  t.wait(RACE.countdownMs / 1000 + 1);
+  assert.equal(jobOf(d).state, 'picked_up');
+  late.car.x = d.car.x;
+  late.car.z = d.car.z;
+  line(t, late);
+  // A race of its own, with its own countdown still to run out.
+  t.wait(RACE.countdownMs / 1000);
+  lap(t, late, 30);
+  assert.equal(jobOf(late).place, 1);
+  assert.equal(jobOf(late).tip, 0);
+});
+
+test('a message that comes late does not skip a gate', () => {
+  let seed = 11;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const job = offerJob('race', 'r', { x: 0, z: 0 }, streets, random, 0)!;
+  const [x, z] = job.dropoff;
+  const car = { x: x - 60, z, speed: 40, yaw: 0, moved: 0 };
+  Object.assign(job, { state: 'picked_up', deadline: 60_000, seen: sighting(car, 0) });
+  assert.equal(stepJob(job, car, 100), false);
+  car.x = x + 60;
+  assert.equal(stepJob(job, car, 3000), true);
+  assert.equal(job.leg, 1);
+});

@@ -22,7 +22,9 @@ import {
   type Job,
   jobLive,
   jobReward,
+  joinRace,
   offerJob,
+  RACE,
   type Sighting,
   sighting,
   stepJob,
@@ -123,6 +125,9 @@ export function createPlay(o: PlayOptions) {
       fare: job.fare,
       secondsLeft: jobLive(job) ? Math.max(0, Math.round((job.deadline - now) / 1000)) : 0,
       ...(job.kind === 'delivery' ? { fragile: job.fragile, condition: Math.round(job.condition) } : {}),
+      ...(job.legs.length > 1 ? { stop: job.leg + 1, stops: job.legs.length } : {}),
+      ...(job.kind === 'bus' ? { passengers: job.passengers } : {}),
+      ...(job.place ? { place: job.place } : {}),
       earned: job.earned,
       rating: job.rating,
       tip: job.tip,
@@ -248,6 +253,16 @@ export function createPlay(o: PlayOptions) {
     o.send(id, [...events, ...(b ? [buildingEvent(seat, b, now)] : []), estateOf(seat, now)]);
   };
 
+  /** Somebody's race near this car that has not started yet. */
+  const openRace = (car: Car, now: number) => {
+    for (const { job } of seats.values()) {
+      if (job?.kind !== 'race' || !jobLive(job) || job.state === 'picked_up') continue;
+      const { startAt } = job.grid!;
+      if ((startAt && now >= startAt) || Math.hypot(car.x - job.pickup[0], car.z - job.pickup[1]) > RACE.join) continue;
+      return job;
+    }
+  };
+
   const ended = (id: number, seat: Seat, job: Job, now: number) => {
     const paid = job.state === 'done' ? reward(book, seat.progress, jobReward(job, seat.player), now) : undefined;
     o.store?.({ player: seat.player, rows: paid?.rows ?? [], xp: paid?.xp, job });
@@ -290,7 +305,10 @@ export function createPlay(o: PlayOptions) {
         if (job && jobLive(job)) return refuse('busy');
         if (now < (nextOffer.get(seat.player) ?? 0)) return refuse('wait');
         nextOffer.set(seat.player, now + BETWEEN_OFFERS);
-        seat.job = offerJob(cmd.kind, o.newId(), seat.car, o.streets, o.random, now);
+        const open = cmd.kind === 'race' ? openRace(seat.car, now) : undefined;
+        seat.job = open
+          ? joinRace(open, o.newId(), seat.car, now)
+          : offerJob(cmd.kind, o.newId(), seat.car, o.streets, o.random, now);
         return seat.job ? o.send(id, [report(seat, seat.job, now)]) : refuse('no-ride-here');
       }
       if (cmd.do === 'accept') {
