@@ -62,6 +62,11 @@ export function startSynth(audio: AudioContext) {
     still() {
       last = 0;
     },
+    /** Nobody is in the car: no motor, no tyres, no wind. */
+    off() {
+      for (const g of [motorGain, tyres, wind]) set(g.gain, 0);
+      last = 0;
+    },
     /** `gas`: the pedal is down. */
     update(speed: number, gas: boolean, motor: Motor, dt: number) {
       const { rpm } = revs(speed, motor);

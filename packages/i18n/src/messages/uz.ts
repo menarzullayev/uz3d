@@ -133,6 +133,7 @@ export default {
   'help.menu': '`Esc`: menyu',
   'help.foot': '`G`: maşinadan tuşiş va miniş',
   'hud.stick.walk': 'Yuriş: bosib turing — oldinga, çapga yoki öngga suring — buriş, pastga torting — orqaga',
+  'hud.clock': 'Şahar vaqti',
   'help.map': '`M`: xarita',
   'map.travel': 'Darhol öşa yerga: ≈{fare} söm',
   'map.zoom_in': 'Yaqinlaştiriş',

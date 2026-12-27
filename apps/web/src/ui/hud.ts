@@ -4,7 +4,7 @@ import { TILE } from '@uz3d/core';
 import { type Lang, translate } from '@uz3d/i18n';
 import type { Ctx } from '../engine/feature.ts';
 import { followTiles } from '../vehicles/tiles.ts';
-import { type Picture, paint, startMap } from './minimap.ts';
+import { clockText, type Picture, paint, startMap } from './minimap.ts';
 import { openOnce } from './open.ts';
 import { boundsOf, overview, tileStreets } from './roads.ts';
 import { bindStick } from './stick.ts';
@@ -140,6 +140,8 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
   });
   // a weak phone draws the small map half as often
   const every = ctx.stage.quality.tier === 'low' ? EVERY * 2 : EVERY;
+  const clock = byId('clock');
+  const time = clock.querySelector('time')!;
   let waited = every;
   // the keys are told for a minute of driving and a minute of walking; then the corner is the city's and the menu has them
   const help = byId('help');
@@ -156,5 +158,8 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
     // nothing is heard off the line, so where friends were says nothing any more
     if (ctx.find('link')?.state !== 'in') map.friends([]);
     map.draw(player.position.x, player.position.z, player.yaw);
+    const now = clockText(ctx.stage.day.hour);
+    if (time.textContent !== now) time.textContent = now;
+    clock.hidden = false;
   };
 }
