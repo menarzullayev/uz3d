@@ -2,7 +2,7 @@
  * Cuts the city into the tiles of packages/core/src/tile.ts.
  *   pnpm --filter @uz3d/pipeline-city tiles
  * Reads terrain.*, buildings.ndjson, roads.json and areas.json of <assets>/build/city, writes <assets>/city/<version>/ (drawn GLB
- * files of five levels, logic JSON of level 0, signs.json), <assets>/city/manifest.json, <assets>/city/<version>/index.bin
+ * files of five levels, logic JSON of level 0, signs.json, metro.json), <assets>/city/manifest.json, <assets>/city/<version>/index.bin
  * and <assets>/build/city/tiles.stats.json.
  */
 import fs from 'node:fs';
@@ -50,6 +50,7 @@ import {
 } from './mesh.ts';
 import { written } from './names.ts';
 import { writeOverview } from './overview.ts';
+import { pavilions } from './pavilions.ts';
 import { covered, plant, SPECIES, type Tree, treeless } from './plant.ts';
 import { area, centroid } from './shapes.ts';
 import { hang } from './signs.ts';
@@ -515,7 +516,15 @@ async function main() {
   // As they are drawn: no footway runs over a metro entrance. Who walks still has the whole way, in the logic tiles.
   const places = fileURLToPath(new URL('../../../assets/places/', import.meta.url));
   // Every door one walks through is an entrance: no footway and no tree right before it.
-  flat.entrances = [...(flat.entrances ?? []), ...doorSteps(places)];
+  const mapped = flat.entrances ?? [];
+  // Team art's plain pavilion over every entrance that no named place covers with its own.
+  const named = outlines(places).map((ring): [number, number, number] => {
+    const [x, z] = [0, 1].map((k) => ring.reduce((sum, p) => sum + p[k], 0) / ring.length);
+    return [x, z, Math.max(...ring.map((p) => Math.hypot(p[0] - x, p[1] - z)))];
+  });
+  const metro = pavilions(mapped, named, roads, buildings, (x, z) => meshHeight(grid, 0, x, z));
+  // A pavilion moved back from its street takes no footway and no tree under its roof either.
+  flat.entrances = [...mapped, ...metro.flatMap(([x, , z]) => [x, z]), ...doorSteps(places)];
   const keep = entranceRings(flat.entrances, outlines(places));
   const drawn = roads.flatMap((r) => (r.drive || r.bridge || r.tunnel ? [r] : clearWay(r, keep)));
   const spans = drawn.map((r) => extent(r.line));
@@ -682,6 +691,16 @@ async function main() {
   );
   console.log(`${signs.length} signs of ${flat.shops?.length ?? 0} shops and services`);
   write(`city/${aside}/signs.json`, JSON.stringify({ signs }));
+  console.log(`${metro.length} metro pavilions at ${mapped.length / 2} entrances`);
+  write(`city/${aside}/metro.json`, JSON.stringify({ pavilions: metro }));
+  /** By level 0 tile, two round posts a pavilion: nothing drives or walks through it. */
+  const solid = new Map<string, [number, number][]>();
+  for (const [x, , z, nx, nz] of metro)
+    for (const end of [-1.2, 1.2]) {
+      const at: [number, number] = [x + nx * end, z + nz * end];
+      const key = tileKey(tileAt(...at));
+      solid.set(key, [...(solid.get(key) ?? []), at]);
+    }
 
   const logic = logicTiles(roads, buildings, graph);
   const stood = piers(grid, roads);
@@ -691,11 +710,12 @@ async function main() {
     const { x, z } = tileBounds(t);
     const tile = tileLogic.parse({
       buildings: own?.buildings ?? [],
-      // Trunks, lamp posts and bridge pillars, so that nothing drives or walks through them.
+      // Trunks, lamp posts, bridge pillars and metro pavilions, so that nothing drives or walks through them.
       posts: [
         ...(planted.get(tileKey(t)) ?? []).flatMap((p) => [round(p.x - x), round(p.z - z), 0.3]),
         ...(lit.get(tileKey(t)) ?? []).flatMap((p) => [round(p.x - x), round(p.z - z), 0.15]),
         ...(stood.get(tileKey(t)) ?? []).flatMap((p) => [round(p.x - x), round(p.z - z), 0.7]),
+        ...(solid.get(tileKey(t)) ?? []).flatMap(([px, pz]) => [round(px - x), round(pz - z), 2.2]),
       ],
       roads: own?.roads ?? [],
       turns: own?.turns ?? [],
