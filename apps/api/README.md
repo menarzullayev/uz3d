@@ -84,6 +84,14 @@ insert into iam.account_role (account_id, role_id)
 select a.id, r.id from iam.account a, iam.role r where a.public_code = '<kod>' and r.code = 'moderator';
 ```
 
+## Menyular uçun akkaunt xizmati
+
+`ctx.find('account')` (`apps/web/src/net/account.ts`): `me()`, `declareAge()`, `logout()`, `google(element, done)`,
+`telegram(done)`. Sahifa `VITE_GOOGLE_CLIENT_ID`, `VITE_TELEGRAM_CLIENT_ID` bilan qurilmasa şu kiriş öçiq
+(`providers` da yöq). Provayder kutubxonasi faqat kiriş soralganda yuklanadi: sahifada CSP bölsa
+`accounts.google.com` va `oauth.telegram.org` ga ruxsat, `Cross-Origin-Opener-Policy` esa `same-origin` bölmasligi
+kerak.
+
 ## Sozlamalar
 
 | Özgaruvçi              | Qayerda   | Nima                                                    |

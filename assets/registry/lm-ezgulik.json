@@ -1,0 +1,91 @@
+{
+  "code": "lm-ezgulik",
+  "kind": "landmark",
+  "name": {
+    "uz": "Ezgulik arkasi",
+    "ru": "Арка Эзгулик",
+    "en": "Arch of Good Aspirations"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-ezgulik/low-0.glb",
+        "bytes": 30168,
+        "sha256": "da0bae2481def15ae72fcc2e82bb57bfb3d4228f0397c9d47e21c6f3164430c2",
+        "triangles": 2952
+      },
+      {
+        "path": "landmarks/lm-ezgulik/low-1.glb",
+        "bytes": 11148,
+        "sha256": "3f6e049d25196d19ff3f51ab53e5b8d5a6c0c84b7d13c6367a7d421b466fc1e3",
+        "triangles": 924
+      },
+      {
+        "path": "landmarks/lm-ezgulik/low-2.glb",
+        "bytes": 6168,
+        "sha256": "a70ba71a5ffcfcac1f3493da1156cffa9496e8e8ec87bee535d49297ff339a95",
+        "triangles": 344
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-ezgulik/low-0.glb",
+        "bytes": 30168,
+        "sha256": "da0bae2481def15ae72fcc2e82bb57bfb3d4228f0397c9d47e21c6f3164430c2",
+        "triangles": 2952
+      },
+      {
+        "path": "landmarks/lm-ezgulik/low-1.glb",
+        "bytes": 11148,
+        "sha256": "3f6e049d25196d19ff3f51ab53e5b8d5a6c0c84b7d13c6367a7d421b466fc1e3",
+        "triangles": 924
+      },
+      {
+        "path": "landmarks/lm-ezgulik/low-2.glb",
+        "bytes": 6168,
+        "sha256": "a70ba71a5ffcfcac1f3493da1156cffa9496e8e8ec87bee535d49297ff339a95",
+        "triangles": 344
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-ezgulik/low-0.glb",
+        "bytes": 30168,
+        "sha256": "da0bae2481def15ae72fcc2e82bb57bfb3d4228f0397c9d47e21c6f3164430c2",
+        "triangles": 2952
+      },
+      {
+        "path": "landmarks/lm-ezgulik/low-1.glb",
+        "bytes": 11148,
+        "sha256": "3f6e049d25196d19ff3f51ab53e5b8d5a6c0c84b7d13c6367a7d421b466fc1e3",
+        "triangles": 924
+      },
+      {
+        "path": "landmarks/lm-ezgulik/low-2.glb",
+        "bytes": 6168,
+        "sha256": "a70ba71a5ffcfcac1f3493da1156cffa9496e8e8ec87bee535d49297ff339a95",
+        "triangles": 344
+      }
+    ]
+  },
+  "size": [141.555, 53.055, 24.839],
+  "place": {
+    "lon": 69.26914254674428,
+    "lat": 41.315810593118165,
+    "yaw": 0,
+    "replaces": []
+  },
+  "source": [
+    {
+      "title": "Arch of Good Aspirations (own model, pipeline/assets/make/ezgulik.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    }
+  ]
+}
