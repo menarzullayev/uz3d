@@ -27,6 +27,8 @@ const BYTES_PER_TRIANGLE = 60;
 const AT_ONCE = 6;
 /** A tile that did not arrive is asked for again after this many seconds. */
 const RETRY = 15;
+/** A request that hangs would hold one of the few places for ever, milliseconds. */
+const TIMEOUT = 20_000;
 /** The physics is built once, so its walls cover this far around the start, metres. */
 const SOLID = 1500;
 
@@ -42,6 +44,11 @@ export async function startStreaming(ctx: Ctx) {
   if (!response.ok) throw new Error('no city tiles: pnpm --filter @uz3d/pipeline-city tiles');
   const manifest: CityManifest = cityManifest.parse(await response.json());
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const get = async (path: string) => {
+    const response = await fetch(ASSETS + path, { signal: AbortSignal.timeout(TIMEOUT) });
+    if (!response.ok) throw new Error(`${response.status} ${path}`);
+    return response;
+  };
   const materials: Record<(typeof DRAWN)[number], THREE.Material> = {
     terrain: new THREE.MeshStandardMaterial({ color: 0x8f8a74, roughness: 1 }),
     buildings: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
@@ -75,7 +82,8 @@ export async function startStreaming(ctx: Ctx) {
       DRAWN.map(async (layer) => {
         const row = manifest.layers[layer]?.[key];
         if (!row) return;
-        const gltf = await loader.loadAsync(ASSETS + drawPath(layer, t, manifest.version));
+        const file = await (await get(drawPath(layer, t, manifest.version))).arrayBuffer();
+        const gltf = await loader.parseAsync(file, '');
         gltf.scene.traverse((o) => {
           if (!(o instanceof THREE.Mesh)) return;
           o.material = materials[layer];
@@ -137,7 +145,7 @@ export async function startStreaming(ctx: Ctx) {
       far: quality.far,
       detail,
     };
-    const next = plan(view, exists, (key) => loaded.has(key));
+    const next = plan(view, exists, (key) => loaded.has(key), shown);
     wanted = next.load;
     shown = new Set(next.show.map(tileKey));
     for (const [key, tile] of loaded) {
@@ -146,7 +154,7 @@ export async function startStreaming(ctx: Ctx) {
     }
     for (const key of evict(
       [...loaded].map(([key, t]) => [key, t.bytes, t.used]),
-      shown,
+      new Set([...shown, ...next.keep]),
       budget,
     ))
       unload(key);
@@ -155,7 +163,8 @@ export async function startStreaming(ctx: Ctx) {
 
   const city = await startLogic(manifest);
   ctx.provide('world', city);
-  // The first picture waits for the ground around the start.
+  // The first picture waits for the ground around the middle of the city.
+  // shortcut: driving may place the car a few hundred metres away, where detail arrives a moment later.
   camera.position.set(0, 30, 0);
   refresh();
   while (wanted.some((t) => distance(t, 0, 0) < 300 && !resting(tileKey(t)))) {
@@ -208,7 +217,7 @@ async function startLogic(manifest: CityManifest): Promise<World> {
   const near = manifest.logic.map(parseTileKey).filter((t) => distance(t, 0, 0) < SOLID);
   const tiles = await Promise.all(
     near.map(async (t) => {
-      const response = await fetch(ASSETS + logicPath(t, manifest.version));
+      const response = await fetch(ASSETS + logicPath(t, manifest.version), { signal: AbortSignal.timeout(TIMEOUT) });
       if (!response.ok) throw new Error(`no logic for tile ${tileKey(t)}`);
       return [tileBounds(t), (await response.json()) as TileLogic] as const;
     }),

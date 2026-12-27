@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parentTile, type TileId, tileBounds, tileKey } from '@uz3d/core';
+import { parentTile, parseTileKey, type TileId, tileBounds, tileKey } from '@uz3d/core';
 import { distance, evict, plan, type View } from '../../src/world/select.ts';
 
 const view: View = { x: 100, z: 100, dx: 1, dz: 0, far: 3000, detail: 1.5 };
@@ -85,4 +85,39 @@ test('over the budget the longest unused go first, never what is drawn', () => {
   assert.deepEqual(evict(loaded, new Set(['d']), 250), ['a', 'c']);
   assert.deepEqual(evict(loaded, new Set(['a', 'b', 'c', 'd']), 0), []);
   assert.deepEqual(evict(loaded, new Set(), 400), []);
+});
+
+test('a late tile far away leaves its own gap and takes no detail from the camera', () => {
+  const full = plan(view, everywhere, everywhere).show;
+  const drawn = new Set(full.map(tileKey));
+  const late = full
+    .filter((t) => t.level < 4)
+    .sort((a, b) => distance(b, view.x, view.z) - distance(a, view.x, view.z))[0];
+  // The tile, what lies under it and everything between it and the block of 4 km are not there.
+  const under = (t: TileId) => {
+    while (t.level < late.level) t = parentTile(t);
+    return tileKey(t) === tileKey(late);
+  };
+  const missing = new Set([tileKey(late)]);
+  for (let t = late; t.level < 3; ) {
+    t = parentTile(t);
+    missing.add(tileKey(t));
+  }
+  const next = plan(view, everywhere, (key) => !missing.has(key) && !under(parseTileKey(key)), drawn);
+  apart(next.show);
+  assert.equal(next.show.find((t) => distance(t, view.x, view.z) === 0)?.level, 0);
+  assert.equal(next.show.length, full.length - 1);
+  assert.ok(next.load.some((t) => tileKey(t) === tileKey(late)));
+});
+
+test('what is loaded is drawn even when it covers only a part, and what the view wants is kept', () => {
+  const far: View = { ...view, detail: 0.01, x: -5000, z: 100 };
+  const child = { level: 3, ix: -2, iz: 0 };
+  const partial = plan(far, everywhere, (key) => key === tileKey(child));
+  assert.ok(partial.show.some((t) => tileKey(t) === tileKey(child)));
+  // All but one near tile: the loaded ones wait behind their parent and must not be thrown away.
+  const missing = tileKey({ level: 0, ix: 0, iz: 0 });
+  const held = plan(view, everywhere, (key) => key !== missing);
+  assert.ok(held.keep.has(tileKey({ level: 0, ix: 1, iz: 0 })));
+  assert.ok(!held.show.some((t) => tileKey(t) === tileKey({ level: 0, ix: 1, iz: 0 })));
 });
