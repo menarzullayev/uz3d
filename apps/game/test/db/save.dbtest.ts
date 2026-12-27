@@ -308,3 +308,39 @@ test('colours and boxes are kept: a colour once, a box counted by the money it t
   assert.equal((await rows(`select 1 from game.inventory_log where player_id = (${player})`, [a])).length, 2);
   await saves.close();
 });
+
+test('a box opening is written with what it was drawn from, once, under the published odds of its table', async () => {
+  const [a, b] = [await account(), await account()];
+  await db.query(`update iam.account set state = 'active' where id = any($1)`, [[a, b]]);
+  const saves = await openSaves(url, file('boxes'));
+  assert.equal(saves.keepsOpenings, true);
+  const open = (player: string, code: 'anor' | 'tun', opening: object) => {
+    const key = `box:${player}:${randomUUID()}`;
+    const rows = [
+      { account: player, delta: 1000, balance: 1000, reason: 'reward' as const, key: `${key}:start` },
+      { account: player, delta: -150, balance: 850, reason: 'loot_box' as const, key },
+    ];
+    const change = { player, rows, item: code, opening: { at: Date.now(), price: 150, ...opening } };
+    saves.store(change);
+    return change;
+  };
+  const drawn = { table: 'aaaa0001', roll: 0.25, pool: ['anor', 'tun'], code: 'anor' };
+  const first = open(a, 'anor', drawn);
+  saves.store(first);
+  open(b, 'tun', { ...drawn, roll: 0.99999999999, code: 'tun' });
+  const got = (await saves.load(a))!.openings!;
+  assert.deepEqual(got, [{ at: got[0].at, price: 150, ...drawn }]);
+  assert.equal((await saves.load(b))!.openings![0].price, 150);
+  const [odds] = await rows(
+    `select count(distinct v.id)::int as versions, sum(d.probability)::text as total, bool_and(v.published_at is not null) as out,
+            (select count(*)::int from game.loot_opening) as openings
+     from game.loot_box_version v join game.loot_drop d on d.box_version_id = v.id where v.table_hash = 'aaaa0001'`,
+    [],
+  );
+  assert.deepEqual(odds, { versions: 1, total: '1.00000000', out: true, openings: 2 });
+  // as the rules of today hand it over, without the draw: the money and the colour are kept, no opening is made up
+  open(a, 'tun', {});
+  const after = (await saves.load(a))!;
+  assert.deepEqual([after.items!.toSorted(), after.openings!.length], [['anor', 'tun'], 2]);
+  await saves.close();
+});
