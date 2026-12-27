@@ -9,6 +9,7 @@ import type { Feature } from '../engine/feature.ts';
 import { createAlbum } from './album.ts';
 import { createEstateCard } from './estate.ts';
 import { ribbon } from './ribbon.ts';
+import { createFriendsCard } from './social.ts';
 
 type Job = Extract<PlayEvent, { type: 'job' }>;
 type Goal = Extract<PlayEvent, { type: 'goal' }>;
@@ -146,6 +147,7 @@ const play: Feature = {
 
     const album = createAlbum(ctx, panel, t, send, say);
     const estate = createEstateCard(ctx, panel, t, send);
+    const friends = createFriendsCard(ctx, panel, t, send, say);
 
     /** Where to go and what to do: the running job, else a newcomer's next step. */
     const point = () => {
@@ -156,16 +158,27 @@ const play: Feature = {
       hint.textContent = said === key ? '' : said; // nothing rather than a bare key, until `ui` has the text
     };
 
+    /** Puts marker and route on the ground. Only the tiles around the player know their height, so this is done again and again. */
+    let layAt = 0;
+    const lay = () => {
+      const player = ctx.find('player');
+      const height = ctx.find('ground') ?? (() => undefined);
+      // Away from the car, or before its tile has come, the player's own height is the best guess.
+      const here = player ? (height(player.position.x, player.position.z) ?? player.position.y - 0.6) : 0;
+      if (job) marker.position.set(job.target[0], height(job.target[0], job.target[1]) ?? here, job.target[1]);
+      line.geometry.dispose();
+      line.geometry = ribbon(job?.route ?? [], 1.8, height, here);
+      layAt = performance.now() + 3000;
+    };
+
     const show = (next: Job | undefined) => {
       job = next;
       deadline = performance.now() + (job?.secondsLeft ?? 0) * 1000;
       if (job) {
-        marker.position.set(job.target[0], 0, job.target[1]);
         beam.color.set(job.state === 'picked_up' ? 0x3fd07a : 0xffc53d);
         road.color.copy(beam.color);
       }
-      line.geometry.dispose();
-      line.geometry = ribbon(job?.route ?? [], 1.8, 0.3);
+      lay();
       point(); // a job that has ended is still `job` for its message, but has nowhere to go to
       draw();
     };
@@ -203,6 +216,7 @@ const play: Feature = {
         if (e.type === 'job') show(e);
         album.hear(e);
         estate.hear(e);
+        friends.hear(e);
       }
     });
     show(undefined); // the server introduces the player when the connection is made, and again after every reconnect
@@ -221,11 +235,13 @@ const play: Feature = {
       panel.hidden = !known || link.state !== 'in';
       album.tick(now, !panel.hidden);
       estate.tick();
+      friends.tick();
       if (toast.textContent && now > toastUntil) toast.textContent = '';
       // Without a line the job is not known to be running; the server says so again after a reconnect.
       if (job && link.state !== 'in') show(undefined);
       const player = ctx.find('player');
       if (!live(job) || !player) return;
+      if (now > layAt) lay();
       const dx = job!.target[0] - player.position.x;
       const dz = job!.target[1] - player.position.z;
       // Positive yaw turns left on screen, positive CSS rotation turns right.

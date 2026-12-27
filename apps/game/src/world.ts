@@ -93,8 +93,23 @@ export class World {
   }
   remove(id: number) {
     const car = this.bodies.get(id)?.car;
-    if (car) this.bodies.delete(car.id);
+    if (car) this.drop(car.id);
+    this.drop(id);
+  }
+
+  /** The bodies taken out since this was last asked: whoever knew them is to be told. */
+  takeLeft(): Body[] {
+    const { left } = this;
+    this.left = [];
+    return left;
+  }
+
+  private left: Body[] = [];
+  private drop(id: number) {
+    const b = this.bodies.get(id);
+    if (!b) return;
     this.bodies.delete(id);
+    this.left.push(b);
   }
 
   /** Getting out leaves the car standing there for everybody. Getting in works only beside it, until then one stays on foot. */
