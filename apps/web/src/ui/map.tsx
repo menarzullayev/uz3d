@@ -32,7 +32,8 @@ function CityMap({ lang, streets, car, waypoint, travel, onClose }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const choice = useRef<HTMLDivElement>(null);
-  const [box] = useState(() => boundsOf(streets));
+  // the car is always on the map, also when only the streets around the start are known
+  const [box] = useState(() => boundsOf([...streets, { p: [car.x, car.z], width: 0 }]));
   const [view, setView] = useState(() => firstView(box, car));
   const press = useRef<{ x: number; y: number; view: View }>(undefined);
   const dragged = useRef(false);
@@ -140,7 +141,8 @@ function CityMap({ lang, streets, car, waypoint, travel, onClose }: Props) {
     const element = canvas.current!;
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
-      setView((v) => zoomed(v, e.deltaY > 0 ? 1.5 : 1 / 1.5, box));
+      // by how far it turned: a trackpad sends many small steps, and sideways ones that are no zoom
+      if (e.deltaY) setView((v) => zoomed(v, Math.exp(e.deltaY * (e.deltaMode ? 0.14 : 0.004)), box));
     };
     element.addEventListener('wheel', wheel, { passive: false });
     return () => element.removeEventListener('wheel', wheel);
@@ -152,7 +154,9 @@ function CityMap({ lang, streets, car, waypoint, travel, onClose }: Props) {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (places[0]) mark([places[0].x, places[0].z], places[0].reach);
+            if (!places[0]) return;
+            mark([places[0].x, places[0].z], places[0].reach);
+            setView(centred(view, places[0].x, places[0].z, box));
           }}
         >
           <label className="uz-field">
@@ -173,24 +177,25 @@ function CityMap({ lang, streets, car, waypoint, travel, onClose }: Props) {
           role="img"
           aria-label={t('map.picture')}
           onPointerDown={(e) => {
+            if (!e.isPrimary || e.button !== 0) return; // one finger or the left button drags
             press.current = { x: e.clientX, y: e.clientY, view };
             dragged.current = false;
             e.currentTarget.setPointerCapture(e.pointerId);
           }}
           onPointerMove={(e) => {
             const from = press.current;
-            if (!from) return;
+            if (!from || !e.isPrimary) return;
             const [dx, dy] = [e.clientX - from.x, e.clientY - from.y];
             if (!dragged.current && Math.hypot(dx, dy) < DRAG) return;
             dragged.current = true;
             const k = e.currentTarget.clientWidth / from.view.span;
             setView(centred(from.view, from.view.x - dx / k, from.view.z - dy / k, box));
           }}
-          onPointerUp={() => {
-            press.current = undefined;
+          onPointerUp={(e) => {
+            if (e.isPrimary) press.current = undefined;
           }}
-          onPointerCancel={() => {
-            press.current = undefined;
+          onPointerCancel={(e) => {
+            if (e.isPrimary) press.current = undefined;
           }}
           onClick={(e) => {
             if (dragged.current) return;
