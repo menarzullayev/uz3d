@@ -21,6 +21,12 @@ const byId = (id: string) => document.getElementById(id)!;
 
 /** Returns what to call before every frame. */
 export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
+  // the buttons wrap into two rows on a narrow phone: what hangs below them starts where they end (hud.css)
+  const top = byId('top');
+  new ResizeObserver(() =>
+    document.documentElement.style.setProperty('--uz-under-top', `${top.getBoundingClientRect().bottom + 8}px`),
+  ).observe(top);
+
   const pad = byId('stick');
   const ring = byId('ring');
   bindStick(pad, ring, byId('knob'));
