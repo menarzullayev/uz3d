@@ -7,7 +7,7 @@ import { called } from '../../src/ui/near.ts';
 const setup = () => {
   const page = new Window();
   page.document.body.innerHTML =
-    '<div id="box"><button type="button" hidden></button><div id="log"></div><form hidden><input><button></button></form><div id="note"></div></div>';
+    '<div id="box"><button type="button" hidden></button><div id="log"></div><form hidden><input maxlength="200"><span></span><button></button></form><div id="note"></div></div>';
   const q = (s: string) => page.document.querySelector(s) as unknown as never;
   const parts: ChatParts = {
     box: q('#box'),
@@ -16,6 +16,7 @@ const setup = () => {
     form: q('form'),
     input: q('input'),
     note: q('#note'),
+    count: q('span'),
   };
   const sent: string[] = [];
   let line = true;
@@ -151,6 +152,28 @@ test("a line that can be reported is a button, out of the Tab key's way once it 
   assert.equal(line.tabIndex, -1);
   key(page.document.body, 'Enter');
   assert.equal(line.tabIndex, 0);
+});
+
+test('a refusal brings back its own line, also when an earlier one is answered meanwhile', () => {
+  const { parts, chat, say } = setup();
+  say('first');
+  say('second');
+  chat.hear('You', 'first', { mine: true });
+  chat.refuse('too fast');
+  assert.equal(parts.input.value, 'second');
+});
+
+test('the field counts its signs only when the end is near', () => {
+  const { page, parts, key } = setup();
+  key(page.document.body, 'Enter');
+  const type = (text: string) => {
+    parts.input.value = text;
+    parts.input.dispatchEvent(new page.Event('input') as unknown as Event);
+    return parts.count.textContent;
+  };
+  assert.equal(type('a'.repeat(159)), '');
+  assert.equal(type('a'.repeat(160)), '160/200');
+  assert.equal(type(''), '');
 });
 
 test('a guest without a name is told apart by the code of the visit', () => {

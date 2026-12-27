@@ -20,7 +20,8 @@
   <div id="chat">
     <div id="chat-log" role="log" aria-label="Yaqin atrofdagi yozişma" data-i18n-label="chat.log"></div>
     <form id="chat-form" hidden>
-      <input id="chat-text" class="uz-input" maxlength="300" autocomplete="off" enterkeyhint="send" aria-label="Yaqindagilarga xabar" data-i18n-label="chat.field" placeholder="Yaqindagilarga xabar" data-i18n-placeholder="chat.field">
+      <input id="chat-text" class="uz-input" maxlength="200" autocomplete="off" enterkeyhint="send" aria-describedby="chat-count" aria-label="Yaqindagilarga xabar" data-i18n-label="chat.field" placeholder="Yaqindagilarga xabar" data-i18n-placeholder="chat.field">
+      <span id="chat-count"></span>
       <button type="submit" class="uz-btn" data-i18n="chat.send">Yuboriş</button>
     </form>
     <div id="chat-note" role="status"></div>

@@ -492,6 +492,17 @@ body > #play .toast {
   box-sizing: border-box;
 }
 
+#chat-count {
+  color: #fff;
+  font: 600 0.85rem / 1 var(--uz-figures);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 4px var(--uz-ink);
+}
+
+#chat-count:empty {
+  display: none;
+}
+
 /* the game's own words: under the field, outside the list, edged as no line is */
 #chat-note {
   align-self: flex-start;

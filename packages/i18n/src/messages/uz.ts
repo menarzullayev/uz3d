@@ -154,6 +154,7 @@ export default {
   'chat.age': 'Avval yoşingizni ayting.',
   'chat.age.say': 'Yoşni aytiş',
   'chat.muted': 'Hozir yoza olmaysiz: jazo muddati tugamagan.',
+  'chat.fast': 'Juda tez yozyapsiz. Biroz kutib, qayta yuboring.',
   'chat.offline': 'Aloqa yöq: xabar yuborilmadi.',
   'help.chat': '`Enter`: yozişma',
   'map.travel': 'Darhol öşa yerga: ≈{fare} söm',

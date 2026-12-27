@@ -130,6 +130,7 @@ export function startHud(
       form: byId('chat-form') as HTMLFormElement,
       input: byId('chat-text') as HTMLInputElement,
       note: byId('chat-note'),
+      count: byId('chat-count'),
     },
     (text) => ctx.find('link')?.send({ type: 'chat', text }) === true,
     () => translate(lang, 'chat.offline'),
@@ -163,6 +164,7 @@ export function startHud(
     ctx.find('link')?.on('chat', (m) => hear(m.from, m.text));
     ctx.find('link')?.on('error', (m) => {
       if (m.code === 'muted') chat.refuse(translate(lang, 'chat.muted'));
+      if (m.code === 'chat-too-fast') chat.refuse(translate(lang, 'chat.fast'));
       // the account window asks the age; once it is said the line starts again, and the words are still here
       if (m.code === 'say-age-first')
         chat.refuse(

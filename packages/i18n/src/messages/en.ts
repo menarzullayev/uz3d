@@ -156,6 +156,7 @@ export default {
   'chat.age': 'Say your age first.',
   'chat.age.say': 'Say my age',
   'chat.muted': 'You cannot write now: your penalty is not over.',
+  'chat.fast': 'Too fast. Wait a moment and send it again.',
   'chat.offline': 'No connection: the message was not sent.',
   'help.chat': '`Enter`: chat',
   'map.travel': 'Go there now: ≈{fare} soum',

@@ -8,6 +8,8 @@ const KEPT = 10 * 60_000;
 /** The most lines on screen while nothing is being written, and the most kept at all. */
 const LINES = 6;
 const MOST = 200;
+/** The field counts its signs once no more than this many are left. */
+const NEARLY = 40;
 
 export interface ChatParts {
   box: HTMLElement;
@@ -16,6 +18,7 @@ export interface ChatParts {
   form: HTMLFormElement;
   input: HTMLInputElement;
   note: HTMLElement;
+  count: HTMLElement;
 }
 
 export interface Line {
@@ -34,12 +37,12 @@ export interface Offer {
 
 /** `send` answers whether there was a line to send on; `lost` is said when there was none. */
 export function createChat(parts: ChatParts, send: (text: string) => boolean, lost: () => string) {
-  const { box, button, log, form, input, note } = parts;
+  const { box, button, log, form, input, note, count } = parts;
   const doc = box.ownerDocument;
   /** Where the focus was taken from, to give it back: the button, for one who opened with the keyboard. */
   let from: HTMLButtonElement | undefined;
-  /** What was sent and has not come back: a refusal puts it in the field again. */
-  let pending = '';
+  /** What was sent and not yet answered, oldest first: a refusal puts its own words in the field again. */
+  const pending: string[] = [];
   let forgetting: ReturnType<typeof setTimeout> | undefined;
 
   const later = (ms: number, what: () => void) => {
@@ -82,7 +85,7 @@ export function createChat(parts: ChatParts, send: (text: string) => boolean, lo
     words.appendChild(doc.createTextNode(text));
     if (mine) {
       said.dataset.mine = '';
-      pending = '';
+      pending.shift();
     }
     // one who has scrolled up to read is not pulled down by a new line
     const below = !opened() || log.scrollHeight - log.scrollTop - log.clientHeight < 40;
@@ -110,7 +113,15 @@ export function createChat(parts: ChatParts, send: (text: string) => boolean, lo
     forgetting = later(offer ? 5 * FADE : FADE, () => tell(''));
   };
 
+  /** The server cuts a line at the field's `maxlength`: how near that is shows before it is reached. */
+  const counted = () => {
+    const most = input.maxLength;
+    count.textContent = input.value.length >= most - NEARLY ? `${input.value.length}/${most}` : '';
+  };
+  input.addEventListener('input', counted);
+
   const show = (open: boolean) => {
+    counted();
     form.hidden = !open;
     if (open) box.dataset.open = '';
     else delete box.dataset.open;
@@ -159,9 +170,9 @@ export function createChat(parts: ChatParts, send: (text: string) => boolean, lo
     e.preventDefault();
     const text = input.value.trim();
     if (text) {
-      pending = text;
       // not sent: the words stay in the field
       if (!send(text)) return tell(lost());
+      pending.push(text);
     }
     input.value = '';
     close();
@@ -171,14 +182,14 @@ export function createChat(parts: ChatParts, send: (text: string) => boolean, lo
     hear,
     /** The line to the server is a new one: the game has nothing more to say, and nothing is awaited from the old. */
     hush() {
-      pending = '';
+      pending.length = 0;
       tell('');
     },
     /** The server would not take what was said: it says why, and the words come back to the field. */
     refuse(why: string, offer?: Offer) {
-      if (pending) {
-        if (!input.value) input.value = pending;
-        pending = '';
+      const text = pending.shift();
+      if (text) {
+        if (!input.value) input.value = text;
         open();
       }
       tell(why, offer);
