@@ -1,14 +1,14 @@
-// The big map: find a sight by name, or tap anywhere, and the way there shows on the small map. Loaded when opened.
-import { PLACES, TRAVEL, travelFare } from '@uz3d/core/rules/explore';
+// The big map: find a place by name, or tap anywhere, and the way there shows on the small map. Loaded when opened.
+import { TRAVEL, travelFare } from '@uz3d/core/rules/explore';
 import { type Key, type Lang, type Params, translate } from '@uz3d/i18n';
 import { useEffect, useRef, useState } from 'react';
-import { findPlaces } from './places.ts';
+import { type CityPlace, findCity, findPlaces, labelled, loadCity, SHOWN } from './places.ts';
 import { boundsOf, type Street } from './roads.ts';
 import { Sheet, show } from './sheet.tsx';
 import { centred, firstView, type View, zoomed } from './view.ts';
 import type { Spot, Waypoint } from './waypoint.ts';
 
-/** A tap this close to a sight's dot, in screen pixels, means the sight. */
+/** A tap this close to a sight's or a station's dot, in screen pixels, means it. */
 const TAP = 16;
 /** A finger that moves more than this is dragging the map, not choosing a place on it. */
 const DRAG = 8;
@@ -19,12 +19,14 @@ interface Props {
   /** Where the car is and where it looks; the game goes on behind the window, but the player is not driving. */
   car: { x: number; z: number; yaw: number };
   waypoint: Waypoint;
-  /** Undefined when nobody can be taken: off the line, or on foot. `found` are the places the player has been to. */
-  travel: { found: ReadonlySet<string>; go(code: string): void } | undefined;
+  /** The places the player has been to. */
+  been: ReadonlySet<string>;
+  /** Undefined when nobody can be taken: off the line, or on foot. */
+  travel: { go(code: string): void } | undefined;
   onClose(): void;
 }
 
-function CityMap({ lang, streets, car, waypoint, travel, onClose }: Props) {
+function CityMap({ lang, streets, car, waypoint, been, travel, onClose }: Props) {
   const t = (key: Key, values?: Params) => translate(lang, key, values);
   const [typed, setTyped] = useState('');
   const [target, setTarget] = useState(waypoint.target);
@@ -37,21 +39,44 @@ function CityMap({ lang, streets, car, waypoint, travel, onClose }: Props) {
   const [view, setView] = useState(() => firstView(box, car));
   const press = useRef<{ x: number; y: number; view: View }>(undefined);
   const dragged = useRef(false);
+  // the city's other places, once the file is here
+  const [city, setCity] = useState<CityPlace[]>();
+  useEffect(() => {
+    void loadCity(lang).then(setCity);
+  }, [lang]);
   // only what is on this map: the small prototype city does not reach every sight
-  const places = findPlaces(
-    typed,
-    car.x,
-    car.z,
-    (p) => p.x >= box.minX && p.x <= box.maxX && p.z >= box.minZ && p.z <= box.maxZ,
-  );
+  const inside = (p: { x: number; z: number }) =>
+    p.x >= box.minX && p.x <= box.maxX && p.z >= box.minZ && p.z <= box.maxZ;
+  const places = findPlaces(typed, car.x, car.z, inside);
+  const stations = SHOWN.filter((p) => p.kind === 'metro' && inside(p));
+  const rows = [
+    ...places.map((p) => ({
+      key: p.code,
+      name: t(`place.${p.code}` as Key),
+      note: been.has(p.code) ? t('map.found') : '',
+      x: p.x,
+      z: p.z,
+      reach: p.reach as number | undefined,
+      metres: p.metres,
+    })),
+    ...findCity(city ?? [], typed, car.x, car.z, inside).map((p) => ({
+      key: `${p.kind} ${p.x} ${p.z}`,
+      name: p.name,
+      note: t(`map.kind.${p.kind}`),
+      x: p.x,
+      z: p.z,
+      reach: undefined as number | undefined,
+      metres: p.metres,
+    })),
+  ];
   const mark = (spot: Spot | undefined, reach?: number) => {
     const stands = waypoint.set(spot, car.x, car.z, reach);
     setTarget(waypoint.target);
     setHere(spot !== undefined && !stands);
   };
   const chosen = (p: { x: number; z: number }) => target?.[0] === p.x && target[1] === p.z;
-  // the chosen sight, when it is far enough to be taken there for a fare
-  const sight = travel && target ? PLACES.find((p) => p.kind === 'sight' && chosen(p)) : undefined;
+  // the chosen sight or station, when it is far enough to be taken there for a fare
+  const sight = travel && target ? SHOWN.find((p) => chosen(p)) : undefined;
   const far = sight ? Math.hypot(sight.x - car.x, sight.z - car.z) : 0;
   const fare = sight && far >= TRAVEL.near ? travelFare(far) : undefined;
   // `at` gives the pixels of a place on a square of `size`, `k` is pixels for a metre
@@ -115,7 +140,43 @@ function CityMap({ lang, streets, car, waypoint, travel, onClose }: Props) {
       g.strokeStyle = '#0d1b36';
       g.lineWidth = 2;
     }
-    for (const p of places) shape('#ffb100', () => g.arc(...at(p.x, p.z), 6, 0, Math.PI * 2));
+    for (const p of places) if (p.kind === 'sight') shape('#ffb100', () => g.arc(...at(p.x, p.z), 6, 0, Math.PI * 2));
+    // the stations: red once one has been there, grey before; a letter when they are not too close together
+    const near = view.span <= 12000;
+    const dot = near ? 8 : 4;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = `700 11px ${getComputedStyle(element).fontFamily}`;
+    for (const p of stations) {
+      const [x, y] = at(p.x, p.z);
+      shape(been.has(p.code) ? '#d5243d' : '#8a93a6', () => g.arc(x, y, dot, 0, Math.PI * 2));
+      if (!near) continue;
+      g.fillStyle = '#fff';
+      g.fillText('M', x, y + 1);
+    }
+    g.font = `600 12px ${getComputedStyle(element).fontFamily}`;
+    g.textBaseline = 'bottom';
+    const named = [
+      ...stations.map((p) => ({ kind: 'metro' as const, name: t(`place.${p.code}` as Key), x: p.x, z: p.z })),
+      ...(city ?? []),
+    ];
+    // no name over a marker or over the car
+    const marked: [x: number, z: number, half: number][] = [
+      ...stations.map((p): [number, number, number] => [p.x, p.z, dot]),
+      ...places.filter((p) => p.kind === 'sight').map((p): [number, number, number] => [p.x, p.z, 6]),
+      [car.x, car.z, 10],
+    ];
+    const taken = marked.map(([x, z, half]) => {
+      const [px, py] = at(x, z);
+      return [px - half, py - half, px + half, py + half] as const;
+    });
+    g.lineWidth = 3;
+    g.fillStyle = '#fff';
+    for (const l of labelled(named, view.span, size, at, (name) => g.measureText(name).width + 4, taken)) {
+      g.strokeText(l.name, l.x, l.y);
+      g.fillText(l.name, l.x, l.y);
+    }
+    g.lineWidth = 2;
     if (target) {
       const [x, y] = at(...target);
       shape('#2fd4c4', () => {
@@ -154,9 +215,9 @@ function CityMap({ lang, streets, car, waypoint, travel, onClose }: Props) {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (!places[0]) return;
-            mark([places[0].x, places[0].z], places[0].reach);
-            setView(centred(view, places[0].x, places[0].z, box));
+            if (!rows[0]) return;
+            mark([rows[0].x, rows[0].z], rows[0].reach);
+            setView(centred(view, rows[0].x, rows[0].z, box));
           }}
         >
           <label className="uz-field">
@@ -203,7 +264,7 @@ function CityMap({ lang, streets, car, waypoint, travel, onClose }: Props) {
             const { k, at } = on(frame.width);
             const [tapX, tapY] = [e.clientX - frame.left, e.clientY - frame.top];
             const off = (p: { x: number; z: number }) => Math.hypot(at(p.x, p.z)[0] - tapX, at(p.x, p.z)[1] - tapY);
-            const near = places.toSorted((a, b) => off(a) - off(b))[0];
+            const near = [...places, ...stations].sort((a, b) => off(a) - off(b))[0];
             if (near && off(near) < TAP) mark([near.x, near.z], near.reach);
             else mark([view.x + (tapX - frame.width / 2) / k, view.z + (tapY - frame.width / 2) / k]);
           }}
@@ -234,7 +295,7 @@ function CityMap({ lang, streets, car, waypoint, travel, onClose }: Props) {
             <button type="button" className="uz-btn uz-btn--danger" onClick={() => mark(undefined)}>
               {t('map.clear')}
             </button>
-            {fare && travel!.found.has(sight!.code) && (
+            {fare && been.has(sight!.code) && (
               <button
                 type="button"
                 className="uz-btn"
@@ -251,15 +312,15 @@ function CityMap({ lang, streets, car, waypoint, travel, onClose }: Props) {
         <p role="status">
           {here
             ? t('map.here')
-            : fare && !travel!.found.has(sight!.code)
+            : fare && !been.has(sight!.code)
               ? t('play.refused.not-found')
-              : places.length
+              : rows.length || !city
                 ? ''
                 : t('map.nothing')}
         </p>
         <ul>
-          {places.map((p) => (
-            <li key={p.code}>
+          {rows.map((p) => (
+            <li key={p.key}>
               <button
                 type="button"
                 aria-pressed={chosen(p)}
@@ -268,7 +329,10 @@ function CityMap({ lang, streets, car, waypoint, travel, onClose }: Props) {
                   setView(centred(view, p.x, p.z, box));
                 }}
               >
-                <span>{t(`place.${p.code}` as Key)}</span>
+                <span>
+                  {p.name}
+                  {p.note && <small> {p.note}</small>}
+                </span>
                 <span>
                   {p.metres < 1000
                     ? t('map.metres', { n: Math.round(p.metres / 10) * 10 })

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fold } from '@uz3d/i18n';
 import { openOnce } from '../../src/ui/open.ts';
-import { findPlaces } from '../../src/ui/places.ts';
+import { findCity, findPlaces, labelled, readCity } from '../../src/ui/places.ts';
 import { boundsOf, fromOverview, tileStreets } from '../../src/ui/roads.ts';
 import { centred, firstView, zoomed } from '../../src/ui/view.ts';
 import { createWaypoint, type Spot } from '../../src/ui/waypoint.ts';
@@ -111,4 +111,60 @@ test('a small city is seen whole, a large one around the car, and the view never
   assert.equal(zoomed(first, 0.01, large).span, 400);
   assert.deepEqual(zoomed(first, 100, large), { x: 15_000, z: 10_000, span: 30_000 });
   assert.deepEqual(centred(first, 99_999, -5, large), { x: 28_000, z: 2000, span: 4000 });
+});
+
+test('a station is found by its name, and nothing typed lists sights only', () => {
+  assert.ok(findPlaces('Чиланзар', 0, 0).some((p) => p.kind === 'metro'));
+  assert.ok(findPlaces('', 0, 0).every((p) => p.kind === 'sight'));
+});
+
+const FILE = {
+  places: [
+    { name: 'Yunusobod tumani', ru: 'Юнусабадский район', kind: 'district', x: 0, z: -9000 },
+    { name: 'Çorsu köçasi', en: 'Chorsu Street', kind: 'street', x: 10, z: 10 },
+    { name: 'Novza', kind: 'metro', x: 0, z: 0 },
+    { name: 'broken', kind: 'street', x: 'no', z: 0 },
+    { name: 5, kind: 'street', x: 0, z: 0 },
+  ],
+};
+
+test("the city's places come in the page's language, without the stations and what is broken", () => {
+  assert.deepEqual(
+    readCity(FILE, 'uz').map((p) => p.name),
+    ['Yunusobod tumani', 'Çorsu köçasi'],
+  );
+  assert.equal(readCity(FILE, 'ru')[0].name, 'Юнусабадский район');
+  assert.equal(readCity(FILE, 'uz-cyrl')[1].name, 'Чорсу кўчаси');
+  assert.equal(readCity(FILE, 'en')[1].name, 'Chorsu Street');
+  for (const bad of [undefined, {}, { places: 'x' }]) assert.deepEqual(readCity(bad, 'uz'), []);
+});
+
+test('they are found in any script, in the order of the file, and only when something is typed', () => {
+  const city = readCity(FILE, 'en');
+  for (const typed of ['chorsu', 'Çorsu', 'чорсу', 'ko‘cha', 'кўча'])
+    assert.equal(findCity(city, typed, 0, 0)[0]?.name, 'Chorsu Street', typed);
+  assert.equal(findCity(city, 'юнусаб', 0, 0).length, 1);
+  assert.equal(findCity(city, '', 0, 0).length, 0);
+  assert.equal(findCity(city, 'o', 0, 0, () => true, 1)[0].kind, 'district');
+});
+
+test('a name is written only near enough, and never over another or over the edge', () => {
+  const at = (x: number, z: number): [number, number] => [x, z];
+  const width = () => 40;
+  const street = { kind: 'street' as const, name: 'a', x: 100, z: 100 };
+  assert.equal(labelled([street], 5000, 360, at, width).length, 0);
+  assert.equal(labelled([street], 1000, 360, at, width).length, 1);
+  const two = [street, { ...street, name: 'b', x: 120 }, { ...street, name: 'c', x: 200 }];
+  assert.deepEqual(
+    labelled(two, 1000, 360, at, width).map((l) => l.name),
+    ['a', 'c'],
+  );
+  assert.equal(labelled([{ ...street, x: 5 }], 1000, 360, at, width).length, 0);
+  assert.equal(labelled([street], 1000, 360, at, width, [[90, 80, 110, 90]]).length, 0);
+});
+
+test('what the game already has at that spot is not listed twice', () => {
+  const [theatre] = findPlaces('Navoiy teatri', 0, 0);
+  const same = { places: [{ name: 'Navoiy Teatri', kind: 'theatre', x: theatre.x + 20, z: theatre.z }] };
+  assert.equal(readCity(same, 'uz').length, 0);
 });
