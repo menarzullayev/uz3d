@@ -492,7 +492,9 @@ export async function startServer(o: Options) {
         const list = news.map(([b, hide]) => {
           if (!hide) return { id: b.id, ...b.look };
           const { plate, code, ...look } = b.look;
-          return { ...look, id: b.id, name: '' };
+          // whoever blocked, or is blocked, can still be reported: by a code of this visit that does not say who it is
+          const veil = code && players.get(b.id)?.getUserData().player?.veil;
+          return { ...look, id: b.id, name: '', ...(veil && { code: veil }) };
         });
         if (told && news.length && send(ws, { type: 'seen', list }))
           for (const [b, hide] of news) c.known.set(b.id, { body: b, look: b.lookVersion, hidden: hide });

@@ -407,6 +407,7 @@ export class Auth {
         name: p.display_name.slice(0, 40),
         // a guest's own code stays here: whoever stands near could follow them by it for months
         code: p.state === 'guest' ? this.codes.seal(s.account) : p.public_code,
+        veil: p.state === 'guest' ? undefined : this.codes.seal(s.account),
         guest: p.state === 'guest',
         age,
         declared,
