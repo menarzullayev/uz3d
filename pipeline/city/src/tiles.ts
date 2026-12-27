@@ -27,7 +27,7 @@ import {
   tileLogic,
 } from '@uz3d/core';
 import type { Areas } from './areas.ts';
-import { areaMeshes } from './drape.ts';
+import { areaMeshes, ROAD_LIFT } from './drape.ts';
 import { assets, project } from './env.ts';
 import { glb, pointsGlb } from './glb.ts';
 import type { Graph } from './graph.ts';
@@ -35,7 +35,18 @@ import { type Grid, loadGrid, sample, tileHeights } from './grid.ts';
 import { LAMPS, type Lamp, lamps } from './lamps.ts';
 import type { Road } from './lift.ts';
 import type { Building } from './merge.ts';
-import { addBuilding, type Color, Mesh, meshHeight, PATH, type Point, ROAD, sides, terrainMesh } from './mesh.ts';
+import {
+  addBuilding,
+  type Color,
+  joined,
+  Mesh,
+  meshHeight,
+  PATH,
+  type Point,
+  ROAD,
+  sides,
+  terrainMesh,
+} from './mesh.ts';
 import { writeOverview } from './overview.ts';
 import { covered, plant, SPECIES, type Tree, treeless } from './plant.ts';
 import { area, centroid } from './shapes.ts';
@@ -118,6 +129,30 @@ export function clear(roads: Road[]) {
   };
 }
 
+/**
+ * A line without the points that add nothing from far off: those within `flat` metres on the map and `rise` metres in
+ * height of the straight run that replaces them. A road seen from level 1 or 2 keeps a fifth to a third of its triangles.
+ */
+export function straightened(points: Point[], flat: number, rise: number): Point[] {
+  const out = points.slice(0, 1);
+  const near = (from: number, to: number) => {
+    const [a, b] = [points[from], points[to]];
+    const [vx, vz] = [b[0] - a[0], b[2] - a[2]];
+    const square = vx * vx + vz * vz || 1;
+    return points.slice(from + 1, to).every(([x, y, z]) => {
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (z - a[2]) * vz) / square));
+      return Math.hypot(x - a[0] - vx * t, z - a[2] - vz * t) <= flat && Math.abs(y - a[1] - (b[1] - a[1]) * t) <= rise;
+    });
+  };
+  for (let i = 0; i + 1 < points.length; ) {
+    let j = i + 1;
+    while (j + 1 < points.length && near(i, j + 1)) j++;
+    out.push(points[j]);
+    i = j;
+  }
+  return out;
+}
+
 /** The roads of one level as meshes by tile and layer. */
 export function roadMeshes(grid: Grid, roads: Road[], level: number, zebras: Zebra[] = []) {
   const meshes = new Map<string, Mesh>();
@@ -127,7 +162,10 @@ export function roadMeshes(grid: Grid, roads: Road[], level: number, zebras: Zeb
     const t = tileAt(px, pz, level);
     const name = `${layer} ${tileKey(t)}`;
     let mesh = meshes.get(name);
-    if (!mesh) meshes.set(name, (mesh = new Mesh(level < 2)));
+    if (!mesh) {
+      meshes.set(name, (mesh = new Mesh(level < 2)));
+      if (layer === 'roads') mesh.lift = ROAD_LIFT;
+    }
     const { x, z } = tileBounds(t);
     return { mesh, move: ([cx, cy, cz]: Point): Point => [cx - x, cy, cz - z] };
   };
@@ -145,10 +183,12 @@ export function roadMeshes(grid: Grid, roads: Road[], level: number, zebras: Zeb
     if (!showsRoad(level, road.kind, road.drive)) continue;
     const layer: Layer = road.tunnel ? 'underground' : 'roads';
     // Kept as high above the ground of this level as it is above the real ground; paths just under the streets.
-    const points = road.y.map((y, i): Point => {
+    const all = road.y.map((y, i): Point => {
       const [x, z] = [road.line[i * 2], road.line[i * 2 + 1]];
       return [x, y - sample(grid, x, z) + ground(x, z) + (road.drive ? 0.2 : 0.12), z];
     });
+    // Half the height a street lies above its ground, at most: a run that replaced the points must stay above it.
+    const points = level ? straightened(all, 2 ** level / 4, Math.min(0.05 * level, 0.1)) : all;
     let edge = sides(points, road.width);
     // On a cross slope each edge follows its own ground, or the hill would cover half the road.
     if (!road.bridge && !road.tunnel)
@@ -424,7 +464,7 @@ async function main() {
     ?.date.replaceAll('-', '')
     .slice(2);
   // The number at the end changes when the format of the files does; new data brings a new date.
-  const version = `tas-${day}-13`;
+  const version = `tas-${day}-15`;
   const city = path.join(assets, 'city');
   // Built aside and swapped in at the end, so that a run that fails leaves the version in use as it was.
   const aside = `${version}.tmp`;
@@ -482,10 +522,8 @@ async function main() {
         if (tileBounds(t).x < west || tileBounds(t).x >= west + STRIP) continue;
         const key = tileKey(t);
         const meshes: [Layer, Mesh | undefined][] = [
-          ['terrain', terrainMesh(grid, t, floor)],
-          // Water, green ground and parking share one layer: flat areas over the ground.
-          ['water', flats.get(key)],
-          ['roads', streets.get(`roads ${key}`)],
+          // The whole ground in one mesh, one draw call: the terrain, the flat areas over it and the roads over those.
+          ['terrain', joined([terrainMesh(grid, t, floor), flats.get(key), streets.get(`roads ${key}`)])],
           ['underground', streets.get(`underground ${key}`)],
         ];
         const own = byTile.get(key);
