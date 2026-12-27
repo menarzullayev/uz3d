@@ -3,19 +3,29 @@
 {
 	auto_https off
 	admin off
+	# Port 81 is not published: only containers reach it, and the one that does is the tunnel. It alone is believed
+	# about who the client is (`server.sh tunnel check` tries this).
+	servers :81 {
+		trusted_proxies static private_ranges
+		client_ip_headers Cf-Connecting-Ip
+	}
 }
 
-:80 {
+:80, :81 {
 	encode zstd gzip
 	handle /ws {
-		reverse_proxy uz3d-game:4500
+		reverse_proxy uz3d-game:4500 {
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 	handle /health/game {
 		rewrite * /health
 		reverse_proxy uz3d-game:4500
 	}
 	handle_path /api/* {
-		reverse_proxy uz3d-api:4600
+		reverse_proxy uz3d-api:4600 {
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 	# /assets/ holds both: the heavy files from outside the repository, and the built client's own scripts
 	@heavy {

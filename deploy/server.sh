@@ -8,6 +8,8 @@
 #   server.sh drill [file]   restore a dump, the newest by default, into a database thrown away afterwards
 #   server.sh restore <file> [--no-safety]
 #                            put the database back to a dump; what is there now is dumped first, unless it cannot be
+#   server.sh tunnel check|on|off
+#                            the public way in. Off unless turned on; `check` tries what it needs from the web server
 set -eu
 base=${UZ3D_DIR:-$HOME/uz3d}
 port=${UZ3D_PUBLISH_PORT:-8480}
@@ -26,7 +28,7 @@ read_tag() { cat "$base/$1" 2>/dev/null || true; }
 # One run at a time: two restores, or an update in the middle of one, would leave half a database. `back` is part of
 # an update and runs under its lock. The stand-ins of the tests on Windows have no flock.
 case "${1:-}" in
-up | rollback | restore | drill | backup | down)
+up | rollback | restore | drill | backup | down | tunnel)
   if command -v flock >/dev/null 2>&1; then
     exec 9>"$base/lock"
     flock -n 9 || { echo "another run is going on: try again when it has ended" >&2; exit 1; }
@@ -51,13 +53,15 @@ secrets() {
 
 environment() {
   . "$base/secrets"
+  # the public address, when there is one: a browser there posts from it, and the account server must know it
+  site=$(read_tag public-url)
   db="DATABASE_URL=postgres://postgres:$password@uz3d-db:5432/uz3d"
   umask 077
   printf '%s\n' "$db" GAME_HOST=0.0.0.0 GAME_PORT=4500 GAME_ADDRESS_HEADER=x-forwarded-for "TICKET_PUBLIC_KEY=$public" > game.env
   # A browser names the page it posts from, and the account service refuses one it does not know. Behind the proxy
   # everybody is one address to it, so the limit on new guests per address is raised.
-  printf '%s\n' "$db" API_HOST=0.0.0.0 API_PORT=4600 "TICKET_PRIVATE_KEY=$private" "API_CORS_ORIGINS=$url" \
-    API_GUEST_LIMIT=300 > api.env
+  printf '%s\n' "$db" API_HOST=0.0.0.0 API_PORT=4600 "TICKET_PRIVATE_KEY=$private" "API_CORS_ORIGINS=$url${site:+,$site}" \
+    API_GUEST_LIMIT=300 API_TRUST_PROXY=uniquelocal > api.env
 }
 
 networks() {
@@ -211,6 +215,33 @@ drill() {
   docker rm -f -v uz3d-drill >/dev/null 2>&1 || true
 }
 
+addresses() {
+  docker run --rm -i --network uz3d-int "uz3d-app:$1" node --input-type=module - < "src/$1/deploy/addresses.mjs"
+}
+
+# Everything that can be checked here is, before anything is reachable from outside; the rest is in deploy/README.md.
+tunnel_on() {
+  grep -q '^TUNNEL_TOKEN=.' tunnel.env 2>/dev/null || { echo "no TUNNEL_TOKEN=… in $base/tunnel.env" >&2; exit 1; }
+  grep -q '^https://' public-url 2>/dev/null ||
+    { echo "write the public address, https://…, into $base/public-url" >&2; exit 1; }
+  current=$(read_tag current)
+  grep -q API_TRUST_PROXY "src/$current/apps/api/src/app.ts" || {
+    echo "the account server of $current does not read API_TRUST_PROXY: everybody would be one address to it" >&2
+    exit 1
+  }
+  drill ""
+  # the account server is made anew, to learn the public address
+  { start "$current" && healthy; } || { echo "$current does not answer: the tunnel stays off" >&2; exit 1; }
+  addresses "$current" || { echo "the tunnel stays off" >&2; exit 1; }
+  # a way out for the tunnel alone: the web server has none and keeps none
+  docker network inspect uz3d-out >/dev/null 2>&1 || docker network create uz3d-out >/dev/null
+  docker rm -f -v uz3d-tunnel >/dev/null 2>&1 || true
+  docker run -d --name uz3d-tunnel --restart unless-stopped --network uz3d-out --memory 256m --env-file tunnel.env \
+    --security-opt no-new-privileges cloudflare/cloudflared:latest tunnel --no-autoupdate run >/dev/null
+  docker network connect uz3d-int uz3d-tunnel
+  echo "the tunnel is on: $(read_tag public-url)"
+}
+
 case "${1:-}" in
 up)
   tag=$2
@@ -310,6 +341,17 @@ restore)
   [ "$failed" = 0 ] || exit 1
   echo "restored $file${safety:+; what was there before is in $safety}"
   ;;
+tunnel)
+  case "${2:-}" in
+  on) tunnel_on ;;
+  off)
+    docker rm -f -v uz3d-tunnel >/dev/null 2>&1 || true
+    echo "the tunnel is off"
+    ;;
+  check) addresses "$(read_tag current)" ;;
+  *) echo "use: server.sh tunnel check|on|off" >&2; exit 2 ;;
+  esac
+  ;;
 status)
   echo "current $(read_tag current), before it $(read_tag previous), at $url"
   docker ps -a --filter name=uz3d- --format '{{.Names}}: {{.Status}} ({{.Image}})'
@@ -317,11 +359,11 @@ status)
   echo
   ;;
 down)
-  docker stop uz3d-web uz3d-api uz3d-game uz3d-backup uz3d-db >/dev/null
+  docker stop uz3d-tunnel uz3d-web uz3d-api uz3d-game uz3d-backup uz3d-db >/dev/null
   echo "stopped; the database and the saves are kept"
   ;;
 *)
-  echo "use: server.sh up <tag> | rollback | status | down | load [seconds] | backup | drill [file] | restore <file> [--no-safety]" >&2
+  echo "use: server.sh up <tag> | rollback | status | down | load [seconds] | backup | drill [file] | restore <file> [--no-safety] | tunnel check|on|off" >&2
   exit 2
   ;;
 esac

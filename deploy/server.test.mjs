@@ -125,7 +125,7 @@ test('an update that does not answer is taken back, and the command fails', (t) 
 test('a version whose own script is at fault is undone with the script of the version before', (t) => {
   const s = server(t);
   s.run('up', 'aaa');
-  s.version('bbb', (text) => text.replace(' "API_CORS_ORIGINS=$url"', ''));
+  s.version('bbb', (text) => text.replace(' "API_CORS_ORIGINS=$url${site:+,$site}"', ''));
   const r = s.run('up', 'bbb');
   assert.equal(r.code, 1, r.text);
   assert.match(r.text, /back on aaa/);
@@ -394,4 +394,51 @@ test('one run at a time: a second restore, drill or update is turned away', (t) 
     assert.notEqual(r.status, 0, args.join(' '));
     assert.match(r.stdout + r.stderr, /another run/);
   }
+});
+
+/** What the version that runs needs for a tunnel: the address check and an account server that can trust the proxy. */
+function tunnelReady(s, api = 'trustProxy: process.env.API_TRUST_PROXY') {
+  keep(s, 'src/aaa/deploy/addresses.mjs', '');
+  keep(s, 'src/aaa/apps/api/src/app.ts', api);
+  keep(s, 'daily/1.dump');
+}
+
+test('the tunnel is off unless it is turned on, and is not turned on before it is safe', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  assert.doesNotMatch(s.calls(), /uz3d-tunnel/);
+  const refused = (why) => {
+    const r = s.run('tunnel', 'on');
+    assert.notEqual(r.code, 0, r.text);
+    assert.match(r.text, why);
+    assert.doesNotMatch(s.calls(), /docker run -d --name uz3d-tunnel/);
+  };
+  refused(/TUNNEL_TOKEN/);
+  keep(s, 'tunnel.env', 'TUNNEL_TOKEN=abc\n');
+  refused(/https/);
+  keep(s, 'public-url', 'https://game.example\n');
+  tunnelReady(s, "trustProxy: 'loopback'");
+  refused(/API_TRUST_PROXY/);
+  tunnelReady(s);
+  daysAgo(s.file('daily/1.dump'), 5);
+  refused(/older than two days/);
+});
+
+test('the tunnel reaches the site from inside only, the account server learns the public address, down stops it', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  tunnelReady(s);
+  keep(s, 'tunnel.env', 'TUNNEL_TOKEN=abc\n');
+  keep(s, 'public-url', 'https://game.example\n');
+  const r = s.run('tunnel', 'on');
+  assert.equal(r.code, 0, r.text);
+  const [run] = s.calls().match(/docker run -d --name uz3d-tunnel .*/);
+  assert.doesNotMatch(run, /--publish|abc/, 'no port is opened, and the token is not on the command line');
+  assert.match(s.calls(), /docker network connect uz3d-int uz3d-tunnel/);
+  assert.match(s.read('api.env'), /^API_CORS_ORIGINS=http:\/\/192\.0\.2\.2:8480,https:\/\/game\.example$/m);
+  assert.match(s.calls(), /node --input-type=module -/, 'the addresses are checked first');
+  s.run('down');
+  assert.match(after(s.calls(), 'name uz3d-tunnel'), /docker stop .*uz3d-tunnel/);
+  s.run('tunnel', 'off');
+  assert.match(s.calls(), /docker rm -f -v uz3d-tunnel/);
 });

@@ -6,6 +6,7 @@
 //   node deploy/staging.mjs backup | drill [dump] | restore <dump>
 //   node deploy/staging.mjs assets        send the heavy files (models, sounds, the city)
 //   node deploy/staging.mjs cache         check what a cache in front of the site may keep
+//   node deploy/staging.mjs tunnel check|on|off    the public way in, off unless turned on (deploy/README.md)
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -64,6 +65,8 @@ if (command === 'up') {
   if (command === 'restore' && !wanted) throw new Error('say which dump to restore');
   const unsafe = process.argv[4] === '--no-safety' ? ' --no-safety' : '';
   await ssh(`sh uz3d/server.sh ${command} ${wanted ?? ''}${unsafe}`);
+} else if (command === 'tunnel' && ['check', 'on', 'off'].includes(wanted)) {
+  await ssh(`sh uz3d/server.sh tunnel ${wanted}`);
 } else if (command === 'cache') {
   const status = execFileSync('ssh', ['-o', 'BatchMode=yes', host, 'sh uz3d/server.sh status'], { encoding: 'utf8' });
   const wrong = await check(status.match(/http:\/\/\S+/)[0]);
@@ -77,7 +80,7 @@ if (command === 'up') {
   await ssh(`sh uz3d/server.sh load ${seconds}`);
 } else {
   console.error(
-    'use: node deploy/staging.mjs up [commit] | rollback | status | down | load [seconds] | backup | drill [dump] | restore <dump> [--no-safety] | assets | cache',
+    'use: node deploy/staging.mjs up [commit] | rollback | status | down | load [seconds] | backup | drill [dump] | restore <dump> [--no-safety] | assets | cache | tunnel check|on|off',
   );
   process.exit(2);
 }

@@ -44,3 +44,20 @@ scripts, `no-cache` for every other one. The tunnel puts Cloudflare in front; by
 types (not `.glb`, `.ktx2` or `.json`), so it needs one Cache Rule: path starts with `/assets/` or `/code/` →
 eligible for cache, with the origin's `Cache-Control`. The models and sounds outside the city have fixed names and
 are asked about each time; keeping those for a year needs the client to ask for them by content.
+
+## The tunnel (off)
+
+`staging.mjs tunnel on` starts `cloudflared` on the server; nothing else does. It opens no port: the tunnel connects
+out, and reaches the web server from inside at `http://uz3d-web:81`. Before turning it on:
+
+1. The security review is passed and the permission to use the network is written down (who, when).
+2. The open items in `tests/security/README.md` are read and accepted or closed.
+3. In Cloudflare: one public hostname, its service `http://uz3d-web:81` and nothing else (not `:80`, no private
+   network), an Access policy that lets in only the invited, and the Cache Rule above.
+4. On the server: `TUNNEL_TOKEN=…` in `~/uz3d/tunnel.env`, the public address in `~/uz3d/public-url`.
+5. `staging.mjs tunnel check` passes: the game tells players apart through port 81 and believes nobody on port 80.
+
+`tunnel on` itself refuses without the token and an https address, with an account server that does not read
+`API_TRUST_PROXY`, when the newest backup does not restore or is old, or when step 5 fails. `tunnel off` stops it.
+The `cloudflared` container has a way out, so it can also reach devices in the house network; stopping that takes a
+firewall rule on the server, which is not there.
