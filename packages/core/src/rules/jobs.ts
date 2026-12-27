@@ -11,6 +11,8 @@ export type JobKind = 'taxi' | 'delivery' | 'bus' | 'race';
 export const JOB = {
   /** How close to the point counts as there, metres. */
   reach: 12,
+  /** A parcel may be handed over on foot with the car left this close to the point, metres. */
+  carry: 30,
   /** The pick-up is this far from the car, metres. */
   pickupNear: 80,
   pickupFar: 600,
@@ -78,6 +80,8 @@ export interface Car {
   moved: number;
   /** Radians; forward is (sin yaw, cos yaw). */
   yaw: number;
+  /** Set while the player is on foot: the car left behind (the server's Body.car). The rest is then the person's. */
+  car?: { x: number; z: number };
 }
 /** Where a car was last seen, and how far it may still jump from there, metres. */
 export interface Sighting {
@@ -368,7 +372,7 @@ function finish(job: Job, now: number) {
 /** On the way to a race: the countdown begins with the first car on the line, and whoever is on it at zero races. */
 function stepGrid(job: Job, car: Car, now: number) {
   const grid = job.grid!;
-  const ready = between(car, job.pickup) <= RACE.line && Math.abs(car.speed) < JOB.stopped;
+  const ready = !car.car && between(car, job.pickup) <= RACE.line && Math.abs(car.speed) < JOB.stopped;
   if (!grid.startAt) {
     if (now >= job.deadline) return fail(job, 'too-late');
     if (!ready) return false;
@@ -387,6 +391,13 @@ function stepGrid(job: Job, car: Car, now: number) {
   job.deadline = grid.startAt; // what is left is the countdown
   return true;
 }
+
+/**
+ * A passenger, a bus and a race need the player in the car. A parcel is also handed over on foot with the car close by:
+ * it got there by being driven.
+ */
+const served = (job: Job, car: Car, point: Point) =>
+  !car.car || (job.kind === 'delivery' && between(car.car, point) <= JOB.carry);
 
 /** When the timetable has the bus at the end of the leg it is driving. */
 const due = (job: Job) =>
@@ -407,7 +418,7 @@ export function stepJob(job: Job, car: Car, now: number): boolean {
   if (job.state === 'accepted') {
     if (job.kind === 'race') return stepGrid(job, car, now);
     if (now >= job.deadline) return fail(job, 'too-late');
-    if (!arrived(job, car, job.pickup, now, stand)) return false;
+    if (!served(job, car, job.pickup) || !arrived(job, car, job.pickup, now, stand)) return false;
     job.state = 'picked_up';
     job.pickedAt = now;
     job.deadline = now + 90_000 + (job.routeM / 4 + (job.legs.length - 1) * 60) * 1000;
@@ -417,7 +428,9 @@ export function stepJob(job: Job, car: Car, now: number): boolean {
   const shaken = watch(job, car);
   if (job.condition === 0) return fail(job, 'broken');
   if (now >= job.deadline) return fail(job, 'too-late');
-  const there = job.kind === 'race' ? passed(from, car, job.dropoff) : arrived(job, car, job.dropoff, now, stand);
+  const there =
+    served(job, car, job.dropoff) &&
+    (job.kind === 'race' ? passed(from, car, job.dropoff) : arrived(job, car, job.dropoff, now, stand));
   if (!there) return shaken;
   if (job.kind === 'bus') {
     job.passengers += job.legs[job.leg].waiting;

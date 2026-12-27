@@ -63,6 +63,8 @@ const ui: Feature = {
   start(ctx) {
     ctx.provide('lang', lang);
     ctx.provide('i18n', { t: (key, values) => (isKey(key) ? translate(lang, key, values) : key) });
+    // the style sheets leave the soft shadows out on a weak phone
+    document.documentElement.dataset.tier = ctx.stage.quality.tier;
     hud = startHud(ctx, lang);
     // fetched while it still exists: after a release the server may no longer have this build's files
     ctx.on('ready', () => {

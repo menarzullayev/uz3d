@@ -45,7 +45,7 @@ function Menu({ lang, sound, account, onClose }: MenuProps) {
   const tier = new URLSearchParams(location.search).get('tier') ?? read(TIER_KEY) ?? 'auto';
   const driving: Key[] = matchMedia('(pointer:coarse)').matches
     ? ['hud.stick']
-    : ['help.drive', 'help.handbrake', 'help.keys', 'help.map', 'help.menu'];
+    : ['help.drive', 'help.handbrake', 'help.keys', 'help.foot', 'help.map', 'help.menu'];
   return (
     <Sheet title={t('menu.title')} closeLabel={t('ui.close')} onClose={onClose}>
       <Choices

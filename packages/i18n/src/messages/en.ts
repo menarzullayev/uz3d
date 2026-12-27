@@ -57,6 +57,8 @@ export default {
   'menu.volume': 'Volume',
   'menu.driving': 'Controls',
   'help.menu': '`Esc`: menu',
+  'help.foot': '`G`: get out of the car and back in',
+  'hud.stick.walk': 'Walking: hold to go forward, slide left or right to turn, pull down to step back',
   'help.map': '`M`: map',
   'map.title': 'Map',
   'map.search': 'Find a place',
