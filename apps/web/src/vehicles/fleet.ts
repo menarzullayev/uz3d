@@ -116,17 +116,20 @@ export async function loadFleet(
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <color_pars_fragment>',
-        '#include <color_pars_fragment>\nvarying vec4 vSurf; varying vec3 vPaint; varying float vUp; float paint;\nvarying float vHurt, vBroken; varying vec3 vBody; float scar;',
+        '#include <color_pars_fragment>\nvarying vec4 vSurf; varying vec3 vPaint; varying float vUp; float paint;\nvarying float vHurt, vBroken; varying vec3 vBody;',
       )
       .replace(
         '#include <color_fragment>',
         `paint = diffuseColor.a * vColor.a; diffuseColor.rgb *= vColor.rgb * mix( vec3( 1. ), vPaint, paint ); diffuseColor.a = 1.;
-        scar = sin( vBody.x * 23. + 2. * sin( vBody.y * 31. ) ) * sin( vBody.z * 19. + vBody.y * 29. );
-        diffuseColor.rgb *= 1. - vHurt * ( .15 + .35 * step( .7, scar ) );`,
+        // only a dented car pays for its scars, and below for its cracks: every other pixel skips them
+        if ( vHurt > 0. ) {
+          float scar = sin( vBody.x * 23. + 2. * sin( vBody.y * 31. ) ) * sin( vBody.z * 19. + vBody.y * 29. );
+          diffuseColor.rgb *= 1. - vHurt * ( .15 + .35 * step( .7, scar ) );
+        }`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
-        'bool pictured = vSurf.a > .9; float shine = pictured ? smoothstep( .62, .72, vUp ) * ( 1. - smoothstep( .05, .2, dot( diffuseColor.rgb, vec3( .33 ) ) ) ) : vSurf.b; float roughnessFactor = mix( mix( vSurf.r, .06, shine ), .28, paint ); vec2 hole = vec2( vBody.x + ( abs( vBody.x ) > .65 ? vBody.z : 0. ) - .2, vBody.y - 1.15 ); float far_ = length( hole ), turn = atan( hole.y, hole.x ); float spokes = step( abs( fract( turn * 1.75 + .11 * sin( far_ * 37. ) + .06 * sin( far_ * 89. ) ) - .5 ) * far_, .016 ); float rings = step( abs( fract( far_ * 6. + .18 * sin( turn * 11. ) ) - .5 ), .06 ) * step( far_, .42 ); float crack = vBroken > .35 ? shine * max( spokes, rings ) : 0.; diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .5 ), crack ); roughnessFactor = mix( roughnessFactor, .7, crack );',
+        'bool pictured = vSurf.a > .9; float shine = pictured ? smoothstep( .62, .72, vUp ) * ( 1. - smoothstep( .05, .2, dot( diffuseColor.rgb, vec3( .33 ) ) ) ) : vSurf.b; float roughnessFactor = mix( mix( vSurf.r, .06, shine ), .28, paint ); if ( vBroken > .35 && shine > 0. ) { vec2 hole = vec2( vBody.x + ( abs( vBody.x ) > .65 ? vBody.z : 0. ) - .2, vBody.y - 1.15 ); float far_ = length( hole ), turn = atan( hole.y, hole.x ); float spokes = step( abs( fract( turn * 1.75 + .11 * sin( far_ * 37. ) + .06 * sin( far_ * 89. ) ) - .5 ) * far_, .016 ); float rings = step( abs( fract( far_ * 6. + .18 * sin( turn * 11. ) ) - .5 ), .06 ) * step( far_, .42 ); float crack = shine * max( spokes, rings ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .5 ), crack ); roughnessFactor = mix( roughnessFactor, .7, crack ); }',
       )
       .replace(
         '#include <metalnessmap_fragment>',
