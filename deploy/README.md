@@ -68,8 +68,9 @@ out, and reaches the web server from inside at `http://uz3d-web:81`. Before turn
 
 6. The `cloudflared` container is on a network of its own with the web server (`uz3d-edge`): from it there is no way to
    the database, the game or the account server except through the proxy.
-7. New guests: `tunnel on` allows 200 in ten minutes from one address, not the account service's usual 30, because a
-   mobile provider puts hundreds of phones behind one address. The limit for everybody together (3000) is as it was.
+7. New guests: with the tunnel on one address may make 200 in ten minutes (the account service's own default is 30;
+   without the tunnel it is 300 here), because a mobile provider puts hundreds of phones behind one address. The limit
+   for everybody together (3000) is as it was.
 8. After it is on, from outside: the answer carries `Strict-Transport-Security`, `Content-Security-Policy` and
    `X-Robots-Tag: noindex`, and `http://` goes to `https://`. It is off again after a restart of the server.
 
