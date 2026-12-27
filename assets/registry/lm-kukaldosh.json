@@ -1,0 +1,91 @@
+{
+  "code": "lm-kukaldosh",
+  "kind": "landmark",
+  "name": {
+    "uz": "Köʻkaldoş madrasasi",
+    "ru": "Медресе Кукельдаш",
+    "en": "Kukeldash Madrasah"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-kukaldosh/low-0.glb",
+        "bytes": 35980,
+        "sha256": "ed1645b9bd971bf35bf59ae0fb6568a98059189dfedbdce8dbe26c2bd1f1e60f",
+        "triangles": 4514
+      },
+      {
+        "path": "landmarks/lm-kukaldosh/low-1.glb",
+        "bytes": 10888,
+        "sha256": "f75239ba65f4e625003eab59b69ed833e1f43734d512524631e609e72333331c",
+        "triangles": 870
+      },
+      {
+        "path": "landmarks/lm-kukaldosh/low-2.glb",
+        "bytes": 8100,
+        "sha256": "773632dbdc0728f7dd8296d2a4c28e8c98a66bbcc82648f7a539e89c4c8b2fda",
+        "triangles": 570
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-kukaldosh/low-0.glb",
+        "bytes": 35980,
+        "sha256": "ed1645b9bd971bf35bf59ae0fb6568a98059189dfedbdce8dbe26c2bd1f1e60f",
+        "triangles": 4514
+      },
+      {
+        "path": "landmarks/lm-kukaldosh/low-1.glb",
+        "bytes": 10888,
+        "sha256": "f75239ba65f4e625003eab59b69ed833e1f43734d512524631e609e72333331c",
+        "triangles": 870
+      },
+      {
+        "path": "landmarks/lm-kukaldosh/low-2.glb",
+        "bytes": 8100,
+        "sha256": "773632dbdc0728f7dd8296d2a4c28e8c98a66bbcc82648f7a539e89c4c8b2fda",
+        "triangles": 570
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-kukaldosh/low-0.glb",
+        "bytes": 35980,
+        "sha256": "ed1645b9bd971bf35bf59ae0fb6568a98059189dfedbdce8dbe26c2bd1f1e60f",
+        "triangles": 4514
+      },
+      {
+        "path": "landmarks/lm-kukaldosh/low-1.glb",
+        "bytes": 10888,
+        "sha256": "f75239ba65f4e625003eab59b69ed833e1f43734d512524631e609e72333331c",
+        "triangles": 870
+      },
+      {
+        "path": "landmarks/lm-kukaldosh/low-2.glb",
+        "bytes": 8100,
+        "sha256": "773632dbdc0728f7dd8296d2a4c28e8c98a66bbcc82648f7a539e89c4c8b2fda",
+        "triangles": 570
+      }
+    ]
+  },
+  "size": [89.656, 71.052, 21.211],
+  "place": {
+    "lon": 69.2363903020837,
+    "lat": 41.32341142299364,
+    "yaw": 0,
+    "replaces": ["w1299136747", "w1299136748", "w1299136749", "w1299136750", "w1299136751", "w1299136752"]
+  },
+  "source": [
+    {
+      "title": "Kukeldash Madrasah (own model, pipeline/assets/make/kukaldosh.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    }
+  ]
+}

@@ -33,6 +33,17 @@ export type Numeric = ColumnType<string, number | string, number | string>;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface BizMxikCode {
+  code: string;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  is_active: Generated<boolean>;
+  name: Json;
+  package_codes: Json | null;
+  parent_code: string | null;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface CoreCodeList {
   code: string;
   created_at: Generated<Timestamp>;
@@ -400,6 +411,17 @@ export interface GameDailyReward {
   day_no: number;
   id: Generated<string>;
   item_id: string | null;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface GameDeed {
+  bought_at: Timestamp;
+  building_code: string;
+  collected_at: Timestamp;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  player_id: string;
+  price: Int8;
   updated_at: Generated<Timestamp>;
 }
 
@@ -921,6 +943,15 @@ export interface GamePlayerBusiness {
   supplies: Generated<Numeric>;
   till: Generated<Int8>;
   type_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface GamePlayerPlace {
+  code: string;
+  created_at: Generated<Timestamp>;
+  found_at: Timestamp | null;
+  photo_at: Timestamp | null;
+  player_id: string;
   updated_at: Generated<Timestamp>;
 }
 
@@ -2381,14 +2412,27 @@ export interface PayOrderItem {
 
 export interface PayPayment {
   amount: Int8;
+  cancelled_at: Timestamp | null;
   created_at: Generated<Timestamp>;
   expires_at: Timestamp | null;
   external_id: string | null;
   failure_code: string | null;
   id: Generated<string>;
   idempotency_key: string;
+  /**
+   * Sinov rejimida ochilgan: haqiqiy pul emas
+   */
+  is_test: Generated<boolean>;
   paid_at: Timestamp | null;
+  /**
+   * Click ga qaytariladigan butun son (merchant_prepare_id)
+   */
+  prepare_no: number | null;
   provider_id: string;
+  /**
+   * Provayder tranzaksiyani yaratgan vaqt (Payme)
+   */
+  provider_time: Timestamp | null;
   purchase_id: string;
   state: Generated<string>;
   updated_at: Generated<Timestamp>;
@@ -2841,6 +2885,7 @@ export interface SocialWordRule {
 }
 
 export interface DB {
+  'biz.mxik_code': BizMxikCode;
   'core.code_list': CoreCodeList;
   'core.code_value': CoreCodeValue;
   'core.currency': CoreCurrency;
@@ -2873,6 +2918,7 @@ export interface DB {
   'game.crowd_profile': GameCrowdProfile;
   'game.daily_claim': GameDailyClaim;
   'game.daily_reward': GameDailyReward;
+  'game.deed': GameDeed;
   'game.dialogue_choice': GameDialogueChoice;
   'game.dialogue_node': GameDialogueNode;
   'game.discovery': GameDiscovery;
@@ -2917,6 +2963,7 @@ export interface DB {
   'game.player': GamePlayer;
   'game.player_achievement': GamePlayerAchievement;
   'game.player_business': GamePlayerBusiness;
+  'game.player_place': GamePlayerPlace;
   'game.player_stat': GamePlayerStat;
   'game.player_vehicle': GamePlayerVehicle;
   'game.player_vehicle_upgrade': GamePlayerVehicleUpgrade;
@@ -3080,4 +3127,4 @@ export interface DB {
 }
 
 /** The migration these types were made from. */
-export const SCHEMA = '0003_xp_key';
+export const SCHEMA = '0006_payments';

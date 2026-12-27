@@ -2,6 +2,7 @@
  * Owning buildings: the price of a floor area in its place, rent that gathers, one owner per building.
  * Mirrors game.property_rule, game.property and game.property_deal. Money goes to and comes from `world:property`.
  */
+import type { Business } from './business.ts';
 import { type Book, isWorld, type Posted, type Row, transfer, worldAccount } from './ledger.ts';
 
 /** A building as TileLogic.buildings gives it: the outline is x, z, x, z, ... in metres. */
@@ -18,6 +19,8 @@ export interface Deed {
   boughtAt: number;
   /** Rent is paid up to here. */
   collectedAt: number;
+  /** What runs in the building, if anything. */
+  business?: Business;
 }
 
 const DAY = 86_400_000;
@@ -29,7 +32,7 @@ export const PROPERTY = {
   floorHeight: 3.2,
   cheapest: 200_000,
   /** Of the price, each day. It gathers for `keepDays` and then waits to be collected. */
-  rentPerDay: 0.02,
+  rentPerDay: 0.005,
   keepDays: 7,
   /** Rent may be collected this often, ms. */
   collectEvery: 3_600_000,
@@ -160,6 +163,8 @@ export function createEstate(book: Book, saved: readonly Deed[] = []) {
   return {
     get: (building: string) => deeds.get(building),
     owned,
+    /** A deed changed by something else than buying, selling and rent. */
+    keep,
     buy(player: string, level: number, b: Building, now: number): Dealt {
       if (deeds.has(b.id)) return { ok: false, why: 'taken' };
       if (owned(player).length >= deedLimit(level)) return { ok: false, why: 'too-many' };

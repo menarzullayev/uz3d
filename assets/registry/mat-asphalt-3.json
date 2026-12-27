@@ -1,0 +1,44 @@
+{
+  "code": "mat-asphalt-3",
+  "kind": "material",
+  "name": {
+    "uz": "Asfalt, yamoqli",
+    "ru": "Асфальт с заплатами",
+    "en": "Patched asphalt"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-asphalt-3/low-0.glb",
+        "bytes": 175080,
+        "sha256": "230557d258cb54d5e19ee8b74c5709094c83fbb2c382331dd7b66f3bfe5c0ab0",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-asphalt-3/mid-0.glb",
+        "bytes": 493796,
+        "sha256": "9c6e5f723c6efce640b206de4c9dd44f771b286be0cb9942a3b266a313dd9d8d",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-asphalt-3/high-0.glb",
+        "bytes": 983916,
+        "sha256": "073584bde1cdda7d51024b684f225c845d690ff6cc5f9557104031ec8e11231c",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [4, 4, 0],
+  "source": [
+    {
+      "title": "Road012A",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/Road012A",
+      "date": "2026-12-27"
+    }
+  ]
+}

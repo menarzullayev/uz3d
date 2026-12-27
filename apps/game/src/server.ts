@@ -15,6 +15,7 @@ import {
   writeSlow,
   writeSnapshot,
 } from '@uz3d/core';
+import { VEHICLES } from '@uz3d/core/physics/vehicles';
 import type { GameCtx, GameFeature, GameServices, Identity, Player } from './feature.ts';
 import { network } from './network.ts';
 import { type Body, World } from './world.ts';
@@ -54,6 +55,8 @@ interface Client {
   joined: Promise<unknown>;
   /** Whom this client already knows by name, and in which look. */
   known: Map<number, { body: Body; look: number }>;
+  /** Of those, who has left and this client has not been told of yet. */
+  gone: number[];
   /** Left in this second. */
   slowLeft: number;
   inputsLeft: number;
@@ -136,6 +139,10 @@ export async function startServer(o: Options) {
       const ws = players.get(id);
       return ws !== undefined && send(ws, m);
     },
+    kick(id, code) {
+      const ws = players.get(id);
+      if (ws) refuse(ws, code);
+    },
   };
   const features: GameFeature[] = [];
   for (const f of inOrder(o.features ?? [])) {
@@ -188,13 +195,28 @@ export async function startServer(o: Options) {
       if ((c.state as Client['state']) === 'closed') return; // `close` has already called over()
     }
     if (players.size >= o.maxPlayers) return refuse(ws, 'full');
-    const [x, y, z, yaw] = o.spawn;
-    const body = world.add(x, y, z, clock(), { name: who.name, kind: 'player', model: 'car-cobalt' });
+    let spawn = o.spawn;
+    const known = who;
+    for (const f of features) {
+      if (f.spawn)
+        await hook(f.name, async () => {
+          spawn = (await f.spawn?.(known)) ?? spawn;
+        });
+    }
+    if ((c.state as Client['state']) === 'closed') return;
+    if (players.size >= o.maxPlayers) return refuse(ws, 'full');
+    const [x, y, z, yaw] = spawn;
+    const body = world.add(x, y, z, clock(), {
+      name: who.name,
+      code: who.code,
+      kind: 'player',
+      model: 'car-cobalt',
+    });
     body.yaw = yaw;
     const player: Player = { ...who, body };
     players.set(body.id, ws);
     c.player = player;
-    send(ws, { type: 'welcome', id: body.id, city: o.city, spawn: o.spawn });
+    send(ws, { type: 'welcome', id: body.id, city: o.city, spawn });
     c.joined = (async () => {
       for (const f of features) await hook(f.name, () => f.join?.(player));
       if (c.state === 'joining') c.state = 'in';
@@ -233,6 +255,7 @@ export async function startServer(o: Options) {
         over: () => {},
         joined: Promise.resolve(),
         known: new Map(),
+        gone: [],
         slowLeft: SLOW_PER_SECOND,
         inputsLeft: INPUTS_PER_SECOND,
       };
@@ -265,13 +288,28 @@ export async function startServer(o: Options) {
       if (m.type === 'hello') return void hello(ws, c, m);
       const { player } = c;
       if (!player) return void send(ws, { type: 'error', code: 'hello-first' });
-      if (m.type === 'ping') return void send(ws, { type: 'pong', at: m.at, server: clock() });
+      if (m.type === 'ping') return void send(ws, { type: 'pong', at: m.at, server: Date.now() });
       if (m.type === 'chat') {
         c.slowLeft -= CHAT_COST - 1;
+        const hears = (to: Player) => features.every((f) => guard(f.name, () => f.hears?.(to, player)) !== false);
+        if (!hears(player)) return void send(ws, { type: 'error', code: 'muted' });
         const packet = writeSlow({ type: 'chat', from: player.body.id, text: m.text });
         ws.send(packet, true);
-        for (const b of world.near(player.body)) players.get(b.id)?.send(packet, true); // as of the last tick
+        // neighbours as of the last tick
+        for (const b of world.near(player.body)) {
+          const other = players.get(b.id);
+          const to = other?.getUserData().player;
+          if (other && to && hears(to)) other.send(packet, true);
+        }
         return;
+      }
+      if (m.type === 'car') {
+        const { body } = player;
+        const key = /^(?:car|bus)-(.+)$/.exec(m.model)?.[1] ?? '';
+        // On foot the car stands parked with the look it had.
+        if (body.car || !Object.hasOwn(VEHICLES, key)) return void send(ws, { type: 'error', code: 'no-such-car' });
+        if (body.look.model === m.model && body.look.paint === m.paint) return;
+        return world.dress(body, { ...body.look, model: m.model, paint: m.paint });
       }
       if (c.state !== 'in') return void send(ws, { type: 'error', code: 'not-ready' });
       if (!features.some((f) => guard(f.name, () => f.message?.(player, m)) === true))
@@ -307,6 +345,14 @@ export async function startServer(o: Options) {
     const fresh = ++ticks % TICK === 0;
     for (const f of features) guard(f.name, () => f.tick?.(1 / TICK));
     world.index();
+    // Found once, when a body leaves: looking through all that everybody knows, every tick, grew with the city.
+    for (const b of world.takeLeft())
+      for (const ws of sockets) {
+        const c = ws.getUserData();
+        if (c.known.get(b.id)?.body !== b) continue;
+        c.known.delete(b.id);
+        c.gone.push(b.id);
+      }
     for (const ws of [...sockets]) {
       const c = ws.getUserData();
       if (fresh) {
@@ -324,11 +370,12 @@ export async function startServer(o: Options) {
         const k = c.known.get(b.id);
         return !k || k.body !== b || k.look !== b.lookVersion;
       });
-      // What a slow reader did not get is not marked as told, so it is sent again.
-      if (news.length && send(ws, { type: 'seen', list: news.map((b) => ({ id: b.id, ...b.look })) }))
+      // What a slow reader did not get is not marked as told, so it is sent again. Who left is said first: the number
+      // may already be a newcomer's.
+      const told = !c.gone.length || send(ws, { type: 'gone', ids: c.gone });
+      if (told) c.gone = [];
+      if (told && news.length && send(ws, { type: 'seen', list: news.map((b) => ({ id: b.id, ...b.look })) }))
         for (const b of news) c.known.set(b.id, { body: b, look: b.lookVersion });
-      const gone = [...c.known].filter(([id, k]) => world.bodies.get(id) !== k.body).map(([id]) => id);
-      if (gone.length && send(ws, { type: 'gone', ids: gone })) for (const id of gone) c.known.delete(id);
       const n = writeSnapshot(out, { time, ack: me.ack, me, others });
       ws.send(out.buffer.slice(0, n) as ArrayBuffer, true);
     }

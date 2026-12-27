@@ -1,0 +1,24 @@
+# Every night: everything that needs neither the phone nor the test server. The page is the run's summary.
+name: nightly
+on:
+  schedule:
+    - cron: "0 21 * * *" # 02:00 in Tashkent
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  night:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @uz3d/tests exec playwright install --only-shell chromium
+      # fewer players than the goal's 500: on this small machine the server and the players share four slow cores
+      - run: node tests/nightly.mjs --skip=phone --players=250 --seconds=300
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: night, path: tests/out, if-no-files-found: ignore }

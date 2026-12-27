@@ -1,5 +1,7 @@
 // Sound. Browsers allow it only after the player has pressed or touched something, so it starts then.
 import type { Feature } from '../engine/feature.ts';
+import { cityMix } from './city.ts';
+import { startCity } from './city-synth.ts';
 import { motorOf } from './engine.ts';
 import { startSynth } from './synth.ts';
 
@@ -23,10 +25,12 @@ function remembered(): number {
 }
 
 let synth: ReturnType<typeof startSynth> | undefined;
+let city: ReturnType<typeof startCity> | undefined;
 let gas = false;
 
 const audio: Feature = {
   name: 'audio',
+  late: true,
   after: ['vehicles'], // this frame's speed, not the last one's
   start(ctx) {
     let volume = remembered();
@@ -49,6 +53,7 @@ const audio: Feature = {
       if (!context) {
         context = new AudioContext();
         synth = startSynth(context);
+        city = startCity(context, synth.out);
         synth.volume(volume);
       }
       // iOS says 'interrupted' after a call or an alarm, not 'suspended'
@@ -76,7 +81,9 @@ const audio: Feature = {
   },
   update(dt, ctx) {
     const player = ctx.find('player');
-    if (synth && player) synth.update(player.speed, gas, motorOf(player.car), dt);
+    if (!synth || !player) return;
+    synth.update(player.speed, gas, motorOf(player.car), dt);
+    city?.update(cityMix(player.position, player.speed), dt);
   },
 };
 

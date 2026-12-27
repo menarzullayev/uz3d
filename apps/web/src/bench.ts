@@ -2,7 +2,7 @@
 
 import { inOrder } from '@uz3d/core';
 import * as THREE from 'three';
-import { createCtx, type Feature } from './engine/feature.ts';
+import { createCtx, type Feature, startAll } from './engine/feature.ts';
 import { chooseTier, createStage } from './engine/stage.ts';
 
 /** Everything that draws the city; a folder that does not exist yet is simply not there. */
@@ -46,7 +46,11 @@ const out = document.getElementById('out')!;
 const begun = performance.now();
 const stage = createStage(document.getElementById('view') as HTMLCanvasElement, chooseTier(params));
 const ctx = createCtx(stage, params);
-for (const f of drawn) await f.start(ctx);
+// Everything counts here, so nothing is late.
+await startAll(
+  drawn.map((f) => ({ ...f, late: false })),
+  ctx,
+);
 const frame = (t: number, dt: number) => {
   fly(stage.camera, t);
   for (const f of drawn) f.update?.(dt, ctx);
@@ -55,8 +59,15 @@ const frame = (t: number, dt: number) => {
 };
 frame(0, 0);
 const loaded = performance.now() - begun;
-for (let t = 0; t <= 60; t += 2) frame(t, 0); // shaders and buffers of the whole path are prepared first
+ctx.emit('ready', undefined); // some things, such as the trees, come only now
 const n = Number(params.get('n') ?? 240);
+// Twice slowly along the whole path, so that shaders and buffers are ready and what is fetched on the way has come. With a
+// small n, as in the browser test, only a few places.
+for (let k = 0; k < 2; k++)
+  for (let t = 0; t <= 60; t += 240 / n) {
+    frame(t, 0.25);
+    await new Promise((next) => setTimeout(next, 30));
+  }
 const ms: number[] = [];
 let calls = 0;
 let triangles = 0;

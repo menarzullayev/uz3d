@@ -8,6 +8,7 @@ import {
   newProgress,
   PLACES,
   type PlayEvent,
+  type PlayOptions,
   type Road,
   streetsOf,
 } from '../../src/rules/index.ts';
@@ -18,38 +19,57 @@ for (let i = -10; i <= 10; i++) {
   const along = Array.from({ length: 21 }, (_, k) => (k - 10) * 100);
   roads.push({ line: along.flatMap((v) => [v, i * 100]) }, { line: along.flatMap((v) => [i * 100, v]) });
 }
-const streets = streetsOf(roads);
+export const streets = streetsOf(roads);
 export const START = Date.UTC(2027, 4, 3, 6);
 
 /** By default every place is already known, so that only jobs pay; the explore tests start with an empty album. */
-export function town(album = { found: PLACES.map((p) => p.code), photos: [] as string[] }) {
+export function town(
+  album = { found: PLACES.map((p) => p.code), photos: [] as string[] },
+  start = START,
+  city: Pick<PlayOptions, 'buildings' | 'deeds'> = {},
+) {
   let seed = 5;
   let ids = 0;
   const sent: PlayEvent[] = [];
+  const inbox = new Map<number, PlayEvent[]>();
   const stored: Change[] = [];
-  let now = START;
+  let now = start;
   const play = createPlay({
     streets,
-    send: (_, events) => sent.push(...events),
+    send: (id, events) => {
+      if (id === 1) sent.push(...events);
+      else (inbox.get(id) ?? sent).push(...events);
+    },
     store: (c) => stored.push(c),
     random: () => (seed = (seed * 48271) % 2147483647) / 2147483647,
     newId: () => `job-${++ids}`,
+    ...city,
   });
-  const car: Car = { x: 0, z: 0, speed: 0, yaw: 0, moved: START };
+  const car: Car = { x: 0, z: 0, speed: 0, yaw: 0, moved: start };
   assert.equal(play.join(1, 'p', car, { balance: 0, progress: newProgress(), album }), true);
+  const cars = [car];
+  /** Another player, id 2, 3, ..., standing where the first one does. */
+  const enter = () => {
+    const id = cars.length + 1;
+    const other: Car = { ...car };
+    cars.push(other);
+    inbox.set(id, []);
+    assert.equal(play.join(id, `p${id}`, other, { balance: 0, progress: newProgress(), album }), true);
+    return { id, car: other, sent: inbox.get(id)! };
+  };
   /** A tenth of a second passes; with a live connection the car's position is accepted again. */
   const step = (connected = true) => {
     now += 100;
-    if (connected) car.moved = now;
+    if (connected) for (const c of cars) c.moved = now;
     play.tick(now);
   };
   const wait = (seconds: number) => {
     for (let i = 0; i < seconds * 10; i++) step();
   };
   /** Drives the streets to a point like a car, gathering speed and braking at 3 m/s2, then stands still. */
-  const drive = (to: [number, number], metresPerSecond = 12, rest = 0) => {
-    const way = streets.way([car.x, car.z], to)!;
-    let left = way.metres + Math.hypot(way.line[0] - car.x, way.line[1] - car.z);
+  const drive = (to: [number, number], metresPerSecond = 12, rest = 0, who = car) => {
+    const way = streets.way([who.x, who.z], to)!;
+    let left = way.metres + Math.hypot(way.line[0] - who.x, way.line[1] - who.z);
     let speed = 0;
     let i = 0;
     while (i < way.line.length) {
@@ -57,22 +77,22 @@ export function town(album = { found: PLACES.map((p) => p.code), photos: [] as s
       speed = Math.max(0.5, Math.min(metresPerSecond, speed + 0.3, rest ? 99 : Math.sqrt(6 * Math.max(0, left))));
       let travel = speed / 10;
       while (travel > 1e-9 && i < way.line.length) {
-        const dx = way.line[i] - car.x;
-        const dz = way.line[i + 1] - car.z;
+        const dx = way.line[i] - who.x;
+        const dz = way.line[i + 1] - who.z;
         const far = Math.hypot(dx, dz);
         const part = Math.min(far, travel);
         if (far > 1e-6) {
-          car.x += (dx / far) * part;
-          car.z += (dz / far) * part;
+          who.x += (dx / far) * part;
+          who.z += (dz / far) * part;
         }
         travel -= part;
         left -= part;
         if (part >= far) i += 2;
       }
-      car.speed = speed;
+      who.speed = speed;
       step();
     }
-    car.speed = rest;
+    who.speed = rest;
     wait(1.2);
   };
   const command = (what: 'ask' | 'accept' | 'cancel', kind: JobKind = 'taxi') =>
@@ -109,7 +129,7 @@ export function town(album = { found: PLACES.map((p) => p.code), photos: [] as s
     wait(1.2);
   };
   const at = () => now;
-  return { play, car, sent, stored, step, wait, drive, jerk, command, me, job, refusals, at };
+  return { play, car, enter, sent, stored, step, wait, drive, jerk, command, me, job, refusals, at };
 }
 
 /** Ask, accept, pick up and arrive. */

@@ -1,0 +1,44 @@
+{
+  "code": "mat-paving-2",
+  "kind": "material",
+  "name": {
+    "uz": "Yumaloq terilgan tosh",
+    "ru": "Брусчатка веером",
+    "en": "Fan cobbles"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-paving-2/low-0.glb",
+        "bytes": 121968,
+        "sha256": "369b7a909bac3b411fb33b42e3d174faa0094183e80ae8cab4457b261faa852a",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-paving-2/mid-0.glb",
+        "bytes": 288020,
+        "sha256": "c7e3b97cc784a74dae4ac0e85f9fff775f3385fb01ffe1ae8cde5973dd2b0d07",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-paving-2/high-0.glb",
+        "bytes": 589876,
+        "sha256": "72ef4038ffb41e5b38a9fda3f994bce8ad70d0c10a3279090ea97ea48c698345",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [2, 2, 0],
+  "source": [
+    {
+      "title": "PavingStones150",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/PavingStones150",
+      "date": "2026-12-27"
+    }
+  ]
+}

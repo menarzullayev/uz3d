@@ -1,9 +1,8 @@
 // The menu: language, picture quality and how to drive. Loaded only when somebody opens it.
 import { type Key, LANG_NAMES, LANGS, type Lang, translate } from '@uz3d/i18n';
-import { createRoot } from 'react-dom/client';
 import type { Services } from '../engine/feature.ts';
 import { chosenQuery, QUALITY_CHOICES, read, TIER_KEY, write } from './settings.ts';
-import { Sheet } from './sheet.tsx';
+import { Sheet, show } from './sheet.tsx';
 
 /** Nothing when the game runs without sound. */
 type Sound = Services['sound'] | undefined;
@@ -29,7 +28,15 @@ function Choices({ legend, value, options, onChoose }: Choice) {
   );
 }
 
-function Menu({ lang, sound, onClose }: { lang: Lang; sound: Sound; onClose(): void }) {
+interface MenuProps {
+  lang: Lang;
+  sound: Sound;
+  /** Not there when the game has no account service. */
+  account: (() => void) | undefined;
+  onClose(): void;
+}
+
+function Menu({ lang, sound, account, onClose }: MenuProps) {
   const t = (key: Key) => translate(lang, key);
   // the city, the car and every text are built at start: a new choice is a new start
   const restart = (name: 'lang' | 'tier', value: string) => {
@@ -38,7 +45,7 @@ function Menu({ lang, sound, onClose }: { lang: Lang; sound: Sound; onClose(): v
   const tier = new URLSearchParams(location.search).get('tier') ?? read(TIER_KEY) ?? 'auto';
   const driving: Key[] = matchMedia('(pointer:coarse)').matches
     ? ['hud.stick']
-    : ['help.drive', 'help.handbrake', 'help.keys', 'help.menu'];
+    : ['help.drive', 'help.handbrake', 'help.keys', 'help.foot', 'help.map', 'help.menu'];
   return (
     <Sheet title={t('menu.title')} closeLabel={t('ui.close')} onClose={onClose}>
       <Choices
@@ -71,6 +78,19 @@ function Menu({ lang, sound, onClose }: { lang: Lang; sound: Sound; onClose(): v
           />
         </label>
       )}
+      {account && (
+        <button
+          type="button"
+          className="uz-btn"
+          onClick={(e) => {
+            // closed first, at once: only one window is opened at a time
+            e.currentTarget.closest('dialog')!.close();
+            account();
+          }}
+        >
+          {t('account.title')}
+        </button>
+      )}
       <h3>{t('menu.driving')}</h3>
       {driving.map((key) => (
         <p key={key}>{t(key).replaceAll('`', '')}</p>
@@ -79,19 +99,6 @@ function Menu({ lang, sound, onClose }: { lang: Lang; sound: Sound; onClose(): v
   );
 }
 
-let close: (() => void) | undefined;
-
-export function openMenu(lang: Lang, sound: Sound): void {
-  if (close) return;
-  const host = document.body.appendChild(document.createElement('div'));
-  const root = createRoot(host);
-  close = () => {
-    close = undefined;
-    // not while React is still handling the close that brought us here
-    queueMicrotask(() => {
-      root.unmount();
-      host.remove();
-    });
-  };
-  root.render(<Menu lang={lang} sound={sound} onClose={close} />);
+export function openMenu(lang: Lang, sound: Sound, account?: () => void): void {
+  show((close) => <Menu lang={lang} sound={sound} account={account} onClose={close} />);
 }

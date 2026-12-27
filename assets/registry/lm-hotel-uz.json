@@ -1,0 +1,91 @@
+{
+  "code": "lm-hotel-uz",
+  "kind": "landmark",
+  "name": {
+    "uz": "Özbekiston mehmonxonasi",
+    "ru": "Гостиница «Узбекистан»",
+    "en": "Hotel Uzbekistan"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-hotel-uz/low-0.glb",
+        "bytes": 75128,
+        "sha256": "4141a7092470698eaa5d8c036273cd98a50b0abdd039b6544e4a416adf24dde0",
+        "triangles": 5610
+      },
+      {
+        "path": "landmarks/lm-hotel-uz/low-1.glb",
+        "bytes": 24476,
+        "sha256": "ce5ad229c36ec0e72dbebdcee161dbe3051a9829e9f4fd95e4170d43ebb86161",
+        "triangles": 1680
+      },
+      {
+        "path": "landmarks/lm-hotel-uz/low-2.glb",
+        "bytes": 8100,
+        "sha256": "8b78387b369f45cdc1fb51e26a7549a1712624a6d2398eeff43bad3fa1f711e5",
+        "triangles": 468
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-hotel-uz/low-0.glb",
+        "bytes": 75128,
+        "sha256": "4141a7092470698eaa5d8c036273cd98a50b0abdd039b6544e4a416adf24dde0",
+        "triangles": 5610
+      },
+      {
+        "path": "landmarks/lm-hotel-uz/low-1.glb",
+        "bytes": 24476,
+        "sha256": "ce5ad229c36ec0e72dbebdcee161dbe3051a9829e9f4fd95e4170d43ebb86161",
+        "triangles": 1680
+      },
+      {
+        "path": "landmarks/lm-hotel-uz/low-2.glb",
+        "bytes": 8100,
+        "sha256": "8b78387b369f45cdc1fb51e26a7549a1712624a6d2398eeff43bad3fa1f711e5",
+        "triangles": 468
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-hotel-uz/low-0.glb",
+        "bytes": 75128,
+        "sha256": "4141a7092470698eaa5d8c036273cd98a50b0abdd039b6544e4a416adf24dde0",
+        "triangles": 5610
+      },
+      {
+        "path": "landmarks/lm-hotel-uz/low-1.glb",
+        "bytes": 24476,
+        "sha256": "ce5ad229c36ec0e72dbebdcee161dbe3051a9829e9f4fd95e4170d43ebb86161",
+        "triangles": 1680
+      },
+      {
+        "path": "landmarks/lm-hotel-uz/low-2.glb",
+        "bytes": 8100,
+        "sha256": "8b78387b369f45cdc1fb51e26a7549a1712624a6d2398eeff43bad3fa1f711e5",
+        "triangles": 468
+      }
+    ]
+  },
+  "size": [94.769, 40.111, 64.832],
+  "place": {
+    "lon": 69.28269744389777,
+    "lat": 41.31135668820532,
+    "yaw": 0,
+    "replaces": ["w1323494334"]
+  },
+  "source": [
+    {
+      "title": "Hotel Uzbekistan (own model, pipeline/assets/make/hotel.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    }
+  ]
+}

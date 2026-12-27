@@ -1,0 +1,44 @@
+{
+  "code": "mat-plaster-2",
+  "kind": "material",
+  "name": {
+    "uz": "Sarğiş suvoq",
+    "ru": "Жёлтая штукатурка",
+    "en": "Yellow plaster"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-plaster-2/low-0.glb",
+        "bytes": 197680,
+        "sha256": "bc2dc7097a9ccf39212e41dab259b3925687ecfb463ff2fad58ec510f1543e97",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-plaster-2/mid-0.glb",
+        "bytes": 532008,
+        "sha256": "858719b362c96c648ba07b2b1c6610c638e41f70c9028d4832c30ff7675f54de",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-plaster-2/high-0.glb",
+        "bytes": 1072596,
+        "sha256": "2db420bccaa0a1d0f78bb138af5e0d31ff1a3f94061b32c18ee6440826915d42",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [3, 3, 0],
+  "source": [
+    {
+      "title": "PaintedPlaster015",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/PaintedPlaster015",
+      "date": "2026-12-27"
+    }
+  ]
+}

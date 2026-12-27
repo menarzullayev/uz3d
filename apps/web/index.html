@@ -2,7 +2,7 @@
 <html lang="uz">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title data-i18n="app.title">Toşkent</title>
   <link rel="stylesheet" href="/src/ui/theme.css">
   <link rel="stylesheet" href="/src/ui/hud.css">
@@ -13,9 +13,10 @@
     <button type="button" class="uz-btn" id="car" title="Maşinani almaştiriş" data-i18n-title="hud.car.change" data-i18n="hud.car">Maşina</button>
     <button type="button" class="uz-btn" id="paint" title="Rangni almaştiriş" data-i18n-title="hud.paint.change" data-i18n="hud.paint">Rang</button>
     <button type="button" class="uz-btn" id="reset" data-i18n="hud.reset">Boşidan</button>
+    <button type="button" class="uz-btn" id="map-open" data-i18n="map.title" aria-haspopup="dialog">Xarita</button>
     <button type="button" class="uz-btn" id="menu" aria-label="Menyu" data-i18n-label="menu.title" aria-haspopup="dialog">☰</button>
   </div>
-  <div id="help"><span data-i18n="help.drive">W A S D yoki strelkalar: haydaş</span><br><span data-i18n="help.handbrake">Probel: qöl tormozi</span><br><span data-i18n="help.keys">C: kamera, R: boşidan</span><br><span data-i18n="help.menu">Esc: menyu</span></div>
+  <div id="help"><span data-i18n="help.drive">W A S D yoki strelkalar: haydaş</span><br><span data-i18n="help.handbrake">Probel: qöl tormozi</span><br><span data-i18n="help.keys">C: kamera, R: boşidan</span><br><span data-i18n="help.foot">G: maşinadan tuşiş va miniş</span><br><span data-i18n="help.map">M: xarita</span><br><span data-i18n="help.menu">Esc: menyu</span></div>
   <button type="button" id="stick" aria-label="Haydaş: bosib turing — gaz, çapga yoki öngga suring — buriş, pastga torting — tormoz" data-i18n-label="hud.stick">
     <span id="ring" aria-hidden="true"><b>▲</b><b>◀</b><b>▶</b><b>▼</b><span id="knob"></span></span>
     <span id="hint" aria-hidden="true" data-i18n="hud.stick.hint">Uşlab turing va suring</span>

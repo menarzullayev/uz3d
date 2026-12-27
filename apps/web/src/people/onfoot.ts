@@ -3,12 +3,14 @@ import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
 // The services and events used here are declared by these.
 import type {} from '../net/index.ts';
+import { read, write } from '../ui/settings.ts';
 import type {} from '../vehicles/drive.ts';
 import type {} from '../vehicles/index.ts';
 import type {} from '../world/index.ts';
 import type { Crowd, Person } from './crowd.ts';
 import { type Box, city, doorSpot, type Keys, reachable, walk, walker } from './foot.ts';
-import { type Kind, lookFor } from './looks.ts';
+import type { Ground } from './ground.ts';
+import { type Kind, lookFor, WARDROBE, winterAt } from './looks.ts';
 
 const KEYS: Record<string, keyof Keys> = {
   KeyW: 'forward',
@@ -26,23 +28,29 @@ const KEYS: Record<string, keyof Keys> = {
 /** The touch buttons of the car, by their data-key. */
 const PADS: Record<string, keyof Keys> = { w: 'forward', s: 'back', a: 'left', d: 'right', ' ': 'jump' };
 
-export function startOnFoot(ctx: Ctx, crowd: Crowd) {
+const LOOK_KEY = 'uz3d.look';
+
+export function startOnFoot(ctx: Ctx, crowd: Crowd, ground?: Ground) {
   const { camera } = ctx.stage;
   const player = ctx.use('player');
   const world = ctx.use('world');
   const fleet = ctx.use('fleet');
-  const look = lookFor(1, (ctx.params.get('me') as Kind | null) ?? 'man');
+  const winter = winterAt(ctx.params.get('season'), Date.now());
+  // What was worn last time, or what suits the season. ?me=worker wins over both.
+  const asked = (ctx.params.get('me') ?? read(LOOK_KEY)) as Kind | null;
+  let kind: Kind = asked && WARDROBE.includes(asked) ? asked : winter ? 'man-winter' : 'man';
+  let look = lookFor(1, kind, winter);
 
-  /**
-   * The player's car where it stands now. The `player` service stays the car also while its driver walks:
-   * the server only knows cars, so others see it parked, and Reset keeps meaning the car.
-   */
-  const car = { x: 0, z: 0, yaw: 0 };
+  /** The car where it was left: meanwhile the `player` service is the person. */
+  const car = { x: 0, y: 0, z: 0, yaw: 0 };
   const halfWidth = () => fleet.info[player.car].width / 2;
   const own = (): Box => ({ ...car, halfWidth: halfWidth(), halfLength: fleet.info[player.car].length / 2 });
+  // The streamed city brings its ground and walls tile by tile; the prototype is flat and whole.
+  const solid = (boxes: Parameters<typeof city>[2]) =>
+    ground?.solids(boxes) ?? city(world.outlines, world.trunks, boxes);
   /** Without the cars: for the door and the camera. */
-  const walls = city(world.outlines, world.trunks, () => {});
-  const solids = city(world.outlines, world.trunks, (near, x, z) => {
+  const walls = solid(() => {});
+  const solids = solid((near, x, z) => {
     near(own());
     const { matrices, count } = world.cars;
     for (let i = 0; i < count; i++) {
@@ -63,97 +71,159 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd) {
   let w = walker(0, 0, 0, 0);
   /** Seconds until the person is out of the car or in it. */
   let wait = 0;
+  /** The server takes one door a second: getting out right after getting in would leave the car at the wrong place. */
+  let shut = 0;
   const held = new Set<keyof Keys>();
 
   const button = document.createElement('button');
   button.type = 'button';
   button.textContent = '🚶';
   document.getElementById('top')?.append(button);
-
-  /** The buttons that would move or change the car are off while nobody is in it. */
-  function show() {
-    button.textContent = state === 'car' || state === 'entering' ? '🚶' : '🚗';
-    for (const id of ['car', 'reset']) document.getElementById(id)?.toggleAttribute('disabled', state !== 'car');
+  const clothes = document.createElement('button');
+  clothes.type = 'button';
+  clothes.textContent = '👕';
+  clothes.hidden = true;
+  document.getElementById('top')?.append(clothes);
+  /** The buttons are pictures: this is what a screen reader says. */
+  const name = (b: HTMLButtonElement, key: string) => {
+    // Not typed by `ui`'s own declaration: it brings .tsx along, which the pipeline's tests do not compile.
+    const text = (ctx.find('i18n' as never) as { t(key: string): string } | undefined)?.t(key);
+    if (text) b.setAttribute('aria-label', text);
+  };
+  const names = () => {
+    name(button, state === 'car' || state === 'entering' ? 'foot.leave' : 'foot.enter');
+    name(clothes, 'foot.clothes');
+  };
+  names();
+  // `ui` may start after us, and not every page has it: asked again once everything has started.
+  ctx.on('ready', names);
+  function change() {
+    if (state !== 'foot' || !me) return;
+    kind = WARDROBE[(WARDROBE.indexOf(kind) + 1) % WARDROBE.length];
+    write(LOOK_KEY, kind);
+    look = lookFor(1, kind, winter);
+    crowd.remove(me);
+    me = crowd.add(look, { position: me.position, yaw: me.yaw, speed: me.speed });
   }
-  /** The driving feature hears these as if the keys had been pressed. */
-  const tell = (type: 'keydown' | 'keyup', code: string) => dispatchEvent(new KeyboardEvent(type, { code }));
+  clothes.onclick = () => {
+    change();
+    clothes.blur();
+  };
+
+  /** The buttons that would change or move the car are off while nobody is in it. */
+  function show() {
+    const sitting = state === 'car' || state === 'entering';
+    button.textContent = sitting ? '🚶' : '🚗';
+    name(button, sitting ? 'foot.leave' : 'foot.enter');
+    clothes.hidden = state === 'car';
+    for (const id of ['car', 'paint', 'reset'])
+      document.getElementById(id)?.toggleAttribute('disabled', state !== 'car');
+  }
+  const eye = new THREE.Vector3();
+  const aim = new THREE.Vector3();
+  /** Where the driving camera stands and looks, so that the way out of the car and back has no jump. */
+  const behind = (out: THREE.Vector3) =>
+    out.set(car.x - Math.sin(car.yaw) * 6.2, car.y + 2.3, car.z - Math.cos(car.yaw) * 6.2);
+  const ahead = (out: THREE.Vector3) =>
+    out.set(car.x + Math.sin(car.yaw) * 5, car.y + 0.9, car.z + Math.cos(car.yaw) * 5);
+
+  /** The car stays here; from now on the `player` service is the person. */
+  function leave() {
+    Object.assign(car, { x: player.position.x, y: player.position.y, z: player.position.z, yaw: player.yaw });
+    player.onFoot = true;
+    eye.copy(camera.position);
+    ahead(aim);
+  }
   function seat() {
     if (me) crowd.remove(me);
     me = undefined;
     state = 'car';
     held.clear();
-    tell('keyup', 'Space');
+    player.position.set(car.x, car.y, car.z);
+    player.yaw = car.yaw;
+    player.speed = 0;
+    player.onFoot = false;
+    shut = 1.1;
     show();
   }
-  // Put somewhere else by the server: the car goes, and its driver with it.
-  ctx.on('net:place', () => {
-    if (state !== 'car') seat();
+  /** The person as everybody else is told of them. */
+  function report() {
+    player.position.set(w.x, w.y, w.z);
+    player.yaw = w.yaw;
+    player.speed = w.pace;
+  }
+  // The server's word: with `onFoot` the place is the person's, without it the car's (and drive.ts puts it there).
+  ctx.on('net:place', (place) => {
+    if (!place.onFoot) {
+      if (state !== 'car') seat();
+      return;
+    }
+    if (state === 'car') leave();
+    w = walker(place.x, place.y, place.z, place.yaw);
+    if (me) me.action = undefined;
+    else me = crowd.add(look, { position: new THREE.Vector3(w.x, w.y, w.z), yaw: w.yaw });
+    state = 'foot';
+    report();
+    show();
   });
 
-  const eye = new THREE.Vector3();
   function toggle() {
     if (state === 'car') {
-      if (Math.abs(player.speed) > 0.5) return; // nobody gets out of a moving car
-      Object.assign(car, { x: player.position.x, z: player.position.z, yaw: player.yaw });
-      const spot = doorSpot(car.x, car.z, car.yaw, halfWidth());
-      if (!reachable(walls, car.x, car.z, spot)) return; // a wall or a tree at the door
-      // What is held no longer drives, and the handbrake stays on until somebody is back.
-      for (const code of Object.keys(KEYS)) tell('keyup', code);
-      tell('keydown', 'Space');
-      eye.copy(camera.position);
-      w = walker(spot.x, solids.floor(spot.x, spot.z), spot.z, spot.yaw);
+      if (shut > 0 || Math.abs(player.speed) > 0.5) return; // nobody gets out of a moving car
+      const spot = doorSpot(player.position.x, player.position.z, player.yaw, halfWidth());
+      if (!reachable(walls, player.position.x, player.position.z, spot)) return; // a wall or a tree at the door
+      leave();
+      w = walker(spot.x, solids.floor(spot.x, spot.z, player.position.y), spot.z, spot.yaw);
       // Added seated, then told to get up.
       me = crowd.add(look, { position: new THREE.Vector3(w.x, w.y, w.z), yaw: w.yaw, action: 'drive' });
       me.action = undefined;
       wait = crowd.seconds(look.body, 'getout');
       state = 'leaving';
+      report();
     } else if (state === 'foot' && me && w.grounded) {
       const spot = doorSpot(car.x, car.z, car.yaw, halfWidth());
-      if (Math.hypot(w.x - spot.x, w.z - spot.z) > 2.5) return;
+      // Not from under the bridge the car stands on, or from the bridge over it.
+      if (Math.hypot(w.x - spot.x, w.z - spot.z) > 2.5 || Math.abs(w.y - car.y) > 2) return;
       Object.assign(w, { x: spot.x, z: spot.z, yaw: spot.yaw, speed: 0, pace: 0 });
       me.action = 'drive';
       wait = crowd.seconds(look.body, 'getin');
       state = 'entering';
+      report();
     }
     show();
     button.blur();
   }
   button.onclick = toggle;
 
-  // Heard before the car hears it: on foot the keys and pads move the person, not the car.
-  // shortcut: listens ahead of vehicles/drive.ts; give `player` an `onFoot` flag when team car offers one.
-  const first = { capture: true };
-  addEventListener(
-    'keydown',
-    (e) => {
-      if (e.code === 'KeyF' && !e.repeat) toggle();
-      if (state === 'car' || !(e.code in KEYS || e.code === 'KeyR')) return;
-      if (e.code in KEYS) held.add(KEYS[e.code]);
+  // drive.ts hears the same keys and pads, and pays no attention to them while `player.onFoot`.
+  addEventListener('keydown', (e) => {
+    // Typing in the map search is not walking.
+    if ((e.target as Element | null)?.closest?.('input, textarea, [contenteditable]')) return;
+    // A window that is open has the keys to itself: Space presses its buttons.
+    if (document.querySelector('dialog[open]')) return;
+    if (e.code === 'KeyG' && !e.repeat) toggle();
+    if (e.code === 'KeyK' && !e.repeat) change();
+    if (state !== 'car' && e.code in KEYS) {
+      held.add(KEYS[e.code]);
       e.preventDefault();
-      e.stopImmediatePropagation();
-    },
-    first,
-  );
-  addEventListener('keyup', (e) => held.delete(KEYS[e.code]), first);
+    }
+  });
+  addEventListener('keyup', (e) => held.delete(KEYS[e.code]));
   addEventListener('blur', () => held.clear());
   const pad = (e: Event) => PADS[(e.target as Element).closest?.('[data-key]')?.getAttribute('data-key') ?? ''];
-  document.addEventListener(
-    'pointerdown',
-    (e) => {
-      const key = pad(e);
-      if (state === 'car' || !key) return;
-      (e.target as Element).setPointerCapture(e.pointerId);
-      held.add(key);
-      e.stopPropagation();
-    },
-    first,
-  );
-  for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, (e) => held.delete(pad(e)), first);
+  document.addEventListener('pointerdown', (e) => {
+    const key = pad(e);
+    if (state === 'car' || !key) return;
+    (e.target as Element).setPointerCapture(e.pointerId);
+    held.add(key);
+  });
+  for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, (e) => held.delete(pad(e)));
 
   const want = new THREE.Vector3();
-  return (dt: number) => {
+  const gaze = new THREE.Vector3();
+  const frame = (dt: number) => {
+    shut -= dt;
     if (state === 'car' || !me) return;
-    Object.assign(car, { x: player.position.x, z: player.position.z, yaw: player.yaw });
     if (state === 'foot') {
       const keys = Object.fromEntries(Object.values(KEYS).map((k) => [k, held.has(k)])) as unknown as Keys;
       walk(w, keys, solids, dt);
@@ -165,14 +235,21 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd) {
     me.yaw = w.yaw;
     me.speed = w.pace;
     me.airborne = !w.grounded;
+    report();
 
-    // The driving feature has just put the camera behind the car: getting in, ours goes back there.
-    if (state === 'entering') want.copy(camera.position);
-    else {
+    if (state === 'entering') {
+      behind(want);
+      ahead(gaze);
+    } else {
       const [x, z] = walls.push(w.x - Math.sin(w.look) * 4, w.z - Math.cos(w.look) * 4, 0.3);
-      want.set(x, w.y + 2.1, z);
+      // Not inside the hill behind.
+      want.set(x, Math.max(w.y + 2.1, solids.floor(x, z, w.y) + 1), z);
+      gaze.set(w.x + Math.sin(w.look), w.y + 1.25, w.z + Math.cos(w.look));
     }
-    camera.position.copy(eye.lerp(want, 1 - Math.exp(-dt * 10)));
-    camera.lookAt(w.x + Math.sin(w.look), w.y + 1.25, w.z + Math.cos(w.look));
+    const near = 1 - Math.exp(-dt * 10);
+    camera.position.copy(eye.lerp(want, near));
+    camera.lookAt(aim.lerp(gaze, near));
   };
+  /** The player's own car while they are out of it. */
+  return Object.assign(frame, { parked: () => (state === 'car' ? undefined : { ...own(), y: car.y }) });
 }

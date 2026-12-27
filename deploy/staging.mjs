@@ -1,0 +1,59 @@
+// The test server from this computer. UZ3D_STAGING is its ssh name; the name is never written into the repository.
+//   node deploy/staging.mjs up [commit]   send that commit and switch to it (the old one comes back if it fails)
+//   node deploy/staging.mjs rollback      the version before
+//   node deploy/staging.mjs status|down
+//   node deploy/staging.mjs load [seconds] 500 artificial players on the running code, measured there
+//   node deploy/staging.mjs assets        send the heavy files (models, sounds, the city)
+import { execFileSync, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { assetsDir } from '../tools/home.mjs';
+
+const host = process.env.UZ3D_STAGING;
+if (!host) throw new Error('set UZ3D_STAGING to the ssh name of the test server');
+const repo = path.join(import.meta.dirname, '..');
+const git = (...a) => execFileSync('git', a, { cwd: repo, encoding: 'utf8' }).trim();
+const ssh = (command, from) =>
+  new Promise((ok, fail) => {
+    const child = spawn('ssh', ['-o', 'BatchMode=yes', host, command], {
+      stdio: [from ? 'pipe' : 'ignore', 'inherit', 'inherit'],
+    });
+    from?.pipe(child.stdin);
+    child.on('error', fail);
+    // the server has already said why
+    child.on('exit', (code) => (code ? process.exit(code) : ok()));
+  });
+/** Runs a program here and unpacks what it writes over there. */
+const send = async (program, args, unpack) => {
+  const local = spawn(program, args, { cwd: repo, stdio: ['ignore', 'pipe', 'inherit'] });
+  const done = new Promise((ok, fail) =>
+    local.on('exit', (code) => (code ? fail(new Error(`${program} failed`)) : ok())),
+  );
+  await Promise.all([ssh(unpack, local.stdout), done]);
+};
+
+const [command, wanted] = process.argv.slice(2);
+if (command === 'up') {
+  const tag = git('rev-parse', '--short=10', wanted ?? 'HEAD');
+  // only committed files go: what runs there can always be found again
+  await send('git', ['archive', tag], `mkdir -p uz3d/src/${tag} && tar -x -C uz3d/src/${tag}`);
+  await ssh(`sh uz3d/src/${tag}/deploy/server.sh up ${tag}`);
+} else if (command === 'assets') {
+  const root = assetsDir();
+  const city = JSON.parse(fs.readFileSync(path.join(root, 'city/manifest.json'), 'utf8')).version;
+  const wantedFolders = ['audio', 'cars', 'landmarks', 'materials', 'people', 'plants', 'props'];
+  const list = [...wantedFolders, 'city/manifest.json', 'city/prototype', `city/${city}`].filter((f) =>
+    fs.existsSync(path.join(root, f)),
+  );
+  await send('tar', ['-C', root, '-cf', '-', ...list], 'mkdir -p uz3d/aktivlar && tar -x -C uz3d/aktivlar');
+  console.log(`sent ${list.join(', ')}`);
+} else if (['rollback', 'status', 'down'].includes(command)) {
+  await ssh(`sh uz3d/server.sh ${command}`);
+} else if (command === 'load') {
+  const seconds = Number(wanted ?? 600);
+  if (!Number.isInteger(seconds) || seconds < 1) throw new Error('load takes a whole number of seconds');
+  await ssh(`sh uz3d/server.sh load ${seconds}`);
+} else {
+  console.error('use: node deploy/staging.mjs up [commit] | rollback | status | down | load [seconds] | assets');
+  process.exit(2);
+}

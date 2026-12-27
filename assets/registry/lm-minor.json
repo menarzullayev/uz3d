@@ -1,0 +1,91 @@
+{
+  "code": "lm-minor",
+  "kind": "landmark",
+  "name": {
+    "uz": "Minor masjidi",
+    "ru": "Мечеть Минор",
+    "en": "Minor Mosque"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-minor/low-0.glb",
+        "bytes": 25668,
+        "sha256": "1952416f59ad8a47151ec28c4e2a5c49919e465aea9726ed093a3254e1e25456",
+        "triangles": 2944
+      },
+      {
+        "path": "landmarks/lm-minor/low-1.glb",
+        "bytes": 12844,
+        "sha256": "d798e5f65ae22a72857852eadd4183f576cca5838338ab741367d0e8a97a2424",
+        "triangles": 1094
+      },
+      {
+        "path": "landmarks/lm-minor/low-2.glb",
+        "bytes": 8304,
+        "sha256": "c816d0f6243ae05887918ef31c0ef89b26805c893adfd06fa3c8e1fed231959a",
+        "triangles": 500
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-minor/low-0.glb",
+        "bytes": 25668,
+        "sha256": "1952416f59ad8a47151ec28c4e2a5c49919e465aea9726ed093a3254e1e25456",
+        "triangles": 2944
+      },
+      {
+        "path": "landmarks/lm-minor/low-1.glb",
+        "bytes": 12844,
+        "sha256": "d798e5f65ae22a72857852eadd4183f576cca5838338ab741367d0e8a97a2424",
+        "triangles": 1094
+      },
+      {
+        "path": "landmarks/lm-minor/mid-2.glb",
+        "bytes": 10192,
+        "sha256": "2420a359c90603d970ca22e0c281e2828adfa9d5b3d6aab8f4fb8659b1ea0b3d",
+        "triangles": 782
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-minor/low-0.glb",
+        "bytes": 25668,
+        "sha256": "1952416f59ad8a47151ec28c4e2a5c49919e465aea9726ed093a3254e1e25456",
+        "triangles": 2944
+      },
+      {
+        "path": "landmarks/lm-minor/low-1.glb",
+        "bytes": 12844,
+        "sha256": "d798e5f65ae22a72857852eadd4183f576cca5838338ab741367d0e8a97a2424",
+        "triangles": 1094
+      },
+      {
+        "path": "landmarks/lm-minor/mid-2.glb",
+        "bytes": 10192,
+        "sha256": "2420a359c90603d970ca22e0c281e2828adfa9d5b3d6aab8f4fb8659b1ea0b3d",
+        "triangles": 782
+      }
+    ]
+  },
+  "size": [88.577, 86.532, 41.625],
+  "place": {
+    "lon": 69.27523204140411,
+    "lat": 41.335485003826115,
+    "yaw": 0,
+    "replaces": ["r4827007"]
+  },
+  "source": [
+    {
+      "title": "Minor Mosque (own model, pipeline/assets/make/minor.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    }
+  ]
+}

@@ -7,9 +7,14 @@ body {
   overflow: hidden;
   background: #dfe9ef;
   color: #fff;
-  font: 15px / 1.4 var(--uz-text);
   user-select: none;
   -webkit-user-select: none;
+  touch-action: manipulation; /* a quick second tap on any panel does not zoom; pinching still does */
+}
+
+/* 15px at the browser's usual size, and more when the player asks the browser for larger text */
+html {
+  font: 93.75% / 1.4 var(--uz-text);
 }
 
 #view {
@@ -67,6 +72,30 @@ button:focus-visible {
   }
 }
 
+/* the play panel and its album (`src/play`): clear of the buttons above, and on a phone held upright of the map and
+   the pad */
+body > #play,
+body > #album {
+  box-sizing: border-box;
+  top: var(--uz-under-top, 64px);
+  max-height: calc(100dvh - var(--uz-under-top, 64px) - 80px);
+  overflow-y: auto;
+}
+
+/* what the game just said stays in sight when the panel is scrolled */
+body > #play .toast {
+  position: sticky;
+  bottom: 0;
+  background: rgb(10 30 36);
+}
+
+@media (orientation: portrait) and (pointer: coarse) {
+  body > #play,
+  body > #album {
+    max-height: calc(100dvh - var(--uz-under-top, 64px) - 215px - env(safe-area-inset-bottom));
+  }
+}
+
 #info {
   position: fixed;
   left: 12px;
@@ -77,7 +106,8 @@ button:focus-visible {
 #map {
   position: fixed;
   left: 12px;
-  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 60px);
+  /* above the speed plate, which grows with the text size */
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 4rem);
   width: 128px;
   height: 128px;
   border: 2px solid var(--uz-cotton);
@@ -108,7 +138,7 @@ button:focus-visible {
   padding: 10px 14px;
   border-radius: 9px;
   background: rgb(13 27 54 / 80%);
-  font-size: 13px;
+  font-size: 0.87rem;
   pointer-events: none;
 }
 
@@ -152,7 +182,7 @@ button:focus-visible {
   left: 50%;
   top: 50%;
   translate: -50% -50%;
-  font-size: 15px;
+  font-size: 1rem;
 }
 
 #ring b:nth-of-type(1) {
@@ -186,10 +216,11 @@ button:focus-visible {
   position: absolute;
   right: 12px;
   bottom: calc(190px + env(safe-area-inset-bottom));
+  max-width: calc(100% - 170px); /* large text wraps beside the map, not over it */
   padding: 6px 10px;
   border-radius: 9px;
   background: rgb(13 27 54 / 80%);
-  font: 500 14px / 1.3 var(--uz-text);
+  font: 500 0.93rem / 1.3 var(--uz-text);
   pointer-events: none;
 }
 

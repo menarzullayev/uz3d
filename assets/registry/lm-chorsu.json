@@ -1,0 +1,91 @@
+{
+  "code": "lm-chorsu",
+  "kind": "landmark",
+  "name": {
+    "uz": "Chorsu bozori gumbazi",
+    "ru": "Купол базара Чорсу",
+    "en": "Chorsu Bazaar dome"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-chorsu/low-0.glb",
+        "bytes": 56284,
+        "sha256": "290a2014886dccc617d1c4a80d1bf95d1469a93768d65ddaa5a71a012d428089",
+        "triangles": 7008
+      },
+      {
+        "path": "landmarks/lm-chorsu/low-1.glb",
+        "bytes": 29124,
+        "sha256": "894f0746aeb7c9aa3ba2b19a4b3caf1f96f2537e349bee9153031bd3e987248d",
+        "triangles": 2944
+      },
+      {
+        "path": "landmarks/lm-chorsu/low-2.glb",
+        "bytes": 5496,
+        "sha256": "70991ef6ab5802ebbfa04fe9dcdea4bcb273b367e1542555b57b5d593b877aa7",
+        "triangles": 368
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-chorsu/low-0.glb",
+        "bytes": 56284,
+        "sha256": "290a2014886dccc617d1c4a80d1bf95d1469a93768d65ddaa5a71a012d428089",
+        "triangles": 7008
+      },
+      {
+        "path": "landmarks/lm-chorsu/low-1.glb",
+        "bytes": 29124,
+        "sha256": "894f0746aeb7c9aa3ba2b19a4b3caf1f96f2537e349bee9153031bd3e987248d",
+        "triangles": 2944
+      },
+      {
+        "path": "landmarks/lm-chorsu/low-2.glb",
+        "bytes": 5496,
+        "sha256": "70991ef6ab5802ebbfa04fe9dcdea4bcb273b367e1542555b57b5d593b877aa7",
+        "triangles": 368
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-chorsu/low-0.glb",
+        "bytes": 56284,
+        "sha256": "290a2014886dccc617d1c4a80d1bf95d1469a93768d65ddaa5a71a012d428089",
+        "triangles": 7008
+      },
+      {
+        "path": "landmarks/lm-chorsu/low-1.glb",
+        "bytes": 29124,
+        "sha256": "894f0746aeb7c9aa3ba2b19a4b3caf1f96f2537e349bee9153031bd3e987248d",
+        "triangles": 2944
+      },
+      {
+        "path": "landmarks/lm-chorsu/low-2.glb",
+        "bytes": 5496,
+        "sha256": "70991ef6ab5802ebbfa04fe9dcdea4bcb273b367e1542555b57b5d593b877aa7",
+        "triangles": 368
+      }
+    ]
+  },
+  "size": [93, 93, 38.4],
+  "place": {
+    "lon": 69.23510997655328,
+    "lat": 41.32677847709921,
+    "yaw": 0,
+    "replaces": ["w95639945"]
+  },
+  "source": [
+    {
+      "title": "Chorsu Bazaar dome (own model, pipeline/assets/make/chorsu.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    }
+  ]
+}

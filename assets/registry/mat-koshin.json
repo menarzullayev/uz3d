@@ -1,0 +1,43 @@
+{
+  "code": "mat-koshin",
+  "kind": "material",
+  "name": {
+    "uz": "Koşin: yulduz va xoç",
+    "ru": "Майолика: звёзды и кресты",
+    "en": "Tile: stars and crosses"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-koshin/low-0.glb",
+        "bytes": 55616,
+        "sha256": "0ef3debbc51c45d30aa2da108dc44af1f2e554a63ae4fc57208e4a7b4f1525cc",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-koshin/mid-0.glb",
+        "bytes": 66424,
+        "sha256": "930fb7d2e08643c893e8ff47bee6eb14a4e48a112a8b5ff3407a1bd23f378634",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-koshin/mid-0.glb",
+        "bytes": 66424,
+        "sha256": "930fb7d2e08643c893e8ff47bee6eb14a4e48a112a8b5ff3407a1bd23f378634",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [1, 1, 0],
+  "source": [
+    {
+      "title": "Tile: stars and crosses (own pattern, pipeline/assets/make/koshin.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

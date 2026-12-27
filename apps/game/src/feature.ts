@@ -20,6 +20,8 @@ export interface Identity {
   guest: boolean;
   /** Empty for a guest: the client writes its own word. */
   name: string;
+  /** What others report or block this player by. Guests have none. */
+  code?: string;
   /** Said to be 18 or older. Boxes and the 18+ groups are closed for everybody else. */
   adult: boolean;
 }
@@ -32,6 +34,8 @@ export interface GameCtx extends Registry<GameServices> {
   now(): number;
   /** To one player, by body id. False when it was not sent: the player has left, or reads too slowly just now. */
   say(id: number, m: SlowFromServer): boolean;
+  /** Sends the player away: an error with this code, then the line is closed. */
+  kick(id: number, code: string): void;
 }
 /**
  * Every hook may be async. An exception or a rejection is printed and counted, it never stops the server.
@@ -44,10 +48,14 @@ export interface GameFeature {
   /** Names of features that must start earlier. If one of them fails to start, this one is left out as well. */
   after?: string[];
   start?(ctx: GameCtx): void | Promise<void>;
+  /** Where this one should appear, [x, y, z, yaw], asked before the welcome. Nothing: the city's start. */
+  spawn?(who: Identity): Promise<[number, number, number, number] | undefined>;
   join?(p: Player): void | Promise<void>;
   leave?(p: Player): void | Promise<void>;
   /** A validated slow message the server itself does not handle. Return true, at once, if it is yours. */
   message?(p: Player, m: SlowFromClient): boolean;
+  /** False keeps the chat of `from` from `to`. With `to` the speaker itself it asks whether they may speak at all. */
+  hears?(to: Player, from: Player): boolean;
   /** 15 times a second, dt in seconds. Not awaited. */
   tick?(dt: number): void;
   /** The server is going down: save what must not be lost. Everybody has left before. */

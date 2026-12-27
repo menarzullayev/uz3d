@@ -1,13 +1,18 @@
-// The player's car: keys and touch, the chase camera, and the mixed physics of @uz3d/core.
+// The player's car: keys and touch, the chase camera, and the driving physics of @uz3d/core.
 import { Flag } from '@uz3d/core';
-import { type Input, type Level, type Prop, rapierPhysics } from '@uz3d/core/physics';
+import type { Input, Level, Prop } from '@uz3d/core/physics';
+import { VEHICLES, type VehicleKey, type VehicleSpec } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
 import type { World } from '../world/prototype.ts';
 import type { Fleet } from './fleet.ts';
+import { drawSignals } from './signals.ts';
+import { followTiles } from './tiles.ts';
 
 declare module '../engine/feature.ts' {
   interface Services {
+    /** Height of the ground at a place, metres; undefined where its tile is not there (yet). */
+    ground: (x: number, z: number) => number | undefined;
     player: {
       position: THREE.Vector3;
       yaw: number;
@@ -63,8 +68,11 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
   const { camera, scene, canvas } = ctx.stage;
   const start = startPlace(world);
   const props: Prop[] = [];
+  // The streamed city has real ground; its walls come with the logic tiles, not with the world.
+  const tiled = ctx.params.get('world') === 'tiles';
   const level: Level = {
-    world,
+    world: tiled ? { outlines: [], trunks: [] } : world,
+    terrain: tiled,
     start: { ...start },
     ramp: { x: 1e5, z: 1e5, yaw: 0, w: 5, l: 9, h: 1.5 },
     props,
@@ -72,10 +80,18 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
     trafficCount: world.cars.count,
     trafficSize: fleet.size,
   };
-  const physics = await rapierPhysics(level, true);
-
   const asked = ctx.params.get('car') ?? '';
-  let kind = fleet.info[asked] ? asked : 'cobalt';
+  let kind = (fleet.info[asked] ? asked : 'cobalt') as VehicleKey;
+  // The physics engine is 4.5 MB: loaded on demand, so that nothing else waits for it.
+  const { drivingPhysics } = await import('@uz3d/core/physics');
+  const physics = await drivingPhysics(level, kind);
+  // Lights stand where the streamed city has them; the small first city has none.
+  const signals = tiled ? drawSignals(ctx) : undefined;
+  const follow = signals ? await followTiles(physics, signals.tile) : undefined;
+  if (follow) {
+    await follow(start.x, start.z);
+    physics.reset();
+  }
   let paint = 0;
   const player = {
     position: new THREE.Vector3(),
@@ -88,6 +104,7 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
     onFoot: false,
   };
   ctx.provide('player', player);
+  ctx.provide('ground', (x, z) => physics.ground(x, z)?.y);
   const choose = () => {
     void fleet.player(kind, PAINT[paint]);
     byId('car').textContent = fleet.info[kind].name;
@@ -97,13 +114,33 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
   choose();
   fleet.reflect(scene, start.x, start.z);
 
+  /** The car and colour the server has been told, so that others see them; empty when the line is new. */
+  let told = '',
+    toldAt = 0;
+  const tell = () => {
+    const link = ctx.find('link');
+    if (link?.state !== 'in') {
+      told = '';
+      return;
+    }
+    // On foot the car stands parked with the look it had, and the server refuses a change.
+    // Said again now and then: the server drops what is over its limit without a word, and ignores what it knows.
+    if (player.onFoot || (told === `${kind} ${paint}` && performance.now() - toldAt < 30_000)) return;
+    const model = `${(VEHICLES[kind] as VehicleSpec).bus ? 'bus' : 'car'}-${kind}`;
+    if (link.send({ type: 'car', model, paint: PAINT[paint] })) {
+      told = `${kind} ${paint}`;
+      toldAt = performance.now();
+    }
+  };
+
   let view = 0;
   let look = start.yaw;
   let rest = 0;
   let placed = false;
   /** Puts the car upright on its wheels at the given place. */
   const place = (p: { x: number; y?: number; z: number; yaw: number }) => {
-    Object.assign(level.start, { x: p.x, y: p.y, z: p.z, yaw: p.yaw });
+    // shortcut: the server knows no terrain yet, so on real ground its heights are ignored (a bridge becomes its foot).
+    Object.assign(level.start, { x: p.x, y: tiled ? undefined : p.y, z: p.z, yaw: p.yaw });
     physics.reset();
     look = p.yaw;
     placed = false;
@@ -122,10 +159,19 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
     };
   };
   button('car', () => {
-    kind = fleet.kinds[(fleet.kinds.indexOf(kind) + 1) % fleet.kinds.length];
-    choose();
+    // On foot the car is parked in the street: a bus must not appear where the person stands.
+    // Nor is the vehicle swapped while driving: the new one would stand dead.
+    if (player.onFoot || Math.abs(player.speed) > 1) return;
+    // The next vehicle that fits here: with a car's nose to a wall there is no room for a bus.
+    for (let n = 1; n < fleet.kinds.length; n++) {
+      const next = fleet.kinds[(fleet.kinds.indexOf(kind) + n) % fleet.kinds.length] as VehicleKey;
+      if (!physics.use(next)) continue;
+      kind = next;
+      return choose();
+    }
   });
   button('paint', () => {
+    if (player.onFoot) return;
     paint = (paint + 1) % PAINT.length;
     choose();
   });
@@ -135,6 +181,8 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
   });
 
   const keys = new Set<string>();
+  /** Headlights and indicators, switched by keys; the brake lamp follows the pedal. */
+  let lamps = 0;
   addEventListener('keydown', (e) => {
     const k = KEYS[e.code];
     if (k) {
@@ -143,6 +191,11 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
     }
     if (e.code === 'KeyR') reset();
     if (e.code === 'KeyC') view = (view + 1) % 3;
+    if (e.repeat || player.onFoot) return;
+    if (e.code === 'KeyL') lamps ^= Flag.Lights;
+    // One indicator at a time.
+    if (e.code === 'KeyQ') lamps = (lamps & ~Flag.Right) ^ Flag.Left;
+    if (e.code === 'KeyE') lamps = (lamps & ~Flag.Left) ^ Flag.Right;
   });
   addEventListener('keyup', (e) => keys.delete(KEYS[e.code]));
   addEventListener('blur', () => keys.clear());
@@ -156,7 +209,7 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
     e.onpointerup = e.onpointercancel = () => keys.delete(k);
     e.oncontextmenu = (ev) => ev.preventDefault();
   }
-  if (ctx.params.has('debug')) Object.assign(window, { uz3dDrive: { keys, physics, player } });
+  if (ctx.params.has('debug')) Object.assign(window, { uz3dDrive: { keys, physics, player, place } });
 
   const input: Input = { gas: 0, brake: 0, steer: 0, hand: false };
   const eye = new THREE.Vector3();
@@ -164,23 +217,30 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
   const aim = new THREE.Vector3();
 
   return (dt: number) => {
+    tell();
+    signals?.update();
     if (player.onFoot) {
       // Nothing may push the car: for the server it stands where it was left, and only there one gets in again.
-      player.gas = player.steer = player.flags = 0;
+      // The flags of somebody on foot are written by `people`.
+      player.gas = player.steer = 0;
       return;
     }
     input.gas = +keys.has('w');
     input.brake = +keys.has('s');
     input.steer = +keys.has('a') - +keys.has('d');
     input.hand = keys.has(' ');
+    if (follow) {
+      const [cx, , cz] = physics.pose().p;
+      void follow(cx, cz);
+    }
     for (rest += dt; rest >= STEP; rest -= STEP) physics.step(STEP, input);
     const pose = physics.pose();
     const [x, y, z] = pose.p;
     const q = pose.q;
-    fleet.drive(pose, 0.62);
+    fleet.drive(pose, physics.ride);
     player.gas = input.gas - input.brake;
     player.steer = input.steer;
-    player.flags = input.brake && pose.speed > 0.5 ? Flag.Brake : 0;
+    player.flags = lamps | (input.brake && pose.speed > 0.5 ? Flag.Brake : 0);
     player.position.set(x, y, z);
     player.speed = pose.speed;
     player.yaw = Math.atan2(2 * (q[0] * q[2] + q[3] * q[1]), 1 - 2 * (q[0] ** 2 + q[1] ** 2));
@@ -195,7 +255,10 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
       [6.2 + long * 0.9, 9.5 + long * 0.9, long ? -length / 2 : 0.1][view] +
       (inside ? 0 : Math.abs(pose.speed) * 0.045);
     const up = [2.3 + tall * 1.3, 4.2 + tall * 1.3, 0.75 + tall * 0.5][view];
-    want.set(x - Math.sin(look) * back, Math.max(1, y + up), z - Math.cos(look) * back);
+    want.set(x - Math.sin(look) * back, y + up, z - Math.cos(look) * back);
+    // Above the ground behind the car, unless the car itself is under it, in a tunnel.
+    if (y > (physics.ground(x, z)?.y ?? 0) - 1) want.y = Math.max(want.y, (physics.ground(want.x, want.z)?.y ?? 0) + 1);
+    else want.y = y + Math.min(up, 2);
     if (!placed || inside) eye.copy(want);
     placed = true;
     eye.lerp(want, 1 - Math.exp(-dt * 14));

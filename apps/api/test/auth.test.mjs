@@ -8,7 +8,7 @@ import pg from 'pg';
 import { ticketIdentify } from '../../game/src/identify.ts';
 import { startServer } from '../../game/src/server.ts';
 import { connect } from '../../game/test/client.ts';
-import { accounts } from '../../web/src/net/ticket.ts';
+import { accounts, keptSession } from '../../web/src/net/ticket.ts';
 import { createApp } from '../dist/app.js';
 
 const live = process.env.TEST_DATABASE_URL;
@@ -151,7 +151,12 @@ test("the browser client's account: kept between visits, renewed when ended, not
   const ip = '198.51.100.99';
   const browser = (u, init) =>
     fetch(u, { ...init, headers: { ...init.headers, origin: 'http://game.test', 'x-forwarded-for': ip } });
-  const visit = () => accounts(url, () => storage, browser)();
+  const visit = () =>
+    accounts(
+      url,
+      keptSession(() => storage),
+      browser,
+    )();
   const enter = async (ticket) => {
     const c = await connect(game.port);
     c.hello(ticket);
@@ -168,7 +173,20 @@ test("the browser client's account: kept between visits, renewed when ended, not
       return run;
     },
   };
-  const windows = [accounts(url, () => storage, browser, locks), accounts(url, () => storage, browser, locks)];
+  const windows = [
+    accounts(
+      url,
+      keptSession(() => storage),
+      browser,
+      locks,
+    ),
+    accounts(
+      url,
+      keptSession(() => storage),
+      browser,
+      locks,
+    ),
+  ];
   await Promise.all(windows.map((w) => w()));
   assert.equal((await rows('select count(*)::int as n from iam.account'))[0].n, accountsBefore + 1);
   await enter(await visit());
@@ -183,6 +201,23 @@ test("the browser client's account: kept between visits, renewed when ended, not
   await enter(await windows[1]());
   assert.equal(saved.get('uz3d.session'), second, 'the other window takes the new session, not one of its own');
 
+  // the session of a real sign-in ends: no guest takes its place, or money and home would seem gone
+  await db.query(
+    "update iam.account set state = 'active' where id = (select account_id from iam.session where id = $1)",
+    [sessionId(second)],
+  );
+  await enter(await visit());
+  await db.query('update iam.session set revoked_at = now() where id = $1', [sessionId(second)]);
+  const people = async () => (await rows('select count(*)::int as n from iam.account'))[0].n;
+  const known = await people();
+  assert.equal(await visit(), false);
+  assert.equal(await windows[0](), false, 'also the next time');
+  assert.equal(await people(), known);
+  // signing in again puts a session back
+  await db.query('update iam.session set revoked_at = null where id = $1', [sessionId(second)]);
+  saved.set('uz3d.session', second);
+  await enter(await visit());
+
   await db.query(
     "update iam.account set state = 'suspended' where id = (select account_id from iam.session where id = $1)",
     [sessionId(second)],
@@ -193,8 +228,55 @@ test("the browser client's account: kept between visits, renewed when ended, not
   const refused = () => {
     throw new Error('storage is off');
   };
-  await enter(await accounts(url, refused, browser)());
-  assert.equal(await accounts('http://127.0.0.1:1', () => storage)(), undefined, 'no service');
+  await enter(await accounts(url, keptSession(refused), browser)());
+
+  // storage too full for the mark: the memory of the page still knows
+  const full = new Map();
+  const tight = {
+    ...storage,
+    getItem: (k) => full.get(k) ?? null,
+    setItem: (k, v) => (k === 'uz3d.session' ? full.set(k, v) : refused()),
+    removeItem: (k) => full.delete(k),
+  };
+  const page = accounts(
+    url,
+    keptSession(() => tight),
+    browser,
+  );
+  await enter(await page());
+  const own = full.get('uz3d.session');
+  await db.query(
+    "update iam.account set state = 'active' where id = (select account_id from iam.session where id = $1)",
+    [sessionId(own)],
+  );
+  await enter(await page());
+  await db.query('update iam.session set revoked_at = now() where id = $1', [sessionId(own)]);
+  assert.equal(await page(), false);
+
+  // a service that does not say whether it is a guest marks nobody
+  const silent = async (u, init) => {
+    const r = await browser(u, init);
+    if (!u.endsWith('/game/ticket') || !r.ok) return r;
+    const { ticket } = await r.json();
+    return new Response(JSON.stringify({ ticket }), { status: 201 });
+  };
+  saved.clear();
+  await enter(
+    await accounts(
+      url,
+      keptSession(() => storage),
+      silent,
+    )(),
+  );
+  assert.equal(saved.has('uz3d.signed-in'), false);
+  assert.equal(
+    await accounts(
+      'http://127.0.0.1:1',
+      keptSession(() => storage),
+    )(),
+    undefined,
+    'no service',
+  );
 });
 
 test('a session outlives a restart of the API', async () => {
@@ -305,12 +387,16 @@ test('a killed API leaves only whole accounts, and they still log in', async () 
   const tokens = [];
   const flood = Array.from({ length: 300 }, async () => {
     const r = await fetch(`${first.address}/auth/guest`, { method: 'POST' });
-    tokens.push((await r.json()).token);
-    if (tokens.length === 20) first.child.kill('SIGKILL');
+    const { token } = await r.json();
+    // under load some are turned away for want of a database connection; only a made account counts
+    if (!token) return;
+    tokens.push(token);
+    // by now the other connections of the pool are in the middle of theirs
+    if (tokens.length === 5) first.child.kill('SIGKILL');
   });
   const results = await Promise.allSettled(flood);
   assert.ok(
-    results.some((r) => r.status === 'rejected'),
+    first.child.killed && results.some((r) => r.status === 'rejected'),
     'the kill came while requests were running',
   );
 

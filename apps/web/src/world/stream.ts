@@ -1,36 +1,32 @@
 // Streams the tiles of the city around the camera and provides what driving needs from the logic files.
-import {
-  type CityManifest,
-  cityManifest,
-  drawPath,
-  type Layer,
-  logicPath,
-  parseTileKey,
-  type TileId,
-  type TileLogic,
-  tileBounds,
-  tileKey,
-} from '@uz3d/core';
+import { type CityManifest, cityManifest, drawPath, type Layer, type TileId, tileBounds, tileKey } from '@uz3d/core';
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Ctx } from '../engine/feature.ts';
+import { roadMaterial } from './asphalt.ts';
+import { facadeMaterial } from './facades.ts';
 import type { Instances, Mesh, World } from './prototype.ts';
 import { distance, evict, plan, type View } from './select.ts';
+import { startTrees } from './trees.ts';
+import { createUploads } from './upload.ts';
 
 const ASSETS = 'assets/';
-const DRAWN = ['terrain', 'buildings', 'roads'] as const satisfies Layer[];
+const DRAWN = ['terrain', 'water', 'buildings', 'roads'] as const satisfies Layer[];
 /** Per tier: how early tiles are split, and how much graphics memory the city may hold, bytes. */
 const TIERS = { low: [1, 250e6], mid: [1.3, 600e6], high: [1.6, 1500e6] } as const;
-/** A vertex of 24 bytes, two vertices and three indices a triangle. */
-const BYTES_PER_TRIANGLE = 60;
+/** Two vertices and three indices a triangle; a wall's and a road's vertex also says what is drawn there. */
+const BYTES_PER_TRIANGLE = { terrain: 60, water: 60, roads: 76, buildings: 76 };
 const AT_ONCE = 6;
 /** A tile that did not arrive is asked for again after this many seconds. */
 const RETRY = 15;
 /** A request that hangs would hold one of the few places for ever, milliseconds. */
 const TIMEOUT = 20_000;
-/** The physics is built once, so its walls cover this far around the start, metres. */
-const SOLID = 1500;
+/**
+ * The first picture waits only for the full-detail tiles this near the start, metres. No other tile is fetched until it
+ * is on screen, the coarse stand-ins neither: they are large and would be hidden at once.
+ */
+const NEAR = 300;
 
 interface Loaded {
   group: THREE.Group;
@@ -43,7 +39,10 @@ export async function startStreaming(ctx: Ctx) {
   const response = await fetch(`${ASSETS}city/manifest.json`);
   if (!response.ok) throw new Error('no city tiles: pnpm --filter @uz3d/pipeline-city tiles');
   const manifest: CityManifest = cityManifest.parse(await response.json());
+  // Unpacking off the main thread, so that a tile that arrives does not hold up a frame.
+  MeshoptDecoder.useWorkers(2);
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const uploads = createUploads();
   const get = async (path: string) => {
     const response = await fetch(ASSETS + path, { signal: AbortSignal.timeout(TIMEOUT) });
     if (!response.ok) throw new Error(`${response.status} ${path}`);
@@ -51,11 +50,17 @@ export async function startStreaming(ctx: Ctx) {
   };
   const materials: Record<(typeof DRAWN)[number], THREE.Material> = {
     terrain: ctx.stage.surface({ color: 0x8f8a74, roughness: 1 }),
-    buildings: ctx.stage.surface({ vertexColors: true, roughness: 0.9 }),
-    roads: ctx.stage.surface({ vertexColors: true, roughness: 0.95 }),
+    // `?night` shows the lit windows until the game has a time of day.
+    buildings: facadeMaterial(ctx.stage.surface({ vertexColors: true, roughness: 0.9 }), {
+      value: ctx.params.has('night') ? 1 : 0,
+    }),
+    // Every flat area of pipeline/city comes in this layer: water, green ground, parking.
+    water: ctx.stage.surface({ vertexColors: true, roughness: 0.9 }),
+    roads: roadMaterial(ctx.stage.surface({ vertexColors: true, roughness: 0.95 })),
   };
   // Drawn over the ground it lies on.
   Object.assign(materials.roads, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  Object.assign(materials.water, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const [detail, budget] = TIERS[quality.tier];
   const exists = (t: TileId) => !!manifest.layers.terrain?.[tileKey(t)];
   const loaded = new Map<string, Loaded>();
@@ -66,6 +71,10 @@ export async function startStreaming(ctx: Ctx) {
   let wanted: TileId[] = [];
   let shown = new Set<string>();
   let clock = 0;
+  let starting = true;
+
+  /** Part of the first picture. */
+  const first = (t: TileId) => t.level === 0 && distance(t, 0, 0) < NEAR;
 
   async function load(t: TileId) {
     const key = tileKey(t);
@@ -86,7 +95,7 @@ export async function startStreaming(ctx: Ctx) {
           o.receiveShadow = t.level <= 1;
         });
         group.add(gltf.scene);
-        bytes += row[1] * BYTES_PER_TRIANGLE;
+        bytes += row[1] * BYTES_PER_TRIANGLE[layer];
       }),
     );
     group.visible = false;
@@ -95,6 +104,8 @@ export async function startStreaming(ctx: Ctx) {
       o.matrixAutoUpdate = false;
     });
     scene.add(group);
+    // Behind the loading screen it all goes at once; later, frames are being drawn and take one mesh each.
+    if (!starting) await uploads.add(group);
     loaded.set(key, { group, bytes, used: clock });
   }
 
@@ -111,6 +122,7 @@ export async function startStreaming(ctx: Ctx) {
   function pump() {
     for (const t of wanted) {
       if (coming.size >= AT_ONCE) return;
+      if (starting && !first(t)) continue;
       const key = tileKey(t);
       if (coming.has(key) || loaded.has(key) || resting(key)) continue;
       coming.set(
@@ -156,20 +168,30 @@ export async function startStreaming(ctx: Ctx) {
     pump();
   }
 
-  const city = await startLogic(manifest);
-  ctx.provide('world', city);
+  const start = get(`city/${manifest.version}/start.json`).then((r) => r.json() as Promise<Start>);
   // The first picture waits for the ground around the middle of the city.
   // shortcut: driving may place the car a few hundred metres away, where detail arrives a moment later.
   camera.position.set(0, 30, 0);
   refresh();
-  while (wanted.some((t) => distance(t, 0, 0) < 300 && !resting(tileKey(t)))) {
+  while (wanted.some((t) => first(t) && !resting(tileKey(t)))) {
     await Promise.race(coming.values());
     refresh();
   }
+  const city = startWorld(await start);
+  ctx.provide('world', city);
   city.stats.tiles = loaded.size;
+  // The cars, people and landmarks of the first picture are still to come: the far tiles and the trees leave them the line.
+  let trees: ((dt: number) => void) | undefined;
+  ctx.on('ready', () => {
+    starting = false;
+    pump();
+    trees = startTrees(ctx, manifest, ASSETS);
+  });
 
   let since = 0;
   return (dt: number) => {
+    uploads.step();
+    trees?.(dt);
     clock += dt;
     since += dt;
     if (since < 0.2) return;
@@ -195,33 +217,16 @@ const nobody = (): Instances => ({
   z: 0,
 });
 
-/** Walls, tree trunks and wide streets around the start, in city metres. */
-async function startLogic(manifest: CityManifest): Promise<World> {
-  const city: World = {
-    buildings: [],
-    ground: nothing(),
-    trees: [],
-    cars: nobody(),
-    people: nobody(),
-    animate: () => {},
-    stats: {},
-    outlines: [],
-    trunks: [],
-    streets: [],
-  };
-  const near = manifest.logic.map(parseTileKey).filter((t) => distance(t, 0, 0) < SOLID);
-  const tiles = await Promise.all(
-    near.map(async (t) => {
-      const response = await fetch(ASSETS + logicPath(t, manifest.version), { signal: AbortSignal.timeout(TIMEOUT) });
-      if (!response.ok) throw new Error(`no logic for tile ${tileKey(t)}`);
-      return [tileBounds(t), (await response.json()) as TileLogic] as const;
-    }),
-  );
-  for (const [{ x, z }, logic] of tiles) {
-    const moved = (line: number[]) => line.map((v, i) => v + (i % 2 ? z : x));
-    for (const b of logic.buildings) city.outlines.push(moved(b.outline));
-    for (let i = 0; i < logic.posts.length; i += 3) city.trunks.push(logic.posts[i] + x, logic.posts[i + 1] + z);
-    for (const r of logic.roads) city.streets.push({ p: moved(r.line), width: r.width });
-  }
-  return city;
-}
+/** Walls, tree trunks and streets around the start, in city metres: `start.json` of pipeline/city. */
+type Start = Pick<World, 'outlines' | 'trunks' | 'streets'>;
+
+const startWorld = (start: Start): World => ({
+  buildings: [],
+  ground: nothing(),
+  trees: [],
+  cars: nobody(),
+  people: nobody(),
+  animate: () => {},
+  stats: {},
+  ...start,
+});

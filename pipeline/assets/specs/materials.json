@@ -1,0 +1,1002 @@
+{
+  "mat-asphalt": {
+    "kind": "material",
+    "name": {
+      "uz": "Asfalt",
+      "ru": "Асфальт",
+      "en": "Asphalt"
+    },
+    "make": "material",
+    "metres": 4,
+    "maps": {
+      "color": "source/material/Asphalt025C/color.jpg",
+      "normal": "source/material/Asphalt025C/normal.jpg"
+    },
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Asphalt025C",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/Asphalt025C",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-asphalt-2": {
+    "kind": "material",
+    "name": {
+      "uz": "Asfalt, eski",
+      "ru": "Старый асфальт",
+      "en": "Old asphalt"
+    },
+    "make": "material",
+    "metres": 4,
+    "maps": {
+      "color": "source/material/Asphalt031/color.jpg",
+      "normal": "source/material/Asphalt031/normal.jpg"
+    },
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Asphalt031",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/Asphalt031",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-asphalt-3": {
+    "kind": "material",
+    "name": {
+      "uz": "Asfalt, yamoqli",
+      "ru": "Асфальт с заплатами",
+      "en": "Patched asphalt"
+    },
+    "make": "material",
+    "metres": 4,
+    "maps": {
+      "color": "source/material/Road012A/color.jpg",
+      "normal": "source/material/Road012A/normal.jpg"
+    },
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Road012A",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/Road012A",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-paving": {
+    "kind": "material",
+    "name": {
+      "uz": "Trotuar plitkasi",
+      "ru": "Тротуарная плитка",
+      "en": "Paving slabs"
+    },
+    "make": "material",
+    "metres": 2,
+    "maps": {
+      "color": "source/material/PavingStones128/color.jpg",
+      "normal": "source/material/PavingStones128/normal.jpg"
+    },
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "PavingStones128",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/PavingStones128",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-paving-2": {
+    "kind": "material",
+    "name": {
+      "uz": "Yumaloq terilgan tosh",
+      "ru": "Брусчатка веером",
+      "en": "Fan cobbles"
+    },
+    "make": "material",
+    "metres": 2,
+    "maps": {
+      "color": "source/material/PavingStones150/color.jpg",
+      "normal": "source/material/PavingStones150/normal.jpg"
+    },
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "PavingStones150",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/PavingStones150",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-paving-3": {
+    "kind": "material",
+    "name": {
+      "uz": "Tösama toş",
+      "ru": "Брусчатка",
+      "en": "Square setts"
+    },
+    "make": "material",
+    "metres": 2,
+    "maps": {
+      "color": "source/material/PavingStones070/color.jpg",
+      "normal": "source/material/PavingStones070/normal.jpg"
+    },
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "PavingStones070",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/PavingStones070",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-concrete": {
+    "kind": "material",
+    "name": {
+      "uz": "Beton",
+      "ru": "Бетон",
+      "en": "Concrete"
+    },
+    "make": "material",
+    "metres": 3,
+    "maps": {
+      "color": "source/material/Concrete034/color.jpg",
+      "normal": "source/material/Concrete034/normal.jpg"
+    },
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Concrete034",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/Concrete034",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-concrete-2": {
+    "kind": "material",
+    "name": {
+      "uz": "Panel devor",
+      "ru": "Панельная стена",
+      "en": "Precast panel"
+    },
+    "make": "material",
+    "metres": 3,
+    "maps": {
+      "color": "source/material/Concrete031/color.jpg",
+      "normal": "source/material/Concrete031/normal.jpg"
+    },
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Concrete031",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/Concrete031",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-concrete-3": {
+    "kind": "material",
+    "name": {
+      "uz": "Sarğiş beton",
+      "ru": "Бежевый бетон",
+      "en": "Beige concrete"
+    },
+    "make": "material",
+    "metres": 3,
+    "maps": {
+      "color": "source/material/Concrete048/color.jpg",
+      "normal": "source/material/Concrete048/normal.jpg"
+    },
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Concrete048",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/Concrete048",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-brick": {
+    "kind": "material",
+    "name": {
+      "uz": "Sariq pişiq ğişt",
+      "ru": "Жёлтый обожжённый кирпич",
+      "en": "Yellow brick"
+    },
+    "make": "material",
+    "metres": 2,
+    "maps": {
+      "color": "source/material/Bricks060/color.jpg",
+      "normal": "source/material/Bricks060/normal.jpg"
+    },
+    "recolour": "#d3ac6c",
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Bricks060",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/Bricks060",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-brick-2": {
+    "kind": "material",
+    "name": {
+      "uz": "Sariq ğişt, eski",
+      "ru": "Старый жёлтый кирпич",
+      "en": "Old yellow brick"
+    },
+    "make": "material",
+    "metres": 2,
+    "maps": {
+      "color": "source/material/Bricks074/color.jpg",
+      "normal": "source/material/Bricks074/normal.jpg"
+    },
+    "recolour": "#c39a62",
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Bricks074",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/Bricks074",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-plaster": {
+    "kind": "material",
+    "name": {
+      "uz": "Oq suvoq",
+      "ru": "Белая штукатурка",
+      "en": "White plaster"
+    },
+    "make": "material",
+    "metres": 3,
+    "maps": {
+      "color": "source/material/PaintedPlaster017/color.jpg",
+      "normal": "source/material/PaintedPlaster017/normal.jpg"
+    },
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "PaintedPlaster017",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/PaintedPlaster017",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-plaster-2": {
+    "kind": "material",
+    "name": {
+      "uz": "Sarğiş suvoq",
+      "ru": "Жёлтая штукатурка",
+      "en": "Yellow plaster"
+    },
+    "make": "material",
+    "metres": 3,
+    "maps": {
+      "color": "source/material/PaintedPlaster015/color.jpg",
+      "normal": "source/material/PaintedPlaster015/normal.jpg"
+    },
+    "recolour": "#e2c78f",
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "PaintedPlaster015",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/PaintedPlaster015",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-plaster-3": {
+    "kind": "material",
+    "name": {
+      "uz": "Moviy suvoq",
+      "ru": "Голубая штукатурка",
+      "en": "Blue plaster"
+    },
+    "make": "material",
+    "metres": 3,
+    "maps": {
+      "color": "source/material/PaintedPlaster006/color.jpg",
+      "normal": "source/material/PaintedPlaster006/normal.jpg"
+    },
+    "recolour": "#a9c6d8",
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "PaintedPlaster006",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/PaintedPlaster006",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-granite": {
+    "kind": "material",
+    "name": {
+      "uz": "Kulrang granit",
+      "ru": "Серый гранит",
+      "en": "Grey granite"
+    },
+    "make": "material",
+    "metres": 2,
+    "maps": {
+      "color": "source/material/Granite002A/color.jpg",
+      "normal": "source/material/Granite002A/normal.jpg"
+    },
+    "roughness": 0.35,
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Granite002A",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/Granite002A",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-granite-2": {
+    "kind": "material",
+    "name": {
+      "uz": "Sarğiş granit",
+      "ru": "Бежевый гранит",
+      "en": "Beige granite"
+    },
+    "make": "material",
+    "metres": 2,
+    "maps": {
+      "color": "source/material/Granite001A/color.jpg",
+      "normal": "source/material/Granite001A/normal.jpg"
+    },
+    "roughness": 0.35,
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Granite001A",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/Granite001A",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-granite-3": {
+    "kind": "material",
+    "name": {
+      "uz": "Marmar",
+      "ru": "Мрамор",
+      "en": "Marble"
+    },
+    "make": "material",
+    "metres": 2,
+    "maps": {
+      "color": "source/material/Marble012/color.jpg",
+      "normal": "source/material/Marble012/normal.jpg"
+    },
+    "roughness": 0.2,
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Marble012",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/Marble012",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-roof": {
+    "kind": "material",
+    "name": {
+      "uz": "Ruberoid",
+      "ru": "Рубероид",
+      "en": "Bitumen felt"
+    },
+    "make": "material",
+    "metres": 2,
+    "maps": {
+      "color": "source/material/Asphalt031/color.jpg",
+      "normal": "source/material/Asphalt031/normal.jpg"
+    },
+    "recolour": "#4a4b4e",
+    "roughness": 0.9,
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Asphalt031",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/Asphalt031",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-roof-2": {
+    "kind": "material",
+    "name": {
+      "uz": "Tunuka tom",
+      "ru": "Жестяная крыша",
+      "en": "Corrugated tin"
+    },
+    "make": "material",
+    "metres": 2,
+    "maps": {
+      "color": "source/material/CorrugatedSteel005/color.jpg",
+      "normal": "source/material/CorrugatedSteel005/normal.jpg"
+    },
+    "roughness": 0.45,
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "CorrugatedSteel005",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/CorrugatedSteel005",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-roof-3": {
+    "kind": "material",
+    "name": {
+      "uz": "Çerepitsa",
+      "ru": "Черепица",
+      "en": "Clay roof tiles"
+    },
+    "make": "material",
+    "metres": 2,
+    "maps": {
+      "color": "source/material/RoofingTiles012A/color.jpg",
+      "normal": "source/material/RoofingTiles012A/normal.jpg"
+    },
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "RoofingTiles012A",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/RoofingTiles012A",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-ground": {
+    "kind": "material",
+    "name": {
+      "uz": "Tuproq va mox",
+      "ru": "Земля с мхом",
+      "en": "Mossy earth"
+    },
+    "make": "material",
+    "metres": 3,
+    "maps": {
+      "color": "source/material/Ground037/color.jpg",
+      "normal": "source/material/Ground037/normal.jpg"
+    },
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Ground037",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/Ground037",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-ground-2": {
+    "kind": "material",
+    "name": {
+      "uz": "Maysa",
+      "ru": "Газон",
+      "en": "Lawn"
+    },
+    "make": "material",
+    "metres": 3,
+    "maps": {
+      "color": "source/material/Grass004/color.jpg",
+      "normal": "source/material/Grass004/normal.jpg"
+    },
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Grass004",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/Grass004",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-ground-3": {
+    "kind": "material",
+    "name": {
+      "uz": "Tuproq",
+      "ru": "Грунт",
+      "en": "Soil"
+    },
+    "make": "material",
+    "metres": 3,
+    "maps": {
+      "color": "source/material/Ground106/color.jpg",
+      "normal": "source/material/Ground106/normal.jpg"
+    },
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Ground106",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/Ground106",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-ground-4": {
+    "kind": "material",
+    "name": {
+      "uz": "Şağal",
+      "ru": "Щебень",
+      "en": "Gravel"
+    },
+    "make": "material",
+    "metres": 2,
+    "maps": {
+      "color": "source/material/Gravel022/color.jpg",
+      "normal": "source/material/Gravel022/normal.jpg"
+    },
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Gravel022",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/Gravel022",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-wood": {
+    "kind": "material",
+    "name": {
+      "uz": "Eski yoğoç taxta",
+      "ru": "Старые доски",
+      "en": "Old planks"
+    },
+    "make": "material",
+    "metres": 2,
+    "maps": {
+      "color": "source/material/Planks023A/color.jpg",
+      "normal": "source/material/Planks023A/normal.jpg"
+    },
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Planks023A",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/Planks023A",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-wood-2": {
+    "kind": "material",
+    "name": {
+      "uz": "Yoğoç taxta",
+      "ru": "Доски",
+      "en": "Planks"
+    },
+    "make": "material",
+    "metres": 2,
+    "maps": {
+      "color": "source/material/Planks021/color.jpg",
+      "normal": "source/material/Planks021/normal.jpg"
+    },
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Planks021",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/Planks021",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-glass": {
+    "kind": "material",
+    "name": {
+      "uz": "Şişa fasad, moviy",
+      "ru": "Стеклянный фасад, голубой",
+      "en": "Blue curtain wall"
+    },
+    "make": "glass",
+    "metres": 6,
+    "tint": "blue",
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Blue curtain wall (own pattern, pipeline/assets/make/glass.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-glass-2": {
+    "kind": "material",
+    "name": {
+      "uz": "Şişa fasad, bronza",
+      "ru": "Стеклянный фасад, бронза",
+      "en": "Bronze curtain wall"
+    },
+    "make": "glass",
+    "metres": 6,
+    "tint": "bronze",
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Bronze curtain wall (own pattern, pipeline/assets/make/glass.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-koshin": {
+    "kind": "material",
+    "name": {
+      "uz": "Koşin: yulduz va xoç",
+      "ru": "Майолика: звёзды и кресты",
+      "en": "Tile: stars and crosses"
+    },
+    "make": "koshin",
+    "metres": 1,
+    "pattern": "star",
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Tile: stars and crosses (own pattern, pipeline/assets/make/koshin.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-koshin-2": {
+    "kind": "material",
+    "name": {
+      "uz": "Koşin: bannoiy",
+      "ru": "Майолика: банна-и",
+      "en": "Tile: bannai brickwork"
+    },
+    "make": "koshin",
+    "metres": 1,
+    "pattern": "bannoi",
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Tile: bannai brickwork (own pattern, pipeline/assets/make/koshin.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-koshin-3": {
+    "kind": "material",
+    "name": {
+      "uz": "Koşin: gul",
+      "ru": "Майолика: цветы",
+      "en": "Tile: flowers"
+    },
+    "make": "koshin",
+    "metres": 1,
+    "pattern": "flower",
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Tile: flowers (own pattern, pipeline/assets/make/koshin.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-koshin-4": {
+    "kind": "material",
+    "name": {
+      "uz": "Koşin: sakkizburçak",
+      "ru": "Майолика: восьмиугольники",
+      "en": "Tile: octagons"
+    },
+    "make": "koshin",
+    "metres": 1,
+    "pattern": "octagon",
+    "budget": [2],
+    "texture": 1024,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Tile: octagons (own pattern, pipeline/assets/make/koshin.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 512
+  },
+  "mat-atlas-walls": {
+    "kind": "material",
+    "name": {
+      "uz": "Devor materiallari atlasi",
+      "ru": "Атлас материалов стен",
+      "en": "Wall atlas"
+    },
+    "make": "atlas",
+    "metres": 4,
+    "cells": [
+      "mat-plaster",
+      "mat-plaster-2",
+      "mat-plaster-3",
+      "mat-brick",
+      "mat-brick-2",
+      "mat-concrete",
+      "mat-concrete-2",
+      "mat-concrete-3"
+    ],
+    "budget": [2],
+    "texture": 2048,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "PaintedPlaster017",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/PaintedPlaster017",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "PaintedPlaster015",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/PaintedPlaster015",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "PaintedPlaster006",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/PaintedPlaster006",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Bricks060",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/Bricks060",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Bricks074",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/Bricks074",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Concrete034",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/Concrete034",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Concrete031",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/Concrete031",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Concrete048",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/Concrete048",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 1024
+  },
+  "mat-atlas-ground": {
+    "kind": "material",
+    "name": {
+      "uz": "Yer materiallari atlasi",
+      "ru": "Атлас материалов земли",
+      "en": "Ground atlas"
+    },
+    "make": "atlas",
+    "metres": 4,
+    "cells": [
+      "mat-asphalt",
+      "mat-asphalt-2",
+      "mat-paving",
+      "mat-paving-2",
+      "mat-paving-3",
+      "mat-ground-2",
+      "mat-ground-3",
+      "mat-ground-4"
+    ],
+    "budget": [2],
+    "texture": 2048,
+    "draws": 1,
+    "normals": ["mid", "high"],
+    "source": [
+      {
+        "title": "Asphalt025C",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/Asphalt025C",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Asphalt031",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/Asphalt031",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "PavingStones128",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/PavingStones128",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "PavingStones150",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/PavingStones150",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "PavingStones070",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/PavingStones070",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Grass004",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/Grass004",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Ground106",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/Ground106",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Gravel022",
+        "author": "ambientCG (Lennart Demes)",
+        "url": "https://ambientcg.com/a/Gravel022",
+        "date": "2026-12-27"
+      }
+    ],
+    "normalTexture": 1024
+  }
+}

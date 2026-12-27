@@ -13,7 +13,7 @@ let browser: Browser;
 
 before(async () => {
   await assets.ready;
-  web = await serve(Number(process.env.UZ3D_SMOKE_PORT ?? 4481));
+  web = await serve(Number(process.env.UZ3D_SMOKE_PORT ?? 0)); // 0: any free one, so two checkouts can test at once
   browser = await launch();
 });
 after(async () => {

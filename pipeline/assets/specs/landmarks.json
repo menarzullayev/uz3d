@@ -1,0 +1,1115 @@
+{
+  "lm-temur": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Amir Temur haykali",
+      "ru": "Памятник Амиру Темуру",
+      "en": "Amir Temur monument"
+    },
+    "make": "temur",
+    "budget": [15000, 4000, 600],
+    "texture": 1024,
+    "at": [8.4, 11.1],
+    "heading": -90,
+    "replaces": [],
+    "ground": -0.02,
+    "source": [
+      {
+        "title": "Amir Temur monument (own model, pipeline/assets/make/temur.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      }
+    ]
+  },
+  "lm-hotel-uz": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Özbekiston mehmonxonasi",
+      "ru": "Гостиница «Узбекистан»",
+      "en": "Hotel Uzbekistan"
+    },
+    "make": "hotel",
+    "budget": [15000, 4000, 800],
+    "texture": 1024,
+    "at": [251.0, -6.3],
+    "heading": 0,
+    "replaces": ["w1323494334"],
+    "ground": 6.66,
+    "outline": [
+      [-17.4, -37.9],
+      [-3.7, -7.5],
+      [-2.8, -4.5],
+      [-2.1, -1.3],
+      [-1.9, 1.8],
+      [-2.0, 6.5],
+      [-10.8, 40.1],
+      [7.6, 44.9],
+      [17.4, 8.9],
+      [9.1, 9.4],
+      [8.0, -9.5],
+      [13.5, -9.8],
+      [0.6, -39.3],
+      [-1.9, -44.8]
+    ],
+    "source": [
+      {
+        "title": "Hotel Uzbekistan (own model, pipeline/assets/make/hotel.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      }
+    ]
+  },
+  "lm-temurids": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Temuriylar tarixi muzeyi",
+      "ru": "Музей истории Темуридов",
+      "en": "Museum of the Temurids"
+    },
+    "make": "temurids",
+    "budget": [12000, 4000, 800],
+    "texture": 1024,
+    "at": [-59.7, -264.6],
+    "heading": 0,
+    "replaces": ["w1348266537", "w1348266536"],
+    "ground": 4.01,
+    "source": [
+      {
+        "title": "Museum of the Temurids (own model, pipeline/assets/make/temurids.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      }
+    ]
+  },
+  "lm-forums": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Forumlar saroyi",
+      "ru": "Дворец международных форумов",
+      "en": "International Forums Palace"
+    },
+    "make": "forums",
+    "budget": [15000, 5000, 900],
+    "texture": 1024,
+    "at": [241.1, 195.4],
+    "heading": 0,
+    "replaces": ["w44351799"],
+    "ground": 2.77,
+    "outline": [
+      [-71.6, 0.1],
+      [18.9, 68.9],
+      [37.3, 44.8],
+      [46.4, 33.0],
+      [55.5, 21.1],
+      [71.7, -0.0],
+      [30.1, -31.7],
+      [-18.8, -68.8],
+      [-45.2, -34.4]
+    ],
+    "source": [
+      {
+        "title": "International Forums Palace (own model, pipeline/assets/make/forums.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      }
+    ]
+  },
+  "lm-chimes": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Toşkent kurantlari",
+      "ru": "Ташкентские куранты",
+      "en": "Tashkent chimes"
+    },
+    "make": "chimes",
+    "budget": [6000, 2000, 300],
+    "texture": 1024,
+    "at": [48.2, 184.0],
+    "heading": 0,
+    "replaces": ["w252339710", "w252339711", "w83581462"],
+    "ground": 1.06,
+    "towers": [[-43.6, 2.8], [43.6, -2.8]],
+    "clock": {
+      "height": 18.2,
+      "out": 2.62,
+      "radius": 1.3
+    },
+    "source": [
+      {
+        "title": "Tashkent chimes (own model, pipeline/assets/make/chimes.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      }
+    ]
+  },
+  "lm-globe": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Özbekiston globusi va Baxtiyor ona",
+      "ru": "Глобус Узбекистана и Счастливая мать",
+      "en": "Independence monument"
+    },
+    "make": "globe",
+    "budget": [8000, 2500, 400],
+    "texture": 1024,
+    "at": [-1083.6, -568.4],
+    "heading": 71,
+    "replaces": ["o7762959f-dc44-48bf-ad51-34ec02c97d90"],
+    "ground": 10.84,
+    "source": [
+      {
+        "title": "Independence monument (own model, pipeline/assets/make/globe.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      }
+    ]
+  },
+  "lm-ezgulik": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Ezgulik arkasi",
+      "ru": "Арка Эзгулик",
+      "en": "Arch of Good Aspirations"
+    },
+    "make": "ezgulik",
+    "budget": [8000, 2500, 400],
+    "texture": 1024,
+    "at": [-884.0, -501.0],
+    "heading": 0,
+    "replaces": [],
+    "ground": 8.4,
+    "line": [[-36.4, 67.6], [-33.0, 58.0], [-6.0, 10.0], [0.0, 0.0], [2.5, -7.0], [14.7, -72.0]],
+    "source": [
+      {
+        "title": "Arch of Good Aspirations (own model, pipeline/assets/make/ezgulik.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      }
+    ]
+  },
+  "lm-motam": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Motamsaro ona va Abadiy alanga",
+      "ru": "Скорбящая мать и Вечный огонь",
+      "en": "Mourning Mother and Eternal Flame"
+    },
+    "make": "motam",
+    "budget": [8000, 2500, 400],
+    "texture": 1024,
+    "at": [-887.0, -788.0],
+    "heading": 0,
+    "replaces": ["w182175766", "w182175764"],
+    "ground": 9.08,
+    "galleries": [
+      [[-39.8, 19.2], [16.8, 39.2], [18.9, 33.5], [-37.7, 13.4]],
+      [[-19.9, -33.2], [36.6, -13.2], [38.7, -19.0], [-17.9, -39.0]]
+    ],
+    "source": [
+      {
+        "title": "Mourning Mother and Eternal Flame (own model, pipeline/assets/make/motam.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      }
+    ]
+  },
+  "lm-senate": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Senat binosi",
+      "ru": "Здание Сената",
+      "en": "Senate building"
+    },
+    "make": "senate",
+    "budget": [12000, 4000, 700],
+    "texture": 1024,
+    "at": [-625.4, 434.9],
+    "heading": 0,
+    "replaces": ["w1333893549", "w1333893550", "w1333893554"],
+    "ground": 4.55,
+    "front": [
+      [-72.3, -52.8],
+      [-58.1, -48.4],
+      [-49.6, -45.8],
+      [-8.9, -33.1],
+      [-6.3, -32.3],
+      [1.4, -29.9],
+      [5.2, -28.7],
+      [45.2, -16.3],
+      [53.6, -13.6],
+      [67.6, -9.3],
+      [72.3, -24.1],
+      [58.3, -28.5],
+      [49.8, -31.1],
+      [9.9, -43.5],
+      [-4.2, -48.0],
+      [-45.0, -60.7],
+      [-53.5, -63.3],
+      [-67.6, -67.7]
+    ],
+    "hall": [
+      [-52.6, 37.6],
+      [44.3, 67.6],
+      [50.7, 47.0],
+      [54.9, 48.3],
+      [55.9, 45.2],
+      [61.3, 28.0],
+      [62.1, 25.3],
+      [58.1, 24.1],
+      [64.2, 4.7],
+      [-2.9, -16.1],
+      [-10.5, -18.4],
+      [-32.9, -25.4],
+      [-40.9, 0.3],
+      [-45.1, 13.6]
+    ],
+    "tower": [[-19.4, 41.4], [30.9, 57.4], [47.3, 6.0], [-2.9, -10.0]],
+    "source": [
+      {
+        "title": "Senate building (own model, pipeline/assets/make/senate.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      }
+    ]
+  },
+  "lm-chorsu": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Chorsu bozori gumbazi",
+      "ru": "Купол базара Чорсу",
+      "en": "Chorsu Bazaar dome"
+    },
+    "make": "chorsu",
+    "budget": [14000, 4000, 500],
+    "texture": 1024,
+    "at": [-3733.0, -1720.0],
+    "heading": 0,
+    "replaces": ["w95639945"],
+    "ground": -15.41,
+    "radius": 45,
+    "source": [
+      {
+        "title": "Chorsu Bazaar dome (own model, pipeline/assets/make/chorsu.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      }
+    ]
+  },
+  "lm-kukaldosh": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Köʻkaldoş madrasasi",
+      "ru": "Медресе Кукельдаш",
+      "en": "Kukeldash Madrasah"
+    },
+    "make": "kukaldosh",
+    "budget": [14000, 4000, 700],
+    "texture": 1024,
+    "at": [-3626.0, -1346.0],
+    "heading": 0,
+    "replaces": ["w1299136747", "w1299136748", "w1299136749", "w1299136750", "w1299136751", "w1299136752"],
+    "ground": -18.17,
+    "outer": [
+      [-40.2, -33.2],
+      [-25.9, 26.9],
+      [-29.1, 27.5],
+      [-25.6, 44.7],
+      [0.3, 39.4],
+      [29.9, 33.3],
+      [26.4, 15.9],
+      [21.0, 17.1],
+      [20.5, 15.3],
+      [18.6, 15.8],
+      [4.7, -44.0],
+      [-16.8, -38.8]
+    ],
+    "court": [
+      [-27.4, -26.2],
+      [-19.7, -28.0],
+      [-14.4, -29.2],
+      [-9.0, -30.4],
+      [-1.3, -32.1],
+      [6.6, 2.9],
+      [4.8, 7.0],
+      [0.5, 7.9],
+      [-5.7, 9.2],
+      [-11.9, 10.5],
+      [-16.2, 11.3],
+      [-19.6, 8.3],
+      [-23.1, -7.2]
+    ],
+    "source": [
+      {
+        "title": "Kukeldash Madrasah (own model, pipeline/assets/make/kukaldosh.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      }
+    ]
+  },
+  "lm-hazrati": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Hazrati Imom majmuasi",
+      "ru": "Комплекс Хазрати Имам",
+      "en": "Hazrati Imam complex"
+    },
+    "make": "hazrati",
+    "budget": [15000, 5000, 900],
+    "texture": 1024,
+    "at": [-3310.0, -2885.0],
+    "heading": 0,
+    "replaces": [
+      "w141617154",
+      "w141617158",
+      "w141624570",
+      "w1456934593",
+      "w1456934594",
+      "w1456934595",
+      "w1456934598",
+      "w1456934599",
+      "w1456934600",
+      "w1456934601",
+      "w1056620227",
+      "w1056620228",
+      "w1056620229",
+      "w1056620230",
+      "w1056620231",
+      "w1056620232",
+      "w1056620233"
+    ],
+    "ground": 3.31,
+    "mosque": {
+      "outer": [
+        [59.5, -52.3],
+        [64.6, -35.3],
+        [67.4, -26.2],
+        [62.8, -24.6],
+        [70.2, -2.6],
+        [74.8, -4.2],
+        [81.1, 15.9],
+        [82.8, 21.4],
+        [132.2, 6.1],
+        [129.9, -1.4],
+        [123.3, -23.2],
+        [121.2, -30.1],
+        [118.7, -38.2],
+        [112.8, -57.4],
+        [109.8, -67.4]
+      ],
+      "court": [
+        [91.1, -37.0],
+        [106.8, -41.9],
+        [111.3, -27.3],
+        [115.3, -14.4],
+        [99.7, -9.5],
+        [98.9, -11.8],
+        [95.5, -22.9],
+        [92.0, -34.0]
+      ]
+    },
+    "baroqxon": {
+      "outer": [
+        [-134.7, 36.4],
+        [-128.1, 58.6],
+        [-106.9, 52.4],
+        [-104.6, 60.0],
+        [-61.7, 47.3],
+        [-65.3, 35.2],
+        [-67.9, 26.3],
+        [-70.2, 18.3],
+        [-73.9, 6.1],
+        [-115.7, 18.4],
+        [-112.4, 29.8]
+      ],
+      "court": [
+        [-111.0, 29.2],
+        [-109.5, 25.5],
+        [-88.6, 19.0],
+        [-84.7, 21.9],
+        [-80.0, 20.5],
+        [-77.4, 29.3],
+        [-74.8, 37.7],
+        [-77.8, 38.6],
+        [-80.9, 44.8],
+        [-101.5, 51.0],
+        [-105.4, 51.0],
+        [-108.5, 39.1]
+      ]
+    },
+    "domes": [[87.0, 9.0], [73.0, -44.0]],
+    "minarets": [[146.0, 12.0], [119.0, -79.0]],
+    "cupola": [-120.0, 44.0],
+    "turrets": [[-70.0, 44.0], [-79.0, 14.0]],
+    "halls": [
+      {
+        "outline": [
+          [0.8, 21.5],
+          [1.0, 24.6],
+          [1.2, 27.8],
+          [3.0, 27.7],
+          [3.4, 34.8],
+          [25.7, 33.6],
+          [25.3, 26.2],
+          [27.4, 26.1],
+          [27.1, 20.5],
+          [24.9, 20.6],
+          [24.4, 12.7],
+          [2.1, 13.9],
+          [2.5, 21.4]
+        ],
+        "height": 6.5,
+        "cupola": [18.0, 24.0],
+        "radius": 4
+      },
+      {
+        "outline": [
+          [-40.6, 54.6],
+          [-37.2, 68.3],
+          [-7.2, 60.9],
+          [-2.1, 57.5],
+          [-3.5, 52.1],
+          [-4.7, 47.1],
+          [-8.3, 48.0],
+          [-9.1, 46.8]
+        ],
+        "height": 5.5,
+        "cupola": [-14.0, 55.0],
+        "radius": 3.4
+      },
+      {
+        "outline": [[-180.1, -111.4], [-180.0, -90.4], [-168.1, -90.5], [-168.2, -111.5], [-174.0, -111.5]],
+        "height": 9,
+        "cupola": [-171.0, -102.0],
+        "radius": 4
+      }
+    ],
+    "source": [
+      {
+        "title": "Hazrati Imam complex (own model, pipeline/assets/make/hazrati.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      }
+    ]
+  },
+  "lm-minor": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Minor masjidi",
+      "ru": "Мечеть Минор",
+      "en": "Minor Mosque"
+    },
+    "make": "minor",
+    "budget": [12000, 4000, 500],
+    "texture": 1024,
+    "at": [-374.0, -2686.0],
+    "heading": 0,
+    "replaces": ["r4827007"],
+    "ground": 17.14,
+    "outline": [
+      [-41.0, 29.8],
+      [-28.6, 41.2],
+      [-10.8, 42.0],
+      [2.2, 30.4],
+      [2.3, 17.6],
+      [10.5, 18.1],
+      [41.9, -11.1],
+      [33.3, -20.2],
+      [22.8, -31.2],
+      [11.7, -42.9],
+      [-20.6, -10.5],
+      [-19.9, -1.5],
+      [-28.2, -0.9],
+      [-40.9, 10.9]
+    ],
+    "hall": [8, -12],
+    "niche": [-19, 24],
+    "source": [
+      {
+        "title": "Minor Mosque (own model, pipeline/assets/make/minor.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      }
+    ]
+  },
+  "lm-tvtower": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Toşkent teleminorasi",
+      "ru": "Ташкентская телебашня",
+      "en": "Tashkent TV Tower"
+    },
+    "make": "tvtower",
+    "budget": [7900, 2900, 1500],
+    "texture": 1024,
+    "at": [428.0, -3820.0],
+    "heading": 0,
+    "replaces": [],
+    "ground": 23.91,
+    "source": [
+      {
+        "title": "Tashkent TV Tower (own model, pipeline/assets/make/tvtower.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      }
+    ]
+  },
+  "lm-hilton": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Hilton va Toshkent City minoralari",
+      "ru": "Башни Tashkent City и Hilton",
+      "en": "Tashkent City towers and Hilton"
+    },
+    "make": "skyline",
+    "budget": [6000, 2000, 600],
+    "texture": 1024,
+    "at": [-2535.2, -399.2],
+    "heading": 0,
+    "replaces": [
+      "w663102409",
+      "w1061009060",
+      "w1091887668",
+      "w1091887669",
+      "w1091887670",
+      "w1330404732",
+      "w1454174646",
+      "w1454173901",
+      "w1454173902"
+    ],
+    "ground": -11.96,
+    "towers": [
+      {
+        "outline": [
+          [-47.2, 105.6],
+          [-46.1, 108.4],
+          [-43.3, 110.6],
+          [-7.1, 114.1],
+          [-3.9, 112.7],
+          [-2.3, 109.9],
+          [-0.1, 89.2],
+          [-0.7, 86.2],
+          [-3.5, 83.6],
+          [-41.3, 80.3],
+          [-44.1, 82.5],
+          [-45.5, 86.4]
+        ],
+        "height": 90,
+        "glass": "#5b87a8"
+      },
+      {
+        "outline": [
+          [288.6, -263.5],
+          [342.2, -260.1],
+          [343.6, -281.8],
+          [348.6, -281.4],
+          [349.3, -292.8],
+          [296.8, -296.1],
+          [295.5, -275.8],
+          [289.4, -276.2]
+        ],
+        "height": 119,
+        "glass": "#7f97a8"
+      },
+      {
+        "outline": [
+          [-337.1, 213.9],
+          [-306.1, 209.5],
+          [-296.4, 195.0],
+          [-293.4, 171.3],
+          [-324.4, 164.1],
+          [-334.0, 180.0]
+        ],
+        "height": 100,
+        "glass": "#4d7f74"
+      },
+      {
+        "outline": [
+          [-260.5, 282.2],
+          [-260.3, 283.7],
+          [-259.8, 284.7],
+          [-259.1, 285.6],
+          [-257.9, 286.5],
+          [-256.3, 287.1],
+          [-224.1, 288.9],
+          [-222.6, 288.5],
+          [-221.5, 287.7],
+          [-220.9, 286.6],
+          [-220.6, 285.2],
+          [-218.4, 254.5],
+          [-222.5, 249.2],
+          [-253.3, 246.9],
+          [-254.7, 247.3],
+          [-255.9, 247.9],
+          [-256.9, 248.7],
+          [-257.7, 249.6],
+          [-258.4, 250.9],
+          [-258.7, 252.3],
+          [-260.5, 280.8]
+        ],
+        "height": 150,
+        "glass": "#3e6f8e"
+      },
+      {
+        "outline": [
+          [-268.9, 130.4],
+          [-255.2, 131.6],
+          [-217.8, 134.7],
+          [-214.1, 91.0],
+          [-227.3, 89.9],
+          [-227.6, 92.8],
+          [-265.5, 89.7],
+          [-266.5, 102.1]
+        ],
+        "height": 100,
+        "glass": "#6f8fa6"
+      },
+      {
+        "outline": [[-349.4, 291.3], [-294.2, 296.2], [-290.8, 258.0], [-346.0, 253.1]],
+        "height": 160,
+        "glass": "#2f5b7c"
+      }
+    ],
+    "source": [
+      {
+        "title": "Tashkent City towers and Hilton (own model, pipeline/assets/make/skyline.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      }
+    ]
+  },
+  "lm-nest": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Nest One",
+      "ru": "Nest One",
+      "en": "Nest One"
+    },
+    "make": "nest",
+    "budget": [8000, 3000, 800],
+    "texture": 1024,
+    "at": [-2320.4, -85.4],
+    "heading": 0,
+    "replaces": [
+      "w878651867",
+      "w897512593",
+      "w897512594",
+      "w897512595",
+      "w897512597",
+      "w985496259",
+      "w1042608519",
+      "w1042608520",
+      "w1042608521",
+      "w1042608522",
+      "w1330692191",
+      "w1330692192",
+      "w1330692193",
+      "w1330692194",
+      "w1330692195"
+    ],
+    "ground": -1.61,
+    "outline": [
+      [-94.2, 23.3],
+      [-32.6, 28.1],
+      [28.6, 32.9],
+      [64.6, 35.8],
+      [89.3, 37.7],
+      [89.9, 30.3],
+      [90.7, 19.7],
+      [92.8, -6.2],
+      [93.5, -15.8],
+      [94.1, -23.4],
+      [33.4, -28.2],
+      [-27.8, -33.0],
+      [-69.3, -36.3],
+      [-89.3, -37.8],
+      [-90.2, -26.5],
+      [-92.6, 3.4]
+    ],
+    "source": [
+      {
+        "title": "Nest One (own model, pipeline/assets/make/nest.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      }
+    ]
+  },
+  "lm-nbu": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Milliy bank minorasi",
+      "ru": "Башня Нацбанка",
+      "en": "National Bank tower"
+    },
+    "make": "nbu",
+    "budget": [7100, 2500, 500],
+    "texture": 1024,
+    "at": [320.4, -2719.9],
+    "heading": 0,
+    "replaces": ["w1341351302", "w1341351303", "w1341762859"],
+    "ground": 15.33,
+    "outline": [
+      [-20.5, -1.1],
+      [-18.6, 1.0],
+      [-14.8, 6.2],
+      [-11.1, 11.2],
+      [-7.4, 16.2],
+      [-5.2, 19.8],
+      [0.5, 20.5],
+      [3.7, 17.8],
+      [7.4, 14.8],
+      [12.6, 10.6],
+      [16.8, 7.2],
+      [19.7, 5.1],
+      [20.6, -1.1],
+      [18.6, -3.6],
+      [14.7, -8.3],
+      [10.7, -13.1],
+      [6.9, -17.7],
+      [5.0, -19.7],
+      [-0.3, -20.6],
+      [-2.5, -18.8],
+      [-7.1, -15.3],
+      [-12.2, -11.5],
+      [-16.9, -8.1],
+      [-19.8, -5.9]
+    ],
+    "source": [
+      {
+        "title": "National Bank tower (own model, pipeline/assets/make/nbu.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      }
+    ]
+  },
+  "lm-humo": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Humo Arena",
+      "ru": "Humo Арена",
+      "en": "Humo Arena"
+    },
+    "make": "humo",
+    "budget": [10000, 3000, 500],
+    "texture": 1024,
+    "at": [-2322.3, 371.7],
+    "heading": 0,
+    "replaces": ["w636288920"],
+    "ground": -0.28,
+    "outline": [
+      [-77.3, 44.0],
+      [-77.3, 53.8],
+      [-74.2, 63.7],
+      [-69.8, 72.6],
+      [-62.3, 80.8],
+      [-54.8, 86.0],
+      [-45.7, 90.8],
+      [-36.7, 93.1],
+      [-25.3, 92.0],
+      [-13.9, 88.6],
+      [-4.5, 82.6],
+      [3.2, 76.5],
+      [12.7, 68.8],
+      [21.5, 59.5],
+      [27.6, 53.1],
+      [40.5, 38.6],
+      [52.2, 22.7],
+      [62.9, 5.5],
+      [73.2, -12.3],
+      [77.4, -30.7],
+      [75.1, -47.8],
+      [68.9, -62.4],
+      [60.0, -74.2],
+      [48.9, -83.4],
+      [36.1, -89.7],
+      [21.7, -93.0],
+      [7.9, -93.0],
+      [-5.7, -89.2],
+      [-16.2, -83.1],
+      [-27.6, -72.0],
+      [-37.6, -57.7],
+      [-46.4, -42.1],
+      [-55.3, -25.7],
+      [-62.8, -6.4],
+      [-69.3, 11.8],
+      [-74.6, 30.2]
+    ],
+    "source": [
+      {
+        "title": "Humo Arena (own model, pipeline/assets/make/humo.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      }
+    ]
+  },
+  "lm-navoi": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Navoiy nomidagi opera va balet teatri",
+      "ru": "Театр оперы и балета имени Навои",
+      "en": "Navoi Opera and Ballet Theatre"
+    },
+    "make": "navoi",
+    "budget": [14000, 4500, 700],
+    "texture": 1024,
+    "at": [-683.8, 231.3],
+    "heading": 0,
+    "replaces": [
+      "w1331514632",
+      "w1331684477",
+      "w1331684478",
+      "w1331684479",
+      "w1331684480",
+      "w1331729959",
+      "w1331729960",
+      "w1331729961",
+      "w1331729962",
+      "w1331729963"
+    ],
+    "ground": 6.49,
+    "outline": [
+      [-54.9, -0.6],
+      [-54.2, -0.4],
+      [-54.4, 0.3],
+      [-51.7, 1.1],
+      [-51.5, 0.4],
+      [-46.4, 2.0],
+      [-48.7, 9.4],
+      [-32.1, 14.5],
+      [-28.0, 15.8],
+      [-26.7, 16.2],
+      [-23.2, 17.2],
+      [-21.9, 17.6],
+      [-18.4, 18.7],
+      [-17.1, 19.1],
+      [-13.6, 20.2],
+      [-12.3, 20.6],
+      [-8.8, 21.7],
+      [-7.4, 22.1],
+      [-4.0, 23.1],
+      [-2.6, 23.5],
+      [0.9, 24.6],
+      [2.2, 25.0],
+      [6.3, 26.3],
+      [28.4, 33.0],
+      [29.0, 30.9],
+      [42.3, 35.0],
+      [44.2, 28.8],
+      [46.4, 29.5],
+      [54.8, 1.9],
+      [52.6, 1.2],
+      [54.6, -5.1],
+      [41.3, -9.2],
+      [42.0, -11.5],
+      [20.1, -18.2],
+      [15.9, -19.5],
+      [14.6, -19.9],
+      [11.1, -21.0],
+      [9.8, -21.3],
+      [6.3, -22.4],
+      [5.0, -22.8],
+      [1.5, -23.9],
+      [0.2, -24.3],
+      [-3.4, -25.4],
+      [-4.7, -25.8],
+      [-8.2, -26.9],
+      [-9.5, -27.3],
+      [-13.0, -28.3],
+      [-14.3, -28.7],
+      [-18.5, -30.0],
+      [-35.0, -35.1],
+      [-37.3, -27.4],
+      [-42.6, -29.0],
+      [-42.4, -29.5],
+      [-45.0, -30.3],
+      [-45.1, -29.8],
+      [-45.8, -30.0],
+      [-46.5, -27.9],
+      [-45.8, -27.7],
+      [-46.0, -27.0],
+      [-47.7, -21.3],
+      [-47.9, -20.8],
+      [-48.6, -21.0],
+      [-49.2, -18.9],
+      [-48.5, -18.7],
+      [-48.7, -18.0],
+      [-50.5, -12.3],
+      [-50.7, -11.7],
+      [-51.4, -12.0],
+      [-52.0, -9.8],
+      [-51.4, -9.6],
+      [-51.5, -9.0],
+      [-53.3, -3.2],
+      [-53.5, -2.6],
+      [-54.2, -2.8]
+    ],
+    "front": {
+      "at": [-48.6, -15.3],
+      "angle": -1.9252
+    },
+    "fountain": [-106.2, -39.3],
+    "source": [
+      {
+        "title": "Navoi Opera and Ballet Theatre (own model, pipeline/assets/make/navoi.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      }
+    ]
+  },
+  "lm-blue-domes": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Moviy gumbazlar",
+      "ru": "Голубые купола",
+      "en": "Blue Domes"
+    },
+    "make": "bluedomes",
+    "budget": [8000, 2500, 400],
+    "texture": 1024,
+    "at": [-1065.6, 496.3],
+    "heading": 0,
+    "replaces": ["w141676147"],
+    "ground": 10.91,
+    "outline": [
+      [-16.0, 4.5],
+      [-10.3, 6.1],
+      [-11.7, 10.8],
+      [2.3, 14.9],
+      [1.4, 18.0],
+      [9.9, 20.5],
+      [16.1, -0.4],
+      [9.4, -2.3],
+      [13.4, -15.9],
+      [-2.8, -20.6],
+      [-4.6, -14.6],
+      [-9.9, -16.2]
+    ],
+    "domes": [[1, 0, 5.5], [-8, -8, 3], [7, -11, 3], [-6, 4, 2.6], [8, 11, 3]],
+    "source": [
+      {
+        "title": "Blue Domes (own model, pipeline/assets/make/bluedomes.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      }
+    ]
+  }
+}

@@ -3,6 +3,8 @@
  * the game server calls it, gives it the cars it has accepted and the wall time, and sends what comes back.
  */
 
+import { hire, openBusiness, orderSupplies, type Traded, takeTill, worked } from './business.ts';
+import { boosted, eventsAt } from './events.ts';
 import {
   type Album,
   discover,
@@ -12,6 +14,8 @@ import {
   newAlbum,
   PLACES,
   photoReward,
+  TRAVEL,
+  travelFare,
   warmth,
 } from './explore.ts';
 import {
@@ -19,22 +23,25 @@ import {
   type Car,
   cancelJob,
   driven,
+  JOB,
   type Job,
   jobLive,
   jobReward,
+  joinRace,
   offerJob,
+  RACE,
   type Sighting,
   sighting,
   stepJob,
 } from './jobs.ts';
-import { type Book, newBook, openWallet, type Row } from './ledger.ts';
+import { type Book, isWorld, newBook, openWallet, type Row, transfer, worldAccount } from './ledger.ts';
 import { levelOf, newProgress, type Progress } from './level.ts';
+import { createHashar, HASHAR, mahallaOf, weekOf } from './mahalla.ts';
 import type { PlayCommand, PlayEvent } from './messages.ts';
 import {
   type Building,
   buildingIndex,
   createEstate,
-  type Dealt,
   type Deed,
   deedLimit,
   distanceTo,
@@ -47,6 +54,7 @@ import {
 } from './property.ts';
 import { me, type Reward, reward, type XpEntry } from './reward.ts';
 import type { Streets } from './roads.ts';
+import { createSocial, SOCIAL } from './social.ts';
 
 /** A new offer comes no sooner than this, so asking cannot be used to shop for the best fare. */
 const BETWEEN_OFFERS = 5000;
@@ -59,6 +67,10 @@ export interface Saved {
   album?: { found: string[]; photos: string[] };
   /** A guest is not kept: what they own is free again when they leave. */
   guest?: boolean;
+  /** Said to be 18 or older. */
+  adult?: boolean;
+  /** social.friendship: who this player is friends with. */
+  friends?: string[];
 }
 /** What has to be stored after something was paid or a job ended. */
 export interface Change {
@@ -76,12 +88,17 @@ export interface Change {
   /** game.property and game.property_deal: bought or rent collected, or given up. */
   deed?: Deed;
   sold?: string;
+  /** social.friendship: begun or ended with this player. */
+  friend?: string;
+  unfriend?: string;
 }
 export interface PlayOptions {
   streets: Streets;
   send(id: number, events: PlayEvent[]): void;
   /** Must not throw: keep what could not be written and try again. */
   store?(change: Change): void;
+  /** The store keeps what runs in a building; without that only a guest, who keeps nothing anyway, may open one. */
+  keepsBusiness?: boolean;
   /** 0 up to 1. */
   random(): number;
   /** A uuid for every job. */
@@ -90,6 +107,12 @@ export interface PlayOptions {
   buildings?: Building[];
   deeds?: Deed[];
 }
+/** A newcomer is shown the way to a first job until this level, or until one is done. */
+const NEWCOMER_LEVEL = 5;
+/** The first place to reach: the square in the middle of the city. */
+const FIRST = PLACES.find((p) => p.code === 'amir-temur')!;
+type Goal = 'find' | 'photo' | 'job';
+
 interface Seat {
   player: string;
   /** The live object the server keeps up to date. */
@@ -101,6 +124,11 @@ interface Seat {
   seen?: Sighting;
   job?: Job;
   guest: boolean;
+  adult: boolean;
+  /** A job was finished since joining. */
+  worked?: boolean;
+  /** The first steps as the client last heard them. */
+  goal?: Goal;
 }
 
 export function createPlay(o: PlayOptions) {
@@ -108,8 +136,35 @@ export function createPlay(o: PlayOptions) {
   const buildings = buildingIndex(o.buildings ?? []);
   const estate = createEstate(book, o.deeds);
   const seats = new Map<number, Seat>();
+  const social = createSocial(book, seats, o);
+  const hashar = createHashar();
+  const cells = new Map<string, string>();
+  /** Where this player lives: the mahalla of the first building owned. */
+  const home = (seat: Seat) => {
+    const deed = estate.owned(seat.player)[0];
+    if (!deed) return;
+    // Worked out once a building: every finished job asks this of every player.
+    let mahalla = cells.get(deed.building);
+    const b = mahalla ? undefined : buildings.get(deed.building);
+    if (b) {
+      const { x, z } = footprint(b.outline);
+      cells.set(deed.building, (mahalla = mahallaOf(x, z)));
+    }
+    return mahalla;
+  };
+  /** The week the players were last told of. */
+  let week: number | undefined;
+  const hasharOf = (seat: Seat, now: number): PlayEvent[] => {
+    const mahalla = home(seat);
+    if (!mahalla) return [];
+    const { done, paid } = hashar.goal(mahalla, now);
+    return [{ type: 'mahalla', done: Math.min(done, HASHAR.jobs), jobs: HASHAR.jobs, paid }];
+  };
   /** By player, so that leaving and coming back does not skip the wait. */
   const nextOffer = new Map<string, number>();
+
+  /** The holidays the players were last told of. */
+  let holidays = '';
 
   const report = (seat: Seat, job: Job, now: number): PlayEvent => {
     const target = job.state === 'picked_up' || job.state === 'done' ? job.dropoff : job.pickup;
@@ -123,11 +178,30 @@ export function createPlay(o: PlayOptions) {
       fare: job.fare,
       secondsLeft: jobLive(job) ? Math.max(0, Math.round((job.deadline - now) / 1000)) : 0,
       ...(job.kind === 'delivery' ? { fragile: job.fragile, condition: Math.round(job.condition) } : {}),
+      ...(job.legs.length > 1 ? { stop: job.leg + 1, stops: job.legs.length } : {}),
+      ...(job.kind === 'bus' ? { passengers: job.passengers } : {}),
+      ...(job.place ? { place: job.place } : {}),
       earned: job.earned,
       rating: job.rating,
       tip: job.tip,
       why: job.why,
     };
+  };
+
+  /** From what was done so far, so it needs nothing stored of its own. */
+  const goalOf = ({ album, progress, worked }: Seat): Goal | undefined => {
+    if (!album.found.size) return 'find';
+    if (!album.photos.size) return 'photo';
+    if (!worked && levelOf(progress.xp) < NEWCOMER_LEVEL) return 'job';
+  };
+
+  const goalEvent = (seat: Seat): PlayEvent => {
+    const step = goalOf(seat);
+    seat.goal = step;
+    if (step !== 'find') return { type: 'goal', step };
+    const way = o.streets.way([seat.car.x, seat.car.z], [FIRST.x, FIRST.z]);
+    const route = way?.line.map((v) => Math.round(v * 10) / 10) ?? [];
+    return { type: 'goal', step, target: [Math.round(FIRST.x), Math.round(FIRST.z)], route };
   };
 
   const albumOf = ({ album }: Seat): PlayEvent => ({
@@ -198,21 +272,96 @@ export function createPlay(o: PlayOptions) {
     };
   };
 
+  const businessEvent = (d: Deed, now: number): PlayEvent => {
+    const b = d.business && worked(d.business, now);
+    return {
+      type: 'business',
+      building: d.building,
+      kind: b?.kind,
+      staff: b?.staff ?? 0,
+      supplies: b?.supplies ?? 0,
+      till: b?.till ?? 0,
+    };
+  };
+  /** The building as the player sees it, with its business when it is theirs. */
+  const shown = (seat: Seat, b: Building, now: number): PlayEvent[] => {
+    const deed = estate.get(b.id);
+    return [buildingEvent(seat, b, now), ...(deed?.owner === seat.player ? [businessEvent(deed, now)] : [])];
+  };
+
   const estateOf = (seat: Seat, now: number): PlayEvent => ({
     type: 'estate',
     owned: estate.owned(seat.player).map((d) => {
       // A building that a newer map no longer has is still owned and still pays.
       const b = buildings.get(d.building);
       const at = b ? footprint(b.outline) : { x: 0, z: 0 };
-      return { id: d.building, x: at.x, z: at.z, rentPerDay: rentPerDay(d.price), due: rentDue(d, now) };
+      return {
+        id: d.building,
+        x: at.x,
+        z: at.z,
+        rentPerDay: rentPerDay(d.price),
+        due: rentDue(d, now) + (d.business ? worked(d.business, now).till : 0),
+      };
     }),
     limit: deedLimit(levelOf(seat.progress.xp)),
   });
 
+  /**
+   * The car is moved here; the client learns its place from the next snapshot, as after any refused move. The first
+   * time to a place is driven.
+   */
+  const travel = (id: number, seat: Seat, code: string, now: number) => {
+    const refuse = (why: string) => o.send(id, [{ type: 'refused', code: why }]);
+    const { car, player, album, job } = seat;
+    const place = album.found.has(code) ? PLACES.find((p) => p.code === code) : undefined;
+    if (!place) return refuse('not-found');
+    if (car.car) return refuse('on-foot');
+    if (Math.abs(car.speed) >= JOB.stopped) return refuse('moving');
+    if (job && jobLive(job)) return refuse('busy');
+    const to = o.streets.pick(place.x, place.z, 0, Math.max(place.reach, 100), o.random);
+    if (!to) return refuse('no-ride-here');
+    const metres = Math.hypot(to[0] - car.x, to[1] - car.z);
+    if (metres < TRAVEL.near) return refuse('too-near');
+    const fare = travelFare(metres);
+    const paid = transfer(book, `travel:${player}:${now}`, 'travel', player, worldAccount('travel'), fare);
+    if (!paid.ok) return refuse(paid.why);
+    const rows = paid.rows.filter((r) => !isWorld(r.account));
+    o.store?.({ player, rows });
+    // shortcut: the height stays, the city is flat; take the road's height when the terrain comes.
+    Object.assign(car, { x: to[0], z: to[1], speed: 0 });
+    seat.seen = undefined; // it did not drive there
+    o.send(
+      id,
+      rows.map((r) => ({ type: 'money', delta: r.delta, balance: r.balance, reason: r.reason })),
+    );
+  };
+
   /** Stores a property deal and returns what the player hears of the money. */
-  const settled = (seat: Seat, deal: Extract<Dealt, { ok: true }>, what: { deed?: Deed; sold?: string }) => {
+  const settled = (seat: Seat, deal: { rows: Row[] }, what: { deed?: Deed; sold?: string }) => {
     o.store?.({ player: seat.player, rows: deal.rows, ...what });
     return deal.rows.map((r): PlayEvent => ({ type: 'money', delta: r.delta, balance: r.balance, reason: r.reason }));
+  };
+
+  /** Keeps and stores a business deal, and returns what the player hears of it: nothing for a refused one. */
+  const traded = (seat: Seat, deal: Traded, now: number): PlayEvent[] => {
+    if (!deal.ok) return [];
+    estate.keep(deal.deed);
+    return [...settled(seat, deal, { deed: deal.deed }), businessEvent(deal.deed, now)];
+  };
+
+  const business = (id: number, seat: Seat, cmd: Extract<PlayCommand, { type: 'business' }>, now: number) => {
+    const refuse = (code: string) => o.send(id, [{ type: 'refused', code }]);
+    const deed = estate.get(cmd.building);
+    if (deed?.owner !== seat.player) return refuse('not-yours');
+    if (cmd.do === 'open' && !seat.guest && !o.keepsBusiness) return refuse('not-yet');
+    const deal =
+      cmd.do === 'open'
+        ? openBusiness(book, deed, cmd.kind, now)
+        : cmd.do === 'hire'
+          ? hire(book, deed, now)
+          : orderSupplies(book, deed, cmd.hours, now);
+    if (!deal.ok) return refuse(deal.why);
+    o.send(id, [...traded(seat, deal, now), estateOf(seat, now)]);
   };
 
   const property = (id: number, seat: Seat, cmd: Extract<PlayCommand, { type: 'property' }>, now: number) => {
@@ -220,15 +369,19 @@ export function createPlay(o: PlayOptions) {
     const { car, player } = seat;
     if (cmd.do === 'look') {
       const b = buildings.nearest(car.x, car.z);
-      return b ? o.send(id, [buildingEvent(seat, b, now), estateOf(seat, now)]) : refuse('no-building');
+      return b ? o.send(id, [...shown(seat, b, now), estateOf(seat, now)]) : refuse('no-building');
     }
     if (cmd.do === 'collect') {
       const events: PlayEvent[] = [];
+      // Money waits but cannot be taken yet: say so, not that there is none.
+      let early = false;
       for (const d of estate.owned(player)) {
         const deal = estate.collect(player, d.building, now);
         if (deal.ok) events.push(...settled(seat, deal, { deed: deal.deed }));
+        else if (deal.why === 'too-soon' && rentDue(d, now)) early = true;
+        events.push(...traded(seat, takeTill(book, estate.get(d.building)!, now), now));
       }
-      return events.length ? o.send(id, [...events, estateOf(seat, now)]) : refuse('nothing-due');
+      return events.length ? o.send(id, [...events, estateOf(seat, now)]) : refuse(early ? 'too-soon' : 'nothing-due');
     }
     const b = buildings.get(cmd.building);
     if (cmd.do === 'buy') {
@@ -238,20 +391,78 @@ export function createPlay(o: PlayOptions) {
       if (!deal.ok) return refuse(deal.why);
       return o.send(id, [
         ...settled(seat, deal, { deed: deal.deed }),
-        buildingEvent(seat, b, now),
+        ...shown(seat, b, now),
         estateOf(seat, now),
+        ...hasharOf(seat, now),
       ]);
     }
+    // What waits in the till goes to the seller before the building does.
+    const held = estate.get(cmd.building);
+    const till = held?.owner === player ? traded(seat, takeTill(book, held, now), now) : [];
     const deal = estate.sell(player, cmd.building, now);
     if (!deal.ok) return refuse(deal.why);
-    const events = settled(seat, deal, { sold: cmd.building });
-    o.send(id, [...events, ...(b ? [buildingEvent(seat, b, now)] : []), estateOf(seat, now)]);
+    const events = [...till, ...settled(seat, deal, { sold: cmd.building })];
+    o.send(id, [...events, ...(b ? [buildingEvent(seat, b, now)] : []), estateOf(seat, now), ...hasharOf(seat, now)]);
   };
 
-  const ended = (id: number, seat: Seat, job: Job, now: number) => {
+  /**
+   * A race near this car whose countdown is running, so somebody is on its line. Before that a passer-by could start
+   * the countdown of a race whose owner is still on the way.
+   */
+  const openRace = (car: Car, now: number) => {
+    for (const { job } of seats.values()) {
+      if (job?.kind !== 'race' || !jobLive(job) || job.state === 'picked_up') continue;
+      const { startAt } = job.grid!;
+      if (!startAt || now >= startAt || Math.hypot(car.x - job.pickup[0], car.z - job.pickup[1]) > RACE.join) continue;
+      return job;
+    }
+  };
+
+  /**
+   * What of a job goes to the database: an order never taken is not worth a row, and job_order has no kind for a
+   * race, so it would take the pay down with it.
+   */
+  const record = (job: Job, offered: boolean) => (offered || job.kind === 'race' ? undefined : job);
+  const ended = (id: number, seat: Seat, job: Job, now: number, offered = job.why === 'expired') => {
+    // A holiday pays more for its kind of work: decided by when the job is finished.
+    if (job.state === 'done') job.earned = boosted(job.kind, job.earned!, now);
+    // Working with a friend beside pays a little more.
+    if (job.state === 'done' && social.company(seat)) {
+      job.earned = Math.round((job.earned! * (100 + SOCIAL.companyPercent)) / 100);
+    }
     const paid = job.state === 'done' ? reward(book, seat.progress, jobReward(job, seat.player), now) : undefined;
-    o.store?.({ player: seat.player, rows: paid?.rows ?? [], xp: paid?.xp, job });
+    if (job.state === 'done') seat.worked = true;
+    const kept = record(job, offered);
+    if (paid?.rows.length || paid?.xp || kept) {
+      o.store?.({ player: seat.player, rows: paid?.rows ?? [], xp: paid?.xp, job: kept });
+    }
     o.send(id, [report(seat, job, now), ...(paid?.events ?? [])]);
+    if (job.state === 'done') together(seat, now);
+  };
+
+  /** A finished job counts for the mahalla; when the hashar is reached, those who helped and are here get their share. */
+  const together = (seat: Seat, now: number) => {
+    const mahalla = home(seat);
+    if (!mahalla) return;
+    const helpers = new Set(hashar.add(mahalla, seat.player, now));
+    for (const [id, neighbour] of seats) {
+      const share = helpers.has(neighbour.player)
+        ? reward(
+            book,
+            neighbour.progress,
+            // A new id each time: after a restart the week begins anew, and its share is a new row in the database.
+            {
+              key: `hashar:${mahalla}:${weekOf(now)}:${o.newId()}`,
+              player: neighbour.player,
+              reason: 'reward',
+              money: HASHAR.prize,
+            },
+            now,
+          )
+        : undefined;
+      if (share?.rows.length) o.store?.({ player: neighbour.player, rows: share.rows });
+      if (share || home(neighbour) === mahalla) o.send(id, [...(share?.events ?? []), ...hasharOf(neighbour, now)]);
+    }
   };
 
   return {
@@ -261,16 +472,20 @@ export function createPlay(o: PlayOptions) {
       openWallet(book, player, saved?.balance);
       const album = newAlbum(saved?.album);
       const progress = saved?.progress ?? newProgress();
-      seats.set(id, { player, car, progress, album, warm: 0, guest: !!saved?.guest });
+      seats.set(id, { player, car, progress, album, warm: 0, guest: !!saved?.guest, adult: !!saved?.adult });
+      social.join(player, saved?.friends);
       return true;
     },
     leave(id: number) {
       const seat = seats.get(id);
       if (!seat) return;
-      if (seat.job && cancelJob(seat.job)) o.store?.({ player: seat.player, rows: [], job: seat.job });
+      const offered = seat.job?.state === 'offered';
+      const left = seat.job && cancelJob(seat.job) ? record(seat.job, offered) : undefined;
+      if (left) o.store?.({ player: seat.player, rows: [], job: left });
       if (seat.guest) {
         for (const sold of estate.release(seat.player)) o.store?.({ player: seat.player, rows: [], sold });
       }
+      social.leave(id);
       book.balances.delete(seat.player);
       seats.delete(id);
     },
@@ -279,31 +494,60 @@ export function createPlay(o: PlayOptions) {
       if (!seat) return;
       const refuse = (code: string) => o.send(id, [{ type: 'refused', code }]);
       const { job } = seat;
+      if (cmd.type === 'social') return social.command(id, cmd, now);
       if (cmd.type === 'me') {
         // A client that (re)connects forgets its job and hears it again here.
         const running = job && jobLive(job) ? [report(seat, job, now)] : [];
-        return o.send(id, [me(book, seat.progress, seat.player), albumOf(seat), estateOf(seat, now), ...running]);
+        const first = goalOf(seat) ? [goalEvent(seat)] : [];
+        const state = [me(book, seat.progress, seat.player), albumOf(seat), estateOf(seat, now)];
+        const on = eventsAt(now);
+        const holiday: PlayEvent[] = on.length ? [{ type: 'events', on }] : [];
+        o.send(id, [...state, ...hasharOf(seat, now), ...holiday, ...first, ...running]);
+        return social.hello(id);
       }
       if (cmd.type === 'photo') return photograph(id, seat, now);
+      if (cmd.type === 'travel') return travel(id, seat, cmd.code, now);
       if (cmd.type === 'property') return property(id, seat, cmd, now);
+      if (cmd.type === 'business') return business(id, seat, cmd, now);
       if (cmd.do === 'ask') {
         if (job && jobLive(job)) return refuse('busy');
         if (now < (nextOffer.get(seat.player) ?? 0)) return refuse('wait');
         nextOffer.set(seat.player, now + BETWEEN_OFFERS);
-        seat.job = offerJob(cmd.kind, o.newId(), seat.car, o.streets, o.random, now);
+        const open = cmd.kind === 'race' ? openRace(seat.car, now) : undefined;
+        seat.job = open
+          ? joinRace(open, o.newId(), seat.car, now)
+          : offerJob(cmd.kind, o.newId(), seat.car, o.streets, o.random, now);
         return seat.job ? o.send(id, [report(seat, seat.job, now)]) : refuse('no-ride-here');
       }
       if (cmd.do === 'accept') {
         if (!job || !acceptJob(job, seat.car, now)) return refuse('no-offer');
         return o.send(id, [report(seat, job, now)]);
       }
+      const offered = job?.state === 'offered';
       if (!job || !cancelJob(job)) return refuse('no-job');
-      ended(id, seat, job, now);
+      ended(id, seat, job, now, offered);
     },
     /** Call every server tick with the wall time in ms. */
     tick(now: number) {
+      social.tick(now);
+      const on = eventsAt(now);
+      if (on.join() !== holidays) {
+        holidays = on.join();
+        for (const id of seats.keys()) o.send(id, [{ type: 'events', on }]);
+      }
+      if (weekOf(now) !== week) {
+        // A new week begins at nothing, and whoever is looking should see that.
+        if (week !== undefined) {
+          for (const [id, seat] of seats) {
+            const events = hasharOf(seat, now);
+            if (events.length) o.send(id, events);
+          }
+        }
+        week = weekOf(now);
+      }
       for (const [id, seat] of seats) {
         explore(id, seat, now);
+        if (goalOf(seat) !== seat.goal) o.send(id, [goalEvent(seat)]);
         const { job } = seat;
         if (!job || !jobLive(job) || !stepJob(job, seat.car, now)) continue;
         if (jobLive(job)) o.send(id, [report(seat, job, now)]);

@@ -3,28 +3,65 @@
  * so a new job or shop only changes this file.
  */
 import { z } from 'zod';
+import { BUSINESS_KINDS } from './business.ts';
+import { EVENT_CODES } from './events.ts';
 import { REASONS } from './ledger.ts';
+import { SOCIAL } from './social.ts';
 
 const whole = z.number().int();
-const job = z.enum(['taxi', 'delivery']);
+const job = z.enum(['taxi', 'delivery', 'bus', 'race']);
+
+const social = [
+  z.object({ type: z.literal('social'), do: z.literal('friend') }),
+  z.object({
+    type: z.literal('social'),
+    do: z.literal('gift'),
+    id: z.number().int().nonnegative(),
+    amount: z.number().int().min(SOCIAL.least).max(SOCIAL.most),
+  }),
+  z.object({ type: z.literal('social'), do: z.literal('unfriend'), id: z.number().int().nonnegative() }),
+] as const;
 
 export const playCommand = z.union([
   z.object({ type: z.literal('me') }),
+  ...social,
   z.object({ type: z.literal('job'), kind: job, do: z.enum(['ask', 'accept', 'cancel']) }),
   z.object({ type: z.literal('photo') }),
+  /** From the map to a place already found, for a fare. */
+  z.object({ type: z.literal('travel'), code: z.string().max(40) }),
   /** The building the car stands by. */
   z.object({ type: z.literal('property'), do: z.literal('look') }),
   z.object({ type: z.literal('property'), do: z.enum(['buy', 'sell']), building: z.string().max(40) }),
-  /** The rent of everything owned. */
+  /** The rent and the takings of everything owned. */
   z.object({ type: z.literal('property'), do: z.literal('collect') }),
+  /** In an owned building: supplies for the hours shown, one more pair of hands, or a business of a kind. */
+  z.object({ type: z.literal('business'), do: z.literal('supply'), building: z.string().max(40), hours: whole }),
+  z.object({ type: z.literal('business'), do: z.literal('hire'), building: z.string().max(40) }),
+  z.object({
+    type: z.literal('business'),
+    do: z.literal('open'),
+    building: z.string().max(40),
+    kind: z.enum(BUSINESS_KINDS),
+  }),
 ]);
 export type PlayCommand = z.infer<typeof playCommand>;
 
 export const playEvent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('me'), balance: whole, xp: whole, level: whole }),
+  /** Friends online and where they are; `ask` says that somebody close enough may be asked. */
+  z.object({
+    type: z.literal('friends'),
+    list: z.array(z.object({ id: whole, x: z.number(), z: z.number() })),
+    ask: z.boolean(),
+  }),
+  z.object({ type: z.literal('friend'), state: z.enum(['asked', 'asked-you', 'friends']) }),
   z.object({ type: z.literal('money'), delta: whole, balance: whole, reason: z.enum(REASONS) }),
   z.object({ type: z.literal('xp'), gained: whole, total: whole }),
+  /** The hashar of one's mahalla this week: jobs done of those needed, and whether it has been shared out. */
+  z.object({ type: z.literal('mahalla'), done: whole, jobs: whole, paid: z.boolean() }),
   z.object({ type: z.literal('level'), level: whole }),
+  /** The holidays on now: said when this changes, and with `me` when any is on. */
+  z.object({ type: z.literal('events'), on: z.array(z.enum(EVENT_CODES)) }),
   z.object({
     type: z.literal('job'),
     kind: job,
@@ -38,12 +75,33 @@ export const playEvent = z.discriminatedUnion('type', [
     /** Parcels only: fragile ones pay more and break sooner. `condition` is percent. */
     fragile: z.boolean().optional(),
     condition: whole.optional(),
+    /** Bus stops and race gates: which is next, of how many. */
+    stop: whole.optional(),
+    stops: whole.optional(),
+    passengers: whole.optional(),
+    place: whole.optional(),
     earned: whole.optional(),
     rating: whole.optional(),
     tip: whole.optional(),
-    why: z.enum(['expired', 'too-late', 'too-fast', 'broken']).optional(),
+    why: z.enum(['expired', 'too-late', 'too-fast', 'broken', 'missed-start']).optional(),
   }),
   z.object({ type: z.literal('refused'), code: z.string().max(40) }),
+  /** An owned building's business; no `kind` while there is none. `supplies` is in hours, `till` waits to be taken. */
+  z.object({
+    type: z.literal('business'),
+    building: z.string(),
+    kind: z.enum(BUSINESS_KINDS).optional(),
+    staff: whole,
+    supplies: whole,
+    till: whole,
+  }),
+  /** What a newcomer may do next, with the way there when it is a place; no `step` once there is nothing to show. */
+  z.object({
+    type: z.literal('goal'),
+    step: z.enum(['find', 'photo', 'job']).optional(),
+    target: z.tuple([z.number(), z.number()]).optional(),
+    route: z.array(z.number()).optional(),
+  }),
   /** The whole album and every place that may be shown on a map: all sights, and the gates already found. */
   z.object({
     type: z.literal('album'),

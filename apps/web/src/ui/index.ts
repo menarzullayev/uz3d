@@ -2,6 +2,7 @@
 import { detectLang, HTML_LANG, isKey, isLang, type Key, type Lang, type Params, translate } from '@uz3d/i18n';
 import type { Feature } from '../engine/feature.ts';
 import { startHud } from './hud.ts';
+import { openOnce } from './open.ts';
 import { LANG_KEY, read, TIER_KEY, withTier, write } from './settings.ts';
 
 declare module '../engine/feature.ts' {
@@ -42,6 +43,18 @@ if (query) history.replaceState(history.state, '', query);
 document.documentElement.lang = HTML_LANG[lang];
 localizePage(document, lang);
 
+// Keys typed into a field are text, not driving. Stopped here, on import, so before any feature that listens for them
+// on the way down; the letter is still typed. (`?.`: a test imports this file with no window.)
+globalThis.addEventListener?.(
+  'keydown',
+  (e) => {
+    if (e.target instanceof Element && e.target.closest('input, textarea, select')) e.stopImmediatePropagation();
+  },
+  true,
+);
+
+let told: string | undefined;
+let openSignIn: (() => void) | undefined;
 let hud: ((dt: number) => void) | undefined;
 
 const ui: Feature = {
@@ -50,8 +63,27 @@ const ui: Feature = {
   start(ctx) {
     ctx.provide('lang', lang);
     ctx.provide('i18n', { t: (key, values) => (isKey(key) ? translate(lang, key, values) : key) });
-    hud = startHud(ctx);
-    const menu = () => void import('./menu.tsx').then((m) => m.openMenu(lang, ctx.find('sound')));
+    // the style sheets leave the soft shadows out on a weak phone
+    document.documentElement.dataset.tier = ctx.stage.quality.tier;
+    hud = startHud(ctx, lang);
+    // fetched while it still exists: after a release the server may no longer have this build's files
+    ctx.on('ready', () => {
+      if (ctx.find('link')?.state !== 'off') void import('./notice.tsx');
+    });
+    const account = () => {
+      const service = ctx.find('account');
+      if (service)
+        void openOnce(
+          () => import('./account.tsx'),
+          (m) => m.openAccount(lang, service, () => ctx.find('link')?.state),
+        );
+    };
+    openSignIn = account;
+    const menu = () =>
+      void openOnce(
+        () => import('./menu.tsx'),
+        (m) => m.openMenu(lang, ctx.find('sound'), ctx.find('account') && account),
+      );
     const button = document.getElementById('menu')!;
     button.onclick = () => {
       button.blur(); // as the other buttons: otherwise the space bar presses it again instead of braking
@@ -65,7 +97,16 @@ const ui: Feature = {
       }
     });
   },
-  update: (dt) => hud?.(dt),
+  update(dt, ctx) {
+    hud?.(dt);
+    const state = ctx.find('link')?.state;
+    // back on the line: a later stop is news again; so is another reason to stop
+    if (state === 'in') told = undefined;
+    if (told !== state && (state === 'elsewhere' || state === 'closed' || state === 'old' || state === 'signed-out')) {
+      told = state;
+      void import('./notice.tsx').then((m) => m.openNotice(lang, state, openSignIn));
+    }
+  },
 };
 
 export default ui;

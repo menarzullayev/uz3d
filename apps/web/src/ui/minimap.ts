@@ -1,7 +1,8 @@
-// The small map: the streets are painted once into a picture, which is then turned so that forward is up.
+// The small map: streets painted into pictures (one of the whole prototype, one for each near tile of the city), which
+// are then turned so that forward is up.
 // Places are metres on the ground, x and z; the car looks towards (sin yaw, cos yaw).
+import type { Bounds, Street } from './roads.ts';
 
-type Street = { p: number[]; width: number };
 type Point = readonly [number, number];
 
 /** How many metres the map shows from edge to edge. */
@@ -19,17 +20,15 @@ export function toEdge([x, y]: Point, half: number): [number, number] {
   return out > 1 ? [x / out, y / out] : [x, y];
 }
 
-function paint(streets: Street[]) {
-  let [minX, minZ, maxX, maxZ] = [Infinity, Infinity, -Infinity, -Infinity];
-  for (const { p } of streets)
-    for (let i = 0; i < p.length; i += 2) {
-      minX = Math.min(minX, p[i]);
-      maxX = Math.max(maxX, p[i]);
-      minZ = Math.min(minZ, p[i + 1]);
-      maxZ = Math.max(maxZ, p[i + 1]);
-    }
-  // shortcut: one picture of the whole 4 km prototype (at most 2048 px); paint per tile when the city comes in tiles
-  const scale = Math.min(0.5, 2048 / Math.max(maxX - minX, maxZ - minZ, 1));
+export interface Picture {
+  picture: HTMLCanvasElement;
+  /** Pixels for a metre, and the place of the picture's top left corner. */
+  scale: number;
+  minX: number;
+  minZ: number;
+}
+
+export function paint(streets: readonly Street[], { minX, minZ, maxX, maxZ }: Bounds, scale: number): Picture {
   const picture = document.createElement('canvas');
   picture.width = Math.ceil((maxX - minX) * scale) || 1;
   picture.height = Math.ceil((maxZ - minZ) * scale) || 1;
@@ -45,15 +44,19 @@ function paint(streets: Street[]) {
   return { picture, scale, minX, minZ };
 }
 
-export function startMap(canvas: HTMLCanvasElement, streets: Street[]) {
-  const city = paint(streets);
+export function startMap(canvas: HTMLCanvasElement, pictures: () => Iterable<Picture>) {
   const g = canvas.getContext('2d')!;
-  let target: Point | undefined;
-  let route: readonly number[] = [];
+  // two marks that do not disturb each other: the job's (amber circle) and the player's own (turquoise diamond)
+  const job: { target?: Point; route: readonly number[] } = { route: [] };
+  const own: typeof job = { route: [] };
   return {
-    show(next?: Point, way: readonly number[] = []) {
-      target = next;
-      route = way;
+    show(target?: Point, route: readonly number[] = []) {
+      job.target = target;
+      job.route = route;
+    },
+    mark(target?: Point, route: readonly number[] = []) {
+      own.target = target;
+      own.route = route;
     },
     draw(x: number, z: number, yaw: number) {
       const size = canvas.clientWidth;
@@ -68,20 +71,33 @@ export function startMap(canvas: HTMLCanvasElement, streets: Street[]) {
       g.translate(size / 2, size / 2);
       g.save();
       g.rotate(yaw - Math.PI);
-      g.scale(zoom / city.scale, zoom / city.scale);
-      g.drawImage(city.picture, -(x - city.minX) * city.scale, -(z - city.minZ) * city.scale);
+      g.scale(zoom, zoom);
+      for (const { picture, scale, minX, minZ } of pictures())
+        g.drawImage(picture, minX - x, minZ - z, picture.width / scale, picture.height / scale);
       g.restore();
-      if (route.length) {
+      // the job is drawn last, over the player's own mark
+      for (const [{ target, route }, colour, sides] of [
+        [own, '#2fd4c4', 4],
+        [job, '#ffb100', 0],
+      ] as const) {
+        if (route.length) {
+          g.beginPath();
+          for (let i = 0; i < route.length; i += 2) g.lineTo(...at(route[i], route[i + 1]));
+          g.strokeStyle = colour;
+          g.lineWidth = 3;
+          g.stroke();
+        }
+        if (!target) continue;
+        const [tx, ty] = toEdge(at(target[0], target[1]), size / 2 - 8);
         g.beginPath();
-        for (let i = 0; i < route.length; i += 2) g.lineTo(...at(route[i], route[i + 1]));
-        g.strokeStyle = '#ffb100';
-        g.lineWidth = 3;
-        g.stroke();
-      }
-      if (target) {
-        g.beginPath();
-        g.arc(...toEdge(at(target[0], target[1]), size / 2 - 7), 6, 0, Math.PI * 2);
-        g.fillStyle = '#ffb100';
+        if (sides) {
+          g.moveTo(tx, ty - 8);
+          g.lineTo(tx + 8, ty);
+          g.lineTo(tx, ty + 8);
+          g.lineTo(tx - 8, ty);
+          g.closePath();
+        } else g.arc(tx, ty, 6, 0, Math.PI * 2);
+        g.fillStyle = colour;
         g.strokeStyle = '#0d1b36';
         g.lineWidth = 2;
         g.fill();

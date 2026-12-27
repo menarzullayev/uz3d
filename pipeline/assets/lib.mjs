@@ -14,6 +14,7 @@ import {
   weld,
 } from '@gltf-transform/functions';
 import { assetEntry, TIERS } from '@uz3d/core/assets';
+import { toLonLat } from '@uz3d/core/geo';
 import { encodeToKTX2 } from 'ktx2-encoder';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
@@ -208,7 +209,7 @@ async function prepare(spec, assets, level) {
     const { default: make } = await import(`./make/${spec.make}.mjs`);
     const solids = kit();
     // A maker either draws with the kit or returns a finished document of its own (textured plants).
-    doc = (await make(solids, level, spec)) ?? solids.document();
+    doc = (await make(solids, level, spec, assets)) ?? solids.document();
   } else doc = await io.read(path.join(assets, spec.model));
   doc.setLogger(new Logger(Logger.Verbosity.ERROR));
   await doc.transform(metalRough());
@@ -296,9 +297,11 @@ function bleed(rgba) {
 
 /** Power-of-two KTX2 no larger than `size`. */
 async function ktx2(image, size, normal) {
-  const fit = (n) => Math.max(4, Math.min(size, 2 ** Math.round(Math.log2(n))));
   const imageDecoder = async (bytes) => {
     const meta = await sharp(bytes).metadata();
+    // The longer side fits `size` and the shorter keeps its proportion.
+    const k = Math.min(1, size / Math.max(meta.width, meta.height));
+    const fit = (n) => Math.max(4, 2 ** Math.round(Math.log2(n * k)));
     const { data, info } = await sharp(bytes)
       .resize(fit(meta.width), fit(meta.height), { fit: 'fill' })
       .ensureAlpha()
@@ -330,7 +333,9 @@ const encoded = new Map(); // picture, size and kind -> KTX2 bytes
 async function variant(base, spec, tier, level) {
   const limit = limits(spec, tier, level);
   const doc = cloneDocument(base);
-  if (tier !== 'high' || level > 0) for (const m of doc.getRoot().listMaterials()) m.setNormalTexture(null);
+  // Normal maps cost memory: models keep them for computers only, surfaces say which tiers get them.
+  if (level > 0 || !(spec.normals ?? ['high']).includes(tier))
+    for (const m of doc.getRoot().listMaterials()) m.setNormalTexture(null);
   simplify(doc, limit.triangles, level > 0);
   await doc.transform(prune());
   for (const texture of doc.getRoot().listTextures()) {
@@ -340,7 +345,8 @@ async function variant(base, spec, tier, level) {
       .listMaterials()
       .some((m) => m.getNormalTexture() === texture);
     const { width, height } = await sharp(image).metadata();
-    const size = Math.min(limit.texture, 2 ** Math.ceil(Math.log2(Math.max(width, height))));
+    const cap = normal ? (spec.normalTexture ?? Infinity) : Infinity; // normal maps are big and slow to pack
+    const size = Math.min(limit.texture, cap, 2 ** Math.ceil(Math.log2(Math.max(width, height))));
     const key = `${sha(image)} ${size} ${normal}`;
     if (!encoded.has(key)) encoded.set(key, await ktx2(image, size, normal));
     texture.setImage(encoded.get(key)).setMimeType('image/ktx2').setURI('');
@@ -378,7 +384,9 @@ export async function buildAsset(code, spec, { assets, registry }) {
       files[tier].push({ path: `${folder}/${written.get(hash)[0]}`, bytes: bytes.length, sha256: hash, triangles });
     }
   }
-  const entry = { code, kind: spec.kind, name: spec.name, files, size: bases[0].size, source: spec.source };
+  // Landmarks stand at `at` (world metres, x east, z south), turned `heading` degrees about the up axis.
+  const place = spec.at && { ...toLonLat(...spec.at), yaw: spec.heading ?? 0, replaces: spec.replaces ?? [] };
+  const entry = { code, kind: spec.kind, name: spec.name, files, size: bases[0].size, place, source: spec.source };
   assetEntry.parse(entry);
 
   const out = path.join(assets, folder);
