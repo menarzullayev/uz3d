@@ -360,7 +360,7 @@ export default {
     'Muzey 1996-yilda, Amir Temurning 660 yilligida oçilgan. Içkarida balandligi 8,5 metr, 106 ming billur bölakli ulkan qandilni izlang.',
   'place.chimes': 'Toşkent kurantlari',
   'story.chimes':
-    'Bu soat mexanizmini serjant Ayzenşteyn 1945-yilda Şarqiy Prussiyadan olib kelib, özi taʼmirlagan. Kurantlar 1947-yil 9-mayda ilk bor yura boşladi.',
+    'Bu soat mexanizmini uruş qatnaşçisi, soatsoz Ayzenşteyn Şarqiy Prussiyadan olib kelgan va özi taʼmirlagan. Kurantlar 1947-yildan beri yuradi.',
   'place.history-museum': 'Özbekiston tarixi muzeyi',
   'story.history-museum':
     'Muzey 1876-yilda taʼsis etilgan. Qarşingizdagi bino esa 1970-yilda Lenin muzeyi uçun qurilgan — u «Toşkent modernizmi»ning yorqin namunasi.',
@@ -393,7 +393,7 @@ export default {
     'Anhor böyidagi masjid 2014-yil 1-oktabrda, Qurbon hayiti arafasida oçilgan. Ikki minora va osmonrang gumbazga qarang; içiga 2400 dan ortiq kişi siğadi.',
   'place.chorsu-bazaar': 'Çorsu bozori',
   'story.chorsu-bazaar':
-    'Çorsu — «tört tomon» degani. Bu yerdagi savdo örta asrlardayoq maʼlum bölgan; hozirgi ulkan boş gumbaz va uning atrofidagi kiçik gumbazlar 1990-yillar boşida qurib bitkazilgan.',
+    'Çorsu — «tört tomon» degani; bu yerda örta asrlardayoq savdo qilişgan. Ulkan gumbaz va atrofidagi kiçiklari 1980-yillarda loyihalanib, 1990-yillar boşida bitkazilgan.',
   'place.kukeldash': 'Kökaldoş madrasasi',
   'story.kukeldash':
     'XVI asr madrasasi qadimiy şahar devori qoldiqlari ustidagi tepalikda turibdi. XVIII asrda karvonsaroyga aylangan, zilzilalarda peştoqi vayron bölib, qayta tiklangan.',
@@ -464,7 +464,7 @@ export default {
     '«Humo Arena» 2019-yilda oçilgan. Bino baxt va erkinlik ramzi bölgan afsonaviy Humo quşining qanoti şaklida — uning egri çiziqlariga qarang.',
   'place.mourning-mother': 'Motamsaro ona va Abadiy alanga',
   'story.mourning-mother':
-    '«Motamsaro ona» haykalini yaratgan Ilhom Jabborov uning qiyofasini öz onasidan olgan: onaning katta öğli uruşda bedarak ketgan edi. Oldida mangu olov yonadi.',
+    'Haykaltaroş Ilhom Jabborovning aytişiça, u «Motamsaro ona» qiyofasini öz onasidan olgan: onaning katta öğli uruşda bedarak ketgan edi. Oldida mangu olov yonadi.',
   'place.national-bank': 'Milliy bank minorasi',
   'story.national-bank':
     'Milliy bankning 26 qavatli, 108 metrlik binosi 1997-yilda qurib bitkazilgan. Başingizni kötarib, qavatlarini sanab köring.',

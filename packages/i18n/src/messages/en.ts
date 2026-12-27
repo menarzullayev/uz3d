@@ -362,7 +362,7 @@ export default {
     'Opened in 1996 for the 660th anniversary of Amir Timur’s birth. Inside, look for the vast crystal chandelier: 8.5 metres tall, with 106,000 pendants.',
   'place.chimes': 'Tashkent Chimes',
   'story.chimes':
-    'Sergeant Aizenshtein brought this clockwork from East Prussia in 1945 and repaired it himself. The Tashkent chimes started on 9 May 1947.',
+    'Aizenshtein, a watchmaker who fought in the war, brought this clockwork from East Prussia and repaired it himself. The chimes have been running since 1947.',
   'place.history-museum': 'Museum of the History of Uzbekistan',
   'story.history-museum':
     'The museum dates from 1876. The building before you went up in 1970 as a Lenin museum, and it is a standout of Tashkent modernism.',
@@ -395,7 +395,7 @@ export default {
     'This mosque on the Ankhor canal opened in 2014 for Eid al-Adha. See its two minarets and sky-blue dome; more than 2,400 worshippers fit inside.',
   'place.chorsu-bazaar': 'Chorsu Bazaar',
   'story.chorsu-bazaar':
-    'Chorsu means “four directions”. A market was known here in the Middle Ages; the huge central dome and the smaller domes around it were finished by the early 1990s.',
+    'Chorsu means “four directions”; people traded here in the Middle Ages. The huge dome and the smaller ones around it were designed in the 1980s and finished by the early 1990s.',
   'place.kukeldash': 'Kukeldash Madrasa',
   'story.kukeldash':
     'This 16th-century madrasa stands on the remains of an ancient city rampart. It served as a caravanserai in the 18th century; its quake-wrecked portal was rebuilt later.',
@@ -465,7 +465,7 @@ export default {
     'Humo Arena opened in 2019. The building is shaped like the wing of the Humo, the mythical bird that stands for happiness and freedom.',
   'place.mourning-mother': 'Mourning Mother and Eternal Flame',
   'story.mourning-mother':
-    'Sculptor Ilkhom Jabbarov modelled the Grieving Mother on his own mother, whose eldest son went missing in the war. An eternal flame burns before her.',
+    'Sculptor Ilkhom Jabbarov has said he modelled the Grieving Mother on his own mother, whose eldest son went missing in the war. An eternal flame burns before her.',
   'place.national-bank': 'National Bank tower',
   'story.national-bank':
     'The National Bank tower, 26 floors and 108 metres, was completed in 1997. Tilt your head back and try counting the storeys.',

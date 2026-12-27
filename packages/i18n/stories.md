@@ -3,7 +3,7 @@
 One line for each story written from a source: the place, then the pages its facts were read on.
 
 - `blue-domes`: https://ru.wikipedia.org/wiki/Голубые_купола
-- `chorsu-bazaar`: https://ru.wikipedia.org/wiki/Чорсу_(базар,_Ташкент)
+- `chorsu-bazaar`: https://ru.wikipedia.org/wiki/Чорсу_(базар,_Ташкент) https://tashkent.uz/en/city/interesting-places/103
 - `temurid-museum`: https://ru.wikipedia.org/wiki/Государственный_музей_истории_Тимуридов
 - `metro-kosmonavtlar`: https://ru.wikipedia.org/wiki/Космонавтлар
 - `metro-mustaqillik-maydoni`: https://ru.wikipedia.org/wiki/Мустакиллик_майдони_(станция_метро)
@@ -23,9 +23,9 @@ One line for each story written from a source: the place, then the pages its fac
 - `gate-kamalan`: https://www.gazeta.uz/uz/2021/06/12/ancient-gates/ https://ru.wikipedia.org/wiki/Взятие_Ташкента_(1865)
 - `gate-beshagach`: https://www.gazeta.uz/uz/2021/06/12/ancient-gates/ https://ru.wikipedia.org/wiki/Ворота_Ташкента
 - `amir-temur`: https://ru.wikipedia.org/wiki/Памятник_Эмиру_Тимуру_(Ташкент)
-- `chimes`: https://ru.wikipedia.org/wiki/Айзенштейн,\_Ишия_Абрамович
+- `chimes`: https://ru.wikipedia.org/wiki/Айзенштейн,\_Ишия_Абрамович https://tashkent.uz/en/city/interesting-places/58 https://visittashkent.uz/?p=148
 - `history-museum`: https://ru.wikipedia.org/wiki/Государственный_музей_истории_Узбекистана
-- `navoi-theatre`: https://ru.wikipedia.org/wiki/Большой_театр_имени_Алишера_Навои
+- `navoi-theatre`: https://ru.wikipedia.org/wiki/Большой_театр_имени_Алишера_Навои https://en.wikipedia.org/wiki/Navoi_Theater
 - `romanov-palace`: https://ru.wikipedia.org/wiki/Дворец_Николая_Константиновича
 - `art-gallery`: https://uz.wikipedia.org/wiki/Oʻzbekiston_tasviriy_sanʼat_galereyasi
 - `art-museum`: https://ru.wikipedia.org/wiki/Государственный_музей_искусств_Узбекистана
