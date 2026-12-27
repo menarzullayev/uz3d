@@ -1,6 +1,6 @@
 {
   "code": "tsum-inside",
-  "name": { "uz": "Toshkent univermagi ichi", "ru": "ЦУМ Ташкент, внутри", "en": "Tashkent department store, inside" },
+  "name": { "uz": "Toşkent univermagi içi", "ru": "ЦУМ Ташкент, внутри", "en": "Tashkent department store, inside" },
   "models": { "hall": "lm-tsum-inside" },
   "top": 19.33,
   "doors": [

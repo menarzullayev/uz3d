@@ -127,7 +127,7 @@ export function router(g: Graph, back: Adjacency, prepare: boolean) {
   const asked = new Uint32Array(2 * count);
   let search = 0;
 
-  return (starts: Start[], target: number) => {
+  return (starts: Start[], target: number, most = Number.POSITIVE_INFINITY) => {
     search++;
     heap.clear();
     let best = Number.POSITIVE_INFINITY;
@@ -189,7 +189,7 @@ export function router(g: Graph, back: Adjacency, prepare: boolean) {
       reach(2 * id[o.node] + 1, o.metres, -1 - i);
     });
     // Both climb; a side has nothing left to find once its nearest is farther than the best way met.
-    while (heap.size && heap.key < best) {
+    while (heap.size && heap.key < best && heap.key <= most) {
       const key = heap.key;
       const i = heap.pop();
       if (key > dist[i]) continue;
@@ -211,7 +211,7 @@ export function router(g: Graph, back: Adjacency, prepare: boolean) {
         reach(2 * next[e] + side, key + h.long[e], e);
       }
     }
-    if (best === Number.POSITIVE_INFINITY) return undefined;
+    if (best === Number.POSITIVE_INFINITY || best > most) return undefined;
 
     // The points passed, run by run.
     const route: number[] = [];

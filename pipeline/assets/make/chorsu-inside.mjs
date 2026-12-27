@@ -78,7 +78,7 @@ export default async function chorsuInside(k) {
   for (const y of WINDOWS) flat(WALL - 0.45, WALL, y, '#e9e5da', y === WINDOWS[0]);
   for (const a of DOORS) {
     const [x, z] = out(a, WALL - 0.015);
-    k.text('CHORSU', 0.7, '#1f4f8f', [x, FLOOR + 3.6, z], [0, a + Math.PI, 0]);
+    k.text('ÇORSU', 0.7, '#1f4f8f', [x, FLOOR + 3.6, z], [0, a + Math.PI, 0]);
   }
 
   // The gallery on its columns with small stalls along the wall, and the two stairs up to it.

@@ -1,0 +1,79 @@
+{
+  "code": "prop-tapchan-2",
+  "kind": "prop",
+  "name": {
+    "uz": "Soyabonli söri",
+    "ru": "Тапчан с навесом",
+    "en": "Roofed tapchan"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-tapchan-2/low-0.glb",
+        "bytes": 15256,
+        "sha256": "acab71f894dfa2dc50f42a95478e219f99a13170f85f48222a8e93af9ee3897f",
+        "triangles": 1036
+      },
+      {
+        "path": "props/prop-tapchan-2/low-1.glb",
+        "bytes": 6468,
+        "sha256": "47d615a4ec134a5cb17f146468493b3a7ceb14ed6c8cd189993d8c08b3f27f44",
+        "triangles": 300
+      },
+      {
+        "path": "props/prop-tapchan-2/low-2.glb",
+        "bytes": 2880,
+        "sha256": "36e5fb1416f0370f3e45e2cf04645984701a73c7c69c1821ee83ddbdffc643dc",
+        "triangles": 56
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-tapchan-2/low-0.glb",
+        "bytes": 15256,
+        "sha256": "acab71f894dfa2dc50f42a95478e219f99a13170f85f48222a8e93af9ee3897f",
+        "triangles": 1036
+      },
+      {
+        "path": "props/prop-tapchan-2/low-1.glb",
+        "bytes": 6468,
+        "sha256": "47d615a4ec134a5cb17f146468493b3a7ceb14ed6c8cd189993d8c08b3f27f44",
+        "triangles": 300
+      },
+      {
+        "path": "props/prop-tapchan-2/low-2.glb",
+        "bytes": 2880,
+        "sha256": "36e5fb1416f0370f3e45e2cf04645984701a73c7c69c1821ee83ddbdffc643dc",
+        "triangles": 56
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-tapchan-2/low-0.glb",
+        "bytes": 15256,
+        "sha256": "acab71f894dfa2dc50f42a95478e219f99a13170f85f48222a8e93af9ee3897f",
+        "triangles": 1036
+      },
+      {
+        "path": "props/prop-tapchan-2/low-1.glb",
+        "bytes": 6468,
+        "sha256": "47d615a4ec134a5cb17f146468493b3a7ceb14ed6c8cd189993d8c08b3f27f44",
+        "triangles": 300
+      },
+      {
+        "path": "props/prop-tapchan-2/low-2.glb",
+        "bytes": 2880,
+        "sha256": "36e5fb1416f0370f3e45e2cf04645984701a73c7c69c1821ee83ddbdffc643dc",
+        "triangles": 56
+      }
+    ]
+  },
+  "size": [2.54, 2.54, 2.37],
+  "source": [
+    {
+      "title": "Roofed tapchan (own model, pipeline/assets/make/tapchan.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

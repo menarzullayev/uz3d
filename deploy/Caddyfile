@@ -65,7 +65,11 @@
 			header_up X-Forwarded-For {client_ip}
 		}
 	}
+	# How many play and how the game server is doing is for the house: from outside there is no such address. The
+	# update's own check asks on port 80.
 	handle /health/game {
+		@outside vars {http.request.local.port} 81
+		respond @outside 404
 		rewrite * /health
 		reverse_proxy uz3d-game:4500
 	}

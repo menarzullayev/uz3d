@@ -1,10 +1,6 @@
 {
   "code": "metro-navoiy",
-  "name": {
-    "uz": "Alisher Navoiy bekati",
-    "ru": "Станция метро «Алишер Навоий»",
-    "en": "Alisher Navoiy metro station"
-  },
+  "name": { "uz": "Alişer Navoiy bekati", "ru": "Станция метро «Алишер Навоий»", "en": "Alisher Navoiy metro station" },
   "models": { "hall": "lm-metro-navoiy", "street": "lm-metro-navoiy-kirish" },
   "top": -6.2,
   "doors": [

@@ -187,6 +187,9 @@ test('a city of bent and one-way streets: the same length as brute force, from a
     const [a, b] = [all[Math.floor(random() * all.length)], all[Math.floor(random() * all.length)]];
     const metres = from(a).get(key(b))!;
     for (const s of [prepared, plain]) {
+      // Told how long is too long, the same way or none.
+      assert.equal(s.way(a, b, metres + 1e-6)?.metres, s.way(a, b)!.metres);
+      if (metres > 0) assert.equal(s.way(a, b, metres * 0.99), undefined);
       const way = s.way(a, b)!;
       assert.ok(Math.abs(way.metres - metres) < 1e-6, `${a} to ${b}: ${way.metres} is not ${metres}`);
       let drawn = 0;
@@ -202,6 +205,15 @@ test('a city of bent and one-way streets: the same length as brute force, from a
       assert.ok(Math.abs(drawn - metres) < 1e-6, `${a} to ${b}: the line measures ${drawn}, not ${metres}`);
     }
   }
+});
+
+test('a point that is nowhere, in the streets or asked about, spoils nothing else', () => {
+  const s = streetsOf([{ line: [0, 0, 100, 0, Number.NaN, 0] }, { line: [0, 0, 100, 0] }]);
+  assert.equal(s.way([0, 0], [100, 0])?.metres, 100);
+  assert.equal(
+    s.pick(0, Number.NaN, 0, 6000, () => 0),
+    undefined,
+  );
 });
 
 test('no streets, no places', () => {

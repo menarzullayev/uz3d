@@ -122,6 +122,7 @@ export const PLACES: readonly Place[] = [
   at('forums', 'sight', 69.282579, 41.309541, 90),
   at('independence', 'sight', 69.266759, 41.316417, 120),
   at('tashkent-city', 'sight', 69.249423, 41.31489, 80),
+  at('tsum', 'sight', 69.269186, 41.308252, 100),
   at('hotel-uzbekistan', 'sight', 69.282697, 41.311357, 80),
   at('humo', 'sight', 69.251969, 41.30795, 100),
   at('mourning-mother', 'sight', 69.269106, 41.318395, 150),
