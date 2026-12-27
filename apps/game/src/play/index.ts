@@ -35,7 +35,9 @@ export function prototypeBuildings(json: string): Building[] {
 }
 
 let server: GameCtx;
-let rules: ReturnType<typeof createPlay>;
+/** Nothing until the database has said who owns what: rules made without that would sell owned buildings again. */
+let rules: ReturnType<typeof createPlay> | undefined;
+let open: () => Promise<void>;
 /** Nothing without a database: then nothing is kept and everybody is a newcomer. */
 let saves: Saves | undefined;
 /** By body id: players not seated yet, because their saved state could not be read or their old seat is still taken. */
@@ -44,6 +46,7 @@ let tried = 0;
 
 /** Somebody whose state cannot be read is not seated: taken for a newcomer, they would start with an empty wallet. */
 async function seat(p: Player) {
+  if (!rules) return;
   const saved = await saves?.load(p.account);
   const { id } = p.body;
   if (waiting.get(id) !== p) return; // has left meanwhile, or an earlier try has seated them
@@ -52,6 +55,8 @@ async function seat(p: Player) {
   waiting.delete(id);
   rules.command(id, { type: 'me' }, server.now());
 }
+
+const report = (e: unknown) => console.error('play: the database did not answer,', (e as Error).message);
 
 const play: GameFeature = {
   name: 'play',
@@ -64,15 +69,22 @@ const play: GameFeature = {
     const whole = (process.env.GAME_CITY ?? 'prototype') !== 'prototype';
     // shortcut: buildings are still the prototype's; take them from the logic tiles when the whole city is shown.
     const city = read('city', 'prototype', 'scene.json');
-    rules = createPlay({
-      store: saves?.store,
-      deeds: await saves?.deeds(),
-      streets: streetsOf(whole ? cityRoads(read('build', 'city', 'roads.json')) : prototypeRoads(city)),
-      buildings: prototypeBuildings(city),
-      send: (id, events) => ctx.say(id, { type: 'play', events }),
-      random: Math.random,
-      newId: randomUUID,
-    });
+    const streets = streetsOf(whole ? cityRoads(read('build', 'city', 'roads.json')) : prototypeRoads(city));
+    const buildings = prototypeBuildings(city);
+    open = async () => {
+      const deeds = await saves?.deeds();
+      rules ??= createPlay({
+        store: saves?.store,
+        deeds,
+        streets,
+        buildings,
+        send: (id, events) => ctx.say(id, { type: 'play', events }),
+        random: Math.random,
+        newId: randomUUID,
+      });
+    };
+    // A database that is not up yet must not leave the city without the game until the next restart.
+    await open().catch(report);
   },
   join(p) {
     waiting.set(p.body.id, p);
@@ -80,19 +92,20 @@ const play: GameFeature = {
   },
   leave({ body }) {
     waiting.delete(body.id);
-    rules.leave(body.id);
+    rules?.leave(body.id);
   },
   message({ body }, m) {
     if (m.type !== 'play') return false;
-    rules.command(body.id, m.cmd, server.now());
+    rules?.command(body.id, m.cmd, server.now());
     return true;
   },
   tick() {
     const now = server.now();
-    rules.tick(now);
-    if (!waiting.size || now - tried < 5000) return;
+    rules?.tick(now);
+    if (now - tried < 5000) return;
     tried = now;
-    for (const p of waiting.values()) seat(p).catch((e) => console.error('play: not seated', (e as Error).message));
+    if (!rules) open().catch(report);
+    else for (const p of waiting.values()) seat(p).catch(report);
   },
 };
 export default play;
