@@ -2302,6 +2302,10 @@ export interface OpsSupportMessage {
   file_id: string | null;
   id: Generated<string>;
   is_internal: Generated<boolean>;
+  /**
+   * Sinovchi yuborgan o'yin rasmi (JPEG)
+   */
+  picture: Buffer | null;
   ticket_id: string;
   updated_at: Generated<Timestamp>;
 }
@@ -3182,4 +3186,4 @@ export interface DB {
 }
 
 /** The migration these types were made from. */
-export const SCHEMA = '0013_client_frames';
+export const SCHEMA = '0014_tester_picture';

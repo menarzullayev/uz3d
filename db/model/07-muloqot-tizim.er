@@ -257,6 +257,8 @@ table support_message | Yordam so'rovidagi yozishuv
   body text!
   file_id >? asset.file
   is_internal bool! =false
+  picture bytes | Sinovchi yuborgan o'yin rasmi (JPEG)
+  ck(octet_length(picture) <= 120000)
 table job | Fon ishi
   kind text!
   payload json!
