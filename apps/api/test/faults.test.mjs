@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import pg from 'pg';
+import { QUERY as DAY, format as formatDay } from '../../../deploy/daily.mjs';
 import { format, formatReports, QUERY, REPORTS } from '../../../deploy/faults.mjs';
 import { createReporter } from '../../web/src/faults.ts';
 import { createApp } from '../dist/app.js';
@@ -202,6 +203,34 @@ test('reports are far fewer: six from an address, then no more', async () => {
   assert.deepEqual(statuses, [204, 204, 204, 204, 204, 204, 429]);
   await db.query('delete from ops.support_message');
   await db.query('delete from ops.support_ticket');
+});
+
+test('the daily figures follow a newcomer through the first ten minutes', async () => {
+  // one who took a job and found a place in time, one who finished nothing until much later, one only just come
+  const player = async (code, minutesAgo) => {
+    const [{ id }] = await rows(
+      `insert into iam.account (public_code, created_at) values ($1, now() - make_interval(mins => $2)) returning id`,
+      [code, minutesAgo],
+    );
+    return (await rows('insert into game.player (account_id) values ($1) returning id', [id]))[0].id;
+  };
+  // the files before this one leave their accounts in the database: only what these three add is counted
+  const [{ daily: before }] = await rows(DAY);
+  const quick = await player('DAY00001', 60);
+  const slow = await player('DAY00002', 60);
+  await player('DAY00003', 1);
+  await db.query(
+    `insert into game.player_place (player_id, code, found_at) values ($1, 'amir-temur', now() - interval '55 minutes'),
+      ($2, 'amir-temur', now() - interval '20 minutes')`,
+    [quick, slow],
+  );
+  const [{ daily }] = await rows(DAY);
+  const added = (part, name) => daily[part][name] - before[part][name];
+  assert.equal(added('newcomers', 'came'), 2, 'the one of a minute ago has not had ten minutes');
+  assert.equal(added('newcomers', 'found'), 1);
+  assert.equal(added('players', 'new'), 3);
+  const { came, found } = daily.newcomers;
+  assert.match(formatDay(daily), new RegExp(`found a place: ${found} \\(${Math.round((100 * found) / came)} %\\)`));
 });
 
 test('an address may send only so much', async () => {
