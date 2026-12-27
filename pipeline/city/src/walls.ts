@@ -12,7 +12,7 @@ export interface Wall {
   kind?: number;
   /** A closed gate in a wall: it has its own picture and colours. */
   gate?: boolean;
-  /** Which of the colours. */
+  /** Which of the colours: one a plot. */
   tone: number;
 }
 export type Barrier = Pick<Wall, 'line' | 'height' | 'kind'>;
@@ -36,6 +36,8 @@ const STEP = 1.5;
 /** Of ten houses along a street, so many have a wall before them. */
 const WALLED = 7;
 const HEIGHTS = [1.8, 2, 2.3, 2.5];
+/** Plasters and brick: see mesh.ts. */
+const TONES = 5;
 const GATE = 2.4;
 /** A wall of the map is left open so often, and so wide, so that no yard is closed to a car. */
 const OPENING_EVERY = 60;
@@ -120,7 +122,7 @@ function straight(line: number[]) {
 function mapped(barriers: Barrier[], free: (x: number, z: number) => boolean): Wall[] {
   const walls: Wall[] = [];
   for (const { line, height, kind } of barriers) {
-    const tone = hash(`${line[0]},${line[1]}`) % 3;
+    const tone = hash(`${line[0]},${line[1]}`) % TONES;
     const points = densify(line, 1);
     let run: number[] = [];
     let along = 0;
@@ -180,12 +182,15 @@ function fronts(roads: Road[], buildings: Building[], free: (x: number, z: numbe
   };
 
   const walls: Wall[] = [];
-  /** One house's wall: with a gate in its middle if it is long enough for one. */
-  const front = (house: string, run: number[]) => {
-    const h = hash(house);
-    if (h % 10 >= WALLED || run.length < 6) return;
-    const height = HEIGHTS[(h >>> 8) % HEIGHTS.length];
-    const tone = (h >>> 12) % 3;
+  /** The wall of one house along one side of a street, and which way the yard lies at its two ends. */
+  interface Plot {
+    seed: number;
+    run: number[];
+    first: [number, number];
+    last: [number, number];
+  }
+  /** With a gate in its middle if it is long enough for one. */
+  const front = ({ run }: Plot, height: number, tone: number) => {
     const points = run.length / 2;
     const gate = Math.ceil(GATE / STEP);
     const from = points >= gate + 5 ? Math.floor((points - gate) / 2) : -1;
@@ -201,35 +206,70 @@ function fronts(roads: Road[], buildings: Building[], free: (x: number, z: numbe
       walls.push({ line: straight(run.slice(2 * (from + gate))), height, tone });
     }
   };
+  /** A wall turns back along its plot, so that it closes a yard and is no curtain. */
+  const back = (x: number, z: number, [nx, nz]: [number, number], seed: number, height: number, tone: number) => {
+    const length = 4 + ((seed >>> 20) % 3);
+    let far = 0;
+    while (far < length && free(x + nx * (far + 1), z + nz * (far + 1))) far++;
+    if (far >= 2) walls.push({ line: straight([x, z, x + nx * far, z + nz * far]), height, tone });
+  };
+  const build = (plots: Plot[]) => {
+    const joined = (a: Plot, b: Plot) => a.run.at(-2) === b.run[0] && a.run.at(-1) === b.run[1];
+    plots.forEach((plot, i) => {
+      const { seed, run, first, last } = plot;
+      const height = HEIGHTS[(seed >>> 8) % HEIGHTS.length];
+      const tone = (seed >>> 12) % TONES;
+      front(plot, height, tone);
+      if (!i || !joined(plots[i - 1], plot)) back(run[0], run[1], first, seed, height, tone);
+      // Where the neighbour's wall goes on, now and then the yards are still walled off from each other.
+      const open = i + 1 === plots.length || !joined(plot, plots[i + 1]);
+      if (open || (seed >>> 16) % 4 === 0) back(run.at(-2)!, run.at(-1)!, last, seed, height, tone);
+    });
+  };
   for (const road of roads) {
     if (!STREET.test(road.kind) || road.bridge || road.tunnel) continue;
     const line = densify(road.line, STEP);
     for (const side of [-1, 1]) {
       let run: number[] = [];
       let house: string | undefined;
+      let first: [number, number] = [0, 0];
+      let last: [number, number] = [0, 0];
+      const plots: Plot[] = [];
       const close = () => {
-        if (house) front(house, run);
+        if (house && run.length >= 6) {
+          const seed = hash(house);
+          if (seed % 10 < WALLED) plots.push({ seed, run, first, last });
+        }
         run = [];
+      };
+      const add = (x: number, z: number, normal: [number, number]) => {
+        if (!run.length) first = normal;
+        last = normal;
+        run.push(x, z);
       };
       for (let i = 0; i < line.length; i += 2) {
         const [p, q] = i + 2 < line.length ? [i, i + 2] : [i - 2, i];
         const length = Math.hypot(line[q] - line[p], line[q + 1] - line[p + 1]) || 1;
-        const [nx, nz] = [(-side * (line[q + 1] - line[p + 1])) / length, (side * (line[q] - line[p])) / length];
+        const normal: [number, number] = [
+          (-side * (line[q + 1] - line[p + 1])) / length,
+          (side * (line[q] - line[p])) / length,
+        ];
         const off = road.width / 2 + BACK;
-        const [x, z] = [line[i] + nx * off, line[i + 1] + nz * off];
-        const next = free(x, z) ? behind(x, z, nx, nz) : undefined;
+        const [x, z] = [line[i] + normal[0] * off, line[i + 1] + normal[1] * off];
+        const next = free(x, z) ? behind(x, z, ...normal) : undefined;
         if (next !== house) {
           // Neighbours share the point where one wall ends and the other begins.
-          if (house && next) run.push(x, z);
+          if (house && next) add(x, z, normal);
           close();
           house = next;
         }
-        // A bend inwards can fold the line back over itself: such a point is left out.
+        // Offset points jump at a sharp bend of the street, and fold back inside one: no piece is strung over either.
         const gap = run.length ? Math.hypot(x - run[run.length - 2], z - run[run.length - 1]) : STEP;
         if (next && gap > 2 * STEP) close();
-        if (next && (!run.length || gap > 0.5)) run.push(x, z);
+        if (next && (!run.length || gap > 0.5)) add(x, z, normal);
       }
       close();
+      build(plots);
     }
   }
   return walls;

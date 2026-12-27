@@ -122,6 +122,7 @@ export const FACADES = [
   'worship',
   'garage',
   'gate',
+  'yard',
 ] as const;
 const FACADE: Record<Building['kind'], (typeof FACADES)[number]> = {
   house: 'house',
@@ -413,8 +414,8 @@ export function sides(points: Point[], width: number): [Point, Point][] {
   });
 }
 
-/** Plaster, clay brick and concrete; the paint of the gates; the iron of a fence. */
-const YARD = colors('e4dccb', 'c8a988', 'b3aea4');
+/** Lime plaster, pale ochre, adobe, light blue and bare brick; the paint of the gates; the iron of a fence. */
+const YARD = colors('efe2c6', 'd9b877', 'b08460', 'b9d0dc', 'a8583f');
 const GATES = colors('4f6f86', '7a4a32', '56704f');
 const FENCE = rgb('5c6266');
 
@@ -422,8 +423,9 @@ const FENCE = rgb('5c6266');
 export function addWall(mesh: Mesh, wall: Wall, x: number, z: number, ground: (x: number, z: number) => number) {
   const { line, height, kind, gate, tone } = wall;
   const half = kind ? 0.04 : 0.12;
-  const color = kind ? FENCE : (gate ? GATES : YARD)[tone];
-  const layer = FACADES.indexOf(gate ? 'gate' : 'plain');
+  const color = kind ? FENCE : gate ? GATES[tone % GATES.length] : YARD[tone];
+  // The picture of a yard wall has its darker foot and its cap.
+  const layer = FACADES.indexOf(gate ? 'gate' : kind ? 'plain' : 'yard');
   for (let i = 2; i < line.length; i += 2) {
     const [ax, az, bx, bz] = [line[i - 2], line[i - 1], line[i], line[i + 1]];
     const length = Math.hypot(bx - ax, bz - az);
@@ -431,9 +433,11 @@ export function addWall(mesh: Mesh, wall: Wall, x: number, z: number, ground: (x
     const [ga, gb] = [ground(ax, az), ground(bx, bz)];
     const at = (px: number, y: number, pz: number, side: number): Point => [px - x + side * nx, y, pz - z + side * nz];
     const u = gate ? 1 : length / 3;
+    // The picture starts at the ground; what is under it shows nothing.
+    const foot = -0.3 / height;
     const uv: Uv[] = [
-      [0, 0],
-      [u, 0],
+      [0, foot],
+      [u, foot],
       [u, 1],
       [0, 1],
     ];
@@ -451,6 +455,7 @@ export function addWall(mesh: Mesh, wall: Wall, x: number, z: number, ground: (x
         layer,
       );
     const top = [at(ax, ga + height, az, -1), at(bx, gb + height, bz, -1), at(bx, gb + height, bz, 1)];
-    mesh.face([...top, at(ax, ga + height, az, 1)], [0, 1, 0], color);
+    const cap = color.map((v) => Math.round(v * 0.6)) as Color;
+    mesh.face([...top, at(ax, ga + height, az, 1)], [0, 1, 0], cap);
   }
 }

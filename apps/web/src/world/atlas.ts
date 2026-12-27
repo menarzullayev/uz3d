@@ -14,6 +14,7 @@ export const FACADES = [
   'worship',
   'garage',
   'gate',
+  'yard',
 ] as const;
 export const SIZE = 128;
 /** The red channel at which a wall keeps its own colour; brighter for frames, darker for seams. */
@@ -59,6 +60,14 @@ const DRAWN: Record<(typeof FACADES)[number], Facade> = {
       [[0.49, 0.51, 0, 0.84], 80],
       [[0.1, 0.9, 0, 0.84], 120],
       [[0.04, 0.96, 0, 0.9], 255],
+    ],
+  },
+  // A yard wall from the ground to its top: a darker foot of some 30 cm and a cap.
+  yard: {
+    shade: [
+      [[0, 1, 0, 0.14], 130],
+      [[0, 1, 0.92, 1], 120],
+      [[0, 1, 0.88, 0.92], 235],
     ],
   },
 };

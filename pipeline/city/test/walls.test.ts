@@ -15,10 +15,13 @@ const span = (w: Wall) => [Math.min(w.line[0], w.line.at(-2)!), Math.max(w.line[
 
 test('most houses of a side street have a wall before them, some with a gate, of several heights and colours', () => {
   const walls = yardWalls([street], houses, [], nothing);
-  assert.ok(walls.every((w) => w.line.every((v, i) => !(i % 2) || v === 5.4)));
+  // Along the street at 5.4; where a wall ends it turns back towards its house, 4 to 6 m.
+  assert.ok(walls.every((w) => w.line.every((v, i) => !(i % 2) || (v >= 5.4 && v <= 11.4))));
+  const returns = walls.filter((w) => w.line[1] !== w.line.at(-1));
+  assert.ok(returns.length > 5 && returns.every((w) => w.line.at(-1)! - w.line[1] >= 2));
   const metres = walls.reduce((sum, w) => sum + span(w)[1] - span(w)[0], 0);
   assert.ok(metres > 150 && metres < 260, `${metres} m of 300`);
-  assert.ok(walls.some((w) => w.gate) && new Set(walls.map((w) => w.tone)).size === 3);
+  assert.ok(walls.some((w) => w.gate) && new Set(walls.map((w) => w.tone)).size > 3);
   assert.ok(new Set(walls.filter((w) => !w.gate).map((w) => w.height)).size > 2);
   assert.equal(trespass(walls, [street]), 0);
 });
