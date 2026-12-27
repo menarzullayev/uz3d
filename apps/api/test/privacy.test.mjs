@@ -130,6 +130,30 @@ test('the export holds what is the player’s and nothing else about others', as
     ['paint:anor'],
   );
   assert.deepEqual(body.openings, []);
+  // a box of theirs, with what was paid for it
+  const paid = await one(
+    `insert into game.wallet_entry (wallet_id, delta, balance_after, reason, idempotency_key)
+     select id, -150, 0, 'loot_box', $2 from game.wallet where player_id = $1 returning id`,
+    [await playerId(a.id), randomUUID()],
+  );
+  const box = await one(`insert into game.loot_box (code, name) values ('export_box', '{"uz":"x"}') returning id`);
+  const version = await one(
+    `insert into game.loot_box_version (loot_box_id, version, table_hash) values ($1, 1, 'tttt') returning id`,
+    [box.id],
+  );
+  const drop = await one(
+    `insert into game.loot_drop (box_version_id, item_id, weight, probability)
+     select $1, id, 1, 1 from game.item where code = 'paint:anor' returning id`,
+    [version.id],
+  );
+  await db.query('update game.loot_box_version set published_at = now() where id = $1', [version.id]);
+  await db.query(
+    `insert into game.loot_opening (player_id, box_version_id, drop_id, roll, pool, wallet_entry_id)
+     values ($1, $2, $3, 0.5, '{anor}', $4)`,
+    [await playerId(a.id), version.id, drop.id, paid.id],
+  );
+  const [opened] = (await call('/me/export', a.token)).body.openings;
+  assert.deepEqual([opened.code, opened.price, opened.table], ['paint:anor', '150', 'tttt']);
   assert.deepEqual(
     body.friends.map((f) => f.code),
     [friend.code],
