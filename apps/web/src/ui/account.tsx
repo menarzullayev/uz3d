@@ -1,10 +1,10 @@
 // The player's account: who is playing, the age question, signing in and out, their data and its removal. Loaded only
 // when somebody opens it.
-import { type Key, type Lang, translate } from '@uz3d/i18n';
+import { type Key, type Lang, type Params, translate } from '@uz3d/i18n';
 import { useEffect, useRef, useState } from 'react';
 import type { Account, Me, Result } from '../net/account.ts';
 import type { Link } from '../net/index.ts';
-import { type Reply, saveFile, why } from './my-data.ts';
+import { type Reply, saveFile, why, years } from './my-data.ts';
 import { SanctionList } from './sanction-list.tsx';
 import { Sheet, show } from './sheet.tsx';
 
@@ -54,7 +54,7 @@ interface Props {
 function AccountWindow({ lang, account, line, onClose }: Props) {
   /** Days until an account asked to be removed is gone. */
   const [days, setDays] = useState(0);
-  const t = (key: Key) => translate(lang, key, { days });
+  const t = (key: Key, values?: Params) => translate(lang, key, { days, ...values });
   /** What the data section has to say, next to its buttons. */
   const [note, setNote] = useState<Key>();
   // null: still asking the service
@@ -64,6 +64,9 @@ function AccountWindow({ lang, account, line, onClose }: Props) {
   const [busy, setBusy] = useState(false);
   const [telegram, setTelegram] = useState<() => void>();
   const google = useRef<HTMLDivElement>(null);
+  // Google and Telegram hear of the player only when a sign-in is asked for, not when the window is opened
+  const [wanted, setWanted] = useState(false);
+  const ways = useRef<HTMLElement>(null);
 
   // the old account and its buttons go away first: nothing is pressed for an account that is not on the screen
   const ask = () => {
@@ -76,8 +79,8 @@ function AccountWindow({ lang, account, line, onClose }: Props) {
     setBusy(false);
     if (r.ok) setMe(r.me);
     setSaid(r.ok ? 'account.done' : `account.why.${r.why}`);
-    // another window changed the account: show who it is now
-    if (!r.ok && r.why === 'switched') ask();
+    // another window changed the account, or the date was already kept: show who it is now
+    if (!r.ok && (r.why === 'switched' || r.why === 'age-given')) ask();
   };
   const signOut = async () => {
     setBusy(true);
@@ -95,7 +98,11 @@ function AccountWindow({ lang, account, line, onClose }: Props) {
     if (reply === 'switched' || (typeof reply !== 'string' && reply.status === 401)) {
       setSaid(why(reply));
       ask();
-    } else setNote(why(reply));
+    } else {
+      // "sign in again": the buttons it speaks of are put on the screen
+      if (typeof reply !== 'string' && reply.status === 403) setWanted(true);
+      setNote(why(reply));
+    }
   };
   const download = async () => {
     setBusy(true);
@@ -135,11 +142,11 @@ function AccountWindow({ lang, account, line, onClose }: Props) {
   // a sign-in is added to the session: offered only when the screen says whose it is, or there is none
   const signable = Boolean(me) || none;
   useEffect(() => {
-    if (!signable) return;
+    if (!signable || !wanted) return;
     const failed = () => setSaid('account.why.failed');
     if (account.providers.includes('google')) account.google(google.current!, hear).catch(failed);
     if (account.providers.includes('telegram')) account.telegram(hear).then((open) => setTelegram(() => open), failed);
-  }, [signable]);
+  }, [signable, wanted]);
   useEffect(ask, []);
 
   return (
@@ -194,7 +201,8 @@ function AccountWindow({ lang, account, line, onClose }: Props) {
             <Twice
               key={born}
               label={t('account.age.save')}
-              sure={t('account.age.sure')}
+              // said back as an age: a slipped year shows at once, and the date is kept for good
+              sure={t('account.age.sure', { years: born ? years(born) : 0 })}
               off={busy || !born}
               act={() => {
                 setBusy(true);
@@ -205,13 +213,29 @@ function AccountWindow({ lang, account, line, onClose }: Props) {
         )}
 
         {signable && account.providers.length > 0 && (
-          <section>
+          <section ref={ways} tabIndex={-1}>
             <h3>{t(me && me.state !== 'guest' ? 'account.link' : 'account.signin')}</h3>
             {me?.state === 'guest' && <p>{t('account.guest.note')}</p>}
-            <div ref={google} />
-            {account.providers.includes('telegram') && (
-              <button type="button" className="uz-btn" disabled={!telegram || busy} onClick={telegram}>
-                {t('account.telegram')}
+            {wanted ? (
+              <>
+                <div ref={google} />
+                {account.providers.includes('telegram') && (
+                  <button type="button" className="uz-btn" disabled={!telegram || busy} onClick={telegram}>
+                    {t('account.telegram')}
+                  </button>
+                )}
+              </>
+            ) : (
+              <button
+                type="button"
+                className="uz-btn"
+                onClick={() => {
+                  // the button goes away: the focus stays with what takes its place
+                  ways.current!.focus();
+                  setWanted(true);
+                }}
+              >
+                {t('account.signin.show')}
               </button>
             )}
           </section>
