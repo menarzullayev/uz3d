@@ -214,6 +214,15 @@ export function createCrowd(
   patch(material, uniforms, true);
   patch(depth, uniforms, false);
 
+  // A weak phone pays for every bone it reads: past the nearest people one bone for each vertex is enough (the first
+  // is the heaviest, and the shader skips weights of zero).
+  if (tier === 'low')
+    for (const [name, g] of geometries)
+      if (!name.endsWith('_0')) {
+        const weights = g.getAttribute('skinWeight');
+        for (let i = 0; i < weights.count; i++) weights.setXYZW(i, 1, 0, 0, 0);
+      }
+
   let V = 0;
   let I = 0;
   for (const g of geometries.values()) {
@@ -223,8 +232,8 @@ export function createCrowd(
   const mesh = new THREE.BatchedMesh(instances, V, I, material);
   mesh.name = 'people';
   mesh.customDepthMaterial = depth;
-  mesh.receiveShadow = true;
-  // A weak phone cannot skin everybody a second time for the shadow map.
+  // A weak phone cannot skin everybody a second time for the shadow map, nor read it for every pixel of them.
+  mesh.receiveShadow = tier !== 'low';
   mesh.castShadow = tier !== 'low';
   mesh.sortObjects = false;
   mesh.frustumCulled = false; // every instance is culled on its own

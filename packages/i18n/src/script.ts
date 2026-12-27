@@ -82,3 +82,13 @@ export function toCyrillic(text: string): string {
   // an apostrophe typed between letters is the tutuq belgisi
   return text.replace(/(?<=\p{L})['‘’](?=\p{L})/gu, 'ʼ').replace(/[\p{L}ʼ]+/gu, word);
 }
+
+const PLAIN: Record<string, string> = { sh: 's', ch: 'c', қ: 'к', ғ: 'г', ҳ: 'х' };
+
+/** Letters without their marks (Ş and Sh as S, Ö as O) and no apostrophes, so that any way of typing finds a name. */
+export const fold = (s: string) =>
+  s
+    .toLocaleLowerCase('uz')
+    .normalize('NFD')
+    .replace(/[\p{M}ʻʼ'‘’`]/gu, '')
+    .replace(/sh|ch|[қғҳ]/g, (c) => PLAIN[c]);

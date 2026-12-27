@@ -14,8 +14,9 @@ import {
   writeSlow,
 } from '@uz3d/core';
 import type { Ctx, Feature } from '../engine/feature.ts';
+import { type Account, account } from './account.ts';
 import { Claims, Smoother } from './smooth.ts';
-import { accounts } from './ticket.ts';
+import { accounts, KEY, keptSession } from './ticket.ts';
 
 export interface Remote extends Seen {
   look: Appearance;
@@ -46,6 +47,8 @@ export interface Place {
 declare module '../engine/feature.ts' {
   interface Services {
     link: Link;
+    /** Not there when the build has no account service: take it with `find`. */
+    account: Account;
   }
   interface Events {
     /** The server decides where the player is: at the start, and when a movement was not accepted. */
@@ -99,11 +102,24 @@ function start(ctx: Ctx) {
     else if (m.type === 'error' && m.code === 'elsewhere') state = 'elsewhere';
     for (const f of heard.get(m.type) ?? []) f(m as never);
   };
-  const ticket = API ? accounts(API, () => localStorage) : undefined;
+  const kept = keptSession(() => localStorage);
+  const ticket = API ? accounts(API, kept) : undefined;
+  /** Counts the attempts: what an earlier one still hears or plans is void. */
+  let turn = 0;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  const hangUp = () => {
+    turn++;
+    clearTimeout(retry);
+    ws?.close();
+    leave();
+  };
   const connect = async () => {
+    hangUp();
+    const mine = turn;
     if (state === 'in') state = 'connecting';
     // asked right before the line is opened: a ticket lives for a minute and works once
     const token = await ticket?.();
+    if (mine !== turn) return;
     if (token === null || token === false) {
       state = token === null ? 'closed' : 'signed-out';
       return;
@@ -113,6 +129,7 @@ function start(ctx: Ctx) {
     socket.binaryType = 'arraybuffer';
     socket.onopen = () => socket.send(writeSlow({ type: 'hello', protocol: PROTOCOL, token }));
     socket.onmessage = (e) => {
+      if (mine !== turn) return;
       const s = readSnapshot(e.data);
       if (!s) {
         const m = readSlow(slowFromServer, e.data, 1 << 20);
@@ -128,15 +145,43 @@ function start(ctx: Ctx) {
       }
     };
     socket.onclose = () => {
+      if (mine !== turn) return;
       leave();
       // two windows of one account would otherwise keep throwing each other out
       if (state === 'old' || state === 'elsewhere') return;
       // Everybody loses the line at once when a server restarts; the random part keeps them from returning at once.
-      setTimeout(connect, pause * (0.5 + Math.random()));
+      retry = setTimeout(connect, pause * (0.5 + Math.random()));
       pause = Math.min(pause * 2, 30_000);
     };
   };
   if (ADDRESS) void connect();
+  /** The account has changed: the line starts again with its ticket. */
+  const restart = () => {
+    if (!ADDRESS || state === 'old') return;
+    state = 'connecting';
+    void connect();
+  };
+  // Another window signed in or out: this one stops, rather than play on as who the player no longer is. A first
+  // visit is no change (there was nothing before).
+  addEventListener('storage', (e) => {
+    if (e.key !== KEY || e.oldValue === null || !ADDRESS || state === 'old') return;
+    hangUp();
+    state = 'elsewhere';
+  });
+  if (API) {
+    ctx.provide(
+      'account',
+      account({
+        api: API,
+        kept,
+        ids: {
+          google: import.meta.env.VITE_GOOGLE_CLIENT_ID,
+          telegram: import.meta.env.VITE_TELEGRAM_CLIENT_ID,
+        },
+        changed: restart,
+      }),
+    );
+  }
 
   frame = (dt) => {
     remotes = smooth.sample(performance.now()).flatMap((s) => {

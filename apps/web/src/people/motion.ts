@@ -168,7 +168,7 @@ export interface Ranges {
 }
 export const RANGES: Record<'low' | 'mid' | 'high', Ranges> = {
   // Redmi A5 draws 23 frames a second without people: they are seen only close by there.
-  low: { near: 8, mid: 24, far: 90, nearCap: 4 },
+  low: { near: 8, mid: 15, far: 90, nearCap: 4 },
   mid: { near: 16, mid: 45, far: 350, nearCap: 24 },
   high: { near: 22, mid: 60, far: 500, nearCap: 40 },
 };
