@@ -43,6 +43,19 @@ export default defineConfig({
       configureServer: (s) => void s.middlewares.use('/assets', assets),
       configurePreviewServer: (s) => void s.middlewares.use('/assets', assets),
     },
+    {
+      // The physics engine carries its binary as text inside the script: a third more to download, and a phone has to
+      // unpack it before it may start. The package holds the same binary as a file, which is compiled while it arrives.
+      name: 'physics-binary',
+      apply: 'build',
+      enforce: 'pre',
+      transform(code, id) {
+        if (!/rapier3d[^/]*-compat\/dist\/rapier\.mjs/.test(id.replaceAll('\\', '/'))) return;
+        const parts = code.split(/\w+\.toByteArray\("[\w+/=]{99999,}"\)\.buffer/);
+        if (parts.length !== 2) this.error('rapier carries its binary in another way now: look at physics-binary');
+        return { code: parts.join("new URL('./rapier_wasm3d_bg.wasm', import.meta.url)"), map: null };
+      },
+    },
   ],
   build: {
     target: 'es2023',
