@@ -8,7 +8,7 @@ const RETRY = 5000;
 const TIMEOUT = 20_000;
 
 export async function followTiles(
-  physics: Physics,
+  physics: Pick<Physics, 'add' | 'remove'>,
   /** Told of every tile that comes (with its data) and goes. */
   changed?: (key: string, x: number, z: number, tile?: TileLogic) => void,
 ) {
