@@ -66,7 +66,8 @@ export class Roads {
 
   constructor(edges: Edge[], turns: Turn[] = [], signals: string[] = []) {
     this.lights = junctions(
-      edges.filter((e) => e.drive !== false && e.line.length >= 4).map((e) => ({ ...e, nodes: [e.a, e.b] })),
+      // Closed roads too: the tiles a client builds the same junctions from do not say which are closed.
+      edges.filter((e) => e.line.length >= 4).map((e) => ({ ...e, nodes: [e.a, e.b] })),
       signals,
     );
     for (const edge of edges) {

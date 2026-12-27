@@ -88,9 +88,9 @@ export function drawSignals(ctx: Ctx) {
     [r, u, f]: [number, number, number],
     size: [number, number, number],
   ) => {
-    // Turned to the driver: its own +z looks back along the road, its +x to the driver's left.
+    // Turned to the driver: its own +z looks back along the road, its +x to the driver's right.
     Q.setFromAxisAngle(UP, h.yaw + Math.PI);
-    P.set(-r, u, f).applyQuaternion(Q);
+    P.set(r, u, f).applyQuaternion(Q);
     P.x += h.x;
     P.y += h.y;
     P.z += h.z;
@@ -114,17 +114,21 @@ export function drawSignals(ctx: Ctx) {
     shown = [];
   };
 
-  /** Server time minus this page's, ms; alone in the city the page's own clock does. */
+  /**
+   * The server's wall clock minus this device's, ms: its traffic goes by Unix time. Alone in the city, or before the
+   * server answers in Unix time, the device's own clock does.
+   */
   let offset = 0,
     asked = -Infinity,
     listening = false;
   const clock = () => {
     const link = ctx.find('link'),
-      now = performance.now();
+      now = Date.now();
     if (link && !listening) {
       listening = true;
       link.on('pong', (m) => {
-        offset = m.server - (m.at + performance.now()) / 2;
+        // A count from the server's start is no wall clock.
+        if (m.server > 1e12) offset = m.server - (m.at + Date.now()) / 2;
       });
     }
     if (link?.state === 'in' && now - asked > 10_000 && link.send({ type: 'ping', at: now })) asked = now;
