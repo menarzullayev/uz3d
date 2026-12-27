@@ -1,0 +1,216 @@
+// Street trees of Tashkent. Level 0: trunk, forking branches and many leaf cards; level 1: fewer and larger;
+// level 2: three crossed cards with a picture of the whole tree, drawn from the same branches and leaves.
+import sharp from 'sharp';
+import { Vector3 } from 'three';
+import { atlas, builder, cluster, random } from '../plants.mjs';
+
+/** Metres. `crown` is [half width, half height] around the height `centre`; a cone narrows towards the top. */
+export const SPECIES = {
+  chinar: {
+    height: 14,
+    fork: 3.6,
+    girth: 0.36,
+    crown: [5.4, 4.9],
+    centre: 9.1,
+    bark: '#b3a78c',
+    leaf: { shape: 'palm', colours: ['#5f8f33', '#76a23c', '#4d7d2b'], leaves: 150, size: 62 },
+    card: 1.05,
+  },
+  elm: {
+    height: 10,
+    fork: 2.4,
+    girth: 0.28,
+    crown: [4.3, 3.7],
+    centre: 6.3,
+    bark: '#6f5d49',
+    leaf: { shape: 'oval', colours: ['#456d29', '#56802f', '#3b6124'], leaves: 260, size: 40 },
+    card: 0.85,
+  },
+  poplar: {
+    height: 16,
+    fork: 1.6,
+    girth: 0.24,
+    crown: [1.6, 7],
+    centre: 9,
+    bark: '#a7a493',
+    leaf: { shape: 'oval', colours: ['#5d8f3b', '#6fa043', '#4c7b30'], leaves: 230, size: 44 },
+    card: 0.7,
+  },
+  mulberry: {
+    height: 6,
+    fork: 2,
+    girth: 0.26,
+    crown: [3.1, 2.1],
+    centre: 4,
+    bark: '#7d6a52',
+    leaf: { shape: 'oval', colours: ['#4f7f2c', '#66963a'], leaves: 170, size: 56 },
+    card: 0.7,
+  },
+  chestnut: {
+    height: 9,
+    fork: 2.6,
+    girth: 0.27,
+    crown: [3.6, 3.2],
+    centre: 5.8,
+    bark: '#6b5a4a',
+    leaf: {
+      shape: 'oval',
+      colours: ['#3f6b27', '#4f7c2e'],
+      leaves: 130,
+      size: 70,
+      flowers: [['#f3ecd8', 14, 26]],
+    },
+    card: 0.85,
+  },
+  spruce: {
+    height: 9,
+    fork: 1.2,
+    girth: 0.22,
+    crown: [2.3, 3.9],
+    centre: 5.1,
+    cone: true,
+    bark: '#5b4a3c',
+    leaf: { shape: 'needle', colours: ['#2f5236', '#3c6141', '#284630'], leaves: 1300, size: 44 },
+    card: 0.8,
+  },
+};
+
+const DETAIL = [
+  { sides: 8, branches: 9, twigs: 2, twigSides: 3, cards: 520, size: 1 },
+  { sides: 4, branches: 5, twigs: 0, twigSides: 3, cards: 115, size: 1.85 },
+];
+const UP = new Vector3(0, 1, 0);
+
+/** Trunk, branch segments and leaf card places of one tree. */
+function grow(name, level, seed, budget = Infinity) {
+  const tree = SPECIES[name];
+  const detail = DETAIL[level];
+  const rnd = random(`${name}${seed}${level}`);
+  const [wide, tall] = tree.crown;
+  const centre = new Vector3(0, tree.centre, 0);
+  /** Half width of the crown at a height. */
+  const widthAt = (y) => {
+    const t = (y - tree.centre) / tall;
+    if (Math.abs(t) > 1) return 0;
+    return wide * (tree.cone ? (1 - t) / 2 : Math.sqrt(1 - t * t));
+  };
+  const inCrown = (reach) => {
+    const y = tree.centre + rnd(-0.92, 0.92) * tall;
+    const angle = rnd(0, Math.PI * 2);
+    const r = widthAt(y) * reach;
+    return new Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r);
+  };
+  const lean = new Vector3(rnd(-0.15, 0.15), tree.fork, rnd(-0.15, 0.15));
+  const top = new Vector3(lean.x * 1.4, tree.centre + tall * (tree.cone ? 0.85 : 0.45), lean.z * 1.4);
+  const limbs = [
+    [new Vector3(0, -0.05, 0), lean, tree.girth, tree.girth * 0.7],
+    [lean, top, tree.girth * 0.7, tree.girth * 0.12],
+  ];
+  const tips = [];
+  for (let i = 0; i < detail.branches; i++) {
+    const from = lean.clone().lerp(top, (i / detail.branches) * 0.8);
+    const angle = i * 2.39996 + rnd(-0.3, 0.3);
+    const y = Math.min(tree.centre + tall * 0.8, from.y + rnd(0.15, 0.5) * tall * (tree.cone ? 0.2 : 1));
+    const r = Math.max(0.5, widthAt(y) * rnd(0.6, 0.85));
+    const to = new Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r);
+    limbs.push([from, to, tree.girth * 0.32, tree.girth * 0.07]);
+    tips.push(to);
+    for (let j = 0; j < detail.twigs; j++) {
+      const start = from.clone().lerp(to, rnd(0.45, 0.75));
+      const end = start.clone().lerp(inCrown(0.95), 0.55);
+      limbs.push([start, end, tree.girth * 0.12, tree.girth * 0.03]);
+      tips.push(end);
+    }
+  }
+  const leaves = [];
+  const half = tree.card * detail.size * 0.5;
+  // A card is two triangles, a branch two per side: the cards take what the budget leaves.
+  const wood = limbs.reduce((sum, _, i) => sum + 2 * (i < 2 ? detail.sides : detail.twigSides), 0);
+  const cards = Math.min(detail.cards, Math.floor((budget - wood) / 2));
+  for (let i = 0; i < cards; i++) {
+    // Half of the cards gather around branch ends, the rest fill the crown near its surface.
+    let at;
+    if (i % 2) at = tips[i % tips.length].clone().add(new Vector3(rnd(-1, 1), rnd(-0.7, 0.7), rnd(-1, 1)));
+    else at = inCrown(0.55 + 0.4 * Math.sqrt(rnd()));
+    at.y = Math.max(at.y, tree.fork * 0.85);
+    const outward = at.clone().sub(centre);
+    outward.y *= wide / tall;
+    const turn = rnd(0, Math.PI * 2);
+    const right = new Vector3(Math.cos(turn), rnd(-0.25, 0.25), Math.sin(turn)).normalize();
+    // Needle cards lie flatter and droop outwards, broad leaves hang more upright.
+    const up = tree.cone
+      ? new Vector3(outward.x, -0.45 * Math.hypot(outward.x, outward.z), outward.z).normalize()
+      : new Vector3(rnd(-0.6, 0.6), 1, rnd(-0.6, 0.6)).normalize();
+    if (right.clone().cross(up).dot(outward) < 0) right.negate();
+    const normal = outward.normalize().addScaledVector(UP, 0.45).normalize();
+    leaves.push({ at, right: right.multiplyScalar(half), up: up.multiplyScalar(half), normal });
+  }
+  return { tree, limbs, leaves };
+}
+
+/** A front view of the near tree, drawn flat: the far level shows this on crossed cards. */
+async function picture(name, wide, high, seed) {
+  const { tree, limbs, leaves } = grow(name, 1, seed);
+  const side = 512;
+  const [sx, sy] = [side / wide, side / high];
+  const at = (p) => [side / 2 + p.x * sx, side - p.y * sy];
+  const trunk = limbs.map(([a, b, r0, r1]) => {
+    const [ax, ay] = at(a);
+    const [bx, by] = at(b);
+    return `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="${tree.bark}" stroke-width="${(r0 + r1) * sx}" stroke-linecap="round"/>`;
+  });
+  const size = tree.card * DETAIL[1].size;
+  // Conifer branches are flat layers, so their stamps are squashed and the outline stays a cone.
+  const [w, h] = [Math.round(size * sx), Math.round(size * sy * (tree.cone ? 0.4 : 1))];
+  const rnd = random(`${name}picture`);
+  const stamp = await sharp(await cluster(tree.leaf, rnd))
+    .resize(w, h, { fit: 'fill' })
+    .png()
+    .toBuffer();
+  const dim = await sharp(stamp).modulate({ brightness: 0.62 }).png().toBuffer();
+  const lit = await sharp(stamp).modulate({ brightness: 0.85 }).png().toBuffer();
+  const stamps = [...leaves]
+    .sort((a, b) => a.at.z - b.at.z)
+    .map((leaf) => {
+      const [x, y] = at(leaf.at);
+      return {
+        input: leaf.at.z < 0 ? dim : lit,
+        left: Math.max(0, Math.min(side - w, Math.round(x - w / 2))),
+        top: Math.max(0, Math.min(side - h, Math.round(y - h / 2))),
+      };
+    });
+  return sharp(
+    Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${side}" height="${side}">${trunk.join('')}</svg>`),
+  )
+    .composite(stamps)
+    .png()
+    .toBuffer();
+}
+
+export default async function make(_, level, { species, seed = '', budget }) {
+  const tree = SPECIES[species];
+  if (!tree) throw new Error(`no tree species "${species}"`);
+  const mesh = builder();
+  if (level > 1) {
+    const wide = (tree.crown[0] + tree.card) * 2;
+    const high = tree.centre + tree.crown[1] + tree.card / 2;
+    for (let i = 0; i < 3; i++) {
+      const angle = (i * Math.PI) / 3;
+      const right = new Vector3(Math.cos(angle), 0, Math.sin(angle)).multiplyScalar(wide / 2);
+      const up = new Vector3(0, high / 2, 0);
+      mesh.card(
+        new Vector3(0, high / 2, 0),
+        right,
+        up,
+        new Vector3(0, 0.75, 0).addScaledVector(right.clone().normalize(), 0.3).normalize(),
+        [0, 0, 1, 1],
+      );
+    }
+    return mesh.document(await picture(species, wide, high, seed));
+  }
+  const { limbs, leaves } = grow(species, level, seed, budget[level]);
+  const detail = DETAIL[level];
+  limbs.forEach(([a, b, r0, r1], i) => mesh.tube(a, b, r0, r1, i < 2 ? detail.sides : detail.twigSides));
+  for (const leaf of leaves) mesh.card(leaf.at, leaf.right, leaf.up, leaf.normal);
+  return mesh.document(await atlas(tree.leaf, tree.bark, random(species)));
+}

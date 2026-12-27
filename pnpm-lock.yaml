@@ -428,9 +428,24 @@ importers:
       '@duckdb/node-api':
         specifier: 2.0.1-r.2
         version: 2.0.1-r.2
+      '@gltf-transform/core':
+        specifier: ^4.5.1
+        version: 4.5.1
+      '@gltf-transform/extensions':
+        specifier: ^4.5.1
+        version: 4.5.1
+      '@gltf-transform/functions':
+        specifier: ^4.5.1
+        version: 4.5.1(@types/node@26.6.12)
       '@uz3d/core':
         specifier: workspace:*
         version: link:../../packages/core
+      earcut:
+        specifier: ^3.3.0
+        version: 3.3.0
+      meshoptimizer:
+        specifier: 'catalog:'
+        version: 1.3.0
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

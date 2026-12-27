@@ -1,11 +1,12 @@
 // Model viewer for development: /src/landmarks/view.html?asset=<code>&tier=low|mid|high
 // Without ?asset every model stands in a grid at its real size; with it, all levels of one model, near to far.
-// ?sheet&level=N draws one framed tile per model, to review a whole pack at once.
+// ?sheet&level=N draws one framed tile per model, to review a whole pack at once; &kind=plant narrows the list.
 import type { AssetEntry } from '@uz3d/core';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { chooseTier, createStage } from '../engine/stage.ts';
 import { createLibrary } from './library.ts';
+import { wind } from './wind.ts';
 
 const entries = Object.values(
   import.meta.glob<AssetEntry>('../../../../assets/registry/*.json', { eager: true, import: 'default' }),
@@ -13,6 +14,7 @@ const entries = Object.values(
   .filter((e) => ['prop', 'plant', 'landmark', 'material'].includes(e.kind))
   .sort((a, b) => a.code.localeCompare(b.code));
 const params = new URLSearchParams(location.search);
+const kind = params.get('kind');
 const tier = chooseTier(params);
 const asked = params.get('asset') ?? '';
 const sheet = params.has('sheet');
@@ -45,7 +47,7 @@ const person = new THREE.Mesh(
 person.castShadow = true;
 stage.scene.add(ground, person);
 
-const chosen = asked ? entries.filter((e) => e.code === asked) : entries;
+const chosen = entries.filter((e) => (asked ? e.code === asked : !kind || e.kind === kind));
 if (!chosen.length) info.textContent = `Model topilmadi: ${asked || 'registry boş'}`;
 const lines: string[] = [];
 const shown = new THREE.Group();
@@ -87,7 +89,8 @@ orbit.target.copy(centre);
 orbit.maxPolarAngle = 1.55;
 const distance = Math.max(size.x + 1.5, size.y * 2, size.z * 1.5) / stage.camera.aspect ** 0.5 + 2;
 stage.camera.position.set(centre.x + distance * 0.25, centre.y + distance * 0.45, box.max.z + distance);
-function draw() {
+function draw(now: number) {
+  wind.time.value = now / 1000;
   orbit.update();
   stage.render();
   const c = stage.counters();
@@ -103,7 +106,7 @@ function contactSheet() {
     const e = chosen[i];
     const [x, y] = [(i % columns) * width, Math.floor(i / columns) * height];
     const label = Object.assign(document.createElement('div'), {
-      textContent: `${e.code.replace('prop-', '')} ${e.files[tier][at(e)].triangles}`,
+      textContent: `${e.code.replace(/^(prop|plant)-/, '')} ${e.files[tier][at(e)].triangles}`,
     });
     label.style.cssText = `position:fixed;left:${x + 4}px;top:${y + 2}px;font-weight:600`;
     document.body.append(label);
@@ -111,7 +114,8 @@ function contactSheet() {
     return { model, x, y, sphere: bounds.getBoundingSphere(new THREE.Sphere()) };
   });
   const way = new THREE.Vector3(0.55, 0.4, 1).normalize();
-  return () => {
+  return (now: number) => {
+    wind.time.value = now / 1000;
     stage.renderer.setScissorTest(true);
     stage.camera.aspect = width / height;
     stage.camera.updateProjectionMatrix();
