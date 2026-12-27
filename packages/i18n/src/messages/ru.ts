@@ -632,6 +632,7 @@ export default {
   'panel.at': 'Последнее решение: {date}',
   'panel.page.newer': 'Новее',
   'panel.page.older': 'Старее',
+  'talk.key': '`E`: поговорить',
   'talk.start': 'Поговорить (E)',
   'talk.thanks': 'Спасибо!',
   'talk.bye': 'До свидания, всего доброго.',

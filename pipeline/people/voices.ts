@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { said, voiceFile } from '../../apps/web/src/people/talk.ts';
+import { type Role, said, voiceFile } from '../../apps/web/src/people/talk.ts';
 import uz from '../../packages/i18n/src/messages/uz.ts';
 import { toOldLatin } from '../../packages/i18n/src/script.ts';
 // @ts-expect-error plain JavaScript helper shared with the command line tools
@@ -36,13 +36,19 @@ if (todo.length) {
   });
 }
 
+// One model and one sample voice: the three are told apart by depth (the formants move with the pitch, as between a
+// bigger man and a smaller one). The length of a line stays.
+const DEPTH: Record<Role, number> = { keeper: 1, baker: 0.9, guest: 1.1 };
+
 const files = said().map((key) => {
+  const depth = DEPTH[key.split('.')[1] as Role];
   const file = voiceFile(key);
   const out = path.join(assets, file);
   // Speech only: one channel, the same loudness for every line.
   execFileSync('ffmpeg', [
     ...['-v', 'error', '-y', '-i', path.join(source, `${key}.wav`)],
-    ...['-af', 'loudnorm=I=-18:TP=-1.5', '-ac', '1', '-ar', '24000', '-b:a', '48k', out],
+    ...['-af', `asetrate=${Math.round(24000 * depth)},aresample=24000,atempo=${1 / depth},loudnorm=I=-18:TP=-1.5`],
+    ...['-ac', '1', '-ar', '24000', '-b:a', '48k', out],
   ]);
   const bytes = readFileSync(out);
   return { path: file, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
