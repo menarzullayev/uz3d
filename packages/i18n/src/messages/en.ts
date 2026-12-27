@@ -356,162 +356,201 @@ export default {
   'play.refused.repair-not-yet': 'Renovation cannot be kept on your account yet.',
   'place.amir-temur': 'Amir Temur Square',
   'story.amir-temur':
-    'The centre of the city. A statue of Amir Temur has stood in the middle of the square since 1993.',
+    'Brothers Ilkhom and Kamol Jabbarov made this equestrian Amir Timur, unveiled in 1993. On the pedestal, read his motto “Strength is in justice” in four languages.',
   'place.temurid-museum': 'Museum of the History of the Temurids',
-  'story.temurid-museum': 'Opened in 1996 for the 660th anniversary of Amir Temur.',
+  'story.temurid-museum':
+    'Opened in 1996 for the 660th anniversary of Amir Timur’s birth. Inside, look for the vast crystal chandelier: 8.5 metres tall, with 106,000 pendants.',
   'place.chimes': 'Tashkent Chimes',
-  'story.chimes': 'The first tower was built in 1947; its twin was added in 2009.',
+  'story.chimes':
+    'Sergeant Aizenshtein brought this clockwork from East Prussia in 1945 and repaired it himself. The Tashkent chimes started on 9 May 1947.',
   'place.history-museum': 'Museum of the History of Uzbekistan',
-  'story.history-museum': 'Founded in 1876, one of the oldest museums in the region.',
+  'story.history-museum':
+    'The museum dates from 1876. The building before you went up in 1970 as a Lenin museum, and it is a standout of Tashkent modernism.',
   'place.navoi-theatre': 'Navoi Theatre',
-  'story.navoi-theatre': 'Designed by the architect Shchusev and finished in 1947. It withstood the 1966 earthquake.',
+  'story.navoi-theatre':
+    'Designed by Alexey Shchusev, the theatre opened in 1947. Japanese prisoners of war helped finish it, and a plaque on the wall remembers them.',
   'place.romanov-palace': 'Palace of Prince Romanov',
   'story.romanov-palace':
-    'Built at the end of the 19th century for Prince Nicholas Konstantinovich, who lived in exile in Tashkent.',
+    'The palace of Grand Duke Nicholas Konstantinovich, exiled to Tashkent. Architects Heinzelmann and Benois built it of yellowish brick; note the round towers on its flanks.',
   'place.art-gallery': 'Fine Arts Gallery',
-  'story.art-gallery': 'Exhibitions of Uzbek artists are held here.',
+  'story.art-gallery':
+    'Founded in 1994 under the National Bank, the gallery moved into this purpose-built home in 2004. It holds over a thousand works dating from the early XX century on.',
   'place.art-museum': 'Museum of Arts of Uzbekistan',
-  'story.art-museum': 'Founded in 1918.',
+  'story.art-museum':
+    'The museum grew from Grand Duke Romanov’s collection, nationalised in 1918. Its cube-shaped home of 1974 is clad in anodised aluminium panels.',
   'place.polytechnic-museum': 'Polytechnic Museum',
-  'story.polytechnic-museum': 'An exhibition on the history of technology, with old cars.',
+  'story.polytechnic-museum':
+    'Opened in 2015, this museum tells the story of the car, from the invention of the wheel to the Uzbek-built Spark. Look for the old Moskvich-400.',
   'place.assumption-cathedral': 'Assumption Cathedral',
   'story.assumption-cathedral':
-    'The main Orthodox cathedral of Tashkent, with a history going back to the 19th century.',
+    'Begun in 1877 as a church by the military hospital’s cemetery. From 1933 to 1945 it served as an army medical store, then returned to worshippers as a cathedral.',
   'place.courage-monument': 'Monument of Courage',
   'story.courage-monument':
-    'Set up in 1976 in memory of the earthquake of 26 April 1966 and of those who rebuilt the city.',
+    'Unveiled in 1976 to mark the 1966 earthquake. A crack splits the black stone cube: one face bears the date, 26 April, another a clock stopped at the moment it struck.',
   'place.tv-tower': 'Tashkent TV Tower',
-  'story.tv-tower': '375 metres tall, in service since 1985.',
+  'story.tv-tower':
+    'This 375-metre tower took six years to build and went into service in 1985. Curiously, the design was originally meant for Baghdad.',
   'place.minor-mosque': 'Minor Mosque',
-  'story.minor-mosque': 'A white marble mosque, opened in 2014.',
+  'story.minor-mosque':
+    'This mosque on the Ankhor canal opened in 2014 for Eid al-Adha. See its two minarets and sky-blue dome; more than 2,400 worshippers fit inside.',
   'place.chorsu-bazaar': 'Chorsu Bazaar',
-  'story.chorsu-bazaar': 'The ancient bazaar of the old city, under a great blue dome.',
+  'story.chorsu-bazaar':
+    'Chorsu means “four directions”. A market was known here in the Middle Ages; the huge central dome and the smaller domes around it were finished by the early 1990s.',
   'place.kukeldash': 'Kukeldash Madrasa',
-  'story.kukeldash': 'A madrasa built in the 16th century.',
+  'story.kukeldash':
+    'This XVI century madrasa stands on the remains of an ancient city rampart. It served as a caravanserai in the XVIII century; its quake-wrecked portal was rebuilt later.',
   'place.baraqkhan': 'Barak Khan Madrasa',
-  'story.baraqkhan': 'A 16th-century monument, part of the Hazrati Imam complex.',
+  'story.baraqkhan':
+    'This XVI century madrasa grew around two earlier mausoleums. Study the carved brick and mosaic of its portal; its great blue dome fell in the 1868 earthquake.',
   'place.sheikhantaur': 'Sheikhantaur Complex',
-  'story.sheikhantaur': 'A shrine named after a sheikh who lived in the 14th century.',
+  'story.sheikhantaur':
+    'Sheikh Khovendi at-Tahur died in the mid-XIV century, and a mausoleum rose over his grave that same century. Many notable Tashkent people were later buried around it.',
   'place.railway-museum': 'Railway Equipment Museum',
-  'story.railway-museum': 'Old steam locomotives and carriages in the open air.',
+  'story.railway-museum':
+    'Steam and diesel locomotives and old carriages stand under the open sky here since 1989. Find one of the oldest exhibits, an Ov-class steam engine built in 1914.',
   'place.gate-kokand': 'Kokand Gate',
   'story.gate-kokand':
-    'One of the 12 gates of the wall around old Tashkent stood somewhere here. The wall has not survived.',
+    'The Kokand Gate stood about here, on today’s Istiqlol Street, at the start of the road to the Fergana Valley. Nothing of the gate survives.',
   'place.gate-koymas': 'Koymas Gate',
   'story.gate-koymas':
-    'One of the 12 gates of the wall around old Tashkent stood somewhere here. The wall has not survived.',
+    'The Koymas (or Katagan) Gate stood by the Ankhor canal. In 1865, facing it from the other bank, the Russian general Chernyaev built a fortress.',
   'place.gate-kashgar': 'Kashgar Gate',
   'story.gate-kashgar':
-    'One of the 12 gates of the wall around old Tashkent stood somewhere here. The wall has not survived.',
+    'A road ran from the Kashgar Gate to the Niyazbek fortress. In 1865, on the day Tashkent surrendered, the last of its garrison left through this gate and the Kokand Gate.',
   'place.gate-labzak': 'Labzak Gate',
   'story.gate-labzak':
-    'One of the 12 gates of the wall around old Tashkent stood somewhere here. The wall has not survived.',
+    'The Labzak Gate stood on the right bank of the Ankhor canal. The gate is long gone, but its name lives on in Labzak Street.',
   'place.gate-takhtapul': 'Takhtapul Gate',
   'story.gate-takhtapul':
-    'One of the 12 gates of the wall around old Tashkent stood somewhere here. The wall has not survived.',
+    'The Takhtapul Gate stood just north of the bridge over the Kalkovus ditch. It was pulled down with the city wall, but streets still carry the Takhtapul name.',
   'place.gate-karasaroy': 'Karasaray Gate',
   'story.gate-karasaroy':
-    'One of the 12 gates of the wall around old Tashkent stood somewhere here. The wall has not survived.',
+    'The Karasaray Gate was the northernmost point of the old city. In the 1865 assault a Russian column fought its way to it, then turned into the town.',
   'place.gate-sagbon': 'Sagban Gate',
   'story.gate-sagbon':
-    'One of the 12 gates of the wall around old Tashkent stood somewhere here. The wall has not survived.',
+    'The road heading north from Chorsu Bazaar left the city through the Sagban Gate. The gate is gone; it stood near today’s Sagban Street.',
   'place.gate-chigatoy': 'Chigatai Gate',
   'story.gate-chigatoy':
-    'One of the 12 gates of the wall around old Tashkent stood somewhere here. The wall has not survived.',
+    'The Chagatay Gate stood where Farabi and Chigatoy Darvoza streets now meet, with the Kalkovus ditch flowing nearby. Nothing of the gate survives.',
   'place.gate-kukcha': 'Kukcha Gate',
   'story.gate-kukcha':
-    'One of the 12 gates of the wall around old Tashkent stood somewhere here. The wall has not survived.',
+    'The Kukcha Gate stood here, on today’s Kukcha Street. In 1865, after the city fell, people left with their families through this gate and the Samarkand Gate.',
   'place.gate-samarkand': 'Samarkand Gate',
   'story.gate-samarkand':
-    'One of the 12 gates of the wall around old Tashkent stood somewhere here. The wall has not survived.',
+    'The name says it all: the long road to Samarkand began here. The gate stood on what is now Samarkand Darvoza Street, and nothing of it survives.',
   'place.gate-kamalan': 'Kamalan Gate',
   'story.gate-kamalan':
-    'One of the 12 gates of the wall around old Tashkent stood somewhere here. The wall has not survived.',
+    'Here, at the Kamalan Gate, General Chernyaev launched his night assault on Tashkent in June 1865. The gate, near today’s Kamolon Street, no longer stands.',
   'place.gate-beshagach': 'Beshagach Gate',
   'story.gate-beshagach':
-    'One of the 12 gates of the wall around old Tashkent stood somewhere here. The wall has not survived.',
+    'The Beshagach Gate guarded the south of old Tashkent, on today’s Beshagach Square near the main entrance to Magic City park. It no longer stands.',
   'place.blue-domes': 'Blue Domes',
-  'story.blue-domes': 'A well known café under blue domes.',
+  'story.blue-domes':
+    'Architect Vil Muratov built the Blue Domes café in 1970. Count the domes: six large, three medium and three small, their colour inspired by the turquoise mosaics of Samarkand.',
   'place.ezgulik': 'Arch of Good Aspirations',
-  'story.ezgulik': 'The arch into Independence Square, with storks on top.',
+  'story.ezgulik': 'The Ezgulik Arch is the way into Independence Square. Look up: storks take flight above it.',
   'place.forums': 'International Forums Palace',
-  'story.forums': 'A palace for international conferences, opened in 2009.',
+  'story.forums':
+    'The Forums Palace opened in 2009 for Tashkent’s 2200th anniversary. Look for the storks, symbols of peace and happiness, atop its dome, 53 metres across.',
   'place.independence': 'Independence monument',
-  'story.independence': 'A globe showing Uzbekistan and a statue of a mother with her child.',
+  'story.independence':
+    'A golden globe bearing the map of Uzbekistan crowns the Independence Monument. At its foot sits a mother with a baby, by Ilkhom and Kamol Jabbarov, 2006.',
   'place.tashkent-city': 'Tashkent City towers and Hilton',
   'story.tashkent-city': 'The towers of the Tashkent City business district.',
   'place.hotel-uzbekistan': 'Hotel Uzbekistan',
-  'story.hotel-uzbekistan': 'A hotel of 1974 facing Amir Temur square.',
+  'story.hotel-uzbekistan':
+    'Ilya Merport’s 17-storey hotel opened in 1974. The giant concrete lattice, a panjara, across its western face shades the windows from the sun.',
   'place.humo': 'Humo Arena',
-  'story.humo': 'An ice arena opened in 2019, for hockey and concerts.',
+  'story.humo':
+    'Humo Arena opened in 2019. The building is shaped like the wing of the Humo, the mythical bird that stands for happiness and freedom.',
   'place.mourning-mother': 'Mourning Mother and Eternal Flame',
-  'story.mourning-mother': 'To those who fell in the Second World War; the flame never goes out.',
+  'story.mourning-mother':
+    'Sculptor Ilkhom Jabbarov modelled the Grieving Mother on his own mother, whose eldest son went missing in the war. An eternal flame burns before her.',
   'place.national-bank': 'National Bank tower',
-  'story.national-bank': 'The tall head office of the National Bank of Uzbekistan.',
+  'story.national-bank':
+    'The National Bank tower, 26 floors and 108 metres, was completed in 1997. Tilt your head back and try counting the storeys.',
   'place.nest-one': 'Nest One',
-  'story.nest-one': 'A residential tower in Tashkent City.',
+  'story.nest-one':
+    'Nest One, 266.5 metres and 52 floors, is Uzbekistan’s first skyscraper. Finished in 2023, it is designed to withstand an intensity-9 earthquake.',
   'place.senate': 'Senate building',
-  'story.senate': 'The Senate of the Oliy Majlis, on Independence Square.',
+  'story.senate':
+    'This is home to the Senate, the upper house of the Oliy Majlis. In classical style, its columned main entrance is topped by the national flag.',
   'place.metro-sergeli': 'Sergeli station',
   'story.metro-sergeli': METRO,
   'place.metro-abdulla-qodiriy': 'Abdulla Qodirii station',
   'story.metro-abdulla-qodiriy': METRO,
   'place.metro-alisher-navoiy': 'Alisher Navoiy station',
-  'story.metro-alisher-navoiy': METRO,
+  'story.metro-alisher-navoiy':
+    'A station built as a tribute to Navoi: none of the patterns on its 48 domes repeat, and Chingiz Akhmarov’s wall panels illustrate the poems of the Khamsa.',
   'place.metro-amir-temur-xiyoboni': 'Amir Timur Square station',
-  'story.metro-amir-temur-xiyoboni': METRO,
+  'story.metro-amir-temur-xiyoboni':
+    'Opened in 1977 as October Revolution. Look up: square recesses with carved ganch form a gallery of stylised domes that makes the ceiling seem higher.',
   'place.metro-beruniy': 'Beruniy station',
   'story.metro-beruniy': METRO,
   'place.metro-bodomzor': 'Badamzar station',
   'story.metro-bodomzor': METRO,
   'place.metro-buyuk-ipak-yoli': 'Buyuk Ipak Yuli station',
-  'story.metro-buyuk-ipak-yoli': METRO,
+  'story.metro-buyuk-ipak-yoli':
+    'Until 1997 this station bore Maxim Gorky’s name, hence the bronze reliefs on the end walls. Master M. Usmanov carved the ornament of its eight domes.',
   'place.metro-chilonzor': 'Chilanzar station',
-  'story.metro-chilonzor': METRO,
+  'story.metro-chilonzor':
+    'A station of the first line, 1977. Coloured ceramic reliefs in arched niches on the track walls show the life, work and culture of the Uzbek people.',
   'place.metro-chinor': 'Chinara station',
   'story.metro-chinor': METRO,
   'place.metro-chorsu': 'Chorsu station',
-  'story.metro-chorsu': METRO,
+  'story.metro-chorsu':
+    'Built in 1989 by cutting open the market square above. Against the white marble, find Yu. Kim’s reliefs “Ecology” and “Link of Times”.',
   'place.metro-choshtepa': 'Chashtepa station',
   'story.metro-choshtepa': METRO,
   'place.metro-dostlik': 'Dustlik station',
   'story.metro-dostlik': METRO,
   'place.metro-gafur-gulom': 'Gafur Gulyam station',
-  'story.metro-gafur-gulom': METRO,
+  'story.metro-gafur-gulom':
+    'Opened in 1989 and named for the poet Gafur Gulom. Saparniyaz Sultanmuratov created its decorative ceramics; notice the many-faceted columns too.',
   'place.metro-hamid-olimjon': 'Hamid Alimjan station',
-  'story.metro-hamid-olimjon': METRO,
+  'story.metro-hamid-olimjon':
+    'Opened in 1980: eight openwork ceramic arches with floral patterns span the vault. In the vestibule, find the relief of the poet Hamid Olimjon.',
   'place.metro-kosmonavtlar': 'Cosmonauts station',
-  'story.metro-kosmonavtlar': 'Its walls carry portraits of cosmonauts.',
+  'story.metro-kosmonavtlar':
+    'This 1984 station is all about space: the walls fade from azure to deep blue, and the medallions show Ulugh Beg, Icarus, Gagarin and Tereshkova.',
   'place.metro-mashinosozlar': 'Mashinasozlar station',
   'story.metro-mashinosozlar': METRO,
   'place.metro-matonat': 'Matonat station',
   'story.metro-matonat': METRO,
   'place.metro-milliy-bog': 'Milliy Bog station',
-  'story.metro-milliy-bog': METRO,
+  'story.metro-milliy-bog':
+    'Opened in 1977 as Komsomolskaya, now National Park. Note the pink Gazgan marble columns and the arches decorated with carved ganch plaster.',
   'place.metro-mingorik': 'Ming Urik station',
   'story.metro-mingorik': METRO,
   'place.metro-minor': 'Minor station',
   'story.metro-minor': METRO,
   'place.metro-mirzo-ulugbek': 'Mirzo Ulugbek station',
-  'story.metro-mirzo-ulugbek': METRO,
+  'story.metro-mirzo-ulugbek':
+    'Opened in 1977, it was called “50 Years of the USSR” until 1992. Its design was borrowed from the project for Moscow’s Volokolamskaya station.',
   'place.metro-mustaqillik-maydoni': 'Independence Square station',
-  'story.metro-mustaqillik-maydoni': METRO,
+  'story.metro-mustaqillik-maydoni':
+    'Open since 1977: note the white Nurata marble columns and the big crystal chandeliers set in domes. Until 1991 the station was named after Lenin.',
   'place.metro-novza': 'Novza station',
-  'story.metro-novza': METRO,
+  'story.metro-novza':
+    'Novza is the old name of this locality; until 2015 the station was called Hamza. Honeycomb-shaped lamps draw a glowing pattern across the vault.',
   'place.metro-olmazor': 'Almazar station',
   'story.metro-olmazor': METRO,
   'place.metro-olmos': 'Almas station',
   'story.metro-olmos': METRO,
   'place.metro-oybek': 'Aybek station',
-  'story.metro-oybek': METRO,
+  'story.metro-oybek':
+    'Named for the writer Aybek, opened in 1984. The panels by the stairs are shaped like book pages showing scenes from his works; one portrays him.',
   'place.metro-ozbekiston': 'Uzbekistan station',
-  'story.metro-ozbekiston': METRO,
+  'story.metro-ozbekiston':
+    'Opened in 1984: the lamps are shaped like bursting cotton bolls, and water flows across the enamelled ceramics on the walls.',
   'place.metro-ozgarish': 'Uzgarish station',
   'story.metro-ozgarish': METRO,
   'place.metro-paxtakor': 'Pakhtakor station',
-  'story.metro-paxtakor': METRO,
+  'story.metro-paxtakor':
+    'Paxtakor means “cotton grower”. In this 1977 station, find the cotton bolls in the ceramic mosaic along the tracks and the running athlete above the stairs.',
   'place.metro-pushkin': 'Pushkin station',
-  'story.metro-pushkin': METRO,
+  'story.metro-pushkin':
+    'Opened in 1980: the lamps on the columns look like garlands of candles, and one of the bronze panels shows Pushkin himself.',
   'place.metro-qipchoq': 'Kipchak station',
   'story.metro-qipchoq': METRO,
   'place.metro-qiyot': 'Qiyot station',
@@ -527,11 +566,13 @@ export default {
   'place.metro-texnopark': 'Technopark station',
   'story.metro-texnopark': METRO,
   'place.metro-tinchlik': 'Tinchlik station',
-  'story.metro-tinchlik': METRO,
+  'story.metro-tinchlik':
+    'Tinchlik means “peace”; the station opened in 1991. Look at the brass-trimmed crystal chandeliers down the hall and the lit column tops.',
   'place.metro-tolariq': 'Talaryk station',
   'story.metro-tolariq': METRO,
   'place.metro-toshkent': 'Tashkent station',
-  'story.metro-toshkent': METRO,
+  'story.metro-toshkent':
+    'This 1984 station lies beneath the central railway station square. Images on the stairways mark Tashkent’s 2200th anniversary; look for the city emblem.',
   'place.metro-turkiston': 'Turkistan station',
   'story.metro-turkiston': METRO,
   'place.metro-turon': 'Turan station',
@@ -539,7 +580,8 @@ export default {
   'place.metro-tuzel': 'Tuzel station',
   'story.metro-tuzel': METRO,
   'place.metro-xalqlar-dostligi': 'Drujba Narodov station',
-  'story.metro-xalqlar-dostligi': METRO,
+  'story.metro-xalqlar-dostligi':
+    'Open since 1977. It was renamed Bunyodkor in 2008, and in 2018 got its old name back: Friendship of Peoples.',
   'place.metro-xonobod': 'Khanabad station',
   'story.metro-xonobod': METRO,
   'place.metro-yangihayot': 'Yangihayot station',
@@ -552,6 +594,9 @@ export default {
   'story.metro-yunus-rajabiy': METRO,
   'place.metro-yunusobod': 'Yunusabad station',
   'story.metro-yunusobod': METRO,
+  'place.tsum': 'Tashkent Department Store',
+  'story.tsum':
+    'Tashkent’s Central Department Store opened in 1964. It had the city’s first escalators, and an open-air café called Veterok (Breeze) on the roof.',
   'panel.title': 'Moderation',
   'panel.cases': 'Reports',
   'panel.appeals': 'Appeals',

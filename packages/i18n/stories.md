@@ -1,0 +1,64 @@
+# Where the facts of the place stories come from
+
+One line for each story written from a source: the place, then the pages its facts were read on.
+
+- `blue-domes`: https://ru.wikipedia.org/wiki/Голубые_купола
+- `chorsu-bazaar`: https://ru.wikipedia.org/wiki/Чорсу_(базар,_Ташкент)
+- `temurid-museum`: https://ru.wikipedia.org/wiki/Государственный_музей_истории_Тимуридов
+- `metro-kosmonavtlar`: https://ru.wikipedia.org/wiki/Космонавтлар
+- `metro-mustaqillik-maydoni`: https://ru.wikipedia.org/wiki/Мустакиллик_майдони_(станция_метро)
+- `metro-alisher-navoiy`: https://ru.wikipedia.org/wiki/Алишера_Навои_(станция_метро)
+- `metro-paxtakor`: https://ru.wikipedia.org/wiki/Пахтакор_(станция_метро)
+- `tsum`: https://ru.wikipedia.org/wiki/ЦУМ_(Ташкент)
+- `gate-kokand`: https://www.gazeta.uz/uz/2021/06/12/ancient-gates/ https://ru.wikipedia.org/wiki/Ворота_Ташкента
+- `gate-koymas`: https://www.gazeta.uz/uz/2021/06/12/ancient-gates/ https://ru.wikipedia.org/wiki/Взятие_Ташкента_(1865)
+- `gate-kashgar`: https://www.gazeta.uz/uz/2021/06/12/ancient-gates/ https://ru.wikipedia.org/wiki/Взятие_Ташкента_(1865)
+- `gate-labzak`: https://www.gazeta.uz/uz/2021/06/12/ancient-gates/ https://ru.wikipedia.org/wiki/Ворота_Ташкента
+- `gate-takhtapul`: https://www.gazeta.uz/uz/2021/06/12/ancient-gates/ https://ru.wikipedia.org/wiki/Ворота_Ташкента
+- `gate-karasaroy`: https://www.gazeta.uz/uz/2021/06/12/ancient-gates/ https://ru.wikipedia.org/wiki/Взятие_Ташкента_(1865)
+- `gate-sagbon`: https://www.gazeta.uz/uz/2021/06/12/ancient-gates/
+- `gate-chigatoy`: https://www.gazeta.uz/uz/2021/06/12/ancient-gates/ https://ru.wikipedia.org/wiki/Ворота_Ташкента
+- `gate-kukcha`: https://www.gazeta.uz/uz/2021/06/12/ancient-gates/ https://ru.wikipedia.org/wiki/Взятие_Ташкента_(1865)
+- `gate-samarkand`: https://www.gazeta.uz/uz/2021/06/12/ancient-gates/ https://ru.wikipedia.org/wiki/Ворота_Ташкента
+- `gate-kamalan`: https://www.gazeta.uz/uz/2021/06/12/ancient-gates/ https://ru.wikipedia.org/wiki/Взятие_Ташкента_(1865)
+- `gate-beshagach`: https://www.gazeta.uz/uz/2021/06/12/ancient-gates/ https://ru.wikipedia.org/wiki/Ворота_Ташкента
+- `amir-temur`: https://ru.wikipedia.org/wiki/Памятник_Эмиру_Тимуру_(Ташкент)
+- `chimes`: https://ru.wikipedia.org/wiki/Айзенштейн,\_Ишия_Абрамович
+- `history-museum`: https://ru.wikipedia.org/wiki/Государственный_музей_истории_Узбекистана
+- `navoi-theatre`: https://ru.wikipedia.org/wiki/Большой_театр_имени_Алишера_Навои
+- `romanov-palace`: https://ru.wikipedia.org/wiki/Дворец_Николая_Константиновича
+- `art-gallery`: https://uz.wikipedia.org/wiki/Oʻzbekiston_tasviriy_sanʼat_galereyasi
+- `art-museum`: https://ru.wikipedia.org/wiki/Государственный_музей_искусств_Узбекистана
+- `polytechnic-museum`: https://ru.wikipedia.org/wiki/Ташкентский_политехнический_музей
+- `assumption-cathedral`: https://ru.wikipedia.org/wiki/Успенский_собор_(Ташкент)
+- `courage-monument`: https://ru.wikipedia.org/wiki/Мужество_(монумент)
+- `tv-tower`: https://ru.wikipedia.org/wiki/Ташкентская_телебашня
+- `minor-mosque`: https://ru.wikipedia.org/wiki/Минор_(мечеть)
+- `kukeldash`: https://ru.wikipedia.org/wiki/Медресе_Кукельдаш_(Ташкент) https://en.wikipedia.org/wiki/Kukeldash_Madrasah_(Tashkent)
+- `baraqkhan`: https://ru.wikipedia.org/wiki/Медресе_Баракхана https://uz.wikipedia.org/wiki/Baroqxon_madrasasi
+- `sheikhantaur`: https://uz.wikipedia.org/wiki/Shayxontohur_maqbarasi
+- `railway-museum`: https://ru.wikipedia.org/wiki/Ташкентский_музей_железнодорожной_техники
+- `ezgulik`: https://ru.wikipedia.org/wiki/Площадь_Мустакиллик https://www.centralasia-travel.com/en/countries/uzbekistan/places/tashkent/independence_square
+- `forums`: https://www.gazeta.uz/ru/2009/08/30/palace/
+- `independence`: https://ru.wikipedia.org/wiki/Площадь_Мустакиллик https://en.wikipedia.org/wiki/Mustaqillik_Maydoni
+- `hotel-uzbekistan`: https://ru.wikipedia.org/wiki/Гостиница_«Узбекистан»
+- `humo`: https://ru.wikipedia.org/wiki/Хумо_Арена
+- `mourning-mother`: https://ru.wikipedia.org/wiki/Площадь_Памяти_и_почестей
+- `national-bank`: https://www.skyscrapercenter.com/building/national-bank-of-uzbekistan/9039
+- `nest-one`: https://ru.wikipedia.org/wiki/Nest_One
+- `senate`: https://www.centralasia-travel.com/en/countries/uzbekistan/places/tashkent/independence_square
+- `metro-chilonzor`: https://ru.wikipedia.org/wiki/Чиланзар_(станция_метро)
+- `metro-mirzo-ulugbek`: https://ru.wikipedia.org/wiki/Мирзо_Улугбек_(станция_метро)
+- `metro-novza`: https://ru.wikipedia.org/wiki/Новза_(станция_метро)
+- `metro-milliy-bog`: https://ru.wikipedia.org/wiki/Миллий_бог_(станция_метро)
+- `metro-xalqlar-dostligi`: https://ru.wikipedia.org/wiki/Дружба_Народов_(станция_метро,_Ташкент)
+- `metro-amir-temur-xiyoboni`: https://ru.wikipedia.org/wiki/Сквер_Амира_Темура_(станция_метро)
+- `metro-hamid-olimjon`: https://ru.wikipedia.org/wiki/Хамида_Алимджана_(станция_метро)
+- `metro-pushkin`: https://ru.wikipedia.org/wiki/Пушкинская_(станция_метро,_Ташкент)
+- `metro-buyuk-ipak-yoli`: https://ru.wikipedia.org/wiki/Буюк_Ипак_йули
+- `metro-ozbekiston`: https://ru.wikipedia.org/wiki/Узбекистанская_(станция_метро)
+- `metro-oybek`: https://ru.wikipedia.org/wiki/Айбек_(станция_метро)
+- `metro-toshkent`: https://ru.wikipedia.org/wiki/Ташкент_(станция_метро)
+- `metro-gafur-gulom`: https://ru.wikipedia.org/wiki/Гафура_Гуляма_(станция_метро)
+- `metro-chorsu`: https://ru.wikipedia.org/wiki/Чорсу_(станция_метро)
+- `metro-tinchlik`: https://ru.wikipedia.org/wiki/Тинчлик_(станция_метро)
