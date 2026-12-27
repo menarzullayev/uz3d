@@ -11,6 +11,7 @@ import { startServer } from '../../game/src/server.ts';
 import { connect, until } from '../../game/test/client.ts';
 import { createApp } from '../dist/app.js';
 import { guestCodes, SEALED } from '../dist/guest-code.js';
+import { Privacy } from '../dist/privacy.js';
 
 // the server as its own role, the test's own hands as the superuser
 process.env.DATABASE_URL = process.env.TEST_API_DATABASE_URL;
@@ -604,7 +605,7 @@ test('a token of an old sign-in moderates nothing', async () => {
 test('the queue: signed-in reporters first, pages; a suspended player reports nobody', async () => {
   const mod = await moderator();
   const [guestSays, realSays, one, two] = [await guest(), await guest(), await guest(), await guest()];
-  await db.query("update iam.account set state = 'active' where id = $1", [realSays.id]);
+  await signIn(realSays);
   await report(guestSays, one, 'child_safety');
   await report(realSays, two, 'child_safety');
   const ids = (await call('/mod/cases', mod.token)).body.map((c) => c.id);
@@ -1051,4 +1052,169 @@ test("staff: one player's card by code or exact name, logged, and the server's f
   assert.deepEqual(Object.keys(body).sort(), ['cores', 'database', 'disk', 'load', 'memory']);
   assert.ok(body.cores > 0 && body.load.length === 3 && body.database > 1_000_000);
   for (const of of [body.memory, body.disk]) assert.ok(of.total >= of.free && of.free > 0);
+});
+
+/** The list as the panel gets it: the page, and what comes beside it. */
+async function queue(who, query = '') {
+  const r = await fetch(`${url}/mod/cases${query}`, { headers: { authorization: `Bearer ${who.token}` } });
+  return {
+    status: r.status,
+    total: Number(r.headers.get('x-total-count')),
+    since: r.headers.get('x-oldest-unread-since'),
+    kind: r.headers.get('x-oldest-unread-kind'),
+    cases: await r.json(),
+  };
+}
+const closeAll = () =>
+  db.query("update social.moderation_case set state = 'closed' where state in ('open', 'assigned')");
+
+test('a report keeps its network only as a mark, while its case waits and a day longer', async () => {
+  const [about, a, b, c, d] = [await guest(), await guest(), await guest(), await guest(), await guest()];
+  for (const [by, ip] of [
+    [a, '2001:db8:1:1::1'],
+    [b, '2001:db8:1:2::9'],
+    [c, '2001:db8:2::1'],
+    [d, '203.0.113.5'],
+  ]) {
+    const r = await fetch(`${url}/reports`, {
+      method: 'POST',
+      headers: { 'x-forwarded-for': ip, authorization: `Bearer ${by.token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ player: about.code, subject: 'behaviour', category: 'insult' }),
+    });
+    assert.equal(r.status, 201);
+  }
+  const marks = async () => {
+    const kept = await rows('select reporter_id, network from social.report where target_account_id = $1', [about.id]);
+    return [a, b, c, d].map((who) => kept.find((r) => r.reporter_id === who.id).network);
+  };
+  const [ma, mb, mc, md] = await marks();
+  for (const mark of [ma, mb, mc, md]) assert.match(mark, /^[\w-]{22}$/);
+  assert.equal(ma, mb, 'one /48 is one network');
+  assert.equal(new Set([ma, mc, md]).size, 3);
+
+  await db.query("update social.report set counted_at = now() - interval '25 hours' where target_account_id = $1", [
+    about.id,
+  ]);
+  await app.get(Privacy).sweep();
+  assert.deepEqual(await marks(), [ma, mb, mc, md], 'kept while the case waits');
+
+  // whoever asks for removal takes their mark with them
+  assert.equal((await post('/me/delete', a.token, { confirm: a.code })).status, 200);
+  await db.query("update iam.data_request set due_at = now() - interval '1 second' where account_id = $1", [a.id]);
+  await app.get(Privacy).sweep();
+  assert.deepEqual(await marks(), [null, mb, mc, md]);
+
+  // the case done more than a day ago (the trigger that keeps updated_at is switched off to say so)
+  await db.query('alter table social.moderation_case disable trigger user');
+  await db.query(
+    "update social.moderation_case set state = 'closed', updated_at = now() - interval '25 hours' where target_account_id = $1",
+    [about.id],
+  );
+  await db.query('alter table social.moderation_case enable trigger user');
+  await app.get(Privacy).sweep();
+  assert.deepEqual(await marks(), [null, null, null, null]);
+});
+
+test('on one network a signed-in player goes before older guests, also before one who asked for removal', async () => {
+  const mod = await moderator();
+  await closeAll();
+  const [older, member, one, two, three] = [await guest(), await guest(), await guest(), await guest(), await guest()];
+  await report(older, one);
+  await report(member, two);
+  await signIn(member);
+  await db.query(
+    "update iam.account set created_at = now() - interval '2 years', state = 'deletion_requested' where id = $1",
+    [older.id],
+  );
+  await db.query("update social.report set network = 'net-x' where reporter_id = any($1::uuid[])", [
+    [older.id, member.id],
+  ]);
+  assert.deepEqual(
+    (await queue(mod)).cases.map((c) => c.id),
+    [(await caseOf(two)).id, (await caseOf(one)).id],
+  );
+
+  // a case about the moderator is not theirs to open, and trying does not mark it seen
+  await report(three, mod);
+  const about = await caseOf(mod);
+  assert.equal((await call(`/mod/cases/${about.id}`, mod.token)).status, 403);
+  assert.equal((await rows('select read_at from social.moderation_case where id = $1', [about.id]))[0].read_at, null);
+  await closeAll();
+});
+
+test('the list takes turns: every reporter and every network before anybody’s second', async () => {
+  const mod = await moderator();
+  await closeAll();
+  // made straight in the database: this is about the order alone
+  const people = async (count, age) => {
+    const made = await rows(
+      `with made as (
+         insert into iam.account (public_code, created_at)
+         select 'Q' || upper(substr(md5(random()::text), 1, 9)), now() - $2::interval from generate_series(1, $1::int)
+         returning id),
+       named as (insert into iam.profile (account_id, display_name) select id, 'Mehmon' from made)
+       select id from made`,
+      [count, age],
+    );
+    return made.map((r) => r.id);
+  };
+  /** Each of these reports is of somebody else, so each makes a case of its own. */
+  const file = async (reporters, network, count, category, priority) => {
+    const about = await people(count, '1 day');
+    const made = await rows(
+      `with cases as (
+         insert into social.moderation_case (target_account_id, priority, due_at)
+         select unnest($1::uuid[]), $5, now() + interval '1 day' returning id, target_account_id)
+       insert into social.report (reporter_id, target_account_id, subject, category, case_id, counted_at, network)
+       select ($2::uuid[])[1 + (row_number() over () % cardinality($2::uuid[]))::int], target_account_id,
+         'behaviour', $3, id, now(), $4 from cases returning case_id`,
+      [about, reporters, category, network, priority],
+    );
+    return made.map((r) => r.case_id);
+  };
+  // two busy networks first: older players and graver words than the two that follow
+  await file(await people(11, '2 years'), 'net-a', 100, 'child_safety', 1);
+  await file(await people(11, '2 years'), 'net-b', 100, 'child_safety', 1);
+  const [onBusyNetwork, byItself] = await people(2, '1 day');
+  const [shared] = await file([onBusyNetwork], 'net-a', 1, 'sexual', 2);
+  const [alone] = await file([byItself], 'net-c', 1, 'sexual', 2);
+
+  const first = await queue(mod);
+  assert.deepEqual([first.total, first.cases.length], [202, 100]);
+  const at = (id) => first.cases.findIndex((c) => c.id === id);
+  assert.equal(at(alone), 2, 'after the first of each busy network only');
+  assert.equal(at(shared), 24, 'after the first of each neighbour and as many of the other network');
+  const rest = [await queue(mod, '?page=1'), await queue(mod, '?page=2')];
+  assert.deepEqual(
+    rest.map((p) => p.cases.length),
+    [100, 2],
+  );
+  assert.equal(new Set([first, ...rest].flatMap((p) => p.cases.map((c) => c.id))).size, 202);
+
+  const sexual = await queue(mod, '?kind=sexual');
+  assert.deepEqual([sexual.total, sexual.cases.map((c) => c.id)], [2, [alone, shared]]);
+  assert.equal((await queue(mod, '?kind=child_safety')).total, 200);
+  assert.equal((await queue(mod, '?kind=rudeness')).status, 400);
+
+  // what has waited longest without being seen
+  await db.query("update social.report set counted_at = now() - interval '5 days' where case_id = $1", [shared]);
+  const waiting = await queue(mod);
+  assert.ok(Date.now() - Date.parse(waiting.since) > 4 * 86_400_000);
+  assert.equal(waiting.kind, 'sexual');
+  assert.equal((await call(`/mod/cases/${shared}`, mod.token)).status, 200);
+  const opened = await queue(mod);
+  assert.ok(Date.now() - Date.parse(opened.since) < 3_600_000);
+  assert.equal(opened.kind, 'child_safety');
+  // what is said in a case after it was opened waits again
+  await db.query(
+    `insert into social.report (reporter_id, target_account_id, subject, category, case_id, counted_at)
+     select $1, target_account_id, 'behaviour', 'threat', id, now() from social.moderation_case where id = $2`,
+    [byItself, shared],
+  );
+  await db.query("update social.moderation_case set read_at = now() + interval '1 second' where id <> $1", [shared]);
+  const again = await queue(mod);
+  assert.equal(again.kind, 'threat');
+  await closeAll();
+  const none = await queue(mod);
+  assert.deepEqual([none.total, none.since, none.kind], [0, null, null]);
 });

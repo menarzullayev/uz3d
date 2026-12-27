@@ -105,6 +105,8 @@ table report | Shikoyat
   repeats int! =0 | Shu so'zlar shu kod bilan yana necha marta yuborilgan
   heard json | Shikoyat qilinganning shikoyatchi eshitgan oxirgi satrlari: o'yin serveri yozadi, shikoyatchi emas; matn o'chirilganda bu ham o'chadi
   ck(jsonb_array_length(heard) <= 500)
+  network text | Shikoyat kelgan tarmoqning kunlik maxfiy tuz bilan olingan belgisi: manzil saqlanmaydi, ish hal bo'lgach bir kundan keyin o'chiriladi
+  ck(length(network) <= 64)
 table voice_clip | Shikoyat paytida saqlangan oxirgi 60 soniya, 30 kundan keyin o'chiriladi
   report_id >! social.report
   file_id > asset.file
@@ -122,6 +124,8 @@ table moderation_case | Nazorat ishi
   assignee_id >? iam.account
   ai_summary text
   due_at ts
+  read_at ts | Nazoratchi ochiq ishni oxirgi marta ochgan vaqt
+  ix(state)
 table sanction | Jazo: ogohlantirish, ovozni o'chirish, vaqtincha yoki doimiy taqiq
   account_id > iam.account
   case_id >? social.moderation_case
