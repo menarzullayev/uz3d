@@ -158,6 +158,8 @@ export interface Job {
   harshMoments: number;
   /** Set when done: what was paid, with the tip in it. */
   earned?: number;
+  /** Paid for fuel when it was finished. */
+  fuel?: number;
   rating?: number;
   tip?: number;
   why?: JobFailure;
@@ -170,6 +172,11 @@ export const fareFor = (kind: JobKind, metres: number) => {
 };
 export const tipFor = (fare: number, rating: number) => round500(fare * (rating === 5 ? 0.2 : rating === 4 ? 0.1 : 0));
 export const jobLive = (job: Job) => ['offered', 'accepted', 'picked_up'].includes(job.state);
+
+/** What driving a job takes from the driver, soums for a kilometre of its route. The city fuels its own buses. */
+export const FUEL_PER_KM = 800;
+export const fuelFor = (job: Pick<Job, 'kind' | 'routeM'>) =>
+  job.kind === 'bus' ? 0 : Math.round((job.routeM * FUEL_PER_KM) / 100_000) * 100;
 
 const between = (a: { x: number; z: number }, [x, z]: [number, number]) => Math.hypot(a.x - x, a.z - z);
 /** True after standing at the point for a moment: a single odd reading of the speed does not count as a stop. */

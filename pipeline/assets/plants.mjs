@@ -49,16 +49,27 @@ export async function cluster({ shape, colours, leaves, size, flowers = [] }, rn
     .toBuffer();
 }
 
-export async function atlas(leaf, bark, rnd) {
+/** `solid` fills the leaf square edge to edge, for crowns that are not cut out. */
+export async function atlas(leaf, bark, rnd, solid = false) {
   const lines = Array.from({ length: 150 }, () => {
     const x = rnd(768, 1024).toFixed(0);
     return `<rect x="${x}" y="${rnd(0, 1000).toFixed(0)}" width="${rnd(3, 11).toFixed(0)}" height="${rnd(30, 140).toFixed(0)}" fill="${shade(bark, rnd(0.6, 1.25))}" opacity="0.7"/>`;
   });
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><rect x="768" width="256" height="1024" fill="${bark}"/>${lines.join('')}</svg>`;
-  return sharp(Buffer.from(svg))
-    .composite([{ input: await cluster(leaf, rnd), left: 0, top: 0 }])
-    .png()
-    .toBuffer();
+  const layers = [{ input: await cluster(leaf, rnd), left: 0, top: 0 }];
+  if (solid) {
+    const ground = `<svg xmlns="http://www.w3.org/2000/svg" width="768" height="768"><rect width="768" height="768" fill="${shade(leaf.colours[0], 0.6)}"/></svg>`;
+    const small = await cluster(leaf, rnd, 512);
+    layers.unshift({ input: Buffer.from(ground), left: 0, top: 0 });
+    for (const [left, top] of [
+      [0, 0],
+      [256, 0],
+      [0, 256],
+      [256, 256],
+    ])
+      layers.splice(1, 0, { input: small, left, top });
+  }
+  return sharp(Buffer.from(svg)).composite(layers).png().toBuffer();
 }
 
 /** Collects triangles that share one texture. */
@@ -107,8 +118,28 @@ export function builder() {
       const d = vertex(corner(-1, 1), normal, u0, v0);
       I.push(a, b, c, a, c, d);
     },
-    /** A glTF document with this mesh, cut out by the picture's transparency and visible from both sides. */
-    document(image) {
+    /**
+     * Triangles of a closed shape around `centre`, three points each. Every one is turned to face outwards, so one side
+     * is enough. `uv` gives the square of the leaf picture one triangle shows: [left, top, size].
+     */
+    shell(points, centre, normalAt, uv) {
+      for (let i = 0; i < points.length; i += 3) {
+        let [a, b, c] = points.slice(i, i + 3);
+        const out = a.clone().add(b).add(c).divideScalar(3).sub(centre);
+        if (b.clone().sub(a).cross(c.clone().sub(a)).dot(out) < 0) [b, c] = [c, b];
+        const [u, v, s] = uv();
+        I.push(
+          vertex(a, normalAt(a), u, v + s),
+          vertex(b, normalAt(b), u + s, v + s),
+          vertex(c, normalAt(c), u + s / 2, v),
+        );
+      }
+    },
+    /**
+     * A glTF document with this mesh: cut out by the picture's transparency and visible from both sides, or `solid`,
+     * which a phone draws far faster.
+     */
+    document(image, solid = false) {
       const doc = new Document();
       const buffer = doc.createBuffer();
       const accessor = (type, array) => doc.createAccessor().setBuffer(buffer).setType(type).setArray(array);
@@ -116,9 +147,9 @@ export function builder() {
       const material = doc
         .createMaterial('plant')
         .setBaseColorTexture(texture)
-        .setAlphaMode('MASK')
+        .setAlphaMode(solid ? 'OPAQUE' : 'MASK')
         .setAlphaCutoff(0.4)
-        .setDoubleSided(true)
+        .setDoubleSided(!solid)
         .setMetallicFactor(0)
         .setRoughnessFactor(0.9);
       const primitive = doc

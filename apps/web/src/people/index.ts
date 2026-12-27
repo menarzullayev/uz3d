@@ -7,6 +7,7 @@ import { type Crowd, createCrowd, loadModel } from './crowd.ts';
 import { movers } from './dodge.ts';
 import { createGround } from './ground.ts';
 import { winterAt } from './looks.ts';
+import { startMahalla } from './mahalla.ts';
 import { startOnFoot } from './onfoot.ts';
 import { startOthers } from './others.ts';
 import { AROUND, startPedestrians } from './pedestrians.ts';
@@ -23,6 +24,7 @@ const CAPACITY = 800;
 let pedestrians: ((dt: number) => void) | undefined;
 let onFoot: ReturnType<typeof startOnFoot> | undefined;
 let others: (() => void) | undefined;
+let mahalla: ReturnType<typeof startMahalla> | undefined;
 let follow: ((dt: number) => void) | undefined;
 
 export const people: Feature = {
@@ -60,7 +62,8 @@ export const people: Feature = {
     if (ctx.find('player') && ctx.find('fleet')) {
       // Kept in the repository, so that the game has them all and asks for nothing that may not be there.
       const places = import.meta.glob<Place>('../../../../assets/places/*.json', { eager: true, import: 'default' });
-      onFoot = startOnFoot(ctx, crowd, ground, Object.values(places));
+      const furniture: Parameters<typeof startOnFoot>[3] = (near, x, z) => mahalla?.boxes(near, x, z);
+      onFoot = startOnFoot(ctx, crowd, ground, furniture, Object.values(places));
     }
     const winter = winterAt(ctx.params.get('season'), Date.now());
     others = startOthers(ctx, crowd, winter);
@@ -86,10 +89,18 @@ export const people: Feature = {
       }
       return Date.now() + offset;
     };
+    // In the streamed city only: the prototype has no residential streets of its own.
+    if (ground && asked > 0)
+      mahalla = startMahalla(scene, crowd, ground, ctx.stage.camera, {
+        tier: quality.tier,
+        hour: hour === null ? undefined : Number(hour),
+        winter,
+        now,
+      });
     if (asked > 0)
       pedestrians = startPedestrians(scene, crowd, ground ?? world.streets, ctx.stage.camera, {
         radius,
-        most: Math.min(asked, CAPACITY - 100),
+        most: Math.min(asked, CAPACITY - 160),
         hour: hour === null ? undefined : Number(hour),
         day: (ctx.params.get('day') as Day | null) ?? undefined,
         winter,
@@ -100,6 +111,7 @@ export const people: Feature = {
   update(dt, ctx) {
     follow?.(dt);
     pedestrians?.(dt);
+    mahalla?.update(dt);
     onFoot?.(dt);
     others?.();
     ctx.find('people')?.update(dt, ctx.stage.camera.position);

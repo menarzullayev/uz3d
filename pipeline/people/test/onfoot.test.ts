@@ -68,7 +68,7 @@ function game(outlines: number[][] = [], places: unknown[] = []) {
     remove: (p: { position: THREE.Vector3 }) => void people.delete(p),
     seconds: () => 0.5,
   };
-  const update = startOnFoot(ctx as never, crowd as never, undefined, places as never);
+  const update = startOnFoot(ctx as never, crowd as never, undefined, undefined, places as never);
   const carKeys = new Set<string>();
   // The real car pays no attention to G.
   target.addEventListener('keydown', (e) => void ((e as Key).code !== 'KeyG' && carKeys.add((e as Key).code)));

@@ -32,7 +32,14 @@ const PADS: Record<string, keyof Keys> = { w: 'forward', s: 'back', a: 'left', d
 
 const LOOK_KEY = 'uz3d.look';
 
-export function startOnFoot(ctx: Ctx, crowd: Crowd, ground?: Ground, places: Place[] = []) {
+export function startOnFoot(
+  ctx: Ctx,
+  crowd: Crowd,
+  ground?: Ground,
+  /** Whatever else one may walk into round a place. */
+  furniture?: (near: (b: Box) => void, x: number, z: number) => void,
+  places: Place[] = [],
+) {
   const { camera } = ctx.stage;
   const player = ctx.use('player');
   const world = ctx.use('world');
@@ -54,6 +61,7 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd, ground?: Ground, places: Pla
   const walls = solid(() => {});
   const solids = solid((near, x, z) => {
     near(own());
+    furniture?.(near, x, z);
     const { matrices, count } = world.cars;
     for (let i = 0; i < count; i++) {
       const m = i * 16;
