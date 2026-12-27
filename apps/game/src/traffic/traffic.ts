@@ -342,9 +342,10 @@ export class Traffic {
           c = s * s;
         this.push(car, [a * ax + b * cx + c * bx, ay + (by - ay) * s, a * az + b * cz + c * bz]);
       }
-      if (this.roads.junction(last.way.to)) {
-        const angle = Math.atan2(cross, dot),
-          size = this.end(car) - from;
+      const angle = Math.atan2(cross, dot);
+      // In a sharp bend the turning lanes cross as well, so it is taken like a junction.
+      if (this.roads.junction(last.way.to) || Math.abs(angle) > 0.6) {
+        const size = this.end(car) - from;
         const zone: Zone = {
             from: from - 0.5,
             to: this.end(car) + 0.5,
