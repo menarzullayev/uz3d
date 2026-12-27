@@ -6427,7 +6427,7 @@ create table social.report (
   created_at timestamptz default now() not null,
   updated_at timestamptz default now() not null,
   primary key (id),
-  check (jsonb_array_length(heard) <= 20)
+  check (jsonb_array_length(heard) <= 500)
 );
 create table social.voice_clip (
   id uuid default uuidv7() not null,

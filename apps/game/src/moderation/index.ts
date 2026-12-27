@@ -140,7 +140,7 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
          select jsonb_agg(line order by n) from (
            select line, min(n) as n
            from jsonb_array_elements(coalesce(heard, '[]') || $2::jsonb) with ordinality as t(line, n)
-           group by line order by n limit 20) as first)
+           group by line order by n limit 500) as first)
        where id = $1`,
       [id, JSON.stringify(lines)],
     );
