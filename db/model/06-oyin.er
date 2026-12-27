@@ -787,6 +787,9 @@ table deed | Sotib olingan binoning egasi; bld.building to'lguncha bino kod bila
   price som!
   bought_at ts!
   collected_at ts!
+  business json | Binoda ishlayotgan biznes: turi, xodimlari, ta'minoti, kassasi (packages/core rules/business.ts)
+  renovations small! =0 | Necha marta ta'mirlangan; ijara shunga qarab o'sadi
+  ck(renovations >= 0)
 table outfit | Tashqi ko'rinish: kiyim, milliy libos, soch
   player_id > game.player
   name text!

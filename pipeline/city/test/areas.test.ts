@@ -58,3 +58,9 @@ test('squares, markets, shop land and walking streets with an area are paved; a 
     ['paved', 'paved', 'paved', 'paved'],
   );
 });
+
+test('metro entrances are kept as points', () => {
+  const out = empty();
+  read(feature('Point', at(30, 40), { railway: 'subway_entrance' }), out);
+  assert.deepEqual(out.entrances?.map(Math.round), [30, 40]);
+});

@@ -72,6 +72,26 @@ function meeting(o: { adults?: boolean[]; xp?: number; balance?: number } = {}) 
   return { play, cars, say, last, refused, ask, give, befriend, balanceOf, pass, stored, sent, join, check };
 }
 
+test('whoever stands near is noticed across any line the city is divided by', () => {
+  const m = meeting();
+  for (const [a, b] of [
+    [19.9, 20.1],
+    [-0.1, 0.1],
+    [-25, -6],
+  ]) {
+    m.cars[1].x = a!;
+    m.cars[1].z = a!;
+    m.cars[2].x = b!;
+    m.cars[2].z = a!;
+    m.cars[3].x = 500;
+    m.pass(SOCIAL.every);
+    assert.equal(m.last(1, 'friends')?.ask, true, `${a} ${b}`);
+    m.cars[2].x = 900;
+    m.pass(SOCIAL.every);
+    assert.equal(m.last(1, 'friends')?.ask, false);
+  }
+});
+
 test('friends are made only when both have asked, standing together', () => {
   const m = meeting();
   m.cars[3].x = 500;

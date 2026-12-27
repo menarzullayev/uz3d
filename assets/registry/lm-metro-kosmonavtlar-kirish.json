@@ -1,0 +1,61 @@
+{
+  "code": "lm-metro-kosmonavtlar-kirish",
+  "kind": "landmark",
+  "name": {
+    "uz": "Kosmonavtlar bekatiga kiriş",
+    "ru": "Вход на станцию «Космонавтлар»",
+    "en": "Kosmonavtlar station entrance"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-metro-kosmonavtlar-kirish/low-0.glb",
+        "bytes": 6424,
+        "sha256": "2f222e47ba6564b6eba0dfb707383339e268a94565be8cd89ade6ffcb39c5922",
+        "triangles": 412
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-metro-kosmonavtlar-kirish/low-0.glb",
+        "bytes": 6424,
+        "sha256": "2f222e47ba6564b6eba0dfb707383339e268a94565be8cd89ade6ffcb39c5922",
+        "triangles": 412
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-metro-kosmonavtlar-kirish/low-0.glb",
+        "bytes": 6424,
+        "sha256": "2f222e47ba6564b6eba0dfb707383339e268a94565be8cd89ade6ffcb39c5922",
+        "triangles": 412
+      }
+    ]
+  },
+  "size": [7.46, 5.93, 4.25],
+  "place": {
+    "lon": 69.26405028696865,
+    "lat": 41.30515900578332,
+    "yaw": -21.8,
+    "replaces": []
+  },
+  "source": [
+    {
+      "title": "Kosmonavtlar station (own model, pipeline/assets/make/kosmonavtlar.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Platform line and entrance: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    },
+    {
+      "title": "Entrance photo (reference only)",
+      "author": "Virtual trip",
+      "url": "https://commons.wikimedia.org/w/index.php?search=Kosmonavtlar+metro+station+Tashkent",
+      "date": "2026-12-27"
+    }
+  ]
+}

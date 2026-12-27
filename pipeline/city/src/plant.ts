@@ -106,7 +106,13 @@ export function plant(
   free: (x: number, z: number) => boolean,
 ): Tree[] {
   const trees: Tree[] = [];
-  const taken = new Map<string, Tree[]>();
+  // A metro entrance holds its place as a tree would, so that none is planted within CROWD (4 m) of it.
+  const taken = new Map<string, { x: number; z: number }[]>();
+  for (let i = 0; i < (areas.entrances?.length ?? 0); i += 2) {
+    const [x, z] = [areas.entrances![i], areas.entrances![i + 1]];
+    const key = `${Math.floor(x / CROWD)},${Math.floor(z / CROWD)}`;
+    taken.set(key, [...(taken.get(key) ?? []), { x, z }]);
+  }
   const add = (x: number, z: number, species: number) => {
     const [cx, cz] = [Math.floor(x / CROWD), Math.floor(z / CROWD)];
     for (let dx = -1; dx <= 1; dx++)

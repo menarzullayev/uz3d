@@ -121,3 +121,14 @@ test('no tree grows on water, a pitch or a car park, but trees stand on paved sq
     areas.slice(0, 3).map((a) => a.rings),
   );
 });
+
+test('nothing is planted within four metres of a metro entrance', () => {
+  const trees = [10, 10, 13, 10, 20, 10];
+  const at = plant(
+    [],
+    { areas: [], trees, entrances: [11, 10] },
+    () => false,
+    () => true,
+  ).map((t) => t.x);
+  assert.deepEqual(at, [20]);
+});
