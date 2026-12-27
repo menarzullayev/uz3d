@@ -163,33 +163,119 @@ test('a request left unanswered is forgotten, and an old one takes nobody by sur
   assert.equal(m.last(1, 'friends')?.list.length ?? 0, 0);
 });
 
-test('a blocked friend gets no place in the very next message, both ways, and stays a friend on record', () => {
+const places = (m: ReturnType<typeof meeting>, id: number) => m.last(id, 'friends')?.list.map((f) => f.id);
+
+test('a blocked friend gets no place in the very next message, and lifting the block brings nothing back', () => {
   const m = meeting();
   m.befriend();
-  const places = (id: number) => m.last(id, 'friends')?.list.map((f) => f.id);
   m.blocks.add('p2>p1');
   m.pass(SOCIAL.every);
-  assert.deepEqual([places(1), places(2)], [[], []]);
+  assert.deepEqual([places(m, 1), places(m, 2)], [[], []]);
   assert.equal(m.give(1, 1000), 'no-friend-near');
   assert.equal(m.give(2, 1000), 'no-friend-near');
-  // Nothing tells that there is a block: asking answers as if nobody stood there, and the other hears nothing.
-  const heard = m.sent[1].length;
-  assert.deepEqual(m.ask(2), [{ type: 'refused', code: 'nobody-near' }]);
-  assert.equal(m.sent[1].length, heard);
-  // The same word is said of those whose blocks cannot be read yet, so it must end nothing by itself.
+  // The store ends the friendship by itself: the rules say nothing to it.
   assert.ok(m.stored.every((c) => !c.unfriend));
   m.blocks.clear();
   m.pass(SOCIAL.every);
-  assert.deepEqual([places(1), places(2)], [[2], [1]]);
+  assert.deepEqual([places(m, 1), places(m, 2)], [[], []]);
+  m.ask(1);
+  m.ask(2);
+  assert.deepEqual([places(m, 1), places(m, 2)], [[2], [1]]);
+  assert.equal(m.stored.at(-1)?.friend, 'p1', 'a new yes of both is stored anew');
 });
 
-test('a block between asking and answering makes no friendship', () => {
+test('a friend whose blocks cannot be read yet is hidden, not forgotten', () => {
+  const m = meeting();
+  m.play.leave(2);
+  m.blocks.add('p1>p2');
+  m.join(2, false, ['p1']);
+  m.pass(SOCIAL.every);
+  assert.deepEqual(places(m, 1) ?? [], []);
+  m.blocks.clear();
+  m.pass(SOCIAL.every);
+  assert.deepEqual(places(m, 1), [2]);
+});
+
+test('the list that is loaded replaces what was held', () => {
+  const m = meeting();
+  m.befriend();
+  m.play.leave(2);
+  // Ended in the store while this one was away: by a block, then lifted, or by the other on another day.
+  m.join(2, false, []);
+  m.pass(SOCIAL.every);
+  assert.deepEqual([places(m, 1) ?? [], places(m, 2) ?? []], [[], []]);
+  assert.equal(m.give(1, 1000), 'no-friend-near');
+});
+
+test('who is blocked is answered just as who was unfriended', () => {
+  const heard = (part: (m: ReturnType<typeof meeting>) => void) => {
+    const m = meeting();
+    m.befriend();
+    part(m);
+    m.pass(SOCIAL.every);
+    const before = m.sent[1].length;
+    const said = [
+      m.say(2, { type: 'social', do: 'unfriend', id: 1 }),
+      m.ask(2),
+      m.ask(2),
+      m.last(2, 'friends'),
+      [m.give(2, 1000, 1)],
+    ];
+    return { m, said, other: m.sent[1].slice(before) };
+  };
+  const unfriended = heard((m) => m.say(1, { type: 'social', do: 'unfriend', id: 2 }));
+  const blocked = heard((m) => m.blocks.add('p1>p2'));
+  assert.deepEqual(blocked.said, unfriended.said);
+  // Only the one side differs: the blocker hears nothing of the request.
+  assert.deepEqual(blocked.other, []);
+  assert.equal(unfriended.other.at(-1)?.type, 'friend');
+});
+
+test('a block between asking and answering makes no friendship, and an open stranger is asked first', () => {
   const m = meeting();
   m.cars[3].x = 500;
   m.ask(1);
   m.blocks.add('p2>p1');
-  assert.deepEqual(m.ask(2), [{ type: 'refused', code: 'nobody-near' }]);
+  assert.deepEqual(m.ask(2), [{ type: 'friend', state: 'asked' }]);
   assert.equal(m.stored.length, 0);
+  // 2 stands nearer to 1 than 3 does, and is blocked: 1's request goes to 3.
+  m.cars[3].x = 16;
+  m.ask(1);
+  assert.equal(m.last(3, 'friend')?.state, 'asked-you');
+});
+
+test('one asks another three times a day, however often either comes back', () => {
+  const m = meeting();
+  m.cars[3].x = 500;
+  const again = (id: number) => {
+    m.play.leave(id);
+    m.join(id);
+    m.cars[3].x = 500;
+  };
+  const answers: string[] = [];
+  for (let i = 0; i < 4; i++) {
+    const [event] = m.ask(1);
+    answers.push(event.type === 'refused' ? event.code : event.type);
+    again(1);
+    assert.equal(m.refused(1, { type: 'social', do: 'friend' }), 'already-asked', 'coming back forgets no request');
+    again(2);
+    m.pass(SOCIAL.askFor);
+  }
+  assert.deepEqual(answers, ['friend', 'friend', 'friend', 'already-asked']);
+  m.pass(DAY);
+  assert.deepEqual(m.ask(1), [{ type: 'friend', state: 'asked' }]);
+});
+
+test('no gift between a guest with a ticket and an account', () => {
+  const m = meeting();
+  m.play.leave(3);
+  // A ticket gives a guest a wallet that is kept, so only `visitor` says they are a guest.
+  m.join(4, false, undefined, true);
+  m.cars[4].x = 6;
+  m.ask(1);
+  m.ask(4);
+  assert.equal(m.give(1, 1000, 4), 'gift-guest');
+  assert.equal(m.give(4, 1000, 1), 'gift-guest');
 });
 
 test('a guest with a ticket is a visitor: the friendship ends with the visit and is never stored', () => {
