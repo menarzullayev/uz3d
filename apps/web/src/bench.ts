@@ -60,13 +60,14 @@ const frame = (t: number, dt: number) => {
 frame(0, 0);
 const loaded = performance.now() - begun;
 ctx.emit('ready', undefined); // some things, such as the trees, come only now
-// Twice slowly along the whole path, so that shaders and buffers are ready and what is fetched on the way has come.
+const n = Number(params.get('n') ?? 240);
+// Twice slowly along the whole path, so that shaders and buffers are ready and what is fetched on the way has come. With a
+// small n, as in the browser test, only a few places.
 for (let k = 0; k < 2; k++)
-  for (let t = 0; t <= 60; t += 1) {
+  for (let t = 0; t <= 60; t += 240 / n) {
     frame(t, 0.25);
     await new Promise((next) => setTimeout(next, 30));
   }
-const n = Number(params.get('n') ?? 240);
 const ms: number[] = [];
 let calls = 0;
 let triangles = 0;
