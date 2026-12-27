@@ -290,6 +290,35 @@ test('standing cars hold the brake, and those where a player is put down drive e
   assert.equal(close(), 0);
 });
 
+test('with another player looking on, only the cars under the new one go', () => {
+  let focus: [number, number][] = [];
+  const t = new Traffic({ roads: new Roads(city()), models: fleet(), count: 60, focus: () => focus });
+  for (let i = 0; i < 10; i++) t.step(1 / 30);
+  // A car with another in the 12 m around it, but not on top of it.
+  const beside = (a: (typeof t.cars)[number]) =>
+    t.cars.filter((c) => {
+      const d = Math.hypot(t.pose(c).x - t.pose(a).x, t.pose(c).z - t.pose(a).z);
+      return c.on && d > 6 && d < 12;
+    });
+  const one = t.cars.find((c) => c.on && beside(c).length)!,
+    { x, z } = t.pose(one),
+    others = beside(one),
+    before = others.map((c) => c.life),
+    life = one.life;
+  assert.ok(before.length, 'no two cars near each other');
+  focus = [
+    [x, z],
+    [x + 100, z],
+  ];
+  t.vacate(x, z);
+  assert.notEqual(one.life, life, 'the car under the new one is gone');
+  assert.deepEqual(
+    others.map((c) => c.life),
+    before,
+    'the others stay',
+  );
+});
+
 test('a lane change never strays from the two lanes, however they are cut in a bend', () => {
   // Six short pieces, a little shorter in the old lane than in the new, then half a kilometre of straight road.
   const lane = (piece: number, z: number): [number, number, number][] => [
@@ -300,7 +329,8 @@ test('a lane change never strays from the two lanes, however they are cut in a b
   for (const [i, [x, , z]] of path.entries()) {
     assert.ok(z >= 0 && z <= 3.5, `z ${z}`);
     assert.ok(i === 0 || x >= path[i - 1][0], `goes back at ${x}`);
-    if (i && x < 14) assert.ok(x - path[i - 1][0] < 3, `a jump to ${x}`);
+    // Close points as far as the free-lane check looks: what stands between two points is not seen.
+    if (i && x < 14 + 15) assert.ok(x - path[i - 1][0] < 3, `a jump to ${x}`);
   }
   assert.deepEqual(path.at(-1), [500, 0, 3.5]);
 });

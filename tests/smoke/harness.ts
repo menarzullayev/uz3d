@@ -74,7 +74,10 @@ export async function open(
     else if (r.request().resourceType() !== 'document' && r.headers()['content-type']?.startsWith('text/html'))
       errors.push(`missing file: ${r.url()}`);
   });
-  await page.goto(at.base + url);
+  // The stand-in assets hold only the small flat city.
+  const address = new URL(at.base + url);
+  if (!address.searchParams.has('world')) address.searchParams.set('world', 'prototype');
+  await page.goto(address.href);
 
   /** Waits for half a second without anything being loaded: a file asked for by the last click must count too. */
   const settle = async () => {

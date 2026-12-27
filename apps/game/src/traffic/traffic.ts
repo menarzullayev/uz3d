@@ -640,6 +640,9 @@ export class Traffic {
    * car.
    */
   vacate(x: number, z: number, radius = 12) {
+    // With somebody else near enough to see, only what would stand inside the car put down goes: the rest stay, not to
+    // vanish before their eyes. The one put down is one of the focus.
+    if (this.focus().filter(([px, pz]) => Math.hypot(px - x, pz - z) < 150).length > 1) radius = 2.5;
     for (const car of this.cars) {
       if (!car.on) continue;
       const p = this.pose(car);
@@ -786,8 +789,9 @@ export function slide(from: Point[], to: Point[], over: number): Point[] {
   let d = 0;
   for (let i = 1; i < to.length; i++) {
     const size = Math.hypot(to[i][0] - to[i - 1][0], to[i][2] - to[i - 1][2]);
-    // Close points only where the two paths differ: a road can go on for kilometres.
-    for (let m = 2; m < size && d + m < over + 2; m += 2)
+    // Close points only near the change: a road can go on for kilometres. The free-lane check looks at the points of the
+    // path, as far as 15 m past the change.
+    for (let m = 2; m < size && d + m < over + 17; m += 2)
       out.push(across(between(to[i - 1], to[i], m / size), between(old(i - 1), old(i), m / size), d + m));
     d += size;
     out.push(across(to[i], old(i), d));
