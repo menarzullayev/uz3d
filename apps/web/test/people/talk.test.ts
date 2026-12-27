@@ -188,8 +188,14 @@ test('talking turns the person round, and going away gives them back their own b
   assert.equal(offer.hidden, true);
   assert.equal(hint.hidden, true);
 
-  // The keys: E opens, Escape closes and is not passed on to the menu.
+  // Not offered over another window.
   me.onFoot = true;
+  window_ = true;
+  frame(1);
+  assert.equal(offer.hidden, true);
+  window_ = false;
+
+  // The keys: E opens, Escape closes and is not passed on to the menu.
   frame(1);
   window_ = true;
   press('KeyE');

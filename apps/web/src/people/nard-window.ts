@@ -58,6 +58,7 @@ export function startNard(t: (key: Key) => string, die = () => 1 + Math.floor(Ma
   let board: Board = start();
   let turn: Turn | undefined; // the player's, once the dice are thrown
   let thrown: readonly number[] = [];
+  let by: 0 | 1 = 0; // who threw them
   let can: Move[] = [];
   let from: number | undefined;
   let turns = 0;
@@ -69,6 +70,7 @@ export function startNard(t: (key: Key) => string, die = () => 1 + Math.floor(Ma
   };
   const dice = (side: 0 | 1) => {
     thrown = [die(), die()];
+    by = side;
     return turnOf(side, thrown as [number, number], turns++ < 2);
   };
 
@@ -154,7 +156,8 @@ export function startNard(t: (key: Key) => string, die = () => 1 + Math.floor(Ma
       winner !== undefined
         ? t(winner ? 'nard.lost' : 'nard.won')
         : t(note ?? (keeper ? 'nard.his_turn' : 'nard.your_turn'));
-    state.textContent = `${said} ${thrown.length ? `🎲 ${thrown.join(' · ')}.` : ''} ${off}`;
+    const dice = thrown.length ? `🎲 ${t(by ? 'nard.him' : 'nard.you')}: ${thrown.join(' · ')}.` : '';
+    state.textContent = `${said} ${dice} ${off}`;
     // The top row runs 13 to 24, the lower one 12 to 1: the way round the board.
     const focused = [...grid.children].indexOf(document.activeElement as Element);
     grid.replaceChildren(...Array.from({ length: 24 }, (_, i) => point(i < 12 ? 13 + i : 24 - i)));

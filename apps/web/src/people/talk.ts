@@ -247,7 +247,8 @@ export function startTalk(
       if (gone) close();
       return;
     }
-    near = me?.onFoot ? speakerNear(all, me.position) : undefined;
+    // Not over another window: a game of nard, the menu.
+    near = me?.onFoot && !document.querySelector('dialog[open]') ? speakerNear(all, me.position) : undefined;
     offer.hidden = key.hidden = !near;
     if (!near) return;
     offer.textContent = `💬 ${t('talk.start')}`;
