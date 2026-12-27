@@ -36,6 +36,8 @@ export interface Walker {
   through: boolean;
   /** Where one was last found not to be shut in: not asked again nearby. */
   open: [number, number];
+  /** The height one last stood at. */
+  level: number;
 }
 export interface Keys {
   forward: boolean;
@@ -73,6 +75,7 @@ export const walker = (x: number, y: number, z: number, yaw: number): Walker => 
   held: 0,
   through: false,
   open: [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY],
+  level: y,
 });
 
 export function within(x: number, z: number, ring: number[]) {
@@ -106,8 +109,10 @@ function substep(w: Walker, keys: Keys, solids: Solids, dt: number) {
 
   const [wantX, wantZ] = [w.x + Math.sin(w.yaw) * w.speed * dt, w.z + Math.cos(w.yaw) * w.speed * dt];
   let [x, z] = solids.push(wantX, wantZ, FOOT.radius, w.through);
-  // Deep water stops one as a wall does, sliding along the bank. Who is in it already walks out.
-  const deep = (px: number, pz: number) => solids.water?.(px, pz, w.y) === 'deep';
+  // Deep water stops one as a wall does, sliding along the bank. Who is in it already walks out. It is asked from
+  // where one last stood: a jump gets under no low deck.
+  if (w.grounded) w.level = w.y;
+  const deep = (px: number, pz: number) => solids.water?.(px, pz, w.level) === 'deep';
   if (deep(x, z) && !deep(w.x, w.z)) [x, z] = !deep(x, w.z) ? [x, w.z] : !deep(w.x, z) ? [w.x, z] : [w.x, w.z];
   let floor = solids.floor(x, z, w.y);
   if (floor - w.y > FOOT.step) {

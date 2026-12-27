@@ -28,8 +28,8 @@ interface Held {
   /** Road pieces (x0, z0, x1, z1, half width) and deck triangles (nine numbers), by cell of the city. */
   roads: Map<string, number[][]>;
   decks: Map<string, number[][]>;
-  /** Footways and cycleways, as the road pieces; and the outlines of water. */
-  paths: Map<string, number[][]>;
+  /** The pieces of road and footway that lead over water at the height of the ground; and the outlines of water. */
+  over: Map<string, number[][]>;
   water: Map<string, number[][]>;
 }
 
@@ -256,10 +256,10 @@ export function createGround(shut?: (x: number, z: number) => boolean) {
   function water(x: number, z: number, y = Number.NEGATIVE_INFINITY) {
     if (!wet(x, z)) return undefined;
     const cell = cellOf(x, z);
-    const over = [...tiles.values()].some((h) =>
-      [...(h.roads.get(cell) ?? []), ...(h.paths.get(cell) ?? [])].some((piece) => on(piece, x, z)),
-    );
-    if (over || deckAt(x, z, y) !== undefined) return undefined;
+    const over = [...tiles.values()].some((h) => h.over.get(cell)?.some((piece) => on(piece, x, z)));
+    // A deck above the water, not a tunnel's far under it.
+    const deck = deckAt(x, z, y);
+    if (over || (deck !== undefined && deck > floor(x, z) - 0.2)) return undefined;
     // Narrow across one of four ways: an ariq.
     for (let a = 0; a < 4; a++) {
       const [dx, dz] = [Math.cos((a * Math.PI) / 4), Math.sin((a * Math.PI) / 4)];
@@ -282,9 +282,16 @@ export function createGround(shut?: (x: number, z: number) => boolean) {
         if (Math.min(ax, bx) > x + 100 || Math.max(ax, bx) < x - 100) continue;
         if (Math.min(az, bz) > z + 100 || Math.max(az, bz) < z - 100) continue;
         const l = Math.hypot(bx - ax, bz - az) || 1;
-        // Just off the middle of the stretch, on either side of it.
-        const [mx, mz, nx, nz] = [(ax + bx) / 2, (az + bz) / 2, (-(bz - az) / l) * 0.3, ((bx - ax) / l) * 0.3];
-        if (water(mx + nx, mz + nz) === 'deep' || water(mx - nx, mz - nz) === 'deep') out.push([ax, az, bx, bz]);
+        const [nx, nz] = [(-(bz - az) / l) * 0.3, ((bx - ax) / l) * 0.3];
+        // A side of a water course is long, and a bridge may cross it anywhere: piece by piece, each asked just off its
+        // middle, on either side of it.
+        const pieces = Math.ceil(l / 2);
+        for (let k = 0; k < pieces; k++) {
+          const [px, pz] = [ax + ((bx - ax) * k) / pieces, az + ((bz - az) * k) / pieces];
+          const [qx, qz] = [px + (bx - ax) / pieces, pz + (bz - az) / pieces];
+          const [mx, mz] = [(px + qx) / 2, (pz + qz) / 2];
+          if (water(mx + nx, mz + nz) === 'deep' || water(mx - nx, mz - nz) === 'deep') out.push([px, pz, qx, qz]);
+        }
       }
     return out;
   }
@@ -330,7 +337,7 @@ export function createGround(shut?: (x: number, z: number) => boolean) {
         sunk,
         roads: new Map(),
         decks: new Map(),
-        paths: new Map(),
+        over: new Map(),
         water: new Map(),
       };
       for (const ring of t.water ?? []) {
@@ -343,12 +350,21 @@ export function createGround(shut?: (x: number, z: number) => boolean) {
           0,
         );
       }
+      // Two numbers a point.
       for (const road of t.roads)
         for (let i = 0; i + 3 < road.line.length; i += 2) {
           const [ax, az, bx, bz] = road.line.slice(i, i + 4);
           const piece = [x + ax, z + az, x + bx, z + bz, road.width / 2];
-          const grid = drivable(road) ? held.roads : held.paths;
-          file(grid, piece, [x + ax, x + bx], [z + az, z + bz], road.width / 2);
+          const [xs, zs] = [
+            [x + ax, x + bx],
+            [z + az, z + bz],
+          ];
+          if (drivable(road)) file(held.roads, piece, xs, zs, road.width / 2);
+          // Not a tunnel under the water; not a high bridge either, whose deck says for itself who is on it. A raised
+          // footway has no deck.
+          const above = [road.y[i / 2] - bilinear(t.heights, ax, az), road.y[i / 2 + 1] - bilinear(t.heights, bx, bz)];
+          if (Math.min(...above) > -BRIDGE && (!drivable(road) || Math.max(...above) < BRIDGE))
+            file(held.over, piece, xs, zs, road.width / 2);
         }
       for (let i = 0; i < deck.indices.length; i += 3) {
         const triangle = deck.indices.slice(i, i + 3).flatMap((v) => deck.vertices.slice(3 * v, 3 * v + 3));

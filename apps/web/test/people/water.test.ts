@@ -11,11 +11,9 @@ const EAST = Math.PI / 2;
 /** A strip of water from x0 to x1, long from north to south. */
 const strip = (x0: number, x1: number) => [x0, -50, x1, -50, x1, 50, x0, 50];
 
-function cityWith(
-  water: number[][],
-  roads: { line: number[]; lanes: [number, number] }[] = [],
-  walls: number[][] = [],
-) {
+type Way = { line: number[]; lanes: [number, number]; y?: number[] };
+
+function cityWith(water: number[][], roads: Way[] = [], walls: number[][] = []) {
   const ground = createGround();
   ground.add('t', 0, 0, {
     heights: new Array(289).fill(0),
@@ -85,4 +83,28 @@ test('walls on three sides and a canal on the fourth shut one in, an ariq there 
   ];
   assert.equal(cityWith([strip(3, 13)], [], yard).shutIn!(0, 0), true);
   assert.equal(cityWith([strip(3, 4.5)], [], yard).shutIn!(0, 0), false);
+});
+
+test('a tunnel under the water and a high bridge over it lead nobody across at the ground', () => {
+  for (const y of [
+    [-6, -6],
+    [8, 8],
+  ]) {
+    const solids = cityWith([strip(3, 13)], [{ line: [-5, 0, 20, 0], lanes: [1, 1], y }]);
+    const { w } = go(solids, 4, EAST, { ...AHEAD, run: true });
+    assert.ok(w.x <= 3, `${y}: ${w.x}`);
+  }
+});
+
+test('a footway over a canal opens the way out of a yard, wherever along the bank it crosses', () => {
+  const yard = [
+    [-12, -30, 3, -30],
+    [-12, -30, -12, 30],
+    [-12, 30, 3, 30],
+  ];
+  // The canal runs on far past the yard's walls; its sides are one long stretch each.
+  const canal = [[3, -200, 13, -200, 13, 200, 3, 200]];
+  for (const at of [-21, 4, 27])
+    assert.equal(cityWith(canal, [{ line: [-2, at, 18, at], lanes: [0, 0] }], yard).shutIn!(0, 0), false, `${at}`);
+  assert.equal(cityWith(canal, [], yard).shutIn!(0, 0), true);
 });
