@@ -1213,6 +1213,40 @@ function box(type, x0, y0, z0, x1, y1, z1, colour = SURFACE[type][0]) {
     hi: [x1, y1, z1],
   };
 }
+/** The part of a polygon on one side of a plane across `axis`: above `limit` with `side` 1, below with -1. */
+const clip = (polygon, axis, limit, side) =>
+  polygon.flatMap((p, i) => {
+    const q = polygon[(i + 1) % polygon.length],
+      a = (p[axis] - limit) * side,
+      b = (q[axis] - limit) * side,
+      out = a >= 0 ? [p] : [];
+    if (a >= 0 !== b >= 0) out.push(p.map((v, k) => v + (a / (a - b)) * (q[k] - v)));
+    return out;
+  });
+
+/** Where the nose and the tail are in every 2 cm band of height near the middle: number plates are hung there. */
+export function faces({ P, I }) {
+  const face = [[], []];
+  for (let b = 0; b < 100; b++) {
+    face[0].push(-1e9);
+    face[1].push(-1e9);
+  }
+  // By the pieces of triangles inside each band: a flat bed or a bus's tail is a few large ones with no corner near
+  // the middle, and a slanted one must not reach out at every height as far as its farthest corner.
+  for (let i = 0; i < I.length; i += 3) {
+    const triangle = [0, 1, 2].map((c) => [0, 1, 2].map((k) => P[3 * I[i + c] + k])),
+      middle = clip(clip(triangle, 0, -0.24, 1), 0, 0.24, -1);
+    if (!middle.length) continue;
+    const y = middle.map((p) => p[1]);
+    for (let b = Math.max(0, Math.floor(Math.min(...y) / 0.02)); b <= Math.max(...y) / 0.02 && b < 100; b++)
+      for (const p of clip(clip(middle, 1, b * 0.02, 1), 1, (b + 1) * 0.02, -1)) {
+        face[0][b] = Math.max(face[0][b], p[2]);
+        face[1][b] = Math.max(face[1][b], -p[2]);
+      }
+  }
+  return face;
+}
+
 /** Labo is the front of a Damas with a flat bed: everything behind the front doors is cut off, the cab is closed and the bed is built. */
 function pickup(body, W, cut) {
   const out = [],
@@ -1481,20 +1515,7 @@ if (!isMainThread && workerData?.want) {
     I: Uint32Array.from(I),
   };
   const skin = shell(whole, 0.034 * Math.max(1, spec.size[0] / 6));
-  // Where the nose and the tail are at every height near the middle: number plates are hung there.
-  const face = [[], []];
-  for (let b = 0; b < 100; b++) {
-    face[0].push(-1e9);
-    face[1].push(-1e9);
-  }
-  for (const v of new Set(mesh.I))
-    if (Math.abs(mesh.P[3 * v]) < 0.24) {
-      const b = Math.floor(mesh.P[3 * v + 1] / 0.02);
-      if (b >= 0 && b < 100) {
-        face[0][b] = Math.max(face[0][b], mesh.P[3 * v + 2]);
-        face[1][b] = Math.max(face[1][b], -mesh.P[3 * v + 2]);
-      }
-    }
+  const face = faces(mesh);
   parentPort.postMessage({
     sign,
     before: mesh.before,

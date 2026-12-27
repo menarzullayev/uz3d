@@ -18,6 +18,9 @@ const HIGH = 7; // ceiling of the stair hall and the corridor
 const CORRIDOR = { from: -57, to: -HALF, north: -3, south: 23 };
 const GATES = [-55.5, -54, -52.5]; // ticket gates across the corridor
 const GATE_Z = 12;
+const DESK = { deep: 1.3, z: [16.6, 18.8] };
+/** The hanging clock: its middle over the floor's zero, where the spec's `clock` and `towers` put the hands. */
+const CLOCK = { at: [-54, 9], height: 6.7 };
 
 /** Six of the portraits, with the photo each is cut from: centre and radius of the disc in pixels. */
 const MEDALLIONS = [
@@ -197,26 +200,272 @@ function hall(k) {
       [0, 0, z],
     );
 
-  // The corridor to the street door: marble with a blue band, ticket gates, the way out.
+  corridor(k, floor, wall);
+}
+
+/**
+ * The corridor to the street door: marble slabs over a granite floor, the gate posts and what one passes by.
+ * Flat layers lie at least 1 cm apart: positions are stored to about 7 mm over the hall's length.
+ */
+function corridor(k, floor, wall) {
   const { from, to, north, south } = CORRIDOR;
-  floor(from, north, to, south, STAIR.up, '#8f8d87');
+  const y = STAIR.up;
+  floor(from, north, to, south, y, '#8f8d87');
   floor(from, north, to, south, HIGH, '#d4d2cb', 'down');
+  // The corners are darker, on the floor and on the ceiling: baked shade, no lamps.
+  for (const [w, under, over, lift] of [
+    [0.35, '#84827c', '#c6c4bd', 0.01],
+    [0.12, '#72706b', '#b0ada6', 0.02],
+  ])
+    for (const [x0, z0, x1, z1] of [
+      [from, north, from + w, south],
+      [to - w, STAIR.half, to, south],
+      [from, north, to, north + w],
+      [from, south - w, to, south],
+    ]) {
+      floor(x0, z0, x1, z1, y + lift, under);
+      floor(x0, z0, x1, z1, HIGH - lift, over, 'down');
+    }
+  // Dark granite lines, as on the platform.
+  const inset = 0.6;
+  for (const x of [from + inset, to - inset - 0.18])
+    floor(x, north + inset, x + 0.18, south - inset, y + 0.03, '#3b3b3d');
+  for (let z = north + inset; z < south - inset; z += (south - north - 2 * inset - 0.18) / 6)
+    floor(from + inset + 0.18, z, to - inset - 0.18, z + 0.18, y + 0.03, '#3b3b3d');
+
   for (const [face, at, a, b] of [
     ['+x', from, north, south],
     ['-x', to, STAIR.half, south],
     ['+z', north, from, to],
     ['-z', south, from, to],
   ]) {
-    wall(face, at, a, b, STAIR.up, HIGH, '#dcd9d1');
-    wall(face, at + (face[0] === '+' ? 0.012 : -0.012), a, b, STAIR.up + 1.15, STAIR.up + 1.45, '#2a55b4');
+    const on = (depth) => at + (face[0] === '+' ? depth : -depth);
+    wall(face, at, a, b, y, HIGH, '#dcd9d1');
+    wall(face, on(0.01), a, b, y, y + 0.2, '#4a4946');
+    for (let u = a + 1.5; u < b - 0.3; u += 1.5)
+      wall(face, on(0.01), u - 0.01, u + 0.01, y + 0.2, HIGH - 0.25, '#b7b4ac');
+    wall(face, on(0.01), a + 0.3, b - 0.3, y + 2.05, y + 2.07, '#b7b4ac');
+    for (const u of [a, b - 0.3]) wall(face, on(0.01), u, u + 0.3, y + 0.2, HIGH - 0.25, '#c6c3bb');
+    wall(face, on(0.01), a, b, HIGH - 0.25, HIGH, '#c3c0b9');
+    wall(face, on(0.02), a, b, HIGH - 0.08, HIGH, '#aeaba4');
+    wall(face, on(0.03), a, b, y + 1.15, y + 1.45, '#2a55b4');
   }
   for (let z = 1; z < south; z += 5) k.box(2.4, 0.07, 0.3, '#fdfbf0', [(from + to) / 2, HIGH - 0.07, z]);
   for (const x of GATES) {
-    k.box(0.3, 1.05, 1.2, '#a8abb0', [x, STAIR.up, GATE_Z]);
-    k.box(0.12, 0.02, 0.12, '#38c060', [x, STAIR.up + 1.05, GATE_Z + 0.45]);
+    k.box(0.3, 1.05, 1.2, '#a8abb0', [x, y, GATE_Z]);
+    k.box(0.12, 0.02, 0.12, '#38c060', [x, y + 1.05, GATE_Z + 0.45]);
   }
-  k.text('KOSMONAVTLAR', 0.42, '#1c2f86', [(from + to) / 2, STAIR.up + 2.2, north + 0.014], FACE['+z']);
-  k.text('CHIQISH', 0.4, '#1f7a3c', [from + 0.014, STAIR.up + 2.2, 21], FACE['+x']);
+  k.text('KOSMONAVTLAR', 0.42, '#1c2f86', [(from + to) / 2, y + 2.2, north + 0.02], FACE['+z']);
+  k.text('CHIQISH', 0.4, '#1f7a3c', [from + 0.02, y + 2.2, 21], FACE['+x']);
+
+  // Posters and the map of the lines, on the two long walls.
+  poster(k, wall, '+x', from, 9.5, 'KOSMOS', '#14235c', rocket);
+  poster(k, wall, '-x', to, 8, 'NAVRÖZ', '#2e7d5b', sun);
+  poster(k, wall, '-x', to, 18, 'METRO 1977', '#8c2f2f', train);
+  lines(k, wall, from, 5);
+  cashDesk(k, wall);
+
+  // The clock hangs beyond the gates; its hands are the game's, with the real time (`clock` in the spec).
+  const [cx, cz] = CLOCK.at;
+  k.box(0.06, HIGH - CLOCK.height - 0.25, 0.06, '#34343a', [cx, CLOCK.height + 0.25, cz]);
+  k.box(0.5, 0.5, 0.5, '#34343a', [cx, CLOCK.height - 0.25, cz]);
+  for (let side = 0; side < 4; side++) {
+    const turn = (side * Math.PI) / 2;
+    const out = (d) => [cx + Math.sin(turn) * d, CLOCK.height, cz + Math.cos(turn) * d];
+    k.add(new THREE.CircleGeometry(0.22, 20), '#f4f2ea', out(0.256), [0, turn, 0]);
+    k.add(new THREE.RingGeometry(0.17, 0.2, 12, 1), '#1c2f86', out(0.266), [0, turn, 0]);
+  }
+}
+
+/** A point on the wall `face` at `at`: `u` metres along it, `depth` in front of it. */
+const onWall = (face, at, u, y, depth) => {
+  const d = at + (face[0] === '+' ? depth : -depth);
+  return face.endsWith('x') ? [d, y, u] : [u, y, d];
+};
+
+/** A framed poster above the blue band: its picture is drawn by `art` around its own middle. */
+function poster(k, wall, face, at, u, title, colour, art) {
+  const on = (depth) => at + (face[0] === '+' ? depth : -depth);
+  const y = STAIR.up;
+  wall(face, on(0.025), u - 0.66, u + 0.66, y + 1.52, y + 2.88, '#2c2c2e');
+  wall(face, on(0.035), u - 0.6, u + 0.6, y + 1.58, y + 2.82, colour);
+  // A long title is written smaller, to stay inside the frame.
+  const size = Math.min(0.15, 1.1 / (title.length * 0.93));
+  k.text(title, size, '#f4f2ea', onWall(face, at, u, y + 2.66, 0.045), FACE[face]);
+  // `layer` 0 lies on the poster's ground, each further one a centimetre in front.
+  art(k, (layer = 0) => onWall(face, at, u, y + 2.05, 0.045 + layer * 0.01), FACE[face]);
+}
+
+function rocket(k, at, turn) {
+  const shape = (points, colour) => k.face(points, colour, at(), turn);
+  for (const [x, y] of [
+    [-0.45, 0.3],
+    [0.4, 0.22],
+    [-0.3, -0.05],
+    [0.46, -0.3],
+    [-0.45, -0.38],
+    [0.25, 0.4],
+  ])
+    shape(
+      [
+        [x - 0.025, y],
+        [x, y - 0.025],
+        [x + 0.025, y],
+        [x, y + 0.025],
+      ],
+      '#ffe9a8',
+    );
+  shape(
+    [
+      [-0.11, -0.2],
+      [0.11, -0.2],
+      [0.11, 0.18],
+      [0, 0.4],
+      [-0.11, 0.18],
+    ],
+    '#e8e6df',
+  );
+  for (const side of [-1, 1])
+    shape(
+      [
+        [side * 0.11, -0.2],
+        [side * 0.24, -0.33],
+        [side * 0.11, 0],
+      ].sort(() => side),
+      '#c4161c',
+    );
+  shape(
+    [
+      [-0.07, -0.21],
+      [0, -0.45],
+      [0.07, -0.21],
+    ],
+    '#f0902c',
+  );
+}
+
+function sun(k, at, turn) {
+  const high = at();
+  high[1] += 0.12;
+  k.add(new THREE.CircleGeometry(0.2, 16), '#f6c945', high, turn);
+  k.add(new THREE.RingGeometry(0.25, 0.32, 16), '#f0902c', high, turn);
+  k.face(
+    [
+      [-0.6, -0.47],
+      [0.6, -0.47],
+      [0.6, -0.2],
+      [0.1, -0.33],
+      [-0.6, -0.14],
+    ],
+    '#1d5c3f',
+    at(1),
+    turn,
+  );
+  for (const x of [-0.3, 0, 0.3])
+    k.face(
+      [
+        [x - 0.07, -0.2],
+        [x + 0.07, -0.2],
+        [x + 0.09, -0.04],
+        [x + 0.03, -0.11],
+        [x, -0.03],
+        [x - 0.03, -0.11],
+        [x - 0.09, -0.04],
+      ],
+      '#d8323a',
+      at(2),
+      turn,
+    );
+}
+
+function train(k, at, turn) {
+  const box = (x0, y0, x1, y1, colour, layer) =>
+    k.face(
+      [
+        [x0, y0],
+        [x1, y0],
+        [x1, y1],
+        [x0, y1],
+      ],
+      colour,
+      at(layer),
+      turn,
+    );
+  box(-0.52, -0.3, 0.52, 0.22, '#d9e2ea', 0);
+  box(-0.52, -0.16, 0.52, -0.06, '#2a55b4', 1);
+  for (const x of [-0.45, -0.18, 0.09, 0.3]) box(x, 0.0, x + 0.17, 0.16, '#24303c', 1);
+  for (const x of [-0.38, 0.22]) box(x, -0.38, x + 0.16, -0.3, '#1d1d1d', 0);
+  box(-0.6, -0.42, 0.6, -0.38, '#c9b06a', 0);
+}
+
+/** The three lines of the metro, on the west wall beyond the gates. */
+function lines(k, wall, at, u) {
+  const y = STAIR.up;
+  wall('+x', at + 0.025, u - 1.35, u + 1.35, y + 1.52, y + 2.92, '#1c2f86');
+  wall('+x', at + 0.035, u - 1.3, u + 1.3, y + 1.57, y + 2.87, '#f4f2ea');
+  k.text('METRO', 0.16, '#1c2f86', [at + 0.045, y + 2.73, u], FACE['+x']);
+  // On a wall that faces +x one reads towards -z: `a` runs to the reader's right, `b` upwards from the middle.
+  const spot = (a, b, depth) => [at + depth, y + 2.12 + b, u - a];
+  for (const [colour, depth, stations] of [
+    [
+      '#d0342c',
+      0.045,
+      [
+        [-1.1, -0.45],
+        [-0.55, -0.05],
+        [0, 0.05],
+        [0.5, 0.2],
+        [1.1, 0.42],
+      ],
+    ],
+    [
+      '#2a55b4',
+      0.055,
+      [
+        [-1.1, 0.35],
+        [-0.5, 0.25],
+        [0, -0.15],
+        [0.55, -0.3],
+        [1.1, -0.32],
+      ],
+    ],
+    [
+      '#2e8b4a',
+      0.065,
+      [
+        [-0.2, 0.45],
+        [0.2, 0.3],
+        [0.25, -0.15],
+        [0.15, -0.5],
+      ],
+    ],
+  ]) {
+    for (const [i, [a, b]] of stations.entries()) {
+      k.add(new THREE.CircleGeometry(0.045, 8), colour, spot(a, b, depth), FACE['+x']);
+      if (!i) continue;
+      const [pa, pb] = stations[i - 1];
+      const stroke = new THREE.PlaneGeometry(Math.hypot(a - pa, b - pb), 0.04).rotateZ(Math.atan2(b - pb, a - pa));
+      k.add(stroke, colour, spot((a + pa) / 2, (b + pb) / 2, depth), FACE['+x']);
+    }
+  }
+  // Where one stands.
+  k.add(new THREE.RingGeometry(0.06, 0.1, 12), '#1d1d20', spot(0.55, -0.3, 0.07), FACE['+x']);
+}
+
+/** The cash desk: a counter under a window, against the west wall beside the door. */
+function cashDesk(k, wall) {
+  const y = STAIR.up;
+  const [x0, x1, z0, z1] = [CORRIDOR.from, CORRIDOR.from + DESK.deep, ...DESK.z];
+  const [mid, long] = [(z0 + z1) / 2, z1 - z0];
+  const x = (x0 + x1) / 2;
+  k.box(DESK.deep, 1.05, long, '#5d7f96', [x, y, mid]);
+  k.box(DESK.deep + 0.12, 0.06, long + 0.06, '#d6d4cc', [x + 0.04, y + 1.05, mid]);
+  for (const z of [z0 + 0.05, mid, z1 - 0.05]) k.box(0.08, 1.05, 0.08, '#34343a', [x1 - 0.04, y + 1.11, z]);
+  wall('+x', x1 - 0.06, z0, z1, y + 1.11, y + 2.16, '#9fc6d8');
+  wall('+x', x1 - 0.045, mid - long / 4 - 0.22, mid - long / 4 + 0.22, y + 1.11, y + 1.4, '#24303c');
+  k.box(DESK.deep, 0.36, long, '#1c2f86', [x, y + 2.16, mid]);
+  k.text('KASSA', 0.2, '#ffffff', [x1 + 0.012, y + 2.34, mid], FACE['+x']);
+  for (const z of [z0, z1]) wall(z === z0 ? '-z' : '+z', z, x0, x1, y + 1.11, y + 2.16, '#5d7f96');
 }
 
 /** The street entrance: a marble parapet around the stair, the station's name and the red letter M. Door at 0, 0. */
@@ -365,7 +614,15 @@ export function place(inside, door) {
     corridor(from, to, north - thin, north + thin),
     corridor(from, to, south - thin, south + thin),
     ...GATES.map((x) => corridor(x - 0.15, x + 0.15, GATE_Z - 0.6, GATE_Z + 0.6)),
+    corridor(from, from + DESK.deep, ...DESK.z),
   ];
+  // Two leaves close each way between the gate posts, and between the outer ones and the walls.
+  const posts = [from - 0.15, ...GATES, to + 0.15];
+  const gates = posts.slice(1).map((next, i) => {
+    const [a, b] = [posts[i] + 0.15, next - 0.15];
+    const [gx, gz] = world((a + b) / 2, GATE_Z);
+    return { x: gx, y: round(inside.ground + up + 0.75), z: gz, yaw: round(turn), width: round(b - a) };
+  });
   const parapet = [
     [-2.4, -2, -7.4, 0],
     [2, 2.4, -7.4, 0],
@@ -394,5 +651,6 @@ export function place(inside, door) {
     ],
     decks,
     walls,
+    gates,
   };
 }

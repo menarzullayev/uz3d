@@ -61,11 +61,11 @@ export function page(results, { commit, date }) {
   ].join('\n');
 }
 
-/** The packed size of every built script against the budget, in KB. */
+/** The packed size of every built script and binary against the budget, in KB. */
 export function scripts(dist, budget) {
   const packed = fs
     .readdirSync(dist, { recursive: true })
-    .filter((f) => f.endsWith('.js'))
+    .filter((f) => /\.(js|wasm)$/.test(f))
     .reduce((sum, f) => sum + zlib.gzipSync(fs.readFileSync(path.join(dist, f))).length, 0);
   const kb = Math.round(packed / 1000);
   return { ok: kb <= budget, said: `scripts, packed: ${kb} KB of ${budget}` };
@@ -128,6 +128,12 @@ if (process.argv[1] === import.meta.filename) {
         ? ['node', 'deploy/staging.mjs', 'load', seconds]
         : ['node', 'tools/load/load.mjs', '--players', players, '--seconds', seconds],
       skip: unless('load'),
+    },
+    // the newest backup is restored for real, into a database that is thrown away
+    {
+      name: 'restore drill',
+      command: ['node', 'deploy/staging.mjs', 'drill'],
+      skip: unless('drill') || (!staging && 'no test server'),
     },
     // every line each night, not once a week
     { name: 'phone', command: ['node', 'tools/phone/bench.mjs', '--weekly', '--days=0'], skip: phone },

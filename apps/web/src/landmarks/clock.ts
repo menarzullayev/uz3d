@@ -6,6 +6,8 @@ export interface Dials {
   clock: { height: number; out: number; radius: number };
   /** Tower axes as [x, z] from the landmark's anchor. */
   towers: [number, number][];
+  /** A clock that does not strike the hours. */
+  silent?: boolean;
 }
 
 /** Tashkent is five hours ahead of UTC all year. */
@@ -27,7 +29,10 @@ export const struck = (ms: number) => ms % 3_600_000 < 60_000;
 export function createHands({ clock, towers }: Dials) {
   const group = new THREE.Group();
   const material = new THREE.MeshBasicMaterial({ color: 0x14100d });
-  const hand = (w: number, length: number) => new THREE.BoxGeometry(w, length, 0.02).translate(0, length / 2 - 0.12, 0);
+  // The tower dials are 1.3 m in radius; a smaller clock has thinner hands with shorter tails.
+  const fine = Math.min(1, clock.radius / 1.3);
+  const hand = (w: number, length: number) =>
+    new THREE.BoxGeometry(w * fine, length, 0.02 * fine).translate(0, length / 2 - 0.12 * fine, 0);
   const [short, long] = [hand(0.13, clock.radius * 0.65), hand(0.08, clock.radius * 0.95)];
   const hours: THREE.Mesh[] = [];
   const minutes: THREE.Mesh[] = [];
@@ -39,8 +44,8 @@ export function createHands({ clock, towers }: Dials) {
       face.rotation.y = turn;
       const h = new THREE.Mesh(short, material);
       const m = new THREE.Mesh(long, material);
-      h.position.z = 0.03;
-      m.position.z = 0.06;
+      h.position.z = 0.03 * fine;
+      m.position.z = 0.06 * fine;
       face.add(h, m);
       hours.push(h);
       minutes.push(m);

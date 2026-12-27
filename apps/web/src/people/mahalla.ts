@@ -6,6 +6,7 @@ import { tashkentHour } from '../../../game/src/life/walkers.ts';
 import type { Crowd, Person } from './crowd.ts';
 import type { Box } from './foot.ts';
 import { type Kind, lookFor, random } from './looks.ts';
+import { unseen } from './pedestrians.ts';
 
 export interface Spot {
   id: number;
@@ -218,9 +219,9 @@ const tandir = () =>
 
 export interface Options {
   tier: keyof typeof PEOPLE;
-  /** The time in ms, and the hour of the day when it is forced. */
+  /** The time in ms, and the city's hour of the day; by the clock of Tashkent when not given. */
   now?: () => number;
-  hour?: number;
+  hour?: () => number;
   winter?: boolean;
 }
 export interface Land {
@@ -234,7 +235,7 @@ export function startMahalla(
   crowd: Pick<Crowd, 'add' | 'remove'>,
   land: Land,
   camera: THREE.Camera,
-  { tier, now = Date.now, hour, winter = false }: Options,
+  { tier, now = Date.now, hour = () => tashkentHour(now()), winter = false }: Options,
 ) {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
   const meshes = { choyxona: choyxona(), tandir: tandir() };
@@ -259,6 +260,8 @@ export function startMahalla(
   let near: Spot[] = [];
   const there = new Map<number, Person[]>();
   let due = 0;
+  /** By spot within reach: whether it has its company, as the hour had it when nobody could have seen it change. */
+  let kept = new Map<number, boolean>();
   const M = new THREE.Matrix4();
   const Q = new THREE.Quaternion();
   const UP = new THREE.Vector3(0, 1, 0);
@@ -298,10 +301,21 @@ export function startMahalla(
       mesh.instanceMatrix.needsUpdate = true;
     }
     const [radius, most] = PEOPLE[tier];
-    const h = hour ?? tashkentHour(now());
+    const h = hour();
+    // As the passers-by: a table fills and empties by the hour only where nobody sees it happen. One that has just come
+    // within reach has what the hour says.
+    const hidden = unseen(camera, radius * 0.75);
+    const reach = near.filter((s) => away(s) < radius);
+    kept = new Map(
+      reach.map((s) => {
+        const due = open(s.kind, h);
+        const is = kept.get(s.id);
+        return [s.id, is === undefined || (is !== due && hidden(s.x, land.floor(s.x, s.z), s.z)) ? due : is];
+      }),
+    );
     const busy = new Map(
-      near
-        .filter((s) => away(s) < radius && open(s.kind, h))
+      reach
+        .filter((s) => kept.get(s.id))
         .slice(0, most)
         .map((s) => [s.id, s]),
     );

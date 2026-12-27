@@ -34,6 +34,13 @@ const PADS: Record<string, keyof Keys> = { w: 'forward', s: 'back', a: 'left', d
 
 const LOOK_KEY = 'uz3d.look';
 
+declare module '../engine/feature.ts' {
+  interface Events {
+    /** The person went into a place (its code) or out of it (undefined). */
+    'place:change': string | undefined;
+  }
+}
+
 /** The button's picture, by the number of the gesture. */
 const PICTURES = ['👋', '👋', '🙏', '🧘', '💃'];
 
@@ -49,6 +56,7 @@ export function startOnFoot(
   const player = ctx.use('player');
   const world = ctx.use('world');
   const fleet = ctx.use('fleet');
+  const cars = ctx.use('solidCars');
   const winter = winterAt(ctx.params.get('season'), Date.now());
   // What was worn last time, or what suits the season. ?me=worker wins over both.
   const asked = (ctx.params.get('me') ?? read(LOOK_KEY)) as Kind | null;
@@ -78,7 +86,7 @@ export function startOnFoot(
   const solids = solid((near, x, z) => {
     near(own());
     furniture?.(near, x, z);
-    const { matrices, count } = world.cars;
+    const { matrices, count, size } = cars;
     for (let i = 0; i < count; i++) {
       const m = i * 16;
       if (Math.abs(matrices[m + 12] - x) > 8 || Math.abs(matrices[m + 14] - z) > 8) continue;
@@ -86,8 +94,8 @@ export function startOnFoot(
         x: matrices[m + 12],
         z: matrices[m + 14],
         yaw: Math.atan2(matrices[m + 8], matrices[m + 10]),
-        halfWidth: fleet.size[i * 3],
-        halfLength: fleet.size[i * 3 + 2],
+        halfWidth: size[i * 3],
+        halfLength: size[i * 3 + 2],
       });
     }
   });
@@ -102,6 +110,11 @@ export function startOnFoot(
   const held = new Set<keyof Keys>();
   /** The place one is inside of, with its own floor and walls instead of the city's. */
   let inside: { place: Place; solids: ReturnType<typeof solidsOf> } | undefined;
+  /** Whoever makes sound or draws the street hears when it gets far. */
+  function setInside(next: typeof inside) {
+    if (next?.place.code !== inside?.place.code) ctx.emit('place:change', next?.place.code);
+    inside = next;
+  }
 
   const button = document.createElement('button');
   button.type = 'button';
@@ -167,6 +180,11 @@ export function startOnFoot(
   };
   /** The camera goes straight to its next place, not through the ground on the way. */
   let cut = false;
+  // A short dark moment at a door hides the jump from one side to the other.
+  const veil = document.createElement('div');
+  veil.style.cssText = 'position:fixed;inset:0;background:#000;pointer-events:none;opacity:0';
+  document.body?.append(veil);
+  let dark = 0;
   let shown = '';
   function offer() {
     at = state === 'foot' && w.grounded ? doorAt(places, inside?.place, w.x, w.y, w.z) : undefined;
@@ -189,15 +207,24 @@ export function startOnFoot(
     const { place, door } = at;
     gesticulate(0);
     if (inside) {
-      inside = undefined;
+      setInside(undefined);
       const { x, z, yaw } = door.street;
       w = walker(x, solids.floor(x, z), z, yaw);
     } else {
       const { x, y, z, yaw } = door.inside;
-      inside = { place, solids: solidsOf(place, y) };
+      const solids = solidsOf(place, y);
+      setInside({ place, solids });
       w = walker(x, y, z, yaw);
+      // A step or two in, so that the camera has room behind; the way out stays within reach (REACH).
+      for (let d = 0.2; d <= 1.2; d += 0.2) {
+        const [px, pz] = [x + Math.sin(yaw) * d, z + Math.cos(yaw) * d];
+        const [qx, qz] = solids.push(px, pz, 0.3);
+        if (Math.hypot(qx - px, qz - pz) > 0.01) break;
+        [w.x, w.z] = [px, pz];
+      }
     }
     cut = true;
+    dark = 1;
     report();
     offer();
     enter.blur();
@@ -236,7 +263,7 @@ export function startOnFoot(
   function seat() {
     if (me) crowd.remove(me);
     me = undefined;
-    inside = undefined;
+    setInside(undefined);
     state = 'car';
     held.clear();
     player.position.set(car.x, car.y, car.z);
@@ -263,7 +290,7 @@ export function startOnFoot(
     if (state === 'car') leave();
     w = walker(place.x, place.y, place.z, place.yaw);
     const found = placeAt(places, place.x, place.y, place.z);
-    inside = found && { place: found, solids: solidsOf(found, place.y) };
+    setInside(found && { place: found, solids: solidsOf(found, place.y) });
     if (me) me.action = undefined;
     else me = crowd.add(look, { position: new THREE.Vector3(w.x, w.y, w.z), yaw: w.yaw });
     state = 'foot';
@@ -332,6 +359,10 @@ export function startOnFoot(
   const gaze = new THREE.Vector3();
   const frame = (dt: number) => {
     shut -= dt;
+    if (dark > 0) {
+      dark = Math.max(0, dark - dt / 0.4);
+      veil.style.opacity = String(dark);
+    }
     if (state === 'car' || !me) return;
     if (state === 'foot') {
       const keys = Object.fromEntries(Object.values(KEYS).map((k) => [k, held.has(k)])) as unknown as Keys;
@@ -353,6 +384,8 @@ export function startOnFoot(
       behind(want);
       ahead(gaze);
     } else {
+      /** How much closer than 2 m the wall behind has pushed the camera. */
+      let cramped = 0;
       if (inside) {
         // Back from the person as far as the first wall: the camera stays in the place.
         let [x, z] = [w.x, w.z];
@@ -362,15 +395,19 @@ export function startOnFoot(
           if (Math.hypot(qx - px, qz - pz) > 0.01) break;
           [x, z] = [px, pz];
         }
+        // A wall close behind: higher up, looking down at the person.
+        cramped = Math.max(0, 2 - Math.hypot(x - w.x, z - w.z));
+        const high = w.y + 2.1 + cramped * 0.4;
         // Over the stairs behind, not under them.
         const stair = inside.solids.highest(x, z, w.y + 2.1);
-        want.set(x, Number.isFinite(stair) ? Math.max(w.y + 2.1, stair + 1) : w.y + 2.1, z);
+        want.set(x, Number.isFinite(stair) ? Math.max(high, stair + 1) : high, z);
       } else {
         const [x, z] = walls.push(w.x - Math.sin(w.look) * 4, w.z - Math.cos(w.look) * 4, 0.3);
         // Not inside the hill behind.
         want.set(x, Math.max(w.y + 2.1, solids.floor(x, z, w.y) + 1), z);
       }
-      gaze.set(w.x + Math.sin(w.look), w.y + 1.25, w.z + Math.cos(w.look));
+      const reach = 1 - cramped * 0.3;
+      gaze.set(w.x + Math.sin(w.look) * reach, w.y + 1.25, w.z + Math.cos(w.look) * reach);
     }
     const near = cut ? 1 : 1 - Math.exp(-dt * 10);
     cut = false;

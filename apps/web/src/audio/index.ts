@@ -82,8 +82,10 @@ const audio: Feature = {
   update(dt, ctx) {
     const player = ctx.find('player');
     if (!synth || !player) return;
-    synth.update(player.speed, gas, motorOf(player.car), dt);
-    city?.update(cityMix(player.position, player.speed), dt);
+    // on foot the walking keys are not the pedal
+    if (player.onFoot) synth.off();
+    else synth.update(player.speed, gas, motorOf(player.car), dt);
+    city?.update(cityMix(player.position, player.speed, ctx.stage.day.dark.value), dt);
   },
 };
 

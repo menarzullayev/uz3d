@@ -33,7 +33,12 @@ function game(outlines: number[][] = [], places: unknown[] = []) {
     KeyboardEvent: Key,
     document: {
       createElement: () => {
-        const b = { label: '', blur() {}, setAttribute: (_: string, value: string) => void (b.label = value) };
+        const b = {
+          label: '',
+          style: {} as { opacity?: string; cssText?: string },
+          blur() {},
+          setAttribute: (_: string, value: string) => void (b.label = value),
+        };
         made.push(b);
         return b;
       },
@@ -45,14 +50,19 @@ function game(outlines: number[][] = [], places: unknown[] = []) {
   const camera = new THREE.PerspectiveCamera();
   const player = { position: new THREE.Vector3(), yaw: 0, speed: 0, car: 'cobalt', onFoot: false, flags: 0 };
   /** One parked car of the city, not there until a test says so. */
-  const cars = { matrices: new Float32Array(16), count: 0 };
+  const cars = { matrices: new Float32Array(16), count: 0, size: new Float32Array([0.87, 1.5, 2.24]) };
   const services: Record<string, unknown> = {
     player,
     world: { outlines, trunks: [], cars },
     fleet: { info: { cobalt: { width: 1.74, length: 4.47 } }, size: new Float32Array([0.87, 1.5, 2.24]) },
+    // What one walks into: here the painted car, the one car there is.
+    solidCars: cars,
   };
   const events = new Map<string, (place?: object) => void>();
+  /** What the feature has told the others. */
+  const sent: unknown[] = [];
   const ctx = {
+    emit: (name: string, value: unknown) => void sent.push([name, value]),
     stage: { camera },
     params: new URLSearchParams(),
     use: (name: string) => services[name],
@@ -82,7 +92,7 @@ function game(outlines: number[][] = [], places: unknown[] = []) {
     }
   };
   const send = (e: Event) => void target.dispatchEvent(e);
-  return { camera, player, people, carKeys, cars, press, send, play, events, made, window, ui };
+  return { camera, player, people, carKeys, cars, press, send, play, events, made, window, ui, sent };
 }
 
 test('K changes clothes on foot and not in the car', () => {
@@ -110,6 +120,20 @@ test('on foot `player` is the person, the camera follows, and the car keeps its 
   assert.deepEqual(g.player.position.toArray(), me.position.toArray());
   assert.ok(g.camera.position.distanceTo(me.position) < 5, `camera ${g.camera.position.z}`);
   assert.ok([...buttons.values()].every((b) => b.off));
+});
+
+test('somebody on foot walks into the solid cars, not through them', () => {
+  const g = game();
+  // A car across the way, 4 m ahead: the server's, or a painted one; the walker is not told which.
+  g.cars.count = 1;
+  g.cars.matrices.set([0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 4, 1]);
+  g.cars.size.set([0.9, 1.5, 3]);
+  g.press('KeyG');
+  g.play(1);
+  g.press('KeyW');
+  g.play(6);
+  const [me] = g.people;
+  assert.ok(me.position.z > 1 && me.position.z < 3.2, `walked ${me.position.z}`);
 });
 
 test('getting in puts `player` back into the car', () => {
@@ -230,6 +254,12 @@ test('N goes in at a door and out again; inside there is no car to get into', ()
   g.press('KeyN');
   g.play(0.1);
   assert.equal(g.player.position.y, -8);
+  assert.deepEqual(g.sent, [['place:change', 'room']]);
+  assert.ok(Math.abs(g.player.position.z - 1.2) < 0.01, `a step into the room: ${g.player.position.z}`);
+  const veil = g.made.at(-1) as { style?: { opacity?: string } };
+  assert.ok(Number(veil.style!.opacity) > 0.5, `dark as one steps through: ${veil.style!.opacity}`);
+  g.play(0.5);
+  assert.equal(veil.style!.opacity, '0');
   // The camera is in the room too, at once.
   assert.ok(g.camera.position.y < -5 && Math.abs(g.camera.position.z) < 5, `${g.camera.position.toArray()}`);
   assert.match(button.textContent!, /foot\.goOut/);
@@ -246,6 +276,12 @@ test('N goes in at a door and out again; inside there is no car to get into', ()
   g.press('KeyW', 'keyup');
   assert.ok(g.player.position.z > 4 && g.player.position.z < 4.8, `${g.player.position.z}`);
   assert.equal(button.hidden, true);
+  // Backed flat against a wall, the head is still in the picture.
+  g.events.get('net:place')!({ x: 0, y: -8, z: -4.7, yaw: 0, onFoot: true });
+  g.play(1);
+  g.camera.updateMatrixWorld();
+  const head = new THREE.Vector3(0, -8 + 1.65, -4.7).project(g.camera);
+  assert.ok(Math.abs(head.x) < 1 && Math.abs(head.y) < 1 && head.z < 1, `${head.toArray()}`);
   // The server puts the player back by the door: still inside.
   g.events.get('net:place')!({ onFoot: true, x: 0, y: -8, z: 0, yaw: 0 } as never);
   g.press('KeyN');
