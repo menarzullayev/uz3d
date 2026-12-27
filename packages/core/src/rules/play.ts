@@ -228,6 +228,10 @@ export function createPlay(o: PlayOptions) {
       fuel: job.fuel,
       ...limit(job, now),
       ...(job.kind === 'delivery' ? { fragile: job.fragile, condition: Math.round(job.condition) } : {}),
+      // The second parcel is told of once the first is loaded.
+      ...(job.side && job.state === 'picked_up'
+        ? { side: { at: job.side.at, fare: job.side.fare, taken: job.side.taken } }
+        : {}),
       ...(job.legs.length > 1 ? { stop: job.leg + 1, stops: job.legs.length } : {}),
       ...(job.kind === 'bus' ? { passengers: job.passengers } : {}),
       ...(job.place ? { place: job.place } : {}),

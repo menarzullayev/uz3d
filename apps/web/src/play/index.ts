@@ -10,6 +10,7 @@ import { createAlbum } from './album.ts';
 import { clock, createJam } from './ask.ts';
 import { createEstateCard } from './estate.ts';
 import { DRIVE_FIRST, stageOf } from './first.ts';
+import { createRemarks } from './remarks.ts';
 import { onRoad, ribbon } from './ribbon.ts';
 import { createShopCard } from './shop.ts';
 import { createFriendsCard } from './social.ts';
@@ -135,6 +136,7 @@ const play: Feature = {
     let moved = 0;
     let deadline = 0;
     const jam = createJam();
+    const remarks = createRemarks();
     let toastUntil = 0;
     const say = (message: string) => {
       toast.textContent = message;
@@ -150,10 +152,18 @@ const play: Feature = {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 60, 12, 1, true), beam);
     post.position.y = 30;
     marker.add(ring, post);
+    /** Where the second parcel of a delivery waits. */
+    const gift = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false, fog: false });
+    gift.color.set(0xffc53d);
+    const second = new THREE.Group();
+    second.add(new THREE.Mesh(ring.geometry, gift), new THREE.Mesh(post.geometry, gift));
+    second.children[0].rotation.x = -Math.PI / 2;
+    second.children[0].position.y = 0.35;
+    second.children[1].position.y = 30;
     const line = new THREE.Mesh(new THREE.BufferGeometry(), road);
     line.frustumCulled = false;
-    marker.visible = line.visible = false;
-    ctx.stage.scene.add(marker, line);
+    marker.visible = line.visible = second.visible = false;
+    ctx.stage.scene.add(marker, line, second);
 
     /** Money waiting in one's buildings: the button that hides "collect" says so, or nobody finds it. */
     let owed = 0;
@@ -165,6 +175,7 @@ const play: Feature = {
       panel.dataset.stage = stageOf(goal?.step, on, moved);
       marker.visible = line.visible = on || !!guide;
       way.hidden = !on && !guide;
+      second.visible = on && !!job!.side && !job!.side.taken;
       stop.hidden = on;
       stop.setAttribute('aria-label', t('play.way.stop'));
       cancel.hidden = !on;
@@ -187,6 +198,8 @@ const play: Feature = {
       if (j.stops && j.state !== 'done') note += ` ${t('play.stop', { stop: j.stop ?? 1, stops: j.stops })}`;
       if (j.passengers) note += ` ${t('play.passengers', { passengers: j.passengers })}`;
       if (j.fuel) note += ` ${t('play.fuel', { fuel: j.fuel })}`;
+      if (j.side && j.state === 'picked_up')
+        note += ` ${t(j.side.taken ? 'play.parcel.taken' : 'play.parcel.side', { fare: j.side.fare })}`;
       if (j.state !== 'done') return t(`play.${j.kind}.${j.state}`, { fare: j.fare }) + note;
       // Every number is passed: a translation takes the ones its sentence uses.
       const paid = { fare: j.fare, earned: j.earned ?? 0, tip: j.tip ?? 0 };
@@ -258,6 +271,8 @@ const play: Feature = {
           onRoad(height(to.target[0], to.target[1]), to.heights?.at(-1)) ?? here,
           to.target[1],
         );
+      const side = live(job) ? job!.side : undefined;
+      if (side) second.position.set(side.at[0], height(side.at[0], side.at[1]) ?? here, side.at[1]);
       line.geometry.dispose();
       line.geometry = ribbon(to?.route ?? [], 1.8, height, here, to?.heights);
       layAt = performance.now() + 3000;
@@ -387,7 +402,8 @@ const play: Feature = {
         send({ type: 'me' });
       }
       panel.hidden = !known || link.state !== 'in';
-      album.tick(now, !panel.hidden);
+      const parcel = live(job) && job!.kind === 'delivery' && job!.state === 'picked_up' ? job : undefined;
+      album.tick(now, !panel.hidden, !!parcel);
       estate.tick();
       friends.tick();
       if (toast.textContent && now > toastUntil) toast.textContent = '';
@@ -405,6 +421,13 @@ const play: Feature = {
       }
       // "Delivered" has been read: the card goes, and the next step takes its place.
       if (job && !live(job) && now > fadeAt) show(undefined);
+      if (player) {
+        const door = parcel
+          ? Math.hypot(parcel.target[0] - player.position.x, parcel.target[1] - player.position.z)
+          : 0;
+        const remark = remarks(parcel, door, now);
+        if (remark) say(t(`play.remark.${remark}`));
+      }
       const to = live(job) ? job : guide;
       if (!to || !player) return;
       if (now > layAt) lay();

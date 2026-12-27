@@ -72,6 +72,11 @@ export const RACE = {
   /** Extra part of the fare for the first of several who also earned a medal. */
   winner: 0.5,
 } as const;
+/**
+ * Deliveries: a second parcel may be taken halfway, where the way is at least `least` metres, and pays `side` of the fare
+ * more; a parcel handed over without a dent is tipped `whole` of it.
+ */
+export const PARCEL = { side: 0.2, whole: 0.1, least: 800 } as const;
 /** Fragile cargo pays this much more, and every harsh moment costs this much of its condition, percent. */
 export const FRAGILE = { share: 0.4, pay: 1.5, harsh: 25, harshNormal: 5, fastPerSecond: 2 } as const;
 
@@ -153,6 +158,8 @@ export interface Job {
   fragile: boolean;
   /** Cargo only, percent: pay shrinks with it. */
   condition: number;
+  /** A second parcel waiting halfway: where, what it adds, and whether it was picked up. Cargo only. */
+  side?: { at: [number, number]; fare: number; taken: boolean; stillSince: number };
   /** ms: when the present stage runs out. */
   deadline: number;
   /** The first of its kind for this player: no time limit, and nothing loses it but giving it up. */
@@ -194,13 +201,25 @@ export const fuelFor = (job: Pick<Job, 'kind' | 'routeM'>) =>
 
 const between = (a: { x: number; z: number }, [x, z]: [number, number]) => Math.hypot(a.x - x, a.z - z);
 /** True after standing at the point for a moment: a single odd reading of the speed does not count as a stop. */
-function arrived(job: Job, car: Car, point: [number, number], now: number, ms: number = JOB.standMs) {
+function arrived(at: { stillSince: number }, car: Car, point: [number, number], now: number, ms: number = JOB.standMs) {
   if (Math.abs(car.speed) >= JOB.stopped || between(car, point) > JOB.reach) {
-    job.stillSince = 0;
+    at.stillSince = 0;
     return false;
   }
-  job.stillSince ||= now;
-  return now - job.stillSince >= ms;
+  at.stillSince ||= now;
+  return now - at.stillSince >= ms;
+}
+
+/** The point halfway along a line of x, z, x, z, ... */
+function halfway(line: readonly number[]): [number, number] {
+  const steps = [] as number[];
+  for (let i = 2; i < line.length; i += 2) steps.push(Math.hypot(line[i] - line[i - 2], line[i + 1] - line[i - 1]));
+  let left = steps.reduce((a, b) => a + b, 0) / 2;
+  let k = 0;
+  while (k + 1 < steps.length && left > steps[k]) left -= steps[k++];
+  const part = steps[k] ? Math.min(1, left / steps[k]) : 0;
+  const [x, z, nx, nz] = line.slice(2 * k, 2 * k + 4);
+  return [x + (nx - x) * part, z + (nz - z) * part];
 }
 
 /** How close the car came to a point on the way from where it was last seen: a late message must not skip a gate. */
@@ -281,13 +300,20 @@ export function offerJob(
     if (kind === 'bus') for (const leg of legs.slice(0, -1)) leg.waiting = 1 + Math.floor(random() * BUS.crowd);
     const metres = legs.reduce((sum, leg) => sum + leg.metres, 0);
     const fragile = kind === 'delivery' && random() < FRAGILE.share;
+    const fare = round500(fareFor(kind, metres) * (fragile ? FRAGILE.pay : 1));
+    const line = kind === 'delivery' && metres >= PARCEL.least ? streets.way(from, legs[0].to)?.line : undefined;
+    const side =
+      line && line.length >= 4
+        ? { at: halfway(line), fare: round500(fare * PARCEL.side), taken: false, stillSince: 0 }
+        : undefined;
     return {
       ...fresh(id, car, now),
       kind,
       pickup: from,
       dropoff: legs[0].to,
       routeM: Math.round(metres),
-      fare: round500(fareFor(kind, metres) * (fragile ? FRAGILE.pay : 1)),
+      fare,
+      ...(side ? { side } : {}),
       fragile,
       legs,
       ...(kind === 'race' ? { grid: { startAt: 0, entrants: 0, finished: 0 } } : {}),
@@ -395,8 +421,9 @@ function finish(job: Job, now: number) {
   }
   // A parcel pays for the state it arrives in; on time and nearly whole earns a bonus.
   const onTime = now - job.pickedAt - job.stood <= (job.routeM / 7 + 45) * 1000;
-  job.tip = onTime && job.condition >= 80 ? round500(job.fare * 0.15) : 0;
-  job.earned = round500((job.fare * Math.round(job.condition)) / 100) + job.tip;
+  const whole = Math.round(job.condition) === 100 ? round500(job.fare * PARCEL.whole) : 0;
+  job.tip = (onTime && job.condition >= 80 ? round500(job.fare * 0.15) : 0) + whole;
+  job.earned = round500((job.fare * Math.round(job.condition)) / 100) + job.tip + (job.side?.taken ? job.side.fare : 0);
 }
 
 /** On the way to a race: the countdown begins with the first car on the line, and whoever is on it at zero races. */
@@ -488,6 +515,11 @@ export function stepJob(job: Job, car: Car, now: number): boolean {
   if (job.untimed && job.kind === 'delivery') job.condition = Math.max(FIRST_CONDITION, job.condition);
   if (job.condition === 0) return fail(job, 'broken');
   if (late(job, now)) return fail(job, 'too-late');
+  const side = job.side;
+  if (side && !side.taken && served(job, car, side.at) && arrived(side, car, side.at, now)) {
+    side.taken = true;
+    return true;
+  }
   const there =
     served(job, car, job.dropoff) &&
     (job.kind === 'race' ? passed(from, car, job.dropoff) : arrived(job, car, job.dropoff, now, stand));

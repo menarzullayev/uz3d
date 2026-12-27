@@ -120,6 +120,8 @@ export const playEvent = z.discriminatedUnion('type', [
     type: z.literal('job'),
     kind: job,
     state: z.enum(['offered', 'accepted', 'picked_up', 'done', 'failed', 'cancelled']),
+    /** A second parcel to take on the way, and what it pays. */
+    side: z.object({ at: z.tuple([z.number(), z.number()]), fare: whole, taken: z.boolean() }).optional(),
     /** Where to go now: x, z. */
     target: z.tuple([z.number(), z.number()]),
     /** The way there by road from where the car was, x, z, x, z, ... */
