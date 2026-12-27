@@ -168,6 +168,9 @@ test('a wedding is an evening thing: two dance, the rest look on, and all of it 
     for (const p of people) assert.ok(Math.hypot(p.x - spot.x, p.z - spot.z) < Math.hypot(3, 2.2), `${p.x} ${p.z}`);
   }
   assert.ok(clear(spot, { ...empty, roads: [road] }));
+  // Nor does a tree where a pole of the flags would stand.
+  const [px, pz] = at(spot, 2.9, 2.1);
+  assert.ok(!clear(spot, { ...empty, roads: [road], trunks: [px, pz] }));
   // A house whose front reaches into the back of it leaves no room.
   const house = [at(spot, -4, -2), at(spot, 4, -2), at(spot, 4, -8), at(spot, -4, -8)].flat();
   assert.ok(!clear(spot, { ...empty, roads: [road], outlines: [house] }));

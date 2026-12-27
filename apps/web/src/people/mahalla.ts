@@ -39,8 +39,8 @@ const PEOPLE = { low: [60, 3], mid: [100, 6], high: [150, 10] } as const;
 const MOST = 64;
 /** Spots looked over for room in one second: all of them at once would cost a weak phone a frame or more. */
 const CHECKS = 4;
-/** Half of the room a spot needs, along its street and across. */
-const ROOM = { choyxona: [1.4, 1.2], tandir: [1.4, 1.2], toy: [3, 2.2] } as const;
+/** Half of the room a spot needs, along its street and across, and how far the nearest tree has to be. */
+const ROOM = { choyxona: [1.4, 1.2, 1.8], tandir: [1.4, 1.2, 1.8], toy: [3, 2.2, 4] } as const;
 /** What the passers-by keep to beside a road with traffic, past its kerb (game/src/life/walkers.ts). */
 const PAVEMENT = 2.3;
 
@@ -122,12 +122,11 @@ function close(line: number[], x: number, z: number, r: number) {
 /** Whether nothing stands or runs where the spot would be. */
 export function clear(s: Spot, around: Around) {
   const { trunks } = around;
-  const [along, across] = ROOM[s.kind];
+  const [along, across, tree] = ROOM[s.kind];
   const reach = Math.hypot(along, across);
   const outlines = around.outlines.filter((ring) => close(ring, s.x, s.z, reach));
   const roads = around.roads.filter((r) => close(r.line, s.x, s.z, reach + r.width / 2 + PAVEMENT));
-  for (let i = 0; i < trunks.length; i += 2)
-    if (Math.hypot(trunks[i] - s.x, trunks[i + 1] - s.z) < along + 0.4) return false;
+  for (let i = 0; i < trunks.length; i += 2) if (Math.hypot(trunks[i] - s.x, trunks[i + 1] - s.z) < tree) return false;
   // Looked over every metre and a half or so: a wall may not slip between.
   const across_ = (half: number) => Array.from({ length: 5 }, (_, i) => (half * (i - 2)) / 2);
   return across_(along).every((side) =>
@@ -405,8 +404,8 @@ export function startMahalla(
         if (s.kind === 'choyxona') solid({ x: s.x, z: s.z, yaw, halfWidth: 0.85, halfLength: 0.95 });
         else if (s.kind === 'toy') {
           // The table and its bench; one may walk in among the dancers.
-          const [tx, tz] = at(s, 0, -0.85);
-          solid({ x: tx, z: tz, yaw, halfWidth: 2, halfLength: 0.55 });
+          const [tx, tz] = at(s, 0, -0.77);
+          solid({ x: tx, z: tz, yaw, halfWidth: 2, halfLength: 0.62 });
         } else {
           solid({ x: s.x, z: s.z, yaw, halfWidth: 0.65, halfLength: 0.65 });
           // The tray of bread beside the oven.
