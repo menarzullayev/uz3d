@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { setTimeout } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
 import {
   cityManifest,
   drawPath,
@@ -296,6 +297,19 @@ export function extent(line: number[]): [number, number] {
   return [west, east];
 }
 
+/**
+ * OSM buildings that a landmark model stands in for (`place.replaces` in the asset registry): the tiles do not draw
+ * them, the logic keeps them, so their walls and names still count.
+ */
+export function replaced(registry: string): Set<string> {
+  const names = fs.existsSync(registry) ? fs.readdirSync(registry) : [];
+  return new Set(
+    names
+      .filter((name) => name.startsWith('lm-') && name.endsWith('.json'))
+      .flatMap((name) => JSON.parse(fs.readFileSync(path.join(registry, name), 'utf8')).place?.replaces ?? []),
+  );
+}
+
 /** Every tile of a level over the grid. */
 function* tilesOver(g: Grid, level: number): Generator<TileId> {
   const size = TILE * 2 ** level;
@@ -323,7 +337,7 @@ async function main() {
     ?.date.replaceAll('-', '')
     .slice(2);
   // The number at the end changes when the format of the files does; new data brings a new date.
-  const version = `tas-${day}-4`;
+  const version = `tas-${day}-5`;
   const city = path.join(assets, 'city');
   // Built aside and swapped in at the end, so that a run that fails leaves the version in use as it was.
   const aside = `${version}.tmp`;
@@ -340,11 +354,14 @@ async function main() {
   let last = 0;
   const spans = roads.map((r) => extent(r.line));
   const flatSpans = areas.map((a) => extent(a.rings[0]));
+  const landmarks = replaced(fileURLToPath(new URL('../../../assets/registry/', import.meta.url)));
+  console.log(`landmarks stand in for ${landmarks.size} buildings`);
   for (let level = 0; level < LEVELS; level++) {
     const byTile = new Map<string, Building[]>();
     for (const b of buildings) {
       const size = Math.abs(area(b.rings[0]));
-      if (!shown(level, size, b.height)) continue;
+      // `r5.1` is one part of relation r5: the entry names the relation.
+      if (landmarks.has(b.id.split('.')[0]) || !shown(level, size, b.height)) continue;
       const key = tileKey(tileAt(...centroid(b.rings[0]), level));
       const bucket = byTile.get(key);
       if (bucket) bucket.push(b);
