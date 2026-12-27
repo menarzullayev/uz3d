@@ -82,6 +82,8 @@ export type Trouble =
   /** Somebody said something more about the player since the case was read. */
   | 'newer'
   | 'gone'
+  /** Staff may search thirty times in ten minutes. */
+  | 'too-many'
   | 'failed';
 export type Answer<T> = { data: T } | { trouble: Trouble };
 
@@ -95,6 +97,7 @@ export function storedSession(): string | null {
 
 async function troubleOf(r: Response): Promise<Trouble> {
   if (r.status === 401) return 'signed-out';
+  if (r.status === 429) return 'too-many';
   // the service tells these apart only by the words of its refusal
   const { message = '' } = (await r.json().catch(() => ({}))) as { message?: string };
   if (r.status === 403) {
@@ -105,6 +108,36 @@ async function troubleOf(r: Response): Promise<Trouble> {
   // another moderator was quicker
   return r.status === 404 || r.status === 409 ? 'gone' : 'failed';
 }
+
+/** What the service tells staff about one account. */
+export interface Card {
+  name: string;
+  state: 'guest' | 'active' | 'suspended' | 'deletion_requested';
+  /** A guest has no lasting code. */
+  code?: string;
+  reports: number;
+  sanctions: Sanction[];
+}
+
+/** The machine under the servers, in bytes; `load` is the processor's over 1, 5 and 15 minutes, of `cores`. */
+export interface Machine {
+  cores: number;
+  load: number[];
+  memory: { total: number; free: number };
+  disk: { total: number; free: number };
+  database: number;
+}
+
+/** What to ask for what was typed: a name is a word and a number, a code has no space. */
+export function find(typed: string): `/staff/players?${string}` | undefined {
+  const s = typed.trim().replace(/\s+/g, ' ');
+  if (!s) return;
+  if (s.includes(' ')) return `/staff/players?name=${encodeURIComponent(s)}`;
+  // the ten letters and digits of a code are capitals; a longer, sealed one is left as it is
+  return `/staff/players?code=${encodeURIComponent(/^[a-z0-9]{10}$/i.test(s) ? s.toUpperCase() : s)}`;
+}
+
+export type Client = ReturnType<typeof client>;
 
 /** `session` is asked before every call, so signing in or out in the game counts at once. A body makes it a POST. */
 export function client(api: string, session: () => string | null, ask: typeof fetch = fetch) {

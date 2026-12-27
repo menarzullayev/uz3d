@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { client, KINDS, TIMED } from '../src/api.ts';
+import { client, find, KINDS, TIMED } from '../src/api.ts';
 
 const answering = (status: number, body: unknown = {}) => {
   const asked: [string, RequestInit][] = [];
@@ -56,4 +56,15 @@ test('nobody signed in asks nothing; a lost line is a failure', async () => {
 test('the sanctions that end are all sanctions', () => {
   assert.ok(TIMED.every((k) => KINDS.includes(k)));
   assert.ok(!TIMED.includes('warning') && !TIMED.includes('permanent_ban'));
+});
+
+test('a word and a number is a name, one word is a code; a sealed code is left as typed', () => {
+  assert.equal(find('Öyinçi 1234'), `/staff/players?name=${encodeURIComponent('Öyinçi 1234')}`);
+  assert.equal(find(' k7m2pqrs9t '), '/staff/players?code=K7M2PQRS9T');
+  assert.equal(find('aB-cd_ef012345'), '/staff/players?code=aB-cd_ef012345');
+  assert.equal(find('   '), undefined);
+});
+
+test('too many searches are said as such', async () => {
+  assert.deepEqual(await answering(429).call('/staff/players?code=X'), { trouble: 'too-many' });
 });
