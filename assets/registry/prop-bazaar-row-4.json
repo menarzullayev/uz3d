@@ -1,0 +1,79 @@
+{
+  "code": "prop-bazaar-row-4",
+  "kind": "prop",
+  "name": {
+    "uz": "Bozor rastasi: mato",
+    "ru": "Торговый ряд: ткани",
+    "en": "Bazaar row: cloth"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-bazaar-row-4/low-0.glb",
+        "bytes": 11792,
+        "sha256": "b1df2a0a67b44264a988a205cb135de363b90c9e9e2e9a7927c07022bf242876",
+        "triangles": 768
+      },
+      {
+        "path": "props/prop-bazaar-row-4/low-1.glb",
+        "bytes": 4944,
+        "sha256": "6c651d9b01d35f8953c6e36f89eb74f6fb1cb6047fad3115ed1f2e8c832cf6f8",
+        "triangles": 200
+      },
+      {
+        "path": "props/prop-bazaar-row-4/low-2.glb",
+        "bytes": 2660,
+        "sha256": "6cbb7676232d30de3243071177cbcd14738ee402b1890eb769ebd76faa7edcbb",
+        "triangles": 36
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-bazaar-row-4/low-0.glb",
+        "bytes": 11792,
+        "sha256": "b1df2a0a67b44264a988a205cb135de363b90c9e9e2e9a7927c07022bf242876",
+        "triangles": 768
+      },
+      {
+        "path": "props/prop-bazaar-row-4/low-1.glb",
+        "bytes": 4944,
+        "sha256": "6c651d9b01d35f8953c6e36f89eb74f6fb1cb6047fad3115ed1f2e8c832cf6f8",
+        "triangles": 200
+      },
+      {
+        "path": "props/prop-bazaar-row-4/low-2.glb",
+        "bytes": 2660,
+        "sha256": "6cbb7676232d30de3243071177cbcd14738ee402b1890eb769ebd76faa7edcbb",
+        "triangles": 36
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-bazaar-row-4/low-0.glb",
+        "bytes": 11792,
+        "sha256": "b1df2a0a67b44264a988a205cb135de363b90c9e9e2e9a7927c07022bf242876",
+        "triangles": 768
+      },
+      {
+        "path": "props/prop-bazaar-row-4/low-1.glb",
+        "bytes": 4944,
+        "sha256": "6c651d9b01d35f8953c6e36f89eb74f6fb1cb6047fad3115ed1f2e8c832cf6f8",
+        "triangles": 200
+      },
+      {
+        "path": "props/prop-bazaar-row-4/low-2.glb",
+        "bytes": 2660,
+        "sha256": "6cbb7676232d30de3243071177cbcd14738ee402b1890eb769ebd76faa7edcbb",
+        "triangles": 36
+      }
+    ]
+  },
+  "size": [3.6, 6, 2.95],
+  "source": [
+    {
+      "title": "Bazaar row: cloth (own model, pipeline/assets/make/bazaarrow.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-28"
+    }
+  ]
+}
