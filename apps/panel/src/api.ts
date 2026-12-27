@@ -1,0 +1,93 @@
+// What the panel asks of the account service (apps/api/README.md, «Şikoyat, blok, jazo»), as the moderator whose
+// session this browser keeps. The service alone decides who may see or do anything.
+import { KEY } from '../../web/src/net/ticket.ts';
+
+export const KINDS = ['warning', 'text_mute', 'voice_mute', 'trade_lock', 'suspension', 'permanent_ban'] as const;
+export type Kind = (typeof KINDS)[number];
+/** The sanctions that end by themselves: they need a length, the others must have none. */
+export const TIMED: readonly Kind[] = ['text_mute', 'voice_mute', 'trade_lock', 'suspension'];
+/** Lengths offered, hours. */
+export const LENGTHS = [1, 24, 72, 168, 720];
+
+export type Category =
+  'child_safety' | 'threat' | 'sexual' | 'hate' | 'privacy' | 'fraud' | 'cheating' | 'insult' | 'spam' | 'other';
+export type Subject = 'message' | 'voice' | 'name' | 'avatar' | 'behaviour' | 'cheating' | 'other';
+
+/** An open case in the queue. */
+export interface Case {
+  id: string;
+  priority: 1 | 2 | 3;
+  due: string;
+  player: string;
+  name: string;
+  /** A count, which the service sends as a string. */
+  reports: string;
+}
+export interface Sanction {
+  id: string;
+  kind: Kind;
+  reason: { uz?: string };
+  from: string;
+  until: string | null;
+  revokedAt: string | null;
+}
+export interface CaseFile {
+  player: string;
+  name: string;
+  reports: { subject: Subject; category: Category; body: string | null; at: string; reporter: string }[];
+  sanctions: Sanction[];
+}
+export interface Appeal {
+  id: string;
+  body: string;
+  at: string;
+  kind: Kind;
+  reason: { uz?: string };
+  player: string;
+}
+/** An empty one closes the case with nothing. */
+export interface Decision {
+  sanction?: { kind: Kind; reason: string; hours?: number };
+}
+
+export type Trouble = 'signed-out' | 'not-moderator' | 'own-case' | 'gone' | 'failed';
+export type Answer<T> = { data: T } | { trouble: Trouble };
+
+export function storedSession(): string | null {
+  try {
+    return localStorage.getItem(KEY);
+  } catch {
+    return null;
+  }
+}
+
+async function troubleOf(r: Response): Promise<Trouble> {
+  if (r.status === 401) return 'signed-out';
+  if (r.status === 403) {
+    // both refusals about oneself end so («is for somebody else»); any other is a missing right
+    const { message } = (await r.json().catch(() => ({}))) as { message?: string };
+    return message?.endsWith('somebody else') ? 'own-case' : 'not-moderator';
+  }
+  // another moderator was quicker
+  return r.status === 404 || r.status === 409 ? 'gone' : 'failed';
+}
+
+/** `session` is asked before every call, so signing in or out in the game counts at once. A body makes it a POST. */
+export function client(api: string, session: () => string | null, ask: typeof fetch = fetch) {
+  return async function call<T>(path: `/${string}`, body?: object): Promise<Answer<T>> {
+    const token = session();
+    if (!token) return { trouble: 'signed-out' };
+    try {
+      const r = await ask(api + path, {
+        method: body ? 'POST' : 'GET',
+        headers: { authorization: `Bearer ${token}`, ...(body && { 'content-type': 'application/json' }) },
+        body: body && JSON.stringify(body),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!r.ok) return { trouble: await troubleOf(r) };
+      return { data: (r.status === 204 ? undefined : await r.json()) as T };
+    } catch {
+      return { trouble: 'failed' };
+    }
+  };
+}
