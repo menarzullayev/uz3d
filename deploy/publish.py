@@ -1,0 +1,49 @@
+# Puts an upload of `staging.mjs assets` into aktivlar/ on the server: python3 - <base> <upload folder> < publish.py
+#
+# The city's folder gets a name made from what is in it, so that a cache may keep its files for a year, and the
+# manifest that names it is switched last, so that no player is sent to files that are still on their way.
+import hashlib
+import json
+import os
+import shutil
+import sys
+from pathlib import Path
+
+base, new = Path(sys.argv[1]), Path(sys.argv[2])
+live = base / 'aktivlar'
+manifest = json.loads((new / 'city/manifest.json').read_text('utf-8'))
+folder = new / 'city' / manifest['version']
+if not folder.is_dir():
+    sys.exit(f"the upload has no city/{manifest['version']}: nothing is changed")
+
+digest = hashlib.sha256()
+for file in sorted(p for p in folder.rglob('*') if p.is_file()):
+    digest.update(f'{file.relative_to(folder).as_posix()}\n'.encode())
+    digest.update(hashlib.sha256(file.read_bytes()).digest())
+name = f"{manifest['version']}-{digest.hexdigest()[:8]}"
+
+try:
+    before = json.loads((live / 'city/manifest.json').read_text('utf-8'))['version']
+except FileNotFoundError:
+    before = None
+(live / 'city').mkdir(parents=True, exist_ok=True)
+if not (live / 'city' / name).exists():
+    folder.rename(live / 'city' / name)
+shutil.rmtree(folder, ignore_errors=True)
+
+# every other file: each one swapped in whole
+for file in [p for p in new.rglob('*') if p.is_file() and p != new / 'city/manifest.json']:
+    target = live / file.relative_to(new)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    os.replace(file, target)
+manifest['version'] = name
+(new / 'city/manifest.json').write_text(json.dumps(manifest, separators=(',', ':')), 'utf-8')
+os.replace(new / 'city/manifest.json', live / 'city/manifest.json')
+shutil.rmtree(new)
+
+# the one before stays: players who are in the game still walk its streets
+if before != name:
+    for old in (live / 'city').glob('tas-*'):
+        if old.name not in (name, before):
+            shutil.rmtree(old)
+print(f'city {name}, before it {before}')

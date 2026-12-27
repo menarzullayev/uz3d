@@ -4,10 +4,12 @@
 //   node deploy/staging.mjs status|down
 //   node deploy/staging.mjs load [seconds] 500 artificial players on the running code, measured there
 //   node deploy/staging.mjs assets        send the heavy files (models, sounds, the city)
+//   node deploy/staging.mjs cache         check what a cache in front of the site may keep
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { assetsDir } from '../tools/home.mjs';
+import { check } from './cache.mjs';
 
 const host = process.env.UZ3D_STAGING;
 if (!host) throw new Error('set UZ3D_STAGING to the ssh name of the test server');
@@ -45,8 +47,16 @@ if (command === 'up') {
   const list = [...wantedFolders, 'city/manifest.json', 'city/prototype', `city/${city}`].filter((f) =>
     fs.existsSync(path.join(root, f)),
   );
-  await send('tar', ['-C', root, '-cf', '-', ...list], 'mkdir -p uz3d/aktivlar && tar -x -C uz3d/aktivlar');
+  // Into a folder of its own first: the site changes only when everything has arrived.
+  const upload = `uz3d/incoming-${Date.now()}`;
+  await send('tar', ['-C', root, '-cf', '-', ...list], `mkdir -p ${upload} && tar -x -C ${upload}`);
   console.log(`sent ${list.join(', ')}`);
+  await ssh(`python3 - uz3d ${upload}`, fs.createReadStream(path.join(import.meta.dirname, 'publish.py')));
+} else if (command === 'cache') {
+  const status = execFileSync('ssh', ['-o', 'BatchMode=yes', host, 'sh uz3d/server.sh status'], { encoding: 'utf8' });
+  const wrong = await check(status.match(/http:\/\/\S+/)[0]);
+  console.log(wrong.length ? wrong.join('\n') : 'cache rules hold');
+  process.exit(wrong.length ? 1 : 0);
 } else if (['rollback', 'status', 'down'].includes(command)) {
   await ssh(`sh uz3d/server.sh ${command}`);
 } else if (command === 'load') {
@@ -54,6 +64,8 @@ if (command === 'up') {
   if (!Number.isInteger(seconds) || seconds < 1) throw new Error('load takes a whole number of seconds');
   await ssh(`sh uz3d/server.sh load ${seconds}`);
 } else {
-  console.error('use: node deploy/staging.mjs up [commit] | rollback | status | down | load [seconds] | assets');
+  console.error(
+    'use: node deploy/staging.mjs up [commit] | rollback | status | down | load [seconds] | assets | cache',
+  );
   process.exit(2);
 }
