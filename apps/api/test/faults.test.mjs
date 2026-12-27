@@ -105,7 +105,7 @@ test('the list the test server is read with', async () => {
 });
 
 test("a tester's report is kept with its picture and read with its facts", async () => {
-  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]).toString('base64');
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 0xff, 0xd9]).toString('base64');
   const sent = [];
   const reporter = createReporter(
     (path, body) => sent.push(post(path, body)),
@@ -127,6 +127,7 @@ test("a tester's report is kept with its picture and read with its facts", async
   assert.equal(await post('faults/report', { ...report, picture: 'AAAA' }), 400, 'not a JPEG');
   assert.equal(await post('faults/report', { ...report, picture: `/9j/${'A'.repeat(200_000)}` }), 400, 'too large');
   assert.equal(await post('faults/report', { ...report, level: 4 }), 400);
+  assert.equal(await post('faults/report', { ...report, picture: '/9j/4AAQ' }), 400, 'cut off');
   assert.equal(await post('faults/report', { ...report, text: '   ' }), 400);
 });
 
@@ -192,6 +193,15 @@ test('one /48 cannot use up the hour, whatever its addresses', async () => {
   assert.equal(statuses.filter((s) => s === 204).length, 200);
   assert.equal(statuses.at(-1), 429);
   assert.equal(await post('faults/frames', frames, '2001:db8:8::1'), 204, 'another /48 is not shut out');
+});
+
+test('reports are far fewer: six from an address, then no more', async () => {
+  const report = { ...facts, steps: [], text: 'again', level: 3 };
+  const statuses = [];
+  for (let n = 0; n < 7; n++) statuses.push(await post('faults/report', report, '203.0.113.9'));
+  assert.deepEqual(statuses, [204, 204, 204, 204, 204, 204, 429]);
+  await db.query('delete from ops.support_message');
+  await db.query('delete from ops.support_ticket');
 });
 
 test('an address may send only so much', async () => {

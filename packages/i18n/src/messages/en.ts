@@ -168,7 +168,7 @@ export default {
   'feedback.level.3': 'Annoys',
   'feedback.picture': 'Add a picture of the game',
   'feedback.goes':
-    'With your words go the version of the code and of the city, the kind of device and browser, and the last buttons pressed. Not your account or address. Removed after 90 days.',
+    'With your words go the version of the code and of the city, the kind of device and browser, the picture quality, and the last buttons pressed. Not your account or address. Removed after 90 days.',
   'feedback.send': 'Send',
   'feedback.sent': 'Thank you, it arrived.',
   'feedback.failed': 'It was not sent. Check the connection and try again.',

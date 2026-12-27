@@ -166,7 +166,7 @@ export default {
   'feedback.level.3': 'Ğaşga tegadi',
   'feedback.picture': 'Öyin rasmi qöşilsin',
   'feedback.goes':
-    'Gapingiz bilan birga kod va şahar versiyasi, qurilma turi va brauzer, oxirgi bosilgan tugmalar ketadi. Hisobingiz va manzilingiz yuborilmaydi. 90 kundan keyin öçiriladi.',
+    'Gapingiz bilan birga kod va şahar versiyasi, qurilma turi va brauzer, tasvir sifati, oxirgi bosilgan tugmalar ketadi. Hisobingiz va manzilingiz yuborilmaydi. 90 kundan keyin öçiriladi.',
   'feedback.send': 'Yuboriş',
   'feedback.sent': 'Rahmat, yetib keldi.',
   'feedback.failed': 'Yuborilmadi. Internetni tekşirib, yana urinib köring.',

@@ -2,7 +2,7 @@
 // here: every field has a shape, the free ones are cleaned again, and an address may send only so much. No account is
 // asked for, no address is written, nothing goes to the audit log. The privacy sweep removes it all after 30 days.
 import { createHash, randomUUID } from 'node:crypto';
-import { Body, Controller, HttpCode, HttpException, Post, Req } from '@nestjs/common';
+import { BadRequestException, Body, Controller, HttpCode, HttpException, Post, Req } from '@nestjs/common';
 import { FAULT, scrub } from '@uz3d/core/faults';
 import { network } from '@uz3d/game/network';
 import type { FastifyRequest } from 'fastify';
@@ -42,8 +42,6 @@ const REPORT_BODY = z.strictObject({
     .startsWith('/9j/')
     .optional(),
 });
-/** No new report is taken beyond this many: pictures fill a disk. */
-const REPORTS = 2000;
 const fps = z.number().min(0).max(1000);
 const FRAMES_BODY = z.strictObject({ ...FACTS, fps50: fps, fps5: fps, loadMs: z.int().min(0).max(3_600_000) });
 
@@ -67,12 +65,17 @@ export class FaultsController {
   /** One IPv6 /48 takes at most a third of an hour's share. */
   private readonly wide = new Limit(200, 3_600_000);
   private readonly all = new Limit(600, 3_600_000);
+  private readonly writers = new Limit(6, 600_000);
+  private readonly writersWide = new Limit(30, 3_600_000);
+  private readonly written = new Limit(200, 86_400_000);
   constructor(private readonly db: Db) {}
 
   /** Each kind has its own share of the hour: a flood of one does not shut out the others. */
-  private allow(req: FastifyRequest, kind: string) {
-    const taken =
-      this.from.take(network(req.ip)) && this.wide.take(`${kind} ${network(req.ip, 48)}`) && this.all.take(kind);
+  private allow(req: FastifyRequest, kind: 'fault' | 'frames' | 'report') {
+    // a report carries a picture: far fewer of them, which also bounds what they take on the disk (some 25 MB a day)
+    const [address, wide, all] =
+      kind === 'report' ? [this.writers, this.writersWide, this.written] : [this.from, this.wide, this.all];
+    const taken = address.take(network(req.ip)) && wide.take(`${kind} ${network(req.ip, 48)}`) && all.take(kind);
     if (!taken) throw new HttpException('too many reports', 429);
   }
 
@@ -120,6 +123,8 @@ export class FaultsController {
     this.allow(req, 'report');
     const picture = body.picture ? Buffer.from(body.picture, 'base64') : null;
     if (picture && picture.length > FAULT.picture) throw new HttpException('too large', 413);
+    // a JPEG ends as one too: what only begins like a picture is not written to a tester's folder
+    if (picture && picture.readUInt16BE(picture.length - 2) !== 0xffd9) throw new BadRequestException('not a JPEG');
     const text = scrub(body.text, FAULT.words);
     const facts = JSON.stringify({
       release: body.release,
@@ -128,17 +133,13 @@ export class FaultsController {
       device: body.device,
       steps: body.steps.map((step) => scrub(step, FAULT.step)),
     });
-    const { rows } = await sql<{ id: string }>`
-      insert into ops.support_ticket (topic, title, priority)
-      select 'bug', ${text.replace(/\s+/g, ' ').slice(0, 80)}, ${body.level}
-      where (select count(*) from ops.support_ticket where topic = 'bug' and account_id is null) < ${REPORTS}
-      returning id`.execute(this.db.q);
-    const ticket = rows[0]?.id;
-    if (!ticket) throw new HttpException('too many reports', 429);
-    await sql`insert into ops.support_message (ticket_id, body, picture) values (${ticket}, ${text}, ${picture})`.execute(
-      this.db.q,
-    );
-    await sql`insert into ops.support_message (ticket_id, body, is_internal) values (${ticket}, ${facts}, true)`.execute(
+    // one statement: a ticket is never left without its words
+    await sql`
+      with ticket as (insert into ops.support_ticket (topic, title, priority)
+          values ('bug', ${text.replace(/\s+/g, ' ').slice(0, 80)}, ${body.level}) returning id),
+        words as (insert into ops.support_message (ticket_id, body, picture)
+          select id, ${text}, ${picture}::bytea from ticket)
+      insert into ops.support_message (ticket_id, body, is_internal) select id, ${facts}, true from ticket`.execute(
       this.db.q,
     );
   }

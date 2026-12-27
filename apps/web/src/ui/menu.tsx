@@ -1,6 +1,7 @@
 // The menu: language, picture quality and how to drive. Loaded only when somebody opens it.
 import { type Key, LANG_NAMES, LANGS, type Lang, translate } from '@uz3d/i18n';
 import type { Services } from '../engine/feature.ts';
+import { openOnce } from './open.ts';
 import { chosenQuery, QUALITY_CHOICES, read, STEADY_KEY, TIER_KEY, write } from './settings.ts';
 import { Sheet, show } from './sheet.tsx';
 
@@ -114,7 +115,10 @@ function Menu({ lang, sound, account, near, onFoot, onClose }: MenuProps) {
           onClick={(e) => {
             // closed first, or the picture would be taken behind this window
             e.currentTarget.closest('dialog')!.close();
-            void import('./feedback.tsx').then((m) => m.openFeedback(lang));
+            void openOnce(
+              () => import('./feedback.tsx'),
+              (m) => m.openFeedback(lang),
+            );
           }}
         >
           {t('feedback.title')}
