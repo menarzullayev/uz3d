@@ -6649,6 +6649,8 @@ create table ops.perf_sample (
   memory_mb integer,
   load_ms integer,
   gpu text,
+  device text,
+  release text,
   primary key (id, at)
 ) partition by range (at);
 create table ops.perf_sample_default partition of ops.perf_sample default;
