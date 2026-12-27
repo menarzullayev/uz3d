@@ -244,10 +244,48 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
         .setCollisionGroups(groups),
       fixed,
     );
+  /**
+   * Invisible walls where the next tile is not there (yet): the car stops at them like at any wall. Without them the front
+   * wheels would hang over nothing and the car would turn over.
+   */
+  const fences = new Map<string, RAPIER.Collider>();
+  const SIDES = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ];
+  const fence = (x: number, z: number) => {
+    const [ix, iz] = [Math.floor(x / TILE), Math.floor(z / TILE)];
+    for (const [ax, az] of [[0, 0], ...SIDES])
+      for (const [sx, sz] of SIDES) {
+        const [tx, tz] = [ix + ax, iz + az],
+          name = `${tx},${tz},${sx},${sz}`,
+          old = fences.get(name),
+          open = !tiles.has(key(tx, tz)) || tiles.has(key(tx + sx, tz + sz));
+        if (open && old) {
+          w.removeCollider(old, false);
+          fences.delete(name);
+        } else if (!open && !old) {
+          const half = TILE / 2,
+            thick = 2;
+          fences.set(
+            name,
+            w.createCollider(
+              RAPIER.ColliderDesc.cuboid(sx ? thick : half, 1000, sz ? thick : half)
+                .setTranslation(tx * TILE + half + sx * (half + thick), 0, tz * TILE + half + sz * (half + thick))
+                .setFriction(0),
+              fixed,
+            ),
+          );
+        }
+      }
+  };
   const drop = (at: string) => {
     const t = tiles.get(at);
     if (!t) return;
     tiles.delete(at);
+    fence(t.x, t.z);
     for (const c of t.colliders) w.removeCollider(c, false);
     t.trunks.forEach(fall);
     for (const id of t.buildings) {
@@ -286,6 +324,7 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
       trunks,
       buildings: t.buildings.map((b) => b.id),
     });
+    fence(x, z);
   };
   {
     const { x, z, yaw, w: rw, l, h } = L.ramp,
@@ -355,8 +394,6 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
   let me = make(derive(VEHICLES[model]));
   /** Set while the car waits for the tile under it to know how high to stand. */
   let unplaced = false,
-    /** How it last stood with ground under all of it, since the car was last put somewhere. */
-    last: { at: RAPIER.Vector; turn: RAPIER.Rotation } | undefined,
     below = false,
     /** Where the car last pointed while it stood on its wheels. */
     heading = L.start.yaw;
@@ -365,7 +402,6 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
     const q = quat(yaw),
       road = ground(x, z);
     heading = yaw;
-    last = undefined;
     unplaced = y === undefined && !road;
     y ??= (road?.y ?? 0) + me.ride + 0.02;
     me.body.setTranslation({ x, y, z }, true);
@@ -389,16 +425,6 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
       vl: v.x * s.x + v.y * s.y + v.z * s.z,
       r: me.body.angvel().y,
     };
-  };
-  /** Whether the tiles under all four corners are there: a wheel over nothing would tip the car. */
-  const grounded = () => {
-    if (!L.terrain) return true;
-    const { x, z } = me.body.translation(),
-      { f, s } = local(),
-      [long, wide] = [me.v.spec.size[0] / 2 + 0.3, me.v.spec.size[1] / 2 + 0.3];
-    for (const a of [long, -long])
-      for (const b of [wide, -wide]) if (!tiles.has(slot(x + f.x * a + s.x * b, z + f.z * a + s.z * b))) return false;
-    return true;
   };
   const reset = () => {
     for (const o of bodies) w.removeRigidBody(o);
@@ -461,17 +487,10 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
       return true;
     },
     step(dt, i) {
-      // Nothing to stand on under some part: the car waits for the tile as it last stood, so the edge of the city holds it
-      // too. It is still driven, so that it can back away.
-      if (!grounded()) {
-        if (!last) return;
-        me.body.setTranslation(last.at, true);
-        me.body.setRotation(last.turn, true);
-        me.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
-        me.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-      } else if (L.terrain) last = { at: { ...me.body.translation() }, turn: { ...me.body.rotation() } };
       const from = me.body.translation(),
-        road = ground(from.x, from.z)!;
+        road = ground(from.x, from.z);
+      // Put down where no tile is yet: the car waits for it.
+      if (!road) return;
       if (unplaced) {
         unplaced = false;
         me.body.setTranslation({ x: from.x, y: road.y + me.ride + 0.02, z: from.z }, true);
