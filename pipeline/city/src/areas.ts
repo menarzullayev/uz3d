@@ -1,0 +1,128 @@
+/**
+ * Water, green ground, parking and mapped trees of the city.
+ *   pnpm --filter @uz3d/pipeline-city areas
+ * Reads the frozen OSM clip, writes <assets>/build/city/areas.json. Needs Docker.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import readline from 'node:readline';
+import { toWorld } from '@uz3d/core';
+import { assets, docker, sourceFile } from './env.ts';
+import { sides } from './mesh.ts';
+
+export type AreaKind = 'water' | 'grass' | 'wood' | 'parking' | 'pitch';
+export interface Area {
+  kind: AreaKind;
+  /** The outline, then the holes; [x, z, ...] in city metres. */
+  rings: number[][];
+}
+export interface Areas {
+  areas: Area[];
+  /** [x, z, ...] of every tree the map has, one by one or along a mapped row. */
+  trees: number[];
+}
+
+/** Width of a water course that says nothing about itself, metres. */
+const COURSE: Record<string, number> = { river: 25, canal: 10, stream: 4, ditch: 1.5, drain: 1.5 };
+/** Metres between the trees of a row. */
+const APART = 7;
+
+const kindOf = (t: Record<string, string>): AreaKind | undefined => {
+  if (t.natural === 'water' || t.waterway === 'riverbank' || /^(reservoir|basin)$/.test(t.landuse ?? ''))
+    return 'water';
+  if (t.amenity === 'parking')
+    return t.parking === 'underground' || t.parking === 'multi-storey' ? undefined : 'parking';
+  if (t.leisure === 'pitch') return 'pitch';
+  if (t.natural === 'wood' || t.landuse === 'forest' || t.landuse === 'orchard') return 'wood';
+  if (/^(park|garden)$/.test(t.leisure ?? '') || /^(grass|meadow|cemetery)$/.test(t.landuse ?? '')) return 'grass';
+  if (/^(grassland|scrub)$/.test(t.natural ?? '')) return 'grass';
+  return undefined;
+};
+
+const round = (v: number) => Math.round(v * 100) / 100;
+/** World coordinates of a ring or line; a ring comes without its repeated last point. */
+const flat = (points: [number, number][], closed: boolean) =>
+  (closed ? points.slice(0, -1) : points).flatMap(([lon, lat]) => {
+    const { x, z } = toWorld(lon, lat);
+    return [round(x), round(z)];
+  });
+
+/** Adds what one line of `osmium export -f geojsonseq` holds. */
+export function read(line: string, out: Areas) {
+  const { geometry, properties: tags } = JSON.parse(line);
+  const { type, coordinates } = geometry;
+  if (type === 'Point') {
+    if (tags.natural === 'tree') out.trees.push(...flat([coordinates], false));
+    return;
+  }
+  if (type === 'LineString') {
+    const p = flat(coordinates, false);
+    if (tags.natural === 'tree_row') {
+      let next = 0;
+      for (let i = 2; i < p.length; i += 2) {
+        const [dx, dz] = [p[i] - p[i - 2], p[i + 1] - p[i - 1]];
+        const length = Math.hypot(dx, dz);
+        for (; next <= length; next += APART)
+          out.trees.push(round(p[i - 2] + (dx * next) / length), round(p[i - 1] + (dz * next) / length));
+        next -= length;
+      }
+      return;
+    }
+    // A course under the ground is not seen.
+    if (!(tags.waterway in COURSE) || (tags.tunnel && tags.tunnel !== 'no')) return;
+    const width = Number.parseFloat(tags.width ?? '') || COURSE[tags.waterway];
+    const points = Array.from({ length: p.length / 2 }, (_, i): [number, number, number] => [
+      p[i * 2],
+      0,
+      p[i * 2 + 1],
+    ]);
+    const edge = sides(points, Math.min(width, 80));
+    // One quad a segment: a whole river as one outline would be slow to cut into the terrain.
+    for (let i = 0; i + 1 < edge.length; i++) {
+      const ring = [edge[i][0], edge[i + 1][0], edge[i + 1][1], edge[i][1]];
+      out.areas.push({ kind: 'water', rings: [ring.flatMap(([x, , z]) => [round(x), round(z)])] });
+    }
+    return;
+  }
+  const kind = kindOf(tags);
+  if (!kind) return;
+  const polygons = type === 'Polygon' ? [coordinates] : type === 'MultiPolygon' ? coordinates : [];
+  for (const rings of polygons) out.areas.push({ kind, rings: rings.map((r: [number, number][]) => flat(r, true)) });
+}
+
+async function main() {
+  const start = performance.now();
+  const stage = (n: number, name: string) =>
+    console.log(`Progress: ${n}/2 ${name}, elapsed ${((performance.now() - start) / 1000).toFixed(0)} s`);
+  const out = path.join(assets, 'build', 'city');
+  const work = path.join(out, 'areas-work');
+  fs.mkdirSync(work, { recursive: true });
+
+  stage(1, 'water, green and parking out of the OSM clip');
+  const filter = [
+    'nwr/natural=water,wood,grassland,scrub,tree,tree_row',
+    'wr/landuse=reservoir,basin,grass,meadow,cemetery,forest,orchard',
+    'wr/leisure=park,garden,pitch',
+    'wr/amenity=parking',
+    'w/waterway=riverbank,river,canal,stream,ditch,drain',
+  ];
+  docker(work, [
+    'sh',
+    '-c',
+    `osmium tags-filter /src/${sourceFile('osm-city')} ${filter.join(' ')} -o /tmp/a.pbf --overwrite && ` +
+      'osmium export /tmp/a.pbf -f geojsonseq -x print_record_separator=false -o /out/a.geojsonseq --overwrite',
+  ]);
+
+  stage(2, 'reading and writing');
+  const result: Areas = { areas: [], trees: [] };
+  for await (const line of readline.createInterface({ input: fs.createReadStream(path.join(work, 'a.geojsonseq')) }))
+    if (line) read(line, result);
+  fs.writeFileSync(path.join(out, 'areas.json'), JSON.stringify(result));
+  fs.rmSync(work, { recursive: true, force: true });
+  const tally: Record<string, number> = {};
+  for (const a of result.areas) tally[a.kind] = (tally[a.kind] ?? 0) + 1;
+  console.log({ ...tally, trees: result.trees.length / 2 });
+  console.log(`done in ${((performance.now() - start) / 1000).toFixed(0)} s`);
+}
+
+if (import.meta.main) await main();
