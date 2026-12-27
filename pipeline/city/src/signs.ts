@@ -129,14 +129,14 @@ export function hang(
     near.sort((a, b) => a[0] - b[0]);
     for (const [, wall, along] of near) {
       const { building, ax, az, ux, uz, nx, nz, length } = wall;
-      const width = Math.min(length - 0.4, Math.max(1.6, Math.min(6, 0.35 * name.length + 0.8)));
+      const width = Math.min(length - 0.4, Math.max(1.6, Math.min(5.6, 0.35 * name.length + 0.8)));
       if (width < 1.2) continue;
       const t = room(wall, along, width);
       if (t === undefined) continue;
       const [px, pz] = [ax + ux * t, az + uz * t];
       // Not on a wall that another house stands against.
       const [ox, oz] = [px + nx, pz + nz];
-      if ([...houses.near(ox, oz, 0)].some((b) => b !== building && !b.from && contains(b.rings, ox, oz))) continue;
+      if ([...houses.near(ox, oz, 2)].some((b) => b !== building && !b.from && contains(b.rings, ox, oz))) continue;
       wall.taken.push([t - width / 2, t + width / 2]);
       const above = Math.min(Math.max(building.base, ground(px, pz)) + 3, building.base + building.height - 0.45);
       signs.push([round(px), round(above), round(pz), round(nx), round(nz), round(width), name]);

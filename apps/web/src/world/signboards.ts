@@ -24,8 +24,7 @@ export function startSigns(ctx: Ctx, assets: string, version: string) {
   // A city from before signs has no such file.
   fetch(`${assets}city/${version}/signs.json`, { signal: AbortSignal.timeout(20_000) })
     .then(async (response) => {
-      if (response.ok) signs = (await response.json()).signs;
-      last.x = Infinity;
+      if (response.ok) signs = (await response.json()).signs ?? [];
     })
     .catch((e) => console.error('signs', e));
 
