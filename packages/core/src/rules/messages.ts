@@ -3,6 +3,7 @@
  * so a new job or shop only changes this file.
  */
 import { z } from 'zod';
+import { EVENT_CODES } from './events.ts';
 import { REASONS } from './ledger.ts';
 import { SOCIAL } from './social.ts';
 
@@ -47,6 +48,8 @@ export const playEvent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('money'), delta: whole, balance: whole, reason: z.enum(REASONS) }),
   z.object({ type: z.literal('xp'), gained: whole, total: whole }),
   z.object({ type: z.literal('level'), level: whole }),
+  /** The holidays on now: said when this changes, and with `me` when any is on. */
+  z.object({ type: z.literal('events'), on: z.array(z.enum(EVENT_CODES)) }),
   z.object({
     type: z.literal('job'),
     kind: job,

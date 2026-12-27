@@ -3,6 +3,7 @@
  * the game server calls it, gives it the cars it has accepted and the wall time, and sends what comes back.
  */
 
+import { boosted, eventsAt } from './events.ts';
 import {
   type Album,
   discover,
@@ -135,6 +136,9 @@ export function createPlay(o: PlayOptions) {
   const social = createSocial(book, seats, o);
   /** By player, so that leaving and coming back does not skip the wait. */
   const nextOffer = new Map<string, number>();
+
+  /** The holidays the players were last told of. */
+  let holidays = '';
 
   const report = (seat: Seat, job: Job, now: number): PlayEvent => {
     const target = job.state === 'picked_up' || job.state === 'done' ? job.dropoff : job.pickup;
@@ -344,6 +348,8 @@ export function createPlay(o: PlayOptions) {
    */
   const record = (job: Job, offered: boolean) => (offered || job.kind === 'race' ? undefined : job);
   const ended = (id: number, seat: Seat, job: Job, now: number, offered = job.why === 'expired') => {
+    // A holiday pays more for its kind of work: decided by when the job is finished.
+    if (job.state === 'done') job.earned = boosted(job.kind, job.earned!, now);
     // Working with a friend beside pays a little more.
     if (job.state === 'done' && social.company(seat)) {
       job.earned = Math.round((job.earned! * (100 + SOCIAL.companyPercent)) / 100);
@@ -392,7 +398,9 @@ export function createPlay(o: PlayOptions) {
         const running = job && jobLive(job) ? [report(seat, job, now)] : [];
         const first = goalOf(seat) ? [goalEvent(seat)] : [];
         const state = [me(book, seat.progress, seat.player), albumOf(seat), estateOf(seat, now)];
-        o.send(id, [...state, ...first, ...running]);
+        const on = eventsAt(now);
+        const holiday: PlayEvent[] = on.length ? [{ type: 'events', on }] : [];
+        o.send(id, [...state, ...holiday, ...first, ...running]);
         return social.hello(id);
       }
       if (cmd.type === 'photo') return photograph(id, seat, now);
@@ -419,6 +427,11 @@ export function createPlay(o: PlayOptions) {
     /** Call every server tick with the wall time in ms. */
     tick(now: number) {
       social.tick(now);
+      const on = eventsAt(now);
+      if (on.join() !== holidays) {
+        holidays = on.join();
+        for (const id of seats.keys()) o.send(id, [{ type: 'events', on }]);
+      }
       for (const [id, seat] of seats) {
         explore(id, seat, now);
         if (goalOf(seat) !== seat.goal) o.send(id, [goalEvent(seat)]);
