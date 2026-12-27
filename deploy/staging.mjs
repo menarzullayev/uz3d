@@ -5,10 +5,12 @@
 //   node deploy/staging.mjs load [seconds] 500 artificial players on the running code, measured there
 //   node deploy/staging.mjs backup | drill [dump] | restore <dump>
 //   node deploy/staging.mjs assets        send the heavy files (models, sounds, the city)
+//   node deploy/staging.mjs cache         check what a cache in front of the site may keep
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { assetsDir } from '../tools/home.mjs';
+import { check } from './cache.mjs';
 
 const host = process.env.UZ3D_STAGING;
 if (!host) throw new Error('set UZ3D_STAGING to the ssh name of the test server');
@@ -43,11 +45,24 @@ if (command === 'up') {
   const root = assetsDir();
   const city = JSON.parse(fs.readFileSync(path.join(root, 'city/manifest.json'), 'utf8')).version;
   const wantedFolders = ['audio', 'cars', 'landmarks', 'materials', 'people', 'plants', 'props'];
-  const list = [...wantedFolders, 'city/manifest.json', 'city/prototype', `city/${city}`].filter((f) =>
-    fs.existsSync(path.join(root, f)),
-  );
-  await send('tar', ['-C', root, '-cf', '-', ...list], 'mkdir -p uz3d/aktivlar && tar -x -C uz3d/aktivlar');
+  // every list beside the city's folder (the manifest, the whole-city map, the places), so that a new one is not missed
+  const lists = fs.readdirSync(path.join(root, 'city')).filter((f) => f.endsWith('.json'));
+  const cityFiles = [...lists, 'prototype', city].map((f) => `city/${f}`);
+  const list = [...wantedFolders, ...cityFiles].filter((f) => fs.existsSync(path.join(root, f)));
+  // Into a folder of its own first: the site changes only when everything has arrived. receive.sh holds one lock from
+  // the first byte to the switched manifest.
+  const receive = fs.readFileSync(path.join(import.meta.dirname, 'receive.sh'), 'utf8');
+  const upload = `uz3d/incoming-${Date.now()}`;
+  const files = ['-C', root, ...list, '-C', import.meta.dirname, 'publish.py'];
+  await send('tar', ['-cf', '-', ...files], `sh -c '${receive}' receive uz3d ${upload}`);
   console.log(`sent ${list.join(', ')}`);
+  // The game server reads the manifest once, when it starts: left running, it would keep the old streets.
+  await ssh('! docker container inspect uz3d-game >/dev/null 2>&1 || docker restart uz3d-game >/dev/null');
+} else if (command === 'cache') {
+  const status = execFileSync('ssh', ['-o', 'BatchMode=yes', host, 'sh uz3d/server.sh status'], { encoding: 'utf8' });
+  const wrong = await check(status.match(/http:\/\/\S+/)[0]);
+  console.log(wrong.length ? wrong.join('\n') : 'cache rules hold');
+  process.exit(wrong.length ? 1 : 0);
 } else if (command === 'drill' || command === 'restore') {
   // the name goes into a command line on the server
   if (wanted !== undefined && !/^(daily|dumps)\/[\w.-]+\.dump$/.test(wanted))
@@ -63,7 +78,7 @@ if (command === 'up') {
   await ssh(`sh uz3d/server.sh load ${seconds}`);
 } else {
   console.error(
-    'use: node deploy/staging.mjs up [commit] | rollback | status | down | load [seconds] | backup | drill [dump] | restore <dump> [--no-safety] | assets',
+    'use: node deploy/staging.mjs up [commit] | rollback | status | down | load [seconds] | backup | drill [dump] | restore <dump> [--no-safety] | assets | cache',
   );
   process.exit(2);
 }
