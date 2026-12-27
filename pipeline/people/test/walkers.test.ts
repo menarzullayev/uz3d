@@ -331,3 +331,16 @@ test('streets that arrive a moment after the camera has its people, in the pictu
   update(1.1);
   assert.ok([...people].some((p) => p.position.x > 545 && p.position.x < 610));
 });
+
+test('nobody walks a footway where it is shut, as at the stair of a metro', () => {
+  const shut = (x: number, z: number) => Math.hypot(x - 100, z) < 5;
+  const out = blocks([{ p: [0, 0, 200, 0], width: 6, path: true, every: true }], shut);
+  assert.equal(out.length, 2);
+  const all = out.flatMap((b) => walkers(b));
+  assert.ok(all.length > 2);
+  for (const w of all)
+    for (let time = 0; time < w.period; time++) {
+      const { x, z } = walkerAt(w, time);
+      assert.ok(!shut(x, z), `${x} ${z}`);
+    }
+});

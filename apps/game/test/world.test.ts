@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Flag, MAX_SEEN, SIGHT } from '@uz3d/core';
+import { plateFor } from '@uz3d/core/physics/plates';
 import { type Body, PLAYERS, STRANGER, World } from '../src/world.ts';
 
 test('near returns the nearest forty players and then the nearest of the rest, nearest first', () => {
@@ -108,6 +109,13 @@ test('on foot: the car stays behind for everybody, walking is slow, getting in w
   assert.equal(w.bodies.size, 2);
   w.remove(b.id);
   assert.equal(w.bodies.size, 0, 'the car leaves with its owner');
+});
+
+test('a car left behind keeps the number it was seen with', () => {
+  const w = new World();
+  const b = w.add(0, 0, 0, 0, { name: 'A', kind: 'player', model: 'car-damas' });
+  w.apply(b, { seq: 1, x: 0, y: 0, z: 0, yaw: 0, gas: 0, steer: 0, flags: Flag.OnFoot }, 1000);
+  assert.equal(b.car!.look.plate, plateFor(b.id));
 });
 
 test('a client that sits while its car is out of reach is sat in it, where it was left', () => {

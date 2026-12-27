@@ -62,8 +62,9 @@ after(async () => {
   assert.equal(log.at(-1), 'stop jobs');
 });
 
-async function connect(port = server.port) {
-  const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+async function connect(port = server.port, headers?: Record<string, string>) {
+  // the second argument with headers is Node's own
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers } as unknown as string[]);
   ws.binaryType = 'arraybuffer';
   const slow: SlowFromServer[] = [];
   let last: Snapshot | undefined;
@@ -345,19 +346,90 @@ test('identity: token, rejection, trouble of the account service, leaving while 
   assert.deepEqual(seen, ['a-1 Ali true', 'bye a-1']);
 });
 
-test('silent lines are closed, one address cannot take everything, a full city hangs up', async () => {
+test('silent lines are closed and a full city hangs up', async () => {
   const s = await startServer({ ...plain, maxPlayers: 1, maxPerAddress: 2, helloWithin: 300 });
   const a = await connect(s.port);
   a.say({ type: 'hello', protocol: PROTOCOL });
   await until(() => a.slow.some((m) => m.type === 'welcome'), 'welcome');
   const silent = await connect(s.port);
-  await assert.rejects(connect(s.port), 'the third line of one address');
   await until(() => silent.ws.readyState === WebSocket.CLOSED, 'the silent line is closed', 300);
   const late = await connect(s.port);
   late.say({ type: 'hello', protocol: PROTOCOL });
   await until(() => late.ws.readyState === WebSocket.CLOSED, 'hung up');
   assert.ok(late.slow.some((m) => m.type === 'error' && m.code === 'full'));
   assert.equal(a.ws.readyState, WebSocket.OPEN);
+  await s.stop();
+});
+
+const open = (line: Awaited<ReturnType<typeof connect>>) => line.ws.readyState === WebSocket.OPEN;
+const shut = (line: Awaited<ReturnType<typeof connect>>) => line.ws.readyState === WebSocket.CLOSED;
+const enter = async (line: Awaited<ReturnType<typeof connect>>) => {
+  line.say({ type: 'hello', protocol: PROTOCOL });
+  await until(() => line.slow.find((m) => m.type === 'welcome'), 'welcome');
+};
+
+const through = (port: number) => (ip: string) => connect(port, { 'x-real-ip': ip });
+
+test('while the door is not crowded nobody is turned away', async () => {
+  const s = await startServer({ ...plain, silent: { address: 1, network: 1, all: 100 }, addressHeader: 'x-real-ip' });
+  const lines = [];
+  for (let i = 0; i < 5; i++) lines.push(await through(s.port)('192.0.2.1'));
+  for (const line of lines) await enter(line);
+  assert.ok(lines.every(open));
+  await s.stop();
+});
+
+test('at a crowded door a newcomer waits, rather than a line that may be about to speak is cut', async () => {
+  const silent = { address: 2, network: 3, all: 8, grace: 1000 };
+  const s = await startServer({ ...plain, silent, addressHeader: 'x-real-ip' });
+  const from = through(s.port);
+  const player = await from('192.0.2.1');
+  await enter(player);
+  const [a, b] = [await from('192.0.2.1'), await from('192.0.2.1')];
+  const others = [await from('198.51.100.1'), await from('203.0.113.1')];
+  await assert.rejects(from('192.0.2.1'), 'the address is at its share');
+  const c = await from('192.0.2.2');
+  await assert.rejects(from('192.0.2.3'), 'the network is at its share');
+  assert.ok([a, b, c, ...others].every(open), 'nobody was cut off');
+  await new Promise((done) => setTimeout(done, 1100));
+  // by now they are not about to speak: the oldest of the share makes way, and who is in stays
+  await enter(await from('192.0.2.1'));
+  await until(() => shut(a), 'the oldest of the address');
+  await from('192.0.2.1');
+  await from('192.0.2.3');
+  await until(() => shut(b), 'the oldest of the network');
+  assert.ok([player, c, ...others].every(open));
+  await s.stop();
+});
+
+test('a full door makes room at the most crowded network first', async () => {
+  const s = await startServer({ ...plain, silent: { all: 4 }, addressHeader: 'x-real-ip' });
+  const from = through(s.port);
+  const lone = await from('198.51.100.1');
+  const [a, b, c] = [await from('192.0.2.1'), await from('192.0.2.2'), await from('192.0.2.3')];
+  const late = await from('203.0.113.1');
+  await until(() => shut(a), 'the oldest of the crowded network');
+  await enter(late);
+  await enter(lone);
+  assert.ok([lone, b, c, late].every(open), 'the oldest line of all was left alone');
+  await s.stop();
+});
+
+test('one address has a limit of players, however its lines arrive', async () => {
+  const s = await startServer({ ...plain, maxPerAddress: 2 });
+  const lines = [await connect(s.port), await connect(s.port), await connect(s.port)];
+  for (const l of lines) l.say({ type: 'hello', protocol: PROTOCOL });
+  await until(() => lines.filter(shut).length === 1 && lines.filter((l) => l.slow.length).length === 3, 'one too many');
+  assert.equal(lines.filter((l) => l.slow.some((m) => m.type === 'error' && m.code === 'full')).length, 1);
+  await assert.rejects(connect(s.port), 'and no further line while both are there');
+  lines.find(open)!.ws.close();
+  await until(() => s.world.bodies.size === 1, 'left');
+  const silent = await connect(s.port);
+  await enter(await connect(s.port));
+  // what never said hello was never counted, so its leaving frees nothing
+  silent.ws.close();
+  await until(() => shut(silent), 'the silent line left');
+  await assert.rejects(connect(s.port), 'still two');
   await s.stop();
 });
 

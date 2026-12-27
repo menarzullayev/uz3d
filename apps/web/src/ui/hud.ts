@@ -1,10 +1,10 @@
 // What lies over the game while driving: the small map and the thumb pad. The speed itself is written by the driving
 // code into #kmh; jobs and money are drawn by the play team.
-import { TILE } from '@uz3d/core';
+import { Flag, TILE } from '@uz3d/core';
 import { type Lang, translate } from '@uz3d/i18n';
 import type { Ctx } from '../engine/feature.ts';
 import { followTiles } from '../vehicles/tiles.ts';
-import { type Picture, paint, startMap } from './minimap.ts';
+import { clockText, type Picture, paint, startMap } from './minimap.ts';
 import { openOnce } from './open.ts';
 import { boundsOf, overview, tileStreets } from './roads.ts';
 import { bindStick } from './stick.ts';
@@ -41,6 +41,18 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
   ctx.on('ready', () => {
     ring.dataset.key = 'w';
   });
+  // the car's own code listens to these; here they only show what is on
+  const bits: Record<string, number> = { lights: Flag.Lights, left: Flag.Left, right: Flag.Right };
+  const lamps = [...byId('lamps').querySelectorAll('button')];
+  for (const b of lamps) {
+    b.addEventListener('click', (e) => {
+      if (e.detail) b.blur(); // a finger or a mouse: the space bar goes back to braking
+    });
+    // the browser gives no click to a second thumb while the first one drives
+    b.addEventListener('pointerup', (e) => {
+      if (!e.isPrimary) b.click();
+    });
+  }
   // out of the car: no speed plate, and the pad says it walks
   let walking = false;
   const show = () => {
@@ -48,6 +60,7 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
     if (now === walking) return;
     walking = now;
     byId('info').hidden = walking;
+    byId('lamps').hidden = walking;
     byId('help-car').hidden = walking;
     byId('help-foot').hidden = !walking;
     // of no use on foot: the driving code only greys them
@@ -140,6 +153,8 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
   });
   // a weak phone draws the small map half as often
   const every = ctx.stage.quality.tier === 'low' ? EVERY * 2 : EVERY;
+  const clock = byId('clock');
+  const time = clock.querySelector('time')!;
   let waited = every;
   // the keys are told for a minute of driving and a minute of walking; then the corner is the city's and the menu has them
   const help = byId('help');
@@ -156,5 +171,10 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
     // nothing is heard off the line, so where friends were says nothing any more
     if (ctx.find('link')?.state !== 'in') map.friends([]);
     map.draw(player.position.x, player.position.z, player.yaw);
+    const now = clockText(ctx.stage.day.hour);
+    if (time.textContent !== now) time.textContent = now;
+    clock.hidden = false;
+    // the driving code also lights the head lamps by itself at dusk
+    for (const b of lamps) b.setAttribute('aria-pressed', String((player.flags & bits[b.dataset.lamp!]) !== 0));
   };
 }

@@ -212,15 +212,81 @@ test('a ban outlives the removal, and a guest is removed after an hour', async (
   assert.equal((await signIn(bad.sub)).status, 403, 'no new account for a banned sign-in');
 });
 
+test('a sanctioned guest is removed all the same, and what stays of them ends', async () => {
+  const g = await guest();
+  assert.equal((await post('/me/age', g.token, { birthDate: '2000-01-01' })).status, 200);
+  const [{ id: terms }] = await rows(
+    `insert into iam.consent_document (kind, version, body, published_at) values ('terms', $1, '{"uz":"x"}', now())
+     returning id`,
+    [randomUUID()],
+  );
+  assert.equal((await post(`/me/consents/${terms}`, g.token)).status, 204);
+  await db.query(
+    `insert into social.sanction (account_id, kind, reason, active) values ($1, 'permanent_ban', '{"uz":"x"}', tstzrange(now(), null))`,
+    [g.id],
+  );
+  assert.equal((await post('/me/delete', g.token, { confirm: g.code })).status, 200);
+  await due(g.id);
+  await privacy.sweep();
+  const gone = await one(
+    `select a.state, a.birth_date, p.display_name, extract(day from upper(s.active) - now())::int as days
+     from iam.account a join iam.profile p on p.account_id = a.id join social.sanction s on s.account_id = a.id
+     where a.id = $1`,
+    [g.id],
+  );
+  assert.deepEqual([gone.state, gone.birth_date, gone.display_name], ['deleted', null, 'Öçirilgan']);
+  assert.equal((await rows('select 1 from iam.consent where account_id = $1', [g.id])).length, 0);
+  assert.ok(gone.days > 360 && gone.days <= 365, `ends in ${gone.days} days`);
+  await db.query(
+    `update social.sanction set active = tstzrange(now() - interval '2 days', now() - interval '1 day') where account_id = $1`,
+    [g.id],
+  );
+  await privacy.sweep();
+  assert.equal((await rows('select 1 from social.sanction where account_id = $1', [g.id])).length, 0);
+});
+
+test('an idle guest is kept only while a case is open or a sanction runs', async () => {
+  const [by, open, muted, served] = [await guest(), await guest(), await guest(), await guest()];
+  // neither a warning, which never ends, nor a copy taken of the data keeps anybody
+  const [warned, copied] = [await guest(), await guest()];
+  await db.query(
+    `insert into social.sanction (account_id, kind, reason, active) values ($1, 'warning', '{"uz":"x"}', tstzrange(now(), null))`,
+    [warned.id],
+  );
+  assert.equal((await call('/me/export', copied.token)).status, 200);
+  await post('/reports', by.token, { player: open.code, subject: 'name', category: 'other' });
+  for (const [g, from, to] of [
+    [muted, '1 day', `now() + interval '1 day'`],
+    [served, '3 days', `now() - interval '1 day'`],
+  ])
+    await db.query(
+      `insert into social.sanction (account_id, kind, reason, active)
+       values ($1, 'text_mute', '{"uz":"x"}', tstzrange(now() - interval '${from}', ${to}))`,
+      [g.id],
+    );
+  await db.query(
+    `update iam.account set created_at = now() - interval '31 days', last_seen_at = null where id = any($1)`,
+    [[open.id, muted.id, served.id, warned.id, copied.id]],
+  );
+  await privacy.sweep();
+  const state = async (g) => (await one('select state from iam.account where id = $1', [g.id])).state;
+  assert.deepEqual([await state(open), await state(muted), await state(served)], ['guest', 'guest', 'deleted']);
+  assert.equal(await state(warned), 'deleted');
+  assert.equal((await rows('select 1 from iam.account where id = $1', [copied.id])).length, 0);
+});
+
 test('time throws away idle guests, ended sessions and old words, and leaves the rest', async () => {
   const [idle, played, recent, reported] = [await guest(), await guest(), await guest(), await guest()];
   await earns(played.id);
-  await post('/reports', recent.token, {
-    player: reported.code,
-    subject: 'name',
-    category: 'other',
-    body: 'old words',
-  });
+  const words = { player: reported.code, subject: 'name', category: 'other', body: 'old words' };
+  await post('/reports', recent.token, words);
+  // the same about another thing joins nothing: no moderator sees it, and it goes after a month
+  await post('/reports', recent.token, { ...words, subject: 'avatar' });
+  await db.query(`update social.report set created_at = now() - interval '31 days' where target_account_id = $1`, [
+    reported.id,
+  ]);
+  // what is that old is not listed to its author either, joined or not
+  assert.deepEqual((await call('/me/export', recent.token)).body.reports, []);
   for (const g of [idle, played, reported])
     await db.query(
       `update iam.account set created_at = now() - interval '31 days', last_seen_at = null where id = $1`,
@@ -241,7 +307,11 @@ test('time throws away idle guests, ended sessions and old words, and leaves the
   ]);
   assert.deepEqual(left.map((r) => r.id).sort(), [played.id, recent.id, reported.id].sort());
   assert.equal((await rows('select 1 from iam.session where account_id = $1', [recent.id])).length, 0);
-  assert.equal((await one('select body from social.report where target_account_id = $1', [reported.id])).body, null);
+  assert.deepEqual(await rows('select body, subject from social.report where target_account_id = $1', [reported.id]), [
+    { body: null, subject: 'name' },
+  ]);
+  // a closed case keeps the row for the record, without the person
+  assert.equal((await one('select state from iam.account where id = $1', [reported.id])).state, 'deleted');
 });
 
 test('consent: the newest published text, given and taken back', async () => {

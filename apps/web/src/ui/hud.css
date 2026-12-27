@@ -97,7 +97,7 @@ body > #play .toast {
 @media (orientation: portrait) and (pointer: coarse) {
   body > #play,
   body > #album {
-    max-height: calc(100dvh - var(--uz-under-top, 64px) - 215px - env(safe-area-inset-bottom));
+    max-height: calc(100dvh - var(--uz-under-top, 64px) - 245px - env(safe-area-inset-bottom));
   }
 }
 
@@ -133,6 +133,39 @@ body > #play .toast {
     right: 12px;
     bottom: auto;
     top: max(12px, env(safe-area-inset-top));
+  }
+}
+
+/* the city's time, in the lower corner of the small map */
+#clock {
+  position: fixed;
+  left: 18px;
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 4rem + 6px);
+  margin: 0;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgb(13 27 54 / 80%);
+  font: 600 1rem / 1.3 var(--uz-figures);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* its name is for those who hear the page */
+#clock span {
+  position: absolute;
+  overflow: hidden;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  white-space: nowrap;
+}
+
+@media (orientation: landscape) {
+  #clock {
+    left: auto;
+    right: 18px;
+    bottom: auto;
+    top: calc(max(12px, env(safe-area-inset-top)) + 100px);
   }
 }
 
@@ -220,7 +253,7 @@ body > #play .toast {
 #hint {
   position: absolute;
   right: 12px;
-  bottom: calc(190px + env(safe-area-inset-bottom));
+  bottom: calc(244px + env(safe-area-inset-bottom));
   max-width: calc(100% - 170px); /* large text wraps beside the map, not over it */
   padding: 6px 10px;
   border-radius: 9px;
@@ -233,11 +266,42 @@ body > #play .toast {
   display: none;
 }
 
+/* the head lamps and the indicators, in the order of a dashboard: a touch screen has no L, Q and E */
+#lamps {
+  display: none;
+  position: fixed;
+  right: 20px;
+  bottom: calc(188px + env(safe-area-inset-bottom));
+  gap: 8px;
+}
+
+#lamps button {
+  width: 48px;
+  min-height: 44px;
+  padding: 8px;
+}
+
+#lamps svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+  vertical-align: middle;
+}
+
+#lamps [aria-pressed="true"] {
+  background: var(--uz-apricot);
+  color: var(--uz-ink);
+}
+
 /* a small phone held sideways: a smaller map keeps clear of the ring */
 @media (orientation: landscape) and (max-height: 340px) {
   #map {
     width: 104px;
     height: 104px;
+  }
+
+  #clock {
+    top: calc(max(12px, env(safe-area-inset-top)) + 76px);
   }
 
   #top {
@@ -251,11 +315,25 @@ body > #play .toast {
     right: 180px;
     bottom: calc(96px + env(safe-area-inset-bottom));
   }
+
+  /* beside the ring: above it is the small map */
+  #lamps {
+    right: 180px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+  }
 }
 
 @media (pointer: coarse) {
   #stick {
     display: block;
+  }
+
+  #lamps {
+    display: flex;
+  }
+
+  #lamps[hidden] {
+    display: none;
   }
 
   #help {

@@ -13,14 +13,22 @@ export interface Mix {
   /** 0 to 1. */
   market: number;
   birds: number;
+  crickets: number;
+  /** The hum of the city far away. */
+  traffic: number;
 }
 
+/** `dark` is the city's: 0 by day, 1 at night. */
 export function cityMix(
   at: { x: number; z: number },
   speed: number,
+  dark = 0,
   bazaars: readonly { x: number; z: number }[] = BAZAARS,
 ): Mix {
   const away = Math.min(...bazaars.map((p) => Math.hypot(at.x - p.x, at.z - p.z)));
-  const market = Math.min(1, Math.max(0, (FAR - away) / (FAR - NEAR)));
-  return { market, birds: Math.max(0, 1 - Math.abs(speed) / LOUD) * (1 - market) };
+  // the bazaars close for the night
+  const market = Math.min(1, Math.max(0, (FAR - away) / (FAR - NEAR))) * (1 - dark);
+  // what a fast car or a crowd covers
+  const small = Math.max(0, 1 - Math.abs(speed) / LOUD) * (1 - market);
+  return { market, birds: small * (1 - dark), crickets: small * dark, traffic: 1 - 0.6 * dark };
 }
