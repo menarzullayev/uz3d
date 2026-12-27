@@ -4,6 +4,7 @@ on:
   schedule:
     - cron: "0 21 * * *" # 02:00 in Tashkent
   workflow_dispatch:
+  pull_request: # temporary: one run to see it work
 permissions: { contents: read }
 jobs:
   night:

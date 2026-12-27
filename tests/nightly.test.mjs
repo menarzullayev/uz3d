@@ -20,7 +20,7 @@ test('every step runs, also after a failed one, and the page names each with its
     ['PASSED', 'FAILED', 'SKIPPED', 'PASSED'],
   );
   const text = page(results, { commit: 'abc1234', date: '2026-12-27' });
-  assert.match(text, /^# Night of 2026-12-27, abc1234: FAILED$/m);
+  assert.match(text, /^# Night of 2026-12-27, abc1234: FAILED, 1 skipped$/m);
   assert.match(text, /\| bad \| FAILED \|/);
   assert.match(text, /tick 80 ms/);
   assert.match(text, /no phone is connected/);

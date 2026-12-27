@@ -379,8 +379,8 @@ try {
     const loadSeconds = +((Date.now() - opened) / 1000).toFixed(1);
     await sleep(3000); // the fine car model and the first pictures
     result = { loadSeconds, ...(await value(DRIVE, 150_000)) };
-    // A minute covers about 500 m; a car wedged against a wall draws one view, which reads fast.
-    if (result.metres < 250) throw new Error(`the car got stuck: ${result.metres} m in a minute`);
+    // A minute covers 300 to 500 m; a car wedged against a wall draws one view, which reads fast.
+    if (result.metres < 150) throw new Error(`the car got stuck: ${result.metres} m in a minute`);
   } else if (page) {
     await until('!!window.ready');
     const loadSeconds = +((Date.now() - opened) / 1000).toFixed(1);

@@ -8,6 +8,7 @@ node deploy/staging.mjs assets        # once, and after the heavy files change
 node deploy/staging.mjs up            # the committed HEAD; if it does not answer, the version before comes back
 node deploy/staging.mjs rollback
 node deploy/staging.mjs status        # also: down
+node deploy/staging.mjs load 600      # 500 artificial players on the running code, measured on that computer
 ```
 
 The page is at `http://<the computer's address>:8480`, on the home network only.
