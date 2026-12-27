@@ -1,0 +1,44 @@
+{
+  "code": "mat-concrete-3",
+  "kind": "material",
+  "name": {
+    "uz": "Sarğiş beton",
+    "ru": "Бежевый бетон",
+    "en": "Beige concrete"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-concrete-3/low-0.glb",
+        "bytes": 192096,
+        "sha256": "621816aad9c68d99c7dee51fef89bb9ffd12a62d5c6c30f89139d59bc0945fb2",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-concrete-3/mid-0.glb",
+        "bytes": 497528,
+        "sha256": "0cfc968998cd548923c5005031034a26614274a6a39d907250d85f1d18ea1ce8",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-concrete-3/high-0.glb",
+        "bytes": 1037972,
+        "sha256": "de057b91e1744101065f579626a9c4a60d3b691d3e6d1bc0b10935f3756df73e",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [3, 3, 0],
+  "source": [
+    {
+      "title": "Concrete048",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/Concrete048",
+      "date": "2026-12-27"
+    }
+  ]
+}

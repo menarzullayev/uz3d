@@ -1,0 +1,43 @@
+{
+  "code": "mat-koshin-2",
+  "kind": "material",
+  "name": {
+    "uz": "Koşin: bannoiy",
+    "ru": "Майолика: банна-и",
+    "en": "Tile: bannai brickwork"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-koshin-2/low-0.glb",
+        "bytes": 28232,
+        "sha256": "b3ee00ad3d46bc971d89dc16be1fa1c9d50f11d46ffad20873e22f335ab25a11",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-koshin-2/mid-0.glb",
+        "bytes": 30312,
+        "sha256": "1b6d4e409c3d23e57e737c6e4a1f78d9ecaa2acb4b92ea5ac1214646a08b4b0f",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-koshin-2/mid-0.glb",
+        "bytes": 30312,
+        "sha256": "1b6d4e409c3d23e57e737c6e4a1f78d9ecaa2acb4b92ea5ac1214646a08b4b0f",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [1, 1, 0],
+  "source": [
+    {
+      "title": "Tile: bannai brickwork (own pattern, pipeline/assets/make/koshin.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

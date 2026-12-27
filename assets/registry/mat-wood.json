@@ -1,0 +1,44 @@
+{
+  "code": "mat-wood",
+  "kind": "material",
+  "name": {
+    "uz": "Eski yoğoç taxta",
+    "ru": "Старые доски",
+    "en": "Old planks"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-wood/low-0.glb",
+        "bytes": 179136,
+        "sha256": "089dca5c6d8ac37611a45c34eaa9eede52c772f61e24357f897237823f6ff0ee",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-wood/mid-0.glb",
+        "bytes": 481204,
+        "sha256": "18d2e96fbf2caba4216a35c9b5e39da703f69105167592bed2d387d5e265cd08",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-wood/high-0.glb",
+        "bytes": 984868,
+        "sha256": "0fbfc1ec35ca5314088adf0fa08cc424214a6cf9ba419ce53f4bfc1a07e738f5",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [2, 2, 0],
+  "source": [
+    {
+      "title": "Planks023A",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/Planks023A",
+      "date": "2026-12-27"
+    }
+  ]
+}

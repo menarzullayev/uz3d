@@ -1,0 +1,43 @@
+{
+  "code": "mat-glass",
+  "kind": "material",
+  "name": {
+    "uz": "Şişa fasad, moviy",
+    "ru": "Стеклянный фасад, голубой",
+    "en": "Blue curtain wall"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-glass/low-0.glb",
+        "bytes": 82656,
+        "sha256": "847b05412a27f6e2b23dedcad172ca478f13fd20abe6a84434d1c1a875b9d80d",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-glass/low-0.glb",
+        "bytes": 82656,
+        "sha256": "847b05412a27f6e2b23dedcad172ca478f13fd20abe6a84434d1c1a875b9d80d",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-glass/low-0.glb",
+        "bytes": 82656,
+        "sha256": "847b05412a27f6e2b23dedcad172ca478f13fd20abe6a84434d1c1a875b9d80d",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [6, 6, 0],
+  "source": [
+    {
+      "title": "Blue curtain wall (own pattern, pipeline/assets/make/glass.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

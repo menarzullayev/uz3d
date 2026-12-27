@@ -1,0 +1,44 @@
+{
+  "code": "mat-ground-4",
+  "kind": "material",
+  "name": {
+    "uz": "Şağal",
+    "ru": "Щебень",
+    "en": "Gravel"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-ground-4/low-0.glb",
+        "bytes": 238656,
+        "sha256": "5bb88245a515f073294a90c6b6154befb2aa128140adceff6b04dd792a8d4aeb",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-ground-4/mid-0.glb",
+        "bytes": 580156,
+        "sha256": "71c819f79965226cf17e21ea6b2f602fbabcdd7354b22fe8ee67361d29c28093",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-ground-4/high-0.glb",
+        "bytes": 1199840,
+        "sha256": "39b33dcad0ffd85eea5212bb002e4052012103ae4ae845aa13f9e1c4047a6e96",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [2, 2, 0],
+  "source": [
+    {
+      "title": "Gravel022",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/Gravel022",
+      "date": "2026-12-27"
+    }
+  ]
+}
