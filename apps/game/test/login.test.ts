@@ -60,7 +60,15 @@ test('a ticket gets in once, never one signed before the server started', async 
   const identify = ticketIdentify(publicKey, () => now);
   const t = ticket({ age: 'adult' });
   const token = signTicket(t, privateKey);
-  assert.deepEqual(await identify(token), { account: t.account, guest: false, name: 'Aziz', adult: true });
+  assert.deepEqual(await identify(token), {
+    account: t.account,
+    guest: false,
+    name: 'Aziz',
+    adult: true,
+    undeclared: true,
+  });
+  const said = ticket({ age: 'teen', declared: true });
+  assert.equal((await identify(signTicket(said, privateKey)))?.undeclared, undefined);
   assert.equal(await identify(token), undefined, 'used');
   assert.equal(await identify(undefined), undefined);
   assert.equal((await identify(sign({ guest: true })))?.name, '', 'the client names a guest itself');

@@ -13,6 +13,8 @@ export interface Ticket {
   /** Not logged in with any provider yet. */
   guest: boolean;
   age: 'teen' | 'adult';
+  /** Has said when they were born. `age` alone is `teen` for whoever has not. */
+  declared?: boolean;
   /** Unique per ticket: each one gets in once. */
   id: string;
   /** Unix seconds. */
