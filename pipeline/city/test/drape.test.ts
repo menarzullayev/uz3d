@@ -48,5 +48,5 @@ test('far levels drop small areas and parking, and keep wide water', () => {
   const tiles = areaMeshes(grid, [{ kind: 'water', rings: [[200, 10, 300, 10, 300, 40, 200, 40]] }], 0);
   assert.deepEqual([...tiles.keys()].sort(), ['0/0_0', '0/1_0']);
   const east = tiles.get('0/1_0');
-  assert.ok(east && east.position.every((v, i) => i % 3 !== 0 || (v >= 0 && v <= 256)));
+  assert.ok(east?.position.every((v, i) => i % 3 !== 0 || (v >= 0 && v <= 256)));
 });
