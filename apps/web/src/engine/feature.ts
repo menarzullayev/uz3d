@@ -27,9 +27,45 @@ export interface Feature {
   name: string;
   /** Names of features that must start earlier. */
   after?: string[];
+  /**
+   * Fetches files, at once and beside everybody else's: nothing of the others is there yet. `start` runs when this is done
+   * and the features named in `after` have started.
+   */
+  load?(ctx: Ctx): Promise<void>;
   start(ctx: Ctx): Promise<void> | void;
-  /** Before every frame. dt in seconds, at most 0.1. */
+  /** The first picture does not wait for it, and the game goes on without it when it fails. Nobody may name it in `after`. */
+  late?: boolean;
+  /** Before every frame, once started. dt in seconds, at most 0.1. */
   update?(dt: number, ctx: Ctx): void;
+}
+
+/**
+ * Starts everything as early as it can, side by side. Resolves when all that is not `late` has started; `running` fills up in
+ * the order of `features`, which must be the one of `inOrder`.
+ */
+export async function startAll(features: Feature[], ctx: Ctx): Promise<{ running: Feature[] }> {
+  const up = new Set<Feature>();
+  const out = { running: [] as Feature[] };
+  const started = new Map<string, Promise<void>>();
+  const first: Promise<void>[] = [];
+  for (const f of features) {
+    for (const n of f.after ?? [])
+      if (features.find((g) => g.name === n)?.late) throw new Error(`feature "${f.name}" waits for the late "${n}"`);
+    const own = f.load?.(ctx);
+    own?.catch(() => {}); // told below, when its turn comes
+    const run = Promise.all((f.after ?? []).map((n) => started.get(n)))
+      .then(() => own)
+      .then(() => f.start(ctx))
+      .then(() => {
+        up.add(f);
+        out.running = features.filter((g) => up.has(g));
+      });
+    started.set(f.name, run);
+    if (f.late) run.catch((e) => console.error(`${f.name} did not start, the game goes on without it:`, e));
+    else first.push(run);
+  }
+  await Promise.all(first);
+  return out;
 }
 
 export function createCtx(stage: Stage, params: URLSearchParams): Ctx {
