@@ -3,5 +3,5 @@ import { parentPort, workerData } from 'node:worker_threads';
 
 parentPort!.postMessage(null);
 parentPort!.on('message', () => {
-  if ((workerData as { file: string }).file === 'crash') throw new Error('a crash on purpose');
+  if ((workerData as { file: string }).file.startsWith('crash')) throw new Error('a crash on purpose');
 });

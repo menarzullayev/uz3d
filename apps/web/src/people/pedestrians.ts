@@ -25,7 +25,7 @@ const QUIET = 45;
 /** Metres round a bazaar where the streets are busier, and the hours of its morning. */
 const MARKET = { radius: 350, from: 7, to: 13 };
 
-/** White stripes across every crossing, in one draw call. */
+/** White stripes across every crossing, in one draw call. A city that knows its zebras has them painted already. */
 function zebras(all: ReturnType<typeof blocks>, floor?: Floor) {
   const stripes: THREE.Matrix4[] = [];
   const done = new Set<number>();
@@ -36,7 +36,7 @@ function zebras(all: ReturnType<typeof blocks>, floor?: Floor) {
       [b.id + 1, b.to],
     ]) {
       // Stripes only where people cross.
-      if (done.has(id) || !b.open[0] || !b.open[1]) continue;
+      if (done.has(id) || !b.open[0] || !b.open[1] || b.street.zebras) continue;
       done.add(id);
       const { width } = b.street;
       for (let s = -width / 2 + 0.5; s < width / 2; s += 1) {
@@ -69,13 +69,28 @@ function zebras(all: ReturnType<typeof blocks>, floor?: Floor) {
   return mesh;
 }
 
+const frustum = new THREE.Frustum();
+const sight = new THREE.Matrix4();
+const body = new THREE.Sphere(new THREE.Vector3(), 1.2);
+/** Whether somebody may appear or vanish at a place unnoticed: farther than `far`, or out of the picture. */
+export function unseen(camera: THREE.Camera, far: number) {
+  camera.updateMatrixWorld();
+  frustum.setFromProjectionMatrix(sight.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  return (x: number, y: number, z: number) => {
+    body.center.set(x, y + 0.9, z);
+    return Math.hypot(x - camera.position.x, z - camera.position.z) > far || !frustum.intersectsSphere(body);
+  };
+}
+
 export interface Options {
   /** Metres. */
   radius: number;
   most: number;
-  /** The time in ms, and the hour of the day when it is forced. */
+  /** The time in ms, and the city's hour of the day; by the clock of Tashkent when not given. */
   now?: () => number;
-  hour?: number;
+  hour?: () => number;
+  /** Places that are lit at night, beside the bazaars and the wide avenues. */
+  lit?: readonly { x: number; z: number }[];
   /** The kind of day, when it is forced. */
   day?: Day;
   /** Warm clothes; by the calendar when not given. */
@@ -97,7 +112,16 @@ export function startPedestrians(
   crowd: Crowd,
   land: Street[] | Land,
   camera: THREE.Camera,
-  { radius, most, now = Date.now, hour, day, winter = isWinter(now()), movers }: Options,
+  {
+    radius,
+    most,
+    now = Date.now,
+    hour = () => tashkentHour(now()),
+    lit = [],
+    day,
+    winter = isWinter(now()),
+    movers,
+  }: Options,
 ) {
   const fixed = Array.isArray(land) ? land : undefined;
   const live = Array.isArray(land) ? undefined : land;
@@ -127,11 +151,17 @@ export function startPedestrians(
   let dress: Dress = 'usual';
   const market = (b: { x: number; z: number }) => BAZAARS.some((m) => Math.hypot(b.x - m.x, b.z - m.z) < MARKET.radius);
   let was: THREE.Vector3 | undefined;
+  /** By walker: whether they are out, as the hour had it when nobody could have seen it change. */
+  const abroad = new Map<number, boolean>();
+  /** Where people are about at night: under the lamps of an avenue, by a bazaar, by a lit door. */
+  const bright = (b: { x: number; z: number; street: { width: number } }) =>
+    b.street.width >= 12 || [...BAZAARS, ...lit].some((p) => Math.hypot(b.x - p.x, b.z - p.z) < 200);
 
   /** Who is out and near: looked over once a second, the nearest first when there are too many. */
   function choose(time: number) {
     read();
-    const clock = hour ?? tashkentHour(time * 1000);
+    const clock = hour();
+    const night = clock >= 21 || clock < 5;
     const today = day ?? dayOf(time * 1000);
     const out = share(clock, today);
     const juma = today === 'friday' && clock >= 12 && clock < 15;
@@ -140,22 +170,30 @@ export function startPedestrians(
     const trade = clock >= MARKET.from && clock < MARKET.to;
     const near: [number, Walker][] = [];
     const { x, z } = camera.position;
-    const quiet = !was || was.distanceTo(camera.position) > 40 ? 0 : QUIET;
+    // After a jump of the camera everything is new anyway.
+    const jumped = !was || was.distanceTo(camera.position) > 40;
+    const quiet = jumped ? 0 : QUIET;
     was = camera.position.clone();
+    const hidden = unseen(camera, radius * 0.75);
+    if (jumped) abroad.clear();
     for (const b of all) {
       if (Math.hypot(b.x - x, b.z - z) > radius * 1.15 + b.r) continue;
       const busy = market(b);
       let list = known.get(b);
       if (!list) known.set(b, (list = walkers(b, busy)));
-      const here = busy && !trade ? out / 2 : out;
+      const here = (busy && !trade ? out / 2 : out) * (night && bright(b) ? 3 : 1);
       for (const w of list) {
         const at = walkerAt(w, time);
         const d = Math.hypot(at.x - x, at.z - z);
+        // The city's hour turns every few minutes: somebody comes out or goes home only where nobody sees it.
+        const due = w.rank < here;
+        let is = abroad.get(w.id);
+        if (is === undefined || (is !== due && hidden(at.x, height(at.x, at.z), at.z))) abroad.set(w.id, (is = due));
         // Who is there already stays a little farther out, and close by stays whatever the hour says.
         if (shown.has(w.id)) {
           if (d < quiet) near.push([-1, w]);
-          else if (w.rank < here && d < radius * 1.15) near.push([d * 0.85, w]);
-        } else if (w.rank < here && d >= quiet && d < radius) near.push([d, w]);
+          else if (is && d < radius * 1.15) near.push([d * 0.85, w]);
+        } else if (is && d >= quiet && d < radius) near.push([d, w]);
       }
     }
     near.sort((a, b) => a[0] - b[0]);
