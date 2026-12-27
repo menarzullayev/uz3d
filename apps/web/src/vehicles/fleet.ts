@@ -132,12 +132,12 @@ export async function loadFleet(renderer: THREE.WebGLRenderer, big: boolean, cou
         : COLOURS[Math.floor(rnd() * COLOURS.length)];
   const cars = Array.from({ length: count }, () => {
     const k = pick(),
-      i = mesh.addInstance(id.get(k + '_2')!);
+      i = mesh.addInstance(id.get(`${k}_2`)!);
     mesh.setColorAt(i, colour(k));
     return { k, i, lod: 2, spin: 0, x: 0, z: 0 };
   });
   const pool = Array.from({ length: (POOL + 1) * 4 }, () => {
-      const i = mesh.addInstance(id.get(kinds[0] + '_fl')!);
+      const i = mesh.addInstance(id.get(`${kinds[0]}_fl`)!);
       mesh.setVisibleAt(i, false);
       mesh.setColorAt(i, WHITE);
       return i;
@@ -195,7 +195,7 @@ export async function loadFleet(renderer: THREE.WebGLRenderer, big: boolean, cou
   /** Fetches the fine version of one car and puts it in place of the previous one. */
   const fetchFine = async (kind: string) => {
     wanted = kind;
-    if (id.has(kind + '_h')) return true;
+    if (id.has(`${kind}_h`)) return true;
     const g = await loader.loadAsync(`${base}hero-${big ? 'high' : 'low'}-${kind}.glb`),
       list: [string, THREE.BufferGeometry][] = [];
     g.scene.traverse((o) => {
@@ -272,7 +272,7 @@ export async function loadFleet(renderer: THREE.WebGLRenderer, big: boolean, cou
     async player(kind: string, paint: number) {
       if (!info[kind]) throw new Error(`unknown vehicle: ${kind}`);
       const put = () => {
-        mineFine = id.has(kind + '_h') ? 'h' : '';
+        mineFine = id.has(`${kind}_h`) ? 'h' : '';
         mineKind = kind;
         const body = id.get(`${kind}_${mineFine || 0}`)!;
         if (mine < 0) {
@@ -283,7 +283,7 @@ export async function loadFleet(renderer: THREE.WebGLRenderer, big: boolean, cou
         mesh.setGeometryIdAt(mine, body);
         mesh.setColorAt(mine, info[kind].paintable ? new THREE.Color(paint) : WHITE);
       };
-      if (mine >= 0) mesh.setGeometryIdAt(mine, id.get(kind + '_0')!);
+      if (mine >= 0) mesh.setGeometryIdAt(mine, id.get(`${kind}_0`)!);
       CORNERS.forEach((c, i) => mesh.setGeometryIdAt(pool[POOL * 4 + i], id.get(`${kind}_${c}`)!));
       mineKind = kind;
       mineFine = '';
@@ -325,7 +325,7 @@ export async function loadFleet(renderer: THREE.WebGLRenderer, big: boolean, cou
       return {
         plain: () => set(''),
         fine: async () => {
-          if ((await fetchFine(kind)) && id.has(kind + '_h')) set('h');
+          if ((await fetchFine(kind)) && id.has(`${kind}_h`)) set('h');
         },
       };
     },

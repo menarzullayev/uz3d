@@ -16,7 +16,7 @@ const HERE = import.meta.dirname;
 await MeshoptSimplifier.ready;
 await MeshoptDecoder.ready;
 /** Downloaded originals: <assets>/source/cars/<key>/<key>.glb */
-export const sourceFile = (k) => path.join(assetsDir(), 'source/cars', k, k + '.glb');
+export const sourceFile = (k) => path.join(assetsDir(), 'source/cars', k, `${k}.glb`);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
 /** Surface types: colour (sRGB, null = keep the model's own), roughness, metalness, glass, light (0 none, 1 head, 2 tail, 3 turn). */
 export const SURFACE = {
@@ -79,7 +79,7 @@ async function parts(file, spec) {
         name = mat?.getName() ?? '',
         c = mat?.getBaseColorFactor() ?? [1, 1, 1, 1],
         type =
-          spec.material?.['#' + n.getName()] ??
+          spec.material?.[`#${n.getName()}`] ??
           spec.material?.[name] ??
           rules.find(([q]) => q.test(name))?.[1] ??
           guess(name, n.getName(), c, c[3], mat?.getMetallicFactor() ?? 0, !!mat?.getBaseColorTexture());
@@ -249,7 +249,7 @@ function unpaint(p, height) {
       dark = Math.max(...c) < 60,
       red = c[0] > 40 && c[0] > 1.7 * c[1] && c[0] > 1.7 * c[2],
       type = red ? 'paint' : dark && y > height * 0.34 ? 'glass' : 'own',
-      key = type === 'own' ? 'own' + c.map((q) => q >> 5) : type;
+      key = type === 'own' ? `own${c.map((q) => q >> 5)}` : type;
     let b = bins.get(key);
     if (!b) bins.set(key, (b = { type, c: type === 'own' ? c : null, I: [] }));
     b.I.push(...t);
@@ -273,7 +273,7 @@ function unpaint(p, height) {
       C: Uint8Array.from({ length: src.length * 3 }, (_, i) => own[i % 3]),
       I,
       type: b.type,
-      name: p.name + '/' + b.type,
+      name: `${p.name}/${b.type}`,
       box: p.box,
     };
   });
@@ -850,7 +850,7 @@ function shell(m, cell) {
       }
       const tag = `${C},${S},${paint}`;
       for (const v of t) {
-        const key = v + '|' + tag;
+        const key = `${v}|${tag}`;
         let k = made.get(key);
         if (k === undefined) {
           k = out.P.length / 3;
@@ -1440,7 +1440,7 @@ export async function levels(file, name, spec, want) {
       .digest('hex'),
     only = process.env.ONLY?.split(','),
     key = JSON.stringify([fs.statSync(file).mtimeMs, shape, want]),
-    cache = path.join(path.dirname(file), name + '.cache');
+    cache = path.join(path.dirname(file), `${name}.cache`);
   if (fs.existsSync(cache)) {
     const c = v8.deserialize(fs.readFileSync(cache));
     if (c.key === key && (c.code === code || (only && !only.includes(name)))) return c.value;
