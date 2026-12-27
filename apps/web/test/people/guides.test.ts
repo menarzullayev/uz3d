@@ -20,6 +20,12 @@ test('what a guide says about a gate is true from where they stand', () => {
     // North is -z in the city.
     const bearing = (Math.atan2(gate.x - from.x, from.z - gate.z) * 180) / Math.PI;
     const wanted = { north: 0, 'south-east': 135, 'south-west': -135 }[guide.toward];
+    // As the words have it: "about two kilometres", "about a kilometre", "less than a kilometre".
+    const [least, most] = { seller: [1700, 2500], attendant: [700, 1300], gateman: [300, 1000] }[
+      guide.role as 'seller'
+    ];
+    const metres = Math.hypot(gate.x - from.x, gate.z - from.z);
+    assert.ok(metres >= least && metres <= most, `${guide.role}: ${Math.round(metres)} m`);
     assert.ok(Math.abs(bearing - wanted) <= 25, `${guide.role}: ${Math.round(bearing)} is not ${guide.toward}`);
     assert.match(
       translate('en', `talk.${guide.role}.gate` as 'talk.seller.gate'),
