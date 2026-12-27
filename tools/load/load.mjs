@@ -2,6 +2,8 @@
 //   node tools/load/load.mjs                        500 players for a minute, against a server it starts itself
 //   node tools/load/load.mjs --players 50 --seconds 5 --spread 100
 //   node tools/load/load.mjs --url ws://host/ws     against a running server of ours (never anybody else's)
+//   node tools/load/load.mjs --site https://name    through the public way in of ours: each player signs in as a browser
+//                                                  does, and asks for the account to be removed at the end
 // Its own server takes a free port (UZ3D_GAME_PORT names one) and, where the assets have the road graph, the whole
 // city with its traffic: GAME_CITY=prototype GAME_ROADS= gives the server that older measurements were made on.
 // A running server takes 40 lines from one address: start it with GAME_ADDRESS_HEADER=x-load-address to load it.
@@ -36,6 +38,7 @@ const { values } = parseArgs({
     /** How far from the start the players drive, metres. Small means everybody sees everybody. */
     spread: { type: 'string', default: '500' },
     url: { type: 'string' },
+    site: { type: 'string' },
   },
 });
 const players = Number(values.players);
@@ -85,8 +88,12 @@ async function start() {
   });
   return { url: `ws://127.0.0.1:${port}/ws`, stop: () => child.kill() };
 }
-const server = values.url ? { url: values.url, stop: () => {} } : await start();
+const { site } = values;
+const address = site ? `${site.replace(/^http/, 'ws').replace(/\/$/, '')}/ws` : values.url;
+const server = address ? { url: address, stop: () => {} } : await start();
 const health = async () => {
+  // the game server's figures are not for the internet
+  if (site) return { tickMs: Number.NaN, failures: 0 };
   const r = await fetch(new URL('/health', server.url.replace(/^ws/, 'http')), { signal: AbortSignal.timeout(5000) });
   return r.json();
 };
@@ -121,13 +128,36 @@ let dropped = 0;
 const refusals = new Map();
 const bots = [];
 
+/** What a browser does before it may drive: a guest, said to be adult, and a ticket. */
+async function signIn() {
+  const post = async (path, token, body) => {
+    const r = await fetch(new URL(`/api/${path}`, site), {
+      method: 'POST',
+      headers: {
+        ...(body && { 'content-type': 'application/json' }),
+        ...(token && { authorization: `Bearer ${token}` }),
+      },
+      body: body && JSON.stringify(body),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!r.ok) throw new Error(`/api/${path} answers ${r.status}`);
+    return r.json();
+  };
+  const { token, account } = await post('auth/guest');
+  await post('me/age', token, { birthDate: '1990-01-01' });
+  const { ticket } = await post('game/ticket', token);
+  // so that made-up players do not stay among the real ones: removed by the server within the hour
+  return { ticket, forget: () => post('me/delete', token, { confirm: account.code }) };
+}
+
 /** One player: joins, then drives from place to place at a believable speed and reports where it is. */
-function join(i) {
-  const address = `10.${(i >> 16) & 255}.${(i >> 8) & 255}.${i & 255}`;
-  const socket = new WebSocket(server.url, { headers: { 'x-load-address': address } });
+async function join(i) {
+  const who = site ? await signIn() : undefined;
+  const from = `10.${(i >> 16) & 255}.${(i >> 8) & 255}.${i & 255}`;
+  const socket = new WebSocket(server.url, { headers: site ? {} : { 'x-load-address': from } });
   socket.binaryType = 'arraybuffer';
   const sent = new Array(256); // when each of the last inputs left
-  const bot = { socket, inside: false, seq: 0, ack: 0 };
+  const bot = { socket, inside: false, seq: 0, ack: 0, forget: who?.forget };
   const send = (data) => {
     if (socket.readyState !== WebSocket.OPEN) return;
     socket.send(data);
@@ -154,7 +184,7 @@ function join(i) {
     send(writeInput({ seq: bot.seq, gas: 1, steer: 0, flags: 0, x: bot.x, y: home.y, z: bot.z, yaw }));
   };
   bot.ping = () => bot.inside && send(writeSlow({ type: 'ping', at: performance.now() }));
-  socket.onopen = () => send(writeSlow({ type: 'hello', protocol: PROTOCOL }));
+  socket.onopen = () => send(writeSlow({ type: 'hello', protocol: PROTOCOL, token: who?.ticket }));
   socket.onmessage = ({ data }) => {
     if (measuring) down += data.byteLength;
     const s = readSnapshot(data);
@@ -196,7 +226,7 @@ const pings = setInterval(() => bots.forEach((b) => b.ping()), 2000);
 
 console.log(`${players} players → ${server.url}`);
 for (let i = 0; i < players; i++) {
-  join(i);
+  await join(i);
   if (i % 10 === 9) await sleep(100); // a hundred a second
 }
 for (let i = 0; i < 100 && bots.filter((b) => b.inside).length < players; i++) await sleep(100);
@@ -235,6 +265,8 @@ for (const b of bots) {
   b.socket.close();
 }
 server.stop();
+const stayed = (await Promise.allSettled(bots.map((b) => b.forget?.()))).filter((r) => r.status === 'rejected').length;
+if (stayed) console.error(`${stayed} made-up accounts could not be asked to be removed`);
 
 const rate = snapshots / ran / (joined || 1);
 const kB = (bytes) => (bytes / ran / (joined || 1) / 1000).toFixed(1);
@@ -246,7 +278,9 @@ console.log(
     `neighbours        ${(neighbours / (snapshots || 1)).toFixed(1)} in a snapshot`,
     `input answered in ${answer.at(0.5)} ms half, ${answer.at(0.95)} ms 95%, ${answer.at(0.99)} ms 99%`,
     `ping              ${ping.at(0.5)} ms half, ${ping.at(0.95)} ms 95%`,
-    `server tick       ${(tickSum / (asked || 1)).toFixed(1)} ms of ${(1000 / TICK).toFixed(0)} ms (smoothed; highest sample ${tickMost})`,
+    site
+      ? 'server tick       not seen from outside: `staging.mjs status` on the house side'
+      : `server tick       ${(tickSum / (asked || 1)).toFixed(1)} ms of ${(1000 / TICK).toFixed(0)} ms (smoothed; highest sample ${tickMost})`,
     `payload for one   ${kB(down)} kB/s down, ${kB(up)} kB/s up (without WebSocket and TCP headers)`,
     `server sends      ${((down * 8) / ran / 1e6).toFixed(1)} Mbit/s`,
     `this generator    99% timer interval ${(lag.percentile(99) / 1e6).toFixed(0)} ms (10–25 ms when idle)`,
