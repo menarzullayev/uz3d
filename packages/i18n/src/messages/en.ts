@@ -5,6 +5,7 @@ const METRO = 'The Tashkent metro opened in 1977; this is one of its stations.';
 export default {
   'app.title': 'Tashkent',
   'load.wait': 'Loading Tashkent',
+  'city.renewed': 'The city was renewed. The page will reload when you stop.',
   'load.failed': 'Could not load. Check your internet connection and reload the page.',
   'ui.close': 'Close',
   'hud.stick': 'Driving: hold for gas, slide left or right to steer, pull down to brake',

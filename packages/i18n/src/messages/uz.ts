@@ -4,6 +4,7 @@ const METRO = 'Toşkent metrosi 1977-yilda oçilgan; bu uning bekatlaridan biri.
 export default {
   'app.title': 'Toşkent',
   'load.wait': 'Toşkent yuklanmoqda',
+  'city.renewed': 'Şahar yangilandi. Töxtaganingizda sahifa qayta yuklanadi.',
   'load.failed': 'Yuklab bölmadi. Internetni tekşirib, sahifani yangilang.',
   'ui.close': 'Yopiş',
   'hud.stick': 'Haydaş: bosib turing — gaz, çapga yoki öngga suring — buriş, pastga torting — tormoz',
