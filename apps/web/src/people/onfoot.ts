@@ -420,6 +420,9 @@ export function startOnFoot(
       const spot = doorSpot(car.x, car.z, car.yaw, halfWidth());
       // Not from under the bridge the car stands on, or from the bridge over it.
       if (Math.hypot(w.x - spot.x, w.z - spot.z) > 2.5 || Math.abs(w.y - car.y) > 2) return;
+      // Nor through a yard wall.
+      const [sx, sz] = walls.sight?.(w.x, w.z, spot.x, spot.z) ?? [spot.x, spot.z];
+      if (Math.hypot(sx - spot.x, sz - spot.z) > 0.01) return;
       Object.assign(w, { x: spot.x, z: spot.z, yaw: spot.yaw, speed: 0, pace: 0 });
       me.action = 'drive';
       // One who sits on the ground gets up first.

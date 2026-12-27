@@ -32,6 +32,8 @@ export interface Walker {
   held: number;
   /** Let through the yard walls, until clear of them: one was shut in. */
   through: boolean;
+  /** Where one was last found not to be shut in: not asked again nearby. */
+  open: [number, number];
 }
 export interface Keys {
   forward: boolean;
@@ -66,6 +68,7 @@ export const walker = (x: number, y: number, z: number, yaw: number): Walker => 
   grounded: true,
   held: 0,
   through: false,
+  open: [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY],
 });
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -95,12 +98,17 @@ function substep(w: Walker, keys: Keys, solids: Solids, dt: number) {
   w.x = x;
   w.z = z;
   // Nobody is shut in a yard: who pushes at a wall with no way round it is let through.
-  if (w.through) w.through = solids.atWall?.(x, z, FOOT.radius + 0.1) ?? false;
+  const atWall = () => solids.atWall?.(x, z, FOOT.radius + 0.1) ?? false;
+  if (w.through) w.through = atWall();
   else if (moving && w.speed > 0.5 && w.pace < 0.35 * w.speed) {
     w.held += dt;
     if (w.held > HELD) {
       w.held = 0;
-      w.through = solids.shutIn?.(x, z) ?? false;
+      // Asked only at a yard wall, and once at a place: nothing else is let through, and the answer stays.
+      if (Math.hypot(x - w.open[0], z - w.open[1]) > 2 && atWall()) {
+        w.through = solids.shutIn?.(x, z) ?? false;
+        if (!w.through) w.open = [x, z];
+      }
     }
   } else w.held = 0;
 
@@ -146,57 +154,56 @@ export interface Box {
   halfLength: number;
 }
 
-/** Whether two stretches, p to q and a to b, touch or cross. */
-function crosses(px: number, pz: number, qx: number, qz: number, [ax, az, bx, bz]: number[]) {
-  if (Math.max(ax, bx) < Math.min(px, qx) || Math.min(ax, bx) > Math.max(px, qx)) return false;
-  if (Math.max(az, bz) < Math.min(pz, qz) || Math.min(az, bz) > Math.max(pz, qz)) return false;
+/** Whether two stretches, p to q and a to b (s[n] on), touch or cross. */
+function crosses(px: number, pz: number, qx: number, qz: number, s: number[], n: number) {
   const side = (x0: number, z0: number, x1: number, z1: number, x: number, z: number) =>
     (x1 - x0) * (z - z0) - (z1 - z0) * (x - x0);
   return (
-    side(px, pz, qx, qz, ax, az) * side(px, pz, qx, qz, bx, bz) <= 0 &&
-    side(ax, az, bx, bz, px, pz) * side(ax, az, bx, bz, qx, qz) <= 0
+    side(px, pz, qx, qz, s[n], s[n + 1]) * side(px, pz, qx, qz, s[n + 2], s[n + 3]) < 0 &&
+    side(s[n], s[n + 1], s[n + 2], s[n + 3], px, pz) * side(s[n], s[n + 1], s[n + 2], s[n + 3], qx, qz) < 0
   );
 }
 
+/** Metres between the places looked at, and how far a way out is followed. */
+const STEP = 0.5;
+const REACH = 100;
+
 /**
- * Whether walls (x0, z0, x1, z1 each) close a place in all round: water poured over squares of a metre from it never
- * gets `reach` metres away. A crack narrower than a person is no way out, so each wall counts a little longer.
+ * Whether there is no way out of a place for a person: a search over the places their middle could be, half a metre
+ * apart, that never gets `reach` metres away. A stretch is x0, z0, x1, z1 and how near the middle comes to its line.
  */
-export function enclosed(walls: Iterable<number[]>, x: number, z: number, reach = 60) {
-  const n = 2 * reach + 1;
-  // Of each square: 1 a wall between it and the next to the east, 2 and the next to the south.
-  const shut = new Uint8Array(n * n);
-  const [x0, z0] = [x - reach, z - reach];
-  const clamped = (v: number) => clamp(v, 0, n - 2);
-  for (const [ax, az, bx, bz] of walls) {
-    const long = Math.hypot(bx - ax, bz - az) || 1;
-    const [ex, ez] = [((bx - ax) / long) * FOOT.radius, ((bz - az) / long) * FOOT.radius];
-    const wall = [ax - ex, az - ez, bx + ex, bz + ez];
-    for (let i = clamped(Math.floor(Math.min(ax, bx) - x0) - 1); i <= clamped(Math.ceil(Math.max(ax, bx) - x0)); i++)
-      for (
-        let j = clamped(Math.floor(Math.min(az, bz) - z0) - 1);
-        j <= clamped(Math.ceil(Math.max(az, bz) - z0));
-        j++
-      ) {
-        if (crosses(x0 + i, z0 + j, x0 + i + 1, z0 + j, wall)) shut[j * n + i] |= 1;
-        if (crosses(x0 + i, z0 + j, x0 + i, z0 + j + 1, wall)) shut[j * n + i] |= 2;
-      }
+export function enclosed(stretches: Iterable<number[]>, x: number, z: number, reach = REACH) {
+  const half = Math.round(reach / STEP);
+  const n = 2 * half + 1;
+  const [x0, z0] = [x - half * STEP, z - half * STEP];
+  // Places nobody can stand at, and those already gone to.
+  const taken = new Uint8Array(n * n);
+  for (const [ax, az, bx, bz, keep] of stretches) {
+    const [dx, dz] = [bx - ax, bz - az];
+    const length = dx * dx + dz * dz || 1;
+    const samples = Math.ceil(Math.hypot(dx, dz) / STEP) || 1;
+    const around = keep + STEP / 2;
+    for (let k = 0; k <= samples; k++) {
+      const [sx, sz] = [ax + (dx * k) / samples, az + (dz * k) / samples];
+      const last = [Math.floor((sx + around - x0) / STEP), Math.floor((sz + around - z0) / STEP)];
+      for (let i = Math.max(0, Math.ceil((sx - around - x0) / STEP)); i <= Math.min(n - 1, last[0]); i++)
+        for (let j = Math.max(0, Math.ceil((sz - around - z0) / STEP)); j <= Math.min(n - 1, last[1]); j++) {
+          const [px, pz] = [x0 + i * STEP, z0 + j * STEP];
+          const t = clamp(((px - ax) * dx + (pz - az) * dz) / length, 0, 1);
+          if (Math.hypot(px - ax - dx * t, pz - az - dz * t) < keep - 1e-6) taken[j * n + i] = 1;
+        }
+    }
   }
-  const seen = new Uint8Array(n * n);
-  const next = [reach * n + reach];
-  seen[next[0]] = 1;
-  for (let k = 0; k < next.length; k++) {
-    const c = next[k];
+  const next = [half * n + half];
+  taken[next[0]] = 1;
+  // The way leading off is taken first, so that an open place is left at once; only a closed one is searched through.
+  for (let c = next.pop(); c !== undefined; c = next.pop()) {
     const [i, j] = [c % n, Math.floor(c / n)];
     if (i === 0 || j === 0 || i === n - 1 || j === n - 1) return false;
-    for (const [to, open] of [
-      [c + 1, !(shut[c] & 1)],
-      [c - 1, !(shut[c - 1] & 1)],
-      [c + n, !(shut[c] & 2)],
-      [c - n, !(shut[c - n] & 2)],
-    ] as const)
-      if (open && !seen[to]) {
-        seen[to] = 1;
+    const [di, dj] = [i < half ? -1 : 1, j < half ? -n : n];
+    for (const to of [c - di, c - dj, c + di, c + dj])
+      if (!taken[to]) {
+        taken[to] = 1;
         next.push(to);
       }
   }
@@ -280,17 +287,27 @@ export function city(
       return [x + rx * far, z + rz * far];
     },
     shutIn(x, z) {
-      const reach = 60;
+      // Everything that stands: houses, yard walls and tree trunks, as near as each lets a person come.
       const near: number[][] = [];
-      for (const map of [walls, fences])
-        for (let i = -4; i <= 4; i++)
-          for (let j = -4; j <= 4; j++) {
-            const s = map.get(key(x + i * CELL, z + j * CELL)) ?? [];
-            for (let n = 0; n < s.length; n += 4) near.push(s.slice(n, n + 4));
-          }
-      return enclosed(near, x, z, reach);
+      const add = (ax: number, az: number, bx: number, bz: number, keep: number) => {
+        if (Math.min(ax, bx) > x + REACH || Math.max(ax, bx) < x - REACH) return;
+        if (Math.min(az, bz) > z + REACH || Math.max(az, bz) < z - REACH) return;
+        near.push([ax, az, bx, bz, keep]);
+      };
+      for (const ring of outlines)
+        for (let i = 0; i < ring.length; i += 2) {
+          const j = (i + 2) % ring.length;
+          add(ring[i], ring[i + 1], ring[j], ring[j + 1], FOOT.radius);
+        }
+      for (const line of yards)
+        for (let i = 2; i < line.length; i += 2)
+          add(line[i - 2], line[i - 1], line[i], line[i + 1], FOOT.radius + WALL);
+      for (let i = 0; i < trunks.length; i += 2)
+        add(trunks[i], trunks[i + 1], trunks[i], trunks[i + 1], FOOT.radius + 0.18);
+      return enclosed(near, x, z);
     },
     push(x, z, radius, through) {
+      const [fromX, fromZ] = [x, z];
       /** Moves x, z away from a point until it is `keep` metres off. */
       const away = (px: number, pz: number, keep: number) => {
         const d = Math.hypot(x - px, z - pz);
@@ -306,6 +323,15 @@ export function city(
             continue;
           away(...nearest(s, n, x, z), keep);
         }
+      };
+      /** Whether the straight way from one place to another goes over a yard wall. */
+      const over = (px: number, pz: number, qx: number, qz: number) => {
+        for (let i = -1; i <= 1; i++)
+          for (let j = -1; j <= 1; j++) {
+            const s = fences.get(key(qx + i * CELL, qz + j * CELL)) ?? [];
+            for (let n = 0; n < s.length; n += 4) if (crosses(px, pz, qx, qz, s, n)) return true;
+          }
+        return false;
       };
       // Twice: pushed out of one wall of a corner, one may stand in the other.
       for (let pass = 0; pass < 2; pass++) {
@@ -333,6 +359,12 @@ export function city(
           x,
           z,
         );
+      }
+      // Neither a car nor a corner carries anyone over a yard wall: then they stay by it, car or no car.
+      if (!through && over(fromX, fromZ, x, z)) {
+        [x, z] = [fromX, fromZ];
+        for (let i = -1; i <= 1; i++)
+          for (let j = -1; j <= 1; j++) off(fences.get(key(x + i * CELL, z + j * CELL)), radius + WALL);
       }
       return [x, z];
     },

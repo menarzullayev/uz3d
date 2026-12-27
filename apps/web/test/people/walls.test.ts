@@ -74,27 +74,42 @@ test('the camera stays on this side of a yard wall', () => {
   assert.deepEqual(solids.sight!(0, 0, 0, 4), [0, 4]);
 });
 
-/** Stretches x0, z0, x1, z1 of a line. */
+/** The stretches of a yard wall's line, as near as a person's middle comes to each. */
 const stretches = (line: number[]) =>
-  Array.from({ length: line.length / 2 - 1 }, (_, i) => line.slice(2 * i, 2 * i + 4));
+  Array.from({ length: line.length / 2 - 1 }, (_, i) => [...line.slice(2 * i, 2 * i + 4), NEAR]);
+/** A yard with a way out of `wide` metres in its west side. */
+const open = (wide: number) => [-5, wide / 2, -5, 5, 5, 5, 5, -5, -5, -5, -5, -wide / 2];
 
-test('shut in only where there is no way out', () => {
+test('shut in only where there is no way out for a person', () => {
   assert.equal(enclosed(stretches(YARD), 0.3, 0.2), true);
-  assert.equal(enclosed(stretches(GATED[0].line), 0.3, 0.2), false);
-  // A crack between two walls that nobody gets through is not a way out.
-  assert.equal(enclosed(stretches([-5, 0.2, -5, 5, 5, 5, 5, -5, -5, -5, -5, -0.2]), 0.3, 0.2), true);
-  assert.equal(
-    enclosed(
-      [
-        [-2, -100, -2, 100],
-        [2, -100, 2, 100],
-      ],
-      0,
-      0,
-    ),
-    false,
-    'a street',
-  );
+  assert.equal(enclosed(stretches(open(2)), 0.3, 0.2), false);
+  // Cracks that nobody gets through are not ways out, however they look on a map.
+  for (const wide of [0.4, 0.7]) assert.equal(enclosed(stretches(open(wide)), 0.3, 0.2), true, `${wide} m`);
+  // Nor is a gate with a tree in the middle of it.
+  assert.equal(enclosed([...stretches(open(1.6)), [-5, 0, -5, 0, 0.48]], 0.3, 0.2), true);
+  assert.equal(enclosed(stretches(open(1.6)), 0.3, 0.2), false);
+  // A yard wider than any mahalla's, and a street.
+  assert.equal(enclosed(stretches([-70, -70, 70, -70, 70, 70, -70, 70, -70, -70]), 1, 1), true);
+  const street = [
+    [-2, -200, -2, 200, NEAR],
+    [2, -200, 2, 200, NEAR],
+  ];
+  assert.equal(enclosed(street, 0, 0), false);
+});
+
+test('a car beside a wall does not put anyone through it', () => {
+  const ground = createGround();
+  ground.add('t', 0, 0, {
+    heights: new Array(289).fill(0),
+    buildings: [],
+    posts: [],
+    roads: [],
+    walls: [{ line: [0, -5, 0, 5], height: 2 }],
+  });
+  // The car is over where one stands against the wall, its nearest side beyond it.
+  const solids = ground.solids((near) => near({ x: 1.1, z: 0, yaw: 0, halfWidth: 0.9, halfLength: 2 }));
+  const [x] = solids.push(NEAR + 0.02, 0, 0.3);
+  assert.ok(x >= NEAR - 1e-6, `through the wall: ${x}`);
 });
 
 test('tables and animals keep off walls and water', () => {

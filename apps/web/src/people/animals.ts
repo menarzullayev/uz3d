@@ -28,6 +28,8 @@ export interface Home {
   z: number;
   dx: number;
   dz: number;
+  /** The yard walls and waters round its beat: it is not pushed over them. */
+  barriers?: Pick<Around, 'walls' | 'water'>;
 }
 export interface Animal {
   home: Home;
@@ -135,6 +137,8 @@ export function step(a: Animal, dt: number, movers: Mover[], rnd: () => number) 
   }
   // A bird has flown off before anything reaches it; the others step aside as passers-by do.
   if (!bird(home.kind)) [x, z] = giveWay(a, { x, z }, movers, dt);
+  // Not through a wall or into the water, whoever comes.
+  if (home.barriers && barred(x, z, home.barriers, 0.3)) [x, z] = [a.x, a.z];
   a.x = x;
   a.z = z;
 }
@@ -181,7 +185,7 @@ export function homesOf(
       const { beat } = HABITS[kind];
       if (Array.from({ length: 19 }, (_, k) => (beat * (k - 9)) / 9).some(taken)) continue;
       for (let n = 0; n < (kind === 'myna' ? 2 : 1); n++)
-        out.push({ key: `${id} ${spot} ${n}`, kind, x: x + dx * n * 0.6, z: z + dz * n * 0.6, dx, dz });
+        out.push({ key: `${id} ${spot} ${n}`, kind, x: x + dx * n * 0.6, z: z + dz * n * 0.6, dx, dz, barriers });
     }
     from += length;
   }
