@@ -56,14 +56,13 @@ export default function ezgulik(k, level, { line }) {
       block(from + ((to - from) * (i + 0.5)) / count, (to - from) / count + 0.15, 1.1, 1.8, WHITE, 10);
   }
   // The gate: two pairs of taller columns, a deep lintel and a pediment for the globe.
-  for (const t of [-gate, -gate + 1.8, gate - 1.8, gate]) {
-    const p = at(middle + t);
-    k.cylinder(0.65, 0.8, 13.5, sides, WHITE, [p.x, 0, p.z]);
-  }
+  const c = at(middle);
+  // The lintel is straight while the line bends under it: its columns stand on its axis, not on the line.
+  for (const t of [-gate, -gate + 1.8, gate - 1.8, gate])
+    k.cylinder(0.65, 0.8, 13.5, sides, WHITE, [c.x + Math.cos(c.turn) * t, 0, c.z - Math.sin(c.turn) * t]);
   block(middle, gate * 2 + 2, 1.8, 2.6, WHITE, 13.5);
   block(middle, gate + 2, 1, 2.4, SHADE, 15.3);
   block(middle, 4, 1.2, 2, WHITE, 16.3);
-  const c = at(middle);
   k.turned(
     [
       [0, 0],

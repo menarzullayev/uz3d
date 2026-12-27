@@ -10,60 +10,60 @@
     "low": [
       {
         "path": "landmarks/lm-ezgulik/low-0.glb",
-        "bytes": 30140,
-        "sha256": "12aeb9ad06d0cc762e2be0e85185bc9ee06dc7f1cd8322430992b8f36fcd321a",
+        "bytes": 30168,
+        "sha256": "da0bae2481def15ae72fcc2e82bb57bfb3d4228f0397c9d47e21c6f3164430c2",
         "triangles": 2952
       },
       {
         "path": "landmarks/lm-ezgulik/low-1.glb",
-        "bytes": 11168,
-        "sha256": "d6136a6931711088eacf40224f4c9d9fc5be190024e0013e69d45cd07f677f64",
+        "bytes": 11148,
+        "sha256": "3f6e049d25196d19ff3f51ab53e5b8d5a6c0c84b7d13c6367a7d421b466fc1e3",
         "triangles": 924
       },
       {
         "path": "landmarks/lm-ezgulik/low-2.glb",
-        "bytes": 6144,
-        "sha256": "2e8a237047183c9fdaf1bc1eb681869e3c8417d2952467cf2d103ed2d5ec5ef8",
+        "bytes": 6168,
+        "sha256": "a70ba71a5ffcfcac1f3493da1156cffa9496e8e8ec87bee535d49297ff339a95",
         "triangles": 344
       }
     ],
     "mid": [
       {
         "path": "landmarks/lm-ezgulik/low-0.glb",
-        "bytes": 30140,
-        "sha256": "12aeb9ad06d0cc762e2be0e85185bc9ee06dc7f1cd8322430992b8f36fcd321a",
+        "bytes": 30168,
+        "sha256": "da0bae2481def15ae72fcc2e82bb57bfb3d4228f0397c9d47e21c6f3164430c2",
         "triangles": 2952
       },
       {
         "path": "landmarks/lm-ezgulik/low-1.glb",
-        "bytes": 11168,
-        "sha256": "d6136a6931711088eacf40224f4c9d9fc5be190024e0013e69d45cd07f677f64",
+        "bytes": 11148,
+        "sha256": "3f6e049d25196d19ff3f51ab53e5b8d5a6c0c84b7d13c6367a7d421b466fc1e3",
         "triangles": 924
       },
       {
         "path": "landmarks/lm-ezgulik/low-2.glb",
-        "bytes": 6144,
-        "sha256": "2e8a237047183c9fdaf1bc1eb681869e3c8417d2952467cf2d103ed2d5ec5ef8",
+        "bytes": 6168,
+        "sha256": "a70ba71a5ffcfcac1f3493da1156cffa9496e8e8ec87bee535d49297ff339a95",
         "triangles": 344
       }
     ],
     "high": [
       {
         "path": "landmarks/lm-ezgulik/low-0.glb",
-        "bytes": 30140,
-        "sha256": "12aeb9ad06d0cc762e2be0e85185bc9ee06dc7f1cd8322430992b8f36fcd321a",
+        "bytes": 30168,
+        "sha256": "da0bae2481def15ae72fcc2e82bb57bfb3d4228f0397c9d47e21c6f3164430c2",
         "triangles": 2952
       },
       {
         "path": "landmarks/lm-ezgulik/low-1.glb",
-        "bytes": 11168,
-        "sha256": "d6136a6931711088eacf40224f4c9d9fc5be190024e0013e69d45cd07f677f64",
+        "bytes": 11148,
+        "sha256": "3f6e049d25196d19ff3f51ab53e5b8d5a6c0c84b7d13c6367a7d421b466fc1e3",
         "triangles": 924
       },
       {
         "path": "landmarks/lm-ezgulik/low-2.glb",
-        "bytes": 6144,
-        "sha256": "2e8a237047183c9fdaf1bc1eb681869e3c8417d2952467cf2d103ed2d5ec5ef8",
+        "bytes": 6168,
+        "sha256": "a70ba71a5ffcfcac1f3493da1156cffa9496e8e8ec87bee535d49297ff339a95",
         "triangles": 344
       }
     ]
