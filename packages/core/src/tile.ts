@@ -89,6 +89,12 @@ export const tileLogic = z
      * (0.5 m); an island counts as water. Missing where there is none, and in older cities.
      */
     water: z.array(flat).optional(),
+    /**
+     * The mahallas' yard walls, gates and fences: open lines [x, z, x, z, ...] that stand on the ground, `height` metres
+     * high; `kind` 1 is a fence, without it a wall or a gate. Each in the one tile that holds its middle. Missing in older
+     * cities.
+     */
+    walls: z.array(z.object({ line: flat, height: z.number(), kind: z.number().int().optional() })).optional(),
     /** Ground heights on a 17 x 17 grid, row by row from the north-west corner. */
     heights: z.array(z.number()).length(289),
   })

@@ -1,0 +1,43 @@
+{
+  "code": "plant-grass",
+  "kind": "plant",
+  "name": {
+    "uz": "Maysa",
+    "ru": "Пучок травы",
+    "en": "Grass tuft"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "plants/plant-grass/low-0.glb",
+        "bytes": 2756,
+        "sha256": "57a433ef8ffa27e4026e8046191f0b64524f68ba1993694645ba8e90d5e4bf5e",
+        "triangles": 20
+      }
+    ],
+    "mid": [
+      {
+        "path": "plants/plant-grass/low-0.glb",
+        "bytes": 2756,
+        "sha256": "57a433ef8ffa27e4026e8046191f0b64524f68ba1993694645ba8e90d5e4bf5e",
+        "triangles": 20
+      }
+    ],
+    "high": [
+      {
+        "path": "plants/plant-grass/low-0.glb",
+        "bytes": 2756,
+        "sha256": "57a433ef8ffa27e4026e8046191f0b64524f68ba1993694645ba8e90d5e4bf5e",
+        "triangles": 20
+      }
+    ]
+  },
+  "size": [0.177, 0.179, 0.295],
+  "source": [
+    {
+      "title": "Grass tuft (own model, pipeline/assets/make/grass.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

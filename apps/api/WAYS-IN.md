@@ -44,6 +44,8 @@ Hammasiga: bitta tarmoqdan daqiqasiga 600 sörov, tana 256 KB, CORS — faqat `A
 | Yöl                                                     | Kim                                       | Alohida çegara                                                                           |
 | ------------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------- |
 | `GET /health`                                           | hamma                                     |                                                                                          |
+| `POST /faults`, `POST /faults/frames`                   | hamma, akkauntsiz                         | tarmoqdan 10 daqiqada 20 (`API_FAULT_LIMIT`), /48 dan soatiga 200, jami 600 (har turiga) |
+| `POST /faults/report`                                   | hamma, akkauntsiz                         | tarmoqdan 10 daqiqada 6, /48 dan soatiga 30, jami kuniga 200; rasm faqat 120 KB JPEG     |
 | `POST /auth/guest`                                      | hamma; begona `Origin` `403`              | 10 daqiqada tarmoqdan 30 (sinov serverida 300, tunnel bilan 200), /48 dan 10x, jami 3000 |
 | `POST /auth/login/:provider`                            | hamma; token bilan — qöşiş                | qöşiş uçun yangi seans                                                                   |
 | `POST /auth/logout`, `GET /me`, `POST /game/ticket`     | token                                     | jazodagiga çipta yöq                                                                     |

@@ -1,0 +1,79 @@
+{
+  "code": "prop-tapchan",
+  "kind": "prop",
+  "name": {
+    "uz": "Tapçan",
+    "ru": "Тапчан",
+    "en": "Teahouse tapchan"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-tapchan/low-0.glb",
+        "bytes": 13608,
+        "sha256": "abc56bde510d3892ea5e887d900b7f1a3cec1e466c7ef7162b79bf14671cae69",
+        "triangles": 928
+      },
+      {
+        "path": "props/prop-tapchan/low-1.glb",
+        "bytes": 4836,
+        "sha256": "dc03db0f51bc52ebf6562787e154551eb4740d5acf1e5854fe364ca5326a2b1e",
+        "triangles": 192
+      },
+      {
+        "path": "props/prop-tapchan/low-2.glb",
+        "bytes": 2716,
+        "sha256": "42103ba1f462d3a259a12d36cfbafa3fea61f564519b036f003d06b4c2db6e7a",
+        "triangles": 40
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-tapchan/low-0.glb",
+        "bytes": 13608,
+        "sha256": "abc56bde510d3892ea5e887d900b7f1a3cec1e466c7ef7162b79bf14671cae69",
+        "triangles": 928
+      },
+      {
+        "path": "props/prop-tapchan/low-1.glb",
+        "bytes": 4836,
+        "sha256": "dc03db0f51bc52ebf6562787e154551eb4740d5acf1e5854fe364ca5326a2b1e",
+        "triangles": 192
+      },
+      {
+        "path": "props/prop-tapchan/low-2.glb",
+        "bytes": 2716,
+        "sha256": "42103ba1f462d3a259a12d36cfbafa3fea61f564519b036f003d06b4c2db6e7a",
+        "triangles": 40
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-tapchan/low-0.glb",
+        "bytes": 13608,
+        "sha256": "abc56bde510d3892ea5e887d900b7f1a3cec1e466c7ef7162b79bf14671cae69",
+        "triangles": 928
+      },
+      {
+        "path": "props/prop-tapchan/low-1.glb",
+        "bytes": 4836,
+        "sha256": "dc03db0f51bc52ebf6562787e154551eb4740d5acf1e5854fe364ca5326a2b1e",
+        "triangles": 192
+      },
+      {
+        "path": "props/prop-tapchan/low-2.glb",
+        "bytes": 2716,
+        "sha256": "42103ba1f462d3a259a12d36cfbafa3fea61f564519b036f003d06b4c2db6e7a",
+        "triangles": 40
+      }
+    ]
+  },
+  "size": [2.2, 2.2, 1.07],
+  "source": [
+    {
+      "title": "Teahouse tapchan (own model, pipeline/assets/make/tapchan.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

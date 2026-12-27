@@ -10,25 +10,25 @@
     "low": [
       {
         "path": "landmarks/lm-metro-paxtakor/low-0.glb",
-        "bytes": 201124,
-        "sha256": "dcfb14e1d41166386aee1220dd22ba6576b12c4c53159e1f0cbf034093505851",
-        "triangles": 17136
+        "bytes": 201112,
+        "sha256": "1ff256d08649c75e213e52856a044b0e561b87a410663a525ad4a8f5b87836a0",
+        "triangles": 17132
       }
     ],
     "mid": [
       {
         "path": "landmarks/lm-metro-paxtakor/low-0.glb",
-        "bytes": 201124,
-        "sha256": "dcfb14e1d41166386aee1220dd22ba6576b12c4c53159e1f0cbf034093505851",
-        "triangles": 17136
+        "bytes": 201112,
+        "sha256": "1ff256d08649c75e213e52856a044b0e561b87a410663a525ad4a8f5b87836a0",
+        "triangles": 17132
       }
     ],
     "high": [
       {
         "path": "landmarks/lm-metro-paxtakor/low-0.glb",
-        "bytes": 201124,
-        "sha256": "dcfb14e1d41166386aee1220dd22ba6576b12c4c53159e1f0cbf034093505851",
-        "triangles": 17136
+        "bytes": 201112,
+        "sha256": "1ff256d08649c75e213e52856a044b0e561b87a410663a525ad4a8f5b87836a0",
+        "triangles": 17132
       }
     ]
   },

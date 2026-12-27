@@ -12,7 +12,7 @@ import { Privacy } from '../dist/privacy.js';
 
 assert.ok(process.env.TEST_DATABASE_URL, 'run through `pnpm test`, which starts the database');
 Object.assign(process.env, {
-  DATABASE_URL: process.env.TEST_DATABASE_URL,
+  DATABASE_URL: process.env.TEST_API_DATABASE_URL,
   TICKET_PRIVATE_KEY: generateKeyPairSync('ed25519')
     .privateKey.export({ format: 'der', type: 'pkcs8' })
     .toString('base64'),

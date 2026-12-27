@@ -38,6 +38,9 @@ The page is at `http://<the computer's address>:8480`, on the home network only.
 - Before every update the database is dumped to `~/uz3d/dumps`, then the migrations run. A rollback changes the code
   only: the newer tables stay, and `db/README.md` says how to undo a migration.
 - Passwords and ticket keys are made on the server at the first update and stay in `~/uz3d/secrets`.
+- The account server and the game server log in to the database as their own roles (`uz3d_api`, `uz3d_game`), which an
+  update gives new passwords each time; only migrations, dumps and the commands of this file use the superuser. Neither
+  server is started when its login is a superuser's or does not work.
 - Behind this proxy the account service sees one address for everybody, so its request limit is shared. The limit on new
   guests is raised to 300 in ten minutes for the same reason.
 
@@ -64,7 +67,7 @@ out, and reaches the web server from inside at `http://uz3d-web:81`. Before turn
    Access policy covers the hostname. A route to `:80` would open the staff's page, without the public headers.
 4. On the server: `TUNNEL_TOKEN=…` in `~/uz3d/tunnel.env`, the public address in `~/uz3d/public-url`.
 5. `staging.mjs tunnel check` passes: both servers tell players apart through port 81 and believe no claimed address on port 80; and port 81
-   has no `/panel/`, `/api/mod/*` or `/api/staff/*` (moderators work from the house network).
+   has no `/panel/`, `/health/game`, `/api/mod/*` or `/api/staff/*` (moderators work from the house network).
 
 6. The `cloudflared` container is on a network of its own with the web server (`uz3d-edge`): from it there is no way to
    the database, the game or the account server except through the proxy.

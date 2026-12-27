@@ -232,7 +232,7 @@ function passed(from: { x: number; z: number }, car: Car, [x, z]: Point) {
 /** One leg from a point, its length by road within the two limits. */
 function legFrom(from: Point, short: number, long: number, streets: Streets, random: () => number): Leg | undefined {
   const to = streets.pick(from[0], from[1], short * 0.6, long, random);
-  const way = to && streets.way(from, to);
+  const way = to && streets.way(from, to, long);
   return way && way.metres >= short && way.metres <= long ? { to: to!, metres: way.metres, waiting: 0 } : undefined;
 }
 
@@ -291,8 +291,8 @@ export function offerJob(
   for (let attempt = 0; attempt < 12; attempt++) {
     const from = streets.pick(car.x, car.z, JOB.pickupNear, JOB.pickupFar, random);
     if (!from) return undefined;
-    const there = streets.way([car.x, car.z], from);
     // The last tries take any way: better a long drive to the start than no work at all.
+    const there = streets.way([car.x, car.z], from, attempt < 6 ? JOB.pickupRoad : undefined);
     if (!there || (attempt < 6 && there.metres > JOB.pickupRoad)) continue;
     const one = several ? undefined : legFrom(from, JOB.rideShort, JOB.rideLong, streets, random);
     const legs = several ? tour(from, streets, random) : one && [one];

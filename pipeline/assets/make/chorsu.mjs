@@ -54,7 +54,7 @@ export default function chorsu(k, level, { radius, doors }) {
       block(1.3, 1.7, 0.04, PANE, outer - 0.31, side, 2.2);
       block(0.09, 0.55, 0.09, GOLD, outer - 0.29, side * 0.16, 1.2);
     }
-    k.text('CHORSU BOZORI', 0.42, TILES[0], at(outer + 0.012, 0, 4.85), [0, a, 0]);
+    k.text('ÇORSU BOZORI', 0.42, TILES[0], at(outer + 0.012, 0, 4.85), [0, a, 0]);
   }
   open(radius - 1, 1, WHITE, [0, base, 0]);
   // Under the drum, out from the glass: without it one looks up through the gap into the dome.

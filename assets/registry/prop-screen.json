@@ -1,0 +1,79 @@
+{
+  "code": "prop-screen",
+  "kind": "prop",
+  "name": {
+    "uz": "Katta LED ekran",
+    "ru": "Большой LED-экран",
+    "en": "Big LED screen"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-screen/low-0.glb",
+        "bytes": 4360,
+        "sha256": "2636b3206258231622ad6a901e902cde3e85206b86a132b45cc05c8c51c8264a",
+        "triangles": 286
+      },
+      {
+        "path": "props/prop-screen/low-1.glb",
+        "bytes": 3036,
+        "sha256": "23870956455e2bb8fc8883bf82e8bb857829626df0b80b7cac6668a2f4cfa17e",
+        "triangles": 60
+      },
+      {
+        "path": "props/prop-screen/low-2.glb",
+        "bytes": 2272,
+        "sha256": "9c74ae5a712fe5c41528c1fe69d31777beb4d3b115bf136c263fa08f9cccde81",
+        "triangles": 12
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-screen/low-0.glb",
+        "bytes": 4360,
+        "sha256": "2636b3206258231622ad6a901e902cde3e85206b86a132b45cc05c8c51c8264a",
+        "triangles": 286
+      },
+      {
+        "path": "props/prop-screen/low-1.glb",
+        "bytes": 3036,
+        "sha256": "23870956455e2bb8fc8883bf82e8bb857829626df0b80b7cac6668a2f4cfa17e",
+        "triangles": 60
+      },
+      {
+        "path": "props/prop-screen/low-2.glb",
+        "bytes": 2272,
+        "sha256": "9c74ae5a712fe5c41528c1fe69d31777beb4d3b115bf136c263fa08f9cccde81",
+        "triangles": 12
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-screen/low-0.glb",
+        "bytes": 4360,
+        "sha256": "2636b3206258231622ad6a901e902cde3e85206b86a132b45cc05c8c51c8264a",
+        "triangles": 286
+      },
+      {
+        "path": "props/prop-screen/low-1.glb",
+        "bytes": 3036,
+        "sha256": "23870956455e2bb8fc8883bf82e8bb857829626df0b80b7cac6668a2f4cfa17e",
+        "triangles": 60
+      },
+      {
+        "path": "props/prop-screen/low-2.glb",
+        "bytes": 2272,
+        "sha256": "9c74ae5a712fe5c41528c1fe69d31777beb4d3b115bf136c263fa08f9cccde81",
+        "triangles": 12
+      }
+    ]
+  },
+  "size": [0.336, 6.2, 6.5],
+  "source": [
+    {
+      "title": "Big LED screen (own model, pipeline/assets/make/screen.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}

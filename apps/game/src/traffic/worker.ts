@@ -19,6 +19,8 @@ export interface Ask {
   others: Obstacle[];
   /** Who drives by hand, to be watched for offences. */
   drivers: Driver[];
+  /** The cars, by their place in the traffic, that should pull in for somebody aboard. */
+  halt: number[];
 }
 
 /** Read in a function, so that what the traffic does not keep of the file can go. */
@@ -61,6 +63,7 @@ parentPort!.on('message', (ask: Ask) => {
   players = ask.players;
   traffic.obstacles(ask.others);
   for (const [x, z, length] of ask.put) traffic.vacate(x, z, length);
+  for (const i of ask.halt) traffic.pullIn(i);
   traffic.step(ask.dt, ask.time);
   const cars = traffic.snapshot();
   // What may have pushed a driver: the traffic's own cars and whatever else is in the city.
