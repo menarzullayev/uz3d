@@ -1,0 +1,55 @@
+{
+  "code": "lm-metro-paxtakor-kirish",
+  "kind": "landmark",
+  "name": {
+    "uz": "Paxtakor bekatiga kiriş",
+    "ru": "Вход на станцию «Пахтакор»",
+    "en": "Paxtakor station entrance"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-metro-paxtakor-kirish/low-0.glb",
+        "bytes": 6440,
+        "sha256": "6ba1fb34a29d026b7deb8d5a237066cef33cf767d1b0559257a02c239237af11",
+        "triangles": 440
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-metro-paxtakor-kirish/low-0.glb",
+        "bytes": 6440,
+        "sha256": "6ba1fb34a29d026b7deb8d5a237066cef33cf767d1b0559257a02c239237af11",
+        "triangles": 440
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-metro-paxtakor-kirish/low-0.glb",
+        "bytes": 6440,
+        "sha256": "6ba1fb34a29d026b7deb8d5a237066cef33cf767d1b0559257a02c239237af11",
+        "triangles": 440
+      }
+    ]
+  },
+  "size": [7.46, 5.93, 4.25],
+  "place": {
+    "lon": 69.25475916754124,
+    "lat": 41.317491248861025,
+    "yaw": -5.9,
+    "replaces": []
+  },
+  "source": [
+    {
+      "title": "Paxtakor station (own model, pipeline/assets/make/metro-paxtakor.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Platform line and entrances: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    }
+  ]
+}
