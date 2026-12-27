@@ -60,6 +60,11 @@ button:focus-visible {
   pointer-events: auto;
 }
 
+/* a button's own display would win over `hidden` */
+#top [hidden] {
+  display: none;
+}
+
 /* a narrow phone: four signs in one row */
 @media (max-width: 420px) {
   #top {

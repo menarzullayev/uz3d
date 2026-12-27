@@ -48,6 +48,10 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
     if (now === walking) return;
     walking = now;
     byId('info').hidden = walking;
+    byId('help-car').hidden = walking;
+    byId('help-foot').hidden = !walking;
+    // of no use on foot: the driving code only greys them
+    for (const id of ['car', 'paint', 'reset']) byId(id).hidden = walking;
     pad.setAttribute('aria-label', translate(lang, walking ? 'hud.stick.walk' : 'hud.stick'));
   };
   const world = ctx.find('world');
@@ -137,12 +141,16 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
   // a weak phone draws the small map half as often
   const every = ctx.stage.quality.tier === 'low' ? EVERY * 2 : EVERY;
   let waited = every;
+  // the keys are told for a minute of driving and a minute of walking; then the corner is the city's and the menu has them
+  const help = byId('help');
+  const toldFor = [60, 60];
   return (dt) => {
     show();
     waited += dt;
     const player = ctx.find('player');
     if (waited < every || !player) return;
     waypoint.move(waited, player.position.x, player.position.z);
+    help.hidden = (toldFor[Number(walking)] -= waited) < 0;
     waited = 0;
     follow?.(player.position.x, player.position.z);
     // nothing is heard off the line, so where friends were says nothing any more
