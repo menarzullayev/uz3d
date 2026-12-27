@@ -42,12 +42,14 @@ manifest['version'] = name
 os.replace(new / 'city/manifest.json', live / 'city/manifest.json')
 shutil.rmtree(new)
 
-# The one before stays: players who are in the game still walk its streets. An older one is renamed out of the way
-# before it is removed: a removal cut off half way must never pass for that city again.
-if before != name:
-    for old in list((live / 'city').glob('tas-*')):
-        if old.name not in (name, before):
-            old.rename(old.with_name(f'dead-{time.time_ns()}-{old.name}'))
+# An open tab goes on asking for the tiles of the city it started with, however many are published meanwhile: each one
+# stays for a day after it stops being the named one, and its folder's time says when that was. After that it is renamed
+# out of the way before it is removed: a removal cut off half way must never pass for that city again.
+if before and before != name and (live / 'city' / before).is_dir():
+    os.utime(live / 'city' / before)
+for old in list((live / 'city').glob('tas-*')):
+    if old.name != name and time.time() - old.stat().st_mtime > 24 * 60 * 60:
+        old.rename(old.with_name(f'dead-{time.time_ns()}-{old.name}'))
 for dead in list((live / 'city').glob('dead-*')):
     shutil.rmtree(dead)
 print(f'city {name}, before it {before}')

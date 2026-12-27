@@ -49,13 +49,13 @@ if (command === 'up') {
   const wantedFolders = ['audio', 'cars', 'landmarks', 'materials', 'people', 'plants', 'props'];
   const cityFiles = ['manifest.json', 'overview.json', 'places.json', 'prototype', city].map((f) => `city/${f}`);
   const list = [...wantedFolders, ...cityFiles].filter((f) => fs.existsSync(path.join(root, f)));
-  // Into a folder of its own first: the site changes only when everything has arrived.
-  // What a failed run left behind goes first: one person publishes at a time, and each try is about 2 GB.
+  // Into a folder of its own first: the site changes only when everything has arrived. receive.sh holds one lock from
+  // the first byte to the switched manifest.
+  const receive = fs.readFileSync(path.join(import.meta.dirname, 'receive.sh'), 'utf8');
   const upload = `uz3d/incoming-${Date.now()}`;
-  const unpack = `rm -rf uz3d/incoming-* && mkdir -p ${upload} && tar -x -C ${upload}`;
-  await send('tar', ['-C', root, '-cf', '-', ...list], unpack);
+  const files = ['-C', root, ...list, '-C', import.meta.dirname, 'publish.py'];
+  await send('tar', ['-cf', '-', ...files], `sh -c '${receive}' receive uz3d ${upload}`);
   console.log(`sent ${list.join(', ')}`);
-  await ssh(`python3 - uz3d ${upload}`, fs.createReadStream(path.join(import.meta.dirname, 'publish.py')));
   // The game server reads the manifest once, when it starts: left running, it would keep the old streets.
   await ssh('! docker container inspect uz3d-game >/dev/null 2>&1 || docker restart uz3d-game >/dev/null');
 } else if (command === 'drill' || command === 'restore') {
