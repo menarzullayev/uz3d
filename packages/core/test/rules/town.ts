@@ -5,13 +5,11 @@ import {
   type Change,
   createPlay,
   type JobKind,
-  nearest,
   newProgress,
   PLACES,
   type PlayEvent,
   type Road,
-  roadGraph,
-  wayBetween,
+  streetsOf,
 } from '../../src/rules/index.ts';
 
 /** A town of 2 x 2 km: streets every 100 m, with a point at every crossing. */
@@ -20,7 +18,7 @@ for (let i = -10; i <= 10; i++) {
   const along = Array.from({ length: 21 }, (_, k) => (k - 10) * 100);
   roads.push({ line: along.flatMap((v) => [v, i * 100]) }, { line: along.flatMap((v) => [i * 100, v]) });
 }
-export const graph = roadGraph(roads);
+const streets = streetsOf(roads);
 export const START = Date.UTC(2027, 4, 3, 6);
 
 /** By default every place is already known, so that only jobs pay; the explore tests start with an empty album. */
@@ -31,7 +29,7 @@ export function town(album = { found: PLACES.map((p) => p.code), photos: [] as s
   const stored: Change[] = [];
   let now = START;
   const play = createPlay({
-    roads,
+    streets,
     send: (_, events) => sent.push(...events),
     store: (c) => stored.push(c),
     random: () => (seed = (seed * 48271) % 2147483647) / 2147483647,
@@ -50,7 +48,7 @@ export function town(album = { found: PLACES.map((p) => p.code), photos: [] as s
   };
   /** Drives the streets to a point like a car, gathering speed and braking at 3 m/s2, then stands still. */
   const drive = (to: [number, number], metresPerSecond = 12, rest = 0) => {
-    const way = wayBetween(graph, nearest(graph, car.x, car.z), nearest(graph, ...to))!;
+    const way = streets.way([car.x, car.z], to)!;
     let left = way.metres + Math.hypot(way.line[0] - car.x, way.line[1] - car.z);
     let speed = 0;
     let i = 0;
@@ -87,7 +85,7 @@ export function town(album = { found: PLACES.map((p) => p.code), photos: [] as s
   const refusals = () => sent.flatMap((e) => (e.type === 'refused' ? [e.code] : []));
   /** Drives in jerks: two seconds at a brisk speed, two seconds stopped dead. */
   const jerk = (to: [number, number]) => {
-    const way = wayBetween(graph, nearest(graph, car.x, car.z), nearest(graph, ...to))!;
+    const way = streets.way([car.x, car.z], to)!;
     let ticks = 0;
     for (let i = 2; i < way.line.length; ) {
       const moving = ticks++ % 40 < 20;
