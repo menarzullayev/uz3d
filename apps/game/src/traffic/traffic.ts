@@ -1,0 +1,674 @@
+/**
+ * The cars of the city. Every car follows lanes, keeps its distance, and enters a junction only when the whole way
+ * through it, and room behind it, is free. Two bodies never overlap: a car moves only into free road.
+ * No network code here, so it can be tested and measured alone.
+ */
+import { busy, type Point, type Roads, type Way } from './roads.ts';
+
+export interface Model {
+  /** Asset code, e.g. car-cobalt. */
+  code: string;
+  length: number;
+  width: number;
+  bus: boolean;
+  /** How common it is among the others. */
+  share: number;
+}
+/** Something on the road that the traffic does not drive: a player's car, a parked one, somebody on foot. */
+export interface Obstacle {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  speed: number;
+  length: number;
+  width: number;
+}
+export interface Options {
+  roads: Roads;
+  models: Model[];
+  count: number;
+  seed?: number;
+  /** Where the players are: cars live around them. Without players they live anywhere. */
+  focus?: () => [x: number, z: number][];
+}
+
+/** Distance kept to the car in front when standing, m. */
+const GAP = 2;
+/** Seconds of headway at speed. */
+const HEADWAY = 1.2;
+/** Comfortable braking, m/s². */
+const BRAKE = 2.5;
+const HARDEST = 8;
+/** A car that has not moved for this long is taken off the road, s; two that block each other, much sooner. */
+const PATIENCE = 60,
+  DEADLOCK = 8;
+/** After waiting this long at a junction, a car's way through is kept free of newcomers, s. */
+const TURN_DUE = 8;
+/** Cars live between these distances from the nearest player, m. */
+const NEAR = 60,
+  FAR = 400;
+const CELL = 8;
+/** Cells share this many lists (a power of two); strangers in a list are told apart by distance. */
+const LISTS = 1 << 17;
+/** Spacing of the points looked at ahead: two circles of half a car's width cannot slip between them. */
+const STEP = 1.6;
+/** Bodies this far apart in height are on different levels of a bridge. */
+const LEVEL = 3;
+
+interface Zone {
+  from: number;
+  to: number;
+  /** Speed for the turn inside, m/s. */
+  speed: number;
+  /** -1 left, 1 right, 0 straight on. */
+  side: number;
+  major: number;
+  held: boolean;
+  /** Circles claimed while held. */
+  at: number[];
+}
+interface Leg {
+  way: Way;
+  lane: number;
+  /** Odometer at the start and end of the lane part, and how far along the way it starts. */
+  from: number;
+  to: number;
+  along: number;
+}
+/** Circles that cover a body or a claimed stretch: x, y, z triples, all of one radius. */
+interface Shape {
+  at: number[];
+  radius: number;
+  cells: number[];
+}
+export interface Car {
+  /** Grows every time the car starts somewhere else: whoever shows it must treat it as a new one. */
+  life: number;
+  model: Model;
+  /** Position of the front bumper. */
+  odo: number;
+  speed: number;
+  /** Heading, rad. */
+  yaw: number;
+  braking: boolean;
+  /** How fast this driver likes to go compared with the limit. */
+  temper: number;
+  still: number;
+  /** The path cannot be made longer: the road ends. */
+  ends: boolean;
+  /** Whose body is in the way. */
+  by: Car | undefined;
+  /** Seconds spent waiting at a junction. */
+  waiting: number;
+  changed: number;
+  x: number[];
+  y: number[];
+  z: number[];
+  d: number[];
+  legs: Leg[];
+  zones: Zone[];
+  body: Shape;
+  claim: Shape;
+  /** The way a long-waiting car wants through its junction. */
+  want: Shape;
+  /** Placed on the road. A car that found no free place waits for the next tick. */
+  on: boolean;
+}
+
+interface Entry {
+  car: Car;
+  /** Radius of each circle. */
+  radius: number;
+  at: number[];
+}
+/** A grid of whose circles are where, so that nobody has to look at everything. */
+class Space {
+  private readonly cells: Entry[][] = Array.from({ length: LISTS }, () => []);
+  private readonly shape: (c: Car) => Shape;
+  private widest = 0;
+  constructor(shape: (c: Car) => Shape) {
+    this.shape = shape;
+  }
+  private static key = (i: number, k: number) => (Math.imul(i, 73856093) ^ Math.imul(k, 19349663)) & (LISTS - 1);
+  remove(car: Car) {
+    const s = this.shape(car);
+    for (const key of s.cells) {
+      const cell = this.cells[key];
+      for (let i = 0; i < cell.length; i++)
+        if (cell[i].car === car) {
+          cell[i] = cell[cell.length - 1];
+          cell.pop();
+          break;
+        }
+    }
+    s.cells.length = 0;
+  }
+  add(car: Car) {
+    const s = this.shape(car);
+    this.widest = Math.max(this.widest, s.radius);
+    for (let i = 0; i < s.at.length; i += 3) {
+      const key = Space.key(Math.floor(s.at[i] / CELL), Math.floor(s.at[i + 2] / CELL));
+      const cell = this.cells[key];
+      let entry = cell.find((e) => e.car === car);
+      if (!entry) {
+        cell.push((entry = { car, radius: s.radius, at: [] }));
+        s.cells.push(key);
+      }
+      entry.at.push(s.at[i], s.at[i + 1], s.at[i + 2]);
+    }
+  }
+  /** Somebody else whose circles touch this one. */
+  hit(x: number, y: number, z: number, radius: number, self: Car): Car | undefined {
+    const reach = radius + this.widest,
+      k1 = Math.floor((z - reach) / CELL),
+      k2 = Math.floor((z + reach) / CELL);
+    for (let i = Math.floor((x - reach) / CELL), end = Math.floor((x + reach) / CELL); i <= end; i++)
+      for (let k = k1; k <= k2; k++) {
+        const cell = this.cells[Space.key(i, k)];
+        for (let e = 0; e < cell.length; e++) {
+          const { car, at } = cell[e];
+          if (car === self) continue;
+          const touch = (radius + cell[e].radius) * (radius + cell[e].radius);
+          for (let c = 0; c < at.length; c += 3) {
+            const dx = at[c] - x,
+              dz = at[c + 2] - z;
+            if (dx * dx + dz * dz < touch && Math.abs(at[c + 1] - y) < LEVEL) return car;
+          }
+        }
+      }
+    return undefined;
+  }
+}
+
+export class Traffic {
+  readonly cars: Car[] = [];
+  private readonly roads: Roads;
+  private readonly models: Model[];
+  private readonly focus: () => [number, number][];
+  private readonly bodies = new Space((c) => c.body);
+  private readonly claims = new Space((c) => c.claim);
+  private readonly wants = new Space((c) => c.want);
+  private readonly starts: { way: Way; upTo: number }[] = [];
+  private readonly others: Car[] = [];
+  private seed: number;
+  /** Cars taken off the road because they stopped moving. */
+  stuck = 0;
+
+  constructor(o: Options) {
+    this.roads = o.roads;
+    this.models = o.models;
+    this.focus = o.focus ?? (() => []);
+    this.seed = o.seed ?? 1;
+    let sum = 0;
+    for (const way of this.roads.ways) {
+      if (way.length < 20) continue;
+      sum += way.length * way.lanes * busy(way.edge.kind);
+      this.starts.push({ way, upTo: sum });
+    }
+    if (!this.starts.length) throw new Error('no road long enough to drive on');
+    for (let i = 0; i < o.count; i++) {
+      const car = {
+        life: 0,
+        x: [],
+        y: [],
+        z: [],
+        d: [],
+        legs: [],
+        zones: [],
+        body: { at: [], radius: 0, cells: [] },
+        claim: { at: [], radius: 0, cells: [] },
+        want: { at: [], radius: 0, cells: [] },
+        on: false,
+      } as unknown as Car;
+      this.cars.push(car);
+      this.spawn(car);
+    }
+  }
+
+  /** Tells the traffic what else is on the road; it keeps off it until told otherwise. */
+  obstacles(list: Obstacle[]) {
+    for (const other of this.others) this.bodies.remove(other);
+    this.others.length = 0;
+    for (const { x, y, z, yaw, speed, length, width } of list) {
+      const n = Math.max(1, Math.ceil(length / 1.2)),
+        at: number[] = [];
+      for (let i = 0; i < n; i++) {
+        const f = ((i + 0.5) / n - 0.5) * length;
+        at.push(x + Math.sin(yaw) * f, y, z + Math.cos(yaw) * f);
+      }
+      const body = { at, radius: Math.hypot(width / 2, length / (2 * n)), cells: [] };
+      const other = { body, speed, yaw } as unknown as Car;
+      this.bodies.add(other);
+      this.others.push(other);
+    }
+  }
+
+  private random() {
+    this.seed = (Math.imul(this.seed, 1664525) + 1013904223) | 0;
+    return (this.seed >>> 0) / 4294967296;
+  }
+  private pick<T>(list: T[], weight: (t: T) => number): T {
+    let at = this.random() * list.reduce((s, t) => s + weight(t), 0);
+    for (const t of list) if ((at -= weight(t)) < 0) return t;
+    return list[list.length - 1];
+  }
+
+  /** x, y, z at a distance along the car's path. */
+  point(car: Car, d: number): Point {
+    const { d: ds, x, y, z } = car;
+    let lo = 0,
+      hi = ds.length - 1;
+    while (hi - lo > 1) {
+      const m = (lo + hi) >> 1;
+      if (ds[m] < d) lo = m;
+      else hi = m;
+    }
+    const span = ds[hi] - ds[lo],
+      f = span ? Math.min(1, Math.max(0, (d - ds[lo]) / span)) : 0;
+    return [x[lo] + (x[hi] - x[lo]) * f, y[lo] + (y[hi] - y[lo]) * f, z[lo] + (z[hi] - z[lo]) * f];
+  }
+  /** Middle of the car and the way it faces. */
+  pose(car: Car) {
+    const front = this.point(car, car.odo),
+      rear = this.point(car, car.odo - car.model.length);
+    return {
+      x: (front[0] + rear[0]) / 2,
+      y: (front[1] + rear[1]) / 2,
+      z: (front[2] + rear[2]) / 2,
+      yaw: Math.atan2(front[0] - rear[0], front[2] - rear[2]),
+    };
+  }
+  /** Which indicator is on: -1 left, 1 right, 0 none. */
+  signal(car: Car) {
+    const zone = car.zones[0];
+    return zone && zone.from - car.odo < 30 ? zone.side : 0;
+  }
+
+  private cover(car: Car, odo: number, into: number[]) {
+    const { length } = car.model,
+      front = this.point(car, odo),
+      rear = this.point(car, odo - length),
+      n = Math.ceil(length / 1.2);
+    into.length = 0;
+    // Along the straight body, which in a turn reaches past the two points on the path.
+    const chord = Math.hypot(front[0] - rear[0], front[2] - rear[2]) || 1;
+    for (let i = 0; i < n; i++) {
+      const f = 0.5 + (((i + 0.5) / n - 0.5) * length) / chord;
+      into.push(rear[0] + (front[0] - rear[0]) * f, (front[1] + rear[1]) / 2, rear[2] + (front[2] - rear[2]) * f);
+    }
+    return Math.hypot(car.model.width / 2, length / (2 * n));
+  }
+
+  private push(car: Car, [x, y, z]: Point) {
+    const n = car.d.length;
+    const step = n ? Math.hypot(x - car.x[n - 1], z - car.z[n - 1]) : 0;
+    if (n && step < 0.05) return;
+    car.d.push(n ? car.d[n - 1] + step : 0);
+    car.x.push(x);
+    car.y.push(y);
+    car.z.push(z);
+  }
+  private end(car: Car) {
+    return car.d[car.d.length - 1];
+  }
+
+  /** Appends the lane of `way` to the path, joined to what is there by a curve through the node. */
+  private follow(car: Car, way: Way, lane: number) {
+    const points = this.roads.lane(way, lane),
+      last = car.legs.at(-1);
+    if (!points.length) return false;
+    if (last) {
+      const n = car.d.length,
+        [ax, ay, az] = [car.x[n - 1], car.y[n - 1], car.z[n - 1]],
+        [bx, by, bz] = points[0],
+        u = n > 1 ? this.heading(car, n - 2, n - 1) : [0, 1],
+        v = points.length > 1 ? [points[1][0] - bx, points[1][2] - bz] : [bx - ax, bz - az],
+        vl = Math.hypot(v[0], v[1]) || 1,
+        [vx, vz] = [v[0] / vl, v[1] / vl],
+        cross = u[0] * vz - u[1] * vx,
+        dot = u[0] * vx + u[1] * vz,
+        span = Math.hypot(bx - ax, bz - az);
+      // The bend point is where the two lane directions meet; if they hardly do, the middle.
+      let t = Math.abs(cross) > 0.2 ? ((bx - ax) * vz - (bz - az) * vx) / cross : span / 2;
+      if (!(t > 0 && t < span * 1.5)) t = span / 2;
+      const [cx, cz] = [ax + u[0] * t, az + u[1] * t];
+      const from = this.end(car),
+        steps = Math.max(2, Math.ceil(span / 1.5));
+      for (let i = 1; i <= steps; i++) {
+        const s = i / steps,
+          a = (1 - s) ** 2,
+          b = 2 * s * (1 - s),
+          c = s * s;
+        this.push(car, [a * ax + b * cx + c * bx, ay + (by - ay) * s, a * az + b * cz + c * bz]);
+      }
+      if (this.roads.junction(last.way.to)) {
+        const angle = Math.atan2(cross, dot),
+          size = this.end(car) - from;
+        const zone: Zone = {
+            from: from - 0.5,
+            to: this.end(car) + 0.5,
+            // 2.5 m/s² sideways in the turn.
+            speed: Math.abs(angle) > 0.35 ? Math.max(3, Math.sqrt((2.5 * size) / Math.abs(angle))) : 30,
+            // x east, z south: a positive cross product turns to the right.
+            side: angle > 0.5 ? 1 : angle < -0.5 ? -1 : 0,
+            major: busy(last.way.edge.kind),
+            held: false,
+            at: [],
+          },
+          before = car.zones.at(-1);
+        // A car that cannot stand between two junctions takes them as one, or it would block the first.
+        if (before && !before.held && zone.from - before.to < car.model.length + GAP + 2) {
+          before.to = zone.to;
+          before.speed = Math.min(before.speed, zone.speed);
+          before.side ||= zone.side;
+        } else car.zones.push(zone);
+      }
+    } else this.push(car, points[0]);
+    const from = this.end(car);
+    for (const p of points.slice(1)) this.push(car, p);
+    car.legs.push({ way, lane, from, to: this.end(car), along: 0 });
+    return true;
+  }
+  private heading(car: Car, i: number, j: number) {
+    const dx = car.x[j] - car.x[i],
+      dz = car.z[j] - car.z[i],
+      l = Math.hypot(dx, dz) || 1;
+    return [dx / l, dz / l];
+  }
+
+  /** Keeps enough path ahead and drops what is far behind. */
+  private extend(car: Car) {
+    // At most a few dozen pieces at once: roads of no length must not keep this busy for ever.
+    for (let n = 0; n < 40 && this.end(car) - car.odo < 120; n++) {
+      const last = car.legs[car.legs.length - 1];
+      let ways = this.roads.onward(last.way);
+      const fits = ways.filter((w) => (car.model.bus ? busy(w.edge.kind) >= 2 : w.edge.kind !== 'busway'));
+      if (fits.length) ways = fits;
+      else if (!car.model.bus) ways = ways.filter((w) => w.edge.kind !== 'busway');
+      if (!ways.length) {
+        car.ends = true;
+        return;
+      }
+      const way = this.pick(ways, (w) => busy(w.edge.kind) * w.lanes);
+      if (!this.follow(car, way, Math.min(last.lane, way.lanes - 1))) return;
+    }
+    const behind = car.odo - car.model.length - 10;
+    let drop = 0;
+    while (car.d[drop + 1] < behind) drop++;
+    if (drop > 64) for (const list of [car.d, car.x, car.y, car.z]) list.splice(0, drop);
+    while (car.legs.length > 1 && car.legs[1].from < behind) car.legs.shift();
+  }
+
+  /** Puts the circles of all held junctions on the claims grid. */
+  private claim(car: Car) {
+    this.claims.remove(car);
+    car.claim.at = car.zones.flatMap((z) => (z.held ? z.at : []));
+    car.claim.radius = car.model.width / 2 + 0.25;
+    this.claims.add(car);
+  }
+
+  /** Puts a car on a free piece of road. */
+  private spawn(car: Car) {
+    this.bodies.remove(car);
+    this.claims.remove(car);
+    this.wants.remove(car);
+    car.want.at = [];
+    car.claim.at.length = 0;
+    car.on = false;
+    car.life++;
+    const players = this.focus(),
+      total = this.starts[this.starts.length - 1].upTo;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const at = this.random() * total;
+      let lo = 0,
+        hi = this.starts.length - 1;
+      while (lo < hi) {
+        const m = (lo + hi) >> 1;
+        if (this.starts[m].upTo < at) lo = m + 1;
+        else hi = m;
+      }
+      const { way } = this.starts[lo];
+      const model = this.pick(this.models, (m) => m.share);
+      if (model.bus ? busy(way.edge.kind) < 2 : way.edge.kind === 'busway') continue;
+      car.model = model;
+      for (const list of [car.x, car.y, car.z, car.d, car.legs, car.zones]) list.length = 0;
+      const lane = Math.floor(this.random() * way.lanes);
+      if (!this.follow(car, way, lane) || this.end(car) < model.length + 1) continue;
+      car.odo = model.length + this.random() * (this.end(car) - model.length);
+      const [x, , z] = this.point(car, car.odo);
+      if (players.length) {
+        const near = Math.min(...players.map(([px, pz]) => Math.hypot(px - x, pz - z)));
+        // Far enough not to appear before somebody's eyes, near enough to be seen at all.
+        if (near < NEAR || near > FAR) continue;
+      }
+      car.body.radius = this.cover(car, car.odo, car.body.at);
+      let free = this.clear(car, car.body.at, car.body.radius);
+      for (let d = car.odo - model.length; free && d < car.odo + GAP + 2; d += 1) {
+        const [px, py, pz] = this.point(car, d);
+        const r = car.body.radius + 0.3;
+        free = !this.bodies.hit(px, py, pz, r, car) && !this.claims.hit(px, py, pz, r, car);
+      }
+      if (!free) continue;
+      car.temper = 0.85 + this.random() * 0.25;
+      car.speed = 0;
+      car.braking = false;
+      car.still = car.waiting = car.changed = 0;
+      car.ends = false;
+      car.by = undefined;
+      car.on = true;
+      car.yaw = this.pose(car).yaw;
+      this.bodies.add(car);
+      this.extend(car);
+      return;
+    }
+    car.body.at.length = 0;
+  }
+
+  private clear(car: Car, at: number[], radius: number) {
+    for (let i = 0; i < at.length; i += 3) if (this.bodies.hit(at[i], at[i + 1], at[i + 2], radius, car)) return false;
+    return true;
+  }
+
+  /**
+   * Takes the junction if nobody else is on the way to it, through it or in the room needed behind it. The claim starts at
+   * the car, so that nobody is put or steers in between and then waits for the one behind.
+   */
+  private take(car: Car, zone: Zone) {
+    const radius = car.model.width / 2 + 0.25,
+      upTo = Math.min(this.end(car), zone.to + car.model.length + GAP),
+      at: number[] = [];
+    let blocked = false,
+      crossed = false;
+    for (let d = car.odo + radius; d < upTo + 1; d += STEP) {
+      const [x, y, z] = this.point(car, d);
+      if (this.bodies.hit(x, y, z, radius, car)) blocked = true;
+      const other = this.claims.hit(x, y, z, radius, car);
+      // Somebody who has waited longer goes first.
+      const first = this.wants.hit(x, y, z, radius, car);
+      if (other || (first && first.waiting > car.waiting)) crossed = true;
+      at.push(x, y, z);
+    }
+    if (blocked || crossed) {
+      // Only crossing traffic is held back for it: a full road ahead is no reason to stop the others.
+      if (!blocked && car.waiting > TURN_DUE) {
+        car.want.at = at;
+        car.want.radius = radius;
+        this.wants.add(car);
+      }
+      return false;
+    }
+    zone.at = at;
+    zone.held = true;
+    this.claim(car);
+    return true;
+  }
+
+  /** Free road ahead of the front bumper up to `reach`, and the speed of who is there. */
+  private look(car: Car, reach: number): { free: number; lead: number } {
+    const radius = car.model.width / 2 + 0.1;
+    car.by = undefined;
+    // Asked anew every time: who can no longer go must not keep the others waiting.
+    if (car.want.at.length) {
+      this.wants.remove(car);
+      car.want.at = [];
+    }
+    // A junction is asked for only when it is time to brake for it, or it would stand empty while the car drives up.
+    const ask = (car.speed * car.speed) / (2 * BRAKE) + 10;
+    for (let d = radius; d < reach + radius; d += STEP) {
+      const at = car.odo + d;
+      for (const zone of car.zones) {
+        if (zone.held || at < zone.from) continue;
+        if (zone.from - car.odo > ask) return { free: Number.POSITIVE_INFINITY, lead: 0 };
+        if (!this.take(car, zone)) return { free: Math.max(0, zone.from - car.odo), lead: 0 };
+      }
+      if (at > this.end(car)) return { free: Math.max(0, this.end(car) - car.odo), lead: 0 };
+      const [x, y, z] = this.point(car, at);
+      // Nor into the way of somebody who has taken a junction.
+      const other = this.bodies.hit(x, y, z, radius, car) ?? this.claims.hit(x, y, z, radius, car);
+      if (other) {
+        car.by = other;
+        return { free: d - radius, lead: other.speed * Math.max(0, Math.cos(car.yaw - other.yaw)) };
+      }
+    }
+    return { free: Number.POSITIVE_INFINITY, lead: 0 };
+  }
+
+  /** Passes a slower car if the lane beside is free. */
+  private overtake(car: Car) {
+    const leg = car.legs.findLast((l) => l.from <= car.odo);
+    const change = Math.max(14, car.speed * 2);
+    if (!leg || leg.way.lanes < 2 || car.zones.some((z) => z.held || z.from < car.odo + change + 10)) return;
+    if (leg.to - car.odo < change + 10) return;
+    const along = leg.along + car.odo - leg.from;
+    for (const lane of [leg.lane - 1, leg.lane + 1]) {
+      if (lane < 0 || lane >= leg.way.lanes) continue;
+      const start = this.roads.cut(leg.way.from, leg.way.length) + along,
+        old = this.roads.lane(leg.way, leg.lane, start),
+        next = this.roads.lane(leg.way, lane, start);
+      if (!old.length || !next.length) continue;
+      // From here the path slides over to the other lane.
+      const path = slide(old, next, change);
+      const radius = car.model.width / 2 + 0.25;
+      let free = true,
+        last = path[0],
+        run = 0;
+      for (let i = 1; free && i < path.length && run < change + 15; i++) {
+        const [x, y, z] = path[i];
+        run += Math.hypot(x - last[0], z - last[2]);
+        last = path[i];
+        free = !this.bodies.hit(x, y, z, radius, car) && !this.claims.hit(x, y, z, radius, car);
+      }
+      // Room behind in the other lane for who comes there.
+      const [hx, , hz] = this.point(car, car.odo),
+        [dx, dz] = [next[1 % next.length][0] - next[0][0], next[1 % next.length][2] - next[0][2]],
+        l = Math.hypot(dx, dz) || 1;
+      for (let back = 0; free && back < car.model.length + 12; back += 1.2) {
+        const [nx, ny, nz] = next[0];
+        free = !this.bodies.hit(nx - (dx / l) * back, ny, nz - (dz / l) * back, radius, car);
+      }
+      if (!free || Math.hypot(path[0][0] - hx, path[0][2] - hz) > 1) continue;
+      let keep = 0;
+      while (car.d[keep] < car.odo) keep++;
+      const here = this.point(car, car.odo);
+      for (const list of [car.d, car.x, car.y, car.z]) list.length = keep;
+      this.push(car, here);
+      for (const p of path.slice(1)) this.push(car, p);
+      car.legs.length = car.legs.indexOf(leg) + 1;
+      car.zones.length = 0;
+      Object.assign(leg, { lane, along, from: car.odo, to: this.end(car) });
+      car.changed = 6;
+      this.extend(car);
+      return;
+    }
+  }
+  step(dt: number) {
+    // Who has waited longest, then who comes on the bigger road, gets the junction first.
+    const rank = (c: Car) => c.waiting * 2 + (c.zones[0]?.major ?? 0);
+    const players = this.focus();
+    for (const car of [...this.cars].sort((a, b) => rank(b) - rank(a))) {
+      if (!car.on) {
+        this.spawn(car);
+        continue;
+      }
+      const { model } = car,
+        leg = car.legs.findLast((l) => l.from <= car.odo) ?? car.legs[0],
+        most = model.bus ? 1.2 : 2.5;
+      let want = (leg.way.edge.speed / 3.6) * car.temper;
+      const zone = car.zones[0];
+      if (zone) want = Math.min(want, Math.sqrt(zone.speed ** 2 + 2 * BRAKE * Math.max(0, zone.from - car.odo)));
+      want = Math.max(want, 2);
+      const reach = (car.speed * car.speed) / (2 * BRAKE) + car.speed * HEADWAY + GAP + 6;
+      const { free, lead } = this.look(car, reach);
+      // The "intelligent driver" rule: pull towards the wished speed, push away from what is ahead.
+      const wished =
+          GAP + Math.max(0, car.speed * HEADWAY + (car.speed * (car.speed - lead)) / (2 * Math.sqrt(most * BRAKE))),
+        gap = Math.max(0.1, free),
+        push = free === Number.POSITIVE_INFINITY ? 0 : (wished / gap) ** 2,
+        a = Math.max(-HARDEST, most * (1 - (car.speed / want) ** 4 - push));
+      car.speed = Math.max(0, car.speed + a * dt);
+      car.braking = a < -1;
+      const move = Math.min(car.speed * dt, Math.max(0, free - 0.3), this.end(car) - car.odo);
+      if (move > 0.001) {
+        const body: number[] = [];
+        const radius = this.cover(car, car.odo + move, body);
+        if (this.clear(car, body, radius)) {
+          this.bodies.remove(car);
+          car.body.at = body;
+          car.body.radius = radius;
+          this.bodies.add(car);
+          car.odo += move;
+          car.yaw = this.pose(car).yaw;
+        } else car.speed = 0;
+      } else if (free < 0.4) car.speed = 0;
+
+      car.still = car.speed < 0.3 ? car.still + dt : 0;
+      car.waiting = car.zones[0] && !car.zones[0].held && car.speed < 1 ? car.waiting + dt : 0;
+      car.changed = Math.max(0, car.changed - dt);
+      if (!car.changed && lead < want * 0.6 && free < reach && car.speed > 1) this.overtake(car);
+
+      while (car.zones[0] && car.odo - model.length > car.zones[0].to) {
+        if (car.zones.shift()!.held) this.claim(car);
+      }
+      this.extend(car);
+
+      if (car.ends && this.end(car) - car.odo < GAP + 1) this.spawn(car);
+      else if (car.still > PATIENCE || (car.still > DEADLOCK && car.by?.by === car)) {
+        this.stuck++;
+        this.spawn(car);
+      } else if (players.length) {
+        const [x, , z] = this.point(car, car.odo);
+        if (players.every(([px, pz]) => Math.hypot(px - x, pz - z) > FAR + 50)) this.spawn(car);
+      }
+    }
+  }
+}
+
+/** A path that starts on `from` and is on `to` after `over` metres; both run beside each other. */
+function slide(from: Point[], to: Point[], over: number): Point[] {
+  const dense = (line: Point[]) => {
+    const out: { p: Point; d: number }[] = [{ p: line[0], d: 0 }];
+    for (let i = 1; i < line.length; i++) {
+      const [a, b] = [line[i - 1], line[i]],
+        size = Math.hypot(b[0] - a[0], b[2] - a[2]),
+        n = Math.max(1, Math.ceil(size / 2)),
+        d = out[out.length - 1].d;
+      for (let k = 1; k <= n; k++) {
+        const f = k / n;
+        out.push({
+          p: [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f],
+          d: d + size * f,
+        });
+      }
+    }
+    return out;
+  };
+  const a = dense(from),
+    b = dense(to);
+  return b.map(({ p, d }, i) => {
+    const q = a[Math.min(i, a.length - 1)].p,
+      f = Math.min(1, d / over),
+      s = f * f * (3 - 2 * f);
+    return [q[0] + (p[0] - q[0]) * s, p[1], q[2] + (p[2] - q[2]) * s] as Point;
+  });
+}
