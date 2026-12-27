@@ -207,6 +207,15 @@ test('a city of bent and one-way streets: the same length as brute force, from a
   }
 });
 
+test('a point that is nowhere, in the streets or asked about, spoils nothing else', () => {
+  const s = streetsOf([{ line: [0, 0, 100, 0, Number.NaN, 0] }, { line: [0, 0, 100, 0] }]);
+  assert.equal(s.way([0, 0], [100, 0])?.metres, 100);
+  assert.equal(
+    s.pick(0, Number.NaN, 0, 6000, () => 0),
+    undefined,
+  );
+});
+
 test('no streets, no places', () => {
   const s = streetsOf([]);
   assert.equal(s.pick(0, 0, 0, 1000, Math.random), undefined);

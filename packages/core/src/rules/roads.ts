@@ -173,7 +173,9 @@ function mainPart(g: Graph, back: Adjacency): number[] {
  * The points of `part` sorted into squares, column by column: the squares of one column that a wider square covers lie
  * side by side in `held`, so a square kilometres wide is some tens of runs and not thousands of lookups.
  */
-function squares(g: Graph, part: number[]) {
+function squares(g: Graph, all: number[]) {
+  // A point that is nowhere would make the grid's bounds nowhere, and with them every look-up.
+  const part = all.filter((n) => Number.isFinite(g.x[n] + g.z[n]));
   const column = (n: number) => Math.floor(g.x[n] / CELL);
   const row = (n: number) => Math.floor(g.z[n] / CELL);
   let [left, top, right, bottom] = part.length ? [Infinity, Infinity, -Infinity, -Infinity] : [0, 0, -1, -1];
@@ -195,7 +197,7 @@ function squares(g: Graph, part: number[]) {
   const spans = (x: number, z: number, reach: number, see: (from: number, to: number) => void) => {
     const low = Math.max(Math.floor((z - reach) / CELL) - top, 0);
     const up = Math.min(Math.floor((z + reach) / CELL) - top, high - 1);
-    if (low > up) return;
+    if (!(low <= up)) return; // nowhere, too
     const last = Math.min(Math.floor((x + reach) / CELL) - left, wide - 1);
     for (let i = Math.max(Math.floor((x - reach) / CELL) - left, 0); i <= last; i++) {
       see(head[i * high + low], head[i * high + up + 1]);
