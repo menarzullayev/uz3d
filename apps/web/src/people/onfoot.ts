@@ -177,19 +177,6 @@ export function startOnFoot(
   names();
   // `ui` may start after us, and not every page has it: asked again once everything has started.
   ctx.on('ready', names);
-  /** A few words for a few seconds. */
-  const note = document.createElement('div');
-  note.setAttribute('role', 'status');
-  note.style.cssText =
-    'position:fixed;left:50%;bottom:22%;transform:translateX(-50%);padding:.4em .8em;border-radius:.6em;background:#000b;color:#fff;pointer-events:none';
-  note.hidden = true;
-  document.body?.append(note);
-  let noted = 0;
-  function tell(key: string) {
-    note.textContent = say(key) ?? '';
-    note.hidden = !note.textContent;
-    noted = 4;
-  }
   function change() {
     if (state !== 'foot' || !me) return;
     kind = WARDROBE[(WARDROBE.indexOf(kind) + 1) % WARDROBE.length];
@@ -208,6 +195,19 @@ export function startOnFoot(
   enter.type = 'button';
   enter.hidden = true;
   document.getElementById('top')?.append(enter);
+  /** A few words for a few seconds. */
+  const note = document.createElement('div');
+  note.setAttribute('role', 'status');
+  note.style.cssText =
+    'position:fixed;left:50%;bottom:22%;transform:translateX(-50%);padding:.4em .8em;border-radius:.6em;background:#000b;color:#fff;pointer-events:none';
+  note.hidden = true;
+  document.body?.append(note);
+  let noted = 0;
+  function tell(key: string) {
+    note.textContent = say(key) ?? '';
+    note.hidden = !note.textContent;
+    noted = 4;
+  }
   let at: ReturnType<typeof doorAt>;
   /** The protocol's number of what the person is doing, 0 for nothing. */
   let gesture = 0;
