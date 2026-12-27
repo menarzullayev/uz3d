@@ -57,7 +57,7 @@ import { covered, plant, SPECIES, type Tree, treeless } from './plant.ts';
 import { area, centroid } from './shapes.ts';
 import { hang } from './signs.ts';
 import type { Source } from './sources.ts';
-import { misplaced, STANDS, solids, stands } from './stands.ts';
+import { counterWalls, misplaced, STANDS, solids, stands } from './stands.ts';
 import { deck, type Face, type Free, junctions, kerbs, pillars, trim, type Zebra, zebra } from './street.ts';
 import { streetName } from './streets.ts';
 import { atGate, trespass, type Wall, yardWalls } from './walls.ts';
@@ -641,6 +641,8 @@ async function main() {
   const trouble = misplaced(stalls, roads, buildings);
   console.log(`${trouble.onWay} of them on a way, ${trouble.inBuilding} in a building`);
   if (trouble.onWay || trouble.inBuilding) throw new Error('props stand on a way or in a building');
+  // Seen by nobody: what keeps cars and people off the counters of a bazaar.
+  const counters = wallTiles(counterWalls(stalls));
   // No tree and no lamp where one of them stands.
   const standing = covered(
     stalls.map((s) => {
@@ -860,7 +862,10 @@ async function main() {
       signals: own?.signals ?? [],
       zebras: own?.zebras ?? [],
       water: water.get(tileKey(t)),
-      walls: walls.get(tileKey(t))?.map((wall) => logicWall(wall, x, z)),
+      walls:
+        walls.has(tileKey(t)) || counters.has(tileKey(t))
+          ? [...(walls.get(tileKey(t)) ?? []), ...(counters.get(tileKey(t)) ?? [])].map((wall) => logicWall(wall, x, z))
+          : undefined,
       heights: tileHeights(grid, t).map(round),
     });
     write(logicPath(t, aside), JSON.stringify(tile));

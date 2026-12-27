@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Road } from '../src/lift.ts';
 import type { Building } from '../src/merge.ts';
-import { type Ground, misplaced, STANDS, solids, stands } from '../src/stands.ts';
+import { counterWalls, type Ground, misplaced, STANDS, solids, stands } from '../src/stands.ts';
 
 const way = (kind: string, line: number[], width = 6) => ({ kind, line, width, drive: true }) as Road;
 const house = (x: number, z: number) =>
@@ -145,4 +145,20 @@ test('a playground is solid in three circles and a pole in one; by a landmark th
   assert.equal(stands({ ...park, landmarks: [[play.x + 70, play.z, 60]] }).length, 1);
   const pole = { kind: STANDS.findIndex(([c]) => c === 'prop-power-2'), x: 3, z: 4, nx: 1, nz: 0 };
   assert.deepEqual(solids([pole]), [[3, 4, 0.2]]);
+});
+
+test('two lines a row of counters stop who comes at them, and leave the aisle open at its ends', () => {
+  const module = (x: number) => ({ kind: 0, x, z: 10, nx: 0, nz: 1, row: 'a' });
+  const walls = counterWalls([module(12), module(0), module(6), module(24)]);
+  // From one end of each run to the other, a metre and a third either side of the aisle's middle.
+  assert.deepEqual(
+    walls.map((w) => w.line.map((v) => Math.round(v * 100) / 100)),
+    [
+      [27, 8.65, 21, 8.65],
+      [27, 11.35, 21, 11.35],
+      [15, 8.65, -3, 8.65],
+      [15, 11.35, -3, 11.35],
+    ],
+  );
+  assert.ok(walls.every((w) => w.height === 1 && !w.kind && !w.gate));
 });
