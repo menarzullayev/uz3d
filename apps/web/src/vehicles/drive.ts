@@ -3,6 +3,7 @@ import { Flag } from '@uz3d/core';
 import type { Input, Level, Prop } from '@uz3d/core/physics';
 import { VEHICLES, type VehicleKey, type VehicleSpec } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
+import { NOON } from '../engine/day.ts';
 import type { Ctx } from '../engine/feature.ts';
 // For the type of the `wardrobe` service only.
 import type {} from '../play/shop.ts';
@@ -116,7 +117,11 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet, solid: 
     ctx.emit('car:changed', kind);
   };
   choose();
+  // By daylight, whatever the hour is: `day.mirrors` darkens it for the night.
+  const { hour } = ctx.stage.day;
+  ctx.stage.day.set(NOON);
   fleet.reflect(scene, start.x, start.z);
+  ctx.stage.day.set(hour);
 
   /** The car and colour the server has been told, so that others see them; empty when the line is new. */
   let told = '',

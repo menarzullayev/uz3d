@@ -5,7 +5,8 @@ import { under } from './ground.ts';
 
 export interface Door {
   /** Out in the city: one stands on the ground there. */
-  street: { x: number; z: number; yaw: number };
+  /** `walls` stand in the street round the entrance, such as the parapet of a metro stair. */
+  street: { x: number; z: number; yaw: number; walls?: Place['walls'] };
   inside: { x: number; y: number; z: number; yaw: number };
 }
 export interface Place {
