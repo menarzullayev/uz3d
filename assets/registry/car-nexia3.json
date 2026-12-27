@@ -9,7 +9,7 @@
       {
         "path": "cars/hero-low-nexia3.glb",
         "bytes": 224636,
-        "sha256": "e3439f08521a70ec0fdbf04e7ea540716184e73799d610eeea923097f35ad450",
+        "sha256": "2d3f3c55d219c7101685dad4ce77fec1c6749a288c15de0bfd830025bee4dd98",
         "triangles": 17996
       }
     ],
@@ -17,7 +17,7 @@
       {
         "path": "cars/hero-high-nexia3.glb",
         "bytes": 794560,
-        "sha256": "62052f0f8db0a63012b420137b30f2a1fb0940453e4a45d16cdc1090f2419947",
+        "sha256": "7e2348911c868f9adb0631e781fdc52c878b00933a1241220a9b0002b68102fc",
         "triangles": 59994
       }
     ],
@@ -25,7 +25,7 @@
       {
         "path": "cars/hero-high-nexia3.glb",
         "bytes": 794560,
-        "sha256": "62052f0f8db0a63012b420137b30f2a1fb0940453e4a45d16cdc1090f2419947",
+        "sha256": "7e2348911c868f9adb0631e781fdc52c878b00933a1241220a9b0002b68102fc",
         "triangles": 59994
       }
     ]

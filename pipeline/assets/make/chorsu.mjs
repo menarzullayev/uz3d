@@ -6,13 +6,16 @@ const WHITE = '#e9e6dc';
 const GLASS = '#3f5f70';
 const STONE = '#b9ae9c';
 const TILES = ['#2f9ea6', '#63b9b4'];
+const WOOD = '#6b4426';
+const PANE = '#9fc6d8';
 
-export default function chorsu(k, level, { radius }) {
+export default function chorsu(k, level, { radius, doors }) {
   const bays = 24;
   const round = [48, 48, 16][level];
   const base = 9;
   const rise = 21;
-  k.cylinder(radius + 1.5, radius + 1.5, 0.8, round, STONE);
+  // Inside the line of the city's own wall there: whoever walks up does not sink into the plinth.
+  k.cylinder(radius - 0.6, radius - 0.6, 0.15, round, STONE);
   // Both walls of glass and drum are open: the bazaar's inside (chorsu-inside.mjs) is seen from within them.
   const open = (r, high, colour, at) =>
     k.add(new THREE.CylinderGeometry(r, r, high, round, 1, true).translate(0, high / 2, 0), colour, at);
@@ -37,6 +40,21 @@ export default function chorsu(k, level, { radius }) {
       const half = a + Math.PI / bays;
       k.box(1.6, 3.8, 4, WHITE, [Math.sin(half) * (radius - 1.4), 0, Math.cos(half) * (radius - 1.4)], [0, half, 0]);
     }
+  }
+  // A door where the walk data lets one in; the ground rises to the north, so each has its height.
+  const [inner, outer] = [radius - 2.4, radius - 0.6];
+  for (const [degrees, ground] of level < 2 ? doors : []) {
+    const a = THREE.MathUtils.degToRad(degrees);
+    const at = (r, side, y) => [Math.sin(a) * r + Math.cos(a) * side, ground + y, Math.cos(a) * r - Math.sin(a) * side];
+    const block = (w, h, d, colour, r, side, y) => k.box(w, h, d, colour, at(r, side, y), [0, a, 0]);
+    for (const side of [-2.35, 2.35]) block(0.7, 4.4, outer - inner, WHITE, (inner + outer) / 2, side, 0);
+    block(5.4, 0.9, outer - inner, WHITE, (inner + outer) / 2, 0, 4.4);
+    for (const side of [-1, 1]) {
+      block(1.98, 4.4, 0.15, WOOD, outer - 0.4, side, 0);
+      block(1.3, 1.7, 0.04, PANE, outer - 0.31, side, 2.2);
+      block(0.09, 0.55, 0.09, GOLD, outer - 0.29, side * 0.16, 1.2);
+    }
+    k.text('CHORSU BOZORI', 0.42, TILES[0], at(outer + 0.012, 0, 4.85), [0, a, 0]);
   }
   open(radius - 1, 1, WHITE, [0, base, 0]);
   // Under the drum, out from the glass: without it one looks up through the gap into the dome.

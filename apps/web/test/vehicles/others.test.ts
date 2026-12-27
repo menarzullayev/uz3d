@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import type { Ctx } from '../../src/engine/feature.ts';
 import type { Fleet } from '../../src/vehicles/fleet.ts';
 import { drawOthers } from '../../src/vehicles/others.ts';
+import { solidCars } from '../../src/vehicles/solid.ts';
 
 const car = (id: number, kind: string, model: string, x: number, flags = 0) => ({
   id,
@@ -22,7 +23,8 @@ const car = (id: number, kind: string, model: string, x: number, flags = 0) => (
 test('people and strangers are left out, cars stand on their wheels, lamps follow the flags', () => {
   let drawn: Parameters<Fleet['guests']>[0] = [];
   const scene = new THREE.Scene(),
-    player = { onFoot: true, flags: 0 };
+    player = { onFoot: true, flags: 0, position: new THREE.Vector3() };
+  const solid = solidCars({ count: 0, matrices: new Float32Array(0) }, new Float32Array(0));
   let others = [
     car(1, 'player', 'car-damas', 10, Flag.Brake | Flag.Left),
     car(2, 'player', 'car-damas', 20, Flag.OnFoot),
@@ -41,12 +43,20 @@ test('people and strangers are left out, cars stand on their wheels, lamps follo
     guests: (list: Parameters<Fleet['guests']>[0]) => {
       drawn = list;
     },
+    kindOf: () => 'damas',
   };
+  const day = { dark: { value: 0 } };
+  // One painted car of the small city, 30 m away.
+  const painted = new Float32Array(new THREE.Matrix4().makeTranslation(30, 0, 0).elements);
   const ctx = {
-    stage: { scene, camera: { position: new THREE.Vector3() }, quality: { far: 500 } },
-    find: (name: string) => (name === 'player' ? player : { others: () => others }),
+    stage: { scene, day, camera: { position: new THREE.Vector3() }, quality: { far: 500, tier: 'low' } },
+    params: new URLSearchParams(),
+    find: (name: string) =>
+      name === 'player' ? player : name === 'link' ? { state, others: () => others } : undefined,
+    use: (name: string) => (name === 'now' ? () => 0 : { cars: { count: 1, matrices: painted } }),
   };
-  const update = drawOthers(ctx as unknown as Ctx, fleet as unknown as Fleet);
+  let state = 'in';
+  const update = drawOthers(ctx as unknown as Ctx, fleet as unknown as Fleet, solid);
   update(0.016);
   // 2 is a person, 3 a walker, 4 an unknown model, 5 the car this player left and draws itself.
   assert.deepEqual(
@@ -57,6 +67,9 @@ test('people and strangers are left out, cars stand on their wheels, lamps follo
     ],
   );
   assert.ok(Math.abs(drawn[0].at.elements[13] - (1 - rideOf('damas'))) < 1e-9);
+  // Of the two drawn, the near one can be driven into.
+  assert.equal(solid.matrices[12], 10);
+  assert.equal(solid.matrices[28], 1e9);
   const lamps = scene.children[0] as THREE.InstancedMesh;
   // Two brake lamps and, while the indicator blinks on, one amber lamp at each end.
   assert.equal(lamps.count, 4);
@@ -66,4 +79,33 @@ test('people and strangers are left out, cars stand on their wheels, lamps follo
   update(0.016);
   assert.equal(drawn.length, 0);
   assert.equal(lamps.count, 4, 'own headlights and tail lamps');
+  // In the small flat city a car stands on the ground, whatever height the server has for it.
+  ctx.params.set('world', 'prototype');
+  others = [car(7, 'traffic', 'car-damas', 10)];
+  drawOthers(ctx as unknown as Ctx, fleet as unknown as Fleet, solid)(0.016);
+  assert.equal(drawn[0].at.elements[13], 0);
+
+  // Night: the traffic drives with its lamps on and lights the road, a parked car stays dark.
+  day.dark.value = 1;
+  player.flags = 0;
+  others = [car(7, 'traffic', 'car-damas', 10), car(8, 'parked', 'car-damas', 20)];
+  const night = new THREE.Scene();
+  ctx.stage.scene = night;
+  const dusk = drawOthers(ctx as unknown as Ctx, fleet as unknown as Fleet, solid);
+  dusk(0.016);
+  const [lit, patches] = night.children as THREE.InstancedMesh[];
+  assert.equal(lit.count, 4);
+  assert.equal(patches.count, 1);
+  // The player's own lamps: without a real light, a patch too.
+  player.flags = Flag.Lights;
+  dusk(0.016);
+  assert.equal(lit.count, 8);
+  assert.equal(patches.count, 2);
+  // Alone, the painted cars are the traffic.
+  state = 'out';
+  others = [];
+  player.flags = 0;
+  dusk(0.016);
+  assert.equal(lit.count, 4);
+  assert.equal(patches.count, 1);
 });

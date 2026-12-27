@@ -237,3 +237,225 @@ test('a longer vehicle that does not fit is refused', async () => {
 });
 
 test.after(() => console.table(table));
+
+test('a traffic slot takes the size of the car that is in it', async () => {
+  // A car stands 30 m ahead: a sedan, then in the same slot a bus, whose tail is 3.6 m nearer.
+  const traffic = new Float32Array(16);
+  traffic.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 30, 1]);
+  const trafficSize = new Float32Array(3);
+  const stopsAt = async (length: number) => {
+    trafficSize.set([0.9, 1.5, 2.2]);
+    const p = await ready('cobalt', { ...level(), traffic, trafficCount: 1, trafficSize });
+    trafficSize[2] = length;
+    let far = 0;
+    run(p, 8, { ...idle, gas: 0.4 }, () => {
+      far = Math.max(far, p.pose().p[2]);
+    });
+    return far;
+  };
+  const sedan = await stopsAt(2.2),
+    bus = await stopsAt(5.8);
+  assert.ok(sedan < 27 && sedan > 23, `stopped at ${sedan}`);
+  assert.ok(Math.abs(sedan - bus - 3.6) < 0.6, `sedan ${sedan}, bus ${bus}`);
+});
+
+/** A car standing at the start, and one slot of traffic that is `at` some place. */
+async function beside(at: [number, number, number]) {
+  const traffic = new Float32Array(16);
+  traffic.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...at, 1]);
+  const l = { ...level(), traffic, trafficCount: 1, trafficSize: new Float32Array([0.9, 1.5, 2.2]) };
+  return { p: await ready('cobalt', l), put: (to: [number, number, number]) => traffic.set(to, 12) };
+}
+
+test('a car that turns up where the player stands does not throw them', async () => {
+  // Another player spawning here, and a slot that passes from a car far off to one right here.
+  for (const from of [[1e9, 0, 0] as const, [0, 0, 20] as const]) {
+    const { p, put } = await beside([...from]);
+    put([0.3, 0, 0.5]);
+    let high = 0;
+    run(p, 2, idle, () => {
+      high = Math.max(high, p.pose().p[1]);
+    });
+    assert.ok(high < 0.8 && Math.hypot(p.pose().p[0], p.pose().p[2]) < 0.1, `from ${from[0]}: ${p.pose().p}`);
+    // Once they are apart it is solid again.
+    put([0, 0, 30]);
+    run(p, 6, { ...idle, gas: 0.4 });
+    assert.ok(p.pose().p[2] < 27, `drove through to ${p.pose().p[2]}`);
+  }
+});
+
+test('traffic told of once in a slow frame hits no harder than it drives', async () => {
+  // A car comes from behind at 8 m/s, faster than a standing car can roll away and the screen shows 15 frames a second: 8 steps of physics to a frame.
+  const { p, put } = await beside([0, 0, -12]);
+  let z = -12,
+    steps = 0,
+    fastest = 0;
+  run(p, 3, idle, () => {
+    if (++steps % 8 === 0) put([0, 0, (z += (8 * 8) / 120)]);
+    fastest = Math.max(fastest, Math.abs(p.pose().speed));
+  });
+  assert.ok(fastest > 4 && fastest < 14, `pushed at ${fastest} m/s`);
+});
+
+test('a car that turns up crosswise, or in a slot another has just left, does not throw them', async () => {
+  // Across the player's nose: its side is 0.6 m inside, though its middle is farther than two cars' widths.
+  const across = [0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 2.5, 1];
+  // The slot's car stands 6 m ahead; then the slot is another car's, 4 m nearer: no drive from one place to the other.
+  const next = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 2, 1];
+  for (const matrix of [across, next]) {
+    const traffic = new Float32Array(16),
+      ids = [1];
+    traffic.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 6, 1]);
+    const trafficSize = new Float32Array([0.9, 1.5, 2.2]);
+    const p = await ready('cobalt', { ...level(), traffic, trafficCount: 1, trafficSize, trafficIds: ids });
+    run(p, 0.1, idle);
+    traffic.set(matrix);
+    ids[0] = 2;
+    let high = 0;
+    run(p, 2, idle, () => {
+      high = Math.max(high, p.pose().p[1]);
+    });
+    assert.ok(high < 0.8 && Math.hypot(p.pose().p[0], p.pose().p[2]) < 0.1, `${matrix[0]}: ${p.pose().p}`);
+  }
+});
+
+test('a car that pushes the player against a wall goes through instead', async () => {
+  for (const speed of [3, 12, 30]) {
+    const traffic = new Float32Array(16);
+    traffic.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -14, 1]);
+    const l = level();
+    l.world.outlines = [[-10, 5.5, 10, 5.5, 10, 14, -10, 14]];
+    const p = await ready('cobalt', { ...l, traffic, trafficCount: 1, trafficSize: new Float32Array([0.9, 1.5, 2.2]) });
+    let steps = 0,
+      far = 0,
+      high = 0,
+      fastest = 0;
+    run(p, 4, idle, () => {
+      traffic[14] = Math.min(0, -14 + (speed * ++steps) / 120);
+      far = Math.max(far, p.pose().p[2]);
+      high = Math.max(high, p.pose().p[1]);
+      fastest = Math.max(fastest, Math.abs(p.pose().speed));
+    });
+    // The wall is at 5.5 and half the car is 2.2 long.
+    assert.ok(far < 3.5 && high < 0.9, `${speed} m/s: went to ${far}, up ${high}`);
+    assert.ok(fastest < speed * 1.5 + 2, `${speed} m/s: thrown at ${fastest}`);
+  }
+});
+
+test('put back onto a car that is already there, the player is not lifted onto it', async () => {
+  const { p, put } = await beside([0, 0, 30]);
+  // Off to one side, then a car comes to stand where the player started, and the player is sent back there.
+  run(p, 4, { ...idle, gas: 0.6, steer: 0.6 });
+  put([0, 0, 0.5]);
+  run(p, 0.5, idle);
+  p.reset();
+  let high = 0;
+  run(p, 2, idle, () => {
+    high = Math.max(high, p.pose().p[1]);
+  });
+  assert.ok(high < 0.8 && Math.hypot(p.pose().p[0], p.pose().p[2]) < 0.1, `${p.pose().p}, up ${high}`);
+});
+
+test('a screen of 144 frames a second does not make the push harder', async () => {
+  const { p, put } = await beside([0, 0, -12]);
+  let z = -12,
+    owed = 0,
+    fastest = 0;
+  for (let frame = 0; frame < 144 * 1.5; frame++) {
+    put([0, 0, (z += 14 / 144)]);
+    for (owed += 1 / 144; owed >= DT; owed -= DT) {
+      p.step(DT, idle);
+      fastest = Math.max(fastest, Math.abs(p.pose().speed));
+    }
+  }
+  assert.ok(fastest > 8 && fastest < 19, `pushed at ${fastest} m/s by a car of 14`);
+});
+
+test('a correction of a few metres puts the car there and sweeps nothing', async () => {
+  const { p, put } = await beside([0, 0, -7]);
+  run(p, 1, idle);
+  put([0, 0, -1.1]);
+  let fastest = 0;
+  run(p, 2, idle, () => {
+    fastest = Math.max(fastest, Math.abs(p.pose().speed));
+  });
+  assert.ok(fastest < 0.5 && Math.hypot(p.pose().p[0], p.pose().p[2]) < 0.1, `${p.pose().p} at ${fastest}`);
+});
+
+test('a wall beside the road does not make the car from behind thin air', async () => {
+  const traffic = new Float32Array(16);
+  traffic.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -12, 1]);
+  const l = level();
+  l.world.outlines = [[1.2, -30, 6, -30, 6, 60, 1.2, 60]];
+  const p = await ready('cobalt', { ...l, traffic, trafficCount: 1, trafficSize: new Float32Array([0.9, 1.5, 2.2]) });
+  let steps = 0;
+  run(p, 2, idle, () => {
+    traffic[14] = -12 + (10 * ++steps) / 120;
+  });
+  assert.ok(p.pose().p[2] > 3, `pushed to ${p.pose().p[2]}`);
+});
+
+test('a crash dents the side that was hit, and hard driving dents nothing', async () => {
+  // Flat out, a hard turn, full brakes and the hand brake: no dent.
+  const open = await ready('cobalt');
+  run(open, 6, { ...idle, gas: 1 });
+  run(open, 1, { ...idle, gas: 1, steer: 1 });
+  run(open, 3, { ...idle, brake: 1 });
+  run(open, 1, { ...idle, gas: 1, hand: true, steer: -1 });
+  assert.deepEqual(open.pose().damage, [0, 0, 0, 0]);
+  // Into a wall ahead.
+  const l = level();
+  l.world.outlines = [[-20, 40, 20, 40, 20, 50, -20, 50]];
+  const p = await ready('cobalt', l);
+  run(p, 8, { ...idle, gas: 1 });
+  const [front, rear, left, right] = p.pose().damage;
+  assert.ok(front > 0.3 && !rear && !left && !right, `${p.pose().damage}`);
+  p.repair();
+  assert.deepEqual(p.pose().damage, [0, 0, 0, 0]);
+  // Run into from behind by another car.
+  const { p: hit, put } = await beside([0, 0, -12]);
+  let z = -12;
+  run(hit, 1.2, idle, () => put([0, 0, (z += 12 / 120)]));
+  const d = hit.pose().damage;
+  assert.ok(d[1] > 0.2 && !d[0], `${d}`);
+});
+
+/** A car behind the player that says it drives `speed`, at `z`. */
+async function behind(z: number, speed: number) {
+  const traffic = new Float32Array(16);
+  traffic.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, z, 1]);
+  const l = { ...level(), traffic, trafficCount: 1, trafficSize: new Float32Array([0.9, 1.5, 2.2]) };
+  return {
+    p: await ready('cobalt', { ...l, trafficSpeeds: [speed] }),
+    put: (to: number) => {
+      traffic[14] = to;
+    },
+  };
+}
+
+test('a standing car that is corrected into the player does not drive into them', async () => {
+  for (const by of [1, 2, 3.9]) {
+    const { p, put } = await behind(-5, 0);
+    run(p, 1, idle);
+    put(-5 + by);
+    let fastest = 0;
+    run(p, 2, idle, () => {
+      fastest = Math.max(fastest, Math.abs(p.pose().speed));
+    });
+    assert.ok(fastest < 0.5 && Math.hypot(p.pose().p[0], p.pose().p[2]) < 0.1, `by ${by}: ${fastest} m/s`);
+    assert.deepEqual(p.pose().damage, [0, 0, 0, 0], `by ${by}`);
+  }
+});
+
+test('a quarter of a second without news of a car does not make it hit harder', async () => {
+  const { p, put } = await behind(-12, 14);
+  let steps = 0,
+    fastest = 0;
+  run(p, 2, idle, () => {
+    const t = ++steps / 120;
+    // Told every frame at 60 a second, but not between 0.43 and 0.68 s: by then it has gone 3.5 m into the player.
+    if (steps % 2 === 0 && (t < 0.43 || t > 0.68)) put(-12 + 14 * t);
+    fastest = Math.max(fastest, Math.abs(p.pose().speed));
+  });
+  assert.ok(fastest < 14 * 1.5, `pushed at ${fastest} m/s by a car of 14`);
+});

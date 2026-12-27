@@ -9,7 +9,7 @@
       {
         "path": "cars/hero-low-yutong.glb",
         "bytes": 302008,
-        "sha256": "0a9c4cf272fbf5e1a62755214b36c0423af23a17ad29e0f40f6a71e17dc579dd",
+        "sha256": "c2a102a79a7733c9ad7a3d9282300729d0be31e9f9b0525fd5422e5c4c2a5dab",
         "triangles": 18042
       }
     ],
@@ -17,7 +17,7 @@
       {
         "path": "cars/hero-high-yutong.glb",
         "bytes": 777004,
-        "sha256": "333e0f91f21689d60f06d0a7da914b88eb1d5231017eb54eca6bc091b5aeb9fd",
+        "sha256": "233d320ea4e2e22dadf5ecbe31308ada43cbfe197ba3f49bacb2f343db7aa3a3",
         "triangles": 57356
       }
     ],
@@ -25,7 +25,7 @@
       {
         "path": "cars/hero-high-yutong.glb",
         "bytes": 777004,
-        "sha256": "333e0f91f21689d60f06d0a7da914b88eb1d5231017eb54eca6bc091b5aeb9fd",
+        "sha256": "233d320ea4e2e22dadf5ecbe31308ada43cbfe197ba3f49bacb2f343db7aa3a3",
         "triangles": 57356
       }
     ]
