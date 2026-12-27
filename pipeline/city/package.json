@@ -4,12 +4,12 @@
   "type": "module",
   "scripts": {
     "sources": "node src/fetch.ts",
-    "terrain": "node src/terrain.ts",
-    "roads": "node src/roads.ts",
-    "buildings": "node src/buildings.ts",
+    "terrain": "python ../../tools/gpu.py \"map: terrain\" -- node src/terrain.ts",
+    "roads": "python ../../tools/gpu.py \"map: roads\" -- node src/roads.ts",
+    "buildings": "python ../../tools/gpu.py \"map: buildings\" -- node src/buildings.ts",
     "types": "tsc --noEmit",
     "test": "node --test \"test/**/*.test.ts\"",
-    "tiles": "node src/tiles.ts"
+    "tiles": "python ../../tools/gpu.py \"map: tiles\" -- node src/tiles.ts"
   },
   "devDependencies": {
     "@types/node": "catalog:",
