@@ -1,0 +1,55 @@
+{
+  "code": "lm-tsum-inside",
+  "kind": "landmark",
+  "name": {
+    "uz": "Toshkent univermagi ichi",
+    "ru": "ЦУМ Ташкент, внутри",
+    "en": "Tashkent department store, inside"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-tsum-inside/low-0.glb",
+        "bytes": 237488,
+        "sha256": "637f1ada046e0282884d27f1977045502564a1bbfbabc1d4aae5b7e75d595473",
+        "triangles": 18118
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-tsum-inside/low-0.glb",
+        "bytes": 237488,
+        "sha256": "637f1ada046e0282884d27f1977045502564a1bbfbabc1d4aae5b7e75d595473",
+        "triangles": 18118
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-tsum-inside/low-0.glb",
+        "bytes": 237488,
+        "sha256": "637f1ada046e0282884d27f1977045502564a1bbfbabc1d4aae5b7e75d595473",
+        "triangles": 18118
+      }
+    ]
+  },
+  "size": [39.4, 48, 9.606],
+  "place": {
+    "lon": 69.26937118349399,
+    "lat": 41.30867707912186,
+    "yaw": -18.4,
+    "replaces": []
+  },
+  "source": [
+    {
+      "title": "TsUM inside (own model, pipeline/assets/make/tsum-inside.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    }
+  ]
+}

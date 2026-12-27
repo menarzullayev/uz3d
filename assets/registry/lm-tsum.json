@@ -1,0 +1,103 @@
+{
+  "code": "lm-tsum",
+  "kind": "landmark",
+  "name": {
+    "uz": "Toshkent univermagi",
+    "ru": "ЦУМ Ташкент",
+    "en": "Tashkent department store"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-tsum/low-0.glb",
+        "bytes": 27832,
+        "sha256": "4f43d3fd267d11a0f8e142efea193be68bdc5575cf524ec4481f3e0caf059075",
+        "triangles": 2911
+      },
+      {
+        "path": "landmarks/lm-tsum/low-1.glb",
+        "bytes": 7964,
+        "sha256": "5bb385231610d8f8020161cd8d8a3e5809ba811e126d536f0ef59ccc787fd273",
+        "triangles": 470
+      },
+      {
+        "path": "landmarks/lm-tsum/low-2.glb",
+        "bytes": 2916,
+        "sha256": "3beb60a45ced21444a8438bda6559f7190fa30d76e739380d618a8d0f7a02ca4",
+        "triangles": 46
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-tsum/low-0.glb",
+        "bytes": 27832,
+        "sha256": "4f43d3fd267d11a0f8e142efea193be68bdc5575cf524ec4481f3e0caf059075",
+        "triangles": 2911
+      },
+      {
+        "path": "landmarks/lm-tsum/low-1.glb",
+        "bytes": 7964,
+        "sha256": "5bb385231610d8f8020161cd8d8a3e5809ba811e126d536f0ef59ccc787fd273",
+        "triangles": 470
+      },
+      {
+        "path": "landmarks/lm-tsum/low-2.glb",
+        "bytes": 2916,
+        "sha256": "3beb60a45ced21444a8438bda6559f7190fa30d76e739380d618a8d0f7a02ca4",
+        "triangles": 46
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-tsum/low-0.glb",
+        "bytes": 27832,
+        "sha256": "4f43d3fd267d11a0f8e142efea193be68bdc5575cf524ec4481f3e0caf059075",
+        "triangles": 2911
+      },
+      {
+        "path": "landmarks/lm-tsum/low-1.glb",
+        "bytes": 7964,
+        "sha256": "5bb385231610d8f8020161cd8d8a3e5809ba811e126d536f0ef59ccc787fd273",
+        "triangles": 470
+      },
+      {
+        "path": "landmarks/lm-tsum/low-2.glb",
+        "bytes": 2916,
+        "sha256": "3beb60a45ced21444a8438bda6559f7190fa30d76e739380d618a8d0f7a02ca4",
+        "triangles": 46
+      }
+    ]
+  },
+  "size": [113.257, 84.332, 27.3],
+  "place": {
+    "lon": 69.26918556123356,
+    "lat": 41.308251616133575,
+    "yaw": 0,
+    "replaces": ["w31953937", "w1473793900", "w1473793901"]
+  },
+  "source": [
+    {
+      "title": "TsUM (own model, pipeline/assets/make/tsum.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    },
+    {
+      "title": "Photo of the store (looked at, not copied into the model)",
+      "author": "Письма о Ташкенте, as credited by spot.uz",
+      "url": "https://www.spot.uz/ru/2018/03/17/cum/",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Photo of the front (looked at, not copied into the model)",
+      "author": "anhor.uz",
+      "url": "https://anhor.uz/ru/obshestvo/tashkentskiy-cum-rekonstruiruyut",
+      "date": "2026-12-27"
+    }
+  ]
+}

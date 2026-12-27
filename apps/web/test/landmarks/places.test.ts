@@ -198,6 +198,7 @@ test('at every door one stands on a floor, clear of the walls', () => {
     read('blue-domes-inside'),
     read('chorsu-inside'),
     read('temurids-inside'),
+    read('tsum-inside'),
   ])
     for (const { inside } of each.doors) {
       const solids = solidsFrom(inside.y, each);
@@ -249,4 +250,27 @@ test('every column under a round gallery stops a walker, those beside the stairs
       assert.ok(go(w, solidsFrom(y, hall), at(r), 5) > 0.4, `${code}: column ${i} is walked through`);
     }
   }
+});
+
+test('TsUM: in at the door, up the escalator and round the gallery; the counter and the rail stop the walker', () => {
+  const hall = read('tsum-inside');
+  const inside = hall.doors[0].inside;
+  // The store's own frame (x along the front, z inwards), as the maker lays it out.
+  const h = (-18.4 * Math.PI) / 180;
+  const at = (x: number, z: number): [number, number] => [
+    -864.95 + Math.cos(h) * x + Math.sin(h) * z,
+    291.25 - Math.sin(h) * x + Math.cos(h) * z,
+  ];
+  const solids = solidsFrom(inside.y, hall);
+  const w = walker(inside.x, inside.y, inside.z, inside.yaw);
+  w.grounded = true;
+  for (const [i, spot] of [at(4, 9), at(4, 18), at(4, 31), at(4, 33), at(11, 33), at(11, 21)].entries())
+    assert.ok(go(w, solids, spot) <= 0.25, `waypoint ${i} was not reached`);
+  assert.ok(Math.abs(w.y - inside.y - 5) < 0.2, `on the first floor, at ${w.y - inside.y}`);
+  assert.ok(go(w, solids, at(0, 21), 10) > 1.5, 'the rail round the atrium stops the walker');
+  const by = walker(inside.x, inside.y, inside.z, inside.yaw);
+  by.grounded = true;
+  const ground = solidsFrom(inside.y, hall);
+  go(by, ground, at(0, 9), 10);
+  assert.ok(go(by, ground, at(0, 17), 10) > 2, 'the counter in the middle stops the walker');
 });

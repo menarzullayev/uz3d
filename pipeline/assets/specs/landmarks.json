@@ -1498,5 +1498,77 @@
         "date": "2026-12-25"
       }
     ]
+  },
+  "lm-tsum": {
+    "kind": "landmark",
+    "name": { "uz": "Toshkent univermagi", "ru": "ЦУМ Ташкент", "en": "Tashkent department store" },
+    "make": "tsum",
+    "budget": [8000, 2500, 400],
+    "texture": 1024,
+    "at": [-880.5, 338.5],
+    "heading": 0,
+    "replaces": ["w31953937", "w1473793900", "w1473793901"],
+    "ground": 8.83,
+    "outline": [
+      [-10.8, -56],
+      [41.9, -38.5],
+      [10.5, 56],
+      [-3.9, 51.2],
+      [6.6, 19.7],
+      [-17.5, 11.7],
+      [-27.7, 42.4],
+      [-42, 37.7]
+    ],
+    "source": [
+      { "title": "TsUM (own model, pipeline/assets/make/tsum.mjs)", "author": "uz3d", "date": "2026-12-27" },
+      {
+        "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      },
+      {
+        "title": "Photo of the store (looked at, not copied into the model)",
+        "author": "Письма о Ташкенте, as credited by spot.uz",
+        "url": "https://www.spot.uz/ru/2018/03/17/cum/",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Photo of the front (looked at, not copied into the model)",
+        "author": "anhor.uz",
+        "url": "https://anhor.uz/ru/obshestvo/tashkentskiy-cum-rekonstruiruyut",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "lm-tsum-inside": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Toshkent univermagi ichi",
+      "ru": "ЦУМ Ташкент, внутри",
+      "en": "Tashkent department store, inside"
+    },
+    "make": "tsum-inside",
+    "part": "hall",
+    "budget": [30000],
+    "texture": 1280,
+    "silent": true,
+    "at": [-864.95, 291.25],
+    "heading": -18.4,
+    "ground": 8.93,
+    "replaces": [],
+    "source": [
+      {
+        "title": "TsUM inside (own model, pipeline/assets/make/tsum-inside.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      }
+    ]
   }
 }
