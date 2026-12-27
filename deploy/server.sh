@@ -156,6 +156,8 @@ replace() {
     docker exec uz3d-db dropdb -U postgres --force --if-exists uz3d_old &&
     docker exec uz3d-db createdb -U postgres -T template0 uz3d_new &&
     docker exec -i uz3d-db pg_restore -U postgres -d uz3d_new --exit-on-error < "$1" &&
+    # a database's own permissions are not in a dump of it
+    docker exec uz3d-db psql -U postgres -v ON_ERROR_STOP=1 -qc 'revoke temporary on database uz3d_new from public' &&
     upgrade "$2" uz3d-db uz3d_new &&
     # there is none only when somebody has dropped it: an empty one, so that there is a name to move
     { docker exec uz3d-db createdb -U postgres uz3d >/dev/null 2>&1 || true; } &&
