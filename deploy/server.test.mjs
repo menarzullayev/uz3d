@@ -39,7 +39,8 @@ case "$*" in
   # as if "tunnel off" came from elsewhere at that very moment
   "start uz3d-tunnel") touch ${unix(dir)}/tunnel-up
     [ -f ${unix(dir)}/off-meanwhile ] && touch tunnel-off ;;
-  *".State.Running}} uz3d-tunnel") [ -f ${unix(dir)}/tunnel-up ] && echo true ;;
+  *".State.Status}} uz3d-tunnel") [ -f ${unix(dir)}/crashing ] && { echo restarting; exit 0; }
+    [ -f ${unix(dir)}/tunnel-up ] && echo running ;;
   # the gate that stays shut, and what it says then
   # not there yet: made by the first start
   "volume inspect uz3d-gate") exit 1 ;;
@@ -623,10 +624,14 @@ test('a tunnel that was turned on comes back after an update and a rollback, che
   assert.match(run('status').text, /takes adults only[\s\S]*the tunnel is on[\s\S]*newest dump: daily[\s\S]*GB free/);
   s.make('shut');
   assert.match(run('status').text, /THE PUBLIC WAY IN IS SHUT: tunnel check: nope/);
+  s.make('crashing');
+  assert.match(run('status').text, /THE TUNNEL IS OFF/, 'a tunnel that keeps falling over is not on');
+  fs.rmSync(path.join(s.file('..'), 'crashing'));
   r = run('tunnel', 'on');
   assert.notEqual(r.code, 0, r.text);
   assert.match(r.text, /the way in stays shut: tunnel check: nope/);
   assert.match(after(s.calls(), 'docker start uz3d-tunnel'), /docker rm -f -v uz3d-tunnel/);
+  assert.match(run('status').text, /THE TUNNEL IS OFF, though it was turned on. the way in stays shut/);
   fs.rmSync(path.join(s.file('..'), 'shut'));
   // the checks do not pass: the update stands, the tunnel is off, and `status` says why
   s.make('bad-addresses');
@@ -640,6 +645,17 @@ test('a tunnel that was turned on comes back after an update and a rollback, che
   r = run('rollback');
   assert.equal(r.code, 0, r.text);
   assert.ok(made(), 'back after the rollback');
+  // what the gate of before wrote is gone before the new gate is believed
+  const since = s.calls().slice(mark);
+  assert.ok(
+    since.indexOf('rm -f /gate/open') > 0 &&
+      since.indexOf('rm -f /gate/open') < since.indexOf('run -d --name uz3d-gate'),
+  );
+  // a rollback that does not answer goes back, and the tunnel with it
+  s.bad(s.read('previous'));
+  r = run('rollback');
+  assert.notEqual(r.code, 0, r.text);
+  assert.ok(made(), 'back after a rollback that was taken back');
   assert.equal(run('tunnel', 'off').code, 0);
   assert.match(s.calls().slice(mark), /rm -f -v uz3d-gate/);
   assert.equal(run('up', 'bbb').code, 0);

@@ -392,7 +392,6 @@ not_turned_off() {
 # Everything that can be checked here is, before anything is reachable from outside; the rest is in deploy/README.md.
 tunnel_on() {
   # whatever is open now closes first: a check that fails must leave nothing open
-  rm -f tunnel-off # from here on a `tunnel off` is heard: before the removal, which takes a moment
   docker rm -f -v uz3d-tunnel >/dev/null
   [ -e adults-only ] ||
     { echo "the address is open to anybody, so the server takes adults only: first \`adults on\`" >&2; exit 1; }
@@ -414,6 +413,9 @@ tunnel_on() {
   docker network connect uz3d-edge uz3d-web
   # What opens the way in, now and after every restart of the computer (gate.mjs)
   docker rm -f -v uz3d-gate >/dev/null
+  # the web server holds the volume, so what the gate of before wrote is still there, and would be believed
+  docker run --rm --network none --security-opt no-new-privileges --user "$(id -u):$(id -g)" --volume uz3d-gate:/gate \
+    "uz3d-app:$current" rm -f /gate/open /gate/why
   docker run -d --name uz3d-gate --restart unless-stopped --network uz3d-int --memory 256m --security-opt no-new-privileges \
     --user "$(id -u):$(id -g)" --volume uz3d-gate:/gate --volume "$base/daily:/daily:ro" \
     --volume "$base/src/$current/deploy:/deploy:ro" "uz3d-app:$current" node /deploy/gate.mjs >/dev/null
@@ -423,22 +425,22 @@ tunnel_on() {
     --security-opt no-new-privileges cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4 \
     tunnel --no-autoupdate run >/dev/null
   docker network connect uz3d-edge uz3d-tunnel
+  touch tunnel-wanted
   # `tunnel off` does not wait for this run, so it leaves a mark: looked for right before and right after the start
   not_turned_off
   docker start uz3d-tunnel >/dev/null
   not_turned_off
   i=0
   until docker exec uz3d-gate test -e /gate/open; do
+    not_turned_off
     i=$((i + 1))
     [ "$i" -lt "${UZ3D_HEALTH_TRIES:-90}" ] || {
-      echo "the way in stays shut: $(docker exec uz3d-gate cat /gate/why 2>/dev/null)" >&2
+      echo "the way in stays shut: $(docker exec uz3d-gate cat /gate/why 2>/dev/null)" | tee tunnel-why >&2
       docker rm -f -v uz3d-tunnel >/dev/null
       exit 1
     }
     sleep 2
   done
-  touch tunnel-wanted
-  not_turned_off
   rm -f tunnel-why
   echo "the tunnel is on: $(read_tag public-url)"
 }
@@ -446,6 +448,7 @@ tunnel_on() {
 # A tunnel that was turned on comes back after whatever started the servers anew, by all that `tunnel on` asks; if that
 # fails it is off, and `status` says why. `tunnel off` by hand ends this.
 reopen() {
+  rm -f tunnel-off # before the mark is looked at: an `off` from here on is heard
   [ -e tunnel-wanted ] || return 0
   # not in a condition: there `set -e` would be off, and a step that failed would be passed over
   set +e
@@ -466,7 +469,8 @@ reopen() {
 way_in() {
   [ ! -e adults-only ] || echo "takes adults only"
   [ -e tunnel-wanted ] || return 0
-  if [ "$(docker inspect -f '{{.State.Running}}' uz3d-tunnel 2>/dev/null)" != true ]; then
+  # `.State.Running` is true for a container that is started again and again
+  if [ "$(docker inspect -f '{{.State.Status}}' uz3d-tunnel 2>/dev/null)" != running ]; then
     echo "THE TUNNEL IS OFF, though it was turned on. $(cat tunnel-why 2>/dev/null)"
   elif ! docker exec uz3d-gate test -e /gate/open 2>/dev/null; then
     echo "THE PUBLIC WAY IN IS SHUT: $(docker exec uz3d-gate cat /gate/why 2>/dev/null)"
@@ -532,7 +536,7 @@ rollback)
   database "$previous" # `down`, or a restart of the computer after it, leaves it stopped
   if ! { start "$previous" && healthy; }; then
     echo "$previous does not answer, going back to $current" >&2
-    start "$current" && healthy || echo "and $current does not answer either" >&2
+    if start "$current" && healthy; then reopen; else echo "and $current does not answer either" >&2; fi
     exit 1
   fi
   echo "$previous" > current
@@ -595,7 +599,10 @@ restore)
   ;;
 tunnel)
   case "${2:-}" in
-  on) tunnel_on ;;
+  on)
+    rm -f tunnel-off # from here on a `tunnel off` is heard
+    tunnel_on
+    ;;
   off)
     # the mark is for an `on` that is still going; that it cannot be written (a full disk) must not keep the tunnel up
     marked=yes
