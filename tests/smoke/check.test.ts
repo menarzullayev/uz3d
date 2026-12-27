@@ -1,5 +1,5 @@
 // The page a phone's owner opens (deploy/check): it loads the game, drives it by itself and sends what it measured.
-//   pnpm --filter @uz3d/tests check-page
+//   part of `pnpm --filter @uz3d/tests smoke`
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';

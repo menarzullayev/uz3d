@@ -156,7 +156,8 @@ start() {
     docker run -d --name uz3d-api --restart unless-stopped --network uz3d-int --memory 1g \
       --security-opt no-new-privileges --env-file api.env "uz3d-app:$1" node apps/api/dist/main.js >/dev/null &&
     docker create --name uz3d-web --restart unless-stopped --network uz3d-front --memory 512m \
-      --publish "$ip:$port:80" --volume "$base/aktivlar:/heavy/assets:ro" "uz3d-web:$1" >/dev/null &&
+      --publish "$ip:$port:80" --volume "$base/aktivlar:/heavy/assets:ro" --volume uz3d-reports:/reports \
+      "uz3d-web:$1" >/dev/null &&
     docker network connect uz3d-int uz3d-web &&
     docker start uz3d-web >/dev/null
 }

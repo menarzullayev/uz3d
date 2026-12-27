@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test nightly.test.mjs security/hostile.test.ts",
-    "smoke": "node --test --test-concurrency=1 --test-reporter=spec smoke/smoke.test.ts smoke/net.test.ts",
+    "smoke": "node --test --test-concurrency=1 --test-reporter=spec smoke/smoke.test.ts smoke/net.test.ts smoke/check.test.ts",
     "types": "tsc --noEmit",
     "visual": "node visual/diff.ts"
   },
