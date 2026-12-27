@@ -29,7 +29,12 @@ test('once paid, they are led to the square, then to the camera, then left alone
   assert.ok(second.route!.length >= 4);
 
   t.drive([Math.round(SQUARE.x), Math.round(SQUARE.z)]);
-  assert.equal(goals(t.sent).at(-1)!.step, 'photo');
+  const third = goals(t.sent).at(-1)!;
+  assert.equal(third.step, 'photo');
+  // It may have passed another place on the way: the way back leads to what has in fact been reached.
+  const reached = t.sent.flatMap((e) => (e.type === 'found' ? [e.code] : []));
+  const spots = PLACES.filter((p) => reached.includes(p.code)).map((p) => `${Math.round(p.x)},${Math.round(p.z)}`);
+  assert.ok(spots.includes(third.target!.join(',')), `${third.target} is none of ${spots}`);
   t.car.yaw = Math.atan2(SQUARE.x - t.car.x, SQUARE.z - t.car.z);
   t.play.command(1, { type: 'photo' }, t.at());
   t.wait(0.1);
