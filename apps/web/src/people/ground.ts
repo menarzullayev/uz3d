@@ -7,6 +7,8 @@ import { type Block, blocks, type Street } from '../../../game/src/life/walkers.
 import { type Box, city, FOOT, type Solids } from './foot.ts';
 
 const CELL = 16;
+/** What a wall of a tile is when it is a gate: people pass it. */
+const GATE = 2;
 /** Metres a road's points may be above or below the ground for people to walk beside it. */
 const BRIDGE = 0.5;
 
@@ -14,7 +16,11 @@ type Boxes = (near: (b: Box) => void, x: number, z: number) => void;
 interface Held {
   x: number;
   z: number;
-  t: PhysicsTile & Partial<Pick<TileLogic, 'signals' | 'zebras'>>;
+  t: PhysicsTile &
+    Partial<Pick<TileLogic, 'signals' | 'zebras' | 'water'>> & {
+      /** Yard walls and fences, open lines from the tile's corner. */
+      walls?: { line: number[]; height: number; kind?: number }[];
+    };
   /** The roads of the tile where they are in the city. */
   world: PhysicsTile['roads'];
   /** Read when first asked for, and again when `lit`, what its lights are like, changes. */
@@ -229,11 +235,20 @@ export function createGround(shut?: (x: number, z: number) => boolean) {
     return Math.max(top + (onRoad ? LIFT : 0), deck ?? Number.NEGATIVE_INFINITY);
   }
 
-  /** The walls and tree trunks of the tiles held, where they are in the city. */
+  /** The walls, waters and tree trunks of the tiles held, where they are in the city. */
   function standing() {
     const outlines = new Map<string, number[]>();
     const trunks: number[] = [];
+    /** Yard walls with their gates, and those that stop a walker: all but the gates. */
+    const [walls, yards, water]: number[][][] = [[], [], []];
     for (const { x, z, t } of tiles.values()) {
+      const placed = (line: number[]) => line.map((v, i) => v + (i % 2 ? z : x));
+      for (const wall of t.walls ?? []) {
+        const line = placed(wall.line);
+        walls.push(line);
+        if (wall.kind !== GATE) yards.push(line);
+      }
+      for (const ring of t.water ?? []) water.push(placed(ring));
       for (const b of t.buildings)
         outlines.set(
           b.id,
@@ -241,7 +256,7 @@ export function createGround(shut?: (x: number, z: number) => boolean) {
         );
       for (let i = 0; i < t.posts.length; i += 3) trunks.push(t.posts[i] + x, t.posts[i + 1] + z);
     }
-    return { outlines: [...outlines.values()], trunks };
+    return { outlines: [...outlines.values()], trunks, walls, yards, water };
   }
 
   return {
@@ -270,20 +285,23 @@ export function createGround(shut?: (x: number, z: number) => boolean) {
     remove(key: string) {
       if (tiles.delete(key)) version++;
     },
-    /** Walls, trunks and whatever else `boxes` names. */
+    /** Walls, yard walls, trunks and whatever else `boxes` names. */
     solids(boxes: Boxes): Solids {
       let built = -1;
       let walls: Solids;
+      const now = () => {
+        if (built !== version) {
+          built = version;
+          const { outlines, trunks, yards } = standing();
+          walls = city(outlines, trunks, boxes, undefined, yards);
+        }
+        return walls;
+      };
       return {
         floor,
-        push(x, z, radius) {
-          if (built !== version) {
-            built = version;
-            const { outlines, trunks } = standing();
-            walls = city(outlines, trunks, boxes);
-          }
-          return walls.push(x, z, radius);
-        },
+        push: (x, z, radius, through) => now().push(x, z, radius, through),
+        atWall: (x, z, radius) => now().atWall!(x, z, radius),
+        shutIn: (x, z) => now().shutIn!(x, z),
       };
     },
     /** What the tiles held have, for mahalla life: residential streets, and what may be in the way beside them. */

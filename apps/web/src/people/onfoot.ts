@@ -85,7 +85,10 @@ export function startOnFoot(
     const streets = ground?.solids(boxes) ?? city(world.outlines, world.trunks, boxes);
     return {
       floor: streets.floor,
-      push: (x: number, z: number, radius: number) => porches.push(...streets.push(x, z, radius), radius),
+      push: (x: number, z: number, radius: number, through?: boolean) =>
+        porches.push(...streets.push(x, z, radius, through), radius),
+      atWall: streets.atWall,
+      shutIn: streets.shutIn,
     };
   };
   /** Without the cars: for the door and the camera. */
@@ -527,7 +530,8 @@ export function startOnFoot(
         const stair = inside.solids.highest(x, z, w.y + 2.1);
         want.set(x, Number.isFinite(stair) ? Math.max(high, stair + 1) : high, z);
       } else {
-        const [x, z] = walls.push(w.x - Math.sin(w.look) * 4, w.z - Math.cos(w.look) * 4, 0.3);
+        // The camera is higher than a yard wall.
+        const [x, z] = walls.push(w.x - Math.sin(w.look) * 4, w.z - Math.cos(w.look) * 4, 0.3, true);
         // Not inside the hill behind.
         want.set(x, Math.max(w.y + 2.1, solids.floor(x, z, w.y) + 1), z);
       }
