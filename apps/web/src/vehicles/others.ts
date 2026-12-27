@@ -1,6 +1,7 @@
 // The cars of everybody else (other players, parked ones, the server's traffic) and the lamps of all of them.
 import { Flag, MAX_SEEN } from '@uz3d/core';
 import { rideOf } from '@uz3d/core/physics';
+import { plateFor } from '@uz3d/core/physics/plates';
 import { VEHICLES, type VehicleKey } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
@@ -55,9 +56,12 @@ export function drawOthers(ctx: Ctx, fleet: Fleet) {
     const player = ctx.find('player'),
       mine = fleet.own(own);
     if (player && mine && !player.onFoot) light(mine, own, player.flags);
+    const link = ctx.find('link');
+    // The number the others see on this car: it follows from the id the server gave.
+    if (link?.id !== undefined) fleet.plate(plateFor(link.id));
     const list: Parameters<Fleet['guests']>[0][number][] = [];
     const seen = new Set<number>();
-    for (const r of ctx.find('link')?.others() ?? []) {
+    for (const r of link?.others() ?? []) {
       // People are drawn by the life feature.
       if (r.flags & Flag.OnFoot || r.look.kind === 'walker') continue;
       const kind = r.look.model.replace(/^(car|bus)-/, '');
@@ -85,7 +89,8 @@ export function drawOthers(ctx: Ctx, fleet: Fleet) {
         new THREE.Quaternion().setFromAxisAngle(up, r.yaw),
         one,
       );
-      list.push({ kind, at: car, paint: r.look.paint, spin: wheels.spin, steer: wheels.steer });
+      const plate = r.look.plate ?? plateFor(r.id);
+      list.push({ kind, at: car, paint: r.look.paint, plate, spin: wheels.spin, steer: wheels.steer });
       if (r.flags) light(kind, car, r.flags);
     }
     for (const id of turning.keys()) if (!seen.has(id)) turning.delete(id);

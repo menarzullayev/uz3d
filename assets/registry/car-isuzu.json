@@ -8,8 +8,8 @@
     "low": [
       {
         "path": "cars/hero-low-isuzu.glb",
-        "bytes": 284088,
-        "sha256": "23676983dd2d749c463138d3719eb6c4e43451e5536697c8c513a523c3ad1fdb",
+        "bytes": 284084,
+        "sha256": "5e663a305ab5c3a6a33a9d46d07a46e7035d5823c88e8b434f9d753bb7776fda",
         "triangles": 17999
       }
     ],
@@ -17,7 +17,7 @@
       {
         "path": "cars/hero-high-isuzu.glb",
         "bytes": 773656,
-        "sha256": "48d5417446435f5f88780dceaf65ffef85b7d6f90dfbc900d64ad459df6aa7bb",
+        "sha256": "ce8fb3df254b9e180358a01e49ae0e0a92fa71e26b253709b257b133f7d68961",
         "triangles": 58691
       }
     ],
@@ -25,7 +25,7 @@
       {
         "path": "cars/hero-high-isuzu.glb",
         "bytes": 773656,
-        "sha256": "48d5417446435f5f88780dceaf65ffef85b7d6f90dfbc900d64ad459df6aa7bb",
+        "sha256": "ce8fb3df254b9e180358a01e49ae0e0a92fa71e26b253709b257b133f7d68961",
         "triangles": 58691
       }
     ]

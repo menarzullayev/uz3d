@@ -1487,14 +1487,15 @@ if (!isMainThread && workerData?.want) {
     face[0].push(-1e9);
     face[1].push(-1e9);
   }
-  for (const v of new Set(mesh.I))
-    if (Math.abs(mesh.P[3 * v]) < 0.24) {
-      const b = Math.floor(mesh.P[3 * v + 1] / 0.02);
-      if (b >= 0 && b < 100) {
-        face[0][b] = Math.max(face[0][b], mesh.P[3 * v + 2]);
-        face[1][b] = Math.max(face[1][b], -mesh.P[3 * v + 2]);
-      }
+  // By triangles: a flat bed or a bus's tail is a few large ones with no corner near the middle.
+  for (let i = 0; i < mesh.I.length; i += 3) {
+    const [x, y, z] = [0, 1, 2].map((k) => [0, 1, 2].map((c) => mesh.P[3 * mesh.I[i + c] + k]));
+    if (Math.min(...x) >= 0.24 || Math.max(...x) <= -0.24) continue;
+    for (let b = Math.max(0, Math.floor(Math.min(...y) / 0.02)); b <= Math.max(...y) / 0.02 && b < 100; b++) {
+      face[0][b] = Math.max(face[0][b], ...z);
+      face[1][b] = Math.max(face[1][b], -Math.min(...z));
     }
+  }
   parentPort.postMessage({
     sign,
     before: mesh.before,
