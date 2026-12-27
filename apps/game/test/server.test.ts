@@ -21,6 +21,8 @@ let server: Awaited<ReturnType<typeof startServer>>;
 let game: GameCtx;
 const log: string[] = [];
 let broken = false;
+/** Holds the next joins until the test lets them finish. */
+let held: Promise<void> | undefined;
 const jobs: GameFeature = {
   name: 'jobs',
   after: ['clockwork'],
@@ -29,7 +31,7 @@ const jobs: GameFeature = {
     log.push('start jobs');
   },
   async join(p) {
-    await new Promise((r) => setTimeout(r, 30)); // as if a wallet were read from the database
+    await (held ?? new Promise((r) => setTimeout(r, 30))); // as if a wallet were read from the database
     log.push(`join ${p.body.id} ${p.guest && p.account.startsWith('guest:')}`);
   },
   leave: (p) => void log.push(`leave ${p.body.id}`),
@@ -168,12 +170,16 @@ test('strangers and garbage do not get in', async () => {
 
 test('features hear joins, messages and leaving; a broken one does not stop the city', async () => {
   assert.deepEqual(log.slice(0, 2), ['start clockwork', 'start jobs']);
+  let finish = () => {};
+  held = new Promise((r) => (finish = r));
   const a = await join();
   a.say({ type: 'play', cmd: { type: 'me' } });
   await until(
     () => a.slow.some((m) => m.type === 'error' && m.code === 'not-ready'),
     'a message before the join is finished',
   );
+  held = undefined;
+  finish();
   await until(() => log.includes(`join ${a.id} true`), 'join');
   a.say({ type: 'play', cmd: { type: 'me' } });
   await until(() => a.slow.some((m) => m.type === 'play' && m.events[0].type === 'me'), 'the answer of the feature');

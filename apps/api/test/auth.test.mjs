@@ -305,8 +305,12 @@ test('a killed API leaves only whole accounts, and they still log in', async () 
   const tokens = [];
   const flood = Array.from({ length: 300 }, async () => {
     const r = await fetch(`${first.address}/auth/guest`, { method: 'POST' });
-    tokens.push((await r.json()).token);
-    if (tokens.length === 20) first.child.kill('SIGKILL');
+    const { token } = await r.json();
+    // under load some are turned away for want of a database connection; only a made account counts
+    if (!token) return;
+    tokens.push(token);
+    // by now the other connections of the pool are in the middle of theirs
+    if (tokens.length === 5) first.child.kill('SIGKILL');
   });
   const results = await Promise.allSettled(flood);
   assert.ok(
