@@ -1,4 +1,5 @@
-/** When a way shown is to be asked for anew. */
+/** When a way shown is to be asked for anew, and which answer is the one asked for. */
+import type { PlayCommand, PlayEvent } from '@uz3d/core/rules/messages';
 
 /** Farther than this from the drawn line, or a friend farther than that from where it leads, metres. */
 const OFF = 60;
@@ -19,4 +20,9 @@ export function strayed(
     if (Math.hypot(x + dx * t - car.x, z + dz * t - car.z) <= OFF) return false;
   }
   return true;
+}
+
+export function asked(cmd: Extract<PlayCommand, { type: 'way' }>, e: Extract<PlayEvent, { type: 'way' }>) {
+  if ('code' in cmd) return e.code === cmd.code;
+  return 'friend' in cmd ? e.friend === cmd.friend : e.building === cmd.building;
 }

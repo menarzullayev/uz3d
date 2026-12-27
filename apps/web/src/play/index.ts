@@ -14,7 +14,7 @@ import { createRemarks } from './remarks.ts';
 import { onRoad, ribbon } from './ribbon.ts';
 import { createShopCard } from './shop.ts';
 import { createFriendsCard } from './social.ts';
-import { strayed } from './way.ts';
+import { asked, strayed } from './way.ts';
 
 type Job = Extract<PlayEvent, { type: 'job' }>;
 type Goal = Extract<PlayEvent, { type: 'goal' }>;
@@ -359,9 +359,9 @@ const play: Feature = {
         }
         if (e.type === 'refused') say(t(`play.refused.${e.code}`));
         if (e.type === 'job') show(e);
-        if (e.type === 'way' && wanted && ('code' in wanted ? e.code === wanted.code : e.friend === wanted.friend)) {
+        if (e.type === 'way' && wanted && asked(wanted, e)) {
           const at = ctx.find('player')?.position;
-          const other = guide?.code !== e.code || guide?.friend !== e.friend;
+          const other = guide?.code !== e.code || guide?.friend !== e.friend || guide?.building !== e.building;
           if (live(job)) {
             wanted = undefined;
             say(t('play.refused.busy'));

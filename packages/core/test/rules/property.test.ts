@@ -156,3 +156,28 @@ test('rent asked for too early is not said to be none', () => {
   ]);
   assert.equal(m.refused(1, { type: 'property', do: 'collect' }), 'too-soon');
 });
+
+test('somebody the building in front is too dear for is told of one within their means, and led to it', () => {
+  // `a` in front, `b` and `c` a hundred and two hundred metres on, each cheaper the farther from the centre.
+  const near = (money: number) => {
+    const m = market(money);
+    return { m, look: m.of(m.say(1, { type: 'property', do: 'look' }), 'building') };
+  };
+  const [a, b, c] = houses.map((h) => priceOf(h));
+  assert.ok(a > b && b > c);
+  assert.equal(near(a).look.near, undefined, 'the one in front can be bought');
+  assert.equal(near(a - 1).look.near?.id, 'b', 'the nearest that can be paid for');
+  assert.equal(near(b - 1).look.near?.id, 'c');
+  const poor = near(0);
+  assert.deepEqual(poor.look.near, { id: 'c', price: c, metres: 205 }, 'nothing can: the cheapest, to save for');
+  // A way is looked up in the next tick, not at once.
+  const way = poor.m.of(
+    poor.m.hear(1, () => {
+      poor.m.say(1, { type: 'way', building: 'c' });
+      poor.m.play.tick(START);
+    }),
+    'way',
+  );
+  assert.equal(way.building, 'c');
+  assert.deepEqual(way.target, [205, 5]);
+});

@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { type Building, type BuildingIndex, distanceTo, PROPERTY } from '@uz3d/core/rules/index';
+import { type Building, type BuildingIndex, distanceTo, leastOf, PROPERTY } from '@uz3d/core/rules/index';
 import {
   cityIndex,
   cityManifest,
@@ -72,6 +72,20 @@ export function cityBuildings(assets: string): BuildingIndex & { find(ids: reado
           }
         }
       }
+      if (best) kept.set(best.id, best);
+      return best;
+    },
+    least(x, z, rank) {
+      // By the tile of its centre: one whose centre is farther than this is not looked at.
+      const [from, to] = [
+        tileAt(x - PROPERTY.around, z - PROPERTY.around),
+        tileAt(x + PROPERTY.around, z + PROPERTY.around),
+      ];
+      const lot: Building[] = [];
+      for (let ix = from.ix; ix <= to.ix; ix++) {
+        for (let iz = from.iz; iz <= to.iz; iz++) lot.push(...load({ level: 0, ix, iz }));
+      }
+      const best = leastOf(lot, rank);
       if (best) kept.set(best.id, best);
       return best;
     },
