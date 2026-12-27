@@ -37,6 +37,8 @@ export interface Pose {
   spin: number;
   susp: number[];
   slip: number;
+  /** How crumpled the front, rear, left and right are, 0..1. */
+  damage: [front: number, rear: number, left: number, right: number];
 }
 export interface Prop {
   size: [number, number, number];
@@ -77,6 +79,8 @@ export interface Physics {
   step(dt: number, i: Input): void;
   pose(): Pose;
   reset(): void;
+  /** Makes the car as new again. */
+  repair(): void;
   /** Turns the player's car into another vehicle where it stands. False, and nothing changes, if that one does not fit. */
   use(key: VehicleKey): boolean;
   /** Height of the body origin above the road at standstill. */
@@ -92,6 +96,9 @@ export interface Physics {
 const G = 9.81,
   /** No car of the game drives faster, m/s: a move that would need more is a jump. */
   FASTEST = 60,
+  /** A change of speed in one step that no tyre makes, m/s: what is over it dents the car, fully at `WRECK` more. */
+  KNOCK = 1,
+  WRECK = 12,
   /** Below this speed, m/s, a car with no key pressed brakes and stands. */
   HOLD = 2,
   clamp = (v: number, l: number, h: number) => Math.min(h, Math.max(l, v));
@@ -476,6 +483,7 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
   let d = 0,
     spin = 0,
     slip = 0;
+  const damage: Pose['damage'] = [0, 0, 0, 0];
   const local = () => {
     const r = me.body.rotation(),
       v = me.body.linvel(),
@@ -536,6 +544,7 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
       w.removeVehicleController(me.car);
       w.removeRigidBody(me.body);
       me = make(to);
+      damage.fill(0); // another car
       below = false;
       place(at.x, at.z, yaw, road + me.ride + 0.02);
       d = 0;
@@ -689,7 +698,23 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
         slip = f.slip;
       }
       car.updateVehicle(dt, undefined, below ? UNDER : ALL);
+      // After our own forces: what the step adds sideways or along is a wall, a tree or another car.
+      const before = body.linvel(),
+        [vx, vy, vz] = [before.x, before.y, before.z];
       w.step();
+      const after = body.linvel(),
+        // Coming down hard also takes speed away, by the friction of the belly on the road: that is not a crash.
+        kick = Math.hypot(after.x - vx, after.z - vz) - KNOCK - 0.6 * Math.max(0, after.y - vy);
+      // Nor is the unseen fence round a tile that has not come yet.
+      let fenced = false;
+      if (kick > 0) for (const f of fences.values()) w.contactPair(body.collider(0), f, () => (fenced = true));
+      if (kick > 0 && !fenced) {
+        const along = (after.x - vx) * u.f.x + (after.z - vz) * u.f.z,
+          across = (after.x - vx) * u.s.x + (after.z - vz) * u.s.z,
+          // thrown back means hit in front; thrown to the right (`s` points left) means hit on the left
+          side = Math.abs(along) >= Math.abs(across) ? (along < 0 ? 0 : 1) : across < 0 ? 2 : 3;
+        damage[side] = Math.min(1, damage[side] + kick / WRECK);
+      }
       spin += (u.vf / v.spec.wheel) * dt;
       bodies.forEach((o, k) => {
         const p = o.translation(),
@@ -698,6 +723,7 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
         props[k].q = [q.x, q.y, q.z, q.w];
       });
     },
+    repair: () => void damage.fill(0),
     pose() {
       const p = me.body.translation(),
         q = me.body.rotation();
@@ -710,6 +736,7 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
         // Against the average sag, so the wheels are drawn on the road although the two axles carry different weights.
         susp: [0, 1, 2, 3].map((k) => (me.car.wheelSuspensionLength(k) ?? REST) - (REST - SAG)),
         slip,
+        damage: [...damage],
       };
     },
   };

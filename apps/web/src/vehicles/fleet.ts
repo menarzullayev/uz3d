@@ -75,11 +75,37 @@ export async function loadFleet(
       : new THREE.MeshStandardMaterial(look);
   // Alpha of the texture or of the vertex colour says where the paint is; only there the car colour applies.
   // _surf: roughness, metalness, glass, light (1 head, 2 tail, 3 turn, times 60). 255 in the last one marks a textured car, whose glass is guessed.
+  // Crash damage, on the player's own car alone: which instance, how much at the front, rear, left and right, half its size.
+  // shortcut: dents do not turn the normals and others do not see them; bend them and send four bytes when they should.
+  const hurt = {
+    uHurt: { value: -1 },
+    uDamage: { value: new THREE.Vector4() },
+    uHalf: { value: new THREE.Vector3(1, 1, 2) },
+  };
   material.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, hurt);
     s.vertexShader = s.vertexShader
       .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vHurt = 0.; vBroken = 0.; vBody = position;
+        if ( int( getIndirectIndex( gl_DrawID ) ) == uHurt ) {
+          // how deep in a crumpled end or side the point is
+          vec4 in_ = uDamage * vec4(
+            smoothstep( uHalf.z - .8, uHalf.z, position.z ), smoothstep( uHalf.z - .8, uHalf.z, -position.z ),
+            smoothstep( uHalf.x - .4, uHalf.x, position.x ), smoothstep( uHalf.x - .4, uHalf.x, -position.x ) );
+          float fold = .55 + .45 * sin( position.x * 9. + position.y * 13. ) * sin( position.z * 11. + position.y * 7. );
+          transformed.z += ( in_.y - in_.x ) * .28 * fold;
+          transformed.x += ( in_.w - in_.z ) * .16 * fold;
+          vHurt = max( max( in_.x, in_.y ), max( in_.z, in_.w ) );
+          // glass breaks all over the half of the car that was hit, not only at its very edge
+          vec4 half_ = uDamage * vec4( step( 0., position.z ), step( position.z, 0. ), step( 0., position.x ), step( position.x, 0. ) );
+          vBroken = max( max( half_.x, half_.y ), max( half_.z, half_.w ) );
+        }`,
+      )
+      .replace(
         '#include <color_pars_vertex>',
-        '#include <color_pars_vertex>\nattribute vec4 _surf; varying vec4 vSurf; varying vec3 vPaint; varying float vUp;',
+        '#include <color_pars_vertex>\nattribute vec4 _surf; varying vec4 vSurf; varying vec3 vPaint; varying float vUp;\nuniform int uHurt; uniform vec4 uDamage; uniform vec3 uHalf; varying float vHurt, vBroken; varying vec3 vBody;',
       )
       .replace(
         '#include <color_vertex>',
@@ -88,15 +114,17 @@ export async function loadFleet(
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <color_pars_fragment>',
-        '#include <color_pars_fragment>\nvarying vec4 vSurf; varying vec3 vPaint; varying float vUp; float paint;',
+        '#include <color_pars_fragment>\nvarying vec4 vSurf; varying vec3 vPaint; varying float vUp; float paint;\nvarying float vHurt, vBroken; varying vec3 vBody; float scar;',
       )
       .replace(
         '#include <color_fragment>',
-        'paint = diffuseColor.a * vColor.a; diffuseColor.rgb *= vColor.rgb * mix( vec3( 1. ), vPaint, paint ); diffuseColor.a = 1.;',
+        `paint = diffuseColor.a * vColor.a; diffuseColor.rgb *= vColor.rgb * mix( vec3( 1. ), vPaint, paint ); diffuseColor.a = 1.;
+        scar = sin( vBody.x * 23. + 2. * sin( vBody.y * 31. ) ) * sin( vBody.z * 19. + vBody.y * 29. );
+        diffuseColor.rgb *= 1. - vHurt * ( .15 + .35 * step( .7, scar ) );`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
-        'bool pictured = vSurf.a > .9; float shine = pictured ? smoothstep( .62, .72, vUp ) * ( 1. - smoothstep( .05, .2, dot( diffuseColor.rgb, vec3( .33 ) ) ) ) : vSurf.b; float roughnessFactor = mix( mix( vSurf.r, .06, shine ), .28, paint );',
+        'bool pictured = vSurf.a > .9; float shine = pictured ? smoothstep( .62, .72, vUp ) * ( 1. - smoothstep( .05, .2, dot( diffuseColor.rgb, vec3( .33 ) ) ) ) : vSurf.b; float roughnessFactor = mix( mix( vSurf.r, .06, shine ), .28, paint ); vec2 hole = vec2( vBody.x + ( abs( vBody.x ) > .65 ? vBody.z : 0. ) - .2, vBody.y - 1.15 ); float far_ = length( hole ), turn = atan( hole.y, hole.x ); float spokes = step( abs( fract( turn * 1.75 + .11 * sin( far_ * 37. ) + .06 * sin( far_ * 89. ) ) - .5 ) * far_, .016 ); float rings = step( abs( fract( far_ * 6. + .18 * sin( turn * 11. ) ) - .5 ), .06 ) * step( far_, .42 ); float crack = vBroken > .35 ? shine * max( spokes, rings ) : 0.; diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .5 ), crack ); roughnessFactor = mix( roughnessFactor, .7, crack );',
       )
       .replace(
         '#include <metalnessmap_fragment>',
@@ -316,6 +344,9 @@ export async function loadFleet(
       );
       mesh.setMatrixAt(mine, B);
       under(count, mineKind, B);
+      hurt.uHurt.value = mine;
+      hurt.uDamage.value.set(...p.damage);
+      hurt.uHalf.value.set(info[mineKind].width / 2, info[mineKind].height, info[mineKind].length / 2);
       CORNERS.forEach((c, i) =>
         wheel(POOL * 4 + i, mineKind, `${mineFine}${c}` as Corner, B, p.spin, i < 2 ? p.steer : 0, -p.susp[i]),
       );
