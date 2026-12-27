@@ -18,6 +18,21 @@ PostgreSQL 18 + PostGIS + pgvector (`db/Dockerfile`).
 4. `test.sql` ga tekşiruv qoş, `bash db/test.sh`. U migratsiyalar bilan model bir xil baza berişini,
    har qadam ortga qaytişini va zaxiradan tiklanişni tekşiradi.
 
+## Serverlarning rollari
+
+API va öyin serveri bazaga `postgres` bölib emas, öz roli bilan ulanadi (`uz3d_api`, `uz3d_game`, migratsiya 0015).
+Har rolga faqat serverning kodi qiladigan iş berilgan: jadval, kerak joyda ustun. Rol hech narsa yarata va öçira
+olmaydi. `postgres` faqat migratsiya va zaxira uçun.
+
+- Rollar parolsiz yaratiladi. Joylaşda: `alter role uz3d_api login password '...'` (parol buyruq qatorida emas,
+  `psql` ning kiriş oqimida).
+- **Yangi jadval yoki yangi sörovga ruxsat özi berilmaydi:** sinovda `permission denied` çiqadi, yangi migratsiyada
+  `grant` yoziladi. Trigger, `on conflict`, `returning` va `for update` ham ruxsat söraydi.
+- Zaxirani toza bazaga (yangi server yoki tiklaş maşqi) tiklaşdan oldin rollar yaratiladi, aks holda `pg_restore`
+  töxtaydi: `create role uz3d_api; create role uz3d_game;`
+- Server buzib kirilgan deb gumon qilinsa: `alter role uz3d_api reset all;` va yangi parol (`uz3d_game` ham). Rol öz
+  paroli va sozlamasini özgartira oladi.
+
 ## Serverda qöllaş
 
 Avval zaxira, keyin qadamlar:

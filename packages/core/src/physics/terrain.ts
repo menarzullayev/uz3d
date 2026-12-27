@@ -2,7 +2,7 @@
 import type { TileLogic } from '../tile.ts';
 import { TILE } from '../tile.ts';
 
-export type PhysicsTile = Pick<TileLogic, 'heights' | 'buildings' | 'posts' | 'roads'>;
+export type PhysicsTile = Pick<TileLogic, 'heights' | 'buildings' | 'posts' | 'roads' | 'walls'>;
 /** Roads are drawn this far above the ground (pipeline/city, roadMeshes), so the ground for the wheels is there too. */
 export const LIFT = 0.2;
 const CELLS = 16,
@@ -12,6 +12,38 @@ export interface Mesh {
   vertices: number[];
   indices: number[];
 }
+/** Half the thickness a yard wall has for physics, metres. */
+const WALL = 0.15;
+/** All the yard walls of a tile as one mesh: a thin box without top and bottom for every piece of every line. */
+export function yard(x0: number, z0: number, tile: PhysicsTile): Mesh {
+  const vertices: number[] = [],
+    indices: number[] = [];
+  for (const { line, height } of tile.walls ?? [])
+    for (let i = 2; i < line.length; i += 2) {
+      const [ax, az, bx, bz] = [line[i - 2], line[i - 1], line[i], line[i + 1]],
+        length = Math.hypot(bx - ax, bz - az);
+      if (!length) continue;
+      const nx = (-(bz - az) / length) * WALL,
+        nz = ((bx - ax) / length) * WALL,
+        first = vertices.length / 3;
+      // Round the box: the two corners at one end, then the two at the other.
+      for (const [x, z] of [
+        [ax - nx, az - nz],
+        [ax + nx, az + nz],
+        [bx + nx, bz + nz],
+        [bx - nx, bz - nz],
+      ]) {
+        const y = surface(tile.heights, x, z).y;
+        vertices.push(x0 + x, y - 0.5, z0 + z, x0 + x, y + height, z0 + z);
+      }
+      for (let c = 0; c < 4; c++) {
+        const [p, q] = [first + 2 * c, first + ((2 * c + 2) % 8)];
+        indices.push(p, q, q + 1, p, q + 1, p + 1);
+      }
+    }
+  return { vertices, indices };
+}
+
 /** A piece of road that lies below the ground: there the terrain must not hold the car up. */
 export interface Sunk {
   x0: number;

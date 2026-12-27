@@ -40,9 +40,14 @@ up\ * | rollback\ * | restore\ * | drill\ * | backup\ * | down\ * | tunnel\ *)
 esac
 
 secrets() {
-  [ -s secrets ] && return 0
   umask 077
-  password=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
+  [ -s secrets ] || first_secrets "$1"
+}
+
+random() { head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
+
+first_secrets() {
+  password=$(random)
   keys=$(docker run --rm "uz3d-app:$1" node -e "
     const { privateKey, publicKey } = require('node:crypto').generateKeyPairSync('ed25519');
     console.log(privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64'));
@@ -54,16 +59,50 @@ secrets() {
   } > secrets
 }
 
+# New passwords for the database roles of the two servers (migration 0015) at every update: a role may change its own,
+# so none is trusted for longer. Written to `secrets` only once the database has them.
+logins() {
+  api_password=$(random)
+  game_password=$(random)
+  # by stdin: every user of the computer can read the arguments of a command (printf is the shell's own)
+  printf "alter role uz3d_%s login password '%s';\n" api "$api_password" game "$game_password" |
+    docker exec -i uz3d-db psql -U postgres -d uz3d -q1v ON_ERROR_STOP=1 -f -
+  (
+    umask 077
+    { grep -vE '^(api|game)_password=' secrets; printf '%s\n' "api_password=$api_password" "game_password=$game_password"; } \
+      > secrets.new && mv secrets.new secrets
+  )
+}
+
+# Neither server comes up as the superuser: a forgotten or mistyped line in `environment` shows at once. Asked with the
+# very login the server will use, so a password the database does not take is found here too.
+ordinary() {
+  for file in api.env game.env; do
+    # the login reaches psql by its environment: every user of the computer can read the arguments of a process, and
+    # reach the database's address. Name and password are hex or plain words: nothing to unescape.
+    said=$(docker run --rm --network uz3d-int --env-file "$file" uz3d-pg:18 sh -c '
+      login=${DATABASE_URL#*//}
+      login=${login%@*}
+      PGUSER=${login%%:*} PGPASSWORD=${login#*:} \
+        psql -h uz3d-db -d uz3d -Atc "select rolsuper from pg_roles where rolname = current_user"') || said=
+    [ "$said" = f ] || {
+      echo "$file: the database login is a superuser's, or does not work: the servers are not started" >&2
+      return 1
+    }
+  done
+}
+
 environment() {
   . "$base/secrets"
   # the public address, when there is one: a browser there posts from it, and the account server must know it
   site=$(read_tag public-url)
-  db="DATABASE_URL=postgres://postgres:$password@uz3d-db:5432/uz3d"
+  # each server logs in as its own role, with no more than its work needs; the superuser is for migrations and dumps
+  at=@uz3d-db:5432/uz3d
   umask 077
-  printf '%s\n' "$db" GAME_HOST=0.0.0.0 GAME_PORT=4500 GAME_ADDRESS_HEADER=x-forwarded-for "TICKET_PUBLIC_KEY=$public" > game.env
+  printf '%s\n' "DATABASE_URL=postgres://uz3d_game:$game_password$at" GAME_HOST=0.0.0.0 GAME_PORT=4500 GAME_ADDRESS_HEADER=x-forwarded-for "TICKET_PUBLIC_KEY=$public" > game.env
   # A browser names the page it posts from, and the account service refuses one it does not know. On the house network
   # the load tools make 500 guests from one address, so the limit on new guests is raised; `tunnel on` sets its own.
-  printf '%s\n' "$db" API_HOST=0.0.0.0 API_PORT=4600 "TICKET_PRIVATE_KEY=$private" "API_CORS_ORIGINS=$url${site:+,$site}" \
+  printf '%s\n' "DATABASE_URL=postgres://uz3d_api:$api_password$at" API_HOST=0.0.0.0 API_PORT=4600 "TICKET_PRIVATE_KEY=$private" "API_CORS_ORIGINS=$url${site:+,$site}" \
     "API_GUEST_LIMIT=${guests:-300}" API_TRUST_PROXY=uniquelocal > api.env
 }
 
@@ -178,6 +217,7 @@ remove() {
 # Chained with &&: where it is called in a condition, `set -e` is off.
 start() {
   environment &&
+    ordinary &&
     remove &&
     docker run -d --name uz3d-game --restart unless-stopped --network uz3d-int --memory 2g \
       --security-opt no-new-privileges --env-file game.env --volume "$base/aktivlar:/aktivlar:ro" \
@@ -317,6 +357,7 @@ up)
   database "$tag"
   dump "dumps/$(date +%Y%m%d-%H%M%S)-$tag.dump" || exit 1
   python3 "src/$tag/db/migrate.py" up -- docker exec -i uz3d-db psql -U postgres -d uz3d
+  logins
   # inside a condition `set -e` is off, so a container that cannot be made still ends in the way back
   if ! { start "$tag" && healthy; }; then
     echo "version $tag does not answer:" >&2
