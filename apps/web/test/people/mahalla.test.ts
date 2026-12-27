@@ -324,11 +324,11 @@ test('a watched game ends by half past closing, watched or not', () => {
 
 test('getting out of the way of cars takes nobody into a house', () => {
   let cars: { x: number; z: number; yaw: number; speed: number; halfWidth: number; halfLength: number }[] = [];
-  // A house behind the game, from 3.5 m back.
+  // A house behind the game, from 3 m back.
   const house = (spot: Spot) => [
     [
-      [-15, -3.5],
-      [15, -3.5],
+      [-15, -3],
+      [15, -3],
       [15, -20],
       [-15, -20],
     ].flatMap(([side, ahead]) => at(spot, side, ahead)),
@@ -336,7 +336,8 @@ test('getting out of the way of cars takes nobody into a house', () => {
   const { spot, people, step } = game(() => cars, house);
   step(1.1);
   assert.equal(people.length, 6);
-  cars = [-0.7, 0.8].map((side) => {
+  // A wall of cars across the game: the short way out is back, and the house is there.
+  cars = [-4.5, -3, -1.5, 0, 1.5, 3, 4.5].map((side) => {
     const [x, z] = at(spot, side, -0.5);
     return { x, z, yaw: spot.yaw, speed: 0, halfWidth: 0.95, halfLength: 3 };
   });
@@ -344,13 +345,38 @@ test('getting out of the way of cars takes nobody into a house', () => {
     step(1 / 30);
     for (const p of people) {
       const [dx, dz] = [p.position.x - spot.x, p.position.z - spot.z];
-      assert.ok(dx * Math.sin(spot.yaw) + dz * Math.cos(spot.yaw) > -3.5, 'inside the house');
+      assert.ok(dx * Math.sin(spot.yaw) + dz * Math.cos(spot.yaw) > -3, 'inside the house');
       for (const car of cars) {
         const [cx, cz] = [p.position.x - car.x, p.position.z - car.z];
         const along = Math.abs(cx * Math.sin(spot.yaw) + cz * Math.cos(spot.yaw));
         const across = Math.abs(cx * Math.cos(spot.yaw) - cz * Math.sin(spot.yaw));
         assert.ok(along > 3.2 || across > 1.15, `${along} ${across}`);
       }
+    }
+  }
+});
+
+test('nor does the sideways push of a car', () => {
+  let cars: { x: number; z: number; yaw: number; speed: number; halfWidth: number; halfLength: number }[] = [];
+  // A house beside the game, and a car that would push the grown-ups there into it.
+  const house = (spot: Spot) => [
+    [
+      [2.95, -10],
+      [20, -10],
+      [20, 10],
+      [2.95, 10],
+    ].flatMap(([side, ahead]) => at(spot, side, ahead)),
+  ];
+  const { spot, people, step } = game(() => cars, house);
+  step(1.1);
+  assert.equal(people.length, 6);
+  const [x, z] = at(spot, 1.85, 0.3);
+  cars = [{ x, z, yaw: spot.yaw, speed: 0, halfWidth: 0.95, halfLength: 2.3 }];
+  for (let i = 0; i < 90; i++) {
+    step(1 / 30);
+    for (const p of people) {
+      const [dx, dz] = [p.position.x - spot.x, p.position.z - spot.z];
+      assert.ok(dx * Math.cos(spot.yaw) - dz * Math.sin(spot.yaw) < 2.95, 'inside the house');
     }
   }
 });
