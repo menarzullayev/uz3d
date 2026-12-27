@@ -43,8 +43,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/checkout@v7
-        with: { ref: "${{ github.event.pull_request.base.sha }}", path: base }
+        with: { fetch-depth: 2 }
+      # HEAD is the merge into the branch's tip of this moment; its first parent is that tip. `base.sha` can lag behind it.
+      - run: git worktree add --detach base HEAD^1
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: pnpm }
@@ -53,7 +54,8 @@ jobs:
         working-directory: base
       - run: pnpm --filter @uz3d/tests exec playwright install --only-shell chromium
       - run: pnpm --filter @uz3d/tests visual ../base
-      - uses: actions/upload-artifact@v7
+      - if: always()
+        uses: actions/upload-artifact@v7
         with: { name: visual, path: tests/out/visual, if-no-files-found: ignore }
   tools:
     runs-on: ubuntu-24.04

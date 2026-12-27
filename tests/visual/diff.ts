@@ -42,8 +42,9 @@ const PORT = Number(process.env.UZ3D_VISUAL_PORT ?? 4483);
 /** Draws every view of one checkout into `picture(name)`. Time stands still, so two runs give the same pixels. */
 async function draw(browser: Browser, checkout: string, picture: (name: string) => string) {
   const built = fs.mkdtempSync(path.join(os.tmpdir(), 'uz3d-visual-'));
-  const web = await serve(PORT, built, path.join(checkout, 'apps/web'));
+  let web: Awaited<ReturnType<typeof serve>> | undefined;
   try {
+    web = await serve(PORT, built, path.join(checkout, 'apps/web'));
     for (const [tier, views] of Object.entries(VIEWS)) {
       const { page, check, settle, close } = await open(
         { browser, base: web.base, shot: picture(`failed-${tier}`) },
@@ -83,7 +84,7 @@ async function draw(browser: Browser, checkout: string, picture: (name: string) 
       await close();
     }
   } finally {
-    await web.close();
+    await web?.close();
     fs.rmSync(built, { recursive: true, force: true });
   }
 }
