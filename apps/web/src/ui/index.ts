@@ -53,7 +53,8 @@ globalThis.addEventListener?.(
   true,
 );
 
-let told = false;
+let told: string | undefined;
+let openSignIn: (() => void) | undefined;
 let hud: ((dt: number) => void) | undefined;
 
 const ui: Feature = {
@@ -69,10 +70,19 @@ const ui: Feature = {
     ctx.on('ready', () => {
       if (ctx.find('link')?.state !== 'off') void import('./notice.tsx');
     });
+    const account = () => {
+      const service = ctx.find('account');
+      if (service)
+        void openOnce(
+          () => import('./account.tsx'),
+          (m) => m.openAccount(lang, service, () => ctx.find('link')?.state),
+        );
+    };
+    openSignIn = account;
     const menu = () =>
       void openOnce(
         () => import('./menu.tsx'),
-        (m) => m.openMenu(lang, ctx.find('sound')),
+        (m) => m.openMenu(lang, ctx.find('sound'), ctx.find('account') && account),
       );
     const button = document.getElementById('menu')!;
     button.onclick = () => {
@@ -90,9 +100,11 @@ const ui: Feature = {
   update(dt, ctx) {
     hud?.(dt);
     const state = ctx.find('link')?.state;
-    if (!told && (state === 'elsewhere' || state === 'closed' || state === 'old')) {
-      told = true;
-      void import('./notice.tsx').then((m) => m.openNotice(lang, state));
+    // back on the line: a later stop is news again; so is another reason to stop
+    if (state === 'in') told = undefined;
+    if (told !== state && (state === 'elsewhere' || state === 'closed' || state === 'old' || state === 'signed-out')) {
+      told = state;
+      void import('./notice.tsx').then((m) => m.openNotice(lang, state, openSignIn));
     }
   },
 };

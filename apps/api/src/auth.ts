@@ -36,7 +36,7 @@ const DAY = 86_400_000;
 /** The game is for twelve and up (12+ and 18+ modes). */
 const YOUNGEST = 12;
 /** The day birthdays are counted on, wherever the database runs. */
-const today = sql`(now() at time zone 'Asia/Tashkent')::date`;
+export const today = sql`(now() at time zone 'Asia/Tashkent')::date`;
 /** How fresh a session must be to add a sign-in to an account that already has one. */
 const RECENT = 600_000;
 const TOKEN = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.([A-Za-z0-9_-]{43})$/;
@@ -70,6 +70,26 @@ export const activeSanction = (q: Kysely<Tables>, account: string) =>
     .where(sql<boolean>`active @> now()`)
     .limit(1)
     .executeTakeFirst();
+
+/** A real, open account with the permission; anything else about it (region, a second factor) refuses. */
+export async function may(q: Kysely<Tables>, s: Session, permission: string): Promise<void> {
+  const found = await q
+    .selectFrom('iam.account_role as r')
+    .innerJoin('iam.account as a', 'a.id', 'r.account_id')
+    .innerJoin('iam.role_permission as rp', 'rp.role_id', 'r.role_id')
+    .innerJoin('iam.permission as p', 'p.id', 'rp.permission_id')
+    .select('r.id')
+    .where('r.account_id', '=', s.account)
+    .where('a.state', '=', 'active')
+    .where('r.admin_unit_id', 'is', null)
+    .where('p.code', '=', permission)
+    .where(
+      sql<boolean>`(p.mfa_within is null or exists
+        (select 1 from iam.session x where x.id = ${s.id} and x.mfa_at > now() - p.mfa_within))`,
+    )
+    .executeTakeFirst();
+  if (!found || (await activeSanction(q, s.account))) throw new ForbiddenException();
+}
 
 const hash = (secret: string) => createHash('sha256').update(secret).digest('hex');
 
