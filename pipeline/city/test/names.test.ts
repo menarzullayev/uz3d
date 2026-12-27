@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { toWorld } from '@uz3d/core';
-import { type Found, gather, named, newLatin } from '../src/names.ts';
+import { type Found, fromCyrillic, gather, named, newLatin } from '../src/names.ts';
 
 const feature = (type: string, coordinates: unknown, properties: Record<string, string>) =>
   JSON.stringify({ type: 'Feature', geometry: { type, coordinates }, properties });
@@ -37,8 +37,9 @@ test('a feature gives its name in each language and its points in the city', () 
     kind: 'metro',
     points: [x, z],
   });
-  // No Latin name at all: the one there is.
-  assert.equal(named(feature('Point', [69.28, 41.31], { place: 'neighbourhood', name: 'Рахат' }))?.name, 'Рахат');
+  // No Latin name at all: the one there is, spelt in the app's alphabet, and kept as the Russian one.
+  const only = named(feature('Point', [69.28, 41.31], { place: 'neighbourhood', name: 'Рахат' }));
+  assert.deepEqual([only?.name, only?.ru], ['Raxat', 'Рахат']);
 });
 
 test('a station is listed once under its own name, spelt as it is said', () => {
@@ -82,4 +83,23 @@ test('pieces of one street are one place; the same name far away is another; kno
       ['street', 5000, undefined],
     ],
   );
+});
+
+test('a name mapped in Cyrillic only is written in the alphabet of the app', () => {
+  assert.equal(fromCyrillic('улица Иттифок'), 'Ittifok köçasi');
+  assert.equal(fromCyrillic('1-й проезд Мансурова'), 'Mansurova 1-tor köçasi');
+  assert.equal(fromCyrillic('Бахмал тупик'), 'Baxmal berk köçasi');
+  assert.equal(fromCyrillic('Чиланзар кўчаси'), 'Çilanzar köçasi');
+  assert.equal(fromCyrillic('Учтепинский район'), 'Uçtepa tumani');
+  assert.equal(fromCyrillic('Ёшлик боғи, Ешил'), 'Yoşlik boği, Yeşil');
+  assert.equal(fromCyrillic('ГАЗ-24'), 'GAZ-24');
+});
+
+test('a suburb is no district, and a language mark in a name is dropped', () => {
+  const one = (tags: object) =>
+    named(JSON.stringify({ properties: tags, geometry: { type: 'Point', coordinates: [69.28, 41.31] } }));
+  assert.equal(one({ place: 'suburb', name: 'Chilonzor' })?.kind, 'mahalla');
+  assert.equal(one({ place: 'district', name: 'Chilonzor tumani' })?.kind, 'district');
+  assert.equal(one({ tourism: 'museum', name: 'uz:Galereya' })?.name, 'Galereya');
+  assert.equal(one({ tourism: 'museum', name: "Sho'r ул. Мирзо" })?.name, 'Şör Mirzo köçasi');
 });

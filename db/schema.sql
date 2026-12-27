@@ -4926,10 +4926,12 @@ create table game.loot_box_version (
   version integer not null,
   published_at timestamptz,
   guarantee_after smallint,
+  table_hash text,
   created_at timestamptz default now() not null,
   updated_at timestamptz default now() not null,
   primary key (id),
-  unique (loot_box_id, version)
+  unique (loot_box_id, version),
+  unique (loot_box_id, table_hash)
 );
 create table game.loot_drop (
   id uuid default uuidv7() not null,
@@ -4951,8 +4953,9 @@ create table game.loot_opening (
   box_version_id uuid not null,
   drop_id uuid not null,
   order_item_id uuid,
-  server_seed_hash text not null,
+  server_seed_hash text default '' not null,
   roll numeric(12,11) not null,
+  pool text[],
   created_at timestamptz default now() not null,
   primary key (id)
 );
@@ -10200,8 +10203,11 @@ comment on table game.trade_item is 'Almashishdagi buyumlar';
 comment on column game.loot_box.age_mode is 'Haqiqiy pulga faqat 18+';
 comment on table game.loot_box is 'Tasodifiy quti';
 comment on column game.loot_box_version.guarantee_after is 'Necha ochishda noyob buyum kafolatlanadi';
+comment on column game.loot_box_version.table_hash is 'Ehtimollar jadvalining xeshi: shu jadval bo''yicha ochilishlar shu versiyaga yoziladi';
 comment on table game.loot_box_version is 'Ehtimollar jadvalining versiyasi: e''lon qilingandan keyin o''zgarmaydi';
 comment on table game.loot_drop is 'Qutidan chiqishi mumkin bo''lgan narsa va ehtimoli';
+comment on column game.loot_opening.server_seed_hash is 'Server urug''i oldindan e''lon qilinmaguncha bo''sh';
+comment on column game.loot_opening.pool is 'Shu ochilishda chiqishi mumkin bo''lganlar: egasida yo''q ranglar';
 comment on table game.loot_opening is 'Quti ochilishi: natija serverda tanlanadi va isbotlanadi';
 comment on table game.vehicle_model is 'Transport modeli: mashina, mototsikl, avtobus, vertolyot';
 comment on table game.vehicle_spec is 'Haydash xususiyatlari';

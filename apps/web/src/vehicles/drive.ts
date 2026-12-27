@@ -10,7 +10,7 @@ import type {} from '../play/shop.ts';
 import { read } from '../ui/settings.ts';
 import type { World } from '../world/prototype.ts';
 import { cowlOf, createCockpit } from './cockpit.ts';
-import type { Fleet } from './fleet.ts';
+import { damageLevel, type Fleet } from './fleet.ts';
 import type { Behind } from './mirror.ts';
 import { DUSK } from './night.ts';
 import { drawSignals } from './signals.ts';
@@ -138,9 +138,10 @@ export async function startDriving(
   fleet.reflect(scene, start.x, start.z);
   ctx.stage.day.set(hour);
 
-  /** The car and colour the server has been told, so that others see them; empty when the line is new. */
+  /** The car, colour and damage the server has been told, so that others see them; empty when the line is new. */
   let told = '',
-    toldAt = 0;
+    toldAt = 0,
+    damage = 0;
   const tell = () => {
     const link = ctx.find('link');
     if (link?.state !== 'in') {
@@ -149,10 +150,11 @@ export async function startDriving(
     }
     // On foot the car stands parked with the look it had, and the server refuses a change.
     // Said again now and then: the server drops what is over its limit without a word, and ignores what it knows.
-    if (player.onFoot || (told === `${kind} ${paint}` && performance.now() - toldAt < 30_000)) return;
+    const look = `${kind} ${paint} ${damage}`;
+    if (player.onFoot || (told === look && performance.now() - toldAt < 30_000)) return;
     const model = `${(VEHICLES[kind] as VehicleSpec).bus ? 'bus' : 'car'}-${kind}`;
-    if (link.send({ type: 'car', model, paint })) {
-      told = `${kind} ${paint}`;
+    if (link.send({ type: 'car', model, paint, damage })) {
+      told = look;
       toldAt = performance.now();
     }
   };
@@ -299,6 +301,7 @@ export async function startDriving(
     }
     for (rest += dt; rest >= STEP; rest -= STEP) physics.step(STEP, input);
     const pose = physics.pose();
+    damage = damageLevel(pose.damage);
     const [x, y, z] = pose.p;
     const q = pose.q;
     fleet.drive(pose, physics.ride);

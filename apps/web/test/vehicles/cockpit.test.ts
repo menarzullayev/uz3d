@@ -140,6 +140,7 @@ test('a weak phone draws nothing twice: dark glass with the cars behind and thei
   // the farther first, the nearer over it; the driver's left is the mirror's +x
   assert.ok(shape(1).x < 0 && shape(4).x > 0, `${shape(1).x} ${shape(4).x}`);
   assert.ok(shape(4).width > shape(1).width, 'near looks large');
+  assert.equal(camera.userData.lookBack, undefined, 'no trees are asked for behind');
   assert.equal(shape(5).colour, 0xfff4cc);
   assert.equal(shape(2).colour, 0xd5dae2);
   for (let i = 0; i < shapes.count; i++) assert.ok(Math.abs(shape(i).x) + shape(i).width / 2 <= 0.125 + 1e-9);
@@ -158,6 +159,9 @@ test('elsewhere the real picture is drawn a strip a frame, without the cabin and
   assert.ok(pictures.every((p) => !p.shadows && !p.cabin));
   assert.equal(fake.shadowMap.autoUpdate, true);
   assert.equal(cockpit.group.visible, true);
+  assert.equal(camera.userData.lookBack, 200, 'the trees behind are asked for');
+  cockpit.leave(camera);
+  assert.equal('lookBack' in camera.userData, false, 'and no longer after getting out');
 });
 
 test('the shaders are compiled before the view is offered, the city as the mirror draws it too', async () => {
