@@ -14,7 +14,7 @@ import {
 } from '../../src/rules/index.ts';
 
 /** A town of 2 x 2 km: streets every 100 m, with a point at every crossing. */
-const roads: Road[] = [];
+export const roads: Road[] = [];
 for (let i = -10; i <= 10; i++) {
   const along = Array.from({ length: 21 }, (_, k) => (k - 10) * 100);
   roads.push({ line: along.flatMap((v) => [v, i * 100]) }, { line: along.flatMap((v) => [i * 100, v]) });
@@ -26,7 +26,7 @@ export const START = Date.UTC(2027, 4, 3, 6);
 export function town(
   album = { found: PLACES.map((p) => p.code), photos: [] as string[] },
   start = START,
-  city: Pick<PlayOptions, 'buildings' | 'deeds'> = {},
+  city: Partial<Pick<PlayOptions, 'buildings' | 'deeds' | 'streets'>> = {},
 ) {
   let seed = 5;
   let ids = 0;

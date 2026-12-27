@@ -33,6 +33,19 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
     one = new THREE.Vector3(1, 1, 1),
     up = new THREE.Vector3(0, 1, 0);
   let plated: number | undefined;
+  // The welcome may tell the player's own number. `net` starts after this and nothing says when its line is there, but
+  // `net:place` is sent from inside the handling of a welcome, before the line's own listeners are called: one added
+  // then still hears that very welcome.
+  let told: string | undefined,
+    listening = false;
+  ctx.on('net:place', () => {
+    if (listening) return;
+    listening = true;
+    ctx.use('link').on('welcome', (m) => {
+      told = m.plate && isPlate(m.plate) ? m.plate : undefined;
+      plated = undefined;
+    });
+  });
   const beams = createBeams(ctx.stage.scene, ctx.stage.quality.tier !== 'low', (x, z) => ctx.find('ground')?.(x, z));
   /** Cars of the traffic with their head lamps on, this frame. */
   const lit: { kind: string; at: THREE.Matrix4; away: number }[] = [];
@@ -78,10 +91,10 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
     if (headlit && night && ctx.stage.quality.tier === 'low')
       beams.patch(own, fleet.info[mine!].length, fleet.info[mine!].width);
     const link = ctx.find('link');
-    // The number the others see on this car: it follows from the id the server gave.
+    // The number the others see on this car: the welcome's, else it follows from the id the server gave.
     if (link?.id !== undefined && link.id !== plated) {
       plated = link.id;
-      fleet.plate(plateFor(plated));
+      fleet.plate(told ?? plateFor(plated));
     }
     const list: Parameters<Fleet['guests']>[0][number][] = [];
     const seen = new Set<number>(),

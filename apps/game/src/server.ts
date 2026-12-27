@@ -1,5 +1,5 @@
 import uWS from 'uWebSockets.js';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomInt, randomUUID } from 'node:crypto';
 import {
   createRegistry,
   inOrder,
@@ -15,6 +15,7 @@ import {
   writeSlow,
   writeSnapshot,
 } from '@uz3d/core';
+import { plateFor } from '@uz3d/core/physics/plates';
 import { VEHICLES } from '@uz3d/core/physics/vehicles';
 import type { GameCtx, GameFeature, GameServices, Identity, Player } from './feature.ts';
 import { network } from './network.ts';
@@ -25,6 +26,8 @@ export interface Options {
   port: number;
   maxPlayers: number;
   city: string;
+  /** `version` of the city's manifest the server has read, told in `welcome`: a page with another one reloads. */
+  tiles?: string;
   /** x, y, z, yaw */
   spawn: [number, number, number, number];
   /** Moves a start that somebody stands on to a free place: `others` are all the bodies in the world. */
@@ -260,17 +263,22 @@ export async function startServer(o: Options) {
     // nobody appears inside another car; nothing is awaited from here to `add`, so two joins cannot take one place
     spawn = o.place?.(spawn, world.bodies.values()) ?? spawn;
     const [x, y, z, yaw] = spawn;
+    // The number of the player's own car. A guest's is of this visit only, like the code: one that came back with them
+    // would let somebody follow them from day to day.
+    const of = who.guest ? randomInt(2 ** 31) : createHash('sha256').update(who.account).digest().readUInt32BE();
+    const plate = plateFor(of);
     const body = world.add(x, y, z, clock(), {
       name: who.name,
       code: who.code,
       kind: 'player',
       model: 'car-cobalt',
+      plate,
     });
     body.yaw = yaw;
     const player: Player = { ...who, body };
     players.set(body.id, ws);
     c.player = player;
-    send(ws, { type: 'welcome', id: body.id, city: o.city, spawn });
+    send(ws, { type: 'welcome', id: body.id, city: o.city, spawn, plate, tiles: o.tiles });
     c.joined = (async () => {
       for (const f of features) await hook(f.name, () => f.join?.(player));
       if (c.state === 'joining') c.state = 'in';

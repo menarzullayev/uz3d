@@ -75,6 +75,8 @@ export type JobState = 'offered' | 'accepted' | 'picked_up' | 'done' | 'failed' 
 export type JobFailure = 'expired' | 'too-late' | 'too-fast' | 'broken' | 'missed-start';
 export interface Car {
   x: number;
+  /** Height, m: the server's bodies have it. */
+  y?: number;
   z: number;
   /** m/s, negative backwards. */
   speed: number;

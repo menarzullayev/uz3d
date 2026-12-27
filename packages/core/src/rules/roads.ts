@@ -6,6 +6,8 @@
 /** A street as one line: x, z, x, z, ... in metres. Streets meet where they share a point. */
 export interface Road {
   line: number[];
+  /** Height of each point, m. Left out where the ground is flat. */
+  y?: number[];
   /** Driven only from the first point towards the last. */
   oneWay?: boolean;
 }
@@ -21,28 +23,34 @@ export interface Streets {
   pick(x: number, z: number, near: number, far: number, random: () => number): Point | undefined;
   /** The way by road between the stopping places nearest to two points; undefined when there is none. */
   way(from: Point, to: Point): Way | undefined;
+  /** Height of the street at the stopping place nearest to a point; undefined where the streets carry none. */
+  height?(at: Point): number | undefined;
 }
 
 /** Junctions are only at the ends of a city road, so the points between, laid every few metres, may be thinned. */
 function thinned(line: ArrayLike<number>): number[] {
-  const out = [line[0], line[1]];
-  for (let i = 2; i < line.length - 2; i += 2) {
-    if (Math.hypot(line[i] - out[out.length - 2], line[i + 1] - out[out.length - 1]) >= 30)
-      out.push(line[i], line[i + 1]);
+  const kept = [0];
+  for (let i = 1; i < line.length / 2 - 1; i++) {
+    const last = kept[kept.length - 1];
+    if (Math.hypot(line[2 * i] - line[2 * last], line[2 * i + 1] - line[2 * last + 1]) >= 30) kept.push(i);
   }
-  out.push(line[line.length - 2], line[line.length - 1]);
-  return out;
+  kept.push(line.length / 2 - 1);
+  return kept;
 }
 
 /** The drivable streets of the whole city from the graph of the map team: lines in metres, lanes along and against them. */
-export function cityRoads(roads: { drive: boolean; lanes: [number, number]; line: ArrayLike<number> }[]): Road[] {
-  return roads.flatMap(({ drive, lanes: [along, against], line: full }) => {
+export function cityRoads(
+  roads: { drive: boolean; lanes: [number, number]; line: ArrayLike<number>; y?: ArrayLike<number> }[],
+): Road[] {
+  return roads.flatMap(({ drive, lanes: [along, against], line, y }) => {
     if (!drive) return [];
-    const line = thinned(full);
-    if (along && against) return [{ line }];
+    const kept = thinned(line);
     // Driven only against the way it is drawn: turned round.
-    const turned = () => Array.from({ length: line.length }, (_, i) => line[line.length - 2 - i + 2 * (i % 2)]);
-    return [{ line: along ? line : turned(), oneWay: true }];
+    if (!along) kept.reverse();
+    const road: Road = { line: kept.flatMap((i) => [line[2 * i], line[2 * i + 1]]) };
+    if (y) road.y = kept.map((i) => y[i]);
+    if (!(along && against)) road.oneWay = true;
+    return [road];
   });
 }
 
@@ -58,6 +66,8 @@ const LOST = 40 * CELL;
 interface Graph {
   x: Float64Array;
   z: Float64Array;
+  /** Height, NaN where none is known. */
+  y: Float64Array;
   head: Int32Array;
   to: Int32Array;
   metres: Float64Array;
@@ -82,24 +92,26 @@ function edges(nodes: number, from: number[], to: ArrayLike<number>) {
 function build(roads: Road[]): Graph {
   const x: number[] = [];
   const z: number[] = [];
+  const y: number[] = [];
   const ids = new Map<number, number>();
-  const node = (px: number, pz: number) => {
+  const node = (px: number, pz: number, py = Number.NaN) => {
     // Points closer than a tenth of a metre are one. The city is far narrower than the 200 km this allows.
     const key = Math.round(px * 10) * 4_000_000 + Math.round(pz * 10);
     let id = ids.get(key);
     if (id === undefined) {
       id = x.push(px) - 1;
       z.push(pz);
+      y.push(py);
       ids.set(key, id);
     }
     return id;
   };
   const from: number[] = [];
   const to: number[] = [];
-  for (const { line, oneWay } of roads) {
+  for (const { line, y: heights, oneWay } of roads) {
     let last = -1;
     for (let i = 0; i + 1 < line.length; i += 2) {
-      const at = node(line[i], line[i + 1]);
+      const at = node(line[i], line[i + 1], heights?.[i / 2]);
       if (last >= 0 && last !== at) {
         from.push(last);
         to.push(at);
@@ -116,7 +128,8 @@ function build(roads: Road[]): Graph {
   sorted.order.forEach((i, at) => {
     metres[at] = Math.hypot(x[to[i]] - x[from[i]], z[to[i]] - z[from[i]]);
   });
-  return { x: Float64Array.from(x), z: Float64Array.from(z), head: sorted.head, to: sorted.to, metres };
+  const points = { x: Float64Array.from(x), z: Float64Array.from(z), y: Float64Array.from(y) };
+  return { ...points, head: sorted.head, to: sorted.to, metres };
 }
 
 /**
@@ -353,6 +366,10 @@ export function streetsOf(roads: Road[]): Streets {
       const starts = join(from);
       const goal = nearest(to);
       return !starts.length || goal < 0 ? undefined : shortest(starts, goal);
+    },
+    height(at) {
+      const n = nearest(at);
+      return n < 0 || Number.isNaN(g.y[n]) ? undefined : g.y[n];
     },
   };
 }
