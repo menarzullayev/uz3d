@@ -833,6 +833,8 @@ export default {
   'nard.lost': 'Çoyxonaçi yutdi.',
   'nard.point': 'Nuqta',
   'nard.you': 'sizniki',
+  'nard.came': 'çoyxonaçi bu yerga yurdi',
+  'nard.left': 'çoyxonaçi bu yerdan yurdi',
   'nard.him': 'çoyxonaçiniki',
   'nard.rules':
     'Oq toşlar sizniki: 24 dan 1 ga qarab yuring. Band nuqtaga qöyib bölmaydi. Boşdan har yurişda bitta toş olinadi.',

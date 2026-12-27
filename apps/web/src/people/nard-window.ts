@@ -1,7 +1,7 @@
 // The board for long nard with the choyxona keeper (nard.ts has the rules). A window like the conversation's: the
 // street goes on around it, the person does not walk while it is open, and a game left is there on coming back.
 import type { Key } from '@uz3d/i18n';
-import { type Board, choose, facing, type Move, moves, play, start, type Turn, turnOf, won } from './nard.ts';
+import { type Board, choose, facing, type Move, moves, play, start, type Turn, trail, turnOf, won } from './nard.ts';
 
 const CSS = `
 .uz-nard{position:fixed;inset:auto 0 max(8px,env(safe-area-inset-bottom));margin:auto;box-sizing:border-box;
@@ -23,9 +23,19 @@ font:600 11px/1 var(--uz-text)}
 .uz-nard__point--from{border-color:#e8862c}
 .uz-nard__point--to{border-color:#e8862c;border-style:dashed;background:#fff0cf}
 .uz-nard__row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.uz-nard__point--came{box-shadow:inset 0 0 0 3px #2a6fdb}
+.uz-nard__point--left{outline:2px dashed #2a6fdb;outline-offset:-5px}
+.uz-die{display:inline-grid;grid-template:repeat(3,1fr)/repeat(3,1fr);box-sizing:border-box;width:22px;height:22px;
+margin:0 2px;padding:2px;vertical-align:middle;border:1px solid #7a4a22;border-radius:5px;background:#fdf8ee}
+.uz-die i{place-self:center;width:4px;height:4px;border-radius:50%}
+.uz-die i.on{background:#23262b}
+.uz-die[data-side="1"]{border-color:#000;background:#23262b}
+.uz-die[data-side="1"] i.on{background:#fdf8ee}
 `;
 
 const PACE = 600; // ms between the keeper's moves, so they can be followed
+/** Which of a die's nine places have a pip, for each number on it. */
+const PIPS = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
 
 export function startNard(t: (key: Key) => string, die = () => 1 + Math.floor(Math.random() * 6)) {
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = '') => {
@@ -64,6 +74,17 @@ export function startNard(t: (key: Key) => string, die = () => 1 + Math.floor(Ma
   let turns = 0;
   let waiting: ReturnType<typeof setTimeout> | undefined;
   let keeper = false; // the keeper is moving
+  let his: Move[] = []; // what the keeper moved last, marked until the player moves
+
+  /** A die as it lies, light for the player's throw and dark for the keeper's. */
+  const cube = (n: number) => {
+    const d = make('span', 'uz-die');
+    d.dataset.side = String(by);
+    d.setAttribute('role', 'img');
+    d.setAttribute('aria-label', String(n));
+    for (let i = 0; i < 9; i++) d.append(make('i', PIPS[n].includes(i) ? 'on' : ''));
+    return d;
+  };
 
   const later = (action: () => void) => {
     waiting = setTimeout(action, PACE);
@@ -78,6 +99,7 @@ export function startNard(t: (key: Key) => string, die = () => 1 + Math.floor(Ma
     keeper = true;
     let its = dice(1);
     const list = choose(board, its);
+    his = [];
     const next = () => {
       const move = list.shift();
       if (!move) {
@@ -86,6 +108,7 @@ export function startNard(t: (key: Key) => string, die = () => 1 + Math.floor(Ma
         return;
       }
       [board, its] = play(board, its, move);
+      his.push(move);
       draw();
       later(next);
     };
@@ -96,6 +119,7 @@ export function startNard(t: (key: Key) => string, die = () => 1 + Math.floor(Ma
   function step(move: Move) {
     [board, turn] = play(board, turn!, move);
     from = undefined;
+    his = [];
     can = moves(board, turn);
     if (!can.length) {
       turn = undefined;
@@ -118,11 +142,12 @@ export function startNard(t: (key: Key) => string, die = () => 1 + Math.floor(Ma
   function again() {
     clearTimeout(waiting);
     [board, turn, can, from, turns, thrown, keeper] = [start(), undefined, [], undefined, 0, [], false];
+    his = [];
     draw();
   }
 
   /** A point of the board by its number, 1 to 24, as the player counts it: their own head is 24. */
-  function point(n: number) {
+  function point(n: number, moved: ReturnType<typeof trail>) {
     const mine = 24 - n;
     const theirs = facing(mine);
     const [side, count] = board[0][mine] ? [0, board[0][mine]] : [1, board[1][theirs]];
@@ -132,7 +157,9 @@ export function startNard(t: (key: Key) => string, die = () => 1 + Math.floor(Ma
     for (const c of b.children) (c as HTMLElement).dataset.side = String(side);
     if (count > 5) b.append(String(count));
     const who = count ? `, ${count} ${t(side ? 'nard.him' : 'nard.you')}` : '';
-    b.setAttribute('aria-label', `${t('nard.point')} ${n}${who}`);
+    const mark = moved.to.has(theirs) ? 'came' : moved.from.has(theirs) ? 'left' : undefined;
+    if (mark) b.classList.add(`uz-nard__point--${mark}`);
+    b.setAttribute('aria-label', `${t('nard.point')} ${n}${who}${mark ? `, ${t(`nard.${mark}`)}` : ''}`);
     const target = from !== undefined && can.some((m) => m.from === from && m.from + m.die === mine);
     if (from === mine) b.classList.add('uz-nard__point--from');
     else if (target) b.classList.add('uz-nard__point--to');
@@ -156,11 +183,13 @@ export function startNard(t: (key: Key) => string, die = () => 1 + Math.floor(Ma
       winner !== undefined
         ? t(winner ? 'nard.lost' : 'nard.won')
         : t(note ?? (keeper ? 'nard.his_turn' : 'nard.your_turn'));
-    const dice = thrown.length ? `🎲 ${t(by ? 'nard.him' : 'nard.you')}: ${thrown.join(' · ')}.` : '';
-    state.textContent = `${said} ${dice} ${off}`;
+    const who = t(by ? 'nard.him' : 'nard.you');
+    const shown = thrown.length ? [`${who.charAt(0).toUpperCase()}${who.slice(1)}: `, ...thrown.map(cube), '. '] : [];
+    state.replaceChildren(`${said} `, ...shown, off);
     // The top row runs 13 to 24, the lower one 12 to 1: the way round the board.
     const focused = [...grid.children].indexOf(document.activeElement as Element);
-    grid.replaceChildren(...Array.from({ length: 24 }, (_, i) => point(i < 12 ? 13 + i : 24 - i)));
+    const moved = trail(his);
+    grid.replaceChildren(...Array.from({ length: 24 }, (_, i) => point(i < 12 ? 13 + i : 24 - i, moved)));
     (grid.children[focused] as HTMLElement | undefined)?.focus();
     const bear = from === undefined ? undefined : can.filter((m) => m.from === from && m.from + m.die >= 24)[0];
     const buttons: HTMLButtonElement[] = [];
