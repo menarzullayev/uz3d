@@ -15,7 +15,7 @@ import {
 } from '@uz3d/core';
 import type { Ctx, Feature } from '../engine/feature.ts';
 import { type Account, account } from './account.ts';
-import { Claims, Smoother } from './smooth.ts';
+import { Claims, Disagreement, Smoother } from './smooth.ts';
 import { accounts, KEY, keptSession } from './ticket.ts';
 
 export interface Remote extends Seen {
@@ -71,6 +71,7 @@ function start(ctx: Ctx) {
   const looks = new Map<number, Appearance>();
   const smooth = new Smoother();
   const claims = new Claims();
+  const footing = new Disagreement();
   let state: Link['state'] = ADDRESS ? 'connecting' : 'off';
   let id: number | undefined;
   let ws: WebSocket | undefined;
@@ -138,10 +139,13 @@ function start(ctx: Ctx) {
       }
       const now = performance.now();
       smooth.push(s, now);
-      if (now > quietUntil && claims.error(s.ack, s.me.x, s.me.z) > TOLERANCE) {
+      // on foot for one and in the car for the other: with places that agree nothing else would set it right
+      const onFoot = (s.me.flags & Flag.OnFoot) !== 0;
+      const stuck = footing.lasted(ctx.find('player')?.onFoot ?? onFoot, onFoot, now);
+      if (stuck || (now > quietUntil && claims.error(s.ack, s.me.x, s.me.z) > TOLERANCE)) {
         quietUntil = now + 1000; // answers to inputs already on their way are about the old place
         claims.clear();
-        ctx.emit('net:place', { ...s.me, onFoot: (s.me.flags & Flag.OnFoot) !== 0 });
+        ctx.emit('net:place', { ...s.me, onFoot });
       }
     };
     socket.onclose = () => {
