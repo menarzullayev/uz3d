@@ -47,6 +47,12 @@ test('as many dice as can be are played, and of one only the larger', () => {
   assert.deepEqual(froms(moves(one, turnOf(0, [6, 3], false))), ['2+6']);
 });
 
+test('a move that would leave the other die unplayable is not offered', () => {
+  // Checkers at 2 and 10; 8 and 17 are closed. After 10+1 neither can go six further.
+  const b = board({ 2: 1, 10: 1, 24: 13 }, { [facing(8)]: 1, [facing(17)]: 1, 0: 13 });
+  assert.deepEqual(froms(moves(b, turnOf(0, [6, 1], false))), ['10+6', '2+1']);
+});
+
 test('bearing off needs everybody home; a larger die takes the farthest back', () => {
   assert.deepEqual(
     froms(moves(board({ 10: 1, 20: 1, 24: 13 }, { 0: 15 }), turnOf(0, [4, 4], false))).includes('20+4'),
@@ -65,6 +71,9 @@ test('six in a row may not shut every checker of the other behind it', () => {
   // One of the other past the six (at its own count, beyond facing(7)): allowed.
   const past = board(mine, { [facing(7) + 1]: 1, 0: 14 });
   assert.ok(froms(moves(past, turnOf(0, [1, 6], false))).includes('1+1'));
+  // Six across the other's finish and start (9 to 14 here): a checker between them has not passed.
+  const across = board({ 8: 1, 10: 1, 11: 1, 12: 1, 13: 1, 14: 1, 0: 9 }, { 10: 15 });
+  assert.ok(!froms(moves(across, turnOf(0, [1, 6], false))).includes('8+1'));
 });
 
 test('whole games by the rules end with a winner, and nobody ever shares a point', () => {

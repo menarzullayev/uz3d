@@ -170,7 +170,10 @@ export function startNard(t: (key: Key) => string, die = () => 1 + Math.floor(Ma
     buttons.push(press(t('nard.close'), () => panel.close()));
     const had = row.contains(document.activeElement) || document.activeElement === document.body;
     row.replaceChildren(...buttons);
-    if (had && panel.open && focused < 0) buttons[0].focus();
+    // Never onto "new game": a second Enter would throw the game away.
+    const safe = !turn && !keeper && winner === undefined ? buttons[0] : bear ? buttons[0] : undefined;
+    if (had && panel.open && focused < 0)
+      (safe ?? grid.querySelector<HTMLElement>('.uz-nard__point--can') ?? buttons.at(-1))?.focus();
   }
 
   addEventListener(

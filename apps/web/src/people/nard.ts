@@ -44,7 +44,8 @@ function shuts(mine: readonly number[], other: readonly number[]) {
   for (let s = 0; s < 24; s++) {
     if (![0, 1, 2, 3, 4, 5].every((k) => mine[(s + k) % 24])) continue;
     const t = facing(s); // where the other side meets the six
-    const past = (p: number) => (t + 5 < 24 ? p > t + 5 : p === OFF || (p > (t + 5) % 24 && p < t));
+    // A six across the other's finish and start has nobody past it but those already off.
+    const past = (p: number) => p === OFF || p > t + 5;
     if (!other.some((n, p) => n && past(p))) return true;
   }
   return false;
