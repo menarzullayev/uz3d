@@ -51,7 +51,7 @@ test('the tuned economy: the jobs pay alike for an hour, and what places bring s
     assert.ok(ratio > 0.7 && ratio < 1.25, `${kind} pays ${ratio.toFixed(2)} of a taxi`);
   }
   assert.ok(r.perHour.race < r.perHour.taxi, 'a race is for fun, not for a living');
-  // Every player of the made-up town puts everything into rent and business: the most they can bring.
+  // Every player of the made-up town puts everything into buildings and a business in each as soon as it is paid for.
   assert.ok(r.last.trade > 0, 'businesses are run');
   const places = r.last.rent + r.last.trade;
   assert.ok(places < r.last.work, `rent ${r.last.rent}, trade ${r.last.trade}, work ${r.last.work}`);
