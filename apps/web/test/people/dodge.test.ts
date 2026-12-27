@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { giveWay, type Mover, movers } from '../../src/people/dodge.ts';
+import { giveWay, type Mover } from '../../src/people/dodge.ts';
 
 const DT = 1 / 30;
 /** A sedan that heads east (+x). */
@@ -73,20 +73,4 @@ test('a car standing across the path is walked round, not leaned on', () => {
 test('nobody near: exactly where the clock says', () => {
   assert.deepEqual(giveWay({ x: 0, z: 0 }, { x: 0.04, z: 0 }, [], DT), [0.04, 0]);
   assert.deepEqual(giveWay({ x: 0, z: 0 }, { x: 0.04, z: 0 }, [car(50, 0, 10)], DT), [0.04, 0]);
-});
-
-test('connected, nobody steps around the painted cars that are not there', () => {
-  const matrices = new Float32Array(16);
-  matrices[12] = 1;
-  const solidCars = { live: false },
-    services: Record<string, unknown> = {
-      solidCars,
-      world: { cars: { matrices, count: 1 } },
-      fleet: { info: {}, size: new Float32Array([0.9, 1.5, 2.2]) },
-    };
-  const ctx = { stage: { camera: { position: { x: 0, z: 0 } } }, find: (name: string) => services[name] };
-  const around = movers(ctx as never, () => undefined);
-  assert.equal(around(DT).length, 1);
-  solidCars.live = true;
-  assert.equal(around(DT).length, 0);
 });

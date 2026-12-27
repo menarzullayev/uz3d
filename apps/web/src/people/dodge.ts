@@ -134,8 +134,7 @@ export function movers(ctx: Ctx, parked: () => (Box & { y: number }) | undefined
         out.push({ ...r, halfWidth: (size?.width ?? 1.9) / 2, halfLength: (size?.length ?? 4.6) / 2 });
       }
     }
-    // Connected, the painted cars are not there, and the server's are in the list already.
-    const cars = ctx.find('solidCars')?.live ? undefined : ctx.find('world')?.cars;
+    const cars = ctx.find('world')?.cars;
     if (cars && fleet) {
       const { matrices, count } = cars;
       const known = was.length === count * 2;
