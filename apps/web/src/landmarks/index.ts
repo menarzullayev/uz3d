@@ -5,6 +5,7 @@ import type * as THREE from 'three';
 import type { Feature } from '../engine/feature.ts';
 import { createBell, createHands, type Dials, struck } from './clock.ts';
 import { createGates } from './gates.ts';
+import { startLamps } from './lamps.ts';
 import { createLibrary } from './library.ts';
 import { placeLandmark } from './place.ts';
 import { lit, type Place, wanted, within } from './places.ts';
@@ -37,6 +38,7 @@ const clocks: {
   silent?: boolean;
 }[] = [];
 let ring: (loudness: number) => void;
+let lamps: ((dt: number) => void) | undefined;
 
 const landmarks: Feature = {
   name: 'landmarks',
@@ -48,6 +50,7 @@ const landmarks: Feature = {
     // Not awaited: the game starts at once and each landmark appears when its files have arrived.
     // The prototype world is flat and has no underground: places are entered in the tiled one only.
     const tiles = ctx.params.get('world') === 'tiles';
+    if (tiles) lamps = startLamps(ctx);
     for (const entry of entries) {
       const place = places.find((p) => p.models.hall === entry.code);
       if (place && !tiles) continue;
@@ -79,6 +82,7 @@ const landmarks: Feature = {
     }
   },
   update(dt, ctx) {
+    lamps?.(dt);
     const eye = ctx.stage.camera.position;
     for (let i = waiting.length - 1; i >= 0; i--) if (wanted(waiting[i].place, eye)) waiting.splice(i, 1)[0].load();
     for (const { place, model, gates } of halls) {

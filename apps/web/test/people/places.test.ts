@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { city, FOOT, type Keys, walk, walker } from '../../src/people/foot.ts';
-import { doorAt, type Place, placeAt, REACH, solidsOf } from '../../src/people/places.ts';
+import { doorAt, type Place, placeAt, porchesOf, REACH, solidsOf } from '../../src/people/places.ts';
 
 /** Two triangles for the ground between x0..x1 and z0..z1, at height a on the z0 side and b on the z1 side. */
 const floor = (x0: number, x1: number, z0: number, z1: number, a: number, b = a) =>
@@ -116,4 +116,17 @@ test('every place in the repository can be come into', () => {
     }
     assert.equal(traps(place), 0, `${file}: there are spots with no way back to a door`);
   }
+});
+
+test('the ground round a walled door is a porch; a door without walls has none', () => {
+  const walled: Place = {
+    ...hall,
+    doors: [
+      { ...hall.doors[0], street: { x: 0, z: 0, yaw: 0, walls: [{ y: [0, 2], outline: [-2, -3, 2, -3, 2, 1] }] } },
+    ],
+  };
+  const on = porchesOf([hall, walled]);
+  assert.ok(on(0, 0) && on(3, 2));
+  assert.ok(!on(4, 0) && !on(0, 3));
+  assert.ok(!porchesOf([hall])(0, 0));
 });

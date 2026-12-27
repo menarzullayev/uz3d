@@ -27,6 +27,7 @@ import type { FastifyRequest } from 'fastify';
 import { type Kysely, sql } from 'kysely';
 import { z } from 'zod';
 import { Db, type Tables } from './db.ts';
+import { type GuestCodes, guestCodes } from './guest-code.ts';
 import { Limit } from './limit.ts';
 import { IdTokens, type Provider } from './providers.ts';
 
@@ -109,10 +110,14 @@ export interface Me {
 @Injectable()
 export class Auth {
   private readonly key?: KeyObject;
+  /** There when login to the game is on. */
+  readonly codes?: GuestCodes;
   constructor(private readonly db: Db) {
     const key = process.env.TICKET_PRIVATE_KEY;
-    if (key) this.key = signingKey(key);
-    else console.warn('TICKET_PRIVATE_KEY is not set: login to the game is off');
+    if (key) {
+      this.key = signingKey(key);
+      this.codes = guestCodes(this.key);
+    } else console.warn('TICKET_PRIVATE_KEY is not set: login to the game is off');
   }
 
   /** Account, public profile and player together; call it inside a transaction. */
@@ -377,7 +382,7 @@ export class Auth {
 
   /** A short pass for the game server, good for one entry. */
   async ticket(s: Session): Promise<{ ticket: string; expiresIn: number; guest: boolean }> {
-    if (!this.key) throw new ServiceUnavailableException('login to the game is off: no ticket key');
+    if (!this.key || !this.codes) throw new ServiceUnavailableException('login to the game is off: no ticket key');
     const p = await this.profile(s.account);
     if (p.years !== null && p.years < YOUNGEST) throw new ForbiddenException('too young');
     if (await activeSanction(this.db.q, s.account)) throw new ForbiddenException('suspended');
@@ -386,7 +391,8 @@ export class Auth {
         account: s.account,
         player: p.player,
         name: p.display_name.slice(0, 40),
-        code: p.public_code,
+        // a guest's own code stays here: whoever stands near could follow them by it for months
+        code: p.state === 'guest' ? this.codes.seal(s.account) : p.public_code,
         guest: p.state === 'guest',
         age: this.describe(p).age,
         id: randomUUID(),

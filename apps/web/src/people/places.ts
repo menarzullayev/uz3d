@@ -22,6 +22,19 @@ export interface Place {
 /** Metres from a door within which it can be used. */
 export const REACH = 1.5;
 
+/** Whether a point is on a porch: the ground between the walls round a door in the street, and a step around it. */
+export function porchesOf(places: Place[]) {
+  const boxes = places.flatMap((place) =>
+    place.doors.flatMap(({ street: { walls } }) => {
+      if (!walls?.length) return [];
+      const at = walls.flatMap((w) => w.outline);
+      const [xs, zs] = [at.filter((_, i) => i % 2 === 0), at.filter((_, i) => i % 2)];
+      return [[Math.min(...xs) - 1.5, Math.max(...xs) + 1.5, Math.min(...zs) - 1.5, Math.max(...zs) + 1.5]];
+    }),
+  );
+  return (x: number, z: number) => boxes.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
+}
+
 /** What one walks on and into inside a place. `y` is where the feet are when one comes in. */
 export function solidsOf({ decks, walls }: Place, y: number) {
   const triangles = Array.from({ length: decks.length / 9 }, (_, i) => decks.slice(9 * i, 9 * i + 9));

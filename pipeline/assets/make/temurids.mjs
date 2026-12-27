@@ -9,6 +9,8 @@ const DOME = '#1f8fa3';
 const RIB = '#2ab0c2';
 const GOLD = '#d5aa43';
 const STEP = '#a9a294';
+const WOOD = '#6b4426';
+const CARVED = '#4f311a';
 
 /** A window with a pointed arch, its foot at the origin, facing +z. */
 export const arch = (w, h) => {
@@ -116,5 +118,15 @@ export default function temurids(k, level) {
   // The portal towards the square (+z).
   k.box(11, 13.5, 2, STONE, [0, 1.2, 33]);
   k.face(arch(6, 10.5), GLASS, [0, 1.2, 34.01]);
+  // Its doors, two carved walnut leaves under the glass of the arch: a dark panel alone does not read as a way in.
+  if (level < 2) {
+    k.box(6.2, 0.35, 0.2, SHADE, [0, 7.9, 34.12]);
+    for (const side of [-1, 1]) {
+      k.box(2.7, 6.7, 0.1, WOOD, [side * 1.38, 1.2, 34.07]);
+      for (const y of [1.7, 4.9]) k.box(1.9, 2.5, 0.04, CARVED, [side * 1.38, y, 34.135]);
+      k.box(0.14, 0.8, 0.08, GOLD, [side * 0.24, 4.1, 34.16]);
+      k.box(0.45, 8, 0.5, SHADE, [side * 3.25, 1.2, 34.15]);
+    }
+  }
   k.box(11.6, 0.7, 2.6, SHADE, [0, 14.7, 33]);
 }

@@ -357,7 +357,8 @@ table notification_channel | Xabar olish yo'li: butunlay yoqish yoki o'chirish
 table block | Bloklangan foydalanuvchi
   account_id > iam.account
   blocked_id > iam.account
-  pk(account_id,blocked_id)
+  guest_code text! ='' | Blok mehmonning bir tashrifdagi muhrlangan kodi bilan qo'yilgan bo'lsa o'sha kod; aks holda bo'sh
+  pk(account_id,blocked_id,guest_code)
   ck(account_id <> blocked_id)
   -upd
 table audit | Muhim amallar jurnali, o'zgartirilmaydi
