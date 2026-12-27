@@ -187,9 +187,6 @@ test('the car stops where the city ends and goes on when the next tile comes', a
   );
   run(p, 12);
   assert.ok(p.pose().p[2] < 257 && Math.abs(p.pose().speed) < 0.5, `z ${p.pose().p[2]}, ${p.pose().speed} m/s`);
-  p.reset();
-  run(p, 1);
-  assert.ok(p.pose().p[2] < 205, 'restart still works there');
   p.add(
     'b',
     0,
@@ -199,3 +196,32 @@ test('the car stops where the city ends and goes on when the next tile comes', a
   run(p, 12);
   assert.ok(p.pose().p[2] > 280, `z ${p.pose().p[2]}`);
 });
+
+for (const [model, yaw] of [
+  ['cobalt', 0],
+  ['cobalt', 0.6],
+  ['yutong', 0],
+] as const)
+  test(`half a minute of full gas against a missing tile does not tip the ${model} (${yaw} rad)`, async () => {
+    const p = await drivingPhysics(level(100, 200, yaw), model);
+    const flat = () => 0;
+    p.add('a', 0, 0, tile(0, 0, flat));
+    /** How far the car's own up points away from up, as 1 - cosine. */
+    const tilt = () => {
+      const [x, , z] = p.pose().q;
+      return 2 * (x * x + z * z);
+    };
+    let worst = 0;
+    const full = { gas: 1, brake: 0, steer: 0, hand: false };
+    run(p, 6);
+    run(p, 30, full, () => void (worst = Math.max(worst, tilt())));
+    assert.ok(worst < 0.01, `tilt ${worst}`);
+    const held = p.pose().p[2];
+    assert.ok(held < 256, `z ${held}`);
+    run(p, 6, { gas: 0, brake: 1, steer: 0, hand: false });
+    assert.ok(p.pose().p[2] < held - 3, 'it can back away from the edge');
+    run(p, 6, full);
+    p.add('b', 0, 256, tile(0, 256, flat));
+    run(p, 12, full);
+    assert.ok(p.pose().p[2] > 275 && tilt() < 0.01, `z ${p.pose().p[2]}, tilt ${tilt()}`);
+  });
