@@ -48,3 +48,14 @@ test('somebody who has been around is not told anything', () => {
   t2.me();
   assert.equal(goals(t2.sent).at(-1)!.step, 'photo');
 });
+
+test('somebody who has played before, or has a friend, is not taken for a newcomer again', () => {
+  const nothing = { found: [], photos: [] };
+  const t = town(nothing, undefined, undefined, []);
+  for (const saved of [{ progress: { xp: 100, day: 0, today: {} } }, { friends: ['x'] }]) {
+    t.play.leave(1);
+    t.play.join(1, 'p', t.car, { album: nothing, ...saved });
+    t.me();
+    assert.equal(goals(t.sent).at(-1)!.step, 'find');
+  }
+});
