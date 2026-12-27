@@ -2,7 +2,18 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { lookFor } from '../../src/people/looks.ts';
-import { at, clear, company, open, playing, type Spot, spotOf, startMahalla } from '../../src/people/mahalla.ts';
+import {
+  at,
+  clear,
+  company,
+  open,
+  playing,
+  type Spot,
+  spotOf,
+  standSpot,
+  startMahalla,
+  visits,
+} from '../../src/people/mahalla.ts';
 
 const street = (id: string) => ({ id, width: 5, line: [0, 0, 60, 0, 120, 0] });
 const empty = { roads: [], homes: [], outlines: [], trunks: [] };
@@ -402,5 +413,85 @@ test('nor does the sideways push of a car', () => {
       const [dx, dz] = [p.position.x - spot.x, p.position.z - spot.z];
       assert.ok(dx * Math.cos(spot.yaw) - dz * Math.sin(spot.yaw) < 2.95, 'inside the house');
     }
+  }
+});
+
+const stand = (code: string) => ({ code, x: 10, y: 0, z: 20, yaw: Math.PI / 2 });
+
+test('art’s props get the people that belong to them, and no other prop any', () => {
+  const kinds = ['tapchan-2', 'melon', 'melon-2', 'bazaar-row-3', 'atm', 'playground', 'power', 'gate', 'ev'];
+  assert.deepEqual(
+    kinds.map((k) => standSpot(stand(`prop-${k}`))?.kind),
+    ['tapchan', 'stall', 'stall', 'row', 'atm', 'play', undefined, undefined, undefined],
+  );
+  // Over tea: two or three men, sitting up on the mattresses, clear of the table in the middle.
+  for (let id = 1; id < 40; id++) {
+    const spot = { ...standSpot(stand('prop-tapchan'))!, id };
+    const men = company(spot);
+    assert.ok(men.length === 2 || men.length === 3);
+    for (const c of men) {
+      assert.ok(c.action === 'rest' && c.up === 0.54 && /man/.test(c.kind));
+      assert.ok(Math.hypot(c.x - 10, c.z - 20) >= 0.7 && Math.abs(c.x - 10) < 1.1 && Math.abs(c.z - 20) < 1.1);
+    }
+  }
+  // The stall's front is towards +x here: the seller is behind it, looking out; a row is served from its aisle.
+  const [seller] = company(standSpot(stand('prop-melon'))!);
+  assert.ok(seller.x < 10 - 0.9 && Math.abs(seller.yaw - Math.PI / 2) < 1e-9);
+  const [rowman] = company(standSpot(stand('prop-bazaar-row'))!);
+  assert.ok(Math.abs(rowman.x - 10.3) < 1e-9);
+});
+
+test('the game by a playground is before it, by day, with grown-ups', () => {
+  const spot = standSpot(stand('prop-playground'))!;
+  assert.ok(Math.abs(spot.x - 14.2) < 1e-9 && spot.prop);
+  assert.deepEqual(
+    [8, 9, 16, 17].map((h) => open(spot.kind, h)),
+    [false, true, true, false],
+  );
+  const people = company(spot);
+  assert.ok(people.filter((p) => p.kind === 'boy' || p.kind === 'girl').length >= 2);
+  assert.ok(people.some((p) => p.kind === 'elder-woman'));
+  // Nobody stands among the swings: all are past the front of the frame, 2 m from its middle.
+  for (const p of people) for (let t = 0; t < 8; t += 0.2) assert.ok(playing(spot, people.indexOf(p), t, p).x > 12);
+});
+
+test('somebody at a cash machine now and then, the same for everybody', () => {
+  const times = Array.from({ length: 300 }, (_, i) => i * 150_000);
+  const there = times.filter((t) => visits(7, t)).length;
+  assert.ok(there > 50 && there < 150, `${there}`);
+  assert.equal(visits(7, 1000), visits(7, 149_000));
+});
+
+test('a weak phone has people at the nearest prop only', () => {
+  const land = { version: 1, around: () => ({ ...empty }), floor: () => 0 };
+  const seats = [30, 4].map((x) => ({ code: 'prop-tapchan', x, y: 0, z: 0, yaw: 0 }));
+  for (const [tier, places] of [
+    ['low', 1],
+    ['mid', 2],
+  ] as const) {
+    const people: { position: THREE.Vector3 }[] = [];
+    const crowd = {
+      add: (_: unknown, p: { position: THREE.Vector3 }) => {
+        people.push(p);
+        return p as never;
+      },
+      remove: () => {},
+    };
+    const mahalla = startMahalla(new THREE.Scene(), crowd, land, new THREE.PerspectiveCamera(), {
+      tier,
+      hour: () => 12,
+      stands: () => seats,
+    });
+    mahalla.update(1);
+    const at = new Set(people.map((p) => Math.round(p.position.x / 10)));
+    assert.equal(at.size, places, tier);
+    assert.ok(at.has(0) && people.every((p) => p.position.y === 0.54));
+    // The tapchan is solid, and nobody is taken for an oven.
+    const boxes: { halfWidth: number }[] = [];
+    mahalla.boxes((b) => boxes.push(b), 4, 0);
+    assert.deepEqual(
+      boxes.map((b) => b.halfWidth),
+      [1.1],
+    );
   }
 });

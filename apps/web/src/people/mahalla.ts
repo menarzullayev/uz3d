@@ -3,9 +3,12 @@
 // from the street's id alone, so everybody sees the same.
 // Children: always clothed, always with grown-ups, only by day, and nothing can be done to them: they and their grown-ups
 // get out of the way of every car and player (`giveWay`), and no gesture is made beside them.
+// The same people come to art's props where the city has them (world/stands.ts): sellers at stalls, men over tea on a
+// tapchan, somebody at a cash machine now and then, children by a playground.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tashkentHour } from '../../../game/src/life/walkers.ts';
+import type { Stand } from '../world/stands.ts';
 import type { Crowd, Person } from './crowd.ts';
 import { giveWay, inCar, type Mover } from './dodge.ts';
 import type { Box } from './foot.ts';
@@ -15,11 +18,13 @@ import type { Role, Speaker } from './talk.ts';
 
 export interface Spot {
   id: number;
-  kind: 'choyxona' | 'tandir' | 'toy' | 'play';
+  kind: 'choyxona' | 'tandir' | 'toy' | 'play' | 'tapchan' | 'stall' | 'row' | 'atm';
   x: number;
   z: number;
-  /** Towards its street, radians. */
+  /** Towards its street, radians; a prop's front. */
   yaw: number;
+  /** At one of art's props, which stands there with or without anybody. */
+  prop?: boolean;
 }
 export interface Road {
   id: string;
@@ -146,7 +151,8 @@ export function close(line: number[], x: number, z: number, r: number) {
 /** Whether nothing stands or runs where the spot would be. */
 export function clear(s: Spot, around: Around) {
   const { trunks } = around;
-  const [along, across, tree] = ROOM[s.kind];
+  // Only what has furniture of its own asks for room: the streets' places, and the game before a playground.
+  const [along, across, tree] = ROOM[s.kind as keyof typeof ROOM];
   const reach = Math.hypot(along, across);
   const outlines = around.outlines.filter((ring) => close(ring, s.x, s.z, reach));
   const roads = around.roads.filter((r) => close(r.line, s.x, s.z, reach + r.width / 2 + PAVEMENT));
@@ -168,8 +174,38 @@ export function clear(s: Spot, around: Around) {
   );
 }
 
+/** How far before a playground's middle its game is: the bench just clear of the swings, the children beyond. */
+const BEFORE = 4.2;
+
+/** The place a prop offers, if any: the game of a playground goes on in front of it. */
+export function standSpot({ code, x, z, yaw }: Stand): Spot | undefined {
+  const id = number(`${code} ${x.toFixed(1)} ${z.toFixed(1)}`);
+  const kind = /^prop-tapchan/.test(code)
+    ? 'tapchan'
+    : /^prop-melon/.test(code)
+      ? 'stall'
+      : /^prop-bazaar-row/.test(code)
+        ? 'row'
+        : /^prop-atm/.test(code)
+          ? 'atm'
+          : /^prop-playground/.test(code)
+            ? 'play'
+            : undefined;
+  if (!kind) return;
+  const spot: Spot = { id, kind, x, z, yaw, prop: true };
+  if (kind === 'play') [spot.x, spot.z] = at(spot, 0, BEFORE);
+  return spot;
+}
+
+/** Whether somebody is at this cash machine in these few minutes: one time in three. */
+export const visits = (id: number, ms: number) => random(id ^ Math.floor(ms / 150_000))() < 1 / 3;
+
 const HOURS = {
   choyxona: [[7, 22]],
+  tapchan: [[7, 22]],
+  stall: [[8, 20]],
+  row: [[8, 19]],
+  atm: [[7, 23]],
   tandir: [
     [6, 11],
     [16, 19],
@@ -190,7 +226,7 @@ const TURN = 1.6;
 /** Who is at the spot: where each stands (the feet), which way they look, and what they do. */
 export function company(s: Spot, winter = false) {
   const rnd = random(s.id + 1);
-  type Does = 'sit' | 'talk' | 'door' | 'dance' | undefined;
+  type Does = 'sit' | 'talk' | 'door' | 'dance' | 'rest' | undefined;
   const place = (
     side: number,
     ahead: number,
@@ -199,9 +235,11 @@ export function company(s: Spot, winter = false) {
     kind: Kind | Child,
     /** Who can be spoken to (talk.ts). */
     role?: Role,
+    /** Metres above the ground the feet are. */
+    up = 0,
   ) => {
     const [x, z] = at(s, side, ahead);
-    return { x, z, yaw: s.yaw + yaw, action, kind, role };
+    return { x, z, yaw: s.yaw + yaw, action, kind, role, up };
   };
   // The baker faces the tandoor, their back to the street.
   const keeper: Kind = winter ? 'man-winter' : 'man-doppi';
@@ -210,6 +248,18 @@ export function company(s: Spot, winter = false) {
     const r = rnd();
     return r < 0.5 ? 'elder-man' : winter ? 'man-winter' : r < 0.8 ? 'man-doppi' : 'man';
   };
+  // At art's props, where its models have them (pipeline/assets/make): the mattresses of a tapchan are 0.54 m up,
+  // round its table; a melon stall is served from behind, a counter row from its aisle.
+  if (s.kind === 'tapchan')
+    return [
+      place(0, -0.75, 0, 'rest', man(), undefined, 0.54),
+      place(-0.78, 0.1, Math.PI / 2, 'rest', man(), undefined, 0.54),
+      place(0.78, 0.1, -Math.PI / 2, 'rest', man(), undefined, 0.54),
+    ].slice(0, 2 + Math.floor(rnd() * 2));
+  const anybody = (): Kind => (rnd() < 0.5 ? man() : winter ? 'woman-winter' : 'woman');
+  if (s.kind === 'stall') return [place(0, -0.95, 0, undefined, anybody())];
+  if (s.kind === 'row') return [place(0, 0.3, 0, undefined, anybody())];
+  if (s.kind === 'atm') return [place(0, 0.75, Math.PI, undefined, anybody())];
   if (s.kind === 'play') {
     const ring = (i: number): Child => (i % 2 ? 'girl' : 'boy');
     return [
@@ -399,6 +449,8 @@ export interface Options {
   winter?: boolean;
   /** The cars and players on foot, out of whose way a game goes. */
   movers?: (dt: number) => Mover[];
+  /** Art's props near a place, where the city has them. */
+  stands?: (x: number, z: number, far: number) => Stand[];
 }
 export interface Land {
   version: number;
@@ -411,7 +463,7 @@ export function startMahalla(
   crowd: Pick<Crowd, 'add' | 'remove'>,
   land: Land,
   camera: THREE.Camera,
-  { tier, now = Date.now, hour = () => tashkentHour(now()), winter = false, movers }: Options,
+  { tier, now = Date.now, hour = () => tashkentHour(now()), winter = false, movers, stands }: Options,
 ) {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
   const meshes = { choyxona: choyxona(), tandir: tandir(), toy: toy(), play: play() };
@@ -426,7 +478,7 @@ export function startMahalla(
       scene.add(mesh);
       return [kind, mesh];
     }),
-  ) as unknown as Record<Spot['kind'], THREE.InstancedMesh>;
+  ) as unknown as Record<keyof typeof ROOM, THREE.InstancedMesh>;
 
   let built = -1;
   let spots: Spot[] = [];
@@ -452,11 +504,13 @@ export function startMahalla(
     const { x, z } = camera.position;
     const away = (s: Spot) => Math.hypot(s.x - x, s.z - z);
     let checks = CHECKS;
-    near = spots
+    near = [...spots, ...(stands?.(x, z, FURNITURE).flatMap((stand) => standSpot(stand) ?? []) ?? [])]
       .filter((s) => away(s) <= FURNITURE)
       // The nearest are asked first.
       .sort((a, b) => away(a) - away(b))
       .filter((s) => {
+        // The map made room for its props; a game before a playground needs its own.
+        if (s.prop && s.kind !== 'play') return true;
         let answer = room.get(s.id);
         if (answer?.of !== built && checks > 0) {
           checks--;
@@ -484,16 +538,18 @@ export function startMahalla(
     const reach = near.filter((s) => away(s) < radius);
     kept = new Map(
       reach.map((s) => {
-        const due = open(s.kind, h);
+        const due = open(s.kind, h) && (s.kind !== 'atm' || visits(s.id, now()));
         const is = kept.get(s.id);
         // A game that is being watched goes on half an hour at most: children are not out into the evening.
         const over = s.kind === 'play' && !open('play', h - 0.5);
         return [s.id, over || is === undefined || (is !== due && hidden(s.x, land.floor(s.x, s.z), s.z)) ? due : is];
       }),
     );
+    // A weak phone has people at one prop only, the nearest.
+    let props = 0;
     const busy = new Map(
       reach
-        .filter((s) => kept.get(s.id))
+        .filter((s) => kept.get(s.id) && !(s.prop && tier === 'low' && props++))
         .slice(0, most)
         .map((s) => [s.id, s]),
     );
@@ -508,7 +564,7 @@ export function startMahalla(
         id,
         company(s, winter).map((c, i) =>
           crowd.add(lookFor(id + i, c.kind, winter), {
-            position: new THREE.Vector3(c.x, land.floor(c.x, c.z), c.z),
+            position: new THREE.Vector3(c.x, land.floor(c.x, c.z) + c.up, c.z),
             yaw: c.yaw,
             // Reaching into the oven is done once, again and again; the others last.
             action: c.action === 'door' ? undefined : c.action,
@@ -589,7 +645,9 @@ export function startMahalla(
           solid({ x: tx, z: tz, yaw, halfWidth: 2, halfLength: 0.62 });
           const [qx, qz] = at(s, -2.6, -1.5);
           solid({ x: qx, z: qz, yaw, halfWidth: 0.5, halfLength: 0.5 });
-        } else {
+        } else if (s.kind === 'tapchan') solid({ x: s.x, z: s.z, yaw, halfWidth: 1.1, halfLength: 1.1 });
+        else if (s.kind === 'stall') solid({ x: s.x, z: s.z, yaw, halfWidth: 1.1, halfLength: 0.58 });
+        else if (s.kind === 'tandir') {
           solid({ x: s.x, z: s.z, yaw, halfWidth: 0.65, halfLength: 0.65 });
           // The tray of bread beside the oven.
           const [tx, tz] = at(s, -1, 0.15);
