@@ -111,6 +111,7 @@ const ui: Feature = {
           m.openMenu(
             lang,
             ctx.find('sound'),
+            ctx.find('player')?.onFoot === true,
             ctx.find('account') && account,
             ctx.find('account') && ctx.find('link')?.state === 'in' ? near : undefined,
           ),
