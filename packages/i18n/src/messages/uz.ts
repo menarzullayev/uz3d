@@ -146,6 +146,8 @@ export default {
   'foot.leave': 'Maşinadan tuşiş',
   'foot.enter': 'Maşinaga miniş',
   'foot.clothes': 'Kiyimni almaştiriş',
+  'foot.goIn': 'Kiriş',
+  'foot.goOut': 'Çiqiş',
   'hud.car': 'Maşina',
   'hud.car.change': 'Maşinani almaştiriş',
   'hud.paint': 'Rang',

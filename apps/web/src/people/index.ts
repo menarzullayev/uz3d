@@ -11,6 +11,7 @@ import { startMahalla } from './mahalla.ts';
 import { startOnFoot } from './onfoot.ts';
 import { startOthers } from './others.ts';
 import { AROUND, startPedestrians } from './pedestrians.ts';
+import type { Place } from './places.ts';
 
 declare module '../engine/feature.ts' {
   interface Services {
@@ -58,8 +59,12 @@ export const people: Feature = {
         void load(position.x, position.z);
       };
     }
-    if (ctx.find('player') && ctx.find('fleet'))
-      onFoot = startOnFoot(ctx, crowd, ground, (near, x, z) => mahalla?.boxes(near, x, z));
+    if (ctx.find('player') && ctx.find('fleet')) {
+      // Kept in the repository, so that the game has them all and asks for nothing that may not be there.
+      const places = import.meta.glob<Place>('../../../../assets/places/*.json', { eager: true, import: 'default' });
+      const furniture: Parameters<typeof startOnFoot>[3] = (near, x, z) => mahalla?.boxes(near, x, z);
+      onFoot = startOnFoot(ctx, crowd, ground, furniture, Object.values(places));
+    }
     const winter = winterAt(ctx.params.get('season'), Date.now());
     others = startOthers(ctx, crowd, winter);
     const world = ctx.find('world');
