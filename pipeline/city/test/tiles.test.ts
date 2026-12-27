@@ -3,9 +3,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import type { TileId, TileLogic } from '@uz3d/core';
 import type { Grid } from '../src/grid.ts';
 import type { Road } from '../src/lift.ts';
-import { clear, extent, logicTiles, pieces, replaced, roadMeshes, shown, showsRoad } from '../src/tiles.ts';
+import { clear, extent, logicTiles, pieces, replaced, roadMeshes, shown, showsRoad, startArea } from '../src/tiles.ts';
 
 test('a road is cut where it leaves a tile and both sides share a node', () => {
   const road = { id: '7:0', a: 'a', b: 'b', line: [240, 10, 250, 10, 264, 10, 270, 10, 264, 10] } as Road;
@@ -105,4 +106,17 @@ test('buildings that a landmark stands in for are read from its registry entry',
   assert.deepEqual([...replaced(folder)], ['w1', 'r2']);
   assert.equal(replaced(path.join(folder, 'none')).size, 0);
   fs.rmSync(folder, { recursive: true });
+});
+
+test('the start file holds what is near the start once, in city metres', () => {
+  const tile = (id: string) => ({
+    buildings: [{ id, outline: [1, 2], height: 3, base: 0 }],
+    posts: [5, 6, 0.2],
+    roads: [{ id: 'r', line: [0, 0, 8, 0], width: 7 }],
+  });
+  const at = (ix: number, id: string) => [{ level: 0, ix, iz: -1 }, tile(id)] as unknown as [TileId, TileLogic];
+  const area = startArea([at(0, 'w1'), at(1, 'w1'), at(40, 'w2')]);
+  assert.deepEqual(area.outlines, [[1, -254]]);
+  assert.deepEqual(area.streets, [{ p: [0, -256, 8, -256], width: 7 }]);
+  assert.deepEqual(area.trunks, [5, -250, 261, -250]);
 });

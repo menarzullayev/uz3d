@@ -293,6 +293,34 @@ export function extent(line: number[]): [number, number] {
   return [west, east];
 }
 
+/** How far around the start of the game the packed file reaches, metres: the physics is built from it once. */
+const START = 1500;
+
+export interface StartArea {
+  outlines: number[][];
+  trunks: number[];
+  streets: { p: number[]; width: number }[];
+}
+
+/**
+ * The walls, trunks and streets around the start, in city metres: the client takes this one file instead of over a
+ * hundred logic files. Whatever stands in several tiles is taken once.
+ */
+export function startArea(tiles: Iterable<[TileId, TileLogic]>): StartArea {
+  const out: StartArea = { outlines: [], trunks: [], streets: [] };
+  const seen = new Set<string>();
+  const fresh = (id: string) => !seen.has(id) && !!seen.add(id);
+  for (const [t, logic] of tiles) {
+    const { x, z, size } = tileBounds(t);
+    if (Math.hypot(Math.max(x, 0, -x - size), Math.max(z, 0, -z - size)) >= START) continue;
+    const moved = (line: number[]) => line.map((v, i) => round(v + (i % 2 ? z : x)));
+    for (const b of logic.buildings) if (fresh(b.id)) out.outlines.push(moved(b.outline));
+    for (let i = 0; i < logic.posts.length; i += 3) out.trunks.push(logic.posts[i] + x, logic.posts[i + 1] + z);
+    for (const r of logic.roads) if (fresh(r.id)) out.streets.push({ p: moved(r.line), width: r.width });
+  }
+  return out;
+}
+
 /**
  * OSM buildings that a landmark model stands in for (`place.replaces` in the asset registry): the tiles do not draw
  * them, the logic keeps them, so their walls and names still count.
@@ -333,7 +361,7 @@ async function main() {
     ?.date.replaceAll('-', '')
     .slice(2);
   // The number at the end changes when the format of the files does; new data brings a new date.
-  const version = `tas-${day}-5`;
+  const version = `tas-${day}-6`;
   const city = path.join(assets, 'city');
   // Built aside and swapped in at the end, so that a run that fails leaves the version in use as it was.
   const aside = `${version}.tmp`;
@@ -423,6 +451,7 @@ async function main() {
 
   const logic = logicTiles(roads, buildings, graph);
   const keys: string[] = [];
+  const all: [TileId, TileLogic][] = [];
   for (const t of tilesOver(grid, 0)) {
     const own = logic.get(tileKey(t));
     const tile = tileLogic.parse({
@@ -435,7 +464,9 @@ async function main() {
     });
     write(logicPath(t, aside), JSON.stringify(tile));
     keys.push(tileKey(t));
+    all.push([t, tile]);
   }
+  write(`city/${aside}/start.json`, JSON.stringify(startArea(all)));
 
   const manifest = cityManifest.parse({
     format: 1,
