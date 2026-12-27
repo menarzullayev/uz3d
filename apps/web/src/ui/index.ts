@@ -2,6 +2,7 @@
 import { detectLang, HTML_LANG, isKey, isLang, type Key, type Lang, type Params, translate } from '@uz3d/i18n';
 import type { Feature } from '../engine/feature.ts';
 import { startHud } from './hud.ts';
+import { memory, nearby } from './near.ts';
 import { openOnce } from './open.ts';
 import { LANG_KEY, read, TIER_KEY, withTier, write } from './settings.ts';
 
@@ -56,6 +57,8 @@ globalThis.addEventListener?.(
 let told: string | undefined;
 let openSignIn: (() => void) | undefined;
 let hud: ((dt: number) => void) | undefined;
+let watch: ((dt: number) => void) | undefined;
+const met = memory();
 
 const ui: Feature = {
   name: 'ui',
@@ -79,17 +82,26 @@ const ui: Feature = {
         );
     };
     openSignIn = account;
-    const near = () => {
-      const service = ctx.find('account');
+    // everybody met is remembered from the start: one who drove off can still be reported
+    let due = 0;
+    const around = () => {
       const link = ctx.find('link');
       const player = ctx.find('player');
-      if (service && link && player)
+      if (!link || !player) return [];
+      const { x, z } = player.position;
+      return met(nearby(link.others(), x, z, player.yaw), performance.now());
+    };
+    watch = (dt) => {
+      if ((due -= dt) > 0) return;
+      due = 1;
+      around();
+    };
+    const near = () => {
+      const service = ctx.find('account');
+      if (service)
         void openOnce(
-          () => Promise.all([import('./near.tsx'), import('./near.ts')]),
-          ([m, list]) => {
-            const { x, z } = player.position;
-            m.openNear(lang, service, list.nearby(link.others(), x, z, player.yaw));
-          },
+          () => import('./near.tsx'),
+          (m) => m.openNear(lang, service, around()),
         );
     };
     const menu = () =>
@@ -118,6 +130,7 @@ const ui: Feature = {
   },
   update(dt, ctx) {
     hud?.(dt);
+    watch?.(dt);
     const state = ctx.find('link')?.state;
     // back on the line: a later stop is news again; so is another reason to stop
     if (state === 'in') told = undefined;
