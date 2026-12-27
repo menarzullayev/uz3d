@@ -68,6 +68,10 @@ function drawing() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 512;
   const c = canvas.getContext('2d')!;
+  // White behind every character too. Cut out of a clear background, a stroke thinner than a pixel of the screen was
+  // dropped whole in one place and kept in another: at a distance a V showed as a triangle and digits as blobs.
+  c.fillStyle = '#f7f7f4';
+  c.fillRect(0, 0, 512, 512);
   c.fillStyle = '#111';
   c.fillRect(0, 0, W, H);
   c.fillStyle = '#f7f7f4';
@@ -99,7 +103,7 @@ const MOST = 32,
 export function createPlates() {
   const geometry = new THREE.PlaneGeometry(1, 1),
     cells = new THREE.InstancedBufferAttribute(new Float32Array(MOST * QUADS * 4), 4),
-    material = new THREE.MeshLambertMaterial({ map: drawing(), alphaTest: 0.5 });
+    material = new THREE.MeshLambertMaterial({ map: drawing() });
   geometry.setAttribute('cell', cells);
   material.onBeforeCompile = (s) => {
     s.vertexShader = `attribute vec4 cell;\n${s.vertexShader}`.replace(
