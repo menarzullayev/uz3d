@@ -24,7 +24,7 @@ export function roadsToSend(root, theirs) {
 export function unmet(log) {
   return [
     !/^city: whole$/m.test(log) && 'the game server does not run the whole city: is build/city/roads.json there?',
-    !/bus lines: \d+ from/.test(log) && 'no real bus lines',
+    !/bus lines: [1-9]\d* from/.test(log) && 'no real bus lines',
     /claimed heights are not checked|^heights: /m.test(log) && 'claimed heights are not checked',
   ].filter(Boolean);
 }

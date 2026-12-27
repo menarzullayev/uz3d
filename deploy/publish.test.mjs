@@ -180,7 +180,7 @@ test('a server on the whole city has said so, has the real buses and checks heig
   const good = 'city: whole\nroads: /aktivlar/build/city/roads.json\nbus lines: 56 from /aktivlar/city/transit.json\n';
   assert.deepEqual(unmet(good), []);
   assert.match(unmet(good.replace('whole', 'prototype')).join(), /whole city/);
-  assert.match(unmet('city: whole\n').join(), /bus lines/);
+  for (const none of ['city: whole\n', good.replace('56', '0')]) assert.match(unmet(none).join(), /bus lines/);
   for (const said of ['claimed heights are not checked: no ground', 'heights: the city is not readable, x'])
     assert.match(unmet(`${good}${said}\n`).join(), /heights/);
 });
