@@ -214,16 +214,17 @@ export async function loadFleet(renderer: THREE.WebGLRenderer, big: boolean, cou
     });
     return true;
   };
-  // Everybody else the server shows: a body and four wheels each, hidden until used.
-  const guests = Array.from({ length: MAX_SEEN }, () => {
-    const ids = [0, 1, 2, 3, 4].map(() => {
+  // Everybody else the server shows: a body and four wheels each, made when first needed, so that a page without a
+  // server (the showroom) keeps the room for itself.
+  const guests: { body: number; wheels: number[] }[] = [];
+  const guest = () => {
+    const [body, ...wheels] = [0, 1, 2, 3, 4].map(() => {
       const i = mesh.addInstance(id.get(`${kinds[0]}_2`)!);
-      mesh.setVisibleAt(i, false);
       mesh.setColorAt(i, WHITE);
       return i;
     });
-    return { body: ids[0], wheels: ids.slice(1) };
-  });
+    return { body, wheels };
+  };
   let shownGuests = 0;
   const paints = new THREE.Color();
   return {
@@ -290,7 +291,7 @@ export async function loadFleet(renderer: THREE.WebGLRenderer, big: boolean, cou
         const body = id.get(`${kind}_${mineFine || 0}`)!;
         if (mine < 0) {
           mine = mesh.addInstance(body);
-          spot.count = count + 1;
+          spot.count = Math.max(spot.count, count + 1);
           for (let i = 0; i < 4; i++) mesh.setVisibleAt(pool[POOL * 4 + i], true);
         }
         mesh.setGeometryIdAt(mine, body);
@@ -322,9 +323,13 @@ export async function loadFleet(renderer: THREE.WebGLRenderer, big: boolean, cou
       far: number,
     ) {
       const n = Math.min(list.length, MAX_SEEN);
-      if (n || shownGuests) spot.count = count + 1 + MAX_SEEN;
+      // Their shadows lie after the traffic's and the player's; a slot never written would show at the city's middle.
+      if (n && spot.count < count + 1 + MAX_SEEN) {
+        for (let i = count + (mine < 0 ? 0 : 1); i < count + 1 + MAX_SEEN; i++) spot.setMatrixAt(i, NOTHING);
+        spot.count = count + 1 + MAX_SEEN;
+      }
       for (let g = 0; g < Math.max(n, shownGuests); g++) {
-        const { body, wheels } = guests[g],
+        const { body, wheels } = (guests[g] ??= guest()),
           car = g < n ? list[g] : undefined,
           d = car ? Math.hypot(car.at.elements[12] - eye.x, car.at.elements[14] - eye.z) : 0,
           show = !!car && d < far,
