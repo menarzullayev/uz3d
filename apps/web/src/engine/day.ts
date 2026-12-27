@@ -161,22 +161,26 @@ export function createDay(scene: THREE.Scene, quality: Quality) {
           float up = max(ray.y, 0.0);
           vec3 colour = mix(horizon, zenith, 1.0 - exp(-3.2 * up));
           float near = max(dot(ray, toSun), 0.0);
-          colour += warmth * (0.22 * pow(near, 6.0) + 0.5 * pow(near, 90.0)) * (1.0 - up);
-          // Stars: one cell of the sky in some hundred holds one, each with a brightness of its own.
-          vec3 grid = ray * 150.0;
-          float star = hash(floor(grid));
-          colour += dark * smoothstep(0.02, 0.3, up) * step(0.992, star) * (star - 0.992) * 110.0
-            * smoothstep(0.4, 0.0, length(fract(grid) - 0.5));
+          float wide = near * near * near;
+          colour += warmth * 0.22 * wide * wide * (1.0 - up);
+          // Whatever only a part of the sky or of the day needs stands behind a condition: a cheap phone feels it.
+          if (near > 0.95) colour += warmth * (0.5 * (1.0 - up) * pow(near, 90.0) + 9.0 * smoothstep(0.99985, 0.9999, near));
+          if (dark > 0.0) {
+            // Stars: one cell of the sky in some hundred holds one, each with a brightness of its own.
+            vec3 grid = ray * 150.0;
+            float star = hash(floor(grid));
+            colour += dark * smoothstep(0.02, 0.3, up) * step(0.992, star) * (star - 0.992) * 110.0
+              * (1.0 - smoothstep(0.0, 0.4, length(fract(grid) - 0.5)));
+            // The moon, a little larger than life, has its seas.
+            float disc = smoothstep(0.99980, 0.99988, dot(ray, toMoon));
+            if (disc > 0.0) colour = mix(colour, vec3(0.85, 0.87, 0.8) * (0.72 + 0.28 * noise(ray.xy * 420.0)), disc * dark);
+          }
           #ifdef CLOUDS
             vec2 at = ray.xz / (up + 0.18) * 1.6 + drift;
             float cloud = noise(at) * 0.5 + noise(at * 2.1) * 0.25 + noise(at * 4.3) * 0.125 + noise(at * 8.7) * 0.0625;
             cloud = smoothstep(0.47, 0.8, cloud) * smoothstep(0.0, 0.16, up);
             colour = mix(colour, mix(horizon * 1.12 + warmth * 0.12 * pow(near, 3.0), zenith * 2.0, dark), cloud * 0.75);
           #endif
-          // The discs, a little larger than life. The moon has its seas.
-          colour += warmth * 9.0 * smoothstep(0.99985, 0.9999, dot(ray, toSun)) * step(0.0, ray.y);
-          float disc = smoothstep(0.99980, 0.99988, dot(ray, toMoon)) * step(0.0, ray.y);
-          colour = mix(colour, vec3(0.85, 0.87, 0.8) * (0.72 + 0.28 * noise(ray.xy * 420.0)), disc * dark);
           gl_FragColor = vec4(colour, 1.0);
           #include <colorspace_fragment>
         }`,
