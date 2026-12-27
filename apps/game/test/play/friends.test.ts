@@ -1,31 +1,17 @@
 // The play feature as the server runs it: friendships go by what the account and moderation services say.
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { test } from 'node:test';
 import { newProgress } from '@uz3d/core/rules/level';
-import type { PlayCommand, PlayEvent } from '@uz3d/core/rules/messages';
-import type { GameCtx, Player } from '../../src/feature.ts';
+import type { Player } from '../../src/feature.ts';
 import play from '../../src/play/index.ts';
-
-const dir = mkdtempSync(path.join(tmpdir(), 'uz3d-friends-'));
-mkdirSync(path.join(dir, 'city', 'prototype'), { recursive: true });
-writeFileSync(
-  path.join(dir, 'city', 'prototype', 'scene.json'),
-  JSON.stringify({ roads: [[60, false, [0, 0, 2000, 0]]], buildings: [] }),
-);
-process.env.UZ3D_ASSETS = dir;
-process.env.GAME_CITY = 'prototype';
+import { stand } from './stand.ts';
 
 test('a block hides at once, and a guest with a ticket makes no friendship that is stored', async () => {
-  let now = 1_800_000_000_000;
   let blocked = false;
   const stored: string[] = [];
-  const said: PlayEvent[][] = [[], [], [], []];
   const saves = {
     load: async () => ({
-      balance: 0,
+      balance: 1_000_000,
       progress: newProgress(),
       album: { found: [], photos: [] },
       friends: [],
@@ -33,39 +19,29 @@ test('a block hides at once, and a guest with a ticket makes no friendship that 
     deeds: async () => [],
     store: (c: { friend?: string }) => c.friend && stored.push(c.friend),
   };
-  const ctx = {
-    find: (name: string) => ({ saves, moderation: { blocked: () => blocked, cut: () => false } })[name],
-    say: (id: number, m: { events: PlayEvent[] }) => said[id].push(...m.events) > 0,
-    now: () => now,
-  } as unknown as GameCtx;
-  await play.start!(ctx);
-  const player = (id: number, guest: boolean) =>
-    ({
-      account: `account-${id}`,
-      guest,
-      adult: true,
-      body: { id, x: id * 5, z: 0, speed: 0, yaw: 0, moved: now },
-    }) as unknown as Player;
-  const players = [player(1, false), player(2, false), player(3, true)];
+  const s = stand({ saves, moderation: { blocked: () => blocked, cut: () => false } });
+  await s.start();
+  const players = [s.player(1), s.player(2), s.player(3, true)];
   for (const p of players) await play.join!(p);
-  const ask = (p: Player) =>
-    play.message!(p, { type: 'play', cmd: { type: 'social', do: 'friend' } satisfies PlayCommand });
-  const places = (id: number) =>
-    (said[id].findLast((e) => e.type === 'friends') as Extract<PlayEvent, { type: 'friends' }>).list.map((f) => f.id);
+  const ask = (p: Player) => s.send(p, { type: 'social', do: 'friend' });
+  const places = (p: Player) => s.last(p, 'friends')!.list.map((f) => f.id);
 
   // The guest first, standing beside 2: then they are friends and nothing of it is stored.
   ask(players[2]);
   ask(players[1]);
-  assert.deepEqual(places(2), [3]);
+  assert.deepEqual(places(players[1]), [3]);
   assert.deepEqual(stored, []);
   ask(players[0]);
   ask(players[1]);
-  assert.deepEqual(places(1), [2]);
+  assert.deepEqual(places(players[0]), [2]);
   assert.equal(stored.length, 1);
 
   blocked = true;
-  now += 2000;
-  play.tick!(0);
-  assert.deepEqual(places(1), []);
+  s.pass(2000);
+  assert.deepEqual(places(players[0]), []);
+
+  // This store does not keep what a box was drawn with, so accounts are not sold to yet.
+  s.send(players[0], { type: 'shop', do: 'buy', code: 'anor' });
+  assert.equal(s.last(players[0], 'refused')!.code, 'shop-not-yet');
   for (const p of players) play.leave!(p);
 });

@@ -14,6 +14,7 @@ import { newBook, openWallet } from '@uz3d/core/rules/ledger';
 import { newProgress } from '@uz3d/core/rules/level';
 import type { PlayCommand, PlayEvent } from '@uz3d/core/rules/messages';
 import { reward } from '@uz3d/core/rules/reward';
+import { BOX, PAINTS } from '@uz3d/core/rules/shop';
 import pg from 'pg';
 import { ticketIdentify } from '../../src/identify.ts';
 import play from '../../src/play/index.ts';
@@ -340,12 +341,9 @@ test('every loop, from the first place to a sold building, with every soum accou
   const trade = await bot.next('business', looking);
   assert.deepEqual([trade.kind, trade.staff], ['teahouse', 1]);
 
-  // What the database does not keep yet is refused, and costs nothing.
-  const before = await bot.balance();
-  const refused = async (cmd: PlayCommand) => (await ask(cmd, 'refused')).code;
-  assert.equal(await refused({ type: 'shop', do: 'buy', code: 'anor' }), 'shop-not-yet');
-  assert.equal(await refused({ type: 'shop', do: 'box' }), 'shop-not-yet');
-  assert.equal(await bot.balance(), before);
+  // The shop: a colour and a box cost their price, and are in the sums at the end like everything else.
+  assert.equal(await spend({ type: 'shop', do: 'buy', code: 'anor' }), PAINTS.anor.price);
+  assert.equal(await spend({ type: 'shop', do: 'box' }), BOX.price);
 
   const sold = await ask({ type: 'property', do: 'sell', ...here }, 'money');
   assert.ok(sold.delta > 0 && sold.delta < building.price, 'selling gives back less than was paid');
