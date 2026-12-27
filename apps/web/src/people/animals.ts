@@ -122,8 +122,9 @@ export function step(a: Animal, dt: number, movers: Mover[], rnd: () => number) 
     const far = Math.hypot(tx - x, tz - z);
     const s = Math.min(far, habit.speed * (a.state === 'flee' ? 3 : 1) * dt);
     if (far < 0.05) {
+      // Cornered at the end of its beat it stays standing: a long rest is drawn lying down.
+      a.left = a.state === 'flee' ? 2 : 2 + 8 * rnd();
       a.state = 'rest';
-      a.left = 2 + 8 * rnd();
     } else {
       a.yaw = Math.atan2(tx - x, tz - z);
       x += Math.sin(a.yaw) * s;

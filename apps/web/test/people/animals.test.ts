@@ -73,6 +73,17 @@ test('a cat goes off along its own street, and is never under a car', () => {
   }
 });
 
+test('a cat with nowhere left to go stays on its feet', () => {
+  const rnd = random(3);
+  const cat = animal({ key: 'c', kind: 'cat', x: 0, z: 0, dx: 1, dz: 0 });
+  // Somebody keeps close behind it, to the end of its beat and there.
+  for (let t = 0; t < 20; t += 0.05) {
+    step(cat, 0.05, [walker(cat.x - 1, 0)], rnd);
+    assert.ok(cat.left <= 3, `${cat.left} at ${t}`);
+  }
+  assert.ok(cat.x > 4, `${cat.x}`);
+});
+
 test('the meshes hold those near the camera; birds roost at night', () => {
   // Two hundred streets within a few metres: more animals than the low tier draws.
   const packed = streets.map((road, i) => ({ ...road, line: [0, i / 20, 60, i / 20] }));
