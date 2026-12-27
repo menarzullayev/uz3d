@@ -373,18 +373,19 @@ export async function startServer(o: Options) {
           to.adult === player.adult &&
           features.every((f) => !f.hears || guard(f.name, () => f.hears!(to, player)) === true);
         if (!hears(player)) return void send(ws, { type: 'error', code: 'muted' });
-        const text = fit(m.text);
-        if (!text) return;
-        const heard = chat.say(player.account, text);
-        if (!heard) return void send(ws, { type: 'error', code: 'chat-too-fast' });
-        const packet = writeSlow({ type: 'chat', from: player.body.id, text });
+        // paced before it is looked at: making a line fit to be heard costs more than refusing it
+        const line = chat.say(player.account);
+        if (!line) return void send(ws, { type: 'error', code: 'chat-too-fast' });
+        line.text = fit(m.text);
+        if (!line.text) return;
+        const packet = writeSlow({ type: 'chat', from: player.body.id, text: line.text });
         ws.send(packet, true);
         // neighbours as of the last tick
         for (const b of world.near(player.body)) {
           const other = players.get(b.id);
           const to = other?.getUserData().player;
           // one who reads too slowly is not sent it, and so has not heard it
-          if (other && to && hears(to) && other.send(packet, true) !== DROPPED) heard.add(to.account);
+          if (other && to && hears(to) && other.send(packet, true) !== DROPPED) line.heard.add(to.account);
         }
         return;
       }
