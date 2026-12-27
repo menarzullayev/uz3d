@@ -77,6 +77,13 @@
 			path /mod /mod/* /staff /staff/*
 		}
 		respond @staff 404
+		# An encoded slash is read here as a slash and by the account server as part of a name, so that the two see
+		# different routes (`/api/mod/cases/..%2f..%2fme` passed for `/me`). No route of ours needs one.
+		@slashed {
+			vars {http.request.local.port} 81
+			vars_regexp {http.request.orig_uri} (?i)^[^?]*%2f
+		}
+		respond @slashed 404
 		# The account server asks for this word too on the staff's routes, a second wall should the rule above be broken.
 		# Only the house port says it; what a client from outside says itself is taken off.
 		@inside not vars {http.request.local.port} 81

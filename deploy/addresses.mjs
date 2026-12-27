@@ -42,6 +42,8 @@ for (const [method, path] of [
   ['GET', '/check/report'],
   ['GET', '/api/mod/cases'],
   ['POST', '/api/staff/refunds'],
+  // the same route behind an encoded slash, which the proxy and the account server would read differently
+  ['GET', '/api/mod/cases/..%2f..%2fme'],
 ]) {
   const { status } = await fetch(`http://uz3d-web:81${path}`, { method });
   if (status !== 404) wrong.push(`through the tunnel's port ${path} is there: ${status}`);
