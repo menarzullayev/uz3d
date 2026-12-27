@@ -27,7 +27,10 @@ esac
 for a in "$@"; do case "$a" in uz3d-app:*) [ "$1" = run ] && echo "\${a#uz3d-app:}" > ${unix(dir)}/running ;; esac; done
 exit 0`,
   );
-  stub('curl', `grep -qx "$(cat ${unix(dir)}/running)" ${unix(dir)}/bad 2>/dev/null && exit 22; echo '{"failures":0}'`);
+  stub(
+    'curl',
+    `echo "curl $*" >> ${log}\ngrep -qx "$(cat ${unix(dir)}/running)" ${unix(dir)}/bad 2>/dev/null && exit 22; echo '{"failures":0}'`,
+  );
   stub('python3', `echo "migrate $*" >> ${log}`);
   stub('ip', 'echo "1.1.1.1 via 192.0.2.1 dev eth0 src 192.0.2.2 uid 1000"');
   stub('sleep', 'exit 0');
@@ -87,6 +90,16 @@ test('the database is saved before it is changed, and only our containers are to
     [],
   );
   assert.match(calls, /--publish 192\.0\.2\.2:8480:80/);
+});
+
+test('healthy means a browser can sign in: the account service is told the page’s address', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  assert.match(s.read('api.env'), /^API_CORS_ORIGINS=http:\/\/192\.0\.2\.2:8480$/m);
+  assert.match(
+    s.calls(),
+    /curl .*-X POST -H Origin: http:\/\/192\.0\.2\.2:8480 http:\/\/192\.0\.2\.2:8480\/api\/auth\/guest/,
+  );
 });
 
 test('a rollback with nothing to go back to says so and changes nothing', (t) => {

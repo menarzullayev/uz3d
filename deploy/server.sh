@@ -34,7 +34,10 @@ environment() {
   db="DATABASE_URL=postgres://postgres:$password@uz3d-db:5432/uz3d"
   umask 077
   printf '%s\n' "$db" GAME_HOST=0.0.0.0 GAME_PORT=4500 GAME_ADDRESS_HEADER=x-forwarded-for "TICKET_PUBLIC_KEY=$public" > game.env
-  printf '%s\n' "$db" API_HOST=0.0.0.0 API_PORT=4600 "TICKET_PRIVATE_KEY=$private" > api.env
+  # A browser names the page it posts from, and the account service refuses one it does not know. Behind the proxy
+  # everybody is one address to it, so the limit on new guests per address is raised.
+  printf '%s\n' "$db" API_HOST=0.0.0.0 API_PORT=4600 "TICKET_PRIVATE_KEY=$private" "API_CORS_ORIGINS=$url" \
+    API_GUEST_LIMIT=300 > api.env
 }
 
 networks() {
@@ -81,7 +84,9 @@ healthy() {
   while [ "$i" -lt "${UZ3D_HEALTH_TRIES:-60}" ]; do
     if curl -fs -m 3 -o /dev/null "$url/" && curl -fs -m 3 -o /dev/null "$url/api/health" &&
       curl -fs -m 3 -o /dev/null "$url/assets/city/prototype/scene.json" &&
-      curl -fs -m 3 "$url/health/game" | grep -q '"failures":0'; then
+      curl -fs -m 3 "$url/health/game" | grep -q '"failures":0' &&
+      # what a browser does first: "does it answer" is not "can a player get in"
+      curl -fs -m 3 -o /dev/null -X POST -H "Origin: $url" "$url/api/auth/guest"; then
       return 0
     fi
     i=$((i + 1))
