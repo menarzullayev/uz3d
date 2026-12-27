@@ -558,10 +558,10 @@ export function createPlay(o: PlayOptions) {
     /** An offence the traffic saw this player commit. */
     fine(id: number, offence: Offence, now: number) {
       const seat = seats.get(id);
-      const due = seat && fines(seat.player, offence, now);
+      const due = seat && fines(seat.player, offence, now, seat.progress.xp);
       if (!due) return;
       const money = due.rows.length ? settled(seat, due, {}) : [];
-      o.send(id, [...money, { type: 'fine', kind: offence.kind, amount: due.amount }]);
+      o.send(id, [...money, { type: 'fine', kind: offence.kind, amount: due.amount, ...(due.hint && { hint: true }) }]);
     },
     /** For the server, before it dresses a car in a colour a client asks for. */
     mayPaint: shop.mayPaint,

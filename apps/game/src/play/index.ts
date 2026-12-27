@@ -169,8 +169,9 @@ const play: GameFeature = {
     // Looked up here: the traffic may start after this feature, and the game goes on without it.
     if (!watching) {
       const violations = server.find('violations');
-      violations?.on((v, p) => rules?.fine(p.body.id, v, server.now()));
+      // Marked first: a service that throws here must not stop every later tick at this line.
       watching = !!violations;
+      violations?.on((v, p) => rules?.fine(p.body.id, v, server.now()));
     }
     if (now - tried < 5000) return;
     tried = now;

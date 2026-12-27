@@ -199,6 +199,7 @@ export default {
   'play.offence.red-light': 'Qizil çiroqda ötdingiz',
   'play.offence.speed': 'Tezlikni oşirdingiz',
   'play.offence.wrong-way': 'Qarama-qarşi yöldan yurdingiz',
+  'play.fine.hint': '{what}. Yangi haydovçidan jarima olinmaydi, keyingi safar ehtiyot böling.',
   'play.fine.paid': '{what}. Jarima: {amount} söm.',
   'play.fine.warned': '{what}. Bu safar jarima olinmadi.',
   'play.level': '{level}-daraja',

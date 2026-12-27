@@ -12,7 +12,12 @@ test('an offence of the traffic costs the driver money', async () => {
   let subscribed = 0;
   const services: Record<string, unknown> = {
     saves: {
-      load: async () => ({ balance: 100_000, progress: newProgress(), album: { found: [], photos: [] } }),
+      // Past the first hour, so fines are taken.
+      load: async () => ({
+        balance: 100_000,
+        progress: { ...newProgress(), xp: FINES.newcomerXp },
+        album: { found: [], photos: [] },
+      }),
       deeds: async () => [],
       store: () => {},
     },

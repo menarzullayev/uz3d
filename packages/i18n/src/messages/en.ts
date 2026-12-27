@@ -201,6 +201,7 @@ export default {
   'play.offence.red-light': 'You ran a red light',
   'play.offence.speed': 'You were speeding',
   'play.offence.wrong-way': 'You drove the wrong way',
+  'play.fine.hint': '{what}. New drivers are not fined; take care next time.',
   'play.fine.paid': '{what}. Fine: {amount} soum.',
   'play.fine.warned': '{what}. No fine this time.',
   'play.level': 'Level {level}',
