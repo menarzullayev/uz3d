@@ -28,8 +28,8 @@ interface Street {
   kind: string;
   lanes: [number, number];
   width: number;
-  line: number[];
-  y?: number[];
+  line: ArrayLike<number>;
+  y?: ArrayLike<number>;
 }
 /** Streets to start on: not motorways, not yards. */
 const KINDS = new Set(['primary', 'secondary', 'tertiary', 'residential', 'unclassified']);
@@ -53,7 +53,7 @@ export function streetSpawn(roads: Street[]): Spawn | undefined {
     let k = 0;
     let left = long / 2;
     for (; k < lengths.length - 1 && left > lengths[k]; k++) left -= lengths[k];
-    const [ax, az, bx, bz] = r.line.slice(2 * k, 2 * k + 4);
+    const [ax, az, bx, bz] = [r.line[2 * k], r.line[2 * k + 1], r.line[2 * k + 2], r.line[2 * k + 3]];
     const t = lengths[k] ? left / lengths[k] : 0;
     const x = ax + (bx - ax) * t;
     const z = az + (bz - az) * t;

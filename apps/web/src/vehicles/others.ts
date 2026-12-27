@@ -1,7 +1,6 @@
 // The cars of everybody else (other players, parked ones, the server's traffic) and the lamps of all of them.
 import { Flag, MAX_SEEN } from '@uz3d/core';
-import { rideOf } from '@uz3d/core/physics';
-import { VEHICLES, type VehicleKey } from '@uz3d/core/physics/vehicles';
+import { rideOf, VEHICLES, type VehicleKey } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
 import type { Fleet } from './fleet.ts';

@@ -2,7 +2,23 @@
 // and engine forces are our own. Metres, seconds, y up, the car looks along +z at yaw 0, positive steer = left.
 import RAPIER from '@dimforge/rapier3d-deterministic-compat';
 import { decks, inside, LIFT, type Mesh, type PhysicsTile, type Sunk, surface, terrain } from './physics/terrain.ts';
-import { aero, engine, lock, rolling, VEHICLES, type VehicleKey, type VehicleSpec } from './physics/vehicles.ts';
+import {
+  aero,
+  engine,
+  lock,
+  REST,
+  rideFor,
+  rideOf,
+  rolling,
+  SAG,
+  STIFFNESS,
+  VEHICLES,
+  type VehicleKey,
+  type VehicleSpec,
+} from './physics/vehicles.ts';
+
+export { rideOf };
+
 import { TILE } from './tile.ts';
 
 export type { PhysicsTile };
@@ -72,9 +88,6 @@ export interface Physics {
 }
 
 const G = 9.81,
-  REST = 0.3,
-  STIFFNESS = 34,
-  SAG = G / (4 * STIFFNESS),
   clamp = (v: number, l: number, h: number) => Math.min(h, Math.max(l, v));
 const quat = (yaw: number): Pose['q'] => [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
 
@@ -87,10 +100,6 @@ const TERRAIN = 0x0002ffff,
   ALL = 0xffffffff,
   UNDER = 0x0001fffd,
   FIT = 0x0001fff9;
-
-/** Height of the body origin of a vehicle above the road at standstill: what a position sent to others includes. */
-export const rideOf = (model: VehicleKey) => rideFor(VEHICLES[model].wheel);
-const rideFor = (wheel: number) => 0.05 + REST - SAG + wheel;
 
 const trafficHalf = (L: Level, k: number): [number, number, number] =>
   L.trafficSize ? [L.trafficSize[3 * k], L.trafficSize[3 * k + 1], L.trafficSize[3 * k + 2]] : [0.86, 1.5, 2.15];

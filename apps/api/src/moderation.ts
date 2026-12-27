@@ -24,7 +24,7 @@ import { network } from '@uz3d/game/network';
 import type { FastifyRequest } from 'fastify';
 import { type Kysely, sql } from 'kysely';
 import { z } from 'zod';
-import { activeSanction, Current, type Session, SessionGuard } from './auth.ts';
+import { activeSanction, Current, may, type Session, SessionGuard } from './auth.ts';
 import { Db, type Tables } from './db.ts';
 import { Limit } from './limit.ts';
 
@@ -247,26 +247,6 @@ export class Moderation {
     });
   }
 
-  /** A real, open account with the permission; anything else about it (region, a second factor) refuses. */
-  private async may(q: Kysely<Tables>, s: Session, permission: string): Promise<void> {
-    const found = await q
-      .selectFrom('iam.account_role as r')
-      .innerJoin('iam.account as a', 'a.id', 'r.account_id')
-      .innerJoin('iam.role_permission as rp', 'rp.role_id', 'r.role_id')
-      .innerJoin('iam.permission as p', 'p.id', 'rp.permission_id')
-      .select('r.id')
-      .where('r.account_id', '=', s.account)
-      .where('a.state', '=', 'active')
-      .where('r.admin_unit_id', 'is', null)
-      .where('p.code', '=', permission)
-      .where(
-        sql<boolean>`(p.mfa_within is null or exists
-          (select 1 from iam.session x where x.id = ${s.id} and x.mfa_at > now() - p.mfa_within))`,
-      )
-      .executeTakeFirst();
-    if (!found || (await activeSanction(q, s.account))) throw new ForbiddenException();
-  }
-
   private audit(
     q: Kysely<Tables>,
     s: Session,
@@ -290,7 +270,7 @@ export class Moderation {
   }
 
   async cases(s: Session, state: string, page: number, ip: string) {
-    await this.may(this.db.q, s, 'moderation.read');
+    await may(this.db.q, s, 'moderation.read');
     // looking is logged as well: these are other people's quarrels
     await this.audit(this.db.q, s, 'moderation.list', 'moderation_case', null, { state, page }, ip);
     return (
@@ -328,7 +308,7 @@ export class Moderation {
   }
 
   async one(s: Session, id: string, ip: string) {
-    await this.may(this.db.q, s, 'moderation.read');
+    await may(this.db.q, s, 'moderation.read');
     await this.audit(this.db.q, s, 'moderation.view', 'moderation_case', id, {}, ip);
     const found = await this.db.q
       .selectFrom('social.moderation_case as c')
@@ -362,7 +342,7 @@ export class Moderation {
   /** Closes an open case: with a sanction, or with nothing when the reports do not hold. */
   decide(s: Session, id: string, d: z.infer<typeof DECIDE>, ip: string): Promise<{ sanction?: string }> {
     return this.db.q.transaction().execute(async (q) => {
-      await this.may(q, s, 'moderation.decide');
+      await may(q, s, 'moderation.decide');
       // only one of two moderators deciding at once gets the row
       const c = await q
         .updateTable('social.moderation_case')
@@ -397,7 +377,7 @@ export class Moderation {
   }
 
   async appeals(s: Session, ip: string) {
-    await this.may(this.db.q, s, 'moderation.read');
+    await may(this.db.q, s, 'moderation.read');
     await this.audit(this.db.q, s, 'moderation.list', 'appeal', null, {}, ip);
     return this.db.q
       .selectFrom('social.appeal as a')
@@ -420,7 +400,7 @@ export class Moderation {
 
   decideAppeal(s: Session, id: string, state: 'upheld' | 'overturned', ip: string): Promise<void> {
     return this.db.q.transaction().execute(async (q) => {
-      await this.may(q, s, 'moderation.decide');
+      await may(q, s, 'moderation.decide');
       const a = await q
         .updateTable('social.appeal')
         .set({ state, decided_by: s.account })

@@ -41,3 +41,5 @@ Models, textures, sounds and city tiles are not in the repository. They are read
 - Branches are `<team>/<topic>`. A team changes only its own paths, see `OWNERS.json`. Shared contracts change through `core/...`.
 - Every change needs a test that fails without it. Text shown to players goes through translations, never straight into code.
 - `main` always runs.
+- The game draws the whole city from tiles, which are not in the repository: `pnpm --filter @uz3d/pipeline-city sources`, then `terrain`,
+  `roads`, `areas`, `buildings` and `tiles`. `?world=prototype` draws the small flat city, which the tests use.
