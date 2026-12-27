@@ -153,7 +153,7 @@ export default {
   'chat.someone': 'A player',
   'chat.guest': 'Guest',
   'chat.act': 'Report or block',
-  'chat.age': 'Say your age before you write. Your words are kept.',
+  'chat.age': 'Say your age first.',
   'chat.age.say': 'Say my age',
   'chat.muted': 'You cannot write now: your penalty is not over.',
   'chat.offline': 'No connection: the message was not sent.',

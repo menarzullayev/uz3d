@@ -127,6 +127,13 @@ test('what the server will not take comes back, with the reason outside the list
   assert.equal(parts.input.value, '');
   assert.equal(parts.form.hidden, true);
   assert.equal(parts.note.textContent, 'age first');
+
+  // nor does a line that was on its way when the connection was lost
+  say('lost on the way');
+  chat.hush();
+  assert.equal(parts.note.textContent, '');
+  chat.refuse('age first');
+  assert.equal(parts.input.value, '');
 });
 
 test("a line that can be reported is a button, out of the Tab key's way once it is out of sight", (t: TestContext) => {

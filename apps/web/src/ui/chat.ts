@@ -169,8 +169,11 @@ export function createChat(parts: ChatParts, send: (text: string) => boolean, lo
 
   return {
     hear,
-    /** The game has nothing more to say: the line to the server is a new one. */
-    hush: () => tell(''),
+    /** The line to the server is a new one: the game has nothing more to say, and nothing is awaited from the old. */
+    hush() {
+      pending = '';
+      tell('');
+    },
     /** The server would not take what was said: it says why, and the words come back to the field. */
     refuse(why: string, offer?: Offer) {
       if (pending) {

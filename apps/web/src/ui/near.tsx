@@ -78,7 +78,7 @@ function Near({ lang, account, list, chat, onClose }: Props) {
       const body = String(form.get('body')).trim();
       const reply = await account.request('POST', '/reports', {
         player,
-        // the server adds the words themselves to a report about a message
+        // the words are for the server to add (`srv`): a reporter who sent them could make them up
         subject: chat ? 'message' : category === 'cheating' ? 'cheating' : 'behaviour',
         category,
         ...(body && { body }),

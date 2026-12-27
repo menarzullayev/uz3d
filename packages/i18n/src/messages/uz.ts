@@ -151,7 +151,7 @@ export default {
   'chat.someone': 'Öyinçi',
   'chat.guest': 'Mehmon',
   'chat.act': 'Şikoyat qiliş yoki bloklaş',
-  'chat.age': 'Yozişdan avval yoşingizni ayting. Yozganingiz saqlandi.',
+  'chat.age': 'Avval yoşingizni ayting.',
   'chat.age.say': 'Yoşni aytiş',
   'chat.muted': 'Hozir yoza olmaysiz: jazo muddati tugamagan.',
   'chat.offline': 'Aloqa yöq: xabar yuborilmadi.',
