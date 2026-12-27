@@ -368,24 +368,50 @@ const enter = async (line: Awaited<ReturnType<typeof connect>>) => {
   await until(() => line.slow.find((m) => m.type === 'welcome'), 'welcome');
 };
 
-test('lines that say nothing cannot keep anybody out: the oldest of them goes', async () => {
-  const s = await startServer({ ...plain, silent: { address: 2, network: 3, all: 4 }, addressHeader: 'x-real-ip' });
-  const from = (ip: string) => connect(s.port, { 'x-real-ip': ip });
+const through = (port: number) => (ip: string) => connect(port, { 'x-real-ip': ip });
+
+test('while the door is not crowded nobody is turned away', async () => {
+  const s = await startServer({ ...plain, silent: { address: 1, network: 1, all: 100 }, addressHeader: 'x-real-ip' });
+  const lines = [];
+  for (let i = 0; i < 5; i++) lines.push(await through(s.port)('192.0.2.1'));
+  for (const line of lines) await enter(line);
+  assert.ok(lines.every(open));
+  await s.stop();
+});
+
+test('at a crowded door a newcomer waits, rather than a line that may be about to speak is cut', async () => {
+  const silent = { address: 2, network: 3, all: 8, grace: 1000 };
+  const s = await startServer({ ...plain, silent, addressHeader: 'x-real-ip' });
+  const from = through(s.port);
   const player = await from('192.0.2.1');
   await enter(player);
-  const [a, b, c] = [await from('192.0.2.1'), await from('192.0.2.1'), await from('192.0.2.1')];
-  await until(() => shut(a), 'the oldest of one address');
-  assert.ok(open(b) && open(c));
-  const [d, e] = [await from('192.0.2.2'), await from('192.0.2.3')];
-  await until(() => shut(b), 'the oldest of one network');
-  assert.ok(open(c) && open(d));
-  const [f, g] = [await from('198.51.100.1'), await from('203.0.113.1')];
-  await until(() => shut(c), 'the oldest at the door');
-  // whoever comes now still gets in, and who is in stays
-  const late = await from('2001:db8::1');
+  const [a, b] = [await from('192.0.2.1'), await from('192.0.2.1')];
+  const others = [await from('198.51.100.1'), await from('203.0.113.1')];
+  await assert.rejects(from('192.0.2.1'), 'the address is at its share');
+  const c = await from('192.0.2.2');
+  await assert.rejects(from('192.0.2.3'), 'the network is at its share');
+  assert.ok([a, b, c, ...others].every(open), 'nobody was cut off');
+  await new Promise((done) => setTimeout(done, 1100));
+  // by now they are not about to speak: the oldest of the share makes way, and who is in stays
+  await enter(await from('192.0.2.1'));
+  await until(() => shut(a), 'the oldest of the address');
+  await from('192.0.2.1');
+  await from('192.0.2.3');
+  await until(() => shut(b), 'the oldest of the network');
+  assert.ok([player, c, ...others].every(open));
+  await s.stop();
+});
+
+test('a full door makes room at the most crowded network first', async () => {
+  const s = await startServer({ ...plain, silent: { all: 4 }, addressHeader: 'x-real-ip' });
+  const from = through(s.port);
+  const lone = await from('198.51.100.1');
+  const [a, b, c] = [await from('192.0.2.1'), await from('192.0.2.2'), await from('192.0.2.3')];
+  const late = await from('203.0.113.1');
+  await until(() => shut(a), 'the oldest of the crowded network');
   await enter(late);
-  await until(() => shut(d), 'the newcomer took its place');
-  assert.ok([player, e, f, g, late].every(open));
+  await enter(lone);
+  assert.ok([lone, b, c, late].every(open), 'the oldest line of all was left alone');
   await s.stop();
 });
 

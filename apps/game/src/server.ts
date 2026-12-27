@@ -37,10 +37,12 @@ export interface Options {
   /** Lines from one address that have said hello. A school, or a whole provider, shares one, so not one per person. */
   maxPerAddress?: number;
   /**
-   * Lines that have not said hello yet, from one address, one network (/24, IPv6 /48) and everybody. Over a share the
-   * oldest of them is dropped and the newcomer stays: a real client says hello at once.
+   * Lines that have not said hello yet, from one address, one network (/24, IPv6 /48) and everybody. Below half of
+   * `all` nobody is turned away. Above it a newcomer over a share is refused (the client tries again), unless that
+   * share's oldest line has been silent for longer than `grace`: a real client says hello at once. At `all` the oldest
+   * line of the most crowded network makes way.
    */
-  silent?: { address?: number; network?: number; all?: number };
+  silent?: { address?: number; network?: number; all?: number; grace?: number };
   /**
    * Header that carries the visitor's address when a trusted proxy stands in front, best one the proxy overwrites
    * (`cf-connecting-ip`). Of a list only the last entry counts: the ones before it are written by the visitor.
@@ -92,7 +94,7 @@ const guest = async (): Promise<Identity> => ({
 export async function startServer(o: Options) {
   const identify = o.identify ?? guest;
   const maxPerAddress = o.maxPerAddress ?? 40;
-  const share = { address: 10, network: 60, all: 300, ...o.silent };
+  const share = { address: 10, network: 60, all: 300, grace: 3000, ...o.silent };
   const helloWithin = o.helloWithin ?? 10_000;
   const hookWithin = o.hookWithin ?? 5000;
   const world = new World();
@@ -179,15 +181,35 @@ export async function startServer(o: Options) {
     send(ws, { type: 'error', code });
     ws.end(1000, code);
   };
-  const crowded = (most: number, same: (c: Client) => boolean) => {
-    let n = 0;
+  /** Whether a new line may stand at the door; closes an older one for it where that is right. */
+  const admit = (address: string, block: string, time: number) => {
+    if (silent.size < share.all / 2) return true;
+    let own = 0;
     let oldest: Socket | undefined;
-    for (const ws of silent)
-      if (same(ws.getUserData())) {
-        n++;
+    /** Silent lines of each network and the oldest of them. */
+    const networks = new Map<string, { n: number; oldest: Socket }>();
+    for (const ws of silent) {
+      const c = ws.getUserData();
+      const found = networks.get(c.block);
+      if (found) found.n++;
+      else networks.set(c.block, { n: 1, oldest: ws });
+      if (c.address === address) {
+        own++;
         oldest ??= ws;
       }
-    if (n > most) oldest!.close();
+    }
+    const near = networks.get(block);
+    const over = own >= share.address ? oldest : near && near.n >= share.network ? near.oldest : undefined;
+    if (over) {
+      // one that may be about to speak is not cut off for one that just came
+      if (time - over.getUserData().opened <= share.grace) return false;
+      over.close();
+    } else if (silent.size >= share.all) {
+      let most: { n: number; oldest: Socket } | undefined;
+      for (const x of networks.values()) if (!most || x.n > most.n) most = x;
+      most?.oldest.close();
+    }
+    return true;
   };
   const hello = async (ws: Socket, c: Client, m: Extract<SlowFromClient, { type: 'hello' }>) => {
     if (c.state !== 'new') return void send(ws, { type: 'error', code: 'already-in' });
@@ -282,10 +304,16 @@ export async function startServer(o: Options) {
         return;
       }
       const wide = network(ip, 48);
+      const block = wide.includes('.') ? wide.slice(0, wide.lastIndexOf('.')) : wide;
+      const opened = clock();
+      if (!admit(address, block, opened)) {
+        res.writeStatus('429 Too Many Requests').end();
+        return;
+      }
       const data: Client = {
         address,
-        block: wide.includes('.') ? wide.slice(0, wide.lastIndexOf('.')) : wide,
-        opened: clock(),
+        block,
+        opened,
         state: 'new',
         over: () => {},
         joined: Promise.resolve(),
@@ -303,12 +331,8 @@ export async function startServer(o: Options) {
       );
     },
     open(ws) {
-      const { address, block } = ws.getUserData();
       sockets.add(ws);
       silent.add(ws);
-      crowded(share.address, (c) => c.address === address);
-      crowded(share.network, (c) => c.block === block);
-      crowded(share.all, () => true);
     },
     message(ws, raw) {
       const c = ws.getUserData();
