@@ -79,6 +79,9 @@ test('a painted street carries its lanes, has kerbs that stop at junctions, and 
   const bridge = roadMeshes(flat, [road('5', '6', [20, 100, 80, 100], { bridge: true, y: [8, 8] })], 0);
   const lows = bridge.get('roads 0/0_0')?.position.filter((_, i) => i % 3 === 1) ?? [];
   assert.ok(Math.min(...lows) < 0, 'pillars reach the ground');
+  // Colours are bytes: a fraction would be cut to black. Asphalt, the darkest, is 10.
+  assert.ok(Math.min(...mesh.color) >= 10 && Math.max(...mesh.color) > 150);
+  assert.ok(Math.min(...(bridge.get('roads 0/0_0')?.color ?? [0])) >= 10);
 });
 
 test('a place is clear when no carriageway runs there, over bridges aside', () => {

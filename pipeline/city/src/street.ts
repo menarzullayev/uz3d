@@ -1,5 +1,5 @@
 /** Geometry of what lies on and beside a carriageway: kerbs, ditches, zebra bars and bridge decks, in city metres. */
-import { type Color, type Point, sides } from './mesh.ts';
+import { type Color, type Point, rgb, sides } from './mesh.ts';
 
 export interface Face {
   points: Point[];
@@ -10,10 +10,10 @@ export interface Face {
 /** Height of the ground at a place. */
 type Ground = (x: number, z: number) => number;
 
-const KERB: Color = [0.42, 0.42, 0.4];
-const DITCH: Color = [0.05, 0.065, 0.05];
-const PAINT: Color = [0.72, 0.72, 0.7];
-const CONCRETE: Color = [0.33, 0.32, 0.3];
+const KERB = rgb('aba9a1');
+const DITCH = rgb('35473c');
+const PAINT = rgb('d6d6d0');
+const CONCRETE = rgb('8f8b83');
 
 /** A zebra crossing: its middle, the direction of the road under it and the width of that road. */
 export type Zebra = [x: number, z: number, ux: number, uz: number, width: number];

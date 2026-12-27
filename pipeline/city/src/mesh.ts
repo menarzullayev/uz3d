@@ -75,7 +75,7 @@ export class Mesh {
 }
 
 /** Colours are written as seen on screen; the files store them linear. */
-const rgb = (hex: string): Color =>
+export const rgb = (hex: string): Color =>
   [0, 2, 4].map((i) => Math.round(255 * (Number.parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2)) as Color;
 const colors = (...hex: string[]) => hex.map(rgb);
 
