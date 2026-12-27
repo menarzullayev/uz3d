@@ -16,6 +16,8 @@ export interface Way {
   metres: number;
   /** x, z, x, z, ... from start to end. */
   line: number[];
+  /** Height of the road at each point of the line, where the streets carry heights: a bridge is above the ground. */
+  heights?: number[];
 }
 /** All a job needs to know of the streets. */
 export interface Streets {
@@ -187,6 +189,7 @@ interface Start {
   metres: number;
   x: number;
   z: number;
+  y: number;
 }
 
 /**
@@ -249,11 +252,18 @@ function router(g: Graph) {
       const at = pop();
       if (at === to) {
         const line = [g.x[to], g.z[to]];
+        const heights = [g.y[to]];
         let i = to;
-        for (; prev[i] >= 0; i = prev[i]) line.unshift(g.x[prev[i]], g.z[prev[i]]);
-        const { x, z } = starts[first[i]];
-        if (Math.hypot(x - g.x[i], z - g.z[i]) > 0.5) line.unshift(x, z);
-        return { metres: dist[to], line };
+        for (; prev[i] >= 0; i = prev[i]) {
+          line.unshift(g.x[prev[i]], g.z[prev[i]]);
+          heights.unshift(g.y[prev[i]]);
+        }
+        const { x, z, y } = starts[first[i]];
+        if (Math.hypot(x - g.x[i], z - g.z[i]) > 0.5) {
+          line.unshift(x, z);
+          heights.unshift(y);
+        }
+        return heights.some(Number.isNaN) ? { metres: dist[to], line } : { metres: dist[to], line, heights };
       }
       if (closed[at] === search) continue;
       closed[at] = search;
@@ -326,7 +336,7 @@ export function streetsOf(roads: Road[]): Streets {
           best = off;
           starts = [];
         }
-        if (off <= best + 0.5) starts.push({ node: b, metres: m * (1 - t), x, z });
+        if (off <= best + 0.5) starts.push({ node: b, metres: m * (1 - t), x, z, y: g.y[a] + (g.y[b] - g.y[a]) * t });
       }
     });
     return starts;

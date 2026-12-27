@@ -156,3 +156,13 @@ test('the city file: only drivable roads, lanes give the direction, junctions su
     { line: [0, 0, 0, 5] },
   ]);
 });
+
+test('a way carries the height of each of its points, the joined one too, where the streets have them', () => {
+  const hilly = streetsOf([{ line: [0, 0, 100, 0, 100, 100], y: [0, 10, 30] }]);
+  assert.deepEqual(hilly.way([50, 1], [100, 100]), {
+    metres: 150,
+    line: [50, 0, 100, 0, 100, 100],
+    heights: [5, 10, 30],
+  });
+  assert.equal(streetsOf([{ line: [0, 0, 100, 0] }]).way([50, 0], [100, 0])!.heights, undefined);
+});
