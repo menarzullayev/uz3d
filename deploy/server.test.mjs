@@ -27,8 +27,8 @@ for a in "$@"; do case "$a" in uz3d-app:*) if [ "$1" = run ]; then
 fi ;; esac; done
 case "$*" in
   *"exec uz3d-db pg_dump"*) [ -f ${unix(dir)}/no-dump ] && { echo half; exit 1; }; echo dump ;;
-  # who the server's login is: the superuser says so, as the database would
-  "run --rm --network uz3d-int --env-file "*) case "$(cat "$6")" in *//postgres:*) echo t ;; *) echo f ;; esac ;;
+  # the check of a server's login: what the container would run is run here, with the psql below
+  "run --rm --network uz3d-int --env-file "*) export "$(grep '^DATABASE_URL=' "$6")"; sh -c "\${10}"; exit ;;
   # as with no such container; a stand-in can also be told to fail the address check or the second network
   "stop "*uz3d-tunnel*) exit 1 ;;
   "run --rm -i "*) [ -f ${unix(dir)}/bad-addresses ] && exit 1 ;;
@@ -48,6 +48,13 @@ case "$*" in
   *"exec -i uz3d-db psql"*) cat >> ${log} ;;
 esac
 exit 0`,
+  );
+  // the superuser says so, as the database would; who asked, and with what password, is noted apart from the commands
+  stub(
+    'psql',
+    `echo "psql $*" >> ${log}
+echo "$PGUSER $PGPASSWORD" >> ${unix(dir)}/asked
+[ "$PGUSER" = postgres ] && echo t || echo f`,
   );
   // Signing in as a browser does also needs the account service to know the page's address.
   stub(
@@ -189,7 +196,10 @@ test('each server logs in to the database as its own role, with a password new a
     assert.match(s.read('game.env'), new RegExp(`^DATABASE_URL=postgres://uz3d_game:${game}@uz3d-db:5432/uz3d$`, 'm'));
     assert.match(s.calls(), new RegExp(`^alter role uz3d_api login password '${api}';$`, 'm'));
     assert.match(s.calls(), new RegExp(`^alter role uz3d_game login password '${game}';$`, 'm'));
-    assert.doesNotMatch(s.calls(), new RegExp(`^docker .*(${api}|${game})`, 'm'), 'no password in a command');
+    assert.doesNotMatch(s.calls(), new RegExp(`^(docker|psql) .*(${api}|${game})`, 'm'), 'no password in a command');
+    const asked = s.read('../asked');
+    assert.match(asked, new RegExp(`^uz3d_api ${api}$`, 'm'), 'checked with the login the server will use');
+    assert.match(asked, new RegExp(`^uz3d_game ${game}$`, 'm'));
     return [api, game];
   };
   assert.equal(s.run('up', 'aaa').code, 0);

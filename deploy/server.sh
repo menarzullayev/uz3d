@@ -78,8 +78,13 @@ logins() {
 # very login the server will use, so a password the database does not take is found here too.
 ordinary() {
   for file in api.env game.env; do
-    said=$(docker run --rm --network uz3d-int --env-file "$file" uz3d-pg:18 \
-      sh -c 'psql "$DATABASE_URL" -Atc "select rolsuper from pg_roles where rolname = current_user"') || said=
+    # the login reaches psql by its environment: every user of the computer can read the arguments of a process, and
+    # reach the database's address. Name and password are hex or plain words: nothing to unescape.
+    said=$(docker run --rm --network uz3d-int --env-file "$file" uz3d-pg:18 sh -c '
+      login=${DATABASE_URL#*//}
+      login=${login%@*}
+      PGUSER=${login%%:*} PGPASSWORD=${login#*:} \
+        psql -h uz3d-db -d uz3d -Atc "select rolsuper from pg_roles where rolname = current_user"') || said=
     [ "$said" = f ] || {
       echo "$file: the database login is a superuser's, or does not work: the servers are not started" >&2
       return 1
