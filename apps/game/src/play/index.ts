@@ -9,6 +9,7 @@ import { assetsDir } from '../../../../tools/home.mjs';
 import type { GameCtx, GameFeature, Player } from '../feature.ts';
 import { roadGraph } from '../roadgraph.ts';
 import type { Saves } from '../save/saves.ts';
+import { cityBuildings } from './buildings.ts';
 
 /** Drivable streets of the prototype city file: [width, 0 = for cars, points], everything in decimetres. */
 export function prototypeRoads(json: string): Road[] {
@@ -70,7 +71,6 @@ const play: GameFeature = {
     const read = (...file: string[]) => readFileSync(path.join(assetsDir() as string, ...file), 'utf8');
     // Jobs must lie on what the client shows: the small prototype, unless the server is started for the whole city.
     const whole = (process.env.GAME_CITY ?? 'prototype') !== 'prototype';
-    // shortcut: buildings are still the prototype's; take them from the logic tiles when the whole city is shown.
     const city = read('city', 'prototype', 'scene.json');
     const streets = streetsOf(
       whole
@@ -79,9 +79,14 @@ const play: GameFeature = {
           )
         : prototypeRoads(city),
     );
-    const buildings = prototypeBuildings(city);
+    const tiled = whole ? cityBuildings(assetsDir() as string) : undefined;
+    const buildings = tiled ?? prototypeBuildings(city);
     open = async () => {
       const deeds = await saves?.deeds();
+      // Not waited for: it reads the whole city, and only where owned buildings are shown depends on it.
+      tiled
+        ?.find((deeds ?? []).map((d) => d.building))
+        .catch((e) => console.error('play: the city could not be read,', e));
       rules ??= createPlay({
         store: saves?.store,
         deeds,

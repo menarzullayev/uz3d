@@ -33,10 +33,12 @@ interface MenuProps {
   sound: Sound;
   /** Not there when the game has no account service. */
   account: (() => void) | undefined;
+  /** The players around; not there without the account service or the line. */
+  near: (() => void) | undefined;
   onClose(): void;
 }
 
-function Menu({ lang, sound, account, onClose }: MenuProps) {
+function Menu({ lang, sound, account, near, onClose }: MenuProps) {
   const t = (key: Key) => translate(lang, key);
   // the city, the car and every text are built at start: a new choice is a new start
   const restart = (name: 'lang' | 'tier', value: string) => {
@@ -78,18 +80,27 @@ function Menu({ lang, sound, account, onClose }: MenuProps) {
           />
         </label>
       )}
-      {account && (
-        <button
-          type="button"
-          className="uz-btn"
-          onClick={(e) => {
-            // closed first, at once: only one window is opened at a time
-            e.currentTarget.closest('dialog')!.close();
-            account();
-          }}
-        >
-          {t('account.title')}
-        </button>
+      {(
+        [
+          [account, 'account.title'],
+          [near, 'near.title'],
+        ] as const
+      ).map(
+        ([open, title]) =>
+          open && (
+            <button
+              key={title}
+              type="button"
+              className="uz-btn"
+              onClick={(e) => {
+                // closed first, at once: only one window is opened at a time
+                e.currentTarget.closest('dialog')!.close();
+                open();
+              }}
+            >
+              {t(title)}
+            </button>
+          ),
       )}
       <h3>{t('menu.driving')}</h3>
       {driving.map((key) => (
@@ -99,6 +110,6 @@ function Menu({ lang, sound, account, onClose }: MenuProps) {
   );
 }
 
-export function openMenu(lang: Lang, sound: Sound, account?: () => void): void {
-  show((close) => <Menu lang={lang} sound={sound} account={account} onClose={close} />);
+export function openMenu(lang: Lang, sound: Sound, account?: () => void, near?: () => void): void {
+  show((close) => <Menu lang={lang} sound={sound} account={account} near={near} onClose={close} />);
 }
