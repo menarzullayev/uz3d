@@ -7,7 +7,7 @@ import { Sheet, show } from './sheet.tsx';
 import type { Spot, Waypoint } from './waypoint.ts';
 
 /** A tap this close to a sight's dot, in screen pixels, means the sight. */
-const TAP = 22;
+const TAP = 16;
 
 interface Props {
   lang: Lang;
@@ -22,6 +22,7 @@ function CityMap({ lang, city, car, waypoint, onClose }: Props) {
   const t = (key: Key, values?: Params) => translate(lang, key, values);
   const [typed, setTyped] = useState('');
   const [target, setTarget] = useState(waypoint.target);
+  const [here, setHere] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const { picture, scale, minX, minZ } = city;
@@ -33,8 +34,9 @@ function CityMap({ lang, city, car, waypoint, onClose }: Props) {
     (p) => p.x >= minX && p.x <= minX + picture.width / scale && p.z >= minZ && p.z <= minZ + picture.height / scale,
   );
   const mark = (spot: Spot | undefined, reach?: number) => {
-    waypoint.set(spot, car.x, car.z, reach);
-    setTarget(spot);
+    const stands = waypoint.set(spot, car.x, car.z, reach);
+    setTarget(waypoint.target);
+    setHere(spot !== undefined && !stands);
   };
   const chosen = (p: { x: number; z: number }) => target?.[0] === p.x && target[1] === p.z;
   // north up; `at` gives the pixels of a place on a square of `size`, `k` is pixels for a metre
@@ -132,8 +134,9 @@ function CityMap({ lang, city, car, waypoint, onClose }: Props) {
             const box = e.currentTarget.getBoundingClientRect();
             const { left, top, k, at } = view(box.width);
             const [tapX, tapY] = [e.clientX - box.left, e.clientY - box.top];
-            const near = places.find((p) => Math.hypot(at(p.x, p.z)[0] - tapX, at(p.x, p.z)[1] - tapY) < TAP);
-            if (near) mark([near.x, near.z], near.reach);
+            const off = (p: { x: number; z: number }) => Math.hypot(at(p.x, p.z)[0] - tapX, at(p.x, p.z)[1] - tapY);
+            const near = places.toSorted((a, b) => off(a) - off(b))[0];
+            if (near && off(near) < TAP) mark([near.x, near.z], near.reach);
             else mark([minX + (tapX - left) / k, minZ + (tapY - top) / k]);
           }}
         />
@@ -147,7 +150,7 @@ function CityMap({ lang, city, car, waypoint, onClose }: Props) {
             </button>
           </div>
         )}
-        <p role="status">{places.length ? '' : t('map.nothing')}</p>
+        <p role="status">{here ? t('map.here') : places.length ? '' : t('map.nothing')}</p>
         <ul>
           {places.map((p) => (
             <li key={p.code}>

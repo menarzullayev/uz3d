@@ -12,7 +12,7 @@ import {
   walkers,
 } from '../../../game/src/life/walkers.ts';
 import type { Crowd, Person } from './crowd.ts';
-import { lookFor } from './looks.ts';
+import { isWinter, lookFor } from './looks.ts';
 
 /** Metres round the camera and most people drawn, by graphics tier. */
 export const AROUND = { low: [90, 24], mid: [150, 100], high: [230, 320] } as const;
@@ -59,6 +59,8 @@ export interface Options {
   /** The time in ms, and the hour of the day when it is forced. */
   now?: () => number;
   hour?: number;
+  /** Warm clothes; by the calendar when not given. */
+  winter?: boolean;
 }
 
 export function startPedestrians(
@@ -66,7 +68,7 @@ export function startPedestrians(
   crowd: Crowd,
   streets: Street[],
   camera: THREE.Camera,
-  { radius, most, now = Date.now, hour }: Options,
+  { radius, most, now = Date.now, hour, winter = isWinter(now()) }: Options,
 ) {
   const all = blocks(streets);
   scene.add(zebras(all));
@@ -107,7 +109,7 @@ export function startPedestrians(
       if (!shown.has(w)) {
         const at = walkerAt(w, time);
         const position = new THREE.Vector3(at.x, 0.12, at.z);
-        shown.set(w, crowd.add(lookFor(w.id), { position, yaw: at.yaw, speed: at.speed }));
+        shown.set(w, crowd.add(lookFor(w.id, undefined, winter), { position, yaw: at.yaw, speed: at.speed }));
       }
   }
 

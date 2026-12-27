@@ -1,13 +1,6 @@
 // The sights the map can take the player to, found by their names in any language and script.
 import { PLACES, type Place } from '@uz3d/core/rules/explore';
-import { type Key, LANGS, translate } from '@uz3d/i18n';
-
-/** Letters without their marks (Ş as S, Ö as O) and no apostrophes, so that any way of typing finds a name. */
-export const fold = (s: string) =>
-  s
-    .toLocaleLowerCase('uz')
-    .normalize('NFD')
-    .replace(/[\p{M}ʻʼ'‘’`]/gu, '');
+import { fold, type Key, LANGS, translate } from '@uz3d/i18n';
 
 // the old gates are hidden until the player finds them, so only the sights are listed
 const NAMES = PLACES.filter((p) => p.kind === 'sight').map((place) => ({

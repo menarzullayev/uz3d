@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { isWinter, lookFor } from '../../src/people/looks.ts';
+
+const SEEDS = 1000;
+
+test('no look wears more than two layers, in either season', () => {
+  for (let seed = 0; seed < SEEDS; seed++) {
+    assert.ok(lookFor(seed, undefined, false).layers.length <= 2, `summer seed ${seed}`);
+    assert.ok(lookFor(seed, undefined, true).layers.length <= 2, `winter seed ${seed}`);
+  }
+});
+
+test('summer looks never wear a padded jacket', () => {
+  for (let seed = 0; seed < SEEDS; seed++) {
+    const names = lookFor(seed, undefined, false).layers.map((l) => l.name);
+    assert.ok(!names.includes('kurtka'), `summer seed ${seed}`);
+  }
+});
+
+test('more than half of winter looks wear a padded jacket', () => {
+  let wearing = 0;
+  for (let seed = 0; seed < SEEDS; seed++) {
+    if (lookFor(seed, undefined, true).layers.some((l) => l.name === 'kurtka')) wearing++;
+  }
+  assert.ok(wearing > SEEDS / 2, `only ${wearing} of ${SEEDS} wear kurtka`);
+});
+
+test('isWinter follows Tashkent months (UTC+5)', () => {
+  // 1 December 00:00 in Tashkent is 30 November 19:00 UTC.
+  assert.equal(isWinter(Date.UTC(2027, 10, 30, 19, 0)), true);
+  // One minute earlier it is still 30 November in Tashkent.
+  assert.equal(isWinter(Date.UTC(2027, 10, 30, 18, 59)), false);
+  // 1 March 00:00 in Tashkent is 29 February 19:00 UTC.
+  assert.equal(isWinter(Date.UTC(2028, 1, 29, 19, 0)), false);
+  assert.equal(isWinter(Date.UTC(2027, 6, 1)), false);
+});

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { findPlaces, fold } from '../../src/ui/places.ts';
+import { fold } from '@uz3d/i18n';
+import { openOnce } from '../../src/ui/open.ts';
+import { findPlaces } from '../../src/ui/places.ts';
 import { createWaypoint, type Spot } from '../../src/ui/waypoint.ts';
 
 test('a name is found however it is typed', () => {
@@ -10,6 +12,9 @@ test('a name is found however it is typed', () => {
       typed,
     );
   assert.equal(fold('Koʻkaldoş'), 'kokaldos');
+  assert.equal(fold("Ko'kaldosh"), 'kokaldos');
+  assert.equal(fold('Ҳақиқий Ғишт'), 'хакикии гишт');
+  assert.ok(findPlaces('Toshkent', 0, 0).length);
   assert.equal(findPlaces('zzz', 0, 0).length, 0);
 });
 
@@ -45,4 +50,24 @@ test('a city with no streets yet still shows the mark', () => {
   let route: readonly number[] | undefined = [1];
   createWaypoint([], (_, r) => (route = r)).set([5, 5], 0, 0);
   assert.equal(route, undefined);
+});
+
+test('a tapped mark moves to where its road ends, and none is left where the car already is', () => {
+  const streets = [{ p: [0, 0, 100, 0], width: 8 }];
+  const waypoint = createWaypoint(streets, () => {});
+  assert.equal(waypoint.set([100, 80], 0, 0), true);
+  assert.deepEqual(waypoint.target, [100, 0]);
+  assert.equal(waypoint.set([50, 10], 0, 0, 160), false);
+  assert.equal(waypoint.target, undefined);
+  assert.deepEqual(waypoint.route, []);
+});
+
+test('a second press while a window is being fetched opens nothing more', async () => {
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: { querySelector: () => null } });
+  let opened = 0;
+  const fetch = () => new Promise<void>((done) => setTimeout(done, 5));
+  await Promise.all([openOnce(fetch, () => opened++), openOnce(fetch, () => opened++)]);
+  assert.equal(opened, 1);
+  await openOnce(fetch, () => opened++);
+  assert.equal(opened, 2);
 });

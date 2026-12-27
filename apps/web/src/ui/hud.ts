@@ -3,6 +3,7 @@
 import type { Lang } from '@uz3d/i18n';
 import type { Ctx } from '../engine/feature.ts';
 import { startMap } from './minimap.ts';
+import { openOnce } from './open.ts';
 import { bindStick } from './stick.ts';
 import { createWaypoint } from './waypoint.ts';
 
@@ -37,7 +38,10 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
     const player = ctx.find('player');
     if (!player) return;
     const car = { x: player.position.x, z: player.position.z, yaw: player.yaw };
-    void import('./map.tsx').then((m) => m.openMap(lang, map.city, car, waypoint));
+    void openOnce(
+      () => import('./map.tsx'),
+      (m) => m.openMap(lang, map.city, car, waypoint),
+    );
   };
   const button = byId('map-open');
   button.onclick = () => {

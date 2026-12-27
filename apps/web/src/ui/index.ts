@@ -2,6 +2,7 @@
 import { detectLang, HTML_LANG, isKey, isLang, type Key, type Lang, type Params, translate } from '@uz3d/i18n';
 import type { Feature } from '../engine/feature.ts';
 import { startHud } from './hud.ts';
+import { openOnce } from './open.ts';
 import { LANG_KEY, read, TIER_KEY, withTier, write } from './settings.ts';
 
 declare module '../engine/feature.ts' {
@@ -66,7 +67,11 @@ const ui: Feature = {
     ctx.on('ready', () => {
       if (ctx.find('link')?.state !== 'off') void import('./notice.tsx');
     });
-    const menu = () => void import('./menu.tsx').then((m) => m.openMenu(lang, ctx.find('sound')));
+    const menu = () =>
+      void openOnce(
+        () => import('./menu.tsx'),
+        (m) => m.openMenu(lang, ctx.find('sound')),
+      );
     const button = document.getElementById('menu')!;
     button.onclick = () => {
       button.blur(); // as the other buttons: otherwise the space bar presses it again instead of braking

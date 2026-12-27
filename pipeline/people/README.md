@@ -1,7 +1,8 @@
 # People
 
 `build.py` turns fourteen rigged source models into `aktivlar/people/people.glb`: a man and a woman on one 21-bone
-skeleton, three detail levels, clothing layers (doppi, chapan, romol, atlas dress) and the baked bone animations.
+skeleton, three detail levels, clothing layers (doppi, chapan, romol, atlas dress; winter jacket, fur hat, work
+vest and white coat for both bodies) and the baked bone animations. Who wears what is in `apps/web/src/people/looks.ts`.
 
 Sources go to `aktivlar/source/people/<folder>` (authors and links end up in `assets/registry/person-*.json`):
 
@@ -31,6 +32,9 @@ The woman takes `wave` and the phone call from the man. Sitting, talking, the ta
 into a car and driving are made in `poses.py` (hands and feet by inverse kinematics). In the game a person gets them
 through `action` (`motion.ts`). Where the person stands matters: for `sit` the seat (0.45 m) is 0.33 m behind the
 feet; for `drive` the person stands beside the left door facing the car's way and the seat is 0.75 m to their right.
+
+December to February in Tashkent people are dressed for winter (`?season=winter|summer` overrides). On foot the player
+changes clothes with K or the shirt button; the choice is remembered, `?me=worker` wins over it.
 
 The build checks its own skinning against Blender. `test/` covers the client logic of `apps/web/src/people`.
 Development page: `/src/people/preview.html` on the web dev server.

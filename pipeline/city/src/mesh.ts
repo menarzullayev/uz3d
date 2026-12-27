@@ -14,6 +14,8 @@ export class Mesh {
   readonly normal: number[] = [];
   readonly color: number[] = [];
   readonly uv: number[] = [];
+  /** Which layer of the facade texture each vertex samples, plus 16 times a number of the building's own. */
+  readonly facade: number[] = [];
   readonly index: number[] = [];
   private readonly textured: boolean;
   constructor(textured = false) {
@@ -22,15 +24,18 @@ export class Mesh {
   get triangles() {
     return this.index.length / 3;
   }
-  vertex(p: Point, n: Point, color?: Color, uv: Uv = [0, 0]) {
+  vertex(p: Point, n: Point, color?: Color, uv: Uv = [0, 0], layer = 0) {
     this.position.push(...p);
     this.normal.push(...n);
     if (color) this.color.push(...color);
-    if (this.textured) this.uv.push(...uv);
+    if (this.textured) {
+      this.uv.push(...uv);
+      this.facade.push(layer);
+    }
     return this.position.length / 3 - 1;
   }
   /** A flat convex side, its corners in order, turned to face `out` whichever way they were given. */
-  face(points: Point[], out: Point, color: Color, uv?: Uv[]) {
+  face(points: Point[], out: Point, color: Color, uv?: Uv[], layer = 0) {
     const [a, b, c] = points;
     const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     const [vx, vy, vz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
@@ -40,7 +45,7 @@ export class Mesh {
     const flip = n[0] * out[0] + n[1] * out[1] + n[2] * out[2] < 0;
     n = n.map((v) => (flip ? -v : v) / length) as Point;
     const first = this.position.length / 3;
-    points.forEach((p, i) => this.vertex(p, n, color, uv?.[i]));
+    points.forEach((p, i) => this.vertex(p, n, color, uv?.[i], layer));
     for (let i = 1; i + 1 < points.length; i++)
       this.index.push(first, first + (flip ? i + 1 : i), first + (flip ? i : i + 1));
   }
@@ -90,6 +95,38 @@ const WALLS: Record<Building['kind'], Color[]> = {
 const PITCHED = colors('8a3b2e', '6e6f72', '4f6d5a', '8d4a35');
 const FLAT = colors('7d7a74', '8b857c');
 const DOME = rgb('2f7f8f');
+
+/** The layers of the client's facade texture (apps/web/src/world/atlas.ts), in its order. */
+export const FACADES = [
+  'plain',
+  'house',
+  'khrushchevka',
+  'panel',
+  'tower',
+  'office',
+  'shop',
+  'industrial',
+  'public',
+  'worship',
+  'garage',
+  'gate',
+] as const;
+const FACADE: Record<Building['kind'], (typeof FACADES)[number]> = {
+  house: 'house',
+  khrushchevka: 'khrushchevka',
+  panel: 'panel',
+  tower: 'tower',
+  office: 'office',
+  shop: 'shop',
+  industrial: 'industrial',
+  school: 'public',
+  hospital: 'public',
+  worship: 'worship',
+  garage: 'garage',
+  greenhouse: 'plain',
+  canopy: 'plain',
+  other: 'office',
+};
 
 const hash = (id: string) => {
   let h = 2166136261;
@@ -143,26 +180,53 @@ export function addBuilding(mesh: Mesh, b: Building, level: number, ox: number, 
   // Without the pitched roof the walls go up half of it, so that the size hardly changes between levels.
   const top = level ? eave + rise / 2 : eave;
 
+  // Floor lines meet the ground, and a wall holds a whole number of bays, about 3 m each.
+  const floor = (top - ground) / b.levels;
+  // Two buildings of a kind do not light the same windows.
+  const own = ((hash(b.id) >>> 8) % 16) * 16;
+  const layer = own + FACADES.indexOf(FACADE[b.kind]);
+  const v = (bottom - ground) / floor;
+  const bays = (ring: number[], i: number) => {
+    const j = (i || ring.length) - 2;
+    return Math.round(Math.hypot(ring[i] - ring[j], ring[i + 1] - ring[j + 1]) / 3);
+  };
+  // A mahalla house has its yard gate in one bay.
+  // shortcut: on the longest wall, not the one along the street; choose by the road graph if fronts start to matter.
+  let front = 0;
+  for (let i = 2; i < rings[0].length; i += 2) if (bays(rings[0], i) > bays(rings[0], front)) front = i;
+  const gated = b.kind === 'house' && b.levels === 1 && bays(rings[0], front) > 1;
   for (const ring of rings)
-    for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+    for (let i = 0; i < ring.length; i += 2) {
+      const j = (i || ring.length) - 2;
       const [ax, az, bx, bz] = [ring[j], ring[j + 1], ring[i], ring[i + 1]];
-      const u = Math.hypot(bx - ax, bz - az) / 3;
-      mesh.face(
-        [
-          [ax, bottom, az],
-          [bx, bottom, bz],
-          [bx, top, bz],
-          [ax, top, az],
-        ],
-        [bz - az, 0, ax - bx],
-        wall,
-        [
-          [0, 0],
-          [u, 0],
-          [u, b.levels],
-          [0, b.levels],
-        ],
-      );
+      const u = bays(ring, i);
+      /** The part of the wall from bay `from` to bay `to`. */
+      const part = (from: number, to: number, shown: number) => {
+        const [s, t] = u ? [from / u, to / u] : [0, 1];
+        mesh.face(
+          [
+            [ax + (bx - ax) * s, bottom, az + (bz - az) * s],
+            [ax + (bx - ax) * t, bottom, az + (bz - az) * t],
+            [ax + (bx - ax) * t, top, az + (bz - az) * t],
+            [ax + (bx - ax) * s, top, az + (bz - az) * s],
+          ],
+          [bz - az, 0, ax - bx],
+          wall,
+          [
+            [from, v],
+            [to, v],
+            [to, b.levels],
+            [from, b.levels],
+          ],
+          shown,
+        );
+      };
+      if (gated && ring === rings[0] && i === front) {
+        const gate = hash(b.id) % u;
+        if (gate) part(0, gate, layer);
+        part(gate, gate + 1, own + FACADES.indexOf('gate'));
+        if (gate + 1 < u) part(gate + 1, u, layer);
+      } else part(0, u, u ? layer : FACADES.indexOf('plain'));
     }
   if (b.from && !level) mesh.polygon(rings, bottom, -1, wall);
 

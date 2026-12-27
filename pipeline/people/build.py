@@ -237,7 +237,7 @@ class Source:
         return sum(moved) / len(moved) * FPS
 
 
-PLAIN, STRIPES, ATLAS = 0, 1, 2
+PLAIN, STRIPES, ATLAS, QUILT, REFLECTIVE = 0, 1, 2, 3, 4
 
 
 def fabric(shade, u=0.0, pattern=PLAIN):
@@ -396,6 +396,60 @@ def dress(source, body_soup, lod):
     return out + skirt(source, SKIRT_SEGMENTS[lod], waist, 0.30, (0.22, 0.175), ATLAS)
 
 
+def trimmed(source, body_soup, bones, offset, pattern, y0):
+    """A shell that ends in a straight hem at height y0 instead of in the teeth of the triangles."""
+    out = shell(source, body_soup, bones, offset, pattern, keep=lambda p, tri: any(c[0].y > y0 for c in tri))
+    return [[(Vector((c[0].x, max(c[0].y, y0), c[0].z)), *c[1:]) for c in tri] for tri in out]
+
+
+def jacket(source, body_soup, lod):
+    """Kurtka: a padded winter jacket with its quilting."""
+    return trimmed(source, body_soup, TRUNK, 0.03, QUILT, source.head['bip Pelvis'].y - 0.04)
+
+
+def vest(source, body_soup, lod):
+    """Nimcha: the bright vest of road and yard workers, with reflecting bands."""
+    trunk = {'bip Spine', 'bip Spine1', 'bip L Clavicle', 'bip R Clavicle'}
+    return trimmed(source, body_soup, trunk, 0.036, REFLECTIVE, source.head['bip Spine'].y + 0.02)
+
+
+def whitecoat(source, body_soup, lod):
+    """Xalat: the white coat of doctors and pharmacists, to the middle of the thigh."""
+    out = shell(source, body_soup, TRUNK, 0.018)
+    waist = source.head['bip Spine'].y + 0.02
+    return out + skirt(source, SKIRT_SEGMENTS[lod], waist, 0.6, (0.205, 0.155), PLAIN)
+
+
+def hat(source, body_soup, segments):
+    """Telpak: a round fur or knitted hat in the colour of the person."""
+    head = [c[0] for t in body_soup for c in t if max(c[3], key=c[3].get) == 'bip Head']
+    top = max(p.y for p in head)
+    low = top - 0.085
+    band = [p for p in head if abs(p.y - low) < 0.035] or head
+    hx = max(abs(p.x) for p in band)
+    front, back = max(p.z for p in band), min(p.z for p in band)
+    cz, hz = (front + back) / 2, (front - back) / 2
+    levels = [(low, 0.012), (low + 0.05, 0.03), (top + 0.02, 0.014), (top + 0.055, -0.04)]
+    w = {'bip Head': 1.0}
+
+    def point(r, i):
+        y, out = levels[r]
+        a = 2 * math.pi * i / segments
+        return (Vector((math.sin(a) * (hx + out), y, cz + math.cos(a) * (hz + out))), w,
+                Vector((math.sin(a), 0.3 * r, math.cos(a))).normalized())
+
+    result = []
+    for r in range(len(levels) - 1):
+        for i in range(segments):
+            result += quad(point(r, i), point(r, i + 1), point(r + 1, i + 1), point(r + 1, i),
+                           fabric(1.15 if r == 0 else 0.95))
+    up = Vector((0, 1, 0))
+    centre = (Vector((0, top + 0.065, cz)), w, up)
+    for i in range(segments):
+        result.append([(p[0], up, fabric(0.95), p[1]) for p in (point(3, i), point(3, i + 1), centre)])
+    return result
+
+
 def under(body_soup, hem, open_front):
     """The body below a long garment: what the cloth hides is left out, so no knee comes through it."""
     hidden = TRUNK | {f'bip {s} {b}' for s in 'LR' for b in ('Thigh', 'Calf')}
@@ -519,10 +573,15 @@ def main():
             meshes[f'{body}_body_{lod}'] = pack(soup_)
             layers = dict(doppi=cap(base, soup_, CAP_SEGMENTS[lod], lod < 2), chapan=coat(base, soup_, lod)) if body == 'm' \
                 else dict(romol=scarf(base, soup_, lod), koylak=dress(base, soup_, lod))
+            # Worn by men and women alike.
+            layers |= dict(kurtka=jacket(base, soup_, lod), telpak=hat(base, soup_, CAP_SEGMENTS[lod]),
+                           nimcha=vest(base, soup_, lod), xalat=whitecoat(base, soup_, lod))
             for layer, g in layers.items():
                 meshes[f'{body}_{layer}_{lod}'] = pack(g)
-            meshes[f'{body}_body_coat_{lod}' if body == 'm' else f'{body}_body_long_{lod}'] = pack(
-                under(soup_, 0.62, True) if body == 'm' else under(soup_, 0.36, False))
+            # Under the chapan and the white coat; women also have the one under the long dress.
+            meshes[f'{body}_body_coat_{lod}'] = pack(under(soup_, 0.62, True))
+            if body == 'f':
+                meshes[f'f_body_long_{lod}'] = pack(under(soup_, 0.36, False))
             if lod == 0:
                 finest = soup_
         done = {}
