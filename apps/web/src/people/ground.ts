@@ -199,7 +199,7 @@ export function under([ax, ay, az, bx, by, bz, cx, cy, cz]: number[], x: number,
 }
 
 /** Filled by team car's `followTiles`, which asks for `add` and `remove`. */
-export function createGround() {
+export function createGround(shut?: (x: number, z: number) => boolean) {
   const tiles = new Map<string, Held>();
   let version = 0;
 
@@ -313,7 +313,7 @@ export function createGround() {
             if (j) lit += `${id} ${j.x.toFixed(1)} ${j.z.toFixed(1)} ${j.axis.toFixed(1)};`;
           }
         if (lit !== held.lit) [held.lit, held.walk] = [lit, undefined];
-        return (held.walk ??= blocks(streetsOf(held, lights)));
+        return (held.walk ??= blocks(streetsOf(held, lights), shut));
       });
     },
   };
