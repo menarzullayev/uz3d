@@ -143,14 +143,28 @@ export function fromCyrillic(name: string): string {
   return [latin, count ? `${count[1]}-${after}` : after].filter(Boolean).join(' ');
 }
 
+/** The name to write: the Uzbek one, or the default one where only that is in Latin letters. */
+export function mapped(tags: Record<string, string>): string | undefined {
+  const given = [tags['name:uz'], tags.name].filter(Boolean) as string[];
+  // The default name of the city is sometimes the Russian one: the Latin one is the Uzbek.
+  return given.find((s) => !cyrillic(s)) ?? given[0];
+}
+
+/** A name as mapped, written as the app writes it: in places.json and on the roads of the tiles. */
+export function written(name: string): string {
+  // A language mark typed into the name itself.
+  const bare = name.replace(/^(uz|ru|en):\s*/, '');
+  // Latin first: a name may be written in both scripts.
+  const spelt = newLatin(bare);
+  return cyrillic(spelt) ? fromCyrillic(spelt) : spelt;
+}
+
 /** One GeoJSON feature of the OSM clip, or nothing when it is not looked for by name. */
 export function named(line: string): Found | undefined {
   const { properties: tags, geometry } = JSON.parse(line);
   const { type, coordinates } = geometry;
   const kind = kindOf(tags, type);
-  const given = [tags['name:uz'], tags.name].filter(Boolean) as string[];
-  // The default name of the city is sometimes the Russian one: the Latin one is the Uzbek.
-  const name = given.find((s) => !cyrillic(s)) ?? given[0];
+  const name = mapped(tags);
   if (!kind || !name) return;
   const lonLat: [number, number][] =
     type === 'Point'
@@ -162,11 +176,7 @@ export function named(line: string): Found | undefined {
           : coordinates.flatMap((polygon: [number, number][][]) => polygon[0]);
   // A former name kept in brackets would list a station a second time.
   const own = <T extends string | undefined>(s: T) => (kind === 'metro' ? (s?.replace(/ \(.*\)$/, '') as T) : s);
-  // A language mark typed into the name itself.
-  const bare = name.replace(/^(uz|ru|en):\s*/, '');
-  // Latin first: a name may be written in both scripts.
-  const spelt = newLatin(bare);
-  const latin = own(cyrillic(spelt) ? fromCyrillic(spelt) : spelt);
+  const latin = own(written(name));
   return {
     name: SPELT[latin] ?? latin,
     ru: own(tags['name:ru'] ?? (tags.name && cyrillic(tags.name) ? tags.name : undefined)),

@@ -1,6 +1,7 @@
 /** The road network as a graph: ways cut at junctions and traffic lights, turn restrictions, and what reaches what. */
 import { toWorld } from '@uz3d/core';
 import { type Highway, highway } from './highway.ts';
+import { mapped } from './names.ts';
 import type { Osm, Tags } from './opl.ts';
 import type { Zebra } from './street.ts';
 
@@ -95,7 +96,7 @@ export function buildGraph(osm: Osm): Graph {
         tunnel,
         // The map often leaves the level out where "bridge" or "tunnel" says enough.
         layer: layer || (bridge ? 1 : tunnel ? -1 : 0),
-        name: tags['name:uz'] ?? tags.name,
+        name: mapped(tags),
         nameRu: tags['name:ru'],
         nameEn: tags['name:en'],
       });
