@@ -56,8 +56,19 @@ export function startOnFoot(
   const halfWidth = () => fleet.info[player.car].width / 2;
   const own = (): Box => ({ ...car, halfWidth: halfWidth(), halfLength: fleet.info[player.car].length / 2 });
   // The streamed city brings its ground and walls tile by tile; the prototype is flat and whole.
-  const solid = (boxes: Parameters<typeof city>[2]) =>
-    ground?.solids(boxes) ?? city(world.outlines, world.trunks, boxes);
+  // shortcut: the walls of the entrances stand at every height, until a place has a bridge over its door.
+  const porches = city(
+    places.flatMap((p) => p.doors.flatMap((d) => d.street.walls ?? [])).map((wall) => wall.outline),
+    [],
+    () => {},
+  );
+  const solid = (boxes: Parameters<typeof city>[2]) => {
+    const streets = ground?.solids(boxes) ?? city(world.outlines, world.trunks, boxes);
+    return {
+      floor: streets.floor,
+      push: (x: number, z: number, radius: number) => porches.push(...streets.push(x, z, radius), radius),
+    };
+  };
   /** Without the cars: for the door and the camera. */
   const walls = solid(() => {});
   const solids = solid((near, x, z) => {

@@ -25,7 +25,8 @@ function Near({ lang, account, list, onClose }: Props) {
   const sending = useRef(false);
   const status = useRef<HTMLParagraphElement>(null);
   const [note, setNote] = useState<Key>();
-  const [about, setAbout] = useState<number>();
+  // by code, which stays when a player comes back with a new id
+  const [about, setAbout] = useState<string>();
   const [blocked, setBlocked] = useState<Blocked[]>([]);
 
   const fail = (reply: Reply) => {
@@ -87,10 +88,11 @@ function Near({ lang, account, list, onClose }: Props) {
       else if ((reply.data as { message?: string } | undefined)?.message === 'suspended') setNote('near.report.barred');
       else fail(reply);
     });
-  const where = (p: Neighbour) =>
-    [t(p.onFoot ? 'near.foot' : 'near.car'), t(`near.side.${p.side}`), t('near.metres', { metres: p.metres })].join(
-      ', ',
-    );
+  const where = (p: Neighbour) => {
+    if (p.ago !== undefined) return p.ago ? t('near.ago', { minutes: p.ago }) : t('near.ago.now');
+    const metres = t('near.metres', { metres: p.metres });
+    return [t(p.onFoot ? 'near.foot' : 'near.car'), t(`near.side.${p.side}`), metres].join(', ');
+  };
 
   return (
     <Sheet title={t('near.title')} closeLabel={t('ui.close')} onClose={onClose}>
@@ -101,7 +103,7 @@ function Near({ lang, account, list, onClose }: Props) {
         {!list.length && <p>{t('near.empty')}</p>}
         <ul>
           {list.map((p) => (
-            <li key={p.id}>
+            <li key={p.code ?? p.id}>
               <p>
                 {p.paint !== undefined && (
                   <span
@@ -118,10 +120,10 @@ function Near({ lang, account, list, onClose }: Props) {
                   <button
                     type="button"
                     className="uz-btn"
-                    aria-expanded={about === p.id}
+                    aria-expanded={about === p.code}
                     aria-label={`${t('near.report')}: ${p.name}, ${where(p)}`}
                     disabled={!ready}
-                    onClick={() => setAbout(about === p.id ? undefined : p.id)}
+                    onClick={() => setAbout(about === p.code ? undefined : p.code)}
                   >
                     {t('near.report')}
                   </button>
@@ -136,7 +138,7 @@ function Near({ lang, account, list, onClose }: Props) {
                   </button>
                 </>
               )}
-              {p.code && about === p.id && (
+              {p.code && about === p.code && (
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
