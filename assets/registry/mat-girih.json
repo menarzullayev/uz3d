@@ -1,0 +1,43 @@
+{
+  "code": "mat-girih",
+  "kind": "material",
+  "name": {
+    "uz": "Girih: sakkiz qirrali yulduz",
+    "ru": "Гирих: восьмиконечная звезда",
+    "en": "Girih: eight-pointed stars"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-girih/low-0.glb",
+        "bytes": 76196,
+        "sha256": "6b10cb73abe3d1fe5261a04bb61dc79e523f506974e50810c04c70064a62b93a",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-girih/mid-0.glb",
+        "bytes": 217116,
+        "sha256": "6ad5d9b0e80ea7f70cf6293ee10d52cafe700b0a869ee12f9a1b1a2afe4ebff2",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-girih/mid-0.glb",
+        "bytes": 217116,
+        "sha256": "6ad5d9b0e80ea7f70cf6293ee10d52cafe700b0a869ee12f9a1b1a2afe4ebff2",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [1.2, 1.2, 0],
+  "source": [
+    {
+      "title": "Girih: eight-pointed stars (own pattern, pipeline/assets/make/ornament.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    }
+  ]
+}
