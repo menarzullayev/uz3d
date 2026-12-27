@@ -205,7 +205,7 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd, ground?: Ground) {
 
   const want = new THREE.Vector3();
   const gaze = new THREE.Vector3();
-  return (dt: number) => {
+  const frame = (dt: number) => {
     shut -= dt;
     if (state === 'car' || !me) return;
     if (state === 'foot') {
@@ -234,4 +234,6 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd, ground?: Ground) {
     camera.position.copy(eye.lerp(want, near));
     camera.lookAt(aim.lerp(gaze, near));
   };
+  /** The player's own car while they are out of it. */
+  return Object.assign(frame, { parked: () => (state === 'car' ? undefined : { ...own(), y: car.y }) });
 }
