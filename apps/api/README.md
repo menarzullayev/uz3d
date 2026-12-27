@@ -126,8 +126,8 @@ eski işda yorliq qoladi. `/staff/players` mehmonni faqat kod böyiça topadi va
 `player` va `code` — öyinçining ochiq kodi. Avtomatik filtr yöq (0003.A26): hammasini odam köradi. `suspension` va
 `permanent_ban` amal qilayotgan akkauntga çipta berilmaydi (`403 suspended`), öyindagisi 1 soniya içida uziladi;
 seans qoladi, sababni körib ariza berişi mumkin. `text_mute` va blok öyin chatiga ta'sir qiladi. `trade_lock`
-sovğa va bino sotişni toxtatadi (`refused`, `trade-locked`). `voice_mute` yozib qöyiladi (ovoz hali yöq).
-Yaşirilgan öyinçi (blok) istalgan mehmondek körinadi: ismsiz, juftlik uçun barqaror toqima davlat raqami bilan.
+sovğa (berişni ham, olişni ham) va bino sotişni töxtatadi. `voice_mute` yozib qöyiladi (ovoz hali yöq).
+Yaşirilgan öyinçi (blok) istalgan mehmondek körinadi: ismsiz, juftlik uçun barqaror töqima davlat raqami bilan.
 Hamma joydan çiqiş, kiriş usulini uziş va öçirişni sörash öyindagi ochiq ulanişni ham uzadi (`signed-out`).
 
 Xodim kartasi (`/staff/players`): `{players:[{name,state,code?,reports,sanctions}], more}`. Tuğilgan sana, kiriş
