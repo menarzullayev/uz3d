@@ -20,6 +20,7 @@ let service: GameServices['moderation'];
 before(async () => {
   await db.connect();
   server = await startServer({
+    chatAfter: 0,
     host: '127.0.0.1',
     port: 0,
     maxPlayers: 8,
@@ -152,6 +153,7 @@ async function city(o: Parameters<typeof moderationFeature>[0]) {
   let asked!: GameServices['moderation'];
   const s = await startServer({
     host: '127.0.0.1',
+    chatAfter: 0,
     port: 0,
     maxPlayers: 8,
     city: 't',

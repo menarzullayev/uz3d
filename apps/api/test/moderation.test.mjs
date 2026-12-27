@@ -80,7 +80,7 @@ const decide = async (who, id, body) => {
   return post(`/mod/cases/${id}`, who.token, { seen: latest, ...body });
 };
 const caseOf = async (about) =>
-  (await rows('select * from social.moderation_case where target_account_id = $1', [about.id])).at(-1);
+  (await rows('select * from social.moderation_case where target_account_id = $1 order by id', [about.id])).at(-1);
 
 test('reports: checked, gathered in one case for each player, urgent ones first', async () => {
   const [a, b, c] = [await guest(), await guest(), await guest()];
@@ -231,6 +231,46 @@ test('a sanction given or lifted is told to the game server at once: a banned pl
   } finally {
     await db.query('unlisten moderation');
     db.off('notification', hear);
+    await game.stop();
+  }
+});
+
+test('a line that was heard can be reported by what came with it, also after its sender has gone', async () => {
+  const [speaker, hearer] = [await guest(), await guest()];
+  // only who has said their age chats
+  await db.query(`update iam.account set birth_date = '2000-05-05' where id = any($1::uuid[])`, [
+    [speaker.id, hearer.id],
+  ]);
+  const game = await startServer({
+    ...{ host: '127.0.0.1', port: 0, maxPlayers: 2, city: 'test', spawn: [0, 0.6, 0, 0], chatAfter: 100 },
+    identify: ticketIdentify(createPublicKey(signingKey(process.env.TICKET_PRIVATE_KEY))),
+    features: [moderationFeature({ url: process.env.TEST_GAME_DATABASE_URL, everySeconds: 1000 })],
+  });
+  try {
+    const enter = async (who) => {
+      const line = await connect(game.port);
+      line.hello((await post('/game/ticket', who.token)).body.ticket);
+      await line.welcome();
+      return line;
+    };
+    const [there, gone] = [await enter(hearer), await enter(speaker)];
+    await new Promise((ok) => setTimeout(ok, 150));
+    gone.say({ type: 'chat', text: 'said and gone' });
+    const said = await until(() => there.slow.find((m) => m.type === 'chat'), 'heard');
+    gone.ws.close();
+    await until(() => there.slow.some((m) => m.type === 'gone' && m.ids.includes(said.from)), 'gone');
+    // a guest's code is the closed one, as on their car
+    assert.match(said.code, SEALED);
+    assert.equal((await report(hearer, { code: said.code }, 'threat')).status, 201);
+    const kept = async () =>
+      (await rows('select heard from social.report where reporter_id = $1', [hearer.id]))[0]?.heard;
+    let heard;
+    for (let i = 0; i < 100 && !(heard = await kept()); i++) await new Promise((ok) => setTimeout(ok, 20));
+    assert.deepEqual(
+      heard.map((l) => l.text),
+      ['said and gone'],
+    );
+  } finally {
     await game.stop();
   }
 });

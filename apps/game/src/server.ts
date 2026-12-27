@@ -62,6 +62,8 @@ export interface Options {
   addressHeader?: string;
   /** Milliseconds a line may stay open without a valid hello. */
   helloWithin?: number;
+  /** Milliseconds a newcomer is in the world before their chat is taken, two seconds unless said. */
+  chatAfter?: number;
   /** Milliseconds a feature may take for one join, leave or stop before the server goes on without it. */
   hookWithin?: number;
 }
@@ -71,6 +73,8 @@ interface Client {
   opened: number;
   state: 'new' | 'joining' | 'in' | 'closed';
   player?: Player;
+  /** When the player came into the world. */
+  entered: number;
   /** Lets the next session of the same account in. */
   over(): void | Promise<void>;
   /** Finished when every feature has seen the player come in. */
@@ -92,6 +96,7 @@ type Socket = uWS.WebSocket<Client>;
 /** Who is near somebody is looked up every this many ticks: the search is most of a tick in a crowd. */
 const NEAR_EVERY = 3;
 const SLOW_PER_SECOND = 10;
+const CHAT_AFTER = 2000;
 /** A chat line goes to everybody near, so it costs more than other messages. */
 const CHAT_COST = 5;
 const INPUTS_PER_SECOND = TICK * 2;
@@ -299,6 +304,7 @@ export async function startServer(o: Options) {
     const player: Player = { ...who, body };
     players.set(body.id, ws);
     c.player = player;
+    c.entered = clock();
     send(ws, { type: 'welcome', id: body.id, city: o.city, spawn, plate, tiles: o.tiles });
     c.joined = (async () => {
       for (const f of features) await hook(f.name, () => f.join?.(player));
@@ -348,6 +354,7 @@ export async function startServer(o: Options) {
         joined: Promise.resolve(),
         known: new Map(),
         hushed: new Set(),
+        entered: 0,
         gone: [],
         slowLeft: SLOW_PER_SECOND,
         inputsLeft: INPUTS_PER_SECOND,
@@ -392,19 +399,33 @@ export async function startServer(o: Options) {
           to.adult === player.adult &&
           features.every((f) => !f.hears || guard(f.name, () => f.hears!(to, player)) === true);
         if (!hears(player)) return void send(ws, { type: 'error', code: 'muted' });
+        // whoever has only just come in has not been seen by anybody yet
+        if (clock() - c.entered < (o.chatAfter ?? CHAT_AFTER))
+          return void send(ws, { type: 'error', code: 'chat-too-fast' });
         // paced before it is looked at: making a line fit to be heard costs more than refusing it
         const line = chat.say(player.account);
         if (!line) return void send(ws, { type: 'error', code: 'chat-too-fast' });
         line.text = fit(m.text);
         if (!line.text) return;
-        const packet = writeSlow({ type: 'chat', from: player.body.id, text: line.text });
-        ws.send(packet, true);
+        const { body } = player;
+        const said = { type: 'chat', from: body.id, text: line.text } as const;
+        send(ws, { ...said, name: body.look.name });
         // neighbours as of the last tick
-        for (const b of world.near(player.body, true)) {
+        for (const b of world.near(body, true)) {
           const other = players.get(b.id);
           const to = other?.getUserData().player;
+          if (!other || !to || !hears(to)) continue;
+          const hide = hidden(body, to);
+          const { name, code } = shown(body, hide);
+          // who has not been told who speaks (on the same bus, or only just come near) is told first
+          const { known } = other.getUserData();
+          const k = known.get(body.id);
+          if (!k || k.body !== body || k.look !== body.lookVersion || k.hidden !== hide) {
+            if (!send(other, { type: 'seen', list: [shown(body, hide)] })) continue;
+            known.set(body.id, { body, look: body.lookVersion, hidden: hide });
+          }
           // one who reads too slowly is not sent it, and so has not heard it
-          if (other && to && hears(to) && other.send(packet, true) !== DROPPED) line.heard.add(to.account);
+          if (send(other, { ...said, name, ...(code && { code }) })) line.heard.add(to.account);
         }
         return;
       }
@@ -469,6 +490,15 @@ export async function startServer(o: Options) {
     return hiding.some((f) => guard(f.name, () => f.hides!(of, me)) !== false);
   };
 
+  /** What a viewer is told of a body. */
+  const shown = (b: Body, hide: boolean) => {
+    if (!hide) return { id: b.id, ...b.look };
+    const { plate, code, ...look } = b.look;
+    // whoever blocked, or is blocked, can still be reported: by a code of this visit that does not say who it is
+    const veil = code && players.get(b.id)?.getUserData().player?.veil;
+    return { ...look, id: b.id, name: '', ...(veil && { code: veil }) };
+  };
+
   let ticks = 0;
   const tick = () => {
     const t = performance.now();
@@ -518,13 +548,7 @@ export async function startServer(o: Options) {
           const k = c.known.get(b.id);
           if (!k || k.body !== b || k.look !== b.lookVersion || k.hidden !== hide) news.push([b, hide]);
         }
-        const list = news.map(([b, hide]) => {
-          if (!hide) return { id: b.id, ...b.look };
-          const { plate, code, ...look } = b.look;
-          // whoever blocked, or is blocked, can still be reported: by a code of this visit that does not say who it is
-          const veil = code && players.get(b.id)?.getUserData().player?.veil;
-          return { ...look, id: b.id, name: '', ...(veil && { code: veil }) };
-        });
+        const list = news.map(([b, hide]) => shown(b, hide));
         if (told && news.length && send(ws, { type: 'seen', list }))
           for (const [b, hide] of news) c.known.set(b.id, { body: b, look: b.lookVersion, hidden: hide });
       }
