@@ -1,0 +1,109 @@
+{
+  "code": "lm-hazrati",
+  "kind": "landmark",
+  "name": {
+    "uz": "Hazrati Imom majmuasi",
+    "ru": "Комплекс Хазрати Имам",
+    "en": "Hazrati Imam complex"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-hazrati/low-0.glb",
+        "bytes": 64856,
+        "sha256": "8deb88de09d30a7706ae06d5dd910ffbb8518724ca62727403216989fea2ebd3",
+        "triangles": 8306
+      },
+      {
+        "path": "landmarks/lm-hazrati/low-1.glb",
+        "bytes": 32456,
+        "sha256": "01934593b6c2ef1fc5c1654c34eb383355a7cf14f73cd5695d4cb9dc6f612d2e",
+        "triangles": 3365
+      },
+      {
+        "path": "landmarks/lm-hazrati/low-2.glb",
+        "bytes": 12784,
+        "sha256": "370aab94c32f7a4509438c117507a89bcc74bca6933f456ba2d33017f3c2d3b5",
+        "triangles": 899
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-hazrati/low-0.glb",
+        "bytes": 64856,
+        "sha256": "8deb88de09d30a7706ae06d5dd910ffbb8518724ca62727403216989fea2ebd3",
+        "triangles": 8306
+      },
+      {
+        "path": "landmarks/lm-hazrati/low-1.glb",
+        "bytes": 32456,
+        "sha256": "01934593b6c2ef1fc5c1654c34eb383355a7cf14f73cd5695d4cb9dc6f612d2e",
+        "triangles": 3365
+      },
+      {
+        "path": "landmarks/lm-hazrati/mid-2.glb",
+        "bytes": 19220,
+        "sha256": "ef326f443c544aa9084d0ca9085819aa8ec4eaa9bf06e97f770b55d08c090b84",
+        "triangles": 1744
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-hazrati/low-0.glb",
+        "bytes": 64856,
+        "sha256": "8deb88de09d30a7706ae06d5dd910ffbb8518724ca62727403216989fea2ebd3",
+        "triangles": 8306
+      },
+      {
+        "path": "landmarks/lm-hazrati/low-1.glb",
+        "bytes": 32456,
+        "sha256": "01934593b6c2ef1fc5c1654c34eb383355a7cf14f73cd5695d4cb9dc6f612d2e",
+        "triangles": 3365
+      },
+      {
+        "path": "landmarks/lm-hazrati/high-2.glb",
+        "bytes": 19308,
+        "sha256": "1e65e13a833ada83a1b2a941b1c567272ee5166a7cf8f14fe0974caeba9b4c30",
+        "triangles": 1810
+      }
+    ]
+  },
+  "size": [180.574, 329.602, 52.636],
+  "place": {
+    "lon": 69.24015629255516,
+    "lat": 41.33727011511045,
+    "yaw": 0,
+    "replaces": [
+      "w141617154",
+      "w141617158",
+      "w141624570",
+      "w1456934593",
+      "w1456934594",
+      "w1456934595",
+      "w1456934598",
+      "w1456934599",
+      "w1456934600",
+      "w1456934601",
+      "w1056620227",
+      "w1056620228",
+      "w1056620229",
+      "w1056620230",
+      "w1056620231",
+      "w1056620232",
+      "w1056620233"
+    ]
+  },
+  "source": [
+    {
+      "title": "Hazrati Imam complex (own model, pipeline/assets/make/hazrati.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    }
+  ]
+}
