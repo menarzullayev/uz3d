@@ -1,5 +1,5 @@
 import uWS from 'uWebSockets.js';
-import { createHash, randomInt, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import {
   createRegistry,
   Flag,
@@ -87,8 +87,6 @@ interface Client {
   hushed: Set<number>;
   /** Of those, who has left and this client has not been told of yet. */
   gone: number[];
-  /** The number this client is shown on the car of somebody hidden from it, by that driver. */
-  aliases: WeakMap<Body, string>;
   /** Left in this second. */
   slowLeft: number;
   inputsLeft: number;
@@ -362,7 +360,6 @@ export async function startServer(o: Options) {
         over: () => {},
         joined: Promise.resolve(),
         known: new Map(),
-        aliases: new WeakMap(),
         hushed: new Set(),
         entered: 0,
         gone: [],
@@ -507,15 +504,17 @@ export async function startServer(o: Options) {
     return hiding.some((f) => guard(f.name, () => f.hides!(of, me)) !== false);
   };
 
+  const aliasKey = randomBytes(32);
   /** What a viewer is told of a body. */
   const shown = (b: Body, hide: boolean, viewer: Client) => {
     if (!hide) return { id: b.id, ...b.look };
     const { plate, code, ...look } = b.look;
     // Somebody hidden looks like any guest, or being hidden would say who blocked: no name, and a made-up number that
-    // stays for this pair while both are here.
+    // stays for this pair while the hidden one is here, also when the viewer comes again.
     const driver = b.owner ?? b;
-    let made = viewer.aliases.get(driver);
-    if (!made) viewer.aliases.set(driver, (made = plateFor(randomInt(2 ** 31))));
+    const theirs = players.get(driver.id)?.getUserData().player?.veil ?? driver.id;
+    const seed = createHmac('sha256', aliasKey).update(`${viewer.player!.account}\n${theirs}`).digest();
+    const made = plateFor(seed.readUInt32BE(0) >>> 1);
     // whoever blocked, or is blocked, can still be reported: by a code of this visit that does not say who it is
     const veil = code && players.get(b.id)?.getUserData().player?.veil;
     return { ...look, id: b.id, name: '', ...(plate && { plate: made }), ...(veil && { code: veil }) };

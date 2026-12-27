@@ -2,6 +2,7 @@
 import pg from 'pg';
 import type { GameCtx, GameFeature, Player } from '../feature.ts';
 import { isAccount } from '../save/saves.ts';
+import { TICKET_SECONDS } from '../ticket.ts';
 
 interface Rules {
   banned: boolean;
@@ -34,6 +35,8 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
   let ctx: GameCtx;
   const inside = new Set<Player>();
   const rules = new Map<string, Rules>();
+  /** When the API last ended sessions of an account, Unix seconds: a ticket signed by then is no way back in. */
+  const out = new Map<string, number>();
   /**
    * Who has no block and whose rules are fresh (or who cannot have any). Between two of them there is nothing to hide,
    * and that is asked for every body in sight every tick. Whoever is not here is looked at in full.
@@ -105,7 +108,10 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
   };
   /** The line is closed; asking for a new ticket then says that the account may not play. */
   const enforce = () => {
-    for (const p of [...inside]) if (rules.get(p.account)?.banned) ctx.kick(p.body.id, 'banned');
+    for (const p of [...inside])
+      if (rules.get(p.account)?.banned) ctx.kick(p.body.id, 'banned');
+      // also for whoever held a ticket ready, or was on the way in when the notice came
+      else if ((p.issued ?? Infinity) <= (out.get(p.account) ?? -Infinity)) ctx.kick(p.body.id, 'signed-out');
   };
 
   const report = (e: Error) => console.error('moderation database:', e.message);
@@ -179,12 +185,12 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
     client.on('end', () => lost());
     client.on('notification', ({ channel, payload }) => {
       if (channel === 'report') return void evidence(payload!).catch(report);
-      // The API has ended sessions of this account: a line opened with one of them is closed, and the client needs a
-      // live session for a new ticket. shortcut: a notice missed while not listening is not repeated.
-      if (payload?.startsWith('out:'))
-        return void [...inside]
-          .filter((p) => p.account === payload.slice(4))
-          .forEach((p) => ctx.kick(p.body.id, 'signed-out'));
+      // The API has ended sessions of this account: a line opened before that is closed, and the client needs a live
+      // session for a new ticket. shortcut: a notice missed while not listening is not repeated.
+      if (payload?.startsWith('out:')) {
+        out.set(payload.slice(4), Math.floor(ctx.now() / 1000));
+        return enforce();
+      }
       if (!payload || !rules.has(payload)) return;
       changed.add(payload);
       reread();
@@ -252,7 +258,9 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
     refuses(p, msg) {
       const cmd = msg.type === 'play' ? msg.cmd : undefined;
       const trade = (cmd?.type === 'social' && cmd.do === 'gift') || (cmd?.type === 'property' && cmd.do === 'sell');
-      return trade && (unread(p.account) || rules.get(p.account)?.locked) ? 'trade-locked' : undefined;
+      if (!trade) return undefined;
+      if (unread(p.account)) return 'wait';
+      return rules.get(p.account)?.locked ? 'trade-locked' : undefined;
     },
     // a block works both ways; a mute is asked with the speaker as the listener too
     hears(to, from) {
@@ -280,6 +288,8 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
           rules.delete(account);
           clear.delete(account);
         }
+      // every ticket signed before these has long run out
+      for (const [account, at] of out) if (at < ctx.now() / 1000 - 10 * TICKET_SECONDS) out.delete(account);
       busy = true;
       read([...here])
         .then(enforce, report)

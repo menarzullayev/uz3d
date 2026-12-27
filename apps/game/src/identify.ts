@@ -19,7 +19,14 @@ export function ticketIdentify(key: KeyObject, clock = () => Date.now() / 1000) 
     used.set(t.id, t.expires);
     // a guest too: without a code nobody could report or block one
     const code = { ...(t.code && { code: t.code }), ...(t.veil && { veil: t.veil }) };
-    const who = { account: t.account, guest: t.guest, name: t.guest ? '' : t.name, ...code, adult: t.age === 'adult' };
+    const who = {
+      account: t.account,
+      guest: t.guest,
+      name: t.guest ? '' : t.name,
+      ...code,
+      adult: t.age === 'adult',
+      issued: t.expires - TICKET_SECONDS,
+    };
     return t.declared ? who : { ...who, undeclared: true };
   };
 }

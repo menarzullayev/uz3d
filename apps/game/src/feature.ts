@@ -28,6 +28,8 @@ export interface Identity {
   adult: boolean;
   /** Has not said how old they are: no chat, friendships or gifts until they have. */
   undeclared?: boolean;
+  /** When the ticket was signed, Unix seconds: none without one. */
+  issued?: number;
 }
 export interface Player extends Identity {
   body: Body;

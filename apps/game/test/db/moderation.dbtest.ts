@@ -375,3 +375,24 @@ test('a trade lock keeps gifts and sales back, and nothing else', async () => {
   );
   one.ws.close();
 });
+
+test('the number made up for a hidden driver stays when whoever blocked them comes again', async () => {
+  const [a, b] = [await account(), await account()];
+  await db.query('insert into iam.block (account_id, blocked_id) values ($1, $2)', [a, b]);
+  const two = await player(b);
+  const { id } = await two.welcome();
+  const plate = async () => {
+    const one = await player(a);
+    const seen = await until(
+      () => one.slow.flatMap((m) => (m.type === 'seen' ? m.list : [])).find((l) => l.id === id),
+      'seen',
+    );
+    one.ws.close();
+    await pause();
+    return seen.plate;
+  };
+  const first = await plate();
+  assert.match(first!, /^01 /);
+  assert.equal(await plate(), first);
+  two.ws.close();
+});

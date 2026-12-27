@@ -1061,6 +1061,7 @@ test('signing out everywhere closes the line that is open in the game', async ()
     features: [moderationFeature({ url: process.env.TEST_GAME_DATABASE_URL, everySeconds: 1000 })],
   });
   try {
+    const spare = (await post('/game/ticket', who.token)).body.ticket;
     const line = await connect(game.port);
     line.hello((await post('/game/ticket', who.token)).body.ticket);
     await line.welcome();
@@ -1069,6 +1070,10 @@ test('signing out everywhere closes the line that is open in the game', async ()
     assert.equal((await post('/auth/logout-all', who.token)).status, 204);
     await until(() => line.slow.some((m) => m.type === 'error' && m.code === 'signed-out'), 'closed');
     assert.equal((await post('/game/ticket', who.token)).status, 401);
+    // a ticket taken before and kept back is no way in either
+    const late = await connect(game.port);
+    late.hello(spare);
+    await until(() => late.slow.some((m) => m.type === 'error' && m.code === 'signed-out'), 'closed again');
   } finally {
     await game.stop();
   }
