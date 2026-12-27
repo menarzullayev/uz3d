@@ -6,7 +6,7 @@
     "dev": "node --watch src/main.ts",
     "start": "node src/main.ts",
     "types": "tsc --noEmit",
-    "test": "node --test --test-force-exit --test-timeout=60000 \"test/**/*.test.ts\" && node ../../db/with-db.mjs node --test --test-force-exit --test-timeout=60000 \"test/db/*.dbtest.ts\""
+    "test": "node --test --test-force-exit --test-timeout=60000 \"test/**/*.test.ts\" && node ../../db/with-db.mjs node --test --test-force-exit --test-timeout=60000 \"test/db/*.dbtest.ts\" \"test/play/*.dbtest.ts\""
   },
   "dependencies": {
     "@uz3d/core": "workspace:*",
