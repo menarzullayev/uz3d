@@ -1,6 +1,7 @@
 // The jobs on screen: money and level, the order panel, the way on the road and the place to go to.
 // It only shows what the server says and sends what the player asks; every rule is decided on the server.
 
+import { EVENTS } from '@uz3d/core/rules/events';
 import { JOB } from '@uz3d/core/rules/jobs';
 import type { PlayCommand, PlayEvent } from '@uz3d/core/rules/messages';
 import * as THREE from 'three';
@@ -8,6 +9,7 @@ import type { Feature } from '../engine/feature.ts';
 import { createAlbum } from './album.ts';
 import { createEstateCard } from './estate.ts';
 import { ribbon } from './ribbon.ts';
+import { createFriendsCard } from './social.ts';
 
 type Job = Extract<PlayEvent, { type: 'job' }>;
 type Goal = Extract<PlayEvent, { type: 'goal' }>;
@@ -46,6 +48,7 @@ const play: Feature = {
     const text = add('p', panel);
     text.setAttribute('aria-live', 'polite');
     const hint = add('p', panel);
+    const holiday = add('p', panel);
     const way = add('p', panel, 'way');
     const arrow = add('span', way);
     arrow.setAttribute('aria-hidden', 'true');
@@ -144,6 +147,7 @@ const play: Feature = {
 
     const album = createAlbum(ctx, panel, t, send, say);
     const estate = createEstateCard(ctx, panel, t, send);
+    const friends = createFriendsCard(ctx, panel, t, send, say);
 
     /** Where to go and what to do: the running job, else a newcomer's next step. */
     const point = () => {
@@ -174,7 +178,16 @@ const play: Feature = {
         // The server repeats a running job right after `me`; one it no longer knows disappears here.
         if (e.type === 'me') {
           goal = undefined; // said again right after, if there is one
+          holiday.textContent = ''; // likewise
           show(undefined);
+        }
+        if (e.type === 'events') {
+          const texts = e.on.map((code) => {
+            const key = `play.event.${code}`;
+            const said = t(key, { percent: EVENTS[code].percent });
+            return said.startsWith(key) ? '' : said; // nothing rather than a bare key, until `ui` has the text
+          });
+          holiday.textContent = texts.filter(Boolean).join(' ');
         }
         if (e.type === 'goal') {
           goal = e;
@@ -192,6 +205,7 @@ const play: Feature = {
         if (e.type === 'job') show(e);
         album.hear(e);
         estate.hear(e);
+        friends.hear(e);
       }
     });
     show(undefined); // the server introduces the player when the connection is made, and again after every reconnect
@@ -210,6 +224,7 @@ const play: Feature = {
       panel.hidden = !known || link.state !== 'in';
       album.tick(now, !panel.hidden);
       estate.tick();
+      friends.tick();
       if (toast.textContent && now > toastUntil) toast.textContent = '';
       // Without a line the job is not known to be running; the server says so again after a reconnect.
       if (job && link.state !== 'in') show(undefined);

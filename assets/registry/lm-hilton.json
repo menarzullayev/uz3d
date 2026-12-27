@@ -1,0 +1,101 @@
+{
+  "code": "lm-hilton",
+  "kind": "landmark",
+  "name": {
+    "uz": "Hilton va Toshkent City minoralari",
+    "ru": "Башни Tashkent City и Hilton",
+    "en": "Tashkent City towers and Hilton"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-hilton/low-0.glb",
+        "bytes": 50972,
+        "sha256": "5240571a568b856545a7eee957d2ffe91a266c50175feddcd76a8ed0093aeffb",
+        "triangles": 4010
+      },
+      {
+        "path": "landmarks/lm-hilton/low-1.glb",
+        "bytes": 20028,
+        "sha256": "86e9f970fc7fcf4e2e1c019460d1a0232dd8a20c9195d645bb1203e5f7b92ef3",
+        "triangles": 1542
+      },
+      {
+        "path": "landmarks/lm-hilton/low-2.glb",
+        "bytes": 9528,
+        "sha256": "4c0e43591469e0e960d7e2f7637ad9cedb205c2a1160e18a91a9a0fe753ce927",
+        "triangles": 600
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-hilton/low-0.glb",
+        "bytes": 50972,
+        "sha256": "5240571a568b856545a7eee957d2ffe91a266c50175feddcd76a8ed0093aeffb",
+        "triangles": 4010
+      },
+      {
+        "path": "landmarks/lm-hilton/low-1.glb",
+        "bytes": 20028,
+        "sha256": "86e9f970fc7fcf4e2e1c019460d1a0232dd8a20c9195d645bb1203e5f7b92ef3",
+        "triangles": 1542
+      },
+      {
+        "path": "landmarks/lm-hilton/mid-2.glb",
+        "bytes": 9812,
+        "sha256": "3e95920deedbbf0de2a0296e65815727d8bb4d8a15b7fc791b13ec93aa79d314",
+        "triangles": 636
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-hilton/low-0.glb",
+        "bytes": 50972,
+        "sha256": "5240571a568b856545a7eee957d2ffe91a266c50175feddcd76a8ed0093aeffb",
+        "triangles": 4010
+      },
+      {
+        "path": "landmarks/lm-hilton/low-1.glb",
+        "bytes": 20028,
+        "sha256": "86e9f970fc7fcf4e2e1c019460d1a0232dd8a20c9195d645bb1203e5f7b92ef3",
+        "triangles": 1542
+      },
+      {
+        "path": "landmarks/lm-hilton/mid-2.glb",
+        "bytes": 9812,
+        "sha256": "3e95920deedbbf0de2a0296e65815727d8bb4d8a15b7fc791b13ec93aa79d314",
+        "triangles": 636
+      }
+    ]
+  },
+  "size": [598.736, 705.132, 166.4],
+  "place": {
+    "lon": 69.24942298759139,
+    "lat": 41.31489047381137,
+    "yaw": 0,
+    "replaces": [
+      "w663102409",
+      "w1061009060",
+      "w1091887668",
+      "w1091887669",
+      "w1091887670",
+      "w1330404732",
+      "w1454174646",
+      "w1454173901",
+      "w1454173902"
+    ]
+  },
+  "source": [
+    {
+      "title": "Tashkent City towers and Hilton (own model, pipeline/assets/make/skyline.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    }
+  ]
+}

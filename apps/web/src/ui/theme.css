@@ -402,6 +402,19 @@ button.uz-row:hover {
   border-radius: 14px;
   background: var(--uz-sign);
   cursor: crosshair;
+  /* a finger on the map drags the map */
+  touch-action: none;
+}
+
+.uz-map__zoom {
+  display: flex;
+  justify-content: center;
+  gap: var(--uz-gap);
+}
+
+.uz-map__zoom button {
+  min-width: 56px;
+  font-size: 1.5rem;
 }
 
 .uz-map__go {
