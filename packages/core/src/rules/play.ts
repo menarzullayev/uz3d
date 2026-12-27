@@ -23,6 +23,7 @@ import {
   type Car,
   cancelJob,
   driven,
+  fuelFor,
   JOB,
   type Job,
   jobLive,
@@ -48,6 +49,7 @@ import {
   footprint,
   PROPERTY,
   priceOf,
+  renovationCost,
   rentDue,
   rentPerDay,
   resaleOf,
@@ -99,6 +101,8 @@ export interface PlayOptions {
   store?(change: Change): void;
   /** The store keeps what runs in a building; without that only a guest, who keeps nothing anyway, may open one. */
   keepsBusiness?: boolean;
+  /** The store keeps how often a building was renovated; without that only a guest may renovate. */
+  keepsRenovation?: boolean;
   /** 0 up to 1. */
   random(): number;
   /** A uuid for every job. */
@@ -176,6 +180,7 @@ export function createPlay(o: PlayOptions) {
       target,
       route: way?.line.map((v) => Math.round(v * 10) / 10) ?? [],
       fare: job.fare,
+      fuel: job.fuel,
       secondsLeft: jobLive(job) ? Math.max(0, Math.round((job.deadline - now) / 1000)) : 0,
       ...(job.kind === 'delivery' ? { fragile: job.fragile, condition: Math.round(job.condition) } : {}),
       ...(job.legs.length > 1 ? { stop: job.leg + 1, stops: job.legs.length } : {}),
@@ -260,13 +265,16 @@ export function createPlay(o: PlayOptions) {
     const deed = estate.get(b.id);
     const price = deed?.price ?? priceOf(b);
     const mine = deed?.owner === seat.player;
+    const level = deed?.level ?? 0;
     return {
       type: 'building',
       id: b.id,
       outline: b.outline,
       price,
-      rentPerDay: rentPerDay(price),
+      rentPerDay: rentPerDay(price, level),
       resale: resaleOf(price),
+      level,
+      ...(mine && level < PROPERTY.renovations ? { renovate: renovationCost(price) } : {}),
       due: deed && mine ? rentDue(deed, now) : 0,
       owner: !deed ? 'free' : mine ? 'mine' : 'taken',
     };
@@ -299,7 +307,7 @@ export function createPlay(o: PlayOptions) {
         id: d.building,
         x: at.x,
         z: at.z,
-        rentPerDay: rentPerDay(d.price),
+        rentPerDay: rentPerDay(d.price, d.level),
         due: rentDue(d, now) + (d.business ? worked(d.business, now).till : 0),
       };
     }),
@@ -384,6 +392,14 @@ export function createPlay(o: PlayOptions) {
       return events.length ? o.send(id, [...events, estateOf(seat, now)]) : refuse(early ? 'too-soon' : 'nothing-due');
     }
     const b = buildings.get(cmd.building);
+    if (cmd.do === 'renovate') {
+      // What nobody keeps would be paid for and lost at the next restart.
+      if (!seat.guest && !o.keepsRenovation) return refuse('repair-not-yet');
+      const deal = estate.renovate(player, cmd.building, now);
+      if (!deal.ok) return refuse(deal.why);
+      const events = settled(seat, deal, { deed: deal.deed });
+      return o.send(id, [...events, ...(b ? shown(seat, b, now) : []), estateOf(seat, now)]);
+    }
     if (cmd.do === 'buy') {
       // Bought only from in front of it.
       if (!b || distanceTo(b.outline, car.x, car.z) > PROPERTY.reach) return refuse('no-building');
@@ -432,12 +448,26 @@ export function createPlay(o: PlayOptions) {
     }
     const paid = job.state === 'done' ? reward(book, seat.progress, jobReward(job, seat.player), now) : undefined;
     if (job.state === 'done') seat.worked = true;
+    const burned = job.state === 'done' ? refuel(seat, job) : [];
+    const rows = [...(paid?.rows ?? []), ...burned];
     const kept = record(job, offered);
-    if (paid?.rows.length || paid?.xp || kept) {
-      o.store?.({ player: seat.player, rows: paid?.rows ?? [], xp: paid?.xp, job: kept });
-    }
-    o.send(id, [report(seat, job, now), ...(paid?.events ?? [])]);
+    if (rows.length || paid?.xp || kept) o.store?.({ player: seat.player, rows, xp: paid?.xp, job: kept });
+    const spent = burned.map(
+      (r): PlayEvent => ({ type: 'money', delta: r.delta, balance: r.balance, reason: r.reason }),
+    );
+    o.send(id, [report(seat, job, now), ...(paid?.events ?? []), ...spent]);
     if (job.state === 'done') together(seat, now);
+  };
+
+  /** Driving a job took fuel. Somebody with less than that in the wallet drives on what is in the tank. */
+  const refuel = (seat: Seat, job: Job): Row[] => {
+    const cost = fuelFor(job);
+    if (!cost) return [];
+    const tank = worldAccount('refuel');
+    const posted = transfer(book, `fuel:${job.id}:${seat.player}`, 'refuel', seat.player, tank, cost);
+    if (!posted.ok) return [];
+    job.fuel = cost;
+    return posted.rows.filter((r) => !isWorld(r.account));
   };
 
   /** A finished job counts for the mahalla; when the hashar is reached, those who helped and are here get their share. */
