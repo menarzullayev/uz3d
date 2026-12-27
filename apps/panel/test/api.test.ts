@@ -68,3 +68,8 @@ test('a word and a number is a name, one word is a code; a sealed code is left a
 test('too many searches are said as such', async () => {
   assert.deepEqual(await answering(429).call('/staff/players?code=X'), { trouble: 'too-many' });
 });
+
+test('a code that has run out is not told as a silent service', async () => {
+  const dead = answering(400, { message: 'that code does not work any more' });
+  assert.deepEqual(await dead.call('/staff/players?code=X'), { trouble: 'dead-code' });
+});

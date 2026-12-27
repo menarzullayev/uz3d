@@ -321,7 +321,8 @@ function Panel() {
     <>
       <header className="panel-head">
         <h1>{t('panel.title')}</h1>
-        {tab !== 'players' && (
+        {/* refused on the players tab, it is the way back once the right is there again */}
+        {(tab !== 'players' || locked) && (
           <button type="button" className="uz-btn" disabled={busy} onClick={() => void load()}>
             {t('panel.refresh')}
           </button>

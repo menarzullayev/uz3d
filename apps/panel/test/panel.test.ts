@@ -283,4 +283,9 @@ test('a player is found by a name or a code; nobody and too many searches have t
   await search('ABCDEFGH23');
   assert.equal(all('.panel-players').length, 0);
   assert.ok(host.textContent?.includes(en('panel.stale')));
+
+  const sent = asked.length;
+  await press(en('panel.refresh'));
+  assert.equal(all('.panel-players input').length, 1, 'signed in again, the search is back');
+  assert.equal(asked.length, sent, 'and nothing was looked up by itself');
 });

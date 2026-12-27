@@ -84,6 +84,8 @@ export type Trouble =
   | 'gone'
   /** Staff may search thirty times in ten minutes. */
   | 'too-many'
+  /** A guest's sealed code that has run out. */
+  | 'dead-code'
   | 'failed';
 export type Answer<T> = { data: T } | { trouble: Trouble };
 
@@ -105,6 +107,7 @@ async function troubleOf(r: Response): Promise<Trouble> {
     return message.endsWith('somebody else') ? 'own-case' : 'not-moderator';
   }
   if (message === 'a newer report') return 'newer';
+  if (message === 'that code does not work any more') return 'dead-code';
   // another moderator was quicker
   return r.status === 404 || r.status === 409 ? 'gone' : 'failed';
 }
