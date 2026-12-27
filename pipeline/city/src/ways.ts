@@ -64,7 +64,8 @@ function over(ring: Ring, x0: number, z0: number, ux: number, uz: number, half: 
 
 /**
  * The parts of a way whose paving, `width` wide, stays off the rings; the way itself when none touches it.
- * shortcut: the paving is mitred at a bend and may reach a hand's width past where the straight pieces end.
+ * shortcut: the mitre at a bend may reach into a ring by up to half the width. No entrance of today's city has one there;
+ * clip the mitres when one does.
  */
 export function clearWay(road: Road, rings: Ring[]): Road[] {
   const { line, y, width } = road;
