@@ -18,9 +18,13 @@ export type Clip =
   | 'getin'
   | 'drive'
   | 'getout'
-  | 'jump';
+  | 'jump'
+  | 'dance'
+  | 'sitground'
+  | 'onground'
+  | 'riseground';
 /** What a standing person is told to do. `bow` and `door` happen once, the others last until taken back. */
-export type Action = 'sit' | 'drive' | 'talk' | 'wave' | 'bow' | 'door';
+export type Action = 'sit' | 'drive' | 'talk' | 'wave' | 'bow' | 'door' | 'dance' | 'rest';
 export const ACTIONS: Record<Action, { enter?: Clip; hold?: Clip; leave?: Clip }> = {
   sit: { enter: 'sitdown', hold: 'sit', leave: 'standup' },
   // The person stands beside the left door, facing the way the car does; the seat is 0.75 m to their right.
@@ -29,7 +33,12 @@ export const ACTIONS: Record<Action, { enter?: Clip; hold?: Clip; leave?: Clip }
   wave: { hold: 'wave' },
   bow: { enter: 'bow' },
   door: { enter: 'door' },
+  dance: { hold: 'dance' },
+  // On the ground, cross-legged.
+  rest: { enter: 'sitground', hold: 'onground', leave: 'riseground' },
 };
+/** What the protocol's gestures look like, by their number: none, wave, bow, sit, dance. */
+export const GESTURES: (Action | undefined)[] = [undefined, 'wave', 'bow', 'rest', 'dance'];
 /** Every clip the game asks people.glb for. */
 export const CLIP_NAMES: Clip[] = [
   ...GAITS,
@@ -40,7 +49,7 @@ export const CLIP_NAMES: Clip[] = [
   ...Object.values(ACTIONS).flatMap((a) => [a.enter, a.hold, a.leave].filter((c) => c !== undefined)),
 ];
 /** Clips that stop at their last frame. */
-const ONCE = new Set<Clip>(['bow', 'door', 'sitdown', 'standup', 'getin', 'getout', 'jump']);
+const ONCE = new Set<Clip>(['bow', 'door', 'sitdown', 'standup', 'getin', 'getout', 'jump', 'sitground', 'riseground']);
 /** One clip of the baked animation texture: its rows and the ground speed at which the feet do not slide. */
 export interface Span {
   start: number;
@@ -93,7 +102,7 @@ export function clipFor(
   // Getting up from a seat comes before anything else; asking for the same seat again turns back.
   const seat = Object.values(ACTIONS).find((a) => a.leave && (a.hold === now || a.enter === now));
   if (seat && seat !== want) return seat.leave!;
-  if ((now === 'standup' || now === 'getout') && !done && want?.leave !== now) return now;
+  if ((now === 'standup' || now === 'getout' || now === 'riseground') && !done && want?.leave !== now) return now;
   if (!want) return onPhone ? 'phonestand' : 'idle';
   const { enter, hold } = want;
   if (now === hold) return now;

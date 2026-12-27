@@ -1,0 +1,55 @@
+{
+  "code": "lm-temurids-inside",
+  "kind": "landmark",
+  "name": {
+    "uz": "Temuriylar muzeyi ichi",
+    "ru": "Внутри музея Темуридов",
+    "en": "Inside the Temurids Museum"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-temurids-inside/low-0.glb",
+        "bytes": 167284,
+        "sha256": "fd82bb28deb42c2063a359c0dc18b1212066d1f37fee8ad48a7b99179724f233",
+        "triangles": 15469
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-temurids-inside/low-0.glb",
+        "bytes": 167284,
+        "sha256": "fd82bb28deb42c2063a359c0dc18b1212066d1f37fee8ad48a7b99179724f233",
+        "triangles": 15469
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-temurids-inside/low-0.glb",
+        "bytes": 167284,
+        "sha256": "fd82bb28deb42c2063a359c0dc18b1212066d1f37fee8ad48a7b99179724f233",
+        "triangles": 15469
+      }
+    ]
+  },
+  "size": [44.094, 44.094, 26.44],
+  "place": {
+    "lon": 69.27898703680862,
+    "lat": 41.313682495851694,
+    "yaw": 0,
+    "replaces": []
+  },
+  "source": [
+    {
+      "title": "Inside of the Temurids museum (own model, pipeline/assets/make/temurids-inside.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Потолок и люстра в музеи Темуридов.jpg (reference only)",
+      "author": "Khamirajjj",
+      "url": "https://commons.wikimedia.org/wiki/File:%D0%9F%D0%BE%D1%82%D0%BE%D0%BB%D0%BE%D0%BA_%D0%B8_%D0%BB%D1%8E%D1%81%D1%82%D1%80%D0%B0_%D0%B2_%D0%BC%D1%83%D0%B7%D0%B5%D0%B8_%D0%A2%D0%B5%D0%BC%D1%83%D1%80%D0%B8%D0%B4%D0%BE%D0%B2.jpg",
+      "date": "2026-12-27"
+    }
+  ]
+}

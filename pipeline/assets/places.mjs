@@ -1,6 +1,6 @@
 // Writes the walk data of every place that can be entered, from the specs its models are built from:
 //   node pipeline/assets/places.mjs
-// A place is a hall (spec with `"part": "hall"`) and its street entrance (`<code>-kirish`).
+// A place is an inside (spec with `"part": "hall"`), with a street entrance (`<code>-kirish`) where it needs its own.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -11,12 +11,12 @@ export async function places(specs = loadSpecs()) {
   const all = [];
   for (const [code, spec] of Object.entries(specs).filter(([, s]) => s.part === 'hall')) {
     const { place } = await import(`./make/${spec.make}.mjs`);
-    const door = specs[`${code}-kirish`];
+    const street = `${code}-kirish`;
     all.push({
       code: code.replace(/^lm-/, ''),
       name: spec.name,
-      models: { hall: code, street: `${code}-kirish` },
-      ...place(spec, door),
+      models: { hall: code, ...(specs[street] && { street }) },
+      ...place(spec, specs[street]),
     });
   }
   return all;
