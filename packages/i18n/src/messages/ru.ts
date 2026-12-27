@@ -374,6 +374,8 @@ export default {
   'play.refused.too-soon': 'Подождите немного.',
   'play.refused.nothing-due': 'Пока нечего собрать: аренду с одного здания можно брать раз в час.',
   'play.business.open': '{kind}: открыть за {price} сум',
+  'play.business.count': 'Ваших бизнесов: {count} из {most}.',
+  'play.business.full': 'Ваших бизнесов: {count} из {most}. Больше открыть нельзя.',
   'play.business.empty': '{kind} не работает: нет товара. Работников: {staff}. В кассе: {till} сум.',
   'play.business.state': '{kind}. Работников: {staff}. Товара на {supplies} ч. В кассе {till} сум.',
   'play.business.supply': 'Закупить товар на {hours} ч: {price} сум',
