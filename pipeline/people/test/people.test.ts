@@ -230,6 +230,19 @@ test('three hundred people are one mesh, each with its own place and level', () 
   assert.equal(crowd.stats.people, 300); // the numbers are those of the last frame
 });
 
+test('a weak phone reads one bone for those past the nearest, and no shadows', () => {
+  for (const tier of ['low', 'high'] as const) {
+    const m = model();
+    for (const g of m.geometries.values()) (g.getAttribute('skinWeight').array as Float32Array).fill(0.25);
+    const crowd = createCrowd(m, 1, tier);
+    const weights = (name: string) => [...m.geometries.get(name)!.getAttribute('skinWeight').array].slice(0, 4);
+    assert.deepEqual(weights('m_body_0'), [0.25, 0.25, 0.25, 0.25]);
+    for (const name of ['m_body_1', 'f_koylak_2'])
+      assert.deepEqual(weights(name), tier === 'low' ? [1, 0, 0, 0] : [0.25, 0.25, 0.25, 0.25]);
+    assert.equal(crowd.mesh.receiveShadow || crowd.mesh.castShadow, tier === 'high');
+  }
+});
+
 test('each person gets its place, meshes, pose and colours', () => {
   const m = model();
   const names = [...m.geometries.keys()];
