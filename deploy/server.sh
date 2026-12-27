@@ -154,6 +154,28 @@ tidy() {
   ls -t dumps | tail -n +11 | while read -r old; do rm -f "dumps/$old"; done
 }
 
+# Restores a dump ($1, or the newest) into a database of its own and looks into it; ends the script when it cannot.
+drill() {
+  file=${1:-$(ls -t daily/*.dump dumps/*.dump 2>/dev/null | head -n 1)}
+  [ -s "$file" ] || { echo "there is no dump to try" >&2; exit 1; }
+  begun=$(date +%s)
+  docker rm -f -v uz3d-drill >/dev/null 2>&1 || true
+  trap 'docker rm -f -v uz3d-drill >/dev/null 2>&1 || true' EXIT
+  # no network: it holds a copy of everything, and asks for no password
+  docker run -d --name uz3d-drill --network none --memory 2g --tmpfs /var/lib/postgresql \
+    --env POSTGRES_HOST_AUTH_METHOD=trust uz3d-pg:18 >/dev/null
+  ready uz3d-drill postgres
+  docker exec uz3d-drill createdb -U postgres -T template0 uz3d
+  docker exec -i uz3d-drill pg_restore -U postgres -d uz3d --exit-on-error < "$file" ||
+    { echo "$file does not restore" >&2; exit 1; }
+  found=$(docker exec uz3d-drill psql -U postgres -d uz3d -v ON_ERROR_STOP=1 -Atc "select
+    (select count(*) from public.schema_migration) || ' migrations, ' || (select count(*) from iam.account) ||
+    ' accounts, ' || (select count(*) from game.player) || ' players'") ||
+    { echo "$file restores, but the tables of the game are not in it" >&2; exit 1; }
+  echo "$file restores: $found, $(($(date +%s) - begun)) s"
+  docker rm -f -v uz3d-drill >/dev/null 2>&1 || true
+}
+
 case "${1:-}" in
 up)
   tag=$2
@@ -218,29 +240,13 @@ backup)
   echo "saved $file, $(wc -c < "$file") bytes"
   ;;
 drill)
-  file=${2:-$(ls -t daily/*.dump dumps/*.dump 2>/dev/null | head -n 1)}
-  [ -s "$file" ] || { echo "there is no dump to try" >&2; exit 1; }
-  begun=$(date +%s)
-  docker rm -f -v uz3d-drill >/dev/null 2>&1 || true
-  trap 'docker rm -f -v uz3d-drill >/dev/null 2>&1 || true' EXIT
-  # no network: it holds a copy of everything, and asks for no password
-  docker run -d --name uz3d-drill --network none --memory 2g --tmpfs /var/lib/postgresql \
-    --env POSTGRES_HOST_AUTH_METHOD=trust uz3d-pg:18 >/dev/null
-  ready uz3d-drill postgres
-  docker exec uz3d-drill createdb -U postgres -T template0 uz3d
-  docker exec -i uz3d-drill pg_restore -U postgres -d uz3d --exit-on-error < "$file" ||
-    { echo "$file does not restore" >&2; exit 1; }
-  found=$(docker exec uz3d-drill psql -U postgres -d uz3d -v ON_ERROR_STOP=1 -Atc "select
-    (select count(*) from public.schema_migration) || ' migrations, ' || (select count(*) from iam.account) ||
-    ' accounts, ' || (select count(*) from game.player) || ' players'") ||
-    { echo "$file restores, but the tables of the game are not in it" >&2; exit 1; }
-  echo "$file restores: $found, $(($(date +%s) - begun)) s"
+  drill "${2:-}"
   ;;
 restore)
   file=${2:-}
   [ -s "$file" ] || { echo "use: server.sh restore <dump>, for example daily/<name>.dump" >&2; exit 2; }
   current=$(read_tag current)
-  sh "$0" drill "$file" || exit 1
+  drill "$file"
   database "$current"
   safety="dumps/$(date +%Y%m%d-%H%M%S)-before-restore.dump"
   dump "$safety" || exit 1

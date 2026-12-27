@@ -58,7 +58,10 @@ echo '{"failures":0}'`,
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, changed.get(args[1]) ?? fs.readFileSync(script, 'utf8'));
     }
-    const r = spawnSync('sh', ['-c', `PATH="${unix(bin)}:$PATH" sh "$0" "$@"`, unix(file), ...args], {
+    // by a relative path, from the directory above, as `ssh server sh uz3d/server.sh` does
+    const from = unix(path.relative(dir, file));
+    const r = spawnSync('sh', ['-c', `PATH="${unix(bin)}:$PATH" sh "$0" "$@"`, from, ...args], {
+      cwd: dir,
       env: { ...process.env, UZ3D_DIR: unix(base), UZ3D_HEALTH_TRIES: '2' },
       encoding: 'utf8',
     });
