@@ -206,7 +206,8 @@ export function createPlay(o: PlayOptions) {
 
   /** From what was done so far, so it needs nothing stored of its own. */
   const goalOf = ({ album, progress, worked }: Seat): Goal | undefined => {
-    if (!album.found.size) return 'find';
+    // A metro station is underground and cannot be photographed: finding one is not yet the first find.
+    if (!PLACES.some((p) => p.kind !== 'metro' && album.found.has(p.code))) return 'find';
     if (!album.photos.size) return 'photo';
     if (!worked && levelOf(progress.xp) < NEWCOMER_LEVEL) return 'job';
   };
@@ -346,8 +347,9 @@ export function createPlay(o: PlayOptions) {
     if (!paid.ok) return refuse(paid.why);
     const rows = paid.rows.filter((r) => !isWorld(r.account));
     o.store?.({ player, rows });
-    // shortcut: the height stays, the city is flat; take the road's height when the terrain comes.
-    Object.assign(car, { x: to[0], z: to[1], speed: 0 });
+    // The city lies between -76 and 211 m, and a move that climbs too far at once is refused.
+    const y = o.streets.height?.(to);
+    Object.assign(car, { x: to[0], z: to[1], speed: 0 }, y === undefined ? undefined : { y });
     seat.seen = undefined; // it did not drive there
     o.send(
       id,
