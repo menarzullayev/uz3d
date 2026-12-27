@@ -570,7 +570,10 @@ export default {
   'panel.failed': 'Xizmat javob bermadi. Yana urinib köring.',
   'panel.game': 'Öyinni oçiş',
   'panel.decided': 'Qarorlar',
-  'panel.empty.decided': 'Jazo berilgan iş yöq.',
+  'panel.empty.decided': 'Qaror qilingan iş yöq.',
+  'panel.at': 'Öxirgi qaror: {date}',
+  'panel.page.newer': 'Yangiroqlari',
+  'panel.page.older': 'Eskiroqlari',
   'panel.new': 'Yangi',
   'panel.basis': 'Jazo berilgan şikoyatlar',
   'panel.appeal.own':
