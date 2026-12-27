@@ -154,7 +154,13 @@ export async function readModel(gltf: GLTF): Promise<Model> {
 }
 
 /** `capacity` = the most people alive at once. */
-export function createCrowd(model: Model, capacity: number, tier: Tier) {
+export function createCrowd(
+  model: Model,
+  capacity: number,
+  tier: Tier,
+  /** The stage's surface for this tier; the skinning is written into its shader. */
+  material: THREE.Material = new THREE.MeshStandardMaterial({ roughness: 0.85 }),
+) {
   const { geometries, clips, fps } = model;
   const bones = new THREE.DataTexture(
     new Uint16Array(model.anim),
@@ -170,7 +176,6 @@ export function createCrowd(model: Model, capacity: number, tier: Tier) {
   const pose = data(ROW, height);
   const colours = data(ROW * REGIONS.length, height);
   const uniforms = { uBones: { value: bones }, uPose: { value: pose }, uColours: { value: colours } };
-  const material = new THREE.MeshStandardMaterial({ roughness: 0.85 });
   const depth = new THREE.MeshDepthMaterial();
   patch(material, uniforms, true);
   patch(depth, uniforms, false);
@@ -184,7 +189,9 @@ export function createCrowd(model: Model, capacity: number, tier: Tier) {
   const mesh = new THREE.BatchedMesh(instances, V, I, material);
   mesh.name = 'people';
   mesh.customDepthMaterial = depth;
-  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.receiveShadow = true;
+  // A weak phone cannot skin everybody a second time for the shadow map.
+  mesh.castShadow = tier !== 'low';
   mesh.sortObjects = false;
   mesh.frustumCulled = false; // every instance is culled on its own
   const ids = new Map([...geometries].map(([n, g]) => [n, mesh.addGeometry(g)]));

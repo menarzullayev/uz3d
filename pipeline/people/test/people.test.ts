@@ -99,11 +99,12 @@ test('detail falls with distance and the finest level goes to the nearest', () =
   assert.equal(lodFor(r.far, r), -1);
   assert.equal(nearRadius([1, 2], r), r.near);
   // People listed first must not take the places of nearer ones listed later.
-  const distances = [...Array.from({ length: 20 }, (_, i) => 11 - i * 0.1), 0.5];
+  const last = r.near - 1;
+  const distances = [...Array.from({ length: r.nearCap + 8 }, (_, i) => last - i * 0.1), 0.5];
   const finest = nearRadius(distances, r);
   assert.equal(distances.filter((d) => lodFor(d, r, finest) === 0).length, r.nearCap);
   assert.equal(lodFor(0.5, r, finest), 0);
-  assert.equal(lodFor(11, r, finest), 1);
+  assert.equal(lodFor(last, r, finest), 1);
 });
 
 /** A model with one triangle per mesh is enough to see what the crowd does with its instances. */
@@ -135,7 +136,7 @@ test('three hundred people are one mesh, each with its own place and level', () 
   assert.equal(crowd.mesh.instanceCount, parts);
   crowd.update(1 / 60, new THREE.Vector3(0, 1.7, 0));
   assert.equal(crowd.stats.drawn, RANGES.low.far); // one person per metre, so those past the range are hidden
-  assert.equal(crowd.stats.near, 12);
+  assert.equal(crowd.stats.near, RANGES.low.nearCap);
   assert.throws(() => crowd.add(lookFor(1)), /full/);
   for (const p of people) crowd.remove(p);
   crowd.remove(people[0]); // twice is harmless
