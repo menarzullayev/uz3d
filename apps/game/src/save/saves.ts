@@ -1,0 +1,225 @@
+// The database side of saving: what the play rules hand over (Change), what they are given back (Saved), and where
+// everybody stood. Every write may be repeated, because the journal repeats it after a kill.
+import { toLonLat, toWorld } from '@uz3d/core/geo';
+import { isWorld } from '@uz3d/core/rules/ledger';
+import { levelOf, tashkentDay } from '@uz3d/core/rules/level';
+import type { Change, Saved } from '@uz3d/core/rules/play';
+import type { Deed } from '@uz3d/core/rules/property';
+import pg from 'pg';
+import { openJournal } from './journal.ts';
+
+export type Place = [x: number, y: number, z: number, yaw: number];
+type Entry =
+  | { kind: 'place'; account: string; place: Place }
+  /** `at` is when it happened: daily limits are counted by it, also when it is written later. */
+  | { kind: 'change'; at: number; change: Change };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** A guest without a ticket has no account, and nothing of theirs is kept. */
+export const isAccount = (id: string) => UUID.test(id);
+const point = 'ST_SetSRID(ST_MakePoint';
+
+/** Data the database will refuse every time. A duplicate key is not: the next try finds it and skips. */
+const hopeless = (e: unknown) => {
+  const code = String((e as { code?: unknown }).code);
+  return (code.startsWith('22') || code.startsWith('23')) && code !== '23505';
+};
+
+export async function openSaves(url: string, file: string) {
+  const pool = new pg.Pool({ connectionString: url, max: 4, connectionTimeoutMillis: 3000, query_timeout: 10_000 });
+  pool.on('error', (e) => console.error('database connection lost', e.message));
+  const one = async (db: pg.Pool | pg.PoolClient, sql: string, values: unknown[]) =>
+    (await db.query(sql, values)).rows[0];
+  const playerOf = async (db: pg.PoolClient, account: string): Promise<string | undefined> =>
+    (await one(db, 'select id from game.player where account_id = $1', [account]))?.id;
+
+  async function change(db: pg.PoolClient, at: number, c: Change) {
+    const player = await playerOf(db, c.player);
+    if (!player) return; // the account has been deleted since
+    await db.query(
+      `insert into game.coin (code, name) values ('som', '{"uz":"so‘m","ru":"сум","en":"soum"}')
+       on conflict (code) do nothing`,
+    );
+    for (const r of c.rows) {
+      if (isWorld(r.account)) continue;
+      const owner = r.account === c.player ? player : await playerOf(db, r.account);
+      if (!owner) continue;
+      await db.query(
+        `insert into game.wallet (player_id, coin_id) select $1, id from game.coin where code = 'som'
+         on conflict do nothing`,
+        [owner],
+      );
+      // The key is looked for first: the balance trigger runs even for a row that `on conflict` would then skip.
+      await db.query(
+        `insert into game.wallet_entry (wallet_id, delta, balance_after, reason, reference_id, idempotency_key, created_at)
+         select w.id, $2, 0, $3, $4, $5, to_timestamp($6::bigint / 1000.0)
+         from game.wallet w join game.coin k on k.id = w.coin_id and k.code = 'som'
+         where w.player_id = $1 and not exists (select from game.wallet_entry where idempotency_key = $5)`,
+        [owner, r.delta, r.reason, r.ref && UUID.test(r.ref) ? r.ref : null, r.key, at],
+      );
+    }
+    if (c.xp) {
+      await db.query(
+        `insert into game.xp_rule (code, name, amount) values ($1, jsonb_build_object('uz', $1::text), $2)
+         on conflict (code) do nothing`,
+        [c.xp.rule, c.xp.amount],
+      );
+      const added = await one(
+        db,
+        `insert into game.xp_entry (player_id, rule_id, amount, reference_id, idempotency_key, created_at)
+         select $1, id, $3, $4, $5, to_timestamp($6::bigint / 1000.0) from game.xp_rule where code = $2
+         on conflict (idempotency_key) do nothing returning amount`,
+        [player, c.xp.rule, c.xp.amount, c.xp.ref && UUID.test(c.xp.ref) ? c.xp.ref : null, c.xp.key, at],
+      );
+      if (added) {
+        const { xp } = await one(db, 'update game.player set xp = xp + $2 where id = $1 returning xp', [
+          player,
+          c.xp.amount,
+        ]);
+        await db.query('update game.player set level = $2 where id = $1', [player, levelOf(Number(xp))]);
+      }
+    }
+    if (c.job) {
+      const from = toLonLat(...c.job.pickup);
+      const to = toLonLat(...c.job.dropoff);
+      await db.query(
+        `insert into game.job_order (id, player_id, kind, pickup, dropoff, route_m, fare, state, rating, tip, finished_at)
+         values ($1, $2, $3, ${point}($4, $5, 0), 4326), ${point}($6, $7, 0), 4326), $8, $9, $10::text, $11, $12,
+                 case when $10::text in ('done', 'failed', 'cancelled') then to_timestamp($13::bigint / 1000.0) end)
+         on conflict (id) do update set state = excluded.state, fare = excluded.fare, rating = excluded.rating,
+           tip = excluded.tip, finished_at = excluded.finished_at`,
+        [
+          ...[c.job.id, player, c.job.kind, from.lon, from.lat, to.lon, to.lat],
+          ...[Math.round(c.job.routeM), c.job.fare, c.job.state, c.job.rating ?? null, c.job.tip ?? 0, at],
+        ],
+      );
+    }
+    for (const [column, code] of [
+      ['found_at', c.found],
+      ['photo_at', c.photo],
+    ] as const) {
+      if (code)
+        await db.query(
+          `insert into game.player_place as p (player_id, code, ${column}) values ($1, $2, to_timestamp($3::bigint / 1000.0))
+           on conflict (player_id, code) do update set ${column} = coalesce(p.${column}, excluded.${column})`,
+          [player, code, at],
+        );
+    }
+    if (c.deed)
+      await db.query(
+        `insert into game.deed (building_code, player_id, price, bought_at, collected_at)
+         values ($1, $2, $3, to_timestamp($4::bigint / 1000.0), to_timestamp($5::bigint / 1000.0))
+         on conflict (building_code) do update set player_id = excluded.player_id, price = excluded.price,
+           bought_at = excluded.bought_at, collected_at = excluded.collected_at`,
+        [c.deed.building, player, c.deed.price, Math.round(c.deed.boughtAt), Math.round(c.deed.collectedAt)],
+      );
+    if (c.sold) await db.query('delete from game.deed where building_code = $1 and player_id = $2', [c.sold, player]);
+  }
+
+  async function apply(e: Entry) {
+    const db = await pool.connect();
+    let broken: Error | undefined;
+    try {
+      await db.query('begin');
+      if (e.kind === 'change') await change(db, e.at, e.change);
+      else {
+        const [x, y, z, yaw] = e.place;
+        const { lon, lat } = toLonLat(x, z);
+        // compass degrees: our yaw 0 looks south
+        const heading = (((180 - (yaw * 180) / Math.PI) % 360) + 360) % 360;
+        await db.query(
+          `update game.player set last_position = ${point}($2, $3, $4), 4326), last_heading_deg = $5 where account_id = $1`,
+          [e.account, lon, lat, y, heading.toFixed(2)],
+        );
+      }
+      await db.query('commit');
+    } catch (error) {
+      await db.query('rollback').catch((r) => (broken = r));
+      throw error;
+    } finally {
+      db.release(broken);
+    }
+  }
+
+  const journal = openJournal<Entry>(file, apply, hopeless);
+  /** How long a reader waits for the writes before it, ms: less than the server waits for a hook. */
+  const PATIENCE = 3000;
+
+  return {
+    /** The `store` of the play rules. Never throws. */
+    store(c: Change) {
+      if (isAccount(c.player)) journal.add({ kind: 'change', at: Date.now(), change: c }, true);
+    },
+    keep(account: string, place: Place) {
+      // not waited for on the disk: a power cut may lose the last seconds of driving, a killed process nothing
+      if (isAccount(account) && place.every(Number.isFinite)) journal.add({ kind: 'place', account, place }, false);
+    },
+    /** What the rules start from. Rejects when the database cannot say: then nobody must be taken for a newcomer. */
+    async load(account: string): Promise<Saved | undefined> {
+      if (!isAccount(account)) return undefined;
+      await journal.settled(PATIENCE);
+      const p = await one(pool, 'select id, xp from game.player where account_id = $1', [account]);
+      if (!p) return undefined;
+      const wallet = await one(
+        pool,
+        `select w.balance from game.wallet w join game.coin k on k.id = w.coin_id and k.code = 'som' where w.player_id = $1`,
+        [p.id],
+      );
+      const today = await pool.query(
+        `select r.code, sum(e.amount)::int as n from game.xp_entry e join game.xp_rule r on r.id = e.rule_id
+         where e.player_id = $1
+           and e.created_at >= date_trunc('day', now() at time zone 'Asia/Tashkent') at time zone 'Asia/Tashkent'
+         group by r.code`,
+        [p.id],
+      );
+      const places = await pool.query('select code, found_at, photo_at from game.player_place where player_id = $1', [
+        p.id,
+      ]);
+      return {
+        balance: Number(wallet?.balance ?? 0),
+        progress: {
+          xp: Number(p.xp),
+          day: tashkentDay(Date.now()),
+          today: Object.fromEntries(today.rows.map((r) => [r.code, r.n])),
+        },
+        album: {
+          found: places.rows.filter((r) => r.found_at).map((r) => r.code),
+          photos: places.rows.filter((r) => r.photo_at).map((r) => r.code),
+        },
+      };
+    },
+    async place(account: string): Promise<Place | undefined> {
+      if (!isAccount(account)) return undefined;
+      await journal.settled(PATIENCE);
+      const p = await one(
+        pool,
+        `select ST_X(last_position) as lon, ST_Y(last_position) as lat, ST_Z(last_position) as y, last_heading_deg as heading
+         from game.player where account_id = $1 and last_position is not null`,
+        [account],
+      );
+      if (!p) return undefined;
+      const { x, z } = toWorld(p.lon, p.lat);
+      return [x, p.y, z, ((180 - Number(p.heading)) * Math.PI) / 180];
+    },
+    /** Who owns which building, for the start of the rules. An owner is named by the account, as in `Change.player`. */
+    async deeds(): Promise<Deed[]> {
+      await journal.settled(PATIENCE);
+      const r = await pool.query(
+        `select d.building_code, p.account_id, d.price, d.bought_at, d.collected_at
+         from game.deed d join game.player p on p.id = d.player_id`,
+      );
+      return r.rows.map((d) => ({
+        building: d.building_code,
+        owner: d.account_id,
+        price: Number(d.price),
+        boughtAt: d.bought_at.getTime(),
+        collectedAt: d.collected_at.getTime(),
+      }));
+    },
+    async close(ms = 4000) {
+      await journal.close(ms);
+      await pool.end();
+    },
+  };
+}
+export type Saves = Awaited<ReturnType<typeof openSaves>>;

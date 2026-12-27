@@ -6030,6 +6030,28 @@ create table game.discovery (
   unique (player_id, collectible_id),
   check (num_nonnulls(feature_id, collectible_id) = 1)
 );
+create table game.player_place (
+  player_id uuid not null,
+  code text not null,
+  found_at timestamptz,
+  photo_at timestamptz,
+  created_at timestamptz default now() not null,
+  updated_at timestamptz default now() not null,
+  primary key (player_id, code)
+);
+create table game.deed (
+  id uuid default uuidv7() not null,
+  building_code text not null,
+  player_id uuid not null,
+  price bigint not null,
+  constraint deed_price_ck check (price >= 0),
+  bought_at timestamptz not null,
+  collected_at timestamptz not null,
+  created_at timestamptz default now() not null,
+  updated_at timestamptz default now() not null,
+  primary key (id),
+  unique (building_code)
+);
 create table game.outfit (
   id uuid default uuidv7() not null,
   player_id uuid not null,
@@ -8456,6 +8478,8 @@ alter table game.collectible add constraint collectible_heritage_object_id_fk fo
 alter table game.discovery add constraint discovery_player_id_fk foreign key (player_id) references game.player (id);
 alter table game.discovery add constraint discovery_feature_id_fk foreign key (feature_id) references geo.feature (id);
 alter table game.discovery add constraint discovery_collectible_id_fk foreign key (collectible_id) references game.collectible (id);
+alter table game.player_place add constraint player_place_player_id_fk foreign key (player_id) references game.player (id);
+alter table game.deed add constraint deed_player_id_fk foreign key (player_id) references game.player (id);
 alter table game.outfit add constraint outfit_player_id_fk foreign key (player_id) references game.player (id);
 alter table game.outfit_item add constraint outfit_item_outfit_id_fk foreign key (outfit_id) references game.outfit (id);
 alter table game.outfit_item add constraint outfit_item_inventory_id_fk foreign key (inventory_id) references game.inventory (id);
@@ -9462,6 +9486,7 @@ create index on game.collectible (item_id);
 create index on game.collectible (heritage_object_id);
 create index on game.discovery (feature_id);
 create index on game.discovery (collectible_id);
+create index on game.deed (player_id);
 create index on game.outfit (player_id);
 create index on game.outfit_item (inventory_id);
 create index on game.weapon (asset_id);
@@ -10243,6 +10268,8 @@ comment on table game.live_event is 'Dunyodagi tadbir: Navro''z bayrami, poyga k
 comment on table game.live_event_entry is 'Tadbirda qatnashish';
 comment on table game.collectible is 'Yashirilgan yig''iladigan narsa';
 comment on table game.discovery is 'O''yinchi topgan joy yoki narsa';
+comment on table game.player_place is 'Topilgan va suratga olingan shahar joyi, o''yin qoidalaridagi kod bo''yicha';
+comment on table game.deed is 'Sotib olingan binoning egasi; bld.building to''lguncha bino kod bilan nomlanadi';
 comment on table game.outfit is 'Tashqi ko''rinish: kiyim, milliy libos, soch';
 comment on table game.outfit_item is 'Kiyimdagi buyumlar';
 comment on table game.weapon is 'Qurol, faqat 18+ rejimda';

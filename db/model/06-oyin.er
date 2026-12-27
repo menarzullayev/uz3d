@@ -775,6 +775,18 @@ table discovery | O'yinchi topgan joy yoki narsa
   uk(player_id,feature_id)
   uk(player_id,collectible_id)
   -time
+table player_place | Topilgan va suratga olingan shahar joyi, o'yin qoidalaridagi kod bo'yicha
+  player_id > game.player
+  code text!
+  found_at ts
+  photo_at ts
+  pk(player_id,code)
+table deed | Sotib olingan binoning egasi; bld.building to'lguncha bino kod bilan nomlanadi
+  building_code text! uk
+  player_id > game.player
+  price som!
+  bought_at ts!
+  collected_at ts!
 table outfit | Tashqi ko'rinish: kiyim, milliy libos, soch
   player_id > game.player
   name text!
