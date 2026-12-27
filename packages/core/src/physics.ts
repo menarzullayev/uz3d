@@ -86,6 +86,8 @@ export interface Physics {
 }
 
 const G = 9.81,
+  /** Below this speed, m/s, a car with no key pressed brakes and stands. */
+  HOLD = 2,
   clamp = (v: number, l: number, h: number) => Math.min(h, Math.max(l, v));
 const quat = (yaw: number): Pose['q'] => [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
 
@@ -408,6 +410,8 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
   /** Set while the car waits for the tile under it to know how high to stand. */
   let unplaced = false,
     below = false,
+    /** Where a car with no key pressed stands. */
+    spot: { x: number; z: number } | undefined,
     /** Where the car last pointed while it stood on its wheels. */
     heading = L.start.yaw;
   /** Puts the car on the road, standing still; without `y`, the height of its origin, it stands on the ground. */
@@ -560,6 +564,17 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
           y = (turn * v.b - u.vl) * v.spec.mass * 10;
           m = (turn - u.r) * me.yawInertia * 10;
         }
+        // Nothing pressed and barely moving: the brakes hold by themselves, as in an automatic car, on a slope too.
+        const speed = Math.hypot(u.vf, u.vl);
+        if (i.gas === 0 && i.brake === 0 && speed < HOLD) {
+          // Once still it keeps its spot: left alone, the solver lets it creep a centimetre a second down a slope.
+          if (!spot || Math.hypot(at.x - spot.x, at.z - spot.z) > 0.5)
+            spot = speed < 0.1 ? { x: at.x, z: at.z } : undefined;
+          const dx = spot ? at.x - spot.x : 0,
+            dz = spot ? at.z - spot.z : 0;
+          x = v.spec.mass * (G * u.f.y - clamp(u.vf * 8 + (dx * u.f.x + dz * u.f.z) * 16, -3, 3));
+          y = v.spec.mass * (G * u.s.y - clamp(u.vl * 10 + (dx * u.s.x + dz * u.s.z) * 25, -3, 3));
+        } else spot = undefined;
         body.applyImpulse(
           { x: (u.f.x * x + u.s.x * y) * k, y: (u.f.y * x + u.s.y * y) * k, z: (u.f.z * x + u.s.z * y) * k },
           true,
