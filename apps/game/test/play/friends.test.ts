@@ -19,7 +19,7 @@ test('a block hides at once, and a guest with a ticket makes no friendship that 
     deeds: async () => [],
     store: (c: { friend?: string }) => c.friend && stored.push(c.friend),
   };
-  const s = stand({ saves, moderation: { blocked: () => blocked } });
+  const s = stand({ saves, moderation: { blocked: () => blocked, cut: () => false } });
   await s.start();
   const players = [s.player(1), s.player(2), s.player(3, true)];
   for (const p of players) await play.join!(p);

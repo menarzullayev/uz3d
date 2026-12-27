@@ -111,6 +111,8 @@ export interface PlayOptions {
   store?(change: Change): void;
   /** Whether either of two players has blocked the other: they are hidden from each other. */
   blocked?(a: string, b: string): boolean;
+  /** A block that has been read and ends a friendship; nothing while that cannot be said. */
+  cut?(a: string, b: string): boolean;
   /** The store keeps what runs in a building; without that only a guest, who keeps nothing anyway, may open one. */
   keepsBusiness?: boolean;
   /** The store keeps how often a building was renovated; without that only a guest may renovate. */
