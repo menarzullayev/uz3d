@@ -90,17 +90,19 @@ test('a hot phone is waited for, and measured with a warning when it stays hot',
 });
 
 test('old and new are measured in turn, and a difference inside the spread is said to be one', () => {
-  const measure = (frames) => {
+  const measure = (frames, times = []) => {
     const order = [];
     const text = paired((side) => {
       order.push(side);
       const fps = frames.shift();
-      return { fps, p95ms: 20 };
+      return { fps, p95ms: times.shift() ?? 20 };
     });
     return { order: order.join(), text };
   };
   const clear = measure([50, 60, 51, 61]);
   assert.equal(clear.order, 'old,new,old,new');
-  assert.match(clear.text, /^fps: old 50 and 51, new 60 and 61: \+19\.8%$/m);
+  assert.match(clear.text, /^fps: old 50 and 51, new 60 and 61: \+19\.8%, better$/m);
+  // milliseconds that rose are worse, though the sign is a plus
+  assert.match(measure([50, 40, 50, 40], [20, 25, 20, 25]).text, /ms: old 20 and 20, new 25 and 25: \+25\.0%, worse$/m);
   assert.match(measure([50, 51, 56, 57]).text, /^fps: .*within the spread of the runs\)$/m);
 });

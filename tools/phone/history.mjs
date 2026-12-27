@@ -110,14 +110,16 @@ export function paired(measure) {
   const runs = ['old', 'new', 'old', 'new'].map((side) => ({ side, ...measure(side) }));
   const of = (side, key) => runs.filter((r) => r.side === side).map((r) => r[key]);
   const mean = (list) => (list[0] + list[1]) / 2;
-  const line = (key, unit) => {
+  // more pictures are better, more milliseconds are worse: the sign alone would not say which
+  const line = (key, unit, more) => {
     const [was, is] = [mean(of('old', key)), mean(of('new', key))];
     const apart = (side) => Math.abs(of(side, key)[0] - of(side, key)[1]);
     const gain = is - was;
     // two runs of one side that differ by more than the sides do say nothing
     const unsure = Math.max(apart('old'), apart('new')) >= Math.abs(gain) ? ' (within the spread of the runs)' : '';
     const percent = `${gain < 0 ? '' : '+'}${((100 * gain) / was).toFixed(1)}%`;
-    return `${unit}: old ${of('old', key).join(' and ')}, new ${of('new', key).join(' and ')}: ${percent}${unsure}`;
+    const said = gain === 0 ? percent : `${percent}, ${gain > 0 === more ? 'better' : 'worse'}`;
+    return `${unit}: old ${of('old', key).join(' and ')}, new ${of('new', key).join(' and ')}: ${said}${unsure}`;
   };
-  return [line('fps', 'fps'), line('p95ms', '95% of frames, ms')].join('\n');
+  return [line('fps', 'fps', true), line('p95ms', '95% of frames, ms', false)].join('\n');
 }
