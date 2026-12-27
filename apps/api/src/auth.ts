@@ -75,7 +75,8 @@ export async function held(q: Kysely<Tables>, account: string): Promise<void> {
     .where(sql<boolean>`s.active @> now()`)
     .limit(1)
     .executeTakeFirst();
-  if (s) throw new ForbiddenException('a sanction is in force');
+  // its own status: the menu keeps the session for this and for no other refusal
+  if (s) throw new HttpException('a sanction is in force', 423);
 }
 
 /** A ban that holds now: the account keeps its session, to read why and appeal, but gets no ticket. */
@@ -290,6 +291,8 @@ export class Auth {
       .forUpdate()
       .executeTakeFirstOrThrow();
     if (CLOSED.includes(state)) throw new ForbiddenException('account is closed');
+    // signing in would make a guest an account that may log out, sanction and all
+    await held(q, session.account);
     // a token is replaced once: a logout or another addition since it was checked wins
     const old = await q
       .updateTable('iam.session')

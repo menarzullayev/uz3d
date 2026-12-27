@@ -143,6 +143,7 @@ export function account(o: {
     let why: Why = 'failed';
     if (r.status === 400) why = 'invalid';
     if (r.status === 403) why = message === 'sign in again first' ? 'stale' : 'closed';
+    if (r.status === 423) why = 'closed';
     if (r.status === 409) why = message === 'this sign-in belongs to another account' ? 'other-account' : conflict;
     return { ok: false, why };
   };
@@ -230,7 +231,7 @@ export function account(o: {
             () => 0,
           );
           // kept: a guest under a sanction stays who they are until it ends
-          if (status === 403) return 'closed';
+          if (status === 423) return 'closed';
           told = (status >= 200 && status < 300) || status === 401;
           kept.drop(token);
         }

@@ -258,11 +258,27 @@ test('a guest is reported and muted like anybody, and cannot log out of it', asy
   const said = (await call(`/mod/cases/${id}`, mod.token)).body.reports.map((r) => r.body).sort();
   assert.deepEqual(said, ['and again later', 'rude once']);
 
+  // after five from one reporter only a new kind of complaint is added
+  await db.query(`update social.report set created_at = now() - interval '2 days' where target_account_id = $1`, [
+    bad.id,
+  ]);
+  for (const body of ['three', 'four', 'five']) await report(reporter, bad, 'insult', body);
+  await db.query(`update social.report set created_at = now() - interval '2 days' where target_account_id = $1`, [
+    bad.id,
+  ]);
+  const count = async () => (await rows('select 1 from social.report where target_account_id = $1', [bad.id])).length;
+  assert.equal(await count(), 5);
+  assert.equal((await report(reporter, bad, 'insult', 'six')).status, 201);
+  assert.equal(await count(), 5);
+  await report(reporter, bad, 'threat', 'worse');
+  assert.equal(await count(), 6);
+
+  // a guest under a sanction cannot sign in either: that would make an account that may log out
   const muted = await post(`/mod/cases/${id}`, mod.token, { sanction: { kind: 'text_mute', hours: 24, reason: 'x' } });
   assert.equal(muted.status, 200);
-  assert.equal((await post('/auth/logout', bad.token)).status, 403);
-  assert.equal((await post('/auth/logout-all', bad.token)).status, 403);
-  assert.equal((await post('/me/delete', bad.token, { confirm: bad.code })).status, 403);
+  assert.equal((await post('/auth/logout', bad.token)).status, 423);
+  assert.equal((await post('/auth/logout-all', bad.token)).status, 423);
+  assert.equal((await post('/me/delete', bad.token, { confirm: bad.code })).status, 423);
   assert.equal((await call('/me', bad.token)).status, 200, 'the session stands');
   assert.equal((await rows('select 1 from iam.data_request where account_id = $1', [bad.id])).length, 0);
   // somebody who has signed in can come back and is still muted, so they may leave

@@ -50,6 +50,8 @@ const OPEN = ['open', 'assigned'];
 const MOST_BLOCKS = 500;
 /** What one account may file about one player in a day: a quarrel is not to become a flood. */
 const MOST_ABOUT_ONE = 3;
+/** Reports of one player in one open case after which only a new kind of complaint is added. */
+const MOST_SAID = 5;
 
 const CODE = z.string().regex(/^[0-9A-Z]{1,16}$/);
 // PostgreSQL keeps no zero byte in a text
@@ -113,15 +115,16 @@ export class Moderation {
         .forNoKeyUpdate()
         .executeTakeFirst();
       if (found) {
-        const said = await q
+        const mine = await q
           .selectFrom('social.report')
-          .select(['id', 'body'])
+          .select(['id', 'body', 'category'])
           .where('case_id', '=', found.id)
           .where('reporter_id', '=', s.account)
-          .where('category', '=', r.category)
           .execute();
-        // the same thing said again changes nothing; new words are added to the case
-        const same = said.find((x) => !r.body || x.body === r.body);
+        const said = mine.filter((x) => x.category === r.category);
+        // the same thing said again changes nothing; new words are added to the case, up to a point, so that one
+        // reporter cannot push everybody else's out of the moderator's sight
+        const same = said.find((x) => !r.body || x.body === r.body) ?? (mine.length >= MOST_SAID ? said[0] : undefined);
         if (same) return { id: same.id };
         if (priority < found.priority)
           await q

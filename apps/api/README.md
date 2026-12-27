@@ -121,9 +121,9 @@ seans qoladi, sababni körib ariza berişi mumkin. `text_mute` va blok öyin cha
 `trade_lock` yozib qöyiladi, hali qöllanmaydi.
 
 Çipta bilan kirgan mehmonning ham ochiq kodi bor: uni boşqalar koradi, şikoyat qiladi va bloklaydi, nazoratçi
-jazolaydi. Jazo (ogohlantirişdan boşqa) amal qilayotgan mehmon çiqa olmaydi va öçirişni soray olmaydi (`403`):
+jazolaydi. Jazo (ogohlantirişdan boşqa) amal qilayotgan mehmon çiqa olmaydi, öçirişni soray olmaydi va Google yoki Telegram ni ulay olmaydi (`423`):
 uni brauzeriga bog'laydigan yagona narsa — seansi, barmoq izi olinmaydi. Brauzer xotirasini tozalagan odam yangi
-mehmon boladi. Oçiq işga şu odamdan yangi matn kelsa qoşiladi, takrori qoşilmaydi (kuniga 3 ta).
+mehmon boladi. Oçiq işga şu odamdan yangi matn kelsa qoşiladi, takrori qoşilmaydi (kuniga 3 ta); bitta odamdan 5 tadan keyin faqat yangi turdagi şikoyat qöşiladi.
 
 Nazoratçi rolini faqat baza egasi qölda beradi (mehmon bölmagan, ochiq akkauntga):
 
