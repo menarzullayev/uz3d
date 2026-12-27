@@ -68,6 +68,8 @@ after(async () => {
 });
 
 const SEED = 500_000_000;
+/** How long to wait for an answer. The test helpers read the fast clock, so this is twenty real seconds. */
+const LONG = 200_000;
 
 test('every loop, from the first place to a sold building, with every soum accounted for', {
   timeout: 240_000,
@@ -91,24 +93,29 @@ test('every loop, from the first place to a sold building, with every soum accou
 
   const pair = generateKeyPairSync('ed25519');
   const key = pair.publicKey.export({ format: 'der', type: 'spki' }).toString('base64');
-  const server = await startServer({
-    host: '127.0.0.1',
-    port: 0,
-    maxPlayers: 5,
-    city: 't',
-    // Away from every place: one found on arrival would pay before the first balance is read.
-    spawn: [-500, 0.6, -500, 0],
-    identify: ticketIdentify(checkingKey(key)),
-    features: [saveFeature({ url, file: path.join(dir, 'journal.jsonl') }), play],
-  });
+  const start = (rules: typeof play) =>
+    startServer({
+      host: '127.0.0.1',
+      port: 0,
+      maxPlayers: 5,
+      city: 't',
+      // Away from every place: one found on arrival would pay before the first balance is read.
+      spawn: [-500, 0.6, -500, 0],
+      identify: ticketIdentify(checkingKey(key)),
+      features: [saveFeature({ url, file: path.join(dir, 'journal.jsonl') }), rules],
+    });
+  let server = await start(play);
   t.after(() => server.stop());
+  /** Every connection the bot has had: what the server said about money, on any of them, has to add up. */
+  const connections: { all(type: 'money'): Extract<PlayEvent, { type: 'money' }>[] }[] = [];
+  const money = () => connections.flatMap((b) => b.all('money'));
 
   async function enter() {
     const c = await connect(server.port);
     const expires = Math.floor(Date.now() / 1000) + TICKET_SECONDS;
     const who = { account, player: randomUUID(), name: 'Bot', guest: false, age: 'adult' as const };
     c.hello(signTicket({ ...who, id: randomUUID(), expires }, pair.privateKey));
-    const welcome = await c.welcome();
+    const welcome = await until(() => c.slow.find((m) => m.type === 'welcome'), 'welcome', LONG);
     assert.ok(welcome.type === 'welcome');
     const [x, y, z, yaw] = welcome.spawn;
     const car = { x, z, yaw };
@@ -121,7 +128,7 @@ test('every loop, from the first place to a sold building, with every soum accou
     const say = (cmd: PlayCommand) => c.say({ type: 'play', cmd });
     /** The first event of a kind after `from`. */
     const next = <T extends PlayEvent['type']>(type: T, from: number) =>
-      until(() => all(type, from)[0], type, 60_000).catch((e: Error) => {
+      until(() => all(type, from)[0], type, LONG).catch((e: Error) => {
         const heard = JSON.stringify(events().slice(from).slice(-4));
         throw new Error(`${e.message}, at ${Math.round(car.x)},${Math.round(car.z)}, heard ${heard}`);
       });
@@ -169,6 +176,7 @@ test('every loop, from the first place to a sold building, with every soum accou
       say({ type: 'me' });
       return (await next('me', from)).balance;
     };
+    connections.push({ all: (type) => all(type) });
     return { c, car, events, all, say, next, step, wait, drive, balance };
   }
 
@@ -252,15 +260,43 @@ test('every loop, from the first place to a sold building, with every soum accou
   ahead += 86_400_000;
   await bot.wait(1);
   const collecting = bot.events().length;
+  const asked = Date.now();
   bot.say({ type: 'property', do: 'collect' });
-  await bot.wait(1);
-  const taken = bot.all('money', collecting);
-  assert.ok(taken.length >= 2 && taken.every((e) => e.delta > 0), `rent and takings: ${JSON.stringify(taken)}`);
-  const [kept] = await rows(
-    'select d.business, d.renovations from game.deed d join game.player p on p.id = d.player_id where p.account_id = $1',
-    [account],
-  );
-  assert.deepEqual([kept.business.kind, kept.business.staff, kept.renovations], ['teahouse', 1, 1]);
+  await until(() => bot.all('money', collecting).length >= 2, 'rent and takings', LONG);
+  assert.ok(bot.all('money', collecting).every((e) => e.delta > 0));
+  // The server does not wait for the database, so the row is looked at until it holds what the collecting left.
+  const deed = () =>
+    rows(
+      'select d.business, d.renovations from game.deed d join game.player p on p.id = d.player_id where p.account_id = $1',
+      [account],
+    );
+  let [kept] = await deed();
+  for (let i = 0; i < 100 && !(kept?.business?.at >= asked); i++) {
+    await new Promise((r) => setTimeout(r, 50));
+    [kept] = await deed();
+  }
+  const { kind, staff, till } = kept.business;
+  assert.deepEqual([kind, staff, till, kept.renovations], ['teahouse', 1, 0, 1]);
+
+  // The server is restarted: the money, the album and what stands in the building come back from the database.
+  const saved = await bot.balance();
+  bot.c.ws.close();
+  await new Promise((r) => setTimeout(r, 300));
+  await server.stop();
+  // Another copy of the feature, with rules of its own that know nothing yet.
+  const restarted = '../../src/play/index.ts?restarted';
+  server = await start((await import(restarted)).default);
+  bot = await enter();
+  assert.equal(await bot.balance(), saved);
+  const again = await ask({ type: 'me' }, 'album');
+  assert.equal(again.places.find((p) => p.code === 'amir-temur')?.photo, true);
+  // Back to the house, should a slow database have put the bot at the city's start.
+  await bot.drive([2305, 100]);
+  const looking = bot.events().length;
+  const seen = await ask({ type: 'property', do: 'look' }, 'building');
+  assert.deepEqual([seen.id, seen.level], ['w1', 1]);
+  const trade = await bot.next('business', looking);
+  assert.deepEqual([trade.kind, trade.staff], ['teahouse', 1]);
 
   // What the database does not keep yet is refused, and costs nothing.
   const before = await bot.balance();
@@ -274,16 +310,8 @@ test('every loop, from the first place to a sold building, with every soum accou
 
   // Nothing appears or disappears: what was said adds up, and so does what the database holds.
   const end = await bot.balance();
-  assert.equal(SEED + bot.all('money').reduce((sum, e) => sum + e.delta, 0), end, 'every change was told');
-  const moved = bot.all('money').length;
-
-  // Leaving and coming back finds everything as it was.
-  bot.c.ws.close();
-  await new Promise((r) => setTimeout(r, 300));
-  bot = await enter();
-  assert.equal(await bot.balance(), end);
-  const again = await ask({ type: 'me' }, 'album');
-  assert.equal(again.places.find((p) => p.code === 'amir-temur')?.photo, true);
+  assert.equal(SEED + money().reduce((sum, e) => sum + e.delta, 0), end, 'every change was told');
+  const moved = money().length;
   bot.c.ws.close();
   await server.stop();
 
