@@ -300,6 +300,9 @@ export function extent(line: number[]): [number, number] {
 
 /** How far around the start of the game the packed file reaches, metres: the physics is built from it once. */
 const START = 1500;
+// shortcut: of the trunks only the near ones, as the whole start area would add some 40,000 to the file the first
+// picture waits for; further walkers pass through trees until walking reads tiles.
+const TRUNKS = 500;
 
 export interface StartArea {
   outlines: number[][];
@@ -320,8 +323,10 @@ export function startArea(tiles: Iterable<[TileId, TileLogic]>): StartArea {
     if (Math.hypot(Math.max(x, 0, -x - size), Math.max(z, 0, -z - size)) >= START) continue;
     const moved = (line: number[]) => line.map((v, i) => round(v + (i % 2 ? z : x)));
     for (const b of logic.buildings) if (fresh(b.id)) out.outlines.push(moved(b.outline));
-    for (let i = 0; i < logic.posts.length; i += 3)
-      out.trunks.push(round(logic.posts[i] + x), round(logic.posts[i + 1] + z));
+    for (let i = 0; i < logic.posts.length; i += 3) {
+      const [px, pz] = [logic.posts[i] + x, logic.posts[i + 1] + z];
+      if (Math.hypot(px, pz) < TRUNKS) out.trunks.push(round(px), round(pz));
+    }
     for (const r of logic.roads) if (fresh(r.id)) out.streets.push({ p: moved(r.line), width: r.width });
   }
   return out;
@@ -459,6 +464,7 @@ async function main() {
   // Water, pitches and car parks stay open.
   const bare = areas.filter((a) => a.kind !== 'grass' && a.kind !== 'wood').map((a) => a.rings);
   const built = covered([...buildings.map((b) => b.rings), ...bare], 2);
+  console.log(`Progress: planting trees, elapsed ${elapsed().toFixed(0)} s, ETA about 40 s`);
   const planted = new Map<string, Tree[]>();
   for (const tree of plant(roads, { areas, trees: mapped }, built, clear(roads))) {
     const key = tileKey(tileAt(tree.x, tree.z));
@@ -467,7 +473,15 @@ async function main() {
     else planted.set(key, [tree]);
   }
   console.log(`${[...planted.values()].reduce((sum, list) => sum + list.length, 0)} trees`);
+  const from = elapsed();
+  let written = 0;
   for (const [key, list] of planted) {
+    if (++written % 500 === 0 || written === planted.size) {
+      const eta = ((elapsed() - from) / written) * (planted.size - written);
+      console.log(
+        `Progress: trees ${written}/${planted.size} tiles, elapsed ${elapsed().toFixed(0)} s, ETA ${eta.toFixed(0)} s`,
+      );
+    }
     const t = parseTileKey(key);
     const { x, z } = tileBounds(t);
     const sets = SPECIES.map((name, i): [string, number[]] => [

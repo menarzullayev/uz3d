@@ -34,7 +34,7 @@ const ROW: Record<string, number[]> = {
 };
 const MIX = { grass: [CHINAR, CHESTNUT, ELM, ELM, SPRUCE], wood: [ELM, ELM, POPLAR, CHINAR] };
 /** Metres between the trees of a row, of a park and of a wood. */
-const APART = { row: 9, grass: 18, wood: 8 };
+const APART = { row: 11, grass: 20, wood: 10 };
 /** No two trees are closer than this, metres: parallel streets would plant the same ground twice. */
 const CROWD = 4;
 

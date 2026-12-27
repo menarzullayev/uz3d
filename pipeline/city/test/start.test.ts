@@ -10,7 +10,7 @@ test('the start file holds what is near the start once, in city metres', () => {
     roads: [{ id: 'r', line: [0, 0, 8, 0], width: 7 }],
   });
   const at = (ix: number, id: string) => [{ level: 0, ix, iz: -1 }, tile(id)] as unknown as [TileId, TileLogic];
-  const area = startArea([at(0, 'w1'), at(1, 'w1'), at(40, 'w2')]);
+  const area = startArea([at(0, 'w1'), at(1, 'w1'), at(4, 'w1'), at(40, 'w2')]);
   assert.deepEqual(area.outlines, [[1, -254]]);
   assert.deepEqual(area.streets, [{ p: [0, -256, 8, -256], width: 7 }]);
   assert.deepEqual(area.trunks, [5, -250, 261, -250]);
