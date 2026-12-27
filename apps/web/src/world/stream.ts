@@ -41,6 +41,8 @@ export async function startStreaming(ctx: Ctx) {
   const response = await fetch(`${ASSETS}city/manifest.json`);
   if (!response.ok) throw new Error('no city tiles: pnpm --filter @uz3d/pipeline-city tiles');
   const manifest: CityManifest = cityManifest.parse(await response.json());
+  // The lamps of team art read where the props tiles are.
+  ctx.provide('cityManifest', manifest);
   // Unpacking off the main thread, so that a tile that arrives does not hold up a frame.
   MeshoptDecoder.useWorkers(2);
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
