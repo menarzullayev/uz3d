@@ -269,3 +269,49 @@ test('nor does somebody on foot, and no gesture is made beside them', () => {
     for (const p of people) assert.ok(Math.hypot(p.position.x - walker.x, p.position.z - walker.z) > 0.45, `${t}`);
   }
 });
+
+test('two cars side by side leave no child between them in either', () => {
+  let cars: { x: number; z: number; yaw: number; speed: number; halfWidth: number; halfLength: number }[] = [];
+  const { spot, people, step } = game(() => cars);
+  step(1.1);
+  // Parked along the street's direction, overlapping, right over the game.
+  const yaw = spot.yaw;
+  cars = [-0.7, 0.8].map((side) => {
+    const [x, z] = at(spot, side, 0.3);
+    return { x, z, yaw, speed: 0, halfWidth: 0.95, halfLength: 2.3 };
+  });
+  for (let i = 0; i < 90; i++) step(1 / 30);
+  for (const p of people)
+    for (const car of cars) {
+      const [dx, dz] = [p.position.x - car.x, p.position.z - car.z];
+      const along = Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw));
+      const across = Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw));
+      assert.ok(along > 2.5 || across > 1.15, `${along} ${across}`);
+    }
+});
+
+test('a watched game ends by half past closing, watched or not', () => {
+  const { road, spot } = with_('play');
+  const land = { version: 1, around: () => ({ ...empty, roads: [road], homes: [road] }), floor: () => 0 };
+  const people = new Set<object>();
+  const crowd = {
+    add: (_: unknown, p: object) => {
+      people.add(p);
+      return p as never;
+    },
+    remove: (p: object) => void people.delete(p),
+  };
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(spot.x, 2, spot.z + 10);
+  camera.lookAt(spot.x, 1, spot.z);
+  let hour = 16;
+  const mahalla = startMahalla(new THREE.Scene(), crowd, land, camera, { tier: 'low', hour: () => hour });
+  mahalla.update(1);
+  assert.equal(people.size, 6);
+  hour = 17.2;
+  mahalla.update(1);
+  assert.equal(people.size, 6, 'closing time, but one is looking');
+  hour = 17.6;
+  mahalla.update(1);
+  assert.equal(people.size, 0);
+});

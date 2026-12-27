@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tashkentHour } from '../../../game/src/life/walkers.ts';
 import type { Crowd, Person } from './crowd.ts';
-import { giveWay, type Mover } from './dodge.ts';
+import { giveWay, inCar, type Mover } from './dodge.ts';
 import type { Box } from './foot.ts';
 import { type Child, type Kind, lookFor, random } from './looks.ts';
 import { unseen } from './pedestrians.ts';
@@ -404,7 +404,9 @@ export function startMahalla(
       reach.map((s) => {
         const due = open(s.kind, h);
         const is = kept.get(s.id);
-        return [s.id, is === undefined || (is !== due && hidden(s.x, land.floor(s.x, s.z), s.z)) ? due : is];
+        // A game that is being watched goes on half an hour at most: children are not out into the evening.
+        const over = s.kind === 'play' && !open('play', h - 0.5);
+        return [s.id, over || is === undefined || (is !== due && hidden(s.x, land.floor(s.x, s.z), s.z)) ? due : is];
       }),
     );
     const busy = new Map(
@@ -445,7 +447,11 @@ export function startMahalla(
       for (const [i, c] of company(s, winter).entries()) {
         const p = people[i];
         const from = { x: p.position.x, z: p.position.z };
-        const [x, z] = giveWay(from, playing(s, i, t, c), movers_, dt);
+        let [x, z] = giveWay(from, playing(s, i, t, c), movers_, dt);
+        // Between cars side by side there is no way out sideways: back from the street until clear.
+        for (let k = 0; k < 40 && inCar(x, z, movers_); k++) {
+          [x, z] = [x - 0.5 * Math.sin(s.yaw), z - 0.5 * Math.cos(s.yaw)];
+        }
         const went = Math.hypot(x - from.x, z - from.z);
         p.speed = went / (dt || 1);
         p.yaw = went > 0.01 ? Math.atan2(x - from.x, z - from.z) : c.yaw;

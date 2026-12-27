@@ -68,7 +68,7 @@ export const people: Feature = {
       onFoot = startOnFoot(ctx, crowd, ground, furniture, places, (x, z) => mahalla?.children(x, z) ?? false);
     }
     const winter = winterAt(ctx.params.get('season'), Date.now());
-    others = startOthers(ctx, crowd, winter);
+    others = startOthers(ctx, crowd, winter, (x, z) => mahalla?.children(x, z) ?? false);
     const world = ctx.find('world');
     if (!world) return;
     // The box people of the prototype city give way to ours.

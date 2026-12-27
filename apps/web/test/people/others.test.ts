@@ -58,3 +58,22 @@ test('a player on foot appears, moves, and disappears on getting into a car', ()
   update();
   assert.equal(people.size, 0);
 });
+
+test('nobody is seen gesturing beside children', () => {
+  const made: { action?: string }[] = [];
+  const crowd = {
+    add: () => {
+      made.push({ position: new THREE.Vector3(), yaw: 0, speed: 0 } as never);
+      return made[0];
+    },
+    remove: () => {},
+  };
+  const r = { id: 7, x: 5, y: 0, z: 0, yaw: 0, speed: 0, flags: Flag.OnFoot | Gesture.Dance, look: { kind: 'player' } };
+  let near = true;
+  const update = startOthers({ find: () => ({ others: () => [r] }) } as never, crowd as never, false, () => near);
+  update();
+  assert.equal(made[0].action, undefined);
+  near = false;
+  update();
+  assert.equal(made[0].action, 'dance');
+});
