@@ -1,0 +1,44 @@
+{
+  "code": "mat-ground-3",
+  "kind": "material",
+  "name": {
+    "uz": "Tuproq",
+    "ru": "Грунт",
+    "en": "Soil"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-ground-3/low-0.glb",
+        "bytes": 227128,
+        "sha256": "294f590db65748117ed24360304566300e5bf134a724b48cfe3e406cdf7e904e",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-ground-3/mid-0.glb",
+        "bytes": 566544,
+        "sha256": "1e3f1dd5c6718371a2c7bebad405c4afcdf006170a05dda7b44da1815c24b351",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-ground-3/high-0.glb",
+        "bytes": 1185836,
+        "sha256": "b2e2dc3dd960d79f1cc8d7e621ae86c914572e71fc9eea20e8d07947dcbda80c",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [3, 3, 0],
+  "source": [
+    {
+      "title": "Ground106",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/Ground106",
+      "date": "2026-12-27"
+    }
+  ]
+}

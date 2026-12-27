@@ -24,8 +24,9 @@ export interface Link {
   /**
    * off: built without a server address. full: tried again later. old: only reloading the page helps.
    * elsewhere: the account came in from another window or device. closed: the account may not play.
+   * signed-out: the session of a signed-in account has ended; signing in again is the way back.
    */
-  readonly state: 'off' | 'connecting' | 'in' | 'full' | 'old' | 'elsewhere' | 'closed';
+  readonly state: 'off' | 'connecting' | 'in' | 'full' | 'old' | 'elsewhere' | 'closed' | 'signed-out';
   /** Own id on the server while `in`. */
   readonly id: number | undefined;
   /** False when there is no line at the moment; nothing is kept for later. */
@@ -103,8 +104,8 @@ function start(ctx: Ctx) {
     if (state === 'in') state = 'connecting';
     // asked right before the line is opened: a ticket lives for a minute and works once
     const token = await ticket?.();
-    if (token === null) {
-      state = 'closed';
+    if (token === null || token === false) {
+      state = token === null ? 'closed' : 'signed-out';
       return;
     }
     const socket = new WebSocket(ADDRESS!);

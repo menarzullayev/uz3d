@@ -49,15 +49,29 @@ stage.scene.add(ground, person);
 
 const chosen = entries.filter((e) => (asked ? e.code === asked : !kind || e.kind === kind));
 if (!chosen.length) info.textContent = `Model topilmadi: ${asked || 'registry boş'}`;
+/** A surface is shown as 3 x 3 of its tile just above the ground, so that the joins can be judged. */
+function spread(entry: AssetEntry, model: THREE.Group) {
+  if (entry.kind !== 'material') return;
+  model.position.y = 0.02;
+  model.traverse((o) => {
+    const material = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+    if (!material || material.userData.cells) return;
+    for (const map of [material.map, material.normalMap, material.emissiveMap]) map?.repeat.set(3, 3);
+    model.scale.set(3, 1, 3);
+  });
+}
+const span = (e: AssetEntry) => Math.max(e.size![0], e.size![1]) * (e.kind === 'material' ? 3 : 1);
+
 const lines: string[] = [];
 const shown = new THREE.Group();
 stage.scene.add(shown);
 try {
-  const gap = Math.max(1, ...chosen.map((e) => Math.max(e.size![0], e.size![1]))) * 1.3 + 0.4;
+  const gap = Math.max(1, ...chosen.map(span)) * 1.3 + 0.4;
   if (asked)
     for (const e of chosen) {
       const levels = await library.load(e, tier);
       for (const [i, model] of levels.entries()) {
+        spread(e, model);
         model.position.x = i * gap;
         shown.add(model);
         const file = e.files[tier][i];
@@ -69,7 +83,8 @@ try {
     const columns = Math.ceil(Math.sqrt(chosen.length * 2));
     for (const [n, e] of chosen.entries()) {
       const [model] = await library.load({ ...e, files: { ...e.files, [tier]: [e.files[tier][at(e)]] } }, tier);
-      model.position.set((n % columns) * gap, 0, Math.floor(n / columns) * gap);
+      spread(e, model);
+      model.position.set((n % columns) * gap, model.position.y, Math.floor(n / columns) * gap);
       shown.add(model);
     }
     lines.push(`${chosen.length} model, ${tier}, ${level}-daraja`);
@@ -106,7 +121,7 @@ function contactSheet() {
     const e = chosen[i];
     const [x, y] = [(i % columns) * width, Math.floor(i / columns) * height];
     const label = Object.assign(document.createElement('div'), {
-      textContent: `${e.code.replace(/^(prop|plant)-/, '')} ${e.files[tier][at(e)].triangles}`,
+      textContent: `${e.code.replace(/^(prop|plant|mat)-/, '')} ${e.files[tier][at(e)].triangles}`,
     });
     label.style.cssText = `position:fixed;left:${x + 4}px;top:${y + 2}px;font-weight:600`;
     document.body.append(label);

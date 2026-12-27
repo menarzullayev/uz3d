@@ -1,0 +1,44 @@
+{
+  "code": "mat-roof",
+  "kind": "material",
+  "name": {
+    "uz": "Ruberoid",
+    "ru": "Рубероид",
+    "en": "Bitumen felt"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-roof/low-0.glb",
+        "bytes": 199344,
+        "sha256": "ca4a85f6f54f1a0eb5744e79f71050d3076ca89c4932a5050b573f7bc834819d",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-roof/mid-0.glb",
+        "bytes": 527728,
+        "sha256": "2587284ccfd1bd817038c56153061f287e80fcd4f92afa2ab545814225b51944",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-roof/high-0.glb",
+        "bytes": 1085000,
+        "sha256": "71c3b41fa9c21ca700e5d75cb527976c3cbe483ab4d4fb46e2d51a4a153ca518",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [2, 2, 0],
+  "source": [
+    {
+      "title": "Asphalt031",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/Asphalt031",
+      "date": "2026-12-27"
+    }
+  ]
+}

@@ -1,128 +1,239 @@
-// The same manoeuvres for all three models, with hard limits.
-import { type Input, type Level, ownPhysics, type Physics, rapierPhysics } from '../src/physics.ts';
+// Every vehicle of the table is driven: it must do what its specification says and never go through anything.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { VEHICLES, type VehicleKey } from '../src/physics/vehicles.ts';
+import { drivingPhysics, type Input, type Level, type Physics } from '../src/physics.ts';
 
 const box = (x0: number, z0: number, x1: number, z1: number) => [x0, z0, x1, z0, x1, z1, x0, z1];
-const level = (): Level => ({
-  world: { outlines: [box(-30, 160, 30, 175)], trunks: [60, 20] },
+const level = (outlines: number[][] = [], trunks: number[] = []): Level => ({
+  world: { outlines, trunks },
   start: { x: 0, z: 0, yaw: 0 },
   ramp: { x: 200, z: 40, yaw: 0, w: 5, l: 9, h: 1.5 },
   props: [],
   traffic: new Float32Array(0),
   trafficCount: 0,
 });
-const go: Input = { gas: 1, brake: 0, steer: 0, hand: false },
-  none = { ...go, gas: 0 },
-  DT = 1 / 120,
-  rows: Record<string, unknown>[] = [];
-let bad = 0;
-const make = {
-  own: async (l: Level) => ownPhysics(l),
-  rapier: (l: Level) => rapierPhysics(l, false),
-  mixed: (l: Level) => rapierPhysics(l, true),
-};
-const run = (p: Physics, s: number, i: Input | ((t: number) => Input), each?: (t: number) => boolean | void) => {
-  for (let t = 0; t < s; t += DT) {
-    p.step(DT, typeof i === 'function' ? i(t) : i);
-    if (each?.(t)) return t;
+const idle: Input = { gas: 0, brake: 0, steer: 0, hand: false },
+  go = { ...idle, gas: 1 },
+  stop = { ...idle, brake: 1 },
+  DT = 1 / 120;
+/** Drives for `seconds`, or until `each` says stop. Returns the time used. */
+function run(p: Physics, seconds: number, i: Input | (() => Input), each?: () => unknown) {
+  for (let t = 0; t < seconds; t += DT) {
+    p.step(DT, typeof i === 'function' ? i() : i);
+    if (each?.()) return t;
   }
-  return s;
-};
-for (const [key, build] of Object.entries(make)) {
-  const free = level();
-  free.world.outlines = [];
-  const p = await build(free),
-    out: Record<string, unknown> = { fizika: p.name },
-    check = (n: string, ok: boolean, v: unknown) => {
-      out[n] = ok ? v : `YIQILDI ${v}`;
-      if (!ok) bad++;
-    };
-  run(p, 1, none);
-  const y = p.pose().p[1];
-  check('tinch_y', Math.abs(y - 0.62) < 0.15 && Math.abs(p.pose().speed) < 0.1, +y.toFixed(2));
-  const t100 = run(p, 30, go, () => p.pose().speed > 27.78);
-  check('0-100_s', t100 > 6 && t100 < 17, +t100.toFixed(1));
-  const z0 = p.pose().p[2];
-  run(p, 12, { ...none, brake: 1 }, () => p.pose().speed < 0.3);
-  const stop = p.pose().p[2] - z0;
-  check('tormoz_m', stop > 28 && stop < 70, +stop.toFixed(0));
-  check('toghri_yurish_m', Math.abs(p.pose().p[0]) < 1.5, +p.pose().p[0].toFixed(2));
-  p.reset();
-  run(p, 1, none);
-  run(p, 3.2, go);
-  const a0 = p.pose();
-  run(p, 1.2, (t) => ({ gas: 0.35, brake: 0, steer: 1, hand: false }));
-  const a1 = p.pose(),
-    yaw = (q: number[]) => Math.atan2(2 * (q[0] * q[2] + q[3] * q[1]), 1 - 2 * (q[0] ** 2 + q[1] ** 2)),
-    turn = (yaw(a1.q) - yaw(a0.q)) * 57.3;
-  check('burilish_grad', turn > 15 && turn < 110, +turn.toFixed(0));
-  check('agdarilmadi', 1 - 2 * (a1.q[0] ** 2 + a1.q[2] ** 2) > 0.8, 'ha');
-  p.reset();
-  run(p, 1, none);
-  run(p, 4, go);
-  let slide = 0;
-  run(p, 1.5, { gas: 0.6, brake: 0, steer: 1, hand: true }, () => {
-    slide = Math.max(slide, p.pose().slip);
-  });
-  check('drift_sirpanish', slide > 0.15, +slide.toFixed(2));
-  p.reset();
-  run(p, 1, none);
-  run(p, 5, { ...none, brake: 1 });
-  check('orqaga_ms', p.pose().speed < -2, +p.pose().speed.toFixed(1));
-  const w = await build(level());
-  run(w, 1, none);
-  let far = 0,
-    top = 0;
-  run(w, 16, go, () => {
-    far = Math.max(far, w.pose().p[2]);
-    top = Math.max(top, w.pose().speed);
-  });
-  check('devor_kmh', far < 160.5 && far > 150, `${Math.round(top * 3.6)} da to'xtadi, z=${far.toFixed(1)}`);
-  const r = level();
-  r.start = { x: 200, z: 0, yaw: 0 };
-  r.world.outlines = [];
-  const j = await build(r);
-  run(j, 1, none);
-  let high = 0;
-  run(j, 7, go, () => {
-    high = Math.max(high, j.pose().p[1]);
-  });
-  check('tramplin_m', high > 1.6 && high < 6, +high.toFixed(1));
-  const long = level();
-  long.world.outlines = [box(-900, 900, 900, 915)];
-  long.world.trunks = [500, 600];
-  const fw = await build(long);
-  run(fw, 1, none);
-  let wall = 0;
-  run(fw, 60, go, () => {
-    wall = Math.max(wall, fw.pose().p[2]);
-  });
-  check('uzoq_devor_m', wall > 890 && wall < 900.5, +wall.toFixed(1));
-  const tree = level();
-  tree.world.outlines = [];
-  tree.world.trunks = [0, 700];
-  const ft = await build(tree);
-  run(ft, 1, none);
-  let hit = 0;
-  run(ft, 45, go, () => {
-    if (Math.abs(ft.pose().p[0]) < 0.3) hit = Math.max(hit, ft.pose().p[2]);
-  });
-  check('uzoq_daraxt_m', hit > 690 && hit < 700, +hit.toFixed(1));
-  const d1 = await build(level()),
-    d2 = await build(level()),
-    wild = (t: number): Input => ({
-      gas: Math.sin(t) > -0.3 ? 1 : 0,
-      brake: Math.sin(t) < -0.8 ? 1 : 0,
-      steer: Math.sin(t * 1.7),
-      hand: Math.sin(t * 0.9) > 0.95,
-    });
-  run(d1, 12, wild);
-  run(d2, 12, wild);
-  check('takror_bir_xil', JSON.stringify(d1.pose()) === JSON.stringify(d2.pose()), 'ha');
-  const m0 = performance.now();
-  run(p, 20, wild);
-  out['qadam_mks'] = Math.round(((performance.now() - m0) / (20 / DT)) * 1000);
-  rows.push(out);
+  return seconds;
 }
-for (const k of Object.keys(rows[0])) console.log(k.padEnd(17), rows.map((r) => String(r[k]).padEnd(28)).join(''));
-console.log(bad ? `YIQILDI: ${bad}` : 'HAMMASI OTDI');
-process.exit(bad ? 1 : 0);
+async function ready(kind: VehicleKey, l = level()) {
+  const p = await drivingPhysics(l, kind);
+  run(p, 1.5, idle);
+  return p;
+}
+const up = (q: number[]) => 1 - 2 * (q[0] ** 2 + q[2] ** 2);
+const yaw = (q: number[]) => Math.atan2(2 * (q[0] * q[2] + q[3] * q[1]), 1 - 2 * (q[0] ** 2 + q[1] ** 2));
+/** How far the drawn wheel centres are from where a wheel on the road would be, m (as the client draws them). */
+function wheelGap(p: Physics, spec: (typeof VEHICLES)[VehicleKey]) {
+  const {
+    p: at,
+    q: [x, y, z, w],
+    susp,
+  } = p.pose();
+  return Math.max(
+    ...susp.map((s, k) => {
+      const vx = (k % 2 ? -1 : 1) * (spec.track / 2),
+        vy = spec.wheel - p.ride - s,
+        vz = spec.axles[k < 2 ? 0 : 1];
+      const high = at[1] + 2 * (x * y + w * z) * vx + (1 - 2 * (x * x + z * z)) * vy + 2 * (y * z - w * x) * vz;
+      return Math.abs(high - spec.wheel);
+    }),
+  );
+}
+const within = (value: number, low: number, high: number, what: string) =>
+  assert.ok(
+    value >= low && value <= high,
+    `${what}: ${value.toFixed(2)}, expected ${low.toFixed(2)}..${high.toFixed(2)}`,
+  );
+
+test('every vehicle of the fleet has its physics, at the same length and width', () => {
+  const file = path.join(import.meta.dirname, '../../../pipeline/cars/cars.json');
+  const fleet: Record<string, { size: number[] }> = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.deepEqual(Object.keys(VEHICLES).sort(), Object.keys(fleet).sort());
+  for (const [kind, spec] of Object.entries(VEHICLES))
+    assert.deepEqual(spec.size.slice(0, 2), fleet[kind].size.slice(0, 2), kind);
+});
+
+const table: Record<string, Record<string, number>> = {};
+for (const [kind, spec] of Object.entries(VEHICLES) as [VehicleKey, (typeof VEHICLES)[VehicleKey]][]) {
+  test(`${kind} stands, accelerates, brakes and turns like the real one`, async () => {
+    const [kmh, seconds] = spec.accel;
+    const p = await ready(kind);
+    within(p.pose().p[1], p.ride - 0.02, p.ride + 0.02, 'standing height');
+    within(wheelGap(p, spec), 0, 0.006, 'wheels on the road, m');
+    within(Math.abs(p.pose().speed), 0, 0.05, 'standing speed');
+
+    const t = run(p, 60, go, () => p.pose().speed > kmh / 3.6);
+    within(t, seconds * 0.9, seconds * 1.1, `0-${kmh} km/h, s`);
+    const from = p.pose().p[2];
+    run(p, 20, stop, () => p.pose().speed < 0.3);
+    const braked = p.pose().p[2] - from,
+      ideal = (kmh / 3.6) ** 2 / (2 * spec.brake);
+    within(braked, ideal * 0.8, ideal * 1.15, `braking from ${kmh} km/h, m`);
+    within(Math.abs(p.pose().p[0]), 0, 1, 'drift off a straight line, m');
+
+    // Full lock at walking pace: the outer front wheel draws the turning circle.
+    p.reset();
+    run(p, 1, idle);
+    const xs: number[] = [],
+      zs: number[] = [];
+    let turned = 0,
+      last = 0;
+    run(
+      p,
+      200,
+      () => ({ gas: p.pose().speed < 0.8 ? 0.2 : 0, brake: 0, steer: 1, hand: false }),
+      () => {
+        const { p: at, q } = p.pose(),
+          a = yaw(q),
+          [x, z] = [-spec.track / 2, spec.axles[0]];
+        xs.push(at[0] + x * Math.cos(a) + z * Math.sin(a));
+        zs.push(at[2] - x * Math.sin(a) + z * Math.cos(a));
+        turned += Math.abs(Math.atan2(Math.sin(a - last), Math.cos(a - last)));
+        last = a;
+        return turned > 3 * Math.PI;
+      },
+    );
+    const from_ = Math.floor(xs.length / 3); // skip the part where the wheel is still being turned
+    const span = (v: number[]) => v.slice(from_).reduce((m, q) => [Math.min(m[0], q), Math.max(m[1], q)], [1e9, -1e9]);
+    const [x0, x1] = span(xs),
+      [z0, z1] = span(zs),
+      circle = (x1 - x0 + z1 - z0) / 2;
+    within(circle, spec.circle * 0.9, spec.circle * 1.12, 'turning circle, m');
+
+    // A hard turn at speed leaves it on its wheels.
+    p.reset();
+    run(p, 1, idle);
+    run(p, 60, go, () => p.pose().speed > spec.top / 3.6 / 2);
+    let lowest = 1;
+    run(p, 3, { gas: 0.4, brake: 0, steer: 1, hand: false }, () => {
+      lowest = Math.min(lowest, up(p.pose().q));
+    });
+    within(lowest, 0.85, 1, 'stays upright');
+
+    p.reset();
+    run(p, 1, idle);
+    run(p, 6, stop);
+    within(p.pose().speed, -10, -1.5, 'reverse, m/s');
+    table[kind] = { seconds: +t.toFixed(1), brake_m: +braked.toFixed(0), circle_m: +circle.toFixed(1) };
+  });
+
+  test(`${kind} reaches its top speed and is stopped by a wall`, async () => {
+    const p = await ready(kind);
+    let top = 0;
+    run(p, 90, go, () => {
+      top = Math.max(top, p.pose().speed * 3.6);
+    });
+    within(top, spec.top * 0.94, spec.top * 1.02, 'top speed, km/h');
+
+    const wall = await ready(kind, level([box(-60, 300, 60, 320)]));
+    let nose = 0;
+    run(wall, 45, go, () => {
+      nose = Math.max(nose, wall.pose().p[2] + spec.size[0] / 2);
+    });
+    within(nose, 299, 300.5, 'the nose at the wall, m');
+    within(Math.abs(wall.pose().speed), 0, 6, 'speed after the wall, m/s');
+  });
+}
+
+test('a loaded bus or truck pulls away gently', async () => {
+  for (const kind of ['yutong', 'man', 'citiport', 'isuzu'] as const) {
+    const p = await ready(kind);
+    run(p, 1, go);
+    within(p.pose().speed, 0.8, 1.5, `${kind} after one second, m/s`);
+  }
+});
+
+test('a tree stops the car, a ramp throws it, the hand brake makes it slide', async () => {
+  const tree = await ready('cobalt', level([], [0, 120]));
+  let near = 0;
+  run(tree, 20, go, () => {
+    if (Math.abs(tree.pose().p[0]) < 0.3) near = Math.max(near, tree.pose().p[2]);
+  });
+  within(near, 115, 119, 'stopped by the tree at, m');
+
+  const l = level();
+  l.start = { x: 200, z: 0, yaw: 0 };
+  const jump = await ready('cobalt', l);
+  let high = 0;
+  run(jump, 8, go, () => {
+    high = Math.max(high, jump.pose().p[1]);
+  });
+  within(high, 1.5, 6, 'jump height, m');
+
+  const slide = async (hand: boolean) => {
+    const p = await ready('cobalt');
+    run(p, 4, go);
+    let slip = 0;
+    run(p, 1.5, { gas: 0.6, brake: 0, steer: 1, hand }, () => {
+      slip = Math.max(slip, p.pose().slip);
+    });
+    return slip;
+  };
+  const [held, free] = [await slide(true), await slide(false)];
+  console.log(`slip with the hand brake ${held.toFixed(2)}, without ${free.toFixed(2)}`);
+  within(held, Math.max(0.15, free * 1.5), 2, 'sliding with the hand brake');
+});
+
+test('the same input gives the same drive', async () => {
+  const wild = () => {
+    let t = 0;
+    return (): Input => {
+      t += DT;
+      return {
+        gas: Math.sin(t) > -0.3 ? 1 : 0,
+        brake: Math.sin(t) < -0.8 ? 1 : 0,
+        steer: Math.sin(t * 1.7),
+        hand: Math.sin(t * 0.9) > 0.95,
+      };
+    };
+  };
+  const [a, b] = [await ready('cobalt'), await ready('cobalt')];
+  run(a, 12, wild());
+  run(b, 12, wild());
+  assert.deepEqual(a.pose(), b.pose());
+});
+
+test('the vehicle can be changed where it stands', async () => {
+  const p = await ready('cobalt');
+  run(p, 3, go);
+  run(p, 2, { gas: 0.3, brake: 0, steer: 1, hand: false });
+  run(p, 3, stop);
+  const { p: before, q: facing } = p.pose();
+  assert.equal(p.use('yutong'), true);
+  run(p, 2, idle);
+  const after = p.pose();
+  within(Math.hypot(after.p[0] - before[0], after.p[2] - before[2]), 0, 1, 'moved, m');
+  within(after.p[1], p.ride - 0.02, p.ride + 0.02, 'standing height of the bus');
+  within(up(after.q), 0.99, 1, 'upright');
+  assert.ok(Math.abs(yaw(facing)) > 0.3, 'it was turned before the change');
+  within(yaw(after.q), yaw(facing) - 0.05, yaw(facing) + 0.05, 'heading');
+  run(p, 4, go);
+  assert.ok(p.pose().speed > 2, 'the bus drives on');
+});
+
+test('a longer vehicle that does not fit is refused', async () => {
+  const p = await ready('cobalt', level([box(-20, 20, 20, 40)]));
+  run(p, 20, () => ({ gas: p.pose().speed < 2 ? 0.3 : 0, brake: 0, steer: 0, hand: false }));
+  within(p.pose().p[2] + VEHICLES.cobalt.size[0] / 2, 19, 20.5, 'the nose at the wall, m');
+  const before = p.pose().p,
+    ride = p.ride;
+  assert.equal(p.use('yutong'), false);
+  run(p, 2, idle);
+  assert.equal(p.ride, ride, 'still the same vehicle');
+  within(Math.hypot(p.pose().p[0] - before[0], p.pose().p[2] - before[2]), 0, 0.5, 'moved, m');
+  assert.equal(p.use('matiz'), true, 'a shorter one fits');
+});
+
+test.after(() => console.table(table));

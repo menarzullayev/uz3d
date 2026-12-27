@@ -1,0 +1,44 @@
+{
+  "code": "mat-granite-2",
+  "kind": "material",
+  "name": {
+    "uz": "Sarğiş granit",
+    "ru": "Бежевый гранит",
+    "en": "Beige granite"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-granite-2/low-0.glb",
+        "bytes": 238712,
+        "sha256": "e6c2abc9c5b7829343865e36ea618b8838d9f16402de11c6c4804f804bca67ae",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-granite-2/mid-0.glb",
+        "bytes": 334256,
+        "sha256": "6246db955de32b2f004e026d8fa6c6a69999318d6d68ea00c3c8f07435d5180f",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-granite-2/high-0.glb",
+        "bytes": 1017792,
+        "sha256": "4b41242c699bcfcbd1408e818d7d1f8aeab78ebb22ba73af116c34101a801a60",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [2, 2, 0],
+  "source": [
+    {
+      "title": "Granite001A",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/Granite001A",
+      "date": "2026-12-27"
+    }
+  ]
+}

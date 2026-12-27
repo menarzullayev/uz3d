@@ -11,7 +11,7 @@
 | `GET /me`                                 | token              | `{code,name,state,age}`                                                         |
 | `POST /me/age`                            | token              | `{birthDate:"YYYY-MM-DD"}` bir marta; `/me` javobi qaytadi, ikkinçi marta `409` |
 | `POST /auth/logout`                       | token              | `204`, shu seans yopiladi                                                       |
-| `POST /game/ticket`                       | token              | `201 {ticket, expiresIn:60}`; kalit yöq bölsa `503`                             |
+| `POST /game/ticket`                       | token              | `201 {ticket, expiresIn:60, guest}`; kalit yöq bölsa `503`                      |
 | `GET /health`                             | hammaga            | `200`, baza javob bermasa yoki migratsiya yetişmasa `503`                       |
 
 Mijoz çiptani öyin serveriga `hello.token` da beradi. Çipta bir marta işlaydi; öyin serveri qayta işga tuşsa,
@@ -49,22 +49,30 @@ yozilgan sanani faqat qöllab-quvvatlaş tuzata oladi (panel keyin).
 ## Brauzer mijozi
 
 Sahifa `VITE_API_URL` bilan qurilsa, mijoz birinçi kirişda mehmon akkaunti oçadi (seans `localStorage` da), har
-ulanişdan oldin çipta oladi. Manzil berilmasa nomsiz mehmon bölib ulanadi; kalitli öyin serveri uni kiritmaydi.
+ulanişdan oldin çipta oladi. Haqiqiy kirişli akkauntning seansi tugasa yangi mehmon oçilmaydi: holat `signed-out`. Manzil berilmasa nomsiz mehmon bölib ulanadi; kalitli öyin serveri uni kiritmaydi.
+
+## Öyinda saqlaş
+
+Öyin serveri öyinçi turgan joyni har 10 soniyada va çiqişda saqlaydi. Pul, tajriba, buyurtma, topilgan joylar va
+mulk qoidalar `saves` xizmatidan foydalanganda saqlanadi (`apps/game/src/save`). Har bir özgariş avval faylga,
+keyin bazaga yoziladi: server öldirilsa, qayta yonganda fayldan yoziladi va ikki marta tölanmaydi. Baza rad etgan
+yozuv `*.failed` faylida qoladi. Hozircha bitta bazaga bitta öyin serveri: hamyon va egalik server xotirasida.
 
 ## Sozlamalar
 
-| Özgaruvçi              | Qayerda | Nima                                                |
-| ---------------------- | ------- | --------------------------------------------------- |
-| `DATABASE_URL`         | API     | majburiy                                            |
-| `TICKET_PRIVATE_KEY`   | API     | çiptani imzolaydi; bölmasa çipta berilmaydi         |
-| `TICKET_PUBLIC_KEY`    | öyin    | çiptani tekşiradi; bölmasa kiriş öçiq, hamma mehmon |
-| `GOOGLE_CLIENT_ID`     | API     | bölmasa Google bilan kiriş öçiq                     |
-| `TELEGRAM_CLIENT_ID`   | API     | BotFather bergan Client ID; bölmasa Telegram öçiq   |
-| `API_CORS_ORIGINS`     | API     | öyin sahifasining manzillari, vergul bilan          |
-| `API_REQUEST_LIMIT`    | API     | bitta tarmoqdan daqiqasiga sörov, odatda 600        |
-| `API_GUEST_LIMIT`      | API     | bitta tarmoqdan 10 daqiqada yangi mehmon, odatda 30 |
-| `API_GUEST_LIMIT_ALL`  | API     | hammadan 10 daqiqada, odatda 3000                   |
-| `API_PORT`, `API_HOST` | API     | odatda 4600, 127.0.0.1                              |
+| Özgaruvçi              | Qayerda   | Nima                                                    |
+| ---------------------- | --------- | ------------------------------------------------------- |
+| `DATABASE_URL`         | API, öyin | API uçun majburiy; öyinda bölmasa hec narsa saqlanmaydi |
+| `TICKET_PRIVATE_KEY`   | API       | çiptani imzolaydi; bölmasa çipta berilmaydi             |
+| `TICKET_PUBLIC_KEY`    | öyin      | çiptani tekşiradi; bölmasa kiriş öçiq, hamma mehmon     |
+| `GAME_SAVE_DIR`        | öyin      | saqlanmay qolganlar fayli, odatda `apps/game/data`      |
+| `GOOGLE_CLIENT_ID`     | API       | bölmasa Google bilan kiriş öçiq                         |
+| `TELEGRAM_CLIENT_ID`   | API       | BotFather bergan Client ID; bölmasa Telegram öçiq       |
+| `API_CORS_ORIGINS`     | API       | öyin sahifasining manzillari, vergul bilan              |
+| `API_REQUEST_LIMIT`    | API       | bitta tarmoqdan daqiqasiga sörov, odatda 600            |
+| `API_GUEST_LIMIT`      | API       | bitta tarmoqdan 10 daqiqada yangi mehmon, odatda 30     |
+| `API_GUEST_LIMIT_ALL`  | API       | hammadan 10 daqiqada, odatda 3000                       |
+| `API_PORT`, `API_HOST` | API       | odatda 4600, 127.0.0.1                                  |
 
 Kalit juftini yasaş (ekranga çiqmaydi, faylga qoşiladi):
 

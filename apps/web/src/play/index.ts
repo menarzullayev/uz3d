@@ -52,10 +52,12 @@ const play: Feature = {
     const left = add('span', way);
     const main = add('button', panel);
     const parcel = add('button', panel);
+    const bus = add('button', panel);
+    const race = add('button', panel);
     const cancel = add('button', panel);
     const toast = add('p', panel, 'toast');
     toast.setAttribute('role', 'status');
-    main.type = parcel.type = cancel.type = 'button';
+    main.type = parcel.type = bus.type = race.type = cancel.type = 'button';
 
     let job: Job | undefined;
     let deadline = 0;
@@ -86,34 +88,42 @@ const play: Feature = {
       way.hidden = !on;
       cancel.hidden = !on;
       main.hidden = on && job?.state !== 'offered';
-      parcel.hidden = on;
+      parcel.hidden = bus.hidden = race.hidden = on;
       main.textContent = t(job?.state === 'offered' ? 'play.taxi.accept' : 'play.taxi.ask');
       parcel.textContent = t('play.delivery.ask');
+      bus.textContent = t('play.bus.ask');
+      race.textContent = t('play.race.ask');
       cancel.textContent = t('play.taxi.cancel');
       text.textContent = job ? describe(job) : '';
     };
     const describe = (j: Job) => {
       if (j.state === 'failed' || j.state === 'cancelled') return t(`play.${j.kind}.${j.why ?? 'cancelled'}`);
-      const note = j.fragile ? ` ${t('play.condition', { condition: j.condition ?? 100 })}` : '';
+      let note = j.fragile ? ` ${t('play.condition', { condition: j.condition ?? 100 })}` : '';
+      if (j.stops && j.state !== 'done') note += ` ${t('play.stop', { stop: j.stop ?? 1, stops: j.stops })}`;
+      if (j.passengers) note += ` ${t('play.passengers', { passengers: j.passengers })}`;
       if (j.state !== 'done') return t(`play.${j.kind}.${j.state}`, { fare: j.fare }) + note;
       // Every number is passed: a translation takes the ones its sentence uses.
       const paid = { fare: j.fare, earned: j.earned ?? 0, tip: j.tip ?? 0 };
-      return t(`play.${j.kind}.done`, { ...paid, rating: j.rating ?? 0, condition: j.condition ?? 100 });
+      const values = { ...paid, rating: j.rating ?? 0, condition: j.condition ?? 100, place: j.place ?? 0 };
+      return t(`play.${j.kind}.done`, values) + note;
     };
 
     const primary = () => {
       if (job?.state === 'offered') send({ type: 'job', kind: job.kind, do: 'accept' });
       else if (!live(job)) send({ type: 'job', kind: 'taxi', do: 'ask' });
     };
-    const deliver = () => {
-      if (!live(job)) send({ type: 'job', kind: 'delivery', do: 'ask' });
+    const order = (kind: Job['kind']) => () => {
+      if (!live(job)) send({ type: 'job', kind, do: 'ask' });
     };
+    const [deliver, drive, run] = [order('delivery'), order('bus'), order('race')];
     const drop = () => {
       if (live(job)) send({ type: 'job', kind: job!.kind, do: 'cancel' });
     };
     for (const [button, act] of [
       [main, primary],
       [parcel, deliver],
+      [bus, drive],
+      [race, run],
       [cancel, drop],
     ] as const) {
       button.onclick = () => {
@@ -125,6 +135,8 @@ const play: Feature = {
       if (e.repeat) return;
       if (e.code === 'KeyT') primary();
       if (e.code === 'KeyY') deliver();
+      if (e.code === 'KeyU') drive();
+      if (e.code === 'KeyJ') run();
       if (e.code === 'KeyX') drop();
     });
 

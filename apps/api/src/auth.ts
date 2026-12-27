@@ -300,7 +300,7 @@ export class Auth {
   }
 
   /** A short pass for the game server, good for one entry. */
-  async ticket(s: Session): Promise<{ ticket: string; expiresIn: number }> {
+  async ticket(s: Session): Promise<{ ticket: string; expiresIn: number; guest: boolean }> {
     if (!this.key) throw new ServiceUnavailableException('login to the game is off: no ticket key');
     const p = await this.profile(s.account);
     if (p.years !== null && p.years < YOUNGEST) throw new ForbiddenException('too young');
@@ -316,7 +316,7 @@ export class Auth {
       },
       this.key,
     );
-    return { ticket, expiresIn: TICKET_SECONDS };
+    return { ticket, expiresIn: TICKET_SECONDS, guest: p.state === 'guest' };
   }
 }
 

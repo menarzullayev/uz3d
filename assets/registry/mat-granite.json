@@ -1,0 +1,44 @@
+{
+  "code": "mat-granite",
+  "kind": "material",
+  "name": {
+    "uz": "Kulrang granit",
+    "ru": "Серый гранит",
+    "en": "Grey granite"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "materials/mat-granite/low-0.glb",
+        "bytes": 233096,
+        "sha256": "9f8520bd749623fb1ace51f1de95cc95752e5feab14e17e71d266dbf7207c688",
+        "triangles": 2
+      }
+    ],
+    "mid": [
+      {
+        "path": "materials/mat-granite/mid-0.glb",
+        "bytes": 327624,
+        "sha256": "ec12103e874b73ae10d39c7384380662ae0fc3e924bac70d965f9a0269944fec",
+        "triangles": 2
+      }
+    ],
+    "high": [
+      {
+        "path": "materials/mat-granite/high-0.glb",
+        "bytes": 970336,
+        "sha256": "dfa1239814d2e02ca9c7bd862cefc8613d08a57c0341eefe2c16730f0472a8e9",
+        "triangles": 2
+      }
+    ]
+  },
+  "size": [2, 2, 0],
+  "source": [
+    {
+      "title": "Granite002A",
+      "author": "ambientCG (Lennart Demes)",
+      "url": "https://ambientcg.com/a/Granite002A",
+      "date": "2026-12-27"
+    }
+  ]
+}
