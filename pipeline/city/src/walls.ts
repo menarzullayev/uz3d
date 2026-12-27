@@ -49,9 +49,9 @@ const hash = (text: string) => {
   return h >>> 0;
 };
 
-type Piece = [ax: number, az: number, bx: number, bz: number, reach: number];
+export type Piece = [ax: number, az: number, bx: number, bz: number, reach: number];
 /** Line pieces by the 64 m cells their surroundings touch. */
-function lineIndex(pieces: Iterable<Piece>) {
+export function lineIndex(pieces: Iterable<Piece>) {
   const cells = new Map<string, Piece[]>();
   for (const piece of pieces) {
     const [ax, az, bx, bz, reach] = piece;
@@ -65,14 +65,14 @@ function lineIndex(pieces: Iterable<Piece>) {
   return (x: number, z: number) => cells.get(`${Math.floor(x / 64)},${Math.floor(z / 64)}`) ?? [];
 }
 
-const toPiece = (x: number, z: number, [ax, az, bx, bz]: Piece) => {
+export const toPiece = (x: number, z: number, [ax, az, bx, bz]: Piece) => {
   const [vx, vz] = [bx - ax, bz - az];
   const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1)));
   return Math.hypot(x - ax - vx * t, z - az - vz * t);
 };
 
 /** Every way above the ground, each piece with how far off its centre a wall has to stay. */
-function* ways(roads: Road[], road: number, path: number): Generator<Piece> {
+export function* ways(roads: Road[], road: number, path: number): Generator<Piece> {
   for (const { line, width, drive, tunnel } of roads)
     if (!tunnel)
       for (let i = 2; i < line.length; i += 2)

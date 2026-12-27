@@ -147,6 +147,55 @@ const hash = (id: string) => {
   return h >>> 0;
 };
 
+/** Where the windows of a facade begin, as a share of its bay: a thing within that of a joint covers none. */
+const BLANK: Partial<Record<(typeof FACADES)[number], number>> = {
+  plain: 0.5,
+  industrial: 0.5,
+  worship: 0.4,
+  house: 0.32,
+  khrushchevka: 0.22,
+  panel: 0.2,
+  public: 0.14,
+};
+
+/** Bays of the wall that ends at corner `i`, about 3 m each. */
+const bays = (ring: number[], i: number) => {
+  const j = (i || ring.length) - 2;
+  return Math.round(Math.hypot(ring[i] - ring[j], ring[i + 1] - ring[j + 1]) / 3);
+};
+
+/** A mahalla house has its yard gate in one bay: the corner its wall ends at, and the bay. */
+function yardGate(b: Building, ring: number[]) {
+  // shortcut: on the longest wall, not the one along the street; choose by the road graph if fronts start to matter.
+  let front = 0;
+  for (let i = 2; i < ring.length; i += 2) if (bays(ring, i) > bays(ring, front)) front = i;
+  if (b.kind !== 'house' || b.levels !== 1 || bays(ring, front) < 2) return;
+  return { front, bay: hash(b.id) % bays(ring, front) };
+}
+
+/**
+ * The places at the foot of a building's outer walls where a thing `half` metres to each side of its middle covers no
+ * window and no gate: joints between bays. [x, z, nx, nz]: a point of the wall and the way out of it.
+ */
+export function blankSpots(b: Building, half: number) {
+  const out: [number, number, number, number][] = [];
+  const blank = BLANK[FACADE[b.kind]];
+  if (!blank || b.from) return out;
+  const ring = area(b.rings[0]) > 0 ? b.rings[0] : reversed(b.rings[0]);
+  const gate = yardGate(b, ring);
+  for (let i = 0; i < ring.length; i += 2) {
+    const j = (i || ring.length) - 2;
+    const [ax, az, bx, bz] = [ring[j], ring[j + 1], ring[i], ring[i + 1]];
+    const u = bays(ring, i);
+    const length = Math.hypot(bx - ax, bz - az);
+    for (let k = 1; k < u; k++) {
+      if (blank * (length / u) < half - 0.05 || (gate?.front === i && (k === gate.bay || k === gate.bay + 1))) continue;
+      out.push([ax + ((bx - ax) * k) / u, az + ((bz - az) * k) / u, (bz - az) / length, (ax - bx) / length]);
+    }
+  }
+  return out;
+}
+
 /** Every edge of the ring turns the same way seen from the point: a roof can rise from it. */
 const seesAll = (ring: number[], x: number, z: number) => {
   for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2)
@@ -199,15 +248,7 @@ export function addBuilding(mesh: Mesh, b: Building, level: number, ox: number, 
   const own = ((hash(b.id) >>> 8) % 16) * 16;
   const layer = own + FACADES.indexOf(FACADE[b.kind]);
   const v = (bottom - ground) / floor;
-  const bays = (ring: number[], i: number) => {
-    const j = (i || ring.length) - 2;
-    return Math.round(Math.hypot(ring[i] - ring[j], ring[i + 1] - ring[j + 1]) / 3);
-  };
-  // A mahalla house has its yard gate in one bay.
-  // shortcut: on the longest wall, not the one along the street; choose by the road graph if fronts start to matter.
-  let front = 0;
-  for (let i = 2; i < rings[0].length; i += 2) if (bays(rings[0], i) > bays(rings[0], front)) front = i;
-  const gated = b.kind === 'house' && b.levels === 1 && bays(rings[0], front) > 1;
+  const gate = yardGate(b, rings[0]);
   for (const ring of rings)
     for (let i = 0; i < ring.length; i += 2) {
       const j = (i || ring.length) - 2;
@@ -234,11 +275,10 @@ export function addBuilding(mesh: Mesh, b: Building, level: number, ox: number, 
           shown,
         );
       };
-      if (gated && ring === rings[0] && i === front) {
-        const gate = hash(b.id) % u;
-        if (gate) part(0, gate, layer);
-        part(gate, gate + 1, own + FACADES.indexOf('gate'));
-        if (gate + 1 < u) part(gate + 1, u, layer);
+      if (gate && ring === rings[0] && i === gate.front) {
+        if (gate.bay) part(0, gate.bay, layer);
+        part(gate.bay, gate.bay + 1, own + FACADES.indexOf('gate'));
+        if (gate.bay + 1 < u) part(gate.bay + 1, u, layer);
       } else part(0, u, u ? layer : FACADES.indexOf('plain'));
     }
   if (b.from && !level) mesh.polygon(rings, bottom, -1, wall);

@@ -123,7 +123,7 @@ Nazoratçiga mehmonning doimiy kodi ham, nomi ham berilmaydi (`/mod/cases...`, `
 eski işda yorliq qoladi. `/staff/players` mehmonni faqat kod böyiça topadi va kodini, raqamli nomini aytmaydi.
 
 `player` va `code` — öyinçining ochiq kodi. Avtomatik filtr yöq (0003.A26): hammasini odam köradi. `suspension` va
-`permanent_ban` amal qilayotgan akkauntga çipta berilmaydi (`403 suspended`), öyindagisi 10 soniyada uziladi;
+`permanent_ban` amal qilayotgan akkauntga çipta berilmaydi (`403 suspended`), öyindagisi 1 soniya içida uziladi;
 seans qoladi, sababni körib ariza berişi mumkin. `text_mute` va blok öyin chatiga ta'sir qiladi. `voice_mute`,
 `trade_lock` yozib qöyiladi, hali qöllanmaydi.
 
