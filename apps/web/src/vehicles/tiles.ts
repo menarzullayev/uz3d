@@ -1,6 +1,7 @@
 // The logic tiles around the car, for its physics: ground, decks, walls and trunks of the streamed city.
-import { cityManifest, logicPath, TILE, type TileId, type TileLogic, tileKey } from '@uz3d/core';
+import { logicPath, TILE, type TileId, type TileLogic, tileKey } from '@uz3d/core';
 import type { Physics } from '@uz3d/core/physics';
+import { readManifest } from '../engine/city.ts';
 
 const ASSETS = 'assets/';
 /** A tile that did not arrive is asked for again after this long, ms. */
@@ -12,9 +13,7 @@ export async function followTiles(
   /** Told of every tile that comes (with its data) and goes. */
   changed?: (key: string, x: number, z: number, tile?: TileLogic) => void,
 ) {
-  const response = await fetch(`${ASSETS}city/manifest.json`);
-  if (!response.ok) throw new Error('no city tiles: pnpm --filter @uz3d/pipeline-city tiles');
-  const manifest = cityManifest.parse(await response.json());
+  const manifest = await readManifest();
   const exist = new Set(manifest.logic);
   const held = new Map<string, TileId>(),
     coming = new Set<string>(),
