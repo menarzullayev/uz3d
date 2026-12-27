@@ -11,6 +11,8 @@ const REACH = 6;
 const DOOR = 1000;
 /** How long a client may say it sits in a car that is out of reach, before it is sat in it. */
 const INSIST = 1500;
+/** Farther than a stall explains, nobody is carried back to their car: it would be a way to skip the walk. */
+const FETCH = 100;
 const MOST = 65_536;
 /** Falling or climbing, m/s. */
 const TOP_CLIMB = 40;
@@ -93,11 +95,12 @@ export class World {
     }
     if (now - b.door < DOOR) return;
     if (b.car) {
-      if (Math.hypot(b.car.x - b.x, b.car.z - b.z) > REACH) {
+      const away = Math.hypot(b.car.x - b.x, b.car.z - b.z);
+      if (away > REACH) {
         // The client already sits: the places agree, so nothing would correct it and everybody would go on seeing a
         // person. After a while it is sat where the car was left, and the next snapshot takes it there.
         b.insists ??= now;
-        if (now - b.insists < INSIST) return;
+        if (now - b.insists < INSIST || away > FETCH) return;
         // nothing is in store for this input: what it claims is where the client sits, not where the car is
         Object.assign(b, { x: b.car.x, y: b.car.y, z: b.car.z, yaw: b.car.yaw, metres: 0, filled: now, speed: 0 });
       }

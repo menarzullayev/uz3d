@@ -109,4 +109,9 @@ test('a client that sits while its car is out of reach is sat in it, where it wa
   assert.ok(!go(6600, 15, 0), 'the place claimed is not the place of the car');
   assert.deepEqual([b.car, b.x, b.flags, w.bodies.size], [undefined, 4, 0, 1]);
   assert.ok(go(6700, 4, 0), 'corrected, it drives on');
+  // a long walk from the car is not undone by saying one sits in it
+  go(9000, 5, Flag.OnFoot);
+  b.x += 200;
+  for (const now of [11_000, 13_000, 15_000]) go(now, b.x, 0);
+  assert.ok(b.car && b.x > 200, 'still walking, far from the car');
 });
