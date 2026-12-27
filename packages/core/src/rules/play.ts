@@ -27,6 +27,7 @@ import {
   fuelFor,
   JOB,
   type Job,
+  type JobKind,
   jobLive,
   jobReward,
   joinRace,
@@ -35,6 +36,7 @@ import {
   type Sighting,
   sighting,
   stepJob,
+  TARIFF,
 } from './jobs.ts';
 import { type Book, isWorld, newBook, openWallet, type Row, transfer, worldAccount } from './ledger.ts';
 import { levelOf, newProgress, type Progress } from './level.ts';
@@ -78,6 +80,8 @@ export interface Saved {
   undeclared?: boolean;
   /** Said to be 18 or older. */
   adult?: boolean;
+  /** game.xp_entry: the kinds of work done at least once. Without it the first of each kind counts from this visit. */
+  done?: JobKind[];
   /** social.friendship: who this player is friends with. */
   friends?: string[];
   /** game.inventory: colours owned, and game.loot_opening: this month's boxes. */
@@ -152,6 +156,8 @@ interface Seat {
   undeclared: boolean;
   /** A job was finished since joining. */
   worked?: boolean;
+  /** The kinds of work ever finished: the first of a kind has no time limit. */
+  done: Set<JobKind>;
   /** The first steps as the client last heard them. */
   goal?: Goal;
 }
@@ -193,6 +199,15 @@ export function createPlay(o: PlayOptions) {
   /** The holidays the players were last told of. */
   let holidays = '';
 
+  /** What is left of the job's time, and whether that clock waits for a jam. A countdown is shown to everybody. */
+  const limit = (job: Job, now: number) => {
+    const secondsLeft = jobLive(job) ? Math.max(0, Math.round((job.deadline - now) / 1000)) : 0;
+    const countdown = job.state === 'accepted' && !!job.grid?.startAt && now < job.grid.startAt;
+    if (countdown || !jobLive(job)) return { secondsLeft };
+    if (job.untimed) return {};
+    return job.state === 'offered' ? { secondsLeft } : { secondsLeft, pace: JOB.pace };
+  };
+
   const report = (seat: Seat, job: Job, now: number): PlayEvent => {
     const target = job.state === 'picked_up' || job.state === 'done' ? job.dropoff : job.pickup;
     const way = jobLive(job) ? o.streets.way([seat.car.x, seat.car.z], target) : undefined;
@@ -204,7 +219,7 @@ export function createPlay(o: PlayOptions) {
       ...drawn(way),
       fare: job.fare,
       fuel: job.fuel,
-      secondsLeft: jobLive(job) ? Math.max(0, Math.round((job.deadline - now) / 1000)) : 0,
+      ...limit(job, now),
       ...(job.kind === 'delivery' ? { fragile: job.fragile, condition: Math.round(job.condition) } : {}),
       ...(job.legs.length > 1 ? { stop: job.leg + 1, stops: job.legs.length } : {}),
       ...(job.kind === 'bus' ? { passengers: job.passengers } : {}),
@@ -478,7 +493,10 @@ export function createPlay(o: PlayOptions) {
       job.earned = Math.round((job.earned! * (100 + SOCIAL.companyPercent)) / 100);
     }
     const paid = job.state === 'done' ? reward(book, seat.progress, jobReward(job, seat.player), now) : undefined;
-    if (job.state === 'done') seat.worked = true;
+    if (job.state === 'done') {
+      seat.worked = true;
+      seat.done.add(job.kind);
+    }
     const burned = job.state === 'done' ? refuel(seat, job) : [];
     const rows = [...(paid?.rows ?? []), ...burned];
     const kept = record(job, offered);
@@ -538,7 +556,11 @@ export function createPlay(o: PlayOptions) {
       const guest = !!saved?.guest;
       const visitor = guest || !!saved?.visitor;
       const [adult, undeclared] = [!!saved?.adult, !!saved?.undeclared];
-      seats.set(id, { player, car, progress, album, warm: 0, guest, visitor, adult, undeclared });
+      // Saves that do not say what was done: only a newcomer is taken to have done nothing, so that coming back does
+      // not make every job a first one again.
+      const before = levelOf(progress.xp) < NEWCOMER_LEVEL ? [] : (Object.keys(TARIFF) as JobKind[]);
+      const done = new Set(saved?.done ?? before);
+      seats.set(id, { player, car, progress, album, warm: 0, guest, visitor, adult, undeclared, done });
       social.join(player, saved?.friends);
       shop.join(player, saved ?? {});
       return true;
@@ -561,7 +583,8 @@ export function createPlay(o: PlayOptions) {
     fine(id: number, offence: Offence, now: number) {
       const seat = seats.get(id);
       // A race is driven far over the limit and through red lights: nothing is said from the start signal to its end.
-      if (!seat || (seat.job?.kind === 'race' && seat.job.state === 'picked_up')) return;
+      // A first race has no time limit, so the silence ends where the limit of any other would.
+      if (!seat || (seat.job?.kind === 'race' && seat.job.state === 'picked_up' && now < seat.job.deadline)) return;
       const due = fines(seat.player, offence, now, seat.progress.xp);
       if (!due) return;
       const money = due.rows.length ? settled(seat, due, {}) : [];
@@ -598,6 +621,7 @@ export function createPlay(o: PlayOptions) {
         seat.job = open
           ? joinRace(open, o.newId(), seat.car, now)
           : offerJob(cmd.kind, o.newId(), seat.car, o.streets, o.random, now);
+        if (seat.job) seat.job.untimed = !seat.done.has(cmd.kind);
         return seat.job ? o.send(id, [report(seat, seat.job, now)]) : refuse('no-ride-here');
       }
       if (cmd.do === 'accept') {

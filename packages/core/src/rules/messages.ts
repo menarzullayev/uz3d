@@ -117,7 +117,10 @@ export const playEvent = z.discriminatedUnion('type', [
     fare: whole,
     /** Paid for fuel, when done. */
     fuel: whole.optional(),
-    secondsLeft: whole,
+    /** Absent for a job without a time limit: the first of its kind. */
+    secondsLeft: whole.optional(),
+    /** m/s: below this the client's own clock waits too, as the server's does. */
+    pace: whole.optional(),
     /** Parcels only: fragile ones pay more and break sooner. `condition` is percent. */
     fragile: z.boolean().optional(),
     condition: whole.optional(),

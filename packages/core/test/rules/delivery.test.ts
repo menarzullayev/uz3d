@@ -121,7 +121,7 @@ test('driving past the limit shakes fragile cargo', () => {
 
 test('a late parcel is delivered without the bonus', () => {
   const t = load(false);
-  t.wait(t.job().secondsLeft - 200);
+  t.loiter(t.job().secondsLeft! - 200);
   t.drive(t.job().target);
   assert.equal(t.job().state, 'done');
   assert.equal(t.job().tip, 0);

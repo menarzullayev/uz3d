@@ -18,7 +18,7 @@ function depot(t: ReturnType<typeof town>) {
 function run(t: ReturnType<typeof town>, speed: number, pause = 0) {
   while (t.job().state === 'picked_up') {
     const at = t.job().stop;
-    t.wait(pause);
+    t.loiter(pause); // about the streets: standing would be a jam, which the timetable waits for
     t.drive(t.job().target, speed);
     t.wait(BUS.boardMs / 1000);
     assert.ok(t.job().state !== 'picked_up' || t.job().stop === at! + 1, 'one stop further');

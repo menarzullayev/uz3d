@@ -74,7 +74,7 @@ test('a crawl costs stars, and past the deadline the passenger leaves unpaid', (
   late.command('ask');
   late.command('accept');
   late.drive(late.job().target);
-  late.wait(late.job().secondsLeft + 1);
+  late.loiter(late.job().secondsLeft! + 10);
   assert.deepEqual([late.job().state, late.job().why, late.me().balance], ['failed', 'too-late', 0]);
 });
 
@@ -153,7 +153,7 @@ test('orders cannot be stacked, spammed or accepted late', () => {
   t.command('ask');
   assert.deepEqual(t.refusals(), ['no-offer', 'no-job', 'busy', 'no-offer', 'wait']);
   t.play.leave(1);
-  t.play.join(1, 'p', t.car);
+  t.play.join(1, 'p', t.car, { done: ['taxi'] });
   t.command('ask');
   assert.equal(t.refusals().at(-1), 'wait', 'coming back does not skip the wait');
 });

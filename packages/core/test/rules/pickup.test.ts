@@ -14,7 +14,8 @@ function city(metres: (pick: number) => number) {
   const now = Date.UTC(2027, 4, 3, 6);
   const play = createPlay({ streets, send: (_, e) => sent.push(...e), random: () => 0.5, newId: () => 'j' });
   const album = { found: PLACES.map((p) => p.code), photos: [] };
-  play.join(1, 'p', { x: 0, z: 0, speed: 0, yaw: 0, moved: now }, { balance: 0, progress: newProgress(), album });
+  const car = { x: 0, z: 0, speed: 0, yaw: 0, moved: now };
+  play.join(1, 'p', car, { balance: 0, progress: newProgress(), album, done: ['taxi'] });
   return (what: 'ask' | 'accept') => {
     play.command(1, { type: 'job', kind: 'taxi', do: what }, now);
     const event = sent.at(-1)!;
