@@ -522,8 +522,7 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
         at = me.body.translation(),
         q = me.body.rotation(),
         yaw = Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y)),
-        road = at.y - me.ride,
-        { size, wheel } = to.spec;
+        road = at.y - me.ride;
       // A longer vehicle may not fit between what stands around: then nothing changes.
       const blocked = inTheWay(to.spec, me.ride, 0, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC);
       if (blocked) return false;
