@@ -11,7 +11,7 @@ import type {} from '../vehicles/drive.ts';
 import type {} from '../vehicles/index.ts';
 import type {} from '../world/index.ts';
 import type { Crowd, Person } from './crowd.ts';
-import { type Box, city, doorSpot, type Keys, reachable, walk, walker } from './foot.ts';
+import { type Box, city, doorSpot, FOOT, type Keys, reachable, walk, walker } from './foot.ts';
 import type { Ground } from './ground.ts';
 import { type Kind, lookFor, WARDROBE, winterAt } from './looks.ts';
 import { GESTURES } from './motion.ts';
@@ -546,6 +546,16 @@ export function startOnFoot(
     }
     glide(dt);
   };
-  /** The player's own car while they are out of it. */
-  return Object.assign(frame, { parked: () => (state === 'car' ? undefined : { ...own(), y: car.y }) });
+  return Object.assign(frame, {
+    /** The player's own car while they are out of it. */
+    parked: () => (state === 'car' ? undefined : { ...own(), y: car.y }),
+    /** The player's body while they walk about, and whether a place by it has room, floor and a clear way to it. */
+    body: () => {
+      if (state !== 'foot' || !me) return;
+      const ground = inside?.solids ?? solids;
+      const free = (x: number, z: number) =>
+        reachable(ground, w.x, w.z, { x, z }) && Math.abs(ground.floor(x, z, w.y) - w.y) <= FOOT.step;
+      return { person: me, free };
+    },
+  });
 }

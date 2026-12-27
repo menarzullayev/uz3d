@@ -42,6 +42,8 @@ export interface Person {
   action?: Action;
   /** In the middle of a jump. */
   airborne?: boolean;
+  /** The clip being played, which the crowd moves on; set to have one stand so at once, with no fading in. */
+  motion?: Motion;
 }
 interface Slot extends Person {
   motion: Motion;

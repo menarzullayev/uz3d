@@ -14,6 +14,13 @@ export interface Stand {
   yaw: number;
 }
 
+declare module '../engine/feature.ts' {
+  interface Services {
+    /** Where art's props stand, in the tiles held: those within `far` metres of a point, of each kind the nearest first. */
+    stands: { near(x: number, z: number, far: number): Stand[] };
+  }
+}
+
 /** How far they are drawn for each tier, metres. */
 const FAR = { low: 150, mid: 220, high: 300 } as const;
 /** As many of one kind as are drawn at once: poles line every side street, the others stand here and there. */
@@ -75,6 +82,10 @@ export function startStands(ctx: Ctx, city: CityIndex, assets: string) {
   /** For each kind, one mesh a detail level, near to far; empty while its model is on the way. */
   const kinds = new Map<string, { mesh: THREE.InstancedMesh; local: THREE.Matrix4 }[]>();
   let stale = false;
+  // For who puts something beside them (people: a seller at a stall).
+  ctx.provide('stands', {
+    near: (x, z, r) => [...nearby([...tiles.values()].flat(), x, z, r).values()].flat().map(([, stand]) => stand),
+  });
 
   async function model(code: string, entry: AssetEntry) {
     const models = await library.load(entry, quality.tier);
