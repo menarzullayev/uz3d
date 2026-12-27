@@ -75,7 +75,7 @@ export function trafficFeature(
   const places = new WeakMap<Body, [x: number, z: number]>();
   let ctx: GameCtx;
   let rides: ReturnType<typeof createRides>;
-  /** The pavement beside each bus at its last stop, as the traffic found it. */
+  /** The pavement beside each bus, as the traffic last found it. */
   const kerbs = new WeakMap<Body, [x: number, z: number]>();
   /** The traffic's thread, also while it is still reading the roads; undefined once stopped. */
   let worker: Worker | undefined;
@@ -121,7 +121,7 @@ export function trafficFeature(
         s = shown[i] = { body, life };
       }
       Object.assign(s.body, { x, y, z, yaw, speed });
-      if (doors && !Number.isNaN(kx)) kerbs.set(s.body, [kx, kz]);
+      if (!Number.isNaN(kx)) kerbs.set(s.body, [kx, kz]);
       // Both indicators: a bus standing at a stop with its doors open.
       const lamps = doors ? Flag.Left | Flag.Right : turn < 0 ? Flag.Left : turn > 0 ? Flag.Right : 0;
       s.body.flags = (braking ? Flag.Brake : 0) | lamps;
