@@ -53,7 +53,7 @@ globalThis.addEventListener?.(
   true,
 );
 
-let told = false;
+let told: string | undefined;
 let openSignIn: (() => void) | undefined;
 let hud: ((dt: number) => void) | undefined;
 
@@ -75,7 +75,7 @@ const ui: Feature = {
       if (service)
         void openOnce(
           () => import('./account.tsx'),
-          (m) => m.openAccount(lang, service),
+          (m) => m.openAccount(lang, service, () => ctx.find('link')?.state),
         );
     };
     openSignIn = account;
@@ -100,10 +100,10 @@ const ui: Feature = {
   update(dt, ctx) {
     hud?.(dt);
     const state = ctx.find('link')?.state;
-    // back on the line: a later stop is news again
-    if (state === 'in') told = false;
-    if (!told && (state === 'elsewhere' || state === 'closed' || state === 'old' || state === 'signed-out')) {
-      told = true;
+    // back on the line: a later stop is news again; so is another reason to stop
+    if (state === 'in') told = undefined;
+    if (told !== state && (state === 'elsewhere' || state === 'closed' || state === 'old' || state === 'signed-out')) {
+      told = state;
       void import('./notice.tsx').then((m) => m.openNotice(lang, state, openSignIn));
     }
   },

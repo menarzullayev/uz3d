@@ -13,9 +13,10 @@ export function openNotice(lang: Lang, why: Stopped, signIn?: () => void): void 
         <button
           type="button"
           className="uz-btn uz-btn--primary"
-          onClick={(e) => {
+          onClick={() => {
             if (why !== 'signed-out' || !signIn) return location.reload();
-            e.currentTarget.closest('dialog')!.close();
+            // the notice may lie over another window, and only one opens at a time
+            for (const d of document.querySelectorAll('dialog')) d.close();
             signIn();
           }}
         >

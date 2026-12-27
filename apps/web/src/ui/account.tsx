@@ -2,6 +2,7 @@
 import { type Key, type Lang, translate } from '@uz3d/i18n';
 import { useEffect, useRef, useState } from 'react';
 import type { Account, Me, Result } from '../net/account.ts';
+import type { Link } from '../net/index.ts';
 import { Sheet, show } from './sheet.tsx';
 
 /** A button for what cannot be taken back: the first press asks, the second does it. */
@@ -19,12 +20,17 @@ function Twice({
   act(): void;
 }) {
   const [asked, setAsked] = useState(false);
+  const last = useRef(0);
   return (
     <button
       type="button"
       className={`uz-btn ${danger ? 'uz-btn--danger' : 'uz-btn--primary'}`}
       disabled={off}
-      onClick={() => {
+      onClick={(e) => {
+        // a double tap or a held key is one press, never the "yes"
+        const again = e.timeStamp - last.current < 700;
+        last.current = e.timeStamp;
+        if (again) return;
         setAsked(!asked);
         if (asked) act();
       }}
@@ -34,7 +40,15 @@ function Twice({
   );
 }
 
-function AccountWindow({ lang, account, onClose }: { lang: Lang; account: Account; onClose(): void }) {
+interface Props {
+  lang: Lang;
+  account: Account;
+  /** The game line's state: it tells why the service shows nobody. */
+  line(): Link['state'] | undefined;
+  onClose(): void;
+}
+
+function AccountWindow({ lang, account, line, onClose }: Props) {
   const t = (key: Key) => translate(lang, key);
   // null: still asking the service
   const [me, setMe] = useState<Me | undefined | null>(null);
@@ -44,7 +58,11 @@ function AccountWindow({ lang, account, onClose }: { lang: Lang; account: Accoun
   const [telegram, setTelegram] = useState<() => void>();
   const google = useRef<HTMLDivElement>(null);
 
-  const ask = () => void account.me().then(setMe);
+  // the old account and its buttons go away first: nothing is pressed for an account that is not on the screen
+  const ask = () => {
+    setMe(null);
+    void account.me().then(setMe);
+  };
   const hear = (r: Result) => {
     setBusy(false);
     if (r.ok) setMe(r.me);
@@ -57,24 +75,35 @@ function AccountWindow({ lang, account, onClose }: { lang: Lang; account: Accoun
     const how = await account.logout();
     setBusy(false);
     setSaid(how === 'out' ? 'account.out' : how === 'unreached' ? 'account.unreached' : 'account.why.switched');
-    ask();
+    setMe(null);
+    // shortcut: the line needs a moment to make the next guest; if it is slower, "try again" is on the screen
+    setTimeout(ask, 1500);
   };
 
-  const known = me !== null;
-  // once per window, after the service has said who is here: a sign-in adds to that account and to no other
+  // nobody shown: there is no session, the account is closed, or the service did not answer
+  const state = me === undefined ? line() : undefined;
+  const none = state === 'signed-out' || state === 'off';
+  const closed = state === 'closed';
+  // a sign-in is added to the session: offered only when the screen says whose it is, or there is none
+  const signable = Boolean(me) || none;
   useEffect(() => {
-    if (!known) return;
+    if (!signable) return;
     const failed = () => setSaid('account.why.failed');
     if (account.providers.includes('google')) account.google(google.current!, hear).catch(failed);
     if (account.providers.includes('telegram')) account.telegram(hear).then((open) => setTelegram(() => open), failed);
-  }, [known]);
+  }, [signable]);
   useEffect(ask, []);
 
   return (
     <Sheet title={t('account.title')} closeLabel={t('ui.close')} onClose={onClose}>
       <div className="uz-account">
         {me === null && <p>{t('account.loading')}</p>}
-        {me === undefined && <p>{t('account.none')}</p>}
+        {me === undefined && <p>{t(none ? 'account.none' : closed ? 'net.closed.text' : 'account.away')}</p>}
+        {me === undefined && !none && !closed && (
+          <button type="button" className="uz-btn" onClick={ask}>
+            {t('account.retry')}
+          </button>
+        )}
         {me && (
           <p>
             <b>{me.name}</b>
@@ -114,7 +143,7 @@ function AccountWindow({ lang, account, onClose }: { lang: Lang; account: Accoun
           </section>
         )}
 
-        {known && account.providers.length > 0 && (
+        {signable && account.providers.length > 0 && (
           <section>
             <h3>{t(me && me.state !== 'guest' ? 'account.link' : 'account.signin')}</h3>
             {me?.state === 'guest' && <p>{t('account.guest.note')}</p>}
@@ -127,8 +156,8 @@ function AccountWindow({ lang, account, onClose }: { lang: Lang; account: Accoun
           </section>
         )}
 
-        {me &&
-          (me.state === 'guest' ? (
+        {(me || closed) &&
+          (!me || me.state === 'guest' ? (
             <section>
               <p>{t('account.logout.guest')}</p>
               <Twice label={t('account.logout')} sure={t('account.logout.sure')} danger off={busy} act={signOut} />
@@ -143,6 +172,6 @@ function AccountWindow({ lang, account, onClose }: { lang: Lang; account: Accoun
   );
 }
 
-export function openAccount(lang: Lang, account: Account): void {
-  show((close) => <AccountWindow lang={lang} account={account} onClose={close} />);
+export function openAccount(lang: Lang, account: Account, line: Props['line']): void {
+  show((close) => <AccountWindow lang={lang} account={account} line={line} onClose={close} />);
 }
