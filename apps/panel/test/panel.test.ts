@@ -50,6 +50,7 @@ let refusal: string | undefined;
 let full = false;
 let bare = false;
 let many = false;
+let shaped = false;
 let away = false;
 let game: object | undefined = { ok: true, lines: 3, players: 2, bodies: 9, tickMs: 4.5, failures: 0 };
 let machine: object | undefined;
@@ -75,7 +76,7 @@ Object.assign(globalThis, {
       : path.startsWith('/mod/appeals')
         ? [appeal('a1', true), appeal('a2', false)]
         : !path.includes('state=done')
-          ? many && path.endsWith('page=0')
+          ? (many && path.endsWith('page=0')) || (shaped && path.endsWith('page=2'))
             ? Array.from({ length: 100 }, (_, i) => ({ ...row, id: `o${i}` }))
             : [row]
           : full && path.endsWith('page=0')
@@ -83,6 +84,14 @@ Object.assign(globalThis, {
             : bare && path.endsWith('page=1')
               ? []
               : [{ ...row, at: AT }];
+    if (shaped && path.startsWith('/mod/cases?')) {
+      const headers = {
+        'x-total-count': '300',
+        'x-oldest-unread-kind': 'child_safety',
+        'x-oldest-unread-since': new Date(Date.now() - 5.5 * 3_600_000).toISOString(),
+      };
+      return new Response(JSON.stringify(answer), { status: 200, headers });
+    }
     return new Response(JSON.stringify(answer), { status: 200 });
   },
 });
@@ -199,6 +208,31 @@ test('open cases go on page by page: none is out of reach behind a full page', a
   await press(en('panel.page.prev'));
   assert.equal(all('.panel-row').length, 100);
   many = false;
+});
+
+test("how many cases and how long the oldest unread one waits stand above them, children's cases apart", async () => {
+  const tabs = () => all('.panel-tabs button').map((b) => b.textContent);
+  // a service that says nothing about the whole list cannot tell children's cases apart: there is no such tab
+  assert.ok(!tabs().includes(en('panel.child')));
+  shaped = true;
+  await press(en('panel.decided'), '.panel-tabs button');
+  await press(en('panel.cases'), '.panel-tabs button');
+  const above = () => all('.panel-queue > p')[0].textContent ?? '';
+  assert.ok(above().includes(en('panel.total', { n: 300 })), above());
+  const oldest = { category: en('near.category.child_safety'), age: en('panel.hours', { hours: 5 }) };
+  assert.ok(above().includes(en('panel.oldest', oldest)), above());
+  await press(en('panel.page.next'));
+  await press(en('panel.page.next'));
+  assert.equal(asked.at(-1), '/mod/cases?page=2');
+  // a full last page: only the total says that nothing follows
+  assert.equal(all('.panel-row').length, 100);
+  const next = all('.panel-acts button').find((b) => b.textContent === en('panel.page.next')) as HTMLButtonElement;
+  assert.equal(next.disabled, true);
+  await press(en('panel.child'), '.panel-tabs button');
+  assert.equal(asked.at(-1), '/mod/cases?kind=child_safety&page=0');
+  await press(en('panel.decided'), '.panel-tabs button');
+  assert.ok(!above().includes(en('panel.oldest', oldest)), above());
+  shaped = false;
 });
 
 test('the server section says who is in the game and that a silent game server is down', async () => {
