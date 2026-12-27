@@ -1,4 +1,5 @@
-// One player's card, by the code a report shows or the exact name. Every card shown is written to the audit log.
+// One player's card, by the code or the exact name. A guest is found by code only: names and the `#…` labels of
+// the reports do not lead to one. Every card shown is written to the audit log.
 import { useState } from 'react';
 import { type Card, type Client, find, type Trouble } from './api.ts';
 import { Past } from './verdict.tsx';
@@ -19,6 +20,11 @@ export function Players({ call, lost }: { call: Client; lost(why: Trouble): void
   const look = async () => {
     const path = find(typed);
     if (!path || busy) return;
+    // not sent: it finds nobody, and a miss counts against the limit
+    if (typed.trim().startsWith('#')) {
+      setFound(undefined);
+      return setNote(t('panel.players.label'));
+    }
     setBusy(true);
     setFound(undefined);
     setNote(t('panel.loading'));
@@ -57,6 +63,7 @@ export function Players({ call, lost }: { call: Client; lost(why: Trouble): void
             onChange={(e) => setTyped(e.target.value)}
           />
         </label>
+        <p className="panel-meta">{t('panel.players.guests')}</p>
         <button type="submit" className="uz-btn uz-btn--primary" disabled={busy || !typed.trim()}>
           {t('panel.players.find')}
         </button>

@@ -254,20 +254,23 @@ test('a player is found by a name or a code; nobody and too many searches have t
   const told = () => all('.panel-players .panel-status')[0].textContent;
   assert.equal(asked.length, before, 'the tab alone asks nothing: every look is written down');
 
-  cards = {
-    status: 200,
-    body: { players: [{ name: 'Mehmon 1234', state: 'guest', reports: 2, sanctions: [sanction] }], more: true },
-  };
-  await search('  Mehmon   1234 ');
-  assert.equal(asked.at(-1), '/staff/players?name=Mehmon%201234');
+  const player = { name: 'Öyinçi 1234', state: 'active', code: 'ABCDEFGH23', reports: 2, sanctions: [sanction] };
+  cards = { status: 200, body: { players: [player], more: true } };
+  await search('  Öyinçi   1234 ');
+  assert.equal(asked.at(-1), `/staff/players?name=${encodeURIComponent('Öyinçi 1234')}`);
   assert.equal(told(), en('panel.players.found', { n: 1 }));
   const card = all('.panel-players li')[0].textContent ?? '';
   assert.ok(
-    card.includes(en('panel.players.state.guest')) && card.includes(en('panel.players.reports', { n: 2 })),
+    card.includes(en('panel.players.state.active')) && card.includes(en('panel.players.reports', { n: 2 })),
     card,
   );
   assert.ok(card.includes(en(`sanction.kind.${sanction.kind}` as 'sanction.kind.warning')), card);
   assert.ok(host.textContent?.includes(en('panel.players.more')));
+
+  const looked = asked.length;
+  await search('#3F9A2C');
+  assert.equal(asked.length, looked, 'a case label is not a code: not asked, so not counted against the limit');
+  assert.equal(told(), en('panel.players.label'));
 
   cards = { status: 404, body: { message: 'no such player' } };
   await search('abcdefgh23');
