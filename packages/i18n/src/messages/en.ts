@@ -147,6 +147,8 @@ export default {
   'foot.leave': 'Get out of the car',
   'foot.enter': 'Get into the car',
   'foot.clothes': 'Change clothes',
+  'foot.goIn': 'Go in',
+  'foot.goOut': 'Go out',
   'hud.car': 'Car',
   'hud.car.change': 'Change car',
   'hud.paint': 'Colour',
