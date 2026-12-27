@@ -55,3 +55,33 @@ test('one who drove off stays listed for five minutes, and is listed once when b
   assert.equal(met([], 100_000 + REMEMBER).length, 1);
   assert.deepEqual(met([], 100_001 + REMEMBER), []);
 });
+
+test('one who blocks while in sight can still be reported: the code last seen stays with them', () => {
+  const seen = { id: 3, code: 'AB', name: 'Ali', metres: 5 } as Neighbour;
+  // what the server sends of somebody in a block with us: no name and no code
+  const hidden = { id: 3, code: undefined, name: '', metres: 6 } as Neighbour;
+  const met = memory();
+  met([seen], 0);
+  assert.deepEqual(
+    met([hidden], 1000).map((p) => [p.code, p.name, p.metres, p.ago]),
+    [['AB', 'Ali', 6, undefined]],
+  );
+  assert.deepEqual(
+    met([], 2000).map((p) => p.code),
+    ['AB'],
+  );
+  // long after, the number may be somebody else's: nothing is carried over
+  assert.equal(met([hidden], 1001 + REMEMBER)[0].code, undefined);
+});
+
+test('on a new line the car numbers start anew: nobody takes the code of another', () => {
+  const met = memory();
+  met([{ id: 3, code: 'AB', name: 'Ali', metres: 5 } as Neighbour], 0);
+  met.renumbered();
+  const list = met([{ id: 3, code: undefined, name: '', metres: 6 } as Neighbour], 1000);
+  // the newcomer under that number has no code; the one met before can still be reported
+  assert.deepEqual(
+    list.map((p) => p.code),
+    [undefined, 'AB'],
+  );
+});
