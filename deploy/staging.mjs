@@ -9,7 +9,8 @@
 //   node deploy/staging.mjs iphone        what phones sent from the check page
 //   node deploy/staging.mjs faults        what went wrong on players' devices, the most frequent first
 //   node deploy/staging.mjs daily         the beta's daily figures: players, newcomers, faults, frames
-//   node deploy/staging.mjs reports [dir] what testers wrote, the worst first; their pictures go into dir
+//   node deploy/staging.mjs reports [page] [dir]  what testers wrote, the worst first, 50 to a page; pictures into dir
+//   node deploy/staging.mjs reports close <number> <why>
 //   node deploy/staging.mjs tunnel check|on|off    the public way in, off unless turned on (deploy/README.md)
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -18,7 +19,7 @@ import path from 'node:path';
 import { assetsDir } from '../tools/home.mjs';
 import { check } from './cache.mjs';
 import { QUERY as DAY, format as formatDay } from './daily.mjs';
-import { format, formatReports, QUERY, REPORTS } from './faults.mjs';
+import { closing, format, formatPage, QUERY, reportsQuery } from './faults.mjs';
 import { reports } from './iphone.mjs';
 import { roadsToSend } from './roads.mjs';
 
@@ -106,20 +107,32 @@ if (command === 'up') {
     }
   };
   console.log(faults.length ? format(faults, mapOf) : 'no fault was reported');
+} else if (command === 'reports' && wanted === 'close') {
+  const [number, ...why] = process.argv.slice(4);
+  const closed = ask(
+    'docker exec -i uz3d-db psql -U postgres -d uz3d -At -v ON_ERROR_STOP=1',
+    closing(number, why.join(' ')),
+  );
+  console.log(closed.trim() === '1' ? `closed #${number}` : `no open report has the number ${number}`);
 } else if (command === 'reports') {
-  const reports = JSON.parse(ask('docker exec -i uz3d-db psql -U postgres -d uz3d -At -v ON_ERROR_STOP=1', REPORTS));
+  const asked = /^[1-9]\d{0,3}$/.test(wanted ?? '');
+  const page = asked ? Number(wanted) : 1;
+  const all = JSON.parse(
+    ask('docker exec -i uz3d-db psql -U postgres -d uz3d -At -v ON_ERROR_STOP=1', reportsQuery(page)),
+  );
   // outside the repository: a picture is a tester's
-  const folder = path.resolve(wanted ?? path.join(os.tmpdir(), 'uz3d-reports'));
+  const folder = path.resolve((asked ? process.argv[4] : wanted) ?? path.join(os.tmpdir(), 'uz3d-reports'));
   fs.mkdirSync(folder, { recursive: true });
   const save = (name, bytes) => {
     const file = path.join(folder, path.basename(name));
     fs.writeFileSync(file, bytes);
     return file;
   };
-  console.log(reports.length ? formatReports(reports, save) : 'no report yet');
+  console.log(formatPage(all, page, save));
 } else if (command === 'daily') {
   const day = JSON.parse(ask('docker exec -i uz3d-db psql -U postgres -d uz3d -At -v ON_ERROR_STOP=1', DAY));
   console.log(formatDay(day));
+  process.stdout.write(ask('sh uz3d/server.sh dumps'));
 } else if (command === 'cache') {
   const wrong = await check(address());
   console.log(wrong.length ? wrong.join('\n') : 'cache rules hold');

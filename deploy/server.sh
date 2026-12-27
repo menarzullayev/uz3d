@@ -48,7 +48,7 @@ random() { head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
 
 first_secrets() {
   password=$(random)
-  keys=$(docker run --rm "uz3d-app:$1" node -e "
+  keys=$(docker run --rm --security-opt no-new-privileges "uz3d-app:$1" node -e "
     const { privateKey, publicKey } = require('node:crypto').generateKeyPairSync('ed25519');
     console.log(privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64'));
     console.log(publicKey.export({ type: 'spki', format: 'der' }).toString('base64'));")
@@ -80,7 +80,7 @@ ordinary() {
   for file in api.env game.env; do
     # the login reaches psql by its environment: every user of the computer can read the arguments of a process, and
     # reach the database's address. Name and password are hex or plain words: nothing to unescape.
-    said=$(docker run --rm --network uz3d-int --env-file "$file" uz3d-pg:18 sh -c '
+    said=$(docker run --rm --network uz3d-int --env-file "$file" --security-opt no-new-privileges uz3d-pg:18 sh -c '
       login=${DATABASE_URL#*//}
       login=${login%@*}
       PGUSER=${login%%:*} PGPASSWORD=${login#*:} \
@@ -115,53 +115,106 @@ networks() {
     docker network create --opt com.docker.network.bridge.enable_ip_masquerade=false uz3d-front >/dev/null
 }
 
+# The accounts a dump must not lose: somebody who signed in, or a guest who has played. Guests who never played are
+# swept away after a month (apps/api/src/privacy.ts), so a flood of them would raise the count and then halve it, and
+# the daily dumps would stop.
+kept="select count(*) from iam.account a left join game.player p on p.account_id = a.id
+  where a.state <> 'guest' or p.last_position is not null"
+
+# Of the testers' pictures the newest 2000 are kept, 200 MB of them at the most: every dump carries them all.
+prune="update ops.support_message set picture = null where id in (select id from (select id,
+    row_number() over newest as n, sum(octet_length(picture)) over newest as bytes
+  from ops.support_message where picture is not null window newest as (order by created_at desc, id desc)) p
+  where n > 2000 or bytes > 209715200)"
+
+# The script before this one held everybody's number, in `daily/seen`. Once: a database that passes its rule leaves the
+# number to keep; one that does not leaves the old number, so nothing is saved or removed.
+kept_count_from_before() {
+  [ -s daily/seen ] && [ ! -e daily/kept ] || return 0
+  before=$(cat daily/seen)
+  all=$(docker exec uz3d-db psql -U postgres -d uz3d -Atc "select count(*) from iam.account") || all=0
+  held=$before
+  [ $((${all:-0} * 2)) -lt "$before" ] || held=$(docker exec uz3d-db psql -U postgres -d uz3d -Atc "$kept") || held=$before
+  echo "$held" > daily/kept && rm -f daily/seen
+}
+
 database() {
   docker image inspect uz3d-pg:18 >/dev/null 2>&1 || docker build -q -t uz3d-pg:18 "src/$1/db"
   . "$base/secrets"
   # in a file: every user of the computer can read the arguments of a running `docker run`
   (umask 077 && printf '%s\n' "POSTGRES_PASSWORD=$password" "PGPASSWORD=$password" > db.env)
+  # One made before `no-new-privileges` is made again, once: its data is in the volume `uz3d-db`, which stays (`rm` with
+  # no `-v`).
+  if [ "$(docker inspect -f '{{.HostConfig.SecurityOpt}}' uz3d-db 2>/dev/null)" = '[]' ]; then
+    docker stop -t 60 uz3d-db >/dev/null && docker rm uz3d-db >/dev/null
+  fi
   # `container`: the volume has the same name
   docker container inspect uz3d-db >/dev/null 2>&1 ||
     docker run -d --name uz3d-db --restart unless-stopped --network uz3d-int --memory 2g \
+      --security-opt no-new-privileges \
       --env-file db.env --env POSTGRES_DB=uz3d --volume uz3d-db:/var/lib/postgresql uz3d-pg:18 >/dev/null
   docker start uz3d-db >/dev/null
   ready uz3d-db uz3d
+  kept_count_from_before
   # as the one who runs this, so that the files can be read and removed without being root; with its clock, so that
   # the names of all dumps say the same time
   # made anew each time: the one already there would keep the old loop, image and password for ever
   docker rm -f -v uz3d-backup >/dev/null 2>&1 || true
   docker run -d --name uz3d-backup --restart unless-stopped --network uz3d-int --memory 512m \
-      --user "$(id -u):$(id -g)" --env-file db.env --volume "$base/daily:/daily" \
+      --user "$(id -u):$(id -g)" --security-opt no-new-privileges --env-file db.env --env KEPT="$kept" --env PRUNE="$prune" \
+    --volume "$base/daily:/daily" \
     --volume /etc/localtime:/etc/localtime:ro \
       --entrypoint sh uz3d-pg:18 -c "$daily" >/dev/null
 }
 
-# What the backup container does for ever: one dump a day, named by the day, kept for 14 days. A failed one is tried
-# again in ten minutes. `daily/seen` is how many accounts the last one held. A database with none, or with less than half
-# of them, is empty or lost and filling again (every update signs a guest in): nothing is saved, so nothing is pushed out.
+# What the backup container does for ever: the testers' old pictures are let go, and one dump a day is made, named by the
+# day and kept for 14 days. One that is not made is tried again in ten minutes, and why is left in `daily/refused` for
+# `status` and `staging.mjs daily` to say. `daily/kept` is how many accounts to keep the last one held. A database with none, or
+# with less than half of them, is empty or lost and filling again (every update signs a guest in): nothing is saved, so
+# nothing is pushed out. Nor is a dump begun on a disk that has no room for the database and 1 GB more: the database
+# stands on the same disk.
 daily='umask 077
 rm -f /daily/*.part
 while :; do
+  psql -h uz3d-db -U postgres -d uz3d -qc "$PRUNE"
   day=$(date +%Y%m%d)
   if [ -z "$(find /daily -name "$day*.dump")" ]; then
-    n=$(psql -h uz3d-db -U postgres -d uz3d -Atc "select count(*) from iam.account")
-    seen=$(cat /daily/seen 2>/dev/null)
-    if [ "${n:-0}" -gt 0 ] && [ $((n * 2)) -ge "${seen:-0}" ]; then
+    n=$(psql -h uz3d-db -U postgres -d uz3d -Atc "$KEPT")
+    seen=$(cat /daily/kept 2>/dev/null)
+    size=$(psql -h uz3d-db -U postgres -d uz3d -Atc "select pg_database_size(current_database()) / 1024")
+    free=$(df -Pk /daily | tail -n 1 | tr -s " " | cut -d " " -f 4)
+    why=
+    if [ "${n:-0}" -eq 0 ]; then
+      why="the database has no account to keep, or does not answer"
+    elif [ $((n * 2)) -lt "${seen:-0}" ]; then
+      why="$n accounts, the last dump held $seen: nothing saved or removed; if that is right, remove daily/kept"
+    elif [ "${free:-0}" -lt $((${size:-0} + 1048576)) ]; then
+      why="the disk has $((${free:-0} / 1024)) MB free, too few for a dump"
+    else
       f=/daily/$day.dump
       if pg_dump -h uz3d-db -U postgres -Fc uz3d > "$f.part"; then
         mv "$f.part" "$f"
         # whole or not at all: a count cut short (a full disk) reads as none, and a lost database would pass
-        echo "$n" > /daily/seen.part && mv /daily/seen.part /daily/seen
+        echo "$n" > /daily/kept.part && mv /daily/kept.part /daily/kept
         find /daily -name "*.dump" -mtime +14 -delete
+        rm -f /daily/refused
       else
         rm -f "$f.part"
+        why="pg_dump failed"
       fi
-    elif [ "${n:-0}" -gt 0 ]; then
-      echo "$n accounts, the last dump held $seen: nothing saved or removed; if that is right, remove daily/seen"
     fi
+    [ -z "$why" ] || echo "$why" | tee /daily/refused
   fi
   sleep 600
 done'
+
+# said in capitals by `status` and `staging.mjs daily`: a dump that is not being made shows nowhere else until one is
+# needed
+dumps_said() {
+  # there and empty: the disk was too full to write why
+  [ ! -e daily/refused ] || echo "NO DAILY DUMP: $(cat daily/refused)"
+  [ -n "$(find daily -name '*.dump' -mmin -1560 2>/dev/null)" ] || echo "NO DAILY DUMP IN THE LAST 26 HOURS"
+}
 
 # $1 container, $2 database. Over TCP: the server that only prepares a new database listens on its socket alone.
 ready() {
@@ -175,6 +228,10 @@ ready() {
 
 # Whole or not at all: under another name until it is, so that half a dump never pushes a good one out.
 dump() {
+  size=$(docker exec uz3d-db psql -U postgres -d uz3d -Atc "select pg_database_size(current_database()) / 1024")
+  free=$(df -Pk "$(dirname "$1")" | tail -n 1 | tr -s ' ' | cut -d ' ' -f 4)
+  [ "${free:-0}" -ge $((${size:-0} + 1048576)) ] ||
+    { echo "NO DUMP: the disk has $((${free:-0} / 1024)) MB free, too few for one" >&2; return 1; }
   (umask 077 && docker exec uz3d-db pg_dump -U postgres -Fc uz3d > "$1.part") && mv "$1.part" "$1" || { rm -f "$1.part"; return 1; }
 }
 
@@ -225,6 +282,7 @@ start() {
     docker run -d --name uz3d-api --restart unless-stopped --network uz3d-int --memory 1g \
       --security-opt no-new-privileges --env-file api.env "uz3d-app:$1" node apps/api/dist/main.js >/dev/null &&
     docker create --name uz3d-web --restart unless-stopped --network uz3d-front --memory 512m \
+      --security-opt no-new-privileges \
       --publish "$ip:$port:80" --volume "$base/aktivlar:/heavy/assets:ro" --volume uz3d-reports:/reports \
       "uz3d-web:$1" >/dev/null &&
     docker network connect uz3d-int uz3d-web &&
@@ -255,8 +313,8 @@ tidy() {
   done
   ls src | grep -Ev "$keep" | while read -r tag; do rm -rf "src/$tag"; done || true
   # by age, not by number, and by the rule of the daily loop: an empty or a lost database removes nothing
-  n=$(docker exec uz3d-db psql -U postgres -d uz3d -Atc "select count(*) from iam.account" 2>/dev/null) || n=0
-  seen=$(read_tag daily/seen)
+  n=$(docker exec uz3d-db psql -U postgres -d uz3d -Atc "$kept" 2>/dev/null) || n=0
+  seen=$(read_tag daily/kept)
   if [ "${n:-0}" -gt 0 ] && [ $((n * 2)) -ge "${seen:-0}" ]; then
     find dumps -name '*.dump' -mtime +14 -delete
   fi
@@ -277,7 +335,7 @@ drill() {
   docker rm -f -v uz3d-drill >/dev/null 2>&1 || true
   trap 'docker rm -f -v uz3d-drill >/dev/null 2>&1 || true' EXIT
   # no network: it holds a copy of everything, and asks for no password
-  docker run -d --name uz3d-drill --network none --memory 2g --tmpfs /var/lib/postgresql \
+  docker run -d --name uz3d-drill --network none --security-opt no-new-privileges --memory 2g --tmpfs /var/lib/postgresql \
     --env POSTGRES_HOST_AUTH_METHOD=trust uz3d-pg:18 >/dev/null
   ready uz3d-drill postgres
   docker exec uz3d-drill createdb -U postgres -T template0 uz3d
@@ -287,16 +345,17 @@ drill() {
     { echo "$file does not restore" >&2; exit 1; }
   found=$(docker exec uz3d-drill psql -U postgres -d uz3d -v ON_ERROR_STOP=1 -Atc "select
     (select count(*) from public.schema_migration) || ' migrations, ' || (select count(*) from iam.account) ||
-    ' accounts, ' || (select count(*) from game.player) || ' players'") ||
+    ' accounts, ' || ($kept) || ' kept, ' || (select count(*) from game.player) || ' players'") ||
     { echo "$file restores, but the tables of the game are not in it" >&2; exit 1; }
   accounts=$(echo "$found" | sed -n 's/.*, \([0-9][0-9]*\) accounts.*/\1/p')
+  held=$(echo "$found" | sed -n 's/.*, \([0-9][0-9]*\) kept.*/\1/p')
   [ "${accounts:-0}" -gt 0 ] || { echo "$file restores, but nobody has an account in it" >&2; exit 1; }
   [ -z "${2:-}" ] || upgrade "$2" uz3d-drill ||
     { echo "$file restores, but the migrations of $2 do not apply to it" >&2; exit 1; }
   # the daily one is also held against what the last made by the loop held: a lost database is not empty for long
-  seen=$(read_tag daily/seen)
-  [ -n "$1" ] || [ $((accounts * 2)) -ge "${seen:-0}" ] || {
-    echo "$file has $accounts accounts, the last daily dump held $seen; if that is right, remove daily/seen" >&2
+  seen=$(read_tag daily/kept)
+  [ -n "$1" ] || [ $((held * 2)) -ge "${seen:-0}" ] || {
+    echo "$file has $held accounts to keep, the last daily dump held $seen; if that is right, remove daily/kept" >&2
     exit 1
   }
   echo "$file restores: $found, $(($(date +%s) - begun)) s"
@@ -304,7 +363,7 @@ drill() {
 }
 
 addresses() {
-  docker run --rm -i --network uz3d-int "uz3d-app:$1" node --input-type=module - < "src/$1/deploy/addresses.mjs"
+  docker run --rm -i --security-opt no-new-privileges --network uz3d-int "uz3d-app:$1" node --input-type=module - < "src/$1/deploy/addresses.mjs"
 }
 
 not_turned_off() {
@@ -337,7 +396,8 @@ tunnel_on() {
   # started only once it can reach the web server, so that a failure on the way leaves nothing running. It does not
   # come back after a restart of the computer: nothing would have been checked
   docker create --name uz3d-tunnel --restart no --network uz3d-out --memory 256m --env-file tunnel.env \
-    --security-opt no-new-privileges cloudflare/cloudflared:latest tunnel --no-autoupdate run >/dev/null
+    --security-opt no-new-privileges cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4 \
+    tunnel --no-autoupdate run >/dev/null
   docker network connect uz3d-edge uz3d-tunnel
   # `tunnel off` does not wait for this run, so it leaves a mark: looked for right before and right after the start
   not_turned_off
@@ -399,7 +459,7 @@ rollback)
 load) # 500 artificial players against the running version's server, both in one container with no network
   current=$(read_tag current)
   result=0
-  docker run --rm --name uz3d-load --network none --volume "$base/aktivlar:/aktivlar:ro" "uz3d-app:$current" \
+  docker run --rm --name uz3d-load --network none --security-opt no-new-privileges --volume "$base/aktivlar:/aktivlar:ro" "uz3d-app:$current" \
     node tools/load/load.mjs --players 500 --seconds "${2:-600}" || result=$?
   # last, so that a report that keeps only the end of this says which code was measured
   echo "that was version $current"
@@ -408,13 +468,14 @@ load) # 500 artificial players against the running version's server, both in one
 backup)
   # by the daily loop's rule: a database that is empty, or has lost most of its accounts, is saved aside. In daily/ it
   # would pass for the day's dump, and the loop would take none
-  n=$(docker exec uz3d-db psql -U postgres -d uz3d -Atc "select count(*) from iam.account") || n=0
-  seen=$(read_tag daily/seen)
+  n=$(docker exec uz3d-db psql -U postgres -d uz3d -Atc "$kept") || n=0
+  seen=$(read_tag daily/kept)
   folder=daily
   [ "${n:-0}" -gt 0 ] && [ $((n * 2)) -ge "${seen:-0}" ] || folder=dumps
   file="$folder/$(date +%Y%m%d-%H%M%S).dump"
   dump "$file" || exit 1
   echo "saved $file, $(wc -c < "$file") bytes"
+  [ "$folder" != daily ] || rm -f daily/refused
   [ "$folder" = daily ] ||
     echo "${n:-0} accounts, the last daily dump held ${seen:-0}: saved aside, not as a daily dump" >&2
   ;;
@@ -441,7 +502,7 @@ restore)
   failed=0
   replace "$file" "$current" || failed=1
   # an older dump may hold far fewer accounts, and rightly so
-  [ "$failed" = 1 ] || rm -f daily/seen
+  [ "$failed" = 1 ] || rm -f daily/kept
   docker start uz3d-backup >/dev/null
   { start "$current" && healthy; } || { echo "$current does not answer after the restore" >&2; exit 1; }
   [ "$failed" = 0 ] || { echo "$file could not be restored: the database is as it was" >&2; exit 1; }
@@ -471,6 +532,10 @@ status)
   docker ps -a --filter name=uz3d- --format '{{.Names}}: {{.Status}} ({{.Image}})'
   curl -fs -m 3 "$url/health/game" || echo "the game server does not answer"
   echo
+  dumps_said
+  ;;
+dumps)
+  dumps_said
   ;;
 down)
   docker rm -f -v uz3d-tunnel >/dev/null

@@ -28,7 +28,7 @@ fi ;; esac; done
 case "$*" in
   *"exec uz3d-db pg_dump"*) [ -f ${unix(dir)}/no-dump ] && { echo half; exit 1; }; echo dump ;;
   # the check of a server's login: what the container would run is run here, with the psql below
-  "run --rm --network uz3d-int --env-file "*) export "$(grep '^DATABASE_URL=' "$6")"; sh -c "\${10}"; exit ;;
+  "run --rm --network uz3d-int --env-file "*) export "$(grep '^DATABASE_URL=' "$6")"; sh -c "\${12}"; exit ;;
   # as with no such container; a stand-in can also be told to fail the address check or the second network
   "stop "*uz3d-tunnel*) exit 1 ;;
   "run --rm -i "*) [ -f ${unix(dir)}/bad-addresses ] && exit 1 ;;
@@ -40,8 +40,9 @@ case "$*" in
   # a dump that does not restore, anywhere or only into the running database
   *"uz3d-drill pg_restore"*) grep -q broken && exit 1 ;;
   *"uz3d-db pg_restore"*) grep -q sick && exit 1 ;;
-  *"uz3d-drill psql"*) echo "6 migrations, $(cat ${unix(dir)}/accounts 2>/dev/null || echo 20) accounts, 20 players" ;;
+  *"uz3d-drill psql"*) echo "6 migrations, $(cat ${unix(dir)}/accounts 2>/dev/null || echo 20) accounts, $(cat ${unix(dir)}/accounts 2>/dev/null || echo 20) kept, 20 players" ;;
   *"container inspect uz3d-db"*) [ -f ${unix(dir)}/no-container ] && exit 1 ;;
+  *"SecurityOpt}} uz3d-db") [ -f ${unix(dir)}/old-db ] && echo '[]' ;;
   # how many accounts the running database has
   *"exec uz3d-db psql"*) cat ${unix(dir)}/live 2>/dev/null || echo 20 ;;
   # what is sent to the database by stdin is written down too
@@ -75,7 +76,7 @@ exit 0`,
   stub('ip', `[ -f ${unix(dir)}/no-network ] || echo "1.1.1.1 via 192.0.2.1 dev eth0 src 192.0.2.2 uid 1000"`);
   stub('sleep', 'exit 0');
   stub('touch', `[ -f ${unix(dir)}/full-disk ] && exit 1; exec /usr/bin/touch "$@"`);
-  stub('mv', `case "$2" in */daily/seen) [ -f ${unix(dir)}/no-count ] && exit 1 ;; esac; exec /usr/bin/mv "$@"`);
+  stub('mv', `case "$2" in */daily/kept) [ -f ${unix(dir)}/no-count ] && exit 1 ;; esac; exec /usr/bin/mv "$@"`);
   const base = path.join(dir, 'uz3d');
   /** The deploy script a version carries, when it is not the one in the repository. */
   const changed = new Map();
@@ -341,6 +342,9 @@ test('an update starts the daily backup, and a backup by hand is whole or not th
     s.calls(),
     /docker rm -f -v uz3d-backup[\s\S]*docker run -d --name uz3d-backup .*--restart unless-stopped/,
   );
+  // a flood of guests who never play must not be counted: they are swept away, and the count would halve
+  assert.match(s.calls(), /--env KEPT=select count[\s\S]{0,200}a\.state <> 'guest' or p\.last_position is not null/);
+  assert.match(s.calls(), /docker create --name uz3d-web .*--security-opt no-new-privileges/);
   const made = s.run('backup');
   assert.equal(made.code, 0, made.text);
   assert.equal(fs.readdirSync(s.file('daily')).length, 1);
@@ -596,11 +600,11 @@ test('the drill fails on a dump with nobody in it, or with far fewer than the la
   assert.notEqual(nobody.code, 0, nobody.text);
   assert.notEqual(s.run('restore', 'daily/1.dump').code, 0, 'nor is it put back');
   assert.doesNotMatch(s.calls(), /rename to/);
-  keep(s, 'daily/seen', '100\n');
+  keep(s, 'daily/kept', '100\n');
   s.holds(49);
   const shrunk = s.run('drill');
   assert.notEqual(shrunk.code, 0, shrunk.text);
-  assert.match(shrunk.text, /49 accounts, the last daily dump held 100/);
+  assert.match(shrunk.text, /49 accounts to keep, the last daily dump held 100/);
   assert.equal(s.run('drill', 'daily/1.dump').code, 0, 'a dump named by hand is not compared');
   assert.equal(s.run('restore', 'daily/1.dump').code, 0);
   assert.equal(s.run('drill').code, 0, 'after a restore the count starts again');
@@ -613,18 +617,81 @@ test('an empty database is not dumped and pushes nothing out, and the daily dump
   daysAgo(s.file('daily/ancient.dump'), 20);
   s.has(0);
   s.backupLoop(folder);
-  assert.deepEqual(fs.readdirSync(folder), ['ancient.dump']);
+  assert.deepEqual(fs.readdirSync(folder), ['ancient.dump', 'refused']);
+  assert.match(s.read('daily/refused'), /no account to keep/);
   s.has(20);
   s.backupLoop(folder);
-  assert.match(fs.readdirSync(folder).sort().join(), /^\d{8}\.dump,seen$/);
-  assert.equal(s.read('daily/seen'), '20');
+  assert.match(fs.readdirSync(folder).sort().join(), /^\d{8}\.dump,kept$/);
+  assert.equal(s.read('daily/kept'), '20');
+});
+
+test('a dump that is not made is said in capitals, until one is', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  const folder = s.file('daily');
+  s.has(20);
+  s.make('no-dump');
+  s.backupLoop(folder);
+  const without = s.run('status').text;
+  assert.match(without, /NO DAILY DUMP: pg_dump failed/);
+  assert.match(without, /NO DAILY DUMP IN THE LAST 26 HOURS/);
+  assert.equal(s.run('dumps').text.match(/NO DAILY DUMP/g).length, 2, 'what `staging.mjs daily` shows');
+  fs.rmSync(s.file('../no-dump'));
+  s.backupLoop(folder);
+  assert.doesNotMatch(s.run('status').text, /NO DAILY DUMP/);
+  // a disk too full to take the reason leaves the file empty: a refusal all the same
+  keep(s, 'daily/refused', '');
+  assert.match(s.run('status').text, /NO DAILY DUMP:/);
+});
+
+test('the count the script before left is turned into one of accounts to keep, by its own rule', (t) => {
+  const s = server(t);
+  s.has(20);
+  keep(s, 'daily/seen', '30\n');
+  s.run('up', 'aaa');
+  assert.equal(s.read('daily/kept'), '20');
+  assert.ok(!fs.existsSync(s.file('daily/seen')));
+  // a database that had lost most of its accounts by the old rule goes on being refused
+  fs.rmSync(s.file('daily/kept'));
+  keep(s, 'daily/seen', '1000\n');
+  s.run('up', 'bbb');
+  assert.equal(s.read('daily/kept'), '1000');
+});
+
+test('a database made before containers were kept from gaining rights is made again, its volume left', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  assert.doesNotMatch(s.calls(), /docker rm uz3d-db/);
+  s.make('old-db');
+  s.run('up', 'bbb');
+  assert.match(s.calls(), /docker stop -t 60 uz3d-db\ndocker rm uz3d-db\n/);
+  assert.doesNotMatch(s.calls(), /docker (rm .*-v .*uz3d-db|volume rm)/);
+});
+
+test('no container may gain rights, and no image floats', () => {
+  const text = fs.readFileSync(script, 'utf8').replace(/\\\r?\n\s*/g, ' ');
+  const started = text.split('\n').filter((line) => !line.trim().startsWith('#') && /docker (run|create) /.test(line));
+  assert.ok(started.length >= 10, String(started.length));
+  for (const line of started) assert.match(line, /--security-opt no-new-privileges/, line.trim());
+  assert.doesNotMatch(text, /:latest\b/);
+});
+
+test('no dump is begun on a disk without room for it', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  // the database is said to take 3 TB
+  s.has(3_000_000_000);
+  const made = s.run('backup');
+  assert.notEqual(made.code, 0, made.text);
+  assert.match(made.text, /NO DUMP: the disk has/);
+  assert.equal(fs.readdirSync(s.file('daily')).length, 0);
 });
 
 test('a database that was lost and is filling again pushes nothing out', (t) => {
   const s = server(t);
   s.run('up', 'aaa');
   const folder = s.file('daily');
-  keep(s, 'daily/seen', '100\n');
+  keep(s, 'daily/kept', '100\n');
   for (const f of ['daily/ancient.dump', 'dumps/ancient.dump']) {
     keep(s, f);
     daysAgo(s.file(f), 20);
@@ -633,14 +700,15 @@ test('a database that was lost and is filling again pushes nothing out', (t) => 
   s.has(1);
   s.run('up', 'bbb');
   s.backupLoop(folder);
-  assert.deepEqual(fs.readdirSync(folder).sort(), ['ancient.dump', 'seen']);
+  assert.deepEqual(fs.readdirSync(folder).sort(), ['ancient.dump', 'kept', 'refused']);
+  assert.match(s.read('daily/refused'), /accounts, the last dump held 100/);
   assert.ok(s.dumps().includes('ancient.dump'), s.dumps().join());
   s.has(60);
   s.run('up', 'ccc');
   s.backupLoop(folder);
   assert.ok(!fs.readdirSync(folder).includes('ancient.dump'));
   assert.ok(!s.dumps().includes('ancient.dump'), s.dumps().join());
-  assert.equal(s.read('daily/seen'), '60');
+  assert.equal(s.read('daily/kept'), '60');
 });
 
 test('dumps of updates are removed by their age, and not at all while the database is empty', (t) => {
@@ -677,18 +745,18 @@ test('the password is in no command line, and what holds it or the data is for i
 test('a count cut short never takes the place of the last one', (t) => {
   const s = server(t);
   s.run('up', 'aaa');
-  keep(s, 'daily/seen', '20\n');
+  keep(s, 'daily/kept', '20\n');
   // the new count is written but cannot take its place, as when the disk is full
   s.make('no-count');
   s.has(30);
   s.backupLoop(s.file('daily'));
-  assert.equal(s.read('daily/seen'), '20');
+  assert.equal(s.read('daily/kept'), '20');
 });
 
 test("an empty or lost database saved by hand is kept aside, and is not the day's dump", (t) => {
   const s = server(t);
   s.run('up', 'aaa');
-  keep(s, 'daily/seen', '20\n');
+  keep(s, 'daily/kept', '20\n');
   const files = (folder) => fs.readdirSync(s.file(folder)).filter((f) => f.endsWith('.dump'));
   for (const f of files('daily')) fs.rmSync(path.join(s.file('daily'), f));
   const before = files('dumps').length;
