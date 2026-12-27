@@ -1,6 +1,6 @@
 {
   "code": "navoi-inside",
-  "name": { "uz": "Navoiy teatri ichi", "ru": "Театр имени Навои, внутри", "en": "Navoi Theatre, inside" },
+  "name": { "uz": "Navoiy teatri içi", "ru": "Театр имени Навои, внутри", "en": "Navoi Theatre, inside" },
   "models": { "hall": "lm-navoi-inside" },
   "top": 22.14,
   "doors": [

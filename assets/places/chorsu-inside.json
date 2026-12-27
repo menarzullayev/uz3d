@@ -1,6 +1,6 @@
 {
   "code": "chorsu-inside",
-  "name": { "uz": "Chorsu bozori ichi", "ru": "Внутри базара Чорсу", "en": "Inside Chorsu Bazaar" },
+  "name": { "uz": "Çorsu bozori içi", "ru": "Внутри базара Чорсу", "en": "Inside Chorsu Bazaar" },
   "models": { "hall": "lm-chorsu-inside" },
   "top": 17.09,
   "doors": [

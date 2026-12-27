@@ -130,7 +130,7 @@ test('one owner runs three businesses at most, however many buildings they hold'
   const before = m.balanceOf(1);
   assert.equal(m.refused(1, at('d')), 'too-many');
   assert.equal(m.balanceOf(1), before);
-  // Selling one makes room.
-  m.say(1, { type: 'property', do: 'sell', building: 'a' });
+  // Selling one makes room, and the card is told how many are left.
+  assert.equal(m.of(m.say(1, { type: 'property', do: 'sell', building: 'a' }), 'estate').businesses, 2);
   assert.equal(m.refused(1, at('d')), undefined);
 });

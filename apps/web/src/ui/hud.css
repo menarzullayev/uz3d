@@ -331,6 +331,13 @@ body > #play .toast {
   padding: 8px;
 }
 
+/* held down, not tapped: no scrolling and no menu under the thumb */
+#horn {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
 #lamps svg {
   width: 24px;
   height: 24px;
@@ -368,6 +375,13 @@ body > #play .toast {
 @media (orientation: portrait) and (max-width: 355px) {
   #hint {
     right: 72px;
+  }
+}
+
+/* a narrow phone held upright: the five buttons take two rows, so the hint goes above both */
+@media (orientation: portrait) and (max-width: 405px) {
+  #hint {
+    bottom: calc(294px + env(safe-area-inset-bottom));
   }
 }
 

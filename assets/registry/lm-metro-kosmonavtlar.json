@@ -11,24 +11,24 @@
       {
         "path": "landmarks/lm-metro-kosmonavtlar/low-0.glb",
         "bytes": 267104,
-        "sha256": "0ebe3b14989003237f389ff6b1c137c0e491a43dfbfd9a5b8c068f524604320e",
-        "triangles": 20394
+        "sha256": "8ba2c520255c4bfd4548a59c12cf83dcc05917cc996b4501e030164b06390726",
+        "triangles": 20390
       }
     ],
     "mid": [
       {
         "path": "landmarks/lm-metro-kosmonavtlar/low-0.glb",
         "bytes": 267104,
-        "sha256": "0ebe3b14989003237f389ff6b1c137c0e491a43dfbfd9a5b8c068f524604320e",
-        "triangles": 20394
+        "sha256": "8ba2c520255c4bfd4548a59c12cf83dcc05917cc996b4501e030164b06390726",
+        "triangles": 20390
       }
     ],
     "high": [
       {
         "path": "landmarks/lm-metro-kosmonavtlar/low-0.glb",
         "bytes": 267104,
-        "sha256": "0ebe3b14989003237f389ff6b1c137c0e491a43dfbfd9a5b8c068f524604320e",
-        "triangles": 20394
+        "sha256": "8ba2c520255c4bfd4548a59c12cf83dcc05917cc996b4501e030164b06390726",
+        "triangles": 20390
       }
     ]
   },
