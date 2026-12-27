@@ -14,8 +14,11 @@ export class Mesh {
   readonly normal: number[] = [];
   readonly color: number[] = [];
   readonly uv: number[] = [];
-  /** Which layer of the facade texture each vertex samples, plus 16 times a number of the building's own. */
-  readonly facade: number[] = [];
+  /**
+   * What the client's shader draws at each vertex. A wall: the layer of the facade texture plus 16 times a number of
+   * the building's own. A carriageway: lanes forward plus 16 times lanes backward where they are painted.
+   */
+  readonly code: number[] = [];
   readonly index: number[] = [];
   private readonly textured: boolean;
   constructor(textured = false) {
@@ -30,7 +33,7 @@ export class Mesh {
     if (color) this.color.push(...color);
     if (this.textured) {
       this.uv.push(...uv);
-      this.facade.push(layer);
+      this.code.push(layer);
     }
     return this.position.length / 3 - 1;
   }

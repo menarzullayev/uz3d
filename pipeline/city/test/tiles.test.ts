@@ -27,7 +27,8 @@ test('a road across a slope follows it on both sides, without a hole at a sharp 
   const slope: Grid = { x0: 0, z0: 0, step: 16, w: 17, h: 17, data };
   const road = (line: number[]) => {
     const y = line.filter((_, i) => i % 2).map((z) => z * 0.04);
-    return { kind: 'primary', drive: true, width: 20, line, y, bridge: false, tunnel: false } as unknown as Road;
+    // A service road has neither kerbs nor paint.
+    return { kind: 'service', drive: true, width: 20, line, y, bridge: false, tunnel: false } as unknown as Road;
   };
   const mesh = roadMeshes(slope, [road([20, 100, 60, 100])], 0).get('roads 0/0_0');
   assert.ok(mesh);
@@ -53,4 +54,29 @@ test('road logic carries heights, and rules of a node stand beside its roads und
   assert.deepEqual([west.turns, west.signals], [[], []]);
   assert.deepEqual(east.turns, [['7:c7.0.1:2', '2', '8:2:3', 'no']]);
   assert.deepEqual(east.signals, ['2']);
+});
+test('a painted street carries its lanes, has kerbs that stop at junctions, and its crossing has bars', () => {
+  const flat: Grid = { x0: 0, z0: 0, step: 16, w: 17, h: 17, data: new Float32Array(17 * 17) };
+  const road = (a: string, b: string, line: number[], more: Partial<Road> = {}) =>
+    ({ a, b, line, y: [0, 0], kind: 'primary', drive: true, width: 14, lanes: [2, 2], ...more }) as unknown as Road;
+  const roads = [
+    road('1', '2', [20, 100, 80, 100]),
+    road('2', '3', [80, 100, 140, 100]),
+    road('2', '4', [80, 100, 80, 160]),
+  ];
+  const mesh = roadMeshes(flat, roads, 0, [[50, 100, 1, 0, 14]]).get('roads 0/0_0');
+  assert.ok(mesh);
+  assert.equal(mesh.code.filter((c) => c === 34).length, 18, 'three roads of two painted triangles');
+  // The east to west road's northern kerb, 7 m off its middle line, stops 8 m short of the junction on both sides.
+  const kerb: number[] = [];
+  for (let i = 0; i < mesh.position.length; i += 3) {
+    const [x, y, z] = mesh.position.slice(i, i + 3);
+    if (Math.abs(y - 0.35) < 1e-9 && Math.abs(z - 93) < 0.3) kerb.push(x);
+  }
+  assert.ok(kerb.length > 0 && kerb.every((x) => x <= 72 || x >= 88));
+  const paint = mesh.position.filter((_, i) => i % 3 === 1 && Math.abs(mesh.position[i] - 0.22) < 1e-9);
+  assert.equal(paint.length, 13 * 4);
+  const bridge = roadMeshes(flat, [road('5', '6', [20, 100, 80, 100], { bridge: true, y: [8, 8] })], 0);
+  const lows = bridge.get('roads 0/0_0')?.position.filter((_, i) => i % 3 === 1) ?? [];
+  assert.ok(Math.min(...lows) < 0, 'pillars reach the ground');
 });

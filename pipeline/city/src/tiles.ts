@@ -31,6 +31,7 @@ import type { Building } from './merge.ts';
 import { addBuilding, Mesh, meshHeight, PATH, type Point, ROAD, sides, terrainMesh } from './mesh.ts';
 import { area, centroid } from './shapes.ts';
 import type { Source } from './sources.ts';
+import { deck, type Face, junctions, kerbs, trim, type Zebra, zebra } from './street.ts';
 
 /** Which buildings a level still shows: footprint in square metres, height in metres. */
 export const shown = (level: number, size: number, height: number) =>
@@ -68,16 +69,40 @@ export function pieces(road: Road) {
   return out;
 }
 
+/** Classes whose lanes are painted, and those that have kerbs. */
+const PAINTED = /^(motorway|trunk|primary|secondary|tertiary)(_link)?$/;
+const KERBED = /^((motorway|trunk|primary|secondary|tertiary)(_link)?|unclassified|residential|living_street)$/;
+/** Old streets keep their irrigation ditches. */
+const DITCHED = /^(tertiary|residential|living_street)$/;
+
 /** The roads of one level as meshes by tile and layer. */
-export function roadMeshes(grid: Grid, roads: Road[], level: number) {
+export function roadMeshes(grid: Grid, roads: Road[], level: number, zebras: Zebra[] = []) {
   const meshes = new Map<string, Mesh>();
+  const ground = (x: number, z: number) => meshHeight(grid, level, x, z);
+  /** The mesh of the tile that holds a place, and the corner its coordinates start from. */
+  const tile = (layer: Layer, px: number, pz: number) => {
+    const t = tileAt(px, pz, level);
+    const name = `${layer} ${tileKey(t)}`;
+    let mesh = meshes.get(name);
+    if (!mesh) meshes.set(name, (mesh = new Mesh(level < 2)));
+    const { x, z } = tileBounds(t);
+    return { mesh, move: ([cx, cy, cz]: Point): Point => [cx - x, cy, cz - z] };
+  };
+  const put = (layer: Layer, faces: Face[]) => {
+    for (const { points, out, color } of faces) {
+      const { mesh, move } = tile(layer, (points[0][0] + points[1][0]) / 2, (points[0][2] + points[1][2]) / 2);
+      mesh.face(points.map(move), out, color);
+    }
+  };
+  const stops = level === 0 ? junctions(roads) : new Map<string, number>();
+
   for (const road of roads) {
     if (!showsRoad(level, road.kind, road.drive)) continue;
     const layer: Layer = road.tunnel ? 'underground' : 'roads';
     // Kept as high above the ground of this level as it is above the real ground; paths just under the streets.
     const points = road.y.map((y, i): Point => {
       const [x, z] = [road.line[i * 2], road.line[i * 2 + 1]];
-      return [x, y - sample(grid, x, z) + meshHeight(grid, level, x, z) + (road.drive ? 0.2 : 0.12), z];
+      return [x, y - sample(grid, x, z) + ground(x, z) + (road.drive ? 0.2 : 0.12), z];
     });
     let edge = sides(points, road.width);
     // On a cross slope each edge follows its own ground, or the hill would cover half the road.
@@ -86,24 +111,49 @@ export function roadMeshes(grid: Grid, roads: Road[], level: number) {
         (pair, i) =>
           pair.map(([x, , z]): Point => {
             const [cx, cy, cz] = points[i];
-            return [x, cy + meshHeight(grid, level, x, z) - meshHeight(grid, level, cx, cz), z];
+            return [x, cy + ground(x, z) - ground(cx, cz), z];
           }) as [Point, Point],
       );
+    const [forward, backward] = road.lanes ?? [0, 0];
+    const code = PAINTED.test(road.kind) ? forward + 16 * backward : 0;
+    const across = forward + backward || 1;
+    let run = 0;
     for (let k = 0; k + 1 < points.length; k++) {
-      const t = tileAt((points[k][0] + points[k + 1][0]) / 2, (points[k][2] + points[k + 1][2]) / 2, level);
-      const name = `${layer} ${tileKey(t)}`;
-      let mesh = meshes.get(name);
-      if (!mesh) meshes.set(name, (mesh = new Mesh()));
-      const { x, z } = tileBounds(t);
-      const corners = [edge[k][0], edge[k + 1][0], edge[k + 1][1], edge[k][1]].map(
-        (p): Point => [p[0] - x, p[1], p[2] - z],
-      );
+      const [a, b] = [points[k], points[k + 1]];
+      const { mesh, move } = tile(layer, (a[0] + b[0]) / 2, (a[2] + b[2]) / 2);
+      const corners = [edge[k][0], edge[k + 1][0], edge[k + 1][1], edge[k][1]].map(move);
+      const next = run + Math.hypot(b[0] - a[0], b[2] - a[2]);
+      // Across in lanes from the left edge, along in metres.
+      const uv: [number, number][] = [
+        [0, run],
+        [0, next],
+        [across, next],
+        [across, run],
+      ];
+      run = next;
       // Two triangles turned up one by one: at a sharp bend the four corners can cross.
       const color = road.drive ? ROAD : PATH;
-      mesh.face([corners[0], corners[1], corners[2]], [0, 1, 0], color);
-      mesh.face([corners[0], corners[2], corners[3]], [0, 1, 0], color);
+      for (const three of [
+        [0, 1, 2],
+        [0, 2, 3],
+      ])
+        mesh.face(
+          three.map((i) => corners[i]),
+          [0, 1, 0],
+          color,
+          three.map((i) => uv[i]),
+          code,
+        );
+    }
+    if (road.tunnel) continue;
+    if (road.bridge) {
+      if (level <= 1) put(layer, deck(points, road.width, ground));
+    } else if (level === 0 && road.drive && KERBED.test(road.kind)) {
+      const line = trim(points, stops.get(road.a) ?? 0, stops.get(road.b) ?? 0);
+      put(layer, kerbs(line, road.width, ground, DITCHED.test(road.kind)));
     }
   }
+  if (level === 0) for (const crossing of zebras) put('roads', zebra(crossing, ground));
   return meshes;
 }
 
@@ -211,7 +261,7 @@ async function main() {
     ?.date.replaceAll('-', '')
     .slice(2);
   // The number at the end changes when the format of the files does; new data brings a new date.
-  const version = `tas-${day}-2`;
+  const version = `tas-${day}-3`;
   const city = path.join(assets, 'city');
   // Built aside and swapped in at the end, so that a run that fails leaves the version in use as it was.
   const aside = `${version}.tmp`;
@@ -236,7 +286,7 @@ async function main() {
       if (bucket) bucket.push(b);
       else byTile.set(key, [b]);
     }
-    const streets = roadMeshes(grid, roads, level);
+    const streets = roadMeshes(grid, roads, level, graph.zebras);
     for (const t of tilesOver(grid, level)) {
       const key = tileKey(t);
       const meshes: [Layer, Mesh | undefined][] = [

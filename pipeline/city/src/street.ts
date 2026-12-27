@@ -1,6 +1,19 @@
-/** Geometry of what lies on and beside a carriageway: where kerbs stop, and zebra stripes. */
+/** Geometry of what lies on and beside a carriageway: kerbs, ditches, zebra bars and bridge decks, in city metres. */
+import { type Color, type Point, sides } from './mesh.ts';
 
-export type Point = [x: number, y: number, z: number];
+export interface Face {
+  points: Point[];
+  /** The side that is seen. */
+  out: Point;
+  color: Color;
+}
+/** Height of the ground at a place. */
+type Ground = (x: number, z: number) => number;
+
+const KERB: Color = [0.42, 0.42, 0.4];
+const DITCH: Color = [0.05, 0.065, 0.05];
+const PAINT: Color = [0.72, 0.72, 0.7];
+const CONCRETE: Color = [0.33, 0.32, 0.3];
 
 /** A zebra crossing: its middle, the direction of the road under it and the width of that road. */
 export type Zebra = [x: number, z: number, ux: number, uz: number, width: number];
@@ -55,4 +68,86 @@ export function stripes([x, z, ux, uz, width]: Zebra): Point[][] {
     const corner = (l: number, s: number): Point => [x + ux * l - uz * (side + s), 0, z + uz * l + ux * (side + s)];
     return [corner(-1.5, -0.25), corner(1.5, -0.25), corner(1.5, 0.25), corner(-1.5, 0.25)];
   });
+}
+
+const up: Point = [0, 1, 0];
+const raised = ([x, y, z]: Point, by: number): Point => [x, y + by, z];
+/** An edge point at the height of its own ground, as the carriageway lies. */
+const laid = (edge: Point, middle: Point, ground: Ground): Point => [
+  edge[0],
+  middle[1] + ground(edge[0], edge[2]) - ground(middle[0], middle[2]),
+  edge[2],
+];
+
+/** Kerbs of both sides of a carriageway whose middle line is `line`, and the irrigation ditch of an old street. */
+export function kerbs(line: Point[], width: number, ground: Ground, ditch: boolean): Face[] {
+  if (line.length < 2) return [];
+  const faces: Face[] = [];
+  const at = (extra: number, side: 0 | 1) =>
+    sides(line, width + extra * 2).map((e, i) => laid(e[side], line[i], ground));
+  for (const side of [0, 1] as const) {
+    const [inner, outer] = [at(0, side), at(0.25, side)];
+    const [from, to] = ditch ? [at(0.7, side), at(1.15, side)] : [[], []];
+    for (let k = 0; k + 1 < line.length; k++) {
+      const face = [inner[k], inner[k + 1], raised(inner[k + 1], 0.15), raised(inner[k], 0.15)];
+      faces.push({ points: face, out: [line[k][0] - inner[k][0], 0, line[k][2] - inner[k][2]], color: KERB });
+      const top = [inner[k], inner[k + 1], outer[k + 1], outer[k]].map((p) => raised(p, 0.15));
+      faces.push({ points: top, out: up, color: KERB });
+      if (ditch) faces.push({ points: [from[k], from[k + 1], to[k + 1], to[k]], out: up, color: DITCH });
+    }
+  }
+  return faces;
+}
+
+/** The painted bars of a crossing, just above the road. */
+export const zebra = (crossing: Zebra, ground: Ground): Face[] =>
+  stripes(crossing).map((bar) => ({
+    points: bar.map(([x, , z]): Point => [x, ground(x, z) + 0.22, z]),
+    out: up,
+    color: PAINT,
+  }));
+
+/** Thickness of a bridge deck. */
+const DECK = 0.9;
+
+/** The sides and underside of a deck along `line`, and a pillar every 24 m where it is high enough to need one. */
+export function deck(line: Point[], width: number, ground: Ground): Face[] {
+  const faces: Face[] = [];
+  const edge = sides(line, width);
+  let run = 12;
+  for (let k = 0; k + 1 < line.length; k++) {
+    for (const side of [0, 1] as const) {
+      const [a, b] = [edge[k][side], edge[k + 1][side]];
+      const out: Point = [a[0] - line[k][0], 0, a[2] - line[k][2]];
+      faces.push({ points: [a, b, raised(b, -DECK), raised(a, -DECK)], out, color: CONCRETE });
+    }
+    const under = [edge[k][0], edge[k + 1][0], edge[k + 1][1], edge[k][1]].map((p) => raised(p, -DECK));
+    faces.push({ points: under, out: [0, -1, 0], color: CONCRETE });
+
+    const [a, b] = [line[k], line[k + 1]];
+    const length = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    for (; run < length; run += 24) {
+      const [x, y, z] = along(a, b, run / length);
+      const [foot, head] = [ground(x, z) - 0.5, y - DECK];
+      if (head - foot < 3) continue;
+      const corners = [
+        [-0.6, -0.6],
+        [0.6, -0.6],
+        [0.6, 0.6],
+        [-0.6, 0.6],
+      ];
+      for (let i = 0; i < 4; i++) {
+        const [[px, pz], [qx, qz]] = [corners[i], corners[(i + 1) % 4]];
+        const points: Point[] = [
+          [x + px, foot, z + pz],
+          [x + qx, foot, z + qz],
+          [x + qx, head, z + qz],
+          [x + px, head, z + pz],
+        ];
+        faces.push({ points, out: [px + qx, 0, pz + qz], color: CONCRETE });
+      }
+    }
+    run -= length;
+  }
+  return faces;
 }

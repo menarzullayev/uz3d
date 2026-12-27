@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { junctions, type Point, stripes, trim } from '../src/street.ts';
+import type { Point } from '../src/mesh.ts';
+import { junctions, stripes, trim } from '../src/street.ts';
 
 test('kerbs stop before a junction and not where a road merely goes on', () => {
   const road = (a: string, b: string, width: number, drive = true) => ({ a, b, width, drive });
