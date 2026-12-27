@@ -43,6 +43,8 @@ let saves: Saves | undefined;
 /** By body id: players not seated yet, because their saved state could not be read or their old seat is still taken. */
 const waiting = new Map<number, Player>();
 let tried = 0;
+/** Players a message did not reach (a slow reader): a little later they are told everything again. */
+const behind = new Set<number>();
 
 /** Somebody whose state cannot be read is not seated: taken for a newcomer, they would start with an empty wallet. */
 async function seat(p: Player) {
@@ -78,7 +80,9 @@ const play: GameFeature = {
         deeds,
         streets,
         buildings,
-        send: (id, events) => ctx.say(id, { type: 'play', events }),
+        send: (id, events) => {
+          if (!ctx.say(id, { type: 'play', events })) behind.add(id);
+        },
         random: Math.random,
         newId: randomUUID,
       });
@@ -93,6 +97,7 @@ const play: GameFeature = {
   leave({ body }) {
     waiting.delete(body.id);
     rules?.leave(body.id);
+    behind.delete(body.id); // after leave, whose last words reach nobody
   },
   message({ body }, m) {
     if (m.type !== 'play') return false;
@@ -104,8 +109,12 @@ const play: GameFeature = {
     rules?.tick(now);
     if (now - tried < 5000) return;
     tried = now;
-    if (!rules) open().catch(report);
-    else for (const p of waiting.values()) seat(p).catch(report);
+    if (!rules) return void open().catch(report);
+    for (const p of waiting.values()) seat(p).catch(report);
+    // Whoever still reads too slowly is put back by `send`.
+    const late = [...behind];
+    behind.clear();
+    for (const id of late) rules.command(id, { type: 'me' }, now);
   },
 };
 export default play;

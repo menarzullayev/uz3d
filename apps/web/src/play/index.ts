@@ -62,7 +62,6 @@ const play: Feature = {
     let job: Job | undefined;
     let deadline = 0;
     let toastUntil = 0;
-    let stuck = 0;
     const say = (message: string) => {
       toast.textContent = message;
       toastUntil = performance.now() + 4000;
@@ -192,14 +191,6 @@ const play: Feature = {
       if (!live(job) || !player) return;
       const dx = job!.target[0] - player.position.x;
       const dz = job!.target[1] - player.position.z;
-      // A message can be lost on a bad line: when time is up, or the car stands at the marker and nothing happens,
-      // ask the server again.
-      const waiting = now > deadline || (Math.hypot(dx, dz) < JOB.reach && Math.abs(player.speed) < JOB.stopped);
-      stuck = waiting ? stuck || now : 0;
-      if (stuck && now - stuck > 4000) {
-        stuck = now;
-        send({ type: 'me' });
-      }
       // Positive yaw turns left on screen, positive CSS rotation turns right.
       arrow.style.transform = `rotate(${player.yaw - Math.atan2(dx, dz)}rad)`;
       far.textContent = t('play.distance', { metres: Math.round(Math.hypot(dx, dz)) });
