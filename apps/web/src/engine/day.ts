@@ -202,7 +202,8 @@ export function createDay(scene: THREE.Scene, quality: Quality) {
     toLight: new THREE.Vector3(),
     /** Materials with a picture of the day's sky in them (`envMap`): they grow dark with it. */
     mirrors: new Set<{ envMapIntensity: number }>(),
-    set(hour: number) {
+    /** `ms` is the moment itself: the clouds go on over midnight. */
+    set(hour: number, ms = 0) {
       day.hour = hour;
       sunAt(hour, toSun);
       sunAt((hour + 12) % 24, toMoon);
@@ -212,7 +213,7 @@ export function createDay(scene: THREE.Scene, quality: Quality) {
       uniforms.dark.value = dark;
       uniforms.horizon.value.setRGB(...horizon);
       uniforms.zenith.value.setRGB(...zenith);
-      uniforms.drift.value = hour * 0.35;
+      uniforms.drift.value = (ms / 60_000 / 11) % 4096;
       fog.color.setRGB(...horizon);
       sky.color.setRGB(...above);
       sky.groundColor.setRGB(...below);
