@@ -34,6 +34,10 @@ test('no spot in a building, on a road or round a tree', () => {
   assert.ok(!clear(spot, { ...all, trunks: [spot.x + 1, spot.z] }));
   const lane = { id: 'lane', width: 4, line: [spot.x, spot.z - 20, spot.x, spot.z + 20] };
   assert.ok(!clear(spot, { ...all, roads: [road, lane] }));
+  // Two metres from the table's end: room beside a footway, but the pavement of a street.
+  const near = { ...lane, line: lane.line.map((v, i) => (i % 2 ? v : v + 5)) };
+  assert.ok(clear(spot, { ...all, roads: [road, near] }));
+  assert.ok(!clear(spot, { ...all, roads: [road, { ...near, lanes: [1, 1] }] }));
 });
 
 test('who sits has the bench under them and the table in front', () => {
