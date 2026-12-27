@@ -565,4 +565,15 @@ test('a long stretch with no listed stop is given stops, where the map has one o
     x.some((v) => Math.abs(v - 2900) < 100),
     `${x.map(Math.round)}`,
   );
+  // Heading east the stop at z = 9 is on the right; going back west it is across the road and not theirs.
+  const there = stops.filter((_, i) => Math.abs(x[i] - 2900) < 5);
+  assert.deepEqual(
+    there.map((s) => ways[s.way].forward),
+    [true],
+  );
+  // The timetable starts where the route's own first stop is, not at one that was added.
+  assert.ok(
+    Math.abs(x[lines[0].start!] - 100) < 20 || Math.abs(x[lines[0].start!] - 5900) < 20,
+    `${x[lines[0].start!]}`,
+  );
 });

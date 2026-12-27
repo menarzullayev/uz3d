@@ -190,12 +190,13 @@ export function realLines(roads: Roads, transit: Transit) {
     numbers = new Map<string, { ways: Way[]; route: Transit['bus'][number] }[]>(),
     left = { routes: 0, stops: 0, numbers: 0 },
     lines: Line[] = [];
-  /** How far along each way the map has a stop beside it, of whatever route. */
+  /** How far along each way the map has a stop on its own side of the road, of whatever route. */
   const beside = new Map<Way, number>();
   for (const { x, z } of transit.stops)
     for (const p of near(x, z, BESIDE)) {
       const { away, along } = off(p, x, z);
-      if (away < BESIDE) beside.set(p.way, along);
+      // To the right of the way of travel, or on its line: not the other direction's stop across the road.
+      if (away < BESIDE && (z - p.z) * p.ux - (x - p.x) * p.uz > -1) beside.set(p.way, along);
     }
   for (const route of transit.bus) {
     const { ways, share } = match(roads, near, route.path);
@@ -242,9 +243,12 @@ export function realLines(roads: Roads, transit: Transit) {
     }
     line.stops = line.stops.filter((s) => s.way < line.ways.length);
     if (joined && line.stops.length >= 2) {
-      fill(roads, line, beside);
       // In the order of travel, also where both ways put stops on one road.
-      line.stops.sort((a, b) => a.way - b.way || a.at - b.at);
+      const order = (a: Line['stops'][number], b: Line['stops'][number]) => a.way - b.way || a.at - b.at;
+      // The timetable stays with the route's own first stop, whatever is added before it.
+      const [start] = line.stops.sort(order);
+      fill(roads, line, beside);
+      line.start = line.stops.sort(order).indexOf(start);
       lines.push(line);
     } else left.numbers++;
   }
