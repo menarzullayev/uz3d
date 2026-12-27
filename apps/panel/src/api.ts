@@ -55,8 +55,9 @@ export interface Appeal {
   reason: { uz?: string };
   player: string;
   name: string;
-  /** What the sanction was given for. */
+  /** What the sanction was given for: the first fifty, of `total`. */
   reports: Report[];
+  total: number;
   /** This moderator gave the sanction or reported its player: somebody else judges. */
   own: boolean;
 }

@@ -455,6 +455,7 @@ export default {
   'panel.basis': 'The reports behind the sanction',
   'panel.appeal.own': 'Another moderator decides this appeal: you gave the sanction or made one of the reports.',
   'panel.appeal.says': 'What the player says',
+  'panel.basis.part': '{shown} of {total} reports shown.',
   'panel.lift.reason': 'Why it is lifted (kept in the log only)',
   'panel.sure.lift': '{name}: lift “{what}”?',
   'panel.newer': 'A newer report came in. Read it, then decide again.',

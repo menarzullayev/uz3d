@@ -1,27 +1,10 @@
 // The step that asks before a decision, on a real page: nothing is sent until it is confirmed.
 import assert from 'node:assert/strict';
 import test, { after } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { translate } from '@uz3d/i18n';
-import { Window } from 'happy-dom';
-import { createServer } from 'vite';
+import { open } from './page.ts';
 
-const page = new Window({ url: 'http://localhost/panel/?lang=en' });
-for (const name of ['window', 'document', 'location', 'localStorage', 'navigator', 'HTMLElement'] as const)
-  Object.defineProperty(globalThis, name, {
-    value: name === 'window' ? page : page[name],
-    configurable: true,
-  });
-Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-
-// vite turns the .tsx into what node runs
-const vite = await createServer({
-  root: fileURLToPath(new URL('..', import.meta.url)),
-  configFile: false,
-  appType: 'custom',
-  logLevel: 'silent',
-  server: { middlewareMode: true, hmr: false, watch: null },
-});
+const { page, vite } = await open();
 const { Verdict } = (await vite.ssrLoadModule('/src/verdict.tsx')) as typeof import('../src/verdict.tsx');
 const { act, createElement } = await import('react');
 const { createRoot } = await import('react-dom/client');

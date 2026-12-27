@@ -451,6 +451,7 @@ export default {
   'panel.appeal.own':
     'Bu arizani boşqa nazoratçi hal qiladi: jazoni özingiz bergansiz yoki şikoyat qilganlardan birisiz.',
   'panel.appeal.says': 'Öyinçining arizasi',
+  'panel.basis.part': '{total} ta şikoyatdan {shown} tasi körsatilgan.',
   'panel.lift.reason': 'Bekor qiliş sababi (faqat jurnalga yoziladi)',
   'panel.sure.lift': '{name}: «{what}» jazosi bekor qilinsinmi?',
   'panel.newer': 'Yangi şikoyat keldi. Uni öqib, qaytadan qaror qiling.',

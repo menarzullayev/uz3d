@@ -22,10 +22,16 @@ import { lang, t } from './words.ts';
 // Chrome writes Uzbek dates like English ones; Russian writes them as Uzbek does
 const date = new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'ru', { dateStyle: 'short', timeStyle: 'short' });
 const when = (at: string) => date.format(new Date(at));
+/** Guests share their names: a question says the code as well. */
+const who = (name: string, code: string) => `${name} (${code})`;
 const call = client(import.meta.env.VITE_API_URL ?? '/api', storedSession);
 // signed out, or another account, in the game's window: nothing shown or still on its way here is theirs to see
 addEventListener('storage', (e) => {
   if (e.key === KEY || e.key === null) location.reload();
+});
+// nor when the browser brings the page back as it was, after whatever was done elsewhere
+addEventListener('pageshow', (e) => {
+  if (e.persisted) location.reload();
 });
 
 const keyOf = (r: Report) => `${r.reporter} ${r.at}`;
@@ -88,7 +94,7 @@ function Dossier({
             </p>
             {!s.revokedAt && (!s.until || Date.parse(s.until) > Date.now()) && (
               <Lift
-                name={file.name}
+                name={who(file.name, file.player)}
                 what={t(`sanction.kind.${s.kind}`)}
                 busy={busy}
                 send={(reason) => lift(s.id, reason)}
@@ -97,7 +103,9 @@ function Dossier({
           </li>
         ))}
       </ul>
-      {file.state === 'open' && <Verdict name={file.name} latest={file.latest} busy={busy} send={decide} />}
+      {file.state === 'open' && (
+        <Verdict name={who(file.name, file.player)} latest={file.latest} busy={busy} send={decide} />
+      )}
     </article>
   );
 }
@@ -116,6 +124,9 @@ function AppealItem({ a, busy, send }: { a: Appeal; busy: boolean; send(state: '
       {a.reports.length > 0 && (
         <details>
           <summary>{t('panel.basis')}</summary>
+          {a.total > a.reports.length && (
+            <p className="panel-meta">{t('panel.basis.part', { shown: a.reports.length, total: a.total })}</p>
+          )}
           <Reports reports={a.reports} />
         </details>
       )}
@@ -126,7 +137,12 @@ function AppealItem({ a, busy, send }: { a: Appeal; busy: boolean; send(state: '
       <p className="panel-meta">{when(a.at)}</p>
       {a.own && <p>{t('panel.appeal.own')}</p>}
       {pending && (
-        <Sure question={t(`panel.sure.${pending}`, { name: a.name })} busy={busy} yes={() => send(pending)} no={back} />
+        <Sure
+          question={t(`panel.sure.${pending}`, { name: who(a.name, a.player) })}
+          busy={busy}
+          yes={() => send(pending)}
+          no={back}
+        />
       )}
       {!a.own && (
         <div className="panel-acts" hidden={!!pending}>
