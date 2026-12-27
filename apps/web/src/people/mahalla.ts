@@ -6,6 +6,7 @@ import { tashkentHour } from '../../../game/src/life/walkers.ts';
 import type { Crowd, Person } from './crowd.ts';
 import type { Box } from './foot.ts';
 import { type Kind, lookFor, random } from './looks.ts';
+import { unseen } from './pedestrians.ts';
 
 export interface Spot {
   id: number;
@@ -218,9 +219,9 @@ const tandir = () =>
 
 export interface Options {
   tier: keyof typeof PEOPLE;
-  /** The time in ms, and the hour of the day when it is forced. */
+  /** The time in ms, and the city's hour of the day; by the clock of Tashkent when not given. */
   now?: () => number;
-  hour?: number;
+  hour?: () => number;
   winter?: boolean;
 }
 export interface Land {
@@ -234,7 +235,7 @@ export function startMahalla(
   crowd: Pick<Crowd, 'add' | 'remove'>,
   land: Land,
   camera: THREE.Camera,
-  { tier, now = Date.now, hour, winter = false }: Options,
+  { tier, now = Date.now, hour = () => tashkentHour(now()), winter = false }: Options,
 ) {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
   const meshes = { choyxona: choyxona(), tandir: tandir() };
@@ -259,6 +260,7 @@ export function startMahalla(
   let near: Spot[] = [];
   const there = new Map<number, Person[]>();
   let due = 0;
+  let was: THREE.Vector3 | undefined;
   const M = new THREE.Matrix4();
   const Q = new THREE.Quaternion();
   const UP = new THREE.Vector3(0, 1, 0);
@@ -298,20 +300,25 @@ export function startMahalla(
       mesh.instanceMatrix.needsUpdate = true;
     }
     const [radius, most] = PEOPLE[tier];
-    const h = hour ?? tashkentHour(now());
+    const h = hour();
     const busy = new Map(
       near
         .filter((s) => away(s) < radius && open(s.kind, h))
         .slice(0, most)
         .map((s) => [s.id, s]),
     );
+    // As the passers-by: a table fills and empties where nobody sees it happen, or after a jump of the camera.
+    const jumped = !was || was.distanceTo(camera.position) > 40;
+    was = camera.position.clone();
+    const hidden = unseen(camera, radius * 0.75);
+    const freely = (s: { x: number; z: number }) => jumped || hidden(s.x, land.floor(s.x, s.z), s.z);
     for (const [id, people] of there)
-      if (!busy.has(id)) {
+      if (!busy.has(id) && freely(people[0].position)) {
         for (const p of people) crowd.remove(p);
         there.delete(id);
       }
     for (const [id, s] of busy) {
-      if (there.has(id)) continue;
+      if (there.has(id) || !freely(s)) continue;
       there.set(
         id,
         company(s, winter).map((c, i) =>

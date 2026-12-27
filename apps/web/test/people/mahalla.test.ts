@@ -81,9 +81,7 @@ test('furniture stays, people come and go with the hour and the distance', () =>
   const hour = 12;
   const mahalla = startMahalla(scene, crowd, land, camera, {
     tier: 'low',
-    get hour() {
-      return hour;
-    },
+    hour: () => hour,
   });
   mahalla.update(1);
   const drawn = () => (scene.children as THREE.InstancedMesh[]).reduce((n, m) => n + m.count, 0);

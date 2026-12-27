@@ -49,6 +49,8 @@ export interface Walker {
   phase: number;
   /** Looks at a phone while waiting. */
   phone: boolean;
+  /** Metres to the side of the round of the one before: two who walk together. */
+  beside: number;
   /** 0..1: at home while the share of people out is below this. */
   rank: number;
 }
@@ -235,7 +237,9 @@ export function walkers(b: Block, busy = false): Walker[] {
   const count = Math.round(((b.to - b.from) / per) * (both || path ? 1 : 0.5) * (busy ? 2 : 1));
   return Array.from({ length: count }, (_, i) => {
     const id = b.id * 64 + i;
-    const rnd = random(id);
+    // Every third walks beside the one before: the same round, so they come, wait and leave together.
+    const beside = i % 3 === 1;
+    const rnd = random(beside ? id - 1 : id);
     const speed = 1 + rnd() * 0.5;
     const off = width / 2 + 1.1 + rnd() * 0.9;
     const forward = rnd() < 0.5;
@@ -280,7 +284,8 @@ export function walkers(b: Block, busy = false): Walker[] {
     // A rest, so that the round takes a whole number of light cycles and repeats exactly.
     const period = Math.ceil((t + 1) / LIGHT.cycle) * LIGHT.cycle;
     leg(period - t, b[first], b[first], near, near);
-    return { id, block: b, legs, period, phase, phone: rnd() < 0.25, rank: rnd() };
+    const phone = rnd() < 0.25;
+    return { id, block: b, legs, period, phase, phone: phone && !beside, rank: rnd(), beside: beside ? 0.65 : 0 };
   });
 }
 
@@ -291,7 +296,7 @@ export function walkerAt(w: Walker, time: number): Step {
   const l = w.legs[i];
   const begin = i ? w.legs[i - 1].end : 0;
   const f = (t - begin) / (l.end - begin);
-  const s = l.s0 + (l.s1 - l.s0) * f;
+  const s = l.s0 + (l.s1 - l.s0) * f + w.beside;
   const at = place(w.block, l.d0 + (l.d1 - l.d0) * f, s);
   const ahead = Math.sign(l.d1 - l.d0);
   // Across the street, or, when standing, facing it: the next crossing or the bus.
