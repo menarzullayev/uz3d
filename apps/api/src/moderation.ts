@@ -26,7 +26,7 @@ import { type Kysely, sql } from 'kysely';
 import { z } from 'zod';
 import { Auth, activeSanction, Current, may, type Session, SessionGuard } from './auth.ts';
 import { Db, type Tables } from './db.ts';
-import { SEALED } from './guest-code.ts';
+import { CODE_DAYS, SEALED } from './guest-code.ts';
 import { Limit } from './limit.ts';
 
 /** How soon somebody should look: 1 within a day, 2 within three, 3 within a week. */
@@ -55,8 +55,12 @@ const MOST_ABOUT_ONE = 3;
 const MOST_SAID = 5;
 /** An appeal refused is final; of a permanent ban one more may be made this much later. */
 const SECOND_APPEAL_DAYS = 30;
-/** Of one case, in the list of appeals. */
+/** Of one case: in the list of appeals, and on its own page. */
 const SHOWN = 50;
+const READ = 200;
+/** Words about a danger have a cap of their own, over all players: none of them may be lost behind the others. */
+const MOST_DANGERS = 20;
+const DANGERS: string[] = Object.entries(PRIORITY).flatMap(([category, p]) => (p === 1 ? [category] : []));
 
 const CODE = z.string().regex(/^[0-9A-Z]{1,16}$/);
 // PostgreSQL keeps no zero byte in a text
@@ -77,7 +81,7 @@ const REPORT = z.strictObject({
 const APPEAL = z.strictObject({ body: words(2000) });
 const DECIDE = z.strictObject({
   // `latest` of the case as it was read: nothing is decided about a report nobody has seen
-  seen: z.string().max(10),
+  seen: z.uuid(),
   sanction: z
     .strictObject({ kind: z.enum(KINDS), reason: words(1000), hours: z.int().min(1).max(8760).optional() })
     .refine((s) => TIMED.includes(s.kind) === (s.hours !== undefined), 'hours are for the sanctions that end')
@@ -112,8 +116,9 @@ export class Moderation {
   }
 
   /**
-   * All reports about one player meet in one open case. Each is kept and answered alike, whether it joined the case or
-   * not: an answer or a count that differed would tell that two codes are one person.
+   * All reports about one player meet in one open case. Every one is answered alike, whether it joined the case or not:
+   * an answer that differed would tell that two codes are one person. The same words by the same code are kept once,
+   * with a count, so what the reporter's own data shows follows from what they sent and from nothing else.
    */
   report(s: Session, r: z.infer<typeof REPORT>): Promise<void> {
     return this.db.q.transaction().execute(async (q) => {
@@ -124,7 +129,6 @@ export class Moderation {
       await q.selectFrom('iam.account').select('id').where('id', '=', target).forNoKeyUpdate().execute();
       const priority = PRIORITY[r.category];
       const due = sql<Date>`now() + make_interval(hours => ${HOURS[priority]})`;
-      let repeated = false;
       let found = await q
         .selectFrom('social.moderation_case')
         .select(['id', 'priority'])
@@ -133,30 +137,7 @@ export class Moderation {
         // a decision under way is waited for, and a case it closes is not added to
         .forNoKeyUpdate()
         .executeTakeFirst();
-      if (found) {
-        const mine = await q
-          .selectFrom('social.report')
-          .select(['body', 'category'])
-          .where('case_id', '=', found.id)
-          .where('reporter_id', '=', s.account)
-          .execute();
-        const said = mine.filter((x) => x.category === r.category);
-        // the same thing said again adds nothing; new words are added to the case, up to a point, so that one
-        // reporter cannot push everybody else's out of the moderator's sight
-        repeated = said.some((x) => mine.length >= MOST_SAID || !r.body || x.body === r.body);
-      }
-      const today = await q
-        .selectFrom('social.report')
-        .select('category')
-        .where('reporter_id', '=', s.account)
-        .where('target_account_id', '=', target)
-        .where('case_id', 'is not', null)
-        .where(sql<boolean>`created_at > now() - interval '1 day'`)
-        .execute();
-      // a danger not yet told of today is heard however much was said of other things
-      const counted =
-        !repeated &&
-        (today.length < MOST_ABOUT_ONE || (priority === 1 && today.every((x) => x.category !== r.category)));
+      const counted = await this.counts(q, s.account, target, found?.id, r);
       if (counted && !found)
         found = await q
           .insertInto('social.moderation_case')
@@ -169,19 +150,81 @@ export class Moderation {
           .set({ priority, due_at: sql<Date>`least(due_at, ${due})` })
           .where('id', '=', found.id)
           .execute();
-      await q
-        .insertInto('social.report')
-        .values({
-          reporter_id: s.account,
-          target_account_id: target,
-          subject: r.subject,
-          category: r.category,
-          body: r.body ?? null,
-          case_id: counted ? found!.id : null,
-          as_guest: SEALED.test(r.player),
-        })
+
+      const code = SEALED.test(r.player) ? r.player : '';
+      const same = await q
+        .selectFrom('social.report')
+        .select(['id', 'case_id'])
+        .where('reporter_id', '=', s.account)
+        .where('target_account_id', '=', target)
+        .where('guest_code', '=', code)
+        .where('subject', '=', r.subject)
+        .where('category', '=', r.category)
+        .where('body', r.body ? '=' : 'is', r.body ?? null)
+        .where(sql<boolean>`created_at > now() - make_interval(days => ${CODE_DAYS})`)
         .execute();
+      // one still outside any case is taken into it; one inside is left as the record of what was decided
+      const held = counted ? same.find((x) => !x.case_id) : same[0];
+      const joins = counted ? { case_id: found!.id, counted_at: sql<Date>`clock_timestamp()` } : {};
+      if (held)
+        await q
+          .updateTable('social.report')
+          .set((e) => ({ ...joins, repeats: e('repeats', '+', 1) }))
+          .where('id', '=', held.id)
+          .execute();
+      else
+        await q
+          .insertInto('social.report')
+          .values({
+            reporter_id: s.account,
+            target_account_id: target,
+            subject: r.subject,
+            category: r.category,
+            body: r.body ?? null,
+            guest_code: code,
+            // A copy for a new case reads, in the reporter's data, as the one they already made. Taken inside the
+            // database: a Date would lose the microseconds.
+            created_at: same[0] && sql<Date>`(select created_at from social.report where id = ${same[0].id})`,
+            ...joins,
+          })
+          .execute();
     });
+  }
+
+  /** Whether this report joins the open case, or makes one; `open` is that case. */
+  private async counts(
+    q: Kysely<Tables>,
+    reporter: string,
+    target: string,
+    open: string | undefined,
+    r: z.infer<typeof REPORT>,
+  ): Promise<boolean> {
+    const mine = await q
+      .selectFrom('social.report')
+      .select(['body', 'category', 'case_id'])
+      .select(sql<boolean>`counted_at > now() - interval '1 day'`.as('today'))
+      .where('reporter_id', '=', reporter)
+      .where('target_account_id', '=', target)
+      .where('case_id', 'is not', null)
+      .execute();
+    const inCase = mine.filter((x) => x.case_id === open);
+    // the moderator has these words already
+    const said = inCase.filter((x) => x.category === r.category);
+    const heard = said.some((x) => !r.body || x.body === r.body);
+    if (DANGERS.includes(r.category)) {
+      if (heard) return false;
+      const { n } = await q
+        .selectFrom('social.report')
+        .select(({ fn }) => fn.countAll<string>().as('n'))
+        .where('reporter_id', '=', reporter)
+        .where('category', 'in', DANGERS)
+        .where(sql<boolean>`counted_at > now() - interval '1 day'`)
+        .executeTakeFirstOrThrow();
+      return Number(n) < MOST_DANGERS;
+    }
+    // new words are added to the case up to a point, so that one reporter cannot push everybody else's out of sight
+    if (heard || (said.length > 0 && inCase.length >= MOST_SAID)) return false;
+    return mine.filter((x) => x.today && !DANGERS.includes(x.category)).length < MOST_ABOUT_ONE;
   }
 
   /**
@@ -380,39 +423,80 @@ export class Moderation {
     if (!found) throw new NotFoundException();
     const { target, ...shown } = found;
     if (target === s.account) throw new ForbiddenException('a case about you is for somebody else');
-    // counted before the reports are read: one that comes in between makes the decision be taken again
+    // taken before the reports are read: one that comes in between is then newer than what was read
     const latest = await this.latest(this.db.q, id);
-    const reports = await this.reports(id, 200);
+    const reports = await this.reports(id, READ);
     const earlier = await this.sanctions({ id: s.id, account: target! });
     return { ...shown, latest, reports, sanctions: earlier };
   }
 
-  /** Changes with every report that joins the case; reports never leave one. */
-  private async latest(q: Kysely<Tables>, id: string): Promise<string> {
-    const { n } = await q
+  /** The newest report of the case: what a decision says it has read up to. */
+  private async latest(q: Kysely<Tables>, id: string): Promise<string | undefined> {
+    const newest = await q
       .selectFrom('social.report')
-      .select(({ fn }) => fn.countAll<string>().as('n'))
+      .select('id')
       .where('case_id', '=', id)
-      .executeTakeFirstOrThrow();
-    return String(n);
+      .orderBy('counted_at', 'desc')
+      .orderBy('id', 'desc')
+      .limit(1)
+      .executeTakeFirst();
+    return newest?.id;
   }
 
   /**
-   * As in the queue, a crowd of guests must not push what a signed-in player said out of sight; nor, among either, may
-   * complaints about manners push out one about a danger.
+   * The reports of a case in the order a moderator is shown them. As in the queue, a crowd of guests must not push what
+   * a signed-in player said out of sight; nor, among either, may complaints about manners push out one about a danger.
    */
-  private reports(id: string, most: number) {
-    const urgent = Object.entries(PRIORITY).flatMap(([category, p]) => (p === 1 ? [category] : []));
-    return this.db.q
+  private ordered(q: Kysely<Tables>, id: string) {
+    return q
       .selectFrom('social.report as r')
       .innerJoin('iam.account as a', 'a.id', 'r.reporter_id')
-      .select(['r.subject', 'r.category', 'r.body', 'r.created_at as at', 'a.public_code as reporter'])
       .where('r.case_id', '=', id)
       .orderBy(sql`a.state = 'guest'`)
-      .orderBy(sql`r.category = any(${urgent})`, 'desc')
-      .orderBy('r.created_at')
+      .orderBy(sql`r.category = any(${DANGERS})`, 'desc')
+      .orderBy('r.counted_at')
+      .orderBy('r.id');
+  }
+
+  private reports(id: string, most: number) {
+    return this.ordered(this.db.q, id)
+      .select(['r.subject', 'r.category', 'r.body', 'r.counted_at as at', 'a.public_code as reporter'])
       .limit(most)
       .execute();
+  }
+
+  /** What of a decided case its moderator has not read goes to a new open case about the same player. */
+  private async carryOver(q: Kysely<Tables>, id: string, target: string, seen: string): Promise<void> {
+    const read = this.ordered(q, id)
+      .select('r.id')
+      .where('r.counted_at', '<=', (e) => e.selectFrom('social.report').select('counted_at').where('id', '=', seen))
+      .limit(READ);
+    const kinds = await q
+      .selectFrom('social.report')
+      .select('category')
+      .distinct()
+      .where('case_id', '=', id)
+      .where('id', 'not in', read)
+      .execute();
+    if (!kinds.length) return;
+    const priority = Math.min(...kinds.map((k) => PRIORITY[k.category as keyof typeof PRIORITY])) as keyof typeof HOURS;
+    const due = sql<Date>`now() + make_interval(hours => ${HOURS[priority]})`;
+    const next = await q
+      .insertInto('social.moderation_case')
+      .values({ target_account_id: target, priority, due_at: due })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await q
+      .updateTable('social.report')
+      .set({ case_id: next.id })
+      .where('case_id', '=', id)
+      .where('id', 'not in', read)
+      .execute();
+  }
+
+  private async reported(q: Kysely<Tables>, id: string, by: string): Promise<boolean> {
+    const mine = q.selectFrom('social.report').select('id').where('case_id', '=', id).where('reporter_id', '=', by);
+    return !!(await mine.limit(1).executeTakeFirst());
   }
 
   /** Closes an open case: with a sanction, or with nothing when the reports do not hold. */
@@ -438,8 +522,20 @@ export class Moderation {
         .executeTakeFirst();
       if (!c?.target) throw new ConflictException('no such open case');
       if (c.target === s.account) throw new ForbiddenException('a case about you is for somebody else');
-      // reports about this player wait for the account's lock, so none can come in after this count
-      if (d.seen !== (await this.latest(q, id))) throw new ConflictException('a newer report');
+      if (await this.reported(q, id, s.account))
+        throw new ForbiddenException('a case you reported is for somebody else');
+      // reports about this player wait for the account's lock, so none comes in from here on. A newer one stops a
+      // "no breach": nobody has read it. A sanction stands on what was read and the rest gets a case of its own, so
+      // that no stream of reports holds a decision back.
+      const known = await q
+        .selectFrom('social.report')
+        .select('id')
+        .where('id', '=', d.seen)
+        .where('case_id', '=', id)
+        .executeTakeFirst();
+      if (!known || (!d.sanction && d.seen !== (await this.latest(q, id))))
+        throw new ConflictException('a newer report');
+      await this.carryOver(q, id, c.target, d.seen);
       let sanction: string | undefined;
       if (d.sanction) {
         const { kind, reason, hours } = d.sanction;
@@ -480,7 +576,9 @@ export class Moderation {
         's.case_id as case',
         'c.public_code as player',
         'p.display_name as name',
-        sql<boolean>`s.issued_by is not distinct from ${s.account}`.as('own'),
+        // not theirs to judge: they gave the sanction, or reported what it was given for
+        sql<boolean>`s.issued_by is not distinct from ${s.account} or exists
+          (select 1 from social.report r where r.case_id = s.case_id and r.reporter_id = ${s.account})`.as('own'),
       ])
       .where('a.state', '=', 'pending')
       .where('s.account_id', '<>', s.account)
@@ -504,6 +602,8 @@ export class Moderation {
         .executeTakeFirst();
       if (sanction?.account_id === s.account) throw new ForbiddenException('your own appeal is for somebody else');
       if (sanction?.issued_by === s.account) throw new ForbiddenException('a sanction you gave is for somebody else');
+      if (sanction?.case_id && (await this.reported(q, sanction.case_id, s.account)))
+        throw new ForbiddenException('a case you reported is for somebody else');
       const a = await q
         .updateTable('social.appeal')
         .set({ state, decided_by: s.account, decided_at: sql<Date>`now()` })

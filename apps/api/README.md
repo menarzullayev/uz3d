@@ -126,9 +126,17 @@ akkaunt va kun muhrlangan 62 belgi; 30 kundan eski yoki buzilgani `400`). Şu ko
 `/blocks` ishlaydi, hammasi akkaunt boyiça saqlanadi. Mehmon kodi bilan qoyilgan blok royxatda `Mehmon`, sana va
 oşa kod bilan turadi (kod faqat qaytarib olişga); har kodga alohida yozuv, ochiq kod unga tegmaydi. Eksportda
 bunday blok va şikoyat kimniki ekani yozilmaydi. `POST /reports` har doim bir xil javob beradi (`201`, boş):
-işga qoşilgan-qoşilmagani bilinmaydi, aks holda ikki kod bitta odamniki ekani korinib qolardi. Işga qoşilmaydi,
-lekin saqlanadi: takror, kuniga 3 tadan ortiği (hali aytilmagan xavfli turdan taşqari) va bitta odamdan 5 tadan
-keyingi eski turlar.
+işga qoşilgan-qoşilmagani bilinmaydi, aks holda ikki kod bitta odamniki ekani korinib qolardi.
+
+Işga qoşiladigani:
+
+- xavf haqidagi (`child_safety`, `threat`) yangi soz — doim, oldin nima aytilganidan qatʼi nazar; iş yopilgan bolsa
+  yangisi oçiladi. Bitta odamdan kuniga 20 tagaça;
+- qolgani — bir odam haqida kuniga 3 ta; bitta işda 5 tadan keyin faqat yangi turdagi.
+
+Qoşilmagani nazoratçiga korinmaydi va 30 kundan keyin oçadi. Aynan oşa soz oşa kod bilan qayta yuborilsa, yangi qator
+emas, sanoq (`repeats`) oşadi. Eksportda faqat oxirgi 30 kundagi şikoyatlar turadi: eskilaridan qolganini korsatiş
+qaysi biri işga qoşilganini bildirib qoyardi.
 
 Jazo mehmonning çiqişiga va öçirtirişiga toşqinlik qilmaydi. Öçirilgan mehmondan jazo yozuvi (tur, sabab,
 muddat) qoladi, muddatsizi bir yildan keyin tugaydi va öçadi. Oyinga kirmagan mehmon 30 kundan keyin
@@ -136,9 +144,13 @@ tozalanadi, faqat oçiq işi yoki amaldagi jazosi (ogohlantiriş emas) bolsa qol
 
 Nazoratçining xatosi odamga zarar qilmasligi uçun:
 
-- `seen` — işni oqiganda kelgan `latest`; undan keyin şikoyat qoşilgan bolsa qaror `409 a newer report`.
+- `seen` — işni oqiganda kelgan `latest` (eng yangi şikoyat). «Rad» qarorida undan keyin şikoyat qoşilgan bolsa
+  `409 a newer report`. Jazo qarori otadi, lekin oqilmagan şikoyatlar (yangi yoki 200 dan ortgani) yangi oçiq işga
+  koçadi: toşqin qarorni toxtata olmaydi, oqilmagan narsa yopilmaydi.
 - Oziga qarşi iş va oz arizasi korsatilmaydi (`403`); jazoni bergan odam uning arizasini korib çiqmaydi.
 - Istalgan nazoratçi kuçdagi jazoni sabab bilan bekor qiladi (auditda `moderation.lift`), kutayotgan ariza yopiladi.
+- Şikoyat qilgan nazoratçi oz işini hal qilmaydi va arizasini korib çiqmaydi.
+- Roli bor akkauntga yangi kiriş usuli qoşilmaydi (`403`): tokenni bir daqiqaga olgan odam uni ozida qoldirolmaydi.
 - Rad etilgan ariza oxirgisi; faqat umrbod taqiqqa 30 kundan keyin yana bitta berilişi mumkin.
 - `moderation.*` huquqlari songi 12 soat içida kirilgan seansni talab qiladi, eskisiga `403 sign in again first`.
 

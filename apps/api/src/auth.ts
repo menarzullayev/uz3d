@@ -301,6 +301,11 @@ export class Auth {
     // a stolen token of an old session must not buy its thief a way in of their own
     if (state !== 'guest' && old.created_at.getTime() < Date.now() - RECENT)
       throw new ForbiddenException('sign in again first');
+    // nor, for an account with rights over others, at any age: whoever held its token for a minute would keep it
+    if (
+      await q.selectFrom('iam.account_role').select('id').where('account_id', '=', session.account).executeTakeFirst()
+    )
+      throw new ForbiddenException('an account with a role takes no new sign-in');
     const other = await q
       .selectFrom('iam.identity')
       .select('id')
