@@ -13,7 +13,7 @@ test('every conversation can be read in full, always ends, and has its words', (
     const reached = new Set([0]);
     for (const i of reached)
       for (const [, to] of lines[i].answers) {
-        if (to === 'end') continue;
+        if (to === 'end' || to === 'nard') continue;
         assert.ok(lines[to], `${role}: line ${to}`);
         reached.add(to);
       }
@@ -28,6 +28,10 @@ test('every conversation can be read in full, always ends, and has its words', (
       );
     }
   }
+});
+
+test('the keeper offers a game of nard', () => {
+  assert.ok(TALKS.keeper[0].answers.some(([, to]) => to === 'nard'));
 });
 
 test('one grown-up of each place can be spoken to, and nobody where children play', () => {

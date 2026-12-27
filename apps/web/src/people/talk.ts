@@ -11,10 +11,10 @@ export interface Speaker {
   role: Role;
   person: Person;
 }
-/** What is said, and what one may answer: each answer goes to another line, or ends the conversation. */
+/** What is said, and what one may answer: each answer goes to another line, ends the conversation, or to a game. */
 export interface Line {
   say: Key;
-  answers: readonly (readonly [text: Key, to: number | 'end'])[];
+  answers: readonly (readonly [text: Key, to: number | 'end' | 'nard'])[];
 }
 
 /** A guide greets, tells about the place, and where an old gate stood. */
@@ -37,6 +37,7 @@ export const TALKS: Record<Role, readonly Line[]> = {
       answers: [
         ['talk.keeper.ask.brew', 1],
         ['talk.keeper.ask.see', 2],
+        ['talk.keeper.ask.nard', 'nard'],
         ['talk.bye', 'end'],
       ],
     },
@@ -136,6 +137,8 @@ export function startTalk(
   t: (key: Key) => string,
   /** The game's sound setting, 0 to 1. The voice speaks Uzbek in every language of the text. */
   volume: () => number,
+  /** Opens the board for a game of nard. */
+  nard: () => void = () => {},
 ) {
   const voice = new Audio();
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '') => {
@@ -196,7 +199,11 @@ export function startTalk(
       voice.play().catch(() => {});
     }
     const buttons = line.answers.map(([text, to]) =>
-      press(t(text), () => (to === 'end' ? close() : show(TALKS[talking!.role][to]))),
+      press(t(text), () => {
+        if (typeof to === 'number') return show(TALKS[talking!.role][to]);
+        close();
+        if (to === 'nard') nard();
+      }),
     );
     answers.replaceChildren(...buttons);
     buttons[0].focus();
