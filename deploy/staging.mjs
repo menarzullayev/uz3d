@@ -6,6 +6,7 @@
 //   node deploy/staging.mjs backup | drill [dump] | restore <dump>
 //   node deploy/staging.mjs assets        send the heavy files (models, sounds, the city)
 //   node deploy/staging.mjs cache         check what a cache in front of the site may keep
+//   node deploy/staging.mjs tunnel check|on|off    the public way in, off unless turned on (deploy/README.md)
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -40,7 +41,8 @@ if (command === 'up') {
   const tag = git('rev-parse', '--short=10', wanted ?? 'HEAD');
   // only committed files go: what runs there can always be found again
   await send('git', ['archive', tag], `mkdir -p uz3d/src/${tag} && tar -x -C uz3d/src/${tag}`);
-  await ssh(`sh uz3d/src/${tag}/deploy/server.sh up ${tag}`);
+  // an older commit's script may know nothing of the tunnel: it is closed here, whatever goes up
+  await ssh(`docker rm -f -v uz3d-tunnel >/dev/null && sh uz3d/src/${tag}/deploy/server.sh up ${tag}`);
 } else if (command === 'assets') {
   const root = assetsDir();
   const city = JSON.parse(fs.readFileSync(path.join(root, 'city/manifest.json'), 'utf8')).version;
@@ -58,11 +60,6 @@ if (command === 'up') {
   console.log(`sent ${list.join(', ')}`);
   // The game server reads the manifest once, when it starts: left running, it would keep the old streets.
   await ssh('! docker container inspect uz3d-game >/dev/null 2>&1 || docker restart uz3d-game >/dev/null');
-} else if (command === 'cache') {
-  const status = execFileSync('ssh', ['-o', 'BatchMode=yes', host, 'sh uz3d/server.sh status'], { encoding: 'utf8' });
-  const wrong = await check(status.match(/http:\/\/\S+/)[0]);
-  console.log(wrong.length ? wrong.join('\n') : 'cache rules hold');
-  process.exit(wrong.length ? 1 : 0);
 } else if (command === 'drill' || command === 'restore') {
   // the name goes into a command line on the server
   if (wanted !== undefined && !/^(daily|dumps)\/[\w.-]+\.dump$/.test(wanted))
@@ -70,6 +67,13 @@ if (command === 'up') {
   if (command === 'restore' && !wanted) throw new Error('say which dump to restore');
   const unsafe = process.argv[4] === '--no-safety' ? ' --no-safety' : '';
   await ssh(`sh uz3d/server.sh ${command} ${wanted ?? ''}${unsafe}`);
+} else if (command === 'tunnel' && ['check', 'on', 'off'].includes(wanted)) {
+  await ssh(`sh uz3d/server.sh tunnel ${wanted}`);
+} else if (command === 'cache') {
+  const status = execFileSync('ssh', ['-o', 'BatchMode=yes', host, 'sh uz3d/server.sh status'], { encoding: 'utf8' });
+  const wrong = await check(status.match(/http:\/\/\S+/)[0]);
+  console.log(wrong.length ? wrong.join('\n') : 'cache rules hold');
+  process.exit(wrong.length ? 1 : 0);
 } else if (['rollback', 'status', 'down', 'backup'].includes(command)) {
   await ssh(`sh uz3d/server.sh ${command}`);
 } else if (command === 'load') {
@@ -78,7 +82,7 @@ if (command === 'up') {
   await ssh(`sh uz3d/server.sh load ${seconds}`);
 } else {
   console.error(
-    'use: node deploy/staging.mjs up [commit] | rollback | status | down | load [seconds] | backup | drill [dump] | restore <dump> [--no-safety] | assets | cache',
+    'use: node deploy/staging.mjs up [commit] | rollback | status | down | load [seconds] | backup | drill [dump] | restore <dump> [--no-safety] | assets | cache | tunnel check|on|off',
   );
   process.exit(2);
 }
