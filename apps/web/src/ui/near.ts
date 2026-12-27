@@ -14,6 +14,8 @@ export interface Neighbour {
   side: (typeof SIDES)[number];
   onFoot: boolean;
   paint: number | undefined;
+  /** Whole minutes since last in sight; absent while still there. */
+  ago?: number;
 }
 
 /** What the service sorts reports by (apps/api/src/moderation.ts), the urgent ones first. */
@@ -47,3 +49,24 @@ export const nearby = (others: readonly Remote[], x: number, z: number, yaw: num
       };
     })
     .sort((a, b) => a.metres - b.metres);
+
+/** Who hits somebody and drives off can still be reported this long, ms. */
+export const REMEMBER = 5 * 60_000;
+
+/**
+ * Give it, often, everybody in sight. It answers with them, then with those who have a code and were in sight in the
+ * last minutes, the latest first.
+ */
+export function memory() {
+  const met = new Map<string, { player: Neighbour; at: number }>();
+  return (inSight: Neighbour[], now: number): Neighbour[] => {
+    for (const [code, m] of met) if (now - m.at > REMEMBER) met.delete(code);
+    const here = new Set(inSight.map((p) => p.code));
+    for (const player of inSight) if (player.code) met.set(player.code, { player, at: now });
+    const gone = [...met.values()]
+      .filter((m) => !here.has(m.player.code))
+      .sort((a, b) => b.at - a.at)
+      .map((m) => ({ ...m.player, ago: Math.floor((now - m.at) / 60_000) }));
+    return [...inSight, ...gone];
+  };
+}

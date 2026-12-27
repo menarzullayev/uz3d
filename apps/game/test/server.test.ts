@@ -423,6 +423,10 @@ test('a flood of steps, messages and chat gets nobody farther', async () => {
 test('an account is in the city once: the new session waits until the old one is saved', async () => {
   const seen: string[] = [];
   let n = 0;
+  let saved = () => {};
+  const saving = new Promise<void>((done) => {
+    saved = done;
+  });
   const s = await startServer({
     ...plain,
     identify: async () => ({ account: 'a-1', guest: false, name: 'Ali', adult: false }),
@@ -432,7 +436,7 @@ test('an account is in the city once: the new session waits until the old one is
         join: () => void seen.push(`load ${++n}`),
         async leave() {
           const k = n;
-          await new Promise((r) => setTimeout(r, 80));
+          await saving;
           seen.push(`saved ${k}`);
         },
       },
@@ -445,6 +449,10 @@ test('an account is in the city once: the new session waits until the old one is
     lines.push(c);
     await new Promise((r) => setTimeout(r, 25));
   }
+  // The first is saved only now, however slow this computer is: the second must have been sent away while it waited.
+  await until(() => lines[1].slow.some((m) => m.type === 'error' && m.code === 'elsewhere'), 'the second gives way');
+  assert.deepEqual(seen, ['load 1']);
+  saved();
   await until(() => lines[2].slow.some((m) => m.type === 'welcome'), 'the newest session is in');
   assert.deepEqual(seen, ['load 1', 'saved 1', 'load 2']);
   assert.equal(s.world.bodies.size, 1);

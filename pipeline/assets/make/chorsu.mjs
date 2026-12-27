@@ -13,7 +13,10 @@ export default function chorsu(k, level, { radius }) {
   const base = 9;
   const rise = 21;
   k.cylinder(radius + 1.5, radius + 1.5, 0.8, round, STONE);
-  k.cylinder(radius - 2.4, radius - 2.4, base + 0.4, round, GLASS);
+  // Both walls of glass and drum are open: the bazaar's inside (chorsu-inside.mjs) is seen from within them.
+  const open = (r, high, colour, at) =>
+    k.add(new THREE.CylinderGeometry(r, r, high, round, 1, true).translate(0, high / 2, 0), colour, at);
+  open(radius - 2.4, base + 0.4, GLASS);
   // The hood over every bay, and the piers between them.
   if (level < 2) {
     const width = 2 * radius * Math.sin(Math.PI / bays);
@@ -35,7 +38,10 @@ export default function chorsu(k, level, { radius }) {
       k.box(1.6, 3.8, 4, WHITE, [Math.sin(half) * (radius - 1.4), 0, Math.cos(half) * (radius - 1.4)], [0, half, 0]);
     }
   }
-  k.cylinder(radius - 1, radius - 1, 1, round, WHITE, [0, base, 0]);
+  open(radius - 1, 1, WHITE, [0, base, 0]);
+  // Under the drum, out from the glass: without it one looks up through the gap into the dome.
+  k.add(new THREE.RingGeometry(radius - 2.4, radius - 1, round), WHITE, [0, base, 0], [Math.PI / 2, 0, 0]);
+  k.add(new THREE.RingGeometry(radius - 1.3, radius - 1, round), WHITE, [0, base + 1, 0], [-Math.PI / 2, 0, 0]);
   const rings = [10, 6, 4][level];
   const profile = Array.from({ length: rings + 1 }, (_, i) => {
     const phi = (i / rings) * (Math.PI / 2);

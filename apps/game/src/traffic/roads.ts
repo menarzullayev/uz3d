@@ -7,9 +7,9 @@ export interface Edge {
   a: string;
   b: string;
   /** x, z pairs in world metres, from a to b. */
-  line: number[];
+  line: ArrayLike<number>;
   /** Ground or deck height at every point; flat when absent. */
-  y?: number[];
+  y?: ArrayLike<number>;
   /** Lanes from a to b and from b to a. */
   lanes: [number, number];
   width: number;

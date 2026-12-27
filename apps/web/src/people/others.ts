@@ -1,11 +1,14 @@
 // The other players who have got out of their cars. Their clothes follow from their number, like a passer-by's.
-import { Flag } from '@uz3d/core';
+import { Flag, gestureOf } from '@uz3d/core';
 import type { Ctx } from '../engine/feature.ts';
 import type { Crowd, Person } from './crowd.ts';
 import { lookFor } from './looks.ts';
+import { GESTURES } from './motion.ts';
 
 export function startOthers(ctx: Ctx, crowd: Crowd, winter: boolean) {
   const shown = new Map<number, Person>();
+  /** The gesture last heard of, so that a bow is made once while its number is still coming. */
+  const heard = new Map<number, number>();
   return () => {
     const seen = new Set<number>();
     for (const r of ctx.find('link')?.others() ?? []) {
@@ -17,11 +20,15 @@ export function startOthers(ctx: Ctx, crowd: Crowd, winter: boolean) {
       p.yaw = r.yaw;
       p.speed = Math.abs(r.speed);
       p.airborne = (r.flags & Flag.Air) !== 0;
+      const gesture = gestureOf(r.flags);
+      if (gesture !== (heard.get(r.id) ?? 0)) p.action = GESTURES[gesture];
+      heard.set(r.id, gesture);
     }
     for (const [id, p] of shown)
       if (!seen.has(id)) {
         crowd.remove(p);
         shown.delete(id);
+        heard.delete(id);
       }
   };
 }

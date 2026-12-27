@@ -7,6 +7,11 @@
 
 :80 {
 	encode zstd gzip
+	# nobody frames the game to steal clicks, and no file is guessed to be a script
+	header {
+		Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+		X-Content-Type-Options nosniff
+	}
 	handle /ws {
 		reverse_proxy uz3d-game:4500
 	}

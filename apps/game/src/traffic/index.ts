@@ -1,9 +1,11 @@
 /**
  * Traffic on the server: one body in the world for every car. It needs the road graph of the city (GAME_ROADS, the
- * roads.json of pipeline/city); without one the city has no traffic. GAME_TRAFFIC is the number of cars.
+ * roads.json of pipeline/city); without one the city has no traffic. GAME_TRAFFIC is the number of cars. The cars are
+ * driven in a thread of their own (worker.ts); the server is a step behind it.
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { Worker } from 'node:worker_threads';
 import { Flag } from '@uz3d/core';
 import { rideOf } from '@uz3d/core/physics';
 import { paintFor } from '@uz3d/core/physics/paints';
@@ -11,8 +13,8 @@ import { LIFT } from '@uz3d/core/physics/terrain';
 import type { VehicleKey } from '@uz3d/core/physics/vehicles';
 import type { GameCtx, GameFeature } from '../feature.ts';
 import type { Body } from '../world.ts';
-import { Roads } from './roads.ts';
-import { type Model, type Obstacle, Traffic } from './traffic.ts';
+import { type Model, type Obstacle, WIDTH } from './traffic.ts';
+import type { Ask } from './worker.ts';
 
 /** About how far above the road the players report their cars. */
 const RIDE = 0.6;
@@ -20,6 +22,8 @@ const RIDE = 0.6;
 export const rideHeight = (code: string) => LIFT + rideOf(code.slice(4) as VehicleKey);
 /** Somebody on foot takes this much of the road. */
 const PERSON = 0.6;
+/** The length of a player who is not in a car of the fleet, m. */
+const RIDER = 4.5;
 
 /** The cars the traffic is made of: the fleet of pipeline/cars, as often as each is seen in the city. */
 export function fleet(): Model[] {
@@ -36,79 +40,180 @@ export function fleet(): Model[] {
   }));
 }
 
-export function trafficFeature(file: string | undefined, count: number): GameFeature {
+/** A thread that says nothing for this long is taken to hang; reading the roads is given longer. s */
+/** Losses farther apart than this, ms, do not add up. */
+const PEACE = 3600_000;
+const SILENT = 2,
+  READING = 60;
+
+export function trafficFeature(
+  file: string | undefined,
+  count: number,
+  code = new URL('./worker.ts', import.meta.url),
+): GameFeature {
   const players = new Set<Body>();
   const shown: ({ body: Body; life: number } | undefined)[] = [];
-  /** Where every player was at the tick before. */
+  /** Where every player was when the traffic was last asked for a step. */
   const places = new WeakMap<Body, [x: number, z: number]>();
   let ctx: GameCtx;
-  let traffic: Traffic | undefined;
+  /** The traffic's thread, also while it is still reading the roads; undefined once stopped. */
+  let worker: Worker | undefined;
+  let ready = false,
+    restarts = 0,
+    lost = false,
+    /** When the last thread was lost, ms: losses months apart are not one failing traffic. */
+    lostAt = 0,
+    /** A thread was lost since the last tick: said once, so that /health counts it. */
+    replaced = false,
+    /** For how long the thread has owed an answer. */
+    waited = 0;
+  let models: Model[];
   let sizes: Map<string, Model>;
+  /** The traffic's last answer, not shown yet. */
+  let answer: Float64Array | undefined;
+  /** The time the traffic has not been told of yet, and whether it is still at work. */
+  let due = 0,
+    busy = false;
+
+  /** Makes the bodies of the world what the answer says. */
+  function show(cars: Float64Array) {
+    for (let i = 0, k = 0; i < count; i++) {
+      const on = k < cars.length && cars[k] === i;
+      const [, life, m, x, road, z, yaw, speed, braking, turn] = cars.subarray(k, on ? k + WIDTH : k);
+      let s = shown[i];
+      // A car that started somewhere else is another car for whoever sees it.
+      if (s && (!on || s.life !== life)) {
+        ctx.world.remove(s.body.id);
+        s = shown[i] = undefined;
+      }
+      if (!on) continue;
+      k += WIDTH;
+      const model = models[m].code,
+        y = road + rideHeight(model);
+      if (!s) {
+        const body = ctx.world.add(x, y, z, ctx.now(), {
+          name: '',
+          kind: 'traffic',
+          model,
+          paint: paintFor(i * 1009 + life),
+        });
+        s = shown[i] = { body, life };
+      }
+      Object.assign(s.body, { x, y, z, yaw, speed });
+      s.body.flags = (braking ? Flag.Brake : 0) | (turn < 0 ? Flag.Left : turn > 0 ? Flag.Right : 0);
+    }
+  }
+
+  const where = (): Ask['players'] => [...players].map((b) => [b.x, b.z]);
+
+  /** What else is in the city, and where players have been put down. */
+  function ask(dt: number): Ask {
+    const others: Obstacle[] = [];
+    for (const b of ctx.world.bodies.values()) {
+      if (b.look.kind === 'traffic') continue;
+      const car = b.look.kind !== 'walker' && !(b.flags & Flag.OnFoot) ? sizes.get(b.look.model) : undefined;
+      others.push({
+        x: b.x,
+        y: b.y - RIDE,
+        z: b.z,
+        yaw: b.yaw,
+        speed: b.speed,
+        length: car?.length ?? PERSON,
+        width: car?.width ?? PERSON,
+      });
+    }
+    const put: Ask['put'] = [];
+    for (const b of players) {
+      const last = places.get(b);
+      // Joined, or moved farther than a car gets even after the line stalled for a moment: put down there.
+      if (!last || Math.hypot(b.x - last[0], b.z - last[1]) > 40)
+        put.push([b.x, b.z, sizes.get(b.look.model)?.length ?? RIDER]);
+      places.set(b, [b.x, b.z]);
+    }
+    return { dt, time: ctx.now() / 1000, players: where(), put, others };
+  }
+
+  /** Starts the traffic's thread; resolves when it has read the roads. */
+  function run() {
+    // Who is here already goes with it: the first cars are put into the city before the first step is asked for.
+    const thread = new Worker(code, { workerData: { file, count, models, players: where() } });
+    worker = thread;
+    ready = busy = false;
+    waited = 0;
+    return new Promise<void>((done, failed) => {
+      thread.on('message', (cars: Float64Array | null) => {
+        if (cars) {
+          answer = cars;
+          busy = false;
+        } else {
+          ready = true;
+          done();
+        }
+      });
+      thread.on('error', (e) => {
+        console.error('the traffic has failed:', e);
+        failed(e);
+      });
+      thread.on('exit', () => {
+        failed(new Error('the traffic ended'));
+        if (worker !== thread || !ready) return; // stopped on purpose, or never got going
+        // Its cars would stand in the city for ever: they go, and the traffic starts again, but not for ever.
+        answer = undefined;
+        show(new Float64Array());
+        ready = false;
+        waited = 0;
+        replaced = true;
+        if (ctx.now() - lostAt > PEACE) restarts = 0;
+        lostAt = ctx.now();
+        if (restarts++ < 3)
+          run().catch(() => {
+            lost = true;
+          });
+        else lost = true;
+      });
+    });
+  }
 
   return {
     name: 'traffic',
     start(c) {
       ctx = c;
       if (!file) return;
-      const graph = JSON.parse(fs.readFileSync(file, 'utf8'));
-      const models = fleet();
+      models = fleet();
       sizes = new Map(models.map((m) => [m.code, m]));
-      traffic = new Traffic({
-        roads: new Roads(graph.roads, graph.turns, graph.signals),
-        models,
-        count,
-        focus: () => [...players].map((b) => [b.x, b.z]),
-      });
+      return run(); // a road file that cannot be read leaves the feature out, as any failed start
     },
     join: (p) => void players.add(p.body),
     leave: (p) => void players.delete(p.body),
     tick(dt) {
-      if (!traffic || !players.size) return; // nobody to see it
-      const others: Obstacle[] = [];
-      for (const b of ctx.world.bodies.values()) {
-        if (b.look.kind === 'traffic') continue;
-        const car = b.look.kind !== 'walker' && !(b.flags & Flag.OnFoot) ? sizes.get(b.look.model) : undefined;
-        others.push({
-          x: b.x,
-          y: b.y - RIDE,
-          z: b.z,
-          yaw: b.yaw,
-          speed: b.speed,
-          length: car?.length ?? PERSON,
-          width: car?.width ?? PERSON,
-        });
+      if (lost) throw new Error('the traffic is gone'); // counted in /health
+      if (replaced) {
+        replaced = false;
+        throw new Error('the traffic thread was lost and is started again');
       }
-      traffic.obstacles(others);
-      for (const b of players) {
-        const last = places.get(b);
-        // Joined, or moved farther than a car gets even after the line stalled for a moment: put down there.
-        if (!last || Math.hypot(b.x - last[0], b.z - last[1]) > 40) traffic.vacate(b.x, b.z);
-        places.set(b, [b.x, b.z]);
+      if (!players.size) return; // nobody to see it
+      // A thread that hangs does not end by itself, and every car would stand for ever.
+      if ((!ready || busy) && (waited += dt) > (ready ? SILENT : READING)) {
+        console.error(`the traffic has not answered for ${waited.toFixed(1)} s: its thread is ended`);
+        waited = 0;
+        void worker?.terminate();
       }
-      traffic.step(dt, ctx.now() / 1000);
-      for (let i = 0; i < traffic.cars.length; i++) {
-        const car = traffic.cars[i];
-        let s = shown[i];
-        // A car that started somewhere else is another car for whoever sees it.
-        if (s && (!car.on || s.life !== car.life)) {
-          ctx.world.remove(s.body.id);
-          s = shown[i] = undefined;
-        }
-        if (!car.on) continue;
-        const { x, y, z, yaw } = traffic.pose(car);
-        if (!s) {
-          const body = ctx.world.add(x, y + rideHeight(car.model.code), z, ctx.now(), {
-            name: '',
-            kind: 'traffic',
-            model: car.model.code,
-            paint: paintFor(i * 1009 + car.life),
-          });
-          s = shown[i] = { body, life: car.life };
-        }
-        const turn = traffic.signal(car);
-        Object.assign(s.body, { x, y: y + rideHeight(car.model.code), z, yaw, speed: car.speed });
-        s.body.flags = (car.braking ? Flag.Brake : 0) | (turn < 0 ? Flag.Left : turn > 0 ? Flag.Right : 0);
-      }
+      if (!ready) return;
+      if (answer) show(answer);
+      answer = undefined;
+      due += dt;
+      if (busy) return; // still at work: the time is kept for the next step
+      // A step longer than this would jump cars past what they should stop for.
+      worker?.postMessage(ask(Math.min(due, 0.1)));
+      due = 0;
+      waited = 0;
+      busy = true;
+    },
+    async stop() {
+      const thread = worker;
+      worker = undefined;
+      ready = false;
+      await thread?.terminate();
     },
   };
 }
