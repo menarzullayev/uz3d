@@ -157,6 +157,7 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet, solid: 
   /** Alone: back to the start. With others in the city: upright where it stands, because only the server moves players. */
   const reset = () => {
     if (player.onFoot) return;
+    physics.repair(); // Restart gives a sound car; the server putting it somewhere does not
     const { x, z } = player.position;
     place(ctx.find('link')?.state === 'in' ? { x, z, yaw: player.yaw } : start);
   };

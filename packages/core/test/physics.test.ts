@@ -394,3 +394,28 @@ test('a wall beside the road does not make the car from behind thin air', async 
   });
   assert.ok(p.pose().p[2] > 3, `pushed to ${p.pose().p[2]}`);
 });
+
+test('a crash dents the side that was hit, and hard driving dents nothing', async () => {
+  // Flat out, a hard turn, full brakes and the hand brake: no dent.
+  const open = await ready('cobalt');
+  run(open, 6, { ...idle, gas: 1 });
+  run(open, 1, { ...idle, gas: 1, steer: 1 });
+  run(open, 3, { ...idle, brake: 1 });
+  run(open, 1, { ...idle, gas: 1, hand: true, steer: -1 });
+  assert.deepEqual(open.pose().damage, [0, 0, 0, 0]);
+  // Into a wall ahead.
+  const l = level();
+  l.world.outlines = [[-20, 40, 20, 40, 20, 50, -20, 50]];
+  const p = await ready('cobalt', l);
+  run(p, 8, { ...idle, gas: 1 });
+  const [front, rear, left, right] = p.pose().damage;
+  assert.ok(front > 0.3 && !rear && !left && !right, `${p.pose().damage}`);
+  p.repair();
+  assert.deepEqual(p.pose().damage, [0, 0, 0, 0]);
+  // Run into from behind by another car.
+  const { p: hit, put } = await beside([0, 0, -12]);
+  let z = -12;
+  run(hit, 1.2, idle, () => put([0, 0, (z += 12 / 120)]));
+  const d = hit.pose().damage;
+  assert.ok(d[1] > 0.2 && !d[0], `${d}`);
+});
