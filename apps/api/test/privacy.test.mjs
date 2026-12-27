@@ -129,6 +129,7 @@ test('the export holds what is the player’s and nothing else about others', as
     body.items.map((i) => i.code),
     ['paint:anor'],
   );
+  assert.deepEqual(body.openings, []);
   assert.deepEqual(
     body.friends.map((f) => f.code),
     [friend.code],
