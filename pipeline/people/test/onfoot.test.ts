@@ -20,7 +20,7 @@ class Key extends Event {
   }
 }
 
-function game(outlines: number[][] = []) {
+function game(outlines: number[][] = [], places: unknown[] = []) {
   /** `ui` has started. */
   const ui = { up: true };
   const target = new EventTarget();
@@ -66,7 +66,7 @@ function game(outlines: number[][] = []) {
     remove: (p: { position: THREE.Vector3 }) => void people.delete(p),
     seconds: () => 0.5,
   };
-  const update = startOnFoot(ctx as never, crowd as never);
+  const update = startOnFoot(ctx as never, crowd as never, undefined, places as never);
   const carKeys = new Set<string>();
   // The real car pays no attention to G.
   target.addEventListener('keydown', (e) => void ((e as Key).code !== 'KeyG' && carKeys.add((e as Key).code)));
@@ -172,7 +172,7 @@ test('the server decides: moved by car one sits, placed on foot one stands there
 test('the buttons have names that follow what they do', () => {
   const g = game();
   assert.deepEqual(
-    g.made.map((b) => b.label),
+    g.made.slice(0, 2).map((b) => b.label),
     ['foot.leave', 'foot.clothes'],
   );
   g.press('KeyG');
@@ -200,13 +200,49 @@ test('the buttons get their names also when `ui` starts after the people', () =>
   g.ui.up = false;
   g.events.get('ready')!();
   assert.deepEqual(
-    g.made.map((b) => b.label),
+    g.made.slice(0, 2).map((b) => b.label),
     ['', ''],
   );
   g.ui.up = true;
   g.events.get('ready')!();
   assert.deepEqual(
-    g.made.map((b) => b.label),
+    g.made.slice(0, 2).map((b) => b.label),
     ['foot.leave', 'foot.clothes'],
   );
+});
+
+test('V goes in at a door and out again; inside there is no car to get into', () => {
+  const room = {
+    code: 'room',
+    name: { uz: 'Xona', ru: 'Комната', en: 'Room' },
+    doors: [{ street: { x: 1.6, z: 0, yaw: 0 }, inside: { x: 0, y: -8, z: 0, yaw: 0 } }],
+    decks: [-5, -8, -5, 5, -8, -5, 5, -8, 5, -5, -8, -5, 5, -8, 5, -5, -8, 5],
+    walls: [{ y: [-9, -5], outline: [-5, -5, 5, -5, 5, 5, -5, 5] }],
+  };
+  const g = game([], [room]);
+  const button = g.made[2] as { hidden?: boolean; textContent?: string };
+  g.press('KeyG');
+  g.play(2);
+  assert.equal(button.hidden, false);
+  assert.match(button.textContent!, /foot\.goIn: Xona/);
+  g.press('KeyV');
+  g.play(0.1);
+  assert.equal(g.player.position.y, -8);
+  // The camera is in the room too, at once.
+  assert.ok(g.camera.position.y < -5 && Math.abs(g.camera.position.z) < 5, `${g.camera.position.toArray()}`);
+  assert.match(button.textContent!, /foot\.goOut/);
+  g.press('KeyG');
+  g.play(1);
+  assert.equal(g.people.size, 1);
+  g.press('KeyW');
+  g.play(6);
+  g.press('KeyW', 'keyup');
+  assert.ok(g.player.position.z > 4 && g.player.position.z < 4.8, `${g.player.position.z}`);
+  assert.equal(button.hidden, true);
+  // The server puts the player back by the door: still inside.
+  g.events.get('net:place')!({ onFoot: true, x: 0, y: -8, z: 0, yaw: 0 } as never);
+  g.press('KeyV');
+  g.play(0.1);
+  assert.ok(Math.abs(g.player.position.y - 0.12) < 0.01, `${g.player.position.y}`);
+  assert.equal(g.player.position.x, 1.6);
 });

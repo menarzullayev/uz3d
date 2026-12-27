@@ -10,6 +10,7 @@ import { winterAt } from './looks.ts';
 import { startOnFoot } from './onfoot.ts';
 import { startOthers } from './others.ts';
 import { AROUND, startPedestrians } from './pedestrians.ts';
+import type { Place } from './places.ts';
 
 declare module '../engine/feature.ts' {
   interface Services {
@@ -56,7 +57,11 @@ export const people: Feature = {
         void load(position.x, position.z);
       };
     }
-    if (ctx.find('player') && ctx.find('fleet')) onFoot = startOnFoot(ctx, crowd, ground);
+    if (ctx.find('player') && ctx.find('fleet')) {
+      // Kept in the repository, so that the game has them all and asks for nothing that may not be there.
+      const places = import.meta.glob<Place>('../../../../assets/places/*.json', { eager: true, import: 'default' });
+      onFoot = startOnFoot(ctx, crowd, ground, Object.values(places));
+    }
     const winter = winterAt(ctx.params.get('season'), Date.now());
     others = startOthers(ctx, crowd, winter);
     const world = ctx.find('world');

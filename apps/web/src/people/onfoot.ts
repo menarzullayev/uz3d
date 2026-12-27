@@ -1,4 +1,5 @@
-// Getting out of the car and walking: F (or the button at the top), W A S D, Shift runs, space jumps.
+// Getting out of the car and walking: F (or the button at the top), W A S D, Shift runs, space jumps, V goes in or
+// out at the door of a place one can enter.
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
 // The services and events used here are declared by these.
@@ -8,9 +9,10 @@ import type {} from '../vehicles/drive.ts';
 import type {} from '../vehicles/index.ts';
 import type {} from '../world/index.ts';
 import type { Crowd, Person } from './crowd.ts';
-import { type Box, city, doorSpot, type Keys, reachable, walk, walker } from './foot.ts';
+import { type Box, city, doorSpot, type Keys, reachable, type Solids, walk, walker } from './foot.ts';
 import type { Ground } from './ground.ts';
 import { type Kind, lookFor, WARDROBE, winterAt } from './looks.ts';
+import { doorAt, type Place, placeAt, solidsOf } from './places.ts';
 
 const KEYS: Record<string, keyof Keys> = {
   KeyW: 'forward',
@@ -30,7 +32,7 @@ const PADS: Record<string, keyof Keys> = { w: 'forward', s: 'back', a: 'left', d
 
 const LOOK_KEY = 'uz3d.look';
 
-export function startOnFoot(ctx: Ctx, crowd: Crowd, ground?: Ground) {
+export function startOnFoot(ctx: Ctx, crowd: Crowd, ground?: Ground, places: Place[] = []) {
   const { camera } = ctx.stage;
   const player = ctx.use('player');
   const world = ctx.use('world');
@@ -74,6 +76,8 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd, ground?: Ground) {
   /** The server takes one door a second: getting out right after getting in would leave the car at the wrong place. */
   let shut = 0;
   const held = new Set<keyof Keys>();
+  /** The place one is inside of, with its own floor and walls instead of the city's. */
+  let inside: { place: Place; solids: Solids } | undefined;
 
   const button = document.createElement('button');
   button.type = 'button';
@@ -84,10 +88,11 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd, ground?: Ground) {
   clothes.textContent = '👕';
   clothes.hidden = true;
   document.getElementById('top')?.append(clothes);
+  // Not typed by `ui`'s own declaration: it brings .tsx along, which the pipeline's tests do not compile.
+  const say = (key: string) => (ctx.find('i18n' as never) as { t(key: string): string } | undefined)?.t(key);
   /** The buttons are pictures: this is what a screen reader says. */
   const name = (b: HTMLButtonElement, key: string) => {
-    // Not typed by `ui`'s own declaration: it brings .tsx along, which the pipeline's tests do not compile.
-    const text = (ctx.find('i18n' as never) as { t(key: string): string } | undefined)?.t(key);
+    const text = say(key);
     if (text) b.setAttribute('aria-label', text);
   };
   const names = () => {
@@ -110,8 +115,51 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd, ground?: Ground) {
     clothes.blur();
   };
 
+  /** Shown at a door: says where it leads. */
+  const enter = document.createElement('button');
+  enter.type = 'button';
+  enter.hidden = true;
+  document.getElementById('top')?.append(enter);
+  let at: ReturnType<typeof doorAt>;
+  /** The camera goes straight to its next place, not through the ground on the way. */
+  let cut = false;
+  let shown = '';
+  function offer() {
+    at = state === 'foot' && w.grounded ? doorAt(places, inside?.place, w.x, w.y, w.z) : undefined;
+    const lang = (ctx.find('lang' as never) as keyof Place['name'] | undefined) ?? 'uz';
+    const text = !at
+      ? ''
+      : inside
+        ? `🚪 ${say('foot.goOut') ?? ''}`
+        : `🚪 ${say('foot.goIn') ?? ''}: ${at.place.name[lang]}`;
+    if (text === shown) return;
+    shown = text;
+    enter.textContent = text;
+    enter.hidden = !text;
+  }
+  function pass() {
+    offer();
+    if (!at) return;
+    const { place, door } = at;
+    if (inside) {
+      inside = undefined;
+      const { x, z, yaw } = door.street;
+      w = walker(x, solids.floor(x, z), z, yaw);
+    } else {
+      const { x, y, z, yaw } = door.inside;
+      inside = { place, solids: solidsOf(place, y) };
+      w = walker(x, y, z, yaw);
+    }
+    cut = true;
+    report();
+    offer();
+    enter.blur();
+  }
+  enter.onclick = pass;
+
   /** The buttons that would change or move the car are off while nobody is in it. */
   function show() {
+    offer();
     const sitting = state === 'car' || state === 'entering';
     button.textContent = sitting ? '🚶' : '🚗';
     name(button, sitting ? 'foot.leave' : 'foot.enter');
@@ -137,6 +185,7 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd, ground?: Ground) {
   function seat() {
     if (me) crowd.remove(me);
     me = undefined;
+    inside = undefined;
     state = 'car';
     held.clear();
     player.position.set(car.x, car.y, car.z);
@@ -160,6 +209,8 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd, ground?: Ground) {
     }
     if (state === 'car') leave();
     w = walker(place.x, place.y, place.z, place.yaw);
+    const found = placeAt(places, place.x, place.y, place.z);
+    inside = found && { place: found, solids: solidsOf(found, place.y) };
     if (me) me.action = undefined;
     else me = crowd.add(look, { position: new THREE.Vector3(w.x, w.y, w.z), yaw: w.yaw });
     state = 'foot';
@@ -180,7 +231,7 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd, ground?: Ground) {
       wait = crowd.seconds(look.body, 'getout');
       state = 'leaving';
       report();
-    } else if (state === 'foot' && me && w.grounded) {
+    } else if (state === 'foot' && me && w.grounded && !inside) {
       const spot = doorSpot(car.x, car.z, car.yaw, halfWidth());
       // Not from under the bridge the car stands on, or from the bridge over it.
       if (Math.hypot(w.x - spot.x, w.z - spot.z) > 2.5 || Math.abs(w.y - car.y) > 2) return;
@@ -203,6 +254,7 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd, ground?: Ground) {
     if (document.querySelector('dialog[open]')) return;
     if (e.code === 'KeyG' && !e.repeat) toggle();
     if (e.code === 'KeyK' && !e.repeat) change();
+    if (e.code === 'KeyV' && !e.repeat) pass();
     if (state !== 'car' && e.code in KEYS) {
       held.add(KEYS[e.code]);
       e.preventDefault();
@@ -226,7 +278,7 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd, ground?: Ground) {
     if (state === 'car' || !me) return;
     if (state === 'foot') {
       const keys = Object.fromEntries(Object.values(KEYS).map((k) => [k, held.has(k)])) as unknown as Keys;
-      walk(w, keys, solids, dt);
+      walk(w, keys, inside?.solids ?? solids, dt);
     } else if ((wait -= dt) <= 0) {
       if (state === 'entering') return seat();
       state = 'foot';
@@ -236,17 +288,31 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd, ground?: Ground) {
     me.speed = w.pace;
     me.airborne = !w.grounded;
     report();
+    offer();
 
     if (state === 'entering') {
       behind(want);
       ahead(gaze);
     } else {
-      const [x, z] = walls.push(w.x - Math.sin(w.look) * 4, w.z - Math.cos(w.look) * 4, 0.3);
-      // Not inside the hill behind.
-      want.set(x, Math.max(w.y + 2.1, solids.floor(x, z, w.y) + 1), z);
+      if (inside) {
+        // Back from the person as far as the first wall: the camera stays in the place.
+        let [x, z] = [w.x, w.z];
+        for (let d = 0.25; d <= 4; d += 0.25) {
+          const [px, pz] = [w.x - Math.sin(w.look) * d, w.z - Math.cos(w.look) * d];
+          const [qx, qz] = inside.solids.push(px, pz, 0.2);
+          if (Math.hypot(qx - px, qz - pz) > 0.01) break;
+          [x, z] = [px, pz];
+        }
+        want.set(x, w.y + 2.1, z);
+      } else {
+        const [x, z] = walls.push(w.x - Math.sin(w.look) * 4, w.z - Math.cos(w.look) * 4, 0.3);
+        // Not inside the hill behind.
+        want.set(x, Math.max(w.y + 2.1, solids.floor(x, z, w.y) + 1), z);
+      }
       gaze.set(w.x + Math.sin(w.look), w.y + 1.25, w.z + Math.cos(w.look));
     }
-    const near = 1 - Math.exp(-dt * 10);
+    const near = cut ? 1 : 1 - Math.exp(-dt * 10);
+    cut = false;
     camera.position.copy(eye.lerp(want, near));
     camera.lookAt(aim.lerp(gaze, near));
   };
