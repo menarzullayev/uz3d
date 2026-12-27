@@ -74,6 +74,7 @@ test('what the rules hand over comes back to them, once however often it is writ
     balance: 0,
     progress: { xp: 0, day, today: {} },
     album: { found: [], photos: [] },
+    friends: [],
   });
   const id = randomUUID();
   const job: Job = {
@@ -87,6 +88,7 @@ test('what the rules hand over comes back to them, once however often it is writ
     balance: 20_000,
     progress: { xp: 50, day, today: { sight: 50 } },
     album: { found: ['chorsu'], photos: ['chorsu'] },
+    friends: [],
   });
   assert.deepEqual(await saves.deeds(), [deed]);
   // what runs in the building and its renovations are part of the deed, and each change replaces them whole
@@ -231,4 +233,42 @@ test('the place survives a killed game server', async () => {
   two.c.ws.close();
   await until(() => two.c.ws.readyState === 3, 'closed');
   await kill(second.child);
+});
+
+test('friends are one pair whoever asked, come back to both, and never with a guest or across a block', async () => {
+  const [a, b, c, guest] = [await account(), await account(), await account(), await account()];
+  await db.query(`update iam.account set state = 'active' where id = any($1)`, [[a, b, c]]);
+  const saves = await openSaves(url, file('friends'));
+  const make = (player: string, friend: string) => saves.store({ player, rows: [], friend });
+  const friends = async (of: string) => (await saves.load(of))!.friends!.toSorted();
+  const pairs = async () =>
+    (await rows('select 1 from social.friendship where requester_id = any($1)', [[a, b, c, guest]])).length;
+  for (const [from, to] of [
+    [a, b],
+    [b, a],
+    [a, c],
+    [a, guest],
+    [guest, b],
+  ] as const)
+    make(from, to);
+  assert.deepEqual(await friends(a), [b, c].toSorted());
+  assert.deepEqual([await friends(b), await friends(guest), await pairs()], [[a], [], 2]);
+  await db.query('insert into iam.block (account_id, blocked_id) values ($1, $2)', [c, a]);
+  assert.deepEqual([await friends(a), await friends(c)], [[b], []], 'a block hides them from each other');
+  make(a, c);
+  assert.deepEqual(await friends(a), [b]);
+  saves.store({ player: b, rows: [], unfriend: a });
+  assert.deepEqual([await friends(a), await friends(b), await pairs()], [[], [], 1], 'only the hidden one is left');
+  saves.store({ player: c, rows: [], unfriend: a });
+  await db.query('delete from iam.block where account_id = $1', [c]);
+
+  // a block being written while the friendship is saved: it is waited for, and none is made
+  await db.query('begin');
+  await db.query('select from iam.account where id = $1 for no key update', [c]);
+  await db.query('insert into iam.block (account_id, blocked_id) values ($1, $2)', [c, b]);
+  make(b, c);
+  await new Promise((r) => setTimeout(r, 300));
+  await db.query('commit');
+  assert.deepEqual([await friends(b), await pairs()], [[], 0]);
+  await saves.close();
 });

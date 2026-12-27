@@ -171,7 +171,15 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
           .execute(),
       ],
     );
-    const [blocks, consents, settings, requests, ageChecks] = await Promise.all([
+    const [friends, blocks, consents, settings, requests, ageChecks] = await Promise.all([
+      q
+        .selectFrom('social.friendship as f')
+        .innerJoin('iam.account as t', (j) =>
+          j.on(sql<boolean>`t.id = case when f.requester_id = ${me} then f.addressee_id else f.requester_id end`),
+        )
+        .select(['t.public_code as code', 'f.accepted_at as since'])
+        .where((e) => e.or([e('f.requester_id', '=', me), e('f.addressee_id', '=', me)]))
+        .execute(),
       q
         .selectFrom('iam.block as b')
         .innerJoin('iam.account as t', 't.id', 'b.blocked_id')
@@ -214,6 +222,7 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       sanctions,
       appeals,
       orders,
+      friends,
       blocks,
       consents,
       settings,
@@ -448,6 +457,10 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
     await q
       .deleteFrom('iam.block')
       .where((e) => e.or([e('account_id', '=', account), e('blocked_id', '=', account)]))
+      .execute();
+    await q
+      .deleteFrom('social.friendship')
+      .where((e) => e.or([e('requester_id', '=', account), e('addressee_id', '=', account)]))
       .execute();
     await q.deleteFrom('game.player_place').where('player_id', '=', player).execute();
     await q.deleteFrom('game.deed').where('player_id', '=', player).execute();

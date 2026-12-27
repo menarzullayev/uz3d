@@ -271,6 +271,11 @@ export class Moderation {
         .values({ account_id: s.account, blocked_id: blocked, guest_code: SEALED.test(code) ? code : '' })
         .onConflict((c) => c.doNothing())
         .execute();
+      // And they are friends no longer: a friend sees where one is. Not by a sealed code: who then is missing from
+      // the list of friends would say whose code it was. The game server hides that pair all the same.
+      if (!SEALED.test(code))
+        await sql`delete from social.friendship where (requester_id, addressee_id) in
+          ((${s.account}::uuid, ${blocked}::uuid), (${blocked}::uuid, ${s.account}::uuid))`.execute(q);
     });
   }
 
