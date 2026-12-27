@@ -49,14 +49,14 @@ export function kit() {
       add(new THREE.ExtrudeGeometry(flat(points), { depth, bevelEnabled: false }), colour, at, turn),
     /** A flat one-sided outline of [x, y] points facing +z, then turned: windows and dials laid on walls. */
     face: (points, colour, at, turn) => add(new THREE.ShapeGeometry(flat(points)), colour, at, turn),
-    /** A footprint of [x, z] points raised from height `y` by `h`: walls, floors and roofs of any plan. */
-    prism: (points, y, h, colour) =>
-      add(
-        new THREE.ExtrudeGeometry(flat(points.map(([x, z]) => [x, -z])), { depth: h, bevelEnabled: false })
-          .rotateX(-Math.PI / 2)
-          .translate(0, y, 0),
-        colour,
-      ),
+    /** A footprint of [x, z] points raised from height `y` by `h`: walls, floors and roofs of any plan; `holes` are courtyards. */
+    prism(points, y, h, colour, holes = []) {
+      const turned = (ring) => ring.map(([x, z]) => [x, -z]);
+      const shape = flat(turned(points));
+      shape.holes = holes.map((hole) => new THREE.Path(turned(hole).map(([x, v]) => new THREE.Vector2(x, v))));
+      const geometry = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false });
+      add(geometry.rotateX(-Math.PI / 2).translate(0, y, 0), colour);
+    },
     /**
      * A closed tube through [x, y, z] points, `radii` one per point: a number, or [sideways, upward] for an oval.
      * Shaded smooth: limbs, bodies, tails, ribs of a dome.
