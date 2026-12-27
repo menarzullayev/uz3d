@@ -21,7 +21,7 @@ export default function screen(k, level) {
     k.box(4.2, 0.8, 0.012, WHITE, [0, low + h * 0.42, 0.176]);
     return;
   }
-  k.text('TOSHKENT', 0.74, WHITE, [0, low + h * 0.56, 0.186]);
+  k.text('TOŞKENT', 0.74, WHITE, [0, low + h * 0.56, 0.186]);
   // Two bands of eight-pointed stars, above and below the name.
   const star = Array.from({ length: 16 }, (_, i) => {
     const r = i % 2 ? 0.15 : 0.24;

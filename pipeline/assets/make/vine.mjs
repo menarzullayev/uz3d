@@ -11,10 +11,10 @@ const [WIDE, DEEP, HIGH] = [3, 2.4, 2.5];
 /** A number in 0..1 that is the same for the same leaf. */
 const at = (n) => Math.abs((Math.sin(n * 91.7) * 4375.85) % 1);
 
-/** A vine leaf, five points, seen from above and from below. */
-function leaf(k, size, colour, position, turn, tilt) {
-  const points = Array.from({ length: 5 }, (_, i) => {
-    const a = (i * Math.PI * 2) / 5;
+/** A vine leaf with so many corners, seen from above and from below. */
+function leaf(k, corners, size, colour, position, turn, tilt) {
+  const points = Array.from({ length: corners }, (_, i) => {
+    const a = (i * Math.PI * 2) / corners;
     return [Math.cos(a) * size, Math.sin(a) * size * 0.9];
   });
   const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
@@ -46,12 +46,13 @@ export default function vine(k, level) {
       level ? 3 : 6,
       TRUNK,
     );
-  // Far away fewer, larger leaves cover the same roof.
-  const count = level ? 26 : 110;
+  // Far away fewer, larger and simpler leaves cover the same roof.
+  const count = level ? 70 : 220;
   for (let i = 0; i < count; i++)
     leaf(
       k,
-      level ? 0.36 : 0.19,
+      level ? 3 : 5,
+      level ? 0.42 : 0.19,
       LEAF[i % LEAF.length],
       [(at(i) - 0.5) * (WIDE + 0.2), HIGH + 0.1 + at(i + 200) * 0.14, (at(i + 500) - 0.5) * (DEEP + 0.2)],
       at(i + 900) * 6.28,

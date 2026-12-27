@@ -2,7 +2,7 @@
   "code": "lm-chorsu",
   "kind": "landmark",
   "name": {
-    "uz": "Chorsu bozori gumbazi",
+    "uz": "Çorsu bozori gumbazi",
     "ru": "Купол базара Чорсу",
     "en": "Chorsu Bazaar dome"
   },
@@ -10,15 +10,15 @@
     "low": [
       {
         "path": "landmarks/lm-chorsu/low-0.glb",
-        "bytes": 60952,
-        "sha256": "5c0ea8385b621f433545c3ad03911d129d39f0dcaa44b5df3dac763de3d1a8dd",
-        "triangles": 7544
+        "bytes": 60868,
+        "sha256": "469e5ded1458eb1d8640210478c5574a57ee43d06051a45843d3e11ac092bdb4",
+        "triangles": 7540
       },
       {
         "path": "landmarks/lm-chorsu/low-1.glb",
-        "bytes": 33796,
-        "sha256": "589d21d840fa6a035355714ec871f6c5ea649306d4b4c13639dc03f2ed950213",
-        "triangles": 3480
+        "bytes": 33844,
+        "sha256": "58b9cda63a32e220c255bf8d6da0846b041100084889b201f775ba7dce74c66d",
+        "triangles": 3476
       },
       {
         "path": "landmarks/lm-chorsu/low-2.glb",
@@ -30,15 +30,15 @@
     "mid": [
       {
         "path": "landmarks/lm-chorsu/low-0.glb",
-        "bytes": 60952,
-        "sha256": "5c0ea8385b621f433545c3ad03911d129d39f0dcaa44b5df3dac763de3d1a8dd",
-        "triangles": 7544
+        "bytes": 60868,
+        "sha256": "469e5ded1458eb1d8640210478c5574a57ee43d06051a45843d3e11ac092bdb4",
+        "triangles": 7540
       },
       {
         "path": "landmarks/lm-chorsu/low-1.glb",
-        "bytes": 33796,
-        "sha256": "589d21d840fa6a035355714ec871f6c5ea649306d4b4c13639dc03f2ed950213",
-        "triangles": 3480
+        "bytes": 33844,
+        "sha256": "58b9cda63a32e220c255bf8d6da0846b041100084889b201f775ba7dce74c66d",
+        "triangles": 3476
       },
       {
         "path": "landmarks/lm-chorsu/low-2.glb",
@@ -50,15 +50,15 @@
     "high": [
       {
         "path": "landmarks/lm-chorsu/low-0.glb",
-        "bytes": 60952,
-        "sha256": "5c0ea8385b621f433545c3ad03911d129d39f0dcaa44b5df3dac763de3d1a8dd",
-        "triangles": 7544
+        "bytes": 60868,
+        "sha256": "469e5ded1458eb1d8640210478c5574a57ee43d06051a45843d3e11ac092bdb4",
+        "triangles": 7540
       },
       {
         "path": "landmarks/lm-chorsu/low-1.glb",
-        "bytes": 33796,
-        "sha256": "589d21d840fa6a035355714ec871f6c5ea649306d4b4c13639dc03f2ed950213",
-        "triangles": 3480
+        "bytes": 33844,
+        "sha256": "58b9cda63a32e220c255bf8d6da0846b041100084889b201f775ba7dce74c66d",
+        "triangles": 3476
       },
       {
         "path": "landmarks/lm-chorsu/low-2.glb",

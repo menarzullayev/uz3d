@@ -110,7 +110,7 @@
   "mat-paving-2": {
     "kind": "material",
     "name": {
-      "uz": "Yumaloq terilgan tosh",
+      "uz": "Yumaloq terilgan toş",
       "ru": "Брусчатка веером",
       "en": "Fan cobbles"
     },
@@ -1031,7 +1031,7 @@
   "mat-girih-2": {
     "kind": "material",
     "name": {
-      "uz": "Girih: to'rburchak to'r",
+      "uz": "Girih: törburçak tör",
       "ru": "Гирих: квадратная сеть",
       "en": "Girih: square net"
     },
@@ -1087,7 +1087,7 @@
   "mat-ganch": {
     "kind": "material",
     "name": {
-      "uz": "Ganch o'ymakorligi: yulduz",
+      "uz": "Ganç öymakorligi: yulduz",
       "ru": "Резной ганч: звёзды",
       "en": "Carved plaster: stars"
     },
@@ -1117,7 +1117,7 @@
   "mat-ganch-2": {
     "kind": "material",
     "name": {
-      "uz": "Ganch o'ymakorligi: islimi",
+      "uz": "Ganç öymakorligi: islimi",
       "ru": "Резной ганч: ислими",
       "en": "Carved plaster: scrolls"
     },
@@ -1144,7 +1144,7 @@
   "mat-islimi": {
     "kind": "material",
     "name": {
-      "uz": "Islimi naqsh",
+      "uz": "Islimi naqş",
       "ru": "Узор ислими",
       "en": "Islimi scrolls"
     },
@@ -1170,7 +1170,7 @@
   "mat-panjara": {
     "kind": "material",
     "name": {
-      "uz": "Panjara (yog'och to'r)",
+      "uz": "Panjara (yoğoç tör)",
       "ru": "Панджара (деревянная решётка)",
       "en": "Panjara lattice"
     },
@@ -1225,7 +1225,7 @@
   "mat-adras-2": {
     "kind": "material",
     "name": {
-      "uz": "Atlas (adras) ipagi: to'q",
+      "uz": "Atlas (adras) ipagi: töq",
       "ru": "Адрас: тёмный",
       "en": "Adras silk, dark"
     },

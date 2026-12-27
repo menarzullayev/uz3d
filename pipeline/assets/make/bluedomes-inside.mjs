@@ -334,7 +334,7 @@ function door(k, spec) {
   }
   for (const u of [-0.16, 0.16]) k.box(0.07, 0.22, 0.07, BRASS, on(0.07, FLOOR + 1.15, u), [0, turn, 0]);
   k.box(2.8, 0.45, 0.1, DARKWOOD, on(0.05, FLOOR + 3.3), [0, turn, 0]);
-  k.text('CHOYXONA', 0.28, '#f0d68a', on(0.112, FLOOR + 3.52), [0, turn, 0]);
+  k.text('ÇOYXONA', 0.28, '#f0d68a', on(0.112, FLOOR + 3.52), [0, turn, 0]);
 }
 
 /** One picture for all that is painted: the ceiling over the whole plan, a dome, two so'zana, light and wood. */

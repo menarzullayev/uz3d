@@ -1,6 +1,6 @@
 {
   "code": "temurids-inside",
-  "name": { "uz": "Temuriylar muzeyi ichi", "ru": "Внутри музея Темуридов", "en": "Inside the Temurids Museum" },
+  "name": { "uz": "Temuriylar muzeyi içi", "ru": "Внутри музея Темуридов", "en": "Inside the Temurids Museum" },
   "models": { "hall": "lm-temurids-inside" },
   "top": 33.51,
   "doors": [

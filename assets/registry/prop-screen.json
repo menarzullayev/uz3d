@@ -10,9 +10,9 @@
     "low": [
       {
         "path": "props/prop-screen/low-0.glb",
-        "bytes": 4368,
-        "sha256": "80ecf32a14391bd2ea4859f69c0d9d574abefa4233c2b63e286d76b782ee637f",
-        "triangles": 288
+        "bytes": 4360,
+        "sha256": "2636b3206258231622ad6a901e902cde3e85206b86a132b45cc05c8c51c8264a",
+        "triangles": 286
       },
       {
         "path": "props/prop-screen/low-1.glb",
@@ -30,9 +30,9 @@
     "mid": [
       {
         "path": "props/prop-screen/low-0.glb",
-        "bytes": 4368,
-        "sha256": "80ecf32a14391bd2ea4859f69c0d9d574abefa4233c2b63e286d76b782ee637f",
-        "triangles": 288
+        "bytes": 4360,
+        "sha256": "2636b3206258231622ad6a901e902cde3e85206b86a132b45cc05c8c51c8264a",
+        "triangles": 286
       },
       {
         "path": "props/prop-screen/low-1.glb",
@@ -50,9 +50,9 @@
     "high": [
       {
         "path": "props/prop-screen/low-0.glb",
-        "bytes": 4368,
-        "sha256": "80ecf32a14391bd2ea4859f69c0d9d574abefa4233c2b63e286d76b782ee637f",
-        "triangles": 288
+        "bytes": 4360,
+        "sha256": "2636b3206258231622ad6a901e902cde3e85206b86a132b45cc05c8c51c8264a",
+        "triangles": 286
       },
       {
         "path": "props/prop-screen/low-1.glb",

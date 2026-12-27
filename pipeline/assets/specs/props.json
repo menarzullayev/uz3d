@@ -389,7 +389,7 @@
   "prop-ustun": {
     "kind": "prop",
     "name": {
-      "uz": "O'ymakor yog'och ustun",
+      "uz": "Öymakor yoğoç ustun",
       "ru": "Резная деревянная колонна",
       "en": "Carved wooden column"
     },
@@ -425,7 +425,7 @@
   "prop-tapchan": {
     "kind": "prop",
     "name": {
-      "uz": "Tapchan",
+      "uz": "Tapçan",
       "ru": "Тапчан",
       "en": "Teahouse tapchan"
     },
@@ -443,7 +443,7 @@
   "prop-tapchan-2": {
     "kind": "prop",
     "name": {
-      "uz": "Soyabonli so'ri",
+      "uz": "Soyabonli söri",
       "ru": "Тапчан с навесом",
       "en": "Roofed tapchan"
     },
@@ -518,7 +518,7 @@
   "prop-cafe-2": {
     "kind": "prop",
     "name": {
-      "uz": "Yozgi kafe stoli, ko'k",
+      "uz": "Yozgi kafe stoli, kök",
       "ru": "Столик кафе, синий",
       "en": "Summer cafe table, blue"
     },
@@ -537,7 +537,7 @@
   "prop-cafe-3": {
     "kind": "prop",
     "name": {
-      "uz": "Yozgi kafe stoli, yashil",
+      "uz": "Yozgi kafe stoli, yaşil",
       "ru": "Столик кафе, зелёный",
       "en": "Summer cafe table, green"
     },
@@ -556,7 +556,7 @@
   "prop-playground": {
     "kind": "prop",
     "name": {
-      "uz": "Bolalar maydonchasi: arg'imchoq va sirpanchiq",
+      "uz": "Bolalar maydonçasi: arğimçoq va sirpançiq",
       "ru": "Площадка: качели и горка",
       "en": "Playground: swings and slide"
     },
@@ -575,7 +575,7 @@
   "prop-playground-2": {
     "kind": "prop",
     "name": {
-      "uz": "Bolalar maydonchasi: narvon va karusel",
+      "uz": "Bolalar maydonçasi: narvon va karusel",
       "ru": "Площадка: лазалка и карусель",
       "en": "Playground: frame and roundabout"
     },
@@ -630,7 +630,7 @@
   "prop-atm-2": {
     "kind": "prop",
     "name": {
-      "uz": "To'lov terminali",
+      "uz": "Tölov terminali",
       "ru": "Платёжный терминал",
       "en": "Payment terminal"
     },
@@ -649,7 +649,7 @@
   "prop-ev": {
     "kind": "prop",
     "name": {
-      "uz": "Zaryadlash bekati",
+      "uz": "Zaryadlaş bekati",
       "ru": "Зарядная станция",
       "en": "Charging point"
     },

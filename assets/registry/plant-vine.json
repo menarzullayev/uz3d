@@ -2,7 +2,7 @@
   "code": "plant-vine",
   "kind": "plant",
   "name": {
-    "uz": "Tok ishkom",
+    "uz": "Tok işkom",
     "ru": "Виноградная беседка",
     "en": "Vine arbour"
   },
@@ -10,43 +10,43 @@
     "low": [
       {
         "path": "plants/plant-vine/low-0.glb",
-        "bytes": 17552,
-        "sha256": "55f4fca49257e1ed8a5d77704bf2b2d1761a530cf3aed2cf463af9880d22f1f4",
-        "triangles": 1296
+        "bytes": 26424,
+        "sha256": "7315b74641b8784d89724d8d8eaaec10e23620b575b06ac12e5311e1c2f05a78",
+        "triangles": 1956
       },
       {
         "path": "plants/plant-vine/low-1.glb",
-        "bytes": 7052,
-        "sha256": "18cb140ef52600f5c745668584bc908bb01e3afdd6091a3e2892e563ad37ee4f",
-        "triangles": 396
+        "bytes": 8448,
+        "sha256": "a2247390ae311ece7d00df3b78dda37cfcd69780ca784627449154d987d5b354",
+        "triangles": 380
       }
     ],
     "mid": [
       {
         "path": "plants/plant-vine/low-0.glb",
-        "bytes": 17552,
-        "sha256": "55f4fca49257e1ed8a5d77704bf2b2d1761a530cf3aed2cf463af9880d22f1f4",
-        "triangles": 1296
+        "bytes": 26424,
+        "sha256": "7315b74641b8784d89724d8d8eaaec10e23620b575b06ac12e5311e1c2f05a78",
+        "triangles": 1956
       },
       {
         "path": "plants/plant-vine/low-1.glb",
-        "bytes": 7052,
-        "sha256": "18cb140ef52600f5c745668584bc908bb01e3afdd6091a3e2892e563ad37ee4f",
-        "triangles": 396
+        "bytes": 8448,
+        "sha256": "a2247390ae311ece7d00df3b78dda37cfcd69780ca784627449154d987d5b354",
+        "triangles": 380
       }
     ],
     "high": [
       {
         "path": "plants/plant-vine/low-0.glb",
-        "bytes": 17552,
-        "sha256": "55f4fca49257e1ed8a5d77704bf2b2d1761a530cf3aed2cf463af9880d22f1f4",
-        "triangles": 1296
+        "bytes": 26424,
+        "sha256": "7315b74641b8784d89724d8d8eaaec10e23620b575b06ac12e5311e1c2f05a78",
+        "triangles": 1956
       },
       {
         "path": "plants/plant-vine/low-1.glb",
-        "bytes": 7052,
-        "sha256": "18cb140ef52600f5c745668584bc908bb01e3afdd6091a3e2892e563ad37ee4f",
-        "triangles": 396
+        "bytes": 8448,
+        "sha256": "a2247390ae311ece7d00df3b78dda37cfcd69780ca784627449154d987d5b354",
+        "triangles": 380
       }
     ]
   },
