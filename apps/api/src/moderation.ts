@@ -48,6 +48,8 @@ const KINDS = ['warning', 'text_mute', 'voice_mute', 'trade_lock', 'suspension',
 const TIMED: readonly string[] = ['text_mute', 'voice_mute', 'trade_lock', 'suspension'];
 const OPEN = ['open', 'assigned'];
 const MOST_BLOCKS = 500;
+/** What one account may file about one player in a day: a quarrel is not to become a flood. */
+const MOST_ABOUT_ONE = 3;
 
 const CODE = z.string().regex(/^[0-9A-Z]{1,16}$/);
 // PostgreSQL keeps no zero byte in a text
@@ -126,6 +128,17 @@ export class Moderation {
             .where('id', '=', found.id)
             .execute();
       } else {
+        found = undefined;
+      }
+      const { n } = await q
+        .selectFrom('social.report')
+        .select(({ fn }) => fn.countAll<string>().as('n'))
+        .where('reporter_id', '=', s.account)
+        .where('target_account_id', '=', target)
+        .where(sql<boolean>`created_at > now() - interval '1 day'`)
+        .executeTakeFirstOrThrow();
+      if (Number(n) >= MOST_ABOUT_ONE) throw new HttpException('too many reports about this player', 429);
+      if (!found) {
         found = await q
           .insertInto('social.moderation_case')
           .values({ target_account_id: target, priority, due_at: due })
@@ -254,7 +267,15 @@ export class Moderation {
     if (!found || (await activeSanction(q, s.account))) throw new ForbiddenException();
   }
 
-  private audit(q: Kysely<Tables>, s: Session, action: string, subject: string, id: string, after: object, ip: string) {
+  private audit(
+    q: Kysely<Tables>,
+    s: Session,
+    action: string,
+    subject: string,
+    id: string | null,
+    after: object,
+    ip: string,
+  ) {
     return q
       .insertInto('iam.audit')
       .values({
@@ -268,8 +289,10 @@ export class Moderation {
       .execute();
   }
 
-  async cases(s: Session, state: string, page: number) {
+  async cases(s: Session, state: string, page: number, ip: string) {
     await this.may(this.db.q, s, 'moderation.read');
+    // looking is logged as well: these are other people's quarrels
+    await this.audit(this.db.q, s, 'moderation.list', 'moderation_case', null, { state, page }, ip);
     return (
       this.db.q
         .selectFrom('social.moderation_case as c')
@@ -304,8 +327,9 @@ export class Moderation {
     );
   }
 
-  async one(s: Session, id: string) {
+  async one(s: Session, id: string, ip: string) {
     await this.may(this.db.q, s, 'moderation.read');
+    await this.audit(this.db.q, s, 'moderation.view', 'moderation_case', id, {}, ip);
     const found = await this.db.q
       .selectFrom('social.moderation_case as c')
       .innerJoin('iam.account as a', 'a.id', 'c.target_account_id')
@@ -326,6 +350,8 @@ export class Moderation {
       .innerJoin('iam.account as a', 'a.id', 'r.reporter_id')
       .select(['r.subject', 'r.category', 'r.body', 'r.created_at as at', 'a.public_code as reporter'])
       .where('r.case_id', '=', id)
+      // as in the queue: a crowd of guests must not push what a signed-in player said out of sight
+      .orderBy(sql`a.state = 'guest'`)
       .orderBy('r.created_at')
       .limit(200)
       .execute();
@@ -370,8 +396,9 @@ export class Moderation {
     });
   }
 
-  async appeals(s: Session) {
+  async appeals(s: Session, ip: string) {
     await this.may(this.db.q, s, 'moderation.read');
+    await this.audit(this.db.q, s, 'moderation.list', 'appeal', null, {}, ip);
     return this.db.q
       .selectFrom('social.appeal as a')
       .innerJoin('social.sanction as s', 's.id', 'a.sanction_id')
@@ -482,14 +509,15 @@ export class ModerationController {
     @Current() s: Session,
     @Query('state', { schema: CASES }) state: string,
     @Query('page', { schema: PAGE }) page: number,
+    @Req() req: FastifyRequest,
   ) {
-    return this.moderation.cases(s, state, page);
+    return this.moderation.cases(s, state, page, req.ip);
   }
 
   @Get('mod/cases/:id')
   @Header('Cache-Control', 'no-store')
-  one(@Current() s: Session, @Param('id', ParseUUIDPipe) id: string) {
-    return this.moderation.one(s, id);
+  one(@Current() s: Session, @Param('id', ParseUUIDPipe) id: string, @Req() req: FastifyRequest) {
+    return this.moderation.one(s, id, req.ip);
   }
 
   @Post('mod/cases/:id')
@@ -505,8 +533,8 @@ export class ModerationController {
 
   @Get('mod/appeals')
   @Header('Cache-Control', 'no-store')
-  appeals(@Current() s: Session) {
-    return this.moderation.appeals(s);
+  appeals(@Current() s: Session, @Req() req: FastifyRequest) {
+    return this.moderation.appeals(s, req.ip);
   }
 
   @Post('mod/appeals/:id')

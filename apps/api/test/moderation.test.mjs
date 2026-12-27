@@ -166,16 +166,20 @@ test('a suspension: given by a moderator, no ticket, appealed, taken back', asyn
   assert.equal((await post(`/mod/appeals/${appeal.id}`, mod.token, { state: 'upheld' })).status, 409);
   assert.equal((await post('/game/ticket', bad.token)).status, 201);
   assert.equal((await caseOf(bad)).state, 'closed');
-  const audit = await rows('select action, actor_id from iam.audit where subject_id = any($1) order by at', [
+  const audit = await rows('select action, actor_id from iam.audit where subject_id = any($1) order by at, id', [
     [id, appeal.id],
   ]);
+  // the refused looks of others are not the moderator's; what the moderator looked at and did is all there
   assert.deepEqual(
-    audit.map((a) => [a.action, a.actor_id === mod.id]),
-    [
-      ['moderation.decide', true],
-      ['moderation.appeal', true],
-    ],
+    audit.map((a) => a.action),
+    ['moderation.view', 'moderation.decide', 'moderation.appeal'],
   );
+  assert.ok(audit.every((a) => a.actor_id === mod.id));
+  const listed = await rows(`select subject_kind from iam.audit where actor_id = $1 and action = 'moderation.list'`, [
+    mod.id,
+  ]);
+  assert.deepEqual(listed.map((l) => l.subject_kind).sort(), ['appeal', 'moderation_case']);
+  await assert.rejects(db.query('delete from iam.audit where actor_id = $1', [mod.id]), 'the log is not to be changed');
 });
 
 test('a moderator does not judge themselves, and reports that do not hold close the case', async () => {
@@ -239,4 +243,19 @@ test('the block list has an end, also for requests sent together', async () => {
   const more = [await guest(), await guest(), await guest()];
   const statuses = await Promise.all(more.map(async (m) => (await post(`/blocks/${m.code}`, a.token)).status));
   assert.deepEqual(statuses.sort(), [204, 409, 409]);
+});
+
+test('nobody floods one player with reports, and nothing tells a blocked player', async () => {
+  const [a, b] = [await guest(), await guest()];
+  const statuses = [];
+  for (const category of ['insult', 'spam', 'hate', 'threat', 'fraud'])
+    statuses.push((await report(a, b, category)).status);
+  assert.deepEqual(statuses, [201, 201, 201, 429, 429]);
+  assert.equal((await rows('select 1 from social.report where target_account_id = $1', [b.id])).length, 3);
+  assert.equal((await report(a, b, 'insult')).status, 201, 'what was already said is not counted again');
+
+  await post(`/blocks/${b.code}`, a.token);
+  assert.deepEqual((await call('/blocks', b.token)).body, []);
+  for (const route of ['/me', '/me/sanctions'])
+    assert.ok(!JSON.stringify((await call(route, b.token)).body).includes(a.code));
 });
