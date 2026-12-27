@@ -9,6 +9,8 @@
 //   --days=<n> with --weekly: how old is old enough (0.5 for every night)
 //   --accept   this speed is the new normal
 //   --no-save  measure only                                           --table    print the weekly table
+//   --pair <folder> compares another checkout (old) with this one (new): old, new, old, new, and the difference
+// A phone above 35 °C is waited for, up to five minutes.
 // Exit 0 is fine, 1 is below the floor of the goal, 2 is slower than it used to be.
 // It opens its own Chrome tab, touches no other, and removes the two adb port rules it made.
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -17,7 +19,7 @@ import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { append, judge, read, weekly } from './history.mjs';
+import { append, cooled, judge, paired, read, weekly } from './history.mjs';
 
 const root = path.resolve(process.env.UZ3D_ROOT ?? path.join(import.meta.dirname, '../..'));
 const web = path.join(root, 'apps/web');
@@ -140,6 +142,9 @@ const ABOUT = `({
 // A full screen held sideways, however the phone lies on the desk: the pixel count must not change between runs.
 const SCREEN = { width: 800, height: 360, deviceScaleFactor: 2, mobile: true };
 const args = process.argv.slice(2);
+// taken out first: its folder is not a query for the page
+const pairAt = args.indexOf('--pair');
+const old = pairAt < 0 ? undefined : args.splice(pairAt, 2)[1];
 const flag = (name) => args.includes(`--${name}`);
 const extra = args.filter((a) => !a.startsWith('--')).join('&');
 const drive = flag('drive');
@@ -158,6 +163,26 @@ const queryOf = (list) =>
 const query = queryOf(args);
 const history = read(file);
 
+if (pairAt >= 0) {
+  if (!old || !fs.existsSync(path.join(old, 'apps/web')))
+    throw new Error('--pair takes the folder of another checkout');
+  const rest = args.filter((a) => a !== '--weekly' && a !== '--no-save');
+  const report = paired((side) => {
+    console.log(`--- ${side}`);
+    // nothing is saved: these runs are for the comparison only
+    const run = spawnSync(process.execPath, [import.meta.filename, ...rest, '--no-save'], {
+      encoding: 'utf8',
+      env: { ...process.env, UZ3D_ROOT: side === 'old' ? old : root },
+      stdio: ['inherit', 'pipe', 'inherit'],
+    });
+    process.stdout.write(run.stdout ?? '');
+    const found = /([\d.]+) fps \(95% of frames within ([\d.]+) ms\)/.exec(run.stdout);
+    if (!found) throw new Error(`the ${side} run gave no numbers`);
+    return { fps: Number(found[1]), p95ms: Number(found[2]) };
+  });
+  console.log(report);
+  process.exit(0);
+}
 if (flag('table')) {
   console.log(weekly(history) || 'nothing measured yet');
   process.exit(0);
@@ -253,7 +278,8 @@ let device;
 let before;
 try {
   device = adb('shell', 'getprop', 'ro.product.model');
-  before = temperature();
+  // the port is held, so no other run warms the phone while this one waits
+  before = await cooled(temperature, sleep, console.log);
   // --no-rebind: a rule that leads elsewhere belongs to someone else and is neither taken over nor removed. One of
   // exactly our shape is what a killed run left: we hold the port, so no other run is alive.
   const left = adb('reverse', '--list').includes(`tcp:${PORT} tcp:${PORT}`);
