@@ -159,7 +159,11 @@ async function city(o: Parameters<typeof moderationFeature>[0]) {
       { name: 'probe', after: ['moderation'], start: (ctx) => void (asked = ctx.find('moderation')!) },
     ],
   });
-  return { s, blocked: (a: string, b: string) => asked.blocked(a, b) };
+  return {
+    s,
+    blocked: (a: string, b: string) => asked.blocked(a, b),
+    cut: (a: string, b: string) => asked.cut(a, b),
+  };
 }
 const block = async (a: string, b: string, code = '') => {
   await db.query('insert into iam.block (account_id, blocked_id, guest_code) values ($1, $2, $3)', [a, b, code]);
@@ -182,10 +186,10 @@ test('rules older than their time keep people apart, until they can be read agai
   const [a, b] = [await account(), await account()];
   const to = new URL(url);
   const lines = new Set<net.Socket>();
-  let cut = false;
+  let severed = false;
   // the way to the database, which can be cut
   const way = net.createServer((near) => {
-    if (cut) return void near.destroy();
+    if (severed) return void near.destroy();
     const far = net.connect(Number(to.port), to.hostname);
     for (const s of [near, far]) {
       lines.add(s);
@@ -196,17 +200,18 @@ test('rules older than their time keep people apart, until they can be read agai
   await new Promise<void>((ok) => way.listen(0, '127.0.0.1', ok));
   const through = new URL(url);
   through.port = String((way.address() as net.AddressInfo).port);
-  const { s, blocked } = await city({ url: through.href, everySeconds: 0.1, staleSeconds: 1 });
+  const { s, blocked, cut } = await city({ url: through.href, everySeconds: 0.1, staleSeconds: 1 });
   const one = await player(a, s.port);
   await player(b, s.port);
   await pause();
   assert.equal(blocked(a, b), false);
-  cut = true;
+  severed = true;
   for (const line of lines) line.destroy();
   await until(() => blocked(a, b), 'too old to trust', 4000);
+  assert.equal(cut(a, b), false, 'hidden, but no friendship is ended for what cannot be read');
   one.chat('anybody?');
   await one.error('muted');
-  cut = false;
+  severed = false;
   await until(() => !blocked(a, b), 'read again', 8000);
   await s.stop();
   way.close();
@@ -217,7 +222,7 @@ test('a blocked pair sees the car, not the name, number and code; nothing that w
     ...[await account(), await account(), await account()],
     ...[await account(), await account(), await account()],
   ];
-  const { s, blocked } = await city({ url, everySeconds: 0.1 });
+  const { s, blocked, cut } = await city({ url, everySeconds: 0.1 });
   // a blocks b by their code; c blocks d, then a guest, by the code of a visit; e blocks f, a friend, by such a code
   await db.query(`insert into social.friendship (requester_id, addressee_id, state) values ($1, $2, 'accepted')`, [
     e,
@@ -244,7 +249,9 @@ test('a blocked pair sees the car, not the name, number and code; nothing that w
   assert.deepEqual([await told(A, B), await told(B, A)], [none, none]);
   // the guest is not marked for whoever blocked them; they do not learn who the other is
   assert.deepEqual([await told(C, D), await told(D, C)], [all, none]);
-  assert.deepEqual([await told(E, F), await told(F, E), blocked(e, f)], [all, all, false]);
+  // a stored friend is hidden both ways, and the friendship is not ended: it would say whose code it was
+  assert.deepEqual([await told(E, F), await told(F, E), blocked(e, f), cut(e, f)], [none, none, true, false]);
+  assert.deepEqual([cut(a, b), cut(c, d)], [true, true]);
   await db.query('delete from iam.block where account_id = $1', [a]);
   await db.query(`select pg_notify('moderation', $1)`, [a]);
   await until(() => sees(B, A)?.name === 'x', 'told again once the block is gone');

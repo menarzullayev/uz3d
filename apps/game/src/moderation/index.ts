@@ -8,8 +8,10 @@ interface Rules {
   muted: boolean;
   /** Accounts this one does not want to meet. */
   blocked: Set<string>;
-  /** Of those, the ones blocked by their own code, not by the code of one visit of a guest. */
-  named: Set<string>;
+  /** Of those, the ones whose name this one is not told either: blocked by their own code, or a stored friend. */
+  unseen: Set<string>;
+  /** Of those, the ones a friendship ends with: blocked by their own code, or with no friendship stored. */
+  ends: Set<string>;
   /** When what is here was asked of the database, ms. */
   at: number;
 }
@@ -18,10 +20,10 @@ const BANS = ['suspension', 'permanent_ban'];
 declare module '../feature.ts' {
   interface GameServices {
     /**
-     * By account: whether either of the two has blocked the other. True too while that cannot be said, of anybody who
-     * is not playing for one: hide by it, never end a friendship by it.
+     * By account. `blocked`: either of the two has blocked the other; true too while that cannot be said, of anybody
+     * who is not playing for one: hide by it. `cut`: a block that has been read ends their friendship: end by this.
      */
-    moderation: { blocked(a: string, b: string): boolean };
+    moderation: { blocked(a: string, b: string): boolean; cut(a: string, b: string): boolean };
   }
 }
 
@@ -45,12 +47,13 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
          where account_id = any($1::uuid[]) and revoked_at is null and active @> now()`,
         [accounts],
       ),
-      // By the code of a visit, a block does not act on a friend: the friend gone silent and out of sight would say
-      // whose code it was. A friend is blocked by their own code.
-      pool.query<{ account_id: string; blocked_id: string; named: boolean }>(
-        `select account_id, blocked_id, guest_code = '' as named from iam.block b where account_id = any($1::uuid[])
-         and (guest_code = '' or not exists (select from social.friendship f
-           where (f.requester_id, f.addressee_id) in ((b.account_id, b.blocked_id), (b.blocked_id, b.account_id))))`,
+      // By the code of a visit a stored friendship is not ended, only hidden: a friend gone from the list would say
+      // whose code it was.
+      pool.query<{ account_id: string; blocked_id: string; named: boolean; friend: boolean }>(
+        `select account_id, blocked_id, guest_code = '' as named,
+           exists (select from social.friendship f
+             where (f.requester_id, f.addressee_id) in ((b.account_id, b.blocked_id), (b.blocked_id, b.account_id))) as friend
+         from iam.block b where account_id = any($1::uuid[])`,
         [accounts],
       ),
       // the owner has asked for the account to be removed: whoever still plays on it stops
@@ -63,7 +66,7 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
     const fresh = new Map<string, Rules>();
     for (const a of accounts)
       if (!((rules.get(a)?.at ?? 0) > at))
-        fresh.set(a, { banned: false, muted: false, blocked: new Set(), named: new Set(), at });
+        fresh.set(a, { banned: false, muted: false, blocked: new Set(), unseen: new Set(), ends: new Set(), at });
     for (const [a, r] of fresh) rules.set(a, r);
     for (const { account_id, kind } of sanctions.rows) {
       const r = fresh.get(account_id);
@@ -74,7 +77,8 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
     for (const b of blocks.rows) {
       const r = fresh.get(b.account_id);
       r?.blocked.add(b.blocked_id);
-      if (b.named) r?.named.add(b.blocked_id);
+      if (b.named || b.friend) r?.unseen.add(b.blocked_id);
+      if (b.named || !b.friend) r?.ends.add(b.blocked_id);
     }
     for (const { id } of gone.rows) {
       const r = fresh.get(id);
@@ -113,12 +117,13 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
     pool !== undefined && isAccount(account) && !(ctx.now() - (rules.get(account)?.at ?? -Infinity) < stale);
   const blocked = (a: string, b: string) =>
     unread(a) || unread(b) || !!rules.get(a)?.blocked.has(b) || !!rules.get(b)?.blocked.has(a);
+  const cut = (a: string, b: string) => !!rules.get(a)?.ends.has(b) || !!rules.get(b)?.ends.has(a);
 
   return {
     name: 'moderation',
     start(c) {
       ctx = c;
-      c.provide('moderation', { blocked });
+      c.provide('moderation', { blocked, cut });
       if (!o.url) return console.warn('DATABASE_URL is not set: bans, mutes and blocks are not applied');
       // without a limit one query that never answers would end the refreshing for good
       pool = new pg.Pool({ connectionString: o.url, max: 2, connectionTimeoutMillis: 3000, query_timeout: 3000 });
@@ -144,11 +149,11 @@ export function moderationFeature(o: { url?: string; everySeconds?: number; stal
       return !rules.get(from.account)?.muted && !blocked(from.account, to.account);
     },
     // Whether `to` is not told the name, number and code of `of`. Those of a guest are of one visit only, and leaving
-    // them out would mark every later visit; so would leaving out, to the blocker, who they blocked by a visit's code.
+    // them out would mark every later visit; so would leaving out, to the blocker, a stranger blocked by a visit's code.
     hides(of, to) {
       if (of.guest || !isAccount(of.account)) return false;
       if (unread(of.account) || unread(to.account)) return true;
-      return !!rules.get(of.account)?.blocked.has(to.account) || !!rules.get(to.account)?.named.has(of.account);
+      return !!rules.get(of.account)?.blocked.has(to.account) || !!rules.get(to.account)?.unseen.has(of.account);
     },
     tick(dt) {
       since += dt;

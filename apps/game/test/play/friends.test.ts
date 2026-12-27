@@ -34,7 +34,7 @@ test('a block hides at once, and a guest with a ticket makes no friendship that 
     store: (c: { friend?: string }) => c.friend && stored.push(c.friend),
   };
   const ctx = {
-    find: (name: string) => ({ saves, moderation: { blocked: () => blocked } })[name],
+    find: (name: string) => ({ saves, moderation: { blocked: () => blocked, cut: () => false } })[name],
     say: (id: number, m: { events: PlayEvent[] }) => said[id].push(...m.events) > 0,
     now: () => now,
   } as unknown as GameCtx;
