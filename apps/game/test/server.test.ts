@@ -134,6 +134,32 @@ test('two players see each other move, a teleport is refused, leaving is announc
   await until(() => server.world.bodies.size === 0, 'empty world');
 });
 
+test('who has left is in no later snapshot, though neighbours are looked up only now and then', async () => {
+  const a = await join();
+  // after the first tick, which looks up out of turn
+  await until(() => a.snapshot(), 'a first snapshot');
+  // a car put beside the player, and taken away as soon as the player is told of it: that was a tick that looked the
+  // neighbours up, so the two ticks after it go by the list kept from then
+  const car = server.world.add(12, 0.6, -20, 0, { name: '', kind: 'traffic', model: 'x' });
+  let after = 0;
+  let ghosts = 0;
+  let gone = false;
+  a.ws.addEventListener('message', (e) => {
+    const s = readSnapshot(e.data);
+    if (s && gone) {
+      after++;
+      if (s.others.some((o) => o.id === car.id)) ghosts++;
+    }
+    const m = readSlow(slowFromServer, e.data);
+    if (m?.type === 'seen' && m.list.some((l) => l.id === car.id)) server.world.remove(car.id);
+    if (m?.type === 'gone' && m.ids.includes(car.id)) gone = true;
+  });
+  await until(() => after >= 5, 'snapshots after the farewell');
+  assert.equal(ghosts, 0);
+  a.ws.close();
+  await until(() => server.world.bodies.size === 0, 'empty world');
+});
+
 test('the chosen car: others see model and paint, unknown models and a change on foot are refused', async () => {
   const a = await join();
   const b = await join();

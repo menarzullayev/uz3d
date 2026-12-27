@@ -112,3 +112,14 @@ test('a many-cornered outline answers as every one of its edges would', () => {
   for (let x = -260; x <= 260; x += 7)
     for (let z = -260; z <= 260; z += 7) assert.equal(at(x, z), slow(x, z), `${x} ${z}`);
 });
+
+test('nothing is planted within four metres of a metro entrance', () => {
+  const trees = [10, 10, 13, 10, 20, 10];
+  const at = plant(
+    [],
+    { areas: [], trees, entrances: [11, 10] },
+    () => false,
+    () => true,
+  ).map((t) => t.x);
+  assert.deepEqual(at, [20]);
+});
