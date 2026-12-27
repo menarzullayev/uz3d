@@ -56,6 +56,46 @@ const KINDS_WINTER = [
   ['doctor', 2],
 ] as const;
 export type Kind = (typeof KINDS_WINTER)[number][0];
+/** How the street is dressed: as usual, on a Friday at the time of the juma prayer, or on a holiday. */
+export type Dress = 'usual' | 'juma' | 'feast';
+type Shares = readonly (readonly [Kind, number])[];
+const DRESS: Record<Exclude<Dress, 'usual'>, [warm: Shares, winter: Shares]> = {
+  juma: [
+    [
+      ['man', 15],
+      ['man-doppi', 35],
+      ['elder-man', 20],
+      ['woman', 20],
+      ['woman-atlas', 5],
+      ['elder-woman', 5],
+    ],
+    [
+      ['man-winter', 25],
+      ['man-doppi', 25],
+      ['elder-man', 20],
+      ['woman-winter', 22],
+      ['elder-woman', 8],
+    ],
+  ],
+  feast: [
+    [
+      ['man', 12],
+      ['man-doppi', 28],
+      ['elder-man', 14],
+      ['woman', 12],
+      ['woman-atlas', 24],
+      ['elder-woman', 10],
+    ],
+    [
+      ['man-winter', 25],
+      ['man-doppi', 15],
+      ['elder-man', 15],
+      ['woman-winter', 22],
+      ['woman-atlas', 10],
+      ['elder-woman', 13],
+    ],
+  ],
+};
 
 /** Tashkent is UTC+5 all year. Winter is December, January and February there. */
 export function isWinter(ms: number) {
@@ -79,16 +119,17 @@ export function random(seed: number) {
   };
 }
 
-export function kindFor(r: number, winter = false): Kind {
+export function kindFor(r: number, winter = false, dress: Dress = 'usual'): Kind {
   let left = r * 100;
-  for (const [kind, share] of winter ? KINDS_WINTER : KINDS_WARM) if ((left -= share) < 0) return kind;
+  const shares: Shares = dress === 'usual' ? (winter ? KINDS_WINTER : KINDS_WARM) : DRESS[dress][winter ? 1 : 0];
+  for (const [kind, share] of shares) if ((left -= share) < 0) return kind;
   return 'man';
 }
 
-export function lookFor(seed: number, kind?: Kind, winter = false): Look {
+export function lookFor(seed: number, kind?: Kind, winter = false, dress: Dress = 'usual'): Look {
   const rnd = random(seed);
   const pick = (list: number[]) => list[Math.floor(rnd() * list.length)];
-  const k = kind ?? kindFor(rnd(), winter);
+  const k = kind ?? kindFor(rnd(), winter, dress);
   const elder = k === 'elder-man' || k === 'elder-woman';
   const doctorF = k === 'doctor' && rnd() < 0.6;
   const body: Body =
