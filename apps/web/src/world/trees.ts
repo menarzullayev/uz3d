@@ -15,7 +15,7 @@ const entries = new Map(
   ).map((entry) => [entry.code, entry]),
 );
 /** Trees of one kind per detail level, for each tier: what the graphics of such a device draws with ease. */
-const CAPS = { low: [6, 40, 800], mid: [25, 200, 2000], high: [60, 600, 6000] } as const;
+const CAPS = { low: [3, 20, 400], mid: [25, 200, 2000], high: [60, 600, 6000] } as const;
 /** Tree files asked for at a time: the tiles of the ground come first. */
 const AT_ONCE = 3;
 /** Milliseconds before a file that failed is asked for again. */
