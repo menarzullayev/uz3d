@@ -236,6 +236,11 @@ test('N goes in at a door and out again; inside there is no car to get into', ()
   g.press('KeyG');
   g.play(1);
   assert.equal(g.people.size, 1);
+  g.press('Digit3');
+  g.press('KeyN');
+  assert.equal(g.player.flags, 0, 'a door ends a gesture');
+  g.press('KeyN');
+  g.play(0.1);
   g.press('KeyW');
   g.play(6);
   g.press('KeyW', 'keyup');
@@ -300,8 +305,26 @@ test('keys 1 to 4 make gestures, which others are told of; walking off or gettin
   me().action = undefined;
   g.play(0.1);
   assert.equal(g.player.flags, 0);
+  g.press('Digit4');
+  g.press('Space');
+  g.play(0.2);
+  g.press('Space', 'keyup');
+  g.play(2);
+  assert.deepEqual([me().action, g.player.flags], [undefined, 0], 'a jump ends it');
   g.press('Digit1');
   g.press('KeyG');
   g.play(0.1);
   assert.equal(g.player.flags, 0);
+});
+
+test('one who sits on the ground gets up before getting into the car', () => {
+  const g = game();
+  g.press('KeyG');
+  g.play(2);
+  g.press('Digit3');
+  g.press('KeyG');
+  g.play(0.8);
+  assert.equal(g.people.size, 1, 'still getting up');
+  g.play(0.5);
+  assert.equal(g.people.size, 0);
 });

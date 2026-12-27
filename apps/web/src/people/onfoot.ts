@@ -1,6 +1,6 @@
 // Getting out of the car and walking: G (or the button at the top), W A S D, Shift runs, space jumps, N goes in or
 // out at the door of a place one can enter, 1 to 4 make gestures.
-import { Flag } from '@uz3d/core';
+import { Flag, Gesture } from '@uz3d/core';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
 // The services and events used here are declared by these.
@@ -144,7 +144,7 @@ export function startOnFoot(
   /** The protocol's number of what the person is doing, 0 for nothing. */
   let gesture = 0;
   function gesticulate(next: number) {
-    if (state !== 'foot' || !me || !w.grounded) return;
+    if (state !== 'foot' || !me || (next && !w.grounded)) return;
     gesture = next;
     me.action = GESTURES[next];
     wave.textContent = PICTURES[next];
@@ -176,6 +176,7 @@ export function startOnFoot(
     offer();
     if (!at) return;
     const { place, door } = at;
+    gesticulate(0);
     if (inside) {
       inside = undefined;
       const { x, z, yaw } = door.street;
@@ -278,7 +279,8 @@ export function startOnFoot(
       if (Math.hypot(w.x - spot.x, w.z - spot.z) > 2.5 || Math.abs(w.y - car.y) > 2) return;
       Object.assign(w, { x: spot.x, z: spot.z, yaw: spot.yaw, speed: 0, pace: 0 });
       me.action = 'drive';
-      wait = crowd.seconds(look.body, 'getin');
+      // One who sits on the ground gets up first.
+      wait = crowd.seconds(look.body, 'getin') + (gesture === Gesture.Sit ? crowd.seconds(look.body, 'riseground') : 0);
       state = 'entering';
       report();
     }
