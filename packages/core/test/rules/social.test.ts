@@ -232,6 +232,8 @@ test('an age said anew between visits parts friends of different groups', () => 
   m.pass(SOCIAL.every);
   assert.deepEqual(m.last(1, 'friends')?.list, []);
   assert.equal(m.give(1, 1000, 4), 'no-friend-near');
+  // Answered as for anybody who is no friend.
+  assert.equal(m.refused(1, { type: 'social', do: 'unfriend', id: 4 }), 'not-friends');
 });
 
 test('a request left unanswered is forgotten, and an old one takes nobody by surprise', () => {

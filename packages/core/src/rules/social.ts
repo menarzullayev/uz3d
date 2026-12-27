@@ -262,7 +262,8 @@ export function createSocial(
       else if (cmd.do === 'gift') why = gift(id, me, cmd.id, cmd.amount, now);
       else {
         const other = members.get(cmd.id);
-        if (!other || !tied(me, other) || blocked(me, other)) why = 'not-friends';
+        // Only one who is shown as a friend: any other answer would tell why they are not.
+        if (!other || !are(me, other)) why = 'not-friends';
         else {
           untie(me.player, other.player);
           if (!me.visitor && !other.visitor) o.store?.({ player: me.player, rows: [], unfriend: other.player });
