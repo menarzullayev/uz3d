@@ -340,6 +340,8 @@ export function startOnFoot(
       behind(want);
       ahead(gaze);
     } else {
+      /** How much closer than 2 m the wall behind has pushed the camera. */
+      let cramped = 0;
       if (inside) {
         // Back from the person as far as the first wall: the camera stays in the place.
         let [x, z] = [w.x, w.z];
@@ -349,15 +351,19 @@ export function startOnFoot(
           if (Math.hypot(qx - px, qz - pz) > 0.01) break;
           [x, z] = [px, pz];
         }
+        // A wall close behind, as just inside a door: a little higher and looking farther, into the hall.
+        cramped = Math.max(0, 2 - Math.hypot(x - w.x, z - w.z));
+        const high = w.y + 2.1 + cramped * 0.4;
         // Over the stairs behind, not under them.
         const stair = inside.solids.highest(x, z, w.y + 2.1);
-        want.set(x, Number.isFinite(stair) ? Math.max(w.y + 2.1, stair + 1) : w.y + 2.1, z);
+        want.set(x, Number.isFinite(stair) ? Math.max(high, stair + 1) : high, z);
       } else {
         const [x, z] = walls.push(w.x - Math.sin(w.look) * 4, w.z - Math.cos(w.look) * 4, 0.3);
         // Not inside the hill behind.
         want.set(x, Math.max(w.y + 2.1, solids.floor(x, z, w.y) + 1), z);
       }
-      gaze.set(w.x + Math.sin(w.look), w.y + 1.25, w.z + Math.cos(w.look));
+      const far = 1 + cramped * 2;
+      gaze.set(w.x + Math.sin(w.look) * far, w.y + 1.25, w.z + Math.cos(w.look) * far);
     }
     const near = cut ? 1 : 1 - Math.exp(-dt * 10);
     cut = false;
