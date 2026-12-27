@@ -7,7 +7,7 @@ ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 CI=1
 RUN corepack enable
 COPY . .
 RUN pnpm install --frozen-lockfile
-RUN VITE_GAME_URL=/ws VITE_API_URL=/api pnpm --filter @uz3d/web build && pnpm --filter @uz3d/api build && pnpm --filter @uz3d/panel build
+RUN VITE_GAME_URL=/ws VITE_API_URL=/api pnpm --filter @uz3d/web build && pnpm --filter @uz3d/api build && pnpm --filter @uz3d/panel build && node deploy/alone.ts apps/web/dist
 
 FROM build AS app
 ENV NODE_ENV=production UZ3D_ASSETS=/aktivlar GAME_SAVE_DIR=/saves
@@ -17,5 +17,8 @@ USER node
 FROM caddy:2-alpine AS web
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /app/apps/web/dist /srv
+# the page a phone opens to measure itself, driving as the phone tool does
+COPY deploy/check /srv/check
+COPY tools/phone/drive.js /srv/check/drive.js
 # the moderator's page, beside the game on the same origin
 COPY --from=build /app/apps/panel/dist /srv/panel
