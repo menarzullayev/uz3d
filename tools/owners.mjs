@@ -11,9 +11,10 @@ export function ownerOf(file) {
     for (const p of list) if (file.startsWith(p) && p.length > best[1]) best = [team, p.length];
   return best[0];
 }
+/** A folder ends with a slash, everything else is one file. */
+const open = (f) => map.everyone.some((p) => (p.endsWith('/') ? f.startsWith(p) : f === p));
 /** Files the team may not touch. */
-export const foreign = (team, files) =>
-  team === 'core' ? [] : files.filter((f) => !map.everyone.some((p) => f.startsWith(p)) && ownerOf(f) !== team);
+export const foreign = (team, files) => (team === 'core' ? [] : files.filter((f) => !open(f) && ownerOf(f) !== team));
 
 if (process.argv[2] === '--self-test') {
   const same = (a, b) => {
@@ -38,6 +39,7 @@ if (process.argv[2] === '--self-test') {
   );
   same(foreign('map', ['pipeline/city/a.py', 'pnpm-lock.yaml', 'db/x.sql', 'README.md']), ['db/x.sql', 'README.md']);
   same(foreign('core', ['db/x.sql']), []);
+  same(foreign('map', ['pnpm-lock.yaml.x', 'apps/web/package.json5']), ['pnpm-lock.yaml.x', 'apps/web/package.json5']);
   // texts are everybody's, the code around them is not
   same(foreign('play', ['packages/i18n/src/messages/uz.ts', 'packages/i18n/src/index.ts']), [
     'packages/i18n/src/index.ts',
