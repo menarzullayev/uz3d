@@ -1,7 +1,8 @@
 /**
  * Players who meet: two who stand together and both ask become friends and see each other on the way; friends beside
  * each other may give game money, within a day's limits; a job finished with a friend near pays a little more.
- * Under 18 and adults do not mix. Mirrors social.friendship and social.gift; money moves between the two wallets only.
+ * Under 18 and adults do not mix, and a block hides two people from each other. Mirrors social.friendship and
+ * social.gift; money moves between the two wallets only.
  */
 import { type Book, type Row, transfer } from './ledger.ts';
 import { levelOf, type Progress } from './level.ts';
@@ -32,7 +33,10 @@ interface Member {
   car: { x: number; z: number };
   progress: Progress;
   adult: boolean;
+  /** Nothing of theirs is kept, so no money crosses between them and an account. */
   guest: boolean;
+  /** A guest, with a ticket or without: a friendship with them lasts the visit, or a friend could follow them for days. */
+  visitor: boolean;
 }
 type Command = Extract<PlayCommand, { type: 'social' }>;
 interface Change {
@@ -49,7 +53,12 @@ const DAY = 86_400_000;
 export function createSocial(
   book: Book,
   members: ReadonlyMap<number, Member>,
-  o: { send(id: number, events: PlayEvent[]): void; store?(change: Change): void },
+  o: {
+    send(id: number, events: PlayEvent[]): void;
+    store?(change: Change): void;
+    /** Whether either has blocked the other. True too while that cannot be said: hide by it, end nothing by it. */
+    blocked?(a: string, b: string): boolean;
+  },
 ) {
   const friends = new Map<string, Set<string>>();
   /** Who has asked whom and waits, as `from>to`, with when. */
@@ -63,12 +72,15 @@ export function createSocial(
   let next = 0;
 
   const tied = (a: Member, b: Member) => friends.get(a.player)?.has(b.player) ?? false;
+  /** Not to be shown to each other. Asked every time: a block may be made in the middle of a visit. */
+  const hidden = (a: Member, b: Member) => o.blocked?.(a.player, b.player) ?? false;
   /** Friends who may act as such now: the age group is checked every time, it can be said anew between visits. */
-  const are = (a: Member, b: Member) => tied(a, b) && a.adult === b.adult;
+  const are = (a: Member, b: Member) => tied(a, b) && a.adult === b.adult && !hidden(a, b);
   const waiting = (from: Member, to: Member, now: number) =>
     now - (asked.get(`${from.player}>${to.player}`) ?? Number.NEGATIVE_INFINITY) < SOCIAL.askFor;
-  /** Somebody one could ask: of the same age group and not yet a friend. */
-  const stranger = (me: Member) => (other: Member) => other.adult === me.adult && !tied(me, other);
+  /** Somebody one could ask: of the same age group, not yet a friend and not blocked. */
+  const stranger = (me: Member) => (other: Member) =>
+    other.adult === me.adult && !tied(me, other) && !hidden(me, other);
   const tie = (a: string, b: string) => {
     for (const [x, y] of [
       [a, b],
@@ -161,8 +173,8 @@ export function createSocial(
     }
     asked.delete(`${other.player}>${me.player}`);
     tie(me.player, other.player);
-    // Kept only between two accounts: a guest is gone for good when they leave.
-    if (!me.guest && !other.guest) o.store?.({ player: me.player, rows: [], friend: other.player });
+    // Kept only between two who stay: a visitor is gone for good when they leave.
+    if (!me.visitor && !other.visitor) o.store?.({ player: me.player, rows: [], friend: other.player });
     for (const [to, member] of [
       [id, me],
       [there, other],
@@ -215,7 +227,7 @@ export function createSocial(
         if (!other || !tied(me, other)) why = 'not-friends';
         else {
           untie(me.player, other.player);
-          if (!me.guest && !other.guest) o.store?.({ player: me.player, rows: [], unfriend: other.player });
+          if (!me.visitor && !other.visitor) o.store?.({ player: me.player, rows: [], unfriend: other.player });
           tell(id, me, true);
           tell(cmd.id, other, true);
         }
@@ -244,7 +256,7 @@ export function createSocial(
       told.delete(id);
       if (!me) return;
       for (const key of asked.keys()) if (key.split('>').includes(me.player)) asked.delete(key);
-      if (!me.guest) return;
+      if (!me.visitor) return;
       for (const other of [...(friends.get(me.player) ?? [])]) untie(me.player, other);
       friends.delete(me.player);
     },

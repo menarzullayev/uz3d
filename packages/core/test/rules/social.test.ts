@@ -24,7 +24,10 @@ function meeting(o: { adults?: boolean[]; xp?: number; balance?: number } = {}) 
   const sent: Record<number, PlayEvent[]> = { 1: [], 2: [], 3: [], 4: [] };
   const stored: Change[] = [];
   let now = START;
+  /** Who has blocked whom, as `from>to`. */
+  const blocks = new Set<string>();
   const play = createPlay({
+    blocked: (a, b) => blocks.has(`${a}>${b}`) || blocks.has(`${b}>${a}`),
     streets: streetsOf([{ line: [0, 0, 100, 0] }]),
     send: (id, events) => sent[id].push(...events),
     store: (c) => stored.push(c),
@@ -32,14 +35,14 @@ function meeting(o: { adults?: boolean[]; xp?: number; balance?: number } = {}) 
     newId: () => 'job',
   });
   const cars: Car[] = [];
-  const join = (id: number, guest = false, friends?: string[]) => {
+  const join = (id: number, guest = false, friends?: string[], visitor = false) => {
     const car = { x: id * 5, z: 0, speed: 0, yaw: 0, moved: START };
     cars[id] = car;
     const progress = { ...newProgress(), xp: o.xp ?? xpFor(SOCIAL.giftLevel) };
     const adult = o.adults?.[id - 1] ?? true;
     // Every place is already found, so that nothing is earned by standing there.
     const album = { found: PLACES.map((p) => p.code), photos: [] };
-    play.join(id, `p${id}`, car, { balance: o.balance ?? 1_000_000, progress, album, guest, adult, friends });
+    play.join(id, `p${id}`, car, { balance: o.balance ?? 1_000_000, progress, album, guest, adult, friends, visitor });
   };
   for (const id of [1, 2, 3]) join(id);
   const say = (id: number, cmd: PlayCommand) => {
@@ -69,7 +72,7 @@ function meeting(o: { adults?: boolean[]; xp?: number; balance?: number } = {}) 
   const check = () => {
     for (const events of Object.values(sent)) for (const e of events) playEvent.parse(e);
   };
-  return { play, cars, say, last, refused, ask, give, befriend, balanceOf, pass, stored, sent, join, check };
+  return { play, cars, say, last, refused, ask, give, befriend, balanceOf, pass, stored, sent, join, check, blocks };
 }
 
 test('whoever stands near is noticed across any line the city is divided by', () => {
@@ -158,6 +161,57 @@ test('a request left unanswered is forgotten, and an old one takes nobody by sur
   m.ask(2);
   assert.equal(m.last(2, 'friend')?.state, 'asked', 'asks anew instead of accepting');
   assert.equal(m.last(1, 'friends')?.list.length ?? 0, 0);
+});
+
+test('a blocked friend gets no place in the very next message, both ways, and stays a friend on record', () => {
+  const m = meeting();
+  m.befriend();
+  const places = (id: number) => m.last(id, 'friends')?.list.map((f) => f.id);
+  m.blocks.add('p2>p1');
+  m.pass(SOCIAL.every);
+  assert.deepEqual([places(1), places(2)], [[], []]);
+  assert.equal(m.give(1, 1000), 'no-friend-near');
+  assert.equal(m.give(2, 1000), 'no-friend-near');
+  // Nothing tells that there is a block: asking answers as if nobody stood there, and the other hears nothing.
+  const heard = m.sent[1].length;
+  assert.deepEqual(m.ask(2), [{ type: 'refused', code: 'nobody-near' }]);
+  assert.equal(m.sent[1].length, heard);
+  // The same word is said of those whose blocks cannot be read yet, so it must end nothing by itself.
+  assert.ok(m.stored.every((c) => !c.unfriend));
+  m.blocks.clear();
+  m.pass(SOCIAL.every);
+  assert.deepEqual([places(1), places(2)], [[2], [1]]);
+});
+
+test('a block between asking and answering makes no friendship', () => {
+  const m = meeting();
+  m.cars[3].x = 500;
+  m.ask(1);
+  m.blocks.add('p2>p1');
+  assert.deepEqual(m.ask(2), [{ type: 'refused', code: 'nobody-near' }]);
+  assert.equal(m.stored.length, 0);
+});
+
+test('a guest with a ticket is a visitor: the friendship ends with the visit and is never stored', () => {
+  const m = meeting();
+  m.play.leave(2);
+  m.play.leave(3);
+  // A ticket gives a guest a saved state, so only `visitor` says they are a guest.
+  m.join(4, false, undefined, true);
+  m.cars[4].x = 6;
+  m.ask(1);
+  m.ask(4);
+  assert.deepEqual(
+    m.last(1, 'friends')?.list.map((f) => f.id),
+    [4],
+  );
+  assert.equal(m.stored.length, 0);
+  m.play.leave(4);
+  m.join(4, false, undefined, true);
+  m.cars[4].x = 6;
+  m.pass(SOCIAL.every);
+  assert.deepEqual(m.last(1, 'friends')?.list, []);
+  assert.deepEqual(m.ask(4), [{ type: 'friend', state: 'asked' }], 'asked anew, as strangers');
 });
 
 test('a friend near does not hide a stranger, and a gift goes to the one chosen', () => {
