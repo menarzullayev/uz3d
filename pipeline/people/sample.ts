@@ -3,6 +3,10 @@
 const MESHES = [
   ...['m_body', 'm_body_coat', 'm_doppi', 'm_chapan', 'f_body', 'f_body_long', 'f_body_coat', 'f_romol', 'f_koylak'],
   ...['m', 'f'].flatMap((body) => ['kurtka', 'telpak', 'nimcha', 'xalat'].map((layer) => `${body}_${layer}`)),
+  ...['boy7', 'boy11'].flatMap((body) => ['body', 'kurtka', 'telpak', 'doppi'].map((part) => `${body}_${part}`)),
+  ...['girl7', 'girl11'].flatMap((body) =>
+    ['body', 'kurtka', 'telpak', 'skirt', 'bib'].map((part) => `${body}_${part}`),
+  ),
 ];
 const CLIPS =
   'idle walk stroll phone jog run phonestand wave talk bow door sitdown sit standup getin drive getout jump dance sitground onground riseground'.split(
@@ -12,7 +16,9 @@ const WIDTH = 64;
 const BONES = 21;
 
 export function peopleSample(): Buffer {
-  const clips = ['m', 'f'].flatMap((body) => CLIPS.map((clip) => `${body}_${clip}`));
+  const clips = ['m', 'f', 'boy7', 'boy11', 'girl7', 'girl11'].flatMap((body) =>
+    CLIPS.map((clip) => `${body}_${clip}`),
+  );
   const anim = new Uint16Array(clips.length * WIDTH * 4);
   const one = 0x3c00; // 1.0 as a half float
   for (let row = 0; row < clips.length; row++)

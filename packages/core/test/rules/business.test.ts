@@ -121,3 +121,16 @@ test('an account whose business could not be kept may not open one', () => {
   assert.equal(market(100_000_000, [deed]).refused(1, open), 'not-yet');
   assert.equal(market(100_000_000, [deed], true).refused(1, open), undefined);
 });
+
+test('one owner runs three businesses at most, however many buildings they hold', () => {
+  const deed = (building: string) => ({ building, owner: 'p1', price: 500_000, boughtAt: START, collectedAt: START });
+  const m = market(100_000_000, ['a', 'b', 'c', 'd'].map(deed), true);
+  const at = (building: string) => ({ ...open, building }) as PlayCommand;
+  for (const id of ['a', 'b', 'c']) assert.equal(m.refused(1, at(id)), undefined);
+  const before = m.balanceOf(1);
+  assert.equal(m.refused(1, at('d')), 'too-many');
+  assert.equal(m.balanceOf(1), before);
+  // Selling one makes room.
+  m.say(1, { type: 'property', do: 'sell', building: 'a' });
+  assert.equal(m.refused(1, at('d')), undefined);
+});
