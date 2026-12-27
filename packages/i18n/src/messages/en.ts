@@ -360,6 +360,8 @@ export default {
   'play.refused.too-soon': 'Please wait a moment.',
   'play.refused.nothing-due': 'Nothing to collect right now: each building pays rent at most once an hour.',
   'play.business.open': '{kind}: open for {price} soum',
+  'play.business.count': 'Your businesses: {count} of {most}.',
+  'play.business.full': 'Your businesses: {count} of {most}. No more can be opened.',
   'play.business.empty': '{kind} is closed: no supplies. Staff: {staff}. In the till: {till} soum.',
   'play.business.state': '{kind}. Staff: {staff}. Supplies for {supplies} h. In the till: {till} soum.',
   'play.business.supply': 'Buy supplies for {hours} h: {price} soum',

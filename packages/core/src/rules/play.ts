@@ -398,6 +398,7 @@ export function createPlay(o: PlayOptions) {
       };
     }),
     limit: deedLimit(levelOf(seat.progress.xp)),
+    businesses: estate.owned(seat.player).filter((d) => d.business).length,
   });
 
   /**

@@ -358,6 +358,8 @@ export default {
   'play.refused.too-soon': 'Biroz kuting.',
   'play.refused.nothing-due': 'Hozirça yiğadigan daromad yöq: ijara har bir binodan soatiga bir marta olinadi.',
   'play.business.open': '{kind} oçiş: {price} söm',
+  'play.business.count': 'Bizneslaringiz: {count} / {most}.',
+  'play.business.full': 'Bizneslaringiz: {count} / {most}. Bundan köp oçib bölmaydi.',
   'play.business.empty': '{kind} işlamayapti: mahsulot yöq. Xodimlar: {staff}. Kassada: {till} söm.',
   'play.business.state': '{kind}. Xodimlar: {staff}. Mahsulot: {supplies} soatlik. Kassada: {till} söm.',
   'play.business.supply': 'Mahsulot oliş ({hours} soatlik): {price} söm',

@@ -85,8 +85,15 @@ export function createEstateCard(
             till: mine.till,
           })
         : '';
+    // At the most: say so, rather than offer what can only be refused.
+    const full = (estate?.businesses ?? 0) >= TRADE.most;
+    if (mine && !kind)
+      trading.textContent = t(full ? 'play.business.full' : 'play.business.count', {
+        count: estate?.businesses ?? 0,
+        most: TRADE.most,
+      });
     for (const o of opening) {
-      o.button.hidden = !mine || !!kind;
+      o.button.hidden = !mine || !!kind || full;
       o.button.textContent = t('play.business.open', {
         kind: t(`play.business.kind.${o.kind}`),
         price: BUSINESS[o.kind].setup,
@@ -133,7 +140,9 @@ export function createEstateCard(
     leading.hidden = !view?.near;
     leading.textContent = t('play.way.show');
     looking.textContent = t('play.property.look');
-    dealing.hidden = !view || view.owner === 'taken';
+    // No room for one more building: the count above says why there is nothing to press.
+    const noRoom = view?.owner === 'free' && !!estate && estate.owned.length >= estate.limit;
+    dealing.hidden = !view || view.owner === 'taken' || noRoom;
     const mine = view?.owner === 'mine';
     const asked = mine && sure.armed(view!.id, performance.now());
     dealing.textContent = view ? t(asked ? 'play.sure' : mine ? 'play.property.sell' : 'play.property.buy') : '';
