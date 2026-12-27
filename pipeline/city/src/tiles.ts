@@ -1,7 +1,7 @@
 /**
  * Cuts the city into the tiles of packages/core/src/tile.ts.
  *   pnpm --filter @uz3d/pipeline-city tiles
- * Reads terrain.*, buildings.ndjson and roads.json of <assets>/build/city, writes <assets>/city/<version>/ (drawn GLB
+ * Reads terrain.*, buildings.ndjson, roads.json and areas.json of <assets>/build/city, writes <assets>/city/<version>/ (drawn GLB
  * files of five levels, logic JSON of level 0), <assets>/city/manifest.json and <assets>/build/city/tiles.stats.json.
  */
 import fs from 'node:fs';
@@ -23,6 +23,8 @@ import {
   tileKey,
   tileLogic,
 } from '@uz3d/core';
+import type { Areas } from './areas.ts';
+import { areaMeshes } from './drape.ts';
 import { assets, project } from './env.ts';
 import { glb } from './glb.ts';
 import type { Graph } from './graph.ts';
@@ -311,6 +313,7 @@ async function main() {
     input: fs.createReadStream(path.join(build, 'buildings.ndjson')),
   }))
     if (line) buildings.push(JSON.parse(line));
+  const { areas } = JSON.parse(fs.readFileSync(path.join(build, 'areas.json'), 'utf8')) as Areas;
   const graph = JSON.parse(fs.readFileSync(path.join(build, 'roads.json'), 'utf8')) as Graph & { roads: Road[] };
   const { roads } = graph;
 
@@ -320,7 +323,7 @@ async function main() {
     ?.date.replaceAll('-', '')
     .slice(2);
   // The number at the end changes when the format of the files does; new data brings a new date.
-  const version = `tas-${day}-3`;
+  const version = `tas-${day}-4`;
   const city = path.join(assets, 'city');
   // Built aside and swapped in at the end, so that a run that fails leaves the version in use as it was.
   const aside = `${version}.tmp`;
@@ -336,6 +339,7 @@ async function main() {
   let done = 0;
   let last = 0;
   const spans = roads.map((r) => extent(r.line));
+  const flatSpans = areas.map((a) => extent(a.rings[0]));
   for (let level = 0; level < LEVELS; level++) {
     const byTile = new Map<string, Building[]>();
     for (const b of buildings) {
@@ -355,11 +359,18 @@ async function main() {
         level,
         graph.zebras.filter(([x]) => near([x, x])),
       );
+      const flats = areaMeshes(
+        grid,
+        areas.filter((_, i) => near(flatSpans[i])),
+        level,
+      );
       for (const t of tilesOver(grid, level)) {
         if (tileBounds(t).x < west || tileBounds(t).x >= west + STRIP) continue;
         const key = tileKey(t);
         const meshes: [Layer, Mesh | undefined][] = [
           ['terrain', terrainMesh(grid, t)],
+          // Water, green ground and parking share one layer: flat areas over the ground.
+          ['water', flats.get(key)],
           ['roads', streets.get(`roads ${key}`)],
           ['underground', streets.get(`underground ${key}`)],
         ];
