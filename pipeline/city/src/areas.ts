@@ -9,7 +9,7 @@ import readline from 'node:readline';
 import { toWorld } from '@uz3d/core';
 import { assets, docker, sourceFile } from './env.ts';
 import { sides } from './mesh.ts';
-import { fromCyrillic, newLatin } from './names.ts';
+import { mapped, written } from './names.ts';
 
 export type AreaKind = 'water' | 'grass' | 'wood' | 'parking' | 'pitch' | 'paved';
 export interface Area {
@@ -27,8 +27,8 @@ export interface Areas {
   entrances?: number[];
   /** [x, z, ...] of the street lamps the map has. */
   lamps?: number[];
-  /** [x, z, name] of the shops and services that have a name. */
-  shops?: [number, number, string][];
+  /** [x, z, name, open all night: 1 or 0] of the shops and services that have a name. */
+  shops?: [number, number, string, number][];
 }
 
 /** Width of a water course that says nothing about itself, metres. */
@@ -55,18 +55,17 @@ const kindOf = (t: Record<string, string>): AreaKind | undefined => {
 };
 
 /** What kinds of place hang a sign: every shop, and the services one walks in from the street. */
-const SERVICES = /^(restaurant|cafe|fast_food|pharmacy|bank|bar|pub|clinic|dentist)$/;
+const SERVICES = /^(restaurant|cafe|fast_food|pharmacy|bank|clinic|dentist)$/;
+/** The game is open from 12 years: these hang no sign, and neither do bars and pubs (not among the services). */
+const GROWN = /^(alcohol|wine|tobacco|e-cigarette|erotic|lottery|bookmaker|gambling|weapons)$/;
 
 /** The words on the sign of a shop: a brand as it writes itself, any other name in the 2026 alphabet. */
 function signName(tags: Record<string, string>) {
   if (!(tags.shop || SERVICES.test(tags.amenity ?? ''))) return;
-  const cyrillic = (s: string) => /\p{Script=Cyrillic}/u.test(s);
-  if (tags.brand && tags.name && !cyrillic(tags.name)) return tags.name.trim();
-  const given = [tags['name:uz'], tags.name].filter(Boolean) as string[];
-  const name = (given.find((s) => !cyrillic(s)) ?? given[0])?.replace(/^(uz|ru|en):\s*/, '');
-  if (!name) return;
-  const spelt = newLatin(name);
-  return (cyrillic(spelt) ? fromCyrillic(spelt) : spelt).trim();
+  if (/^(bar|pub)$/.test(tags.amenity ?? '') || tags.shop?.split(';').some((kind) => GROWN.test(kind.trim()))) return;
+  if (tags.brand && tags.name && !/\p{Script=Cyrillic}/u.test(tags.name)) return tags.name.trim();
+  const name = mapped(tags);
+  return name ? written(name).trim() : undefined;
 }
 
 const round = (v: number) => Math.round(v * 100) / 100;
@@ -88,7 +87,7 @@ export function read(line: string, out: Areas) {
       type === 'Point' ? [coordinates] : (type === 'Polygon' ? coordinates[0] : coordinates[0][0]).slice(0, -1);
     const at = flat(ring, false);
     const mean = (odd: number) => round(at.reduce((sum, v, i) => (i % 2 === odd ? sum + v : sum), 0) / ring.length);
-    (out.shops ??= []).push([mean(0), mean(1), sign]);
+    (out.shops ??= []).push([mean(0), mean(1), sign, tags.amenity === 'pharmacy' ? 1 : 0]);
   }
   if (type === 'Point') {
     if (tags.natural === 'tree') out.trees.push(...flat([coordinates], false));
@@ -152,7 +151,7 @@ async function main() {
     'n/railway=subway_entrance',
     'n/highway=street_lamp',
     'nwr/shop',
-    'nw/amenity=restaurant,cafe,fast_food,pharmacy,bank,bar,pub,clinic,dentist',
+    'nw/amenity=restaurant,cafe,fast_food,pharmacy,bank,clinic,dentist',
     'w/waterway=riverbank,river,canal,stream,ditch,drain',
   ];
   docker(work, [

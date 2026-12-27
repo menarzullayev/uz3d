@@ -12,6 +12,8 @@ const [ACROSS, DOWN] = [4, 32];
 const [WIDE, TALL] = [256, 32];
 /** Height of a board, metres. */
 const BOARD = 0.7;
+/** Between these hours only what is open all night stays lit. */
+const [SHUT, OPEN] = [23, 7];
 /** Signs lettered a frame: more would be seen as a stutter. */
 const A_FRAME = 4;
 const COLOURS = ['#1d5c9e', '#9e2f2f', '#2a7249', '#5e3b8f', '#8a6410', '#2f3742'];
@@ -48,11 +50,33 @@ export function startSigns(ctx: Ctx, assets: string, version: string) {
   const slots: (Sign | undefined)[] = new Array(ACROSS * DOWN);
   const positions = new THREE.BufferAttribute(new Float32Array(slots.length * 12), 3);
   const uvs = new THREE.BufferAttribute(new Float32Array(slots.length * 8), 2);
+  const normals = new THREE.BufferAttribute(new Float32Array(slots.length * 12), 3);
+  /** 1 on the corners of a board that is lit all night. */
+  const nights = new THREE.BufferAttribute(new Float32Array(slots.length * 4), 1);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', positions);
   geometry.setAttribute('uv', uvs);
+  geometry.setAttribute('normal', normals);
+  geometry.setAttribute('_night', nights);
   geometry.setIndex([...slots.keys()].flatMap((i) => [0, 1, 2, 0, 2, 3].map((corner) => i * 4 + corner)));
-  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map: atlas, color: 0xdddddd }));
+  // By day a board is lit as the wall behind it; after dark it shines by itself, unless the shop has shut.
+  const material = new THREE.MeshLambertMaterial({ map: atlas, color: 0xdddddd });
+  const late = { value: 0 };
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.dark = ctx.stage.day.dark;
+    shader.uniforms.late = late;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float _night; varying float vNight;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvNight = _night;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float dark; uniform float late; varying float vNight;')
+      .replace(
+        '#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * dark * mix(1.0, vNight, late);',
+      );
+  };
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.receiveShadow = quality.tier !== 'low';
   // The boards stand all around: a sphere around them all says nothing.
   mesh.frustumCulled = false;
   scene.add(mesh);
@@ -62,7 +86,10 @@ export function startSigns(ctx: Ctx, assets: string, version: string) {
     const sign = slots[i];
     const corners = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     if (sign) {
-      const [x, y, z, nx, nz, width, name] = sign;
+      const [x, y, z, nx, nz, width, name, night] = sign;
+      normals.array.set([nx, 0, nz, nx, 0, nz, nx, 0, nz, nx, 0, nz], i * 12);
+      nights.array.fill(night, i * 4, i * 4 + 4);
+      normals.needsUpdate = nights.needsUpdate = true;
       // As much of the slot as has the shape of the board, so that the letters are not squeezed.
       const px = Math.min(wide, Math.round((tall * width) / BOARD));
       const hash = [...name].reduce((h, letter) => (h * 31 + letter.charCodeAt(0)) >>> 0, 0);
@@ -106,6 +133,8 @@ export function startSigns(ctx: Ctx, assets: string, version: string) {
   const last = new THREE.Vector2(Infinity, Infinity);
   const waiting = new Set<number>();
   return () => {
+    const { hour } = ctx.stage.day;
+    late.value = hour >= SHUT || hour < OPEN ? 1 : 0;
     const { x, z } = camera.position;
     if (signs.length && Math.hypot(x - last.x, z - last.y) > range / 20) {
       last.set(x, z);

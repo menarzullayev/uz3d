@@ -71,8 +71,16 @@ test('a shop keeps its name for the sign: a brand as it writes itself, the rest 
   read(feature('Point', [69.28, 41.31], { shop: 'car', name: 'Chevrolet', brand: 'Chevrolet' }), out);
   read(feature('Point', [69.28, 41.31], { amenity: 'pharmacy', name: 'Дори дармон' }), out);
   read(feature('Point', [69.28, 41.31], { amenity: 'school', name: 'Maktab' }), out);
+  // Nothing for grown-ups: the game is open from 12.
+  read(feature('Point', [69.28, 41.31], { amenity: 'bar', name: 'Bar' }), out);
+  read(feature('Point', [69.28, 41.31], { shop: 'convenience;tobacco', name: 'Tamaki' }), out);
+  read(feature('Point', [69.28, 41.31], { shop: 'alcohol', name: 'Vino' }), out);
   assert.deepEqual(
     out.shops?.map((s) => s[2]),
     ['Çorsu savdo', 'Chevrolet', 'Dori darmon'],
+  );
+  assert.deepEqual(
+    out.shops?.map((s) => s[3]),
+    [0, 0, 1],
   );
 });

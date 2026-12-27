@@ -5,8 +5,17 @@
 import type { Building } from './merge.ts';
 import { area, contains } from './shapes.ts';
 
-/** The middle of the sign, the way it looks (on the map), its width in metres, and the name. */
-export type Sign = [x: number, y: number, z: number, nx: number, nz: number, width: number, name: string];
+/** The middle of the sign, the way it looks (on the map), its width in metres, the name, and 1 if lit all night. */
+export type Sign = [
+  x: number,
+  y: number,
+  z: number,
+  nx: number,
+  nz: number,
+  width: number,
+  name: string,
+  night: number,
+];
 
 /** A shop stands this far from the wall its sign is on, at most. */
 const REACH = 25;
@@ -68,9 +77,9 @@ function room(wall: Wall, want: number, width: number) {
 // Never -0.
 const round = (v: number) => Math.round(v * 100) / 100 || 0;
 
-/** `shops` are [x, z, name]; `ways` are the lines people walk or drive along, [x, z, ...]. */
+/** `shops` are [x, z, name, night]; `ways` are the lines people walk or drive along, [x, z, ...]. */
 export function hang(
-  shops: [number, number, string][],
+  shops: [number, number, string, number][],
   buildings: Building[],
   ways: number[][],
   ground: (x: number, z: number) => number,
@@ -114,7 +123,7 @@ export function hang(
   };
 
   const signs: Sign[] = [];
-  for (const [x, z, name] of shops) {
+  for (const [x, z, name, night] of shops) {
     const near: [score: number, wall: Wall, along: number][] = [];
     for (const wall of walls.near(x, z, REACH)) {
       const { ax, az, ux, uz, nx, nz, length } = wall;
@@ -139,7 +148,7 @@ export function hang(
       if ([...houses.near(ox, oz, 2)].some((b) => b !== building && !b.from && contains(b.rings, ox, oz))) continue;
       wall.taken.push([t - width / 2, t + width / 2]);
       const above = Math.min(Math.max(building.base, ground(px, pz)) + 3, building.base + building.height - 0.45);
-      signs.push([round(px), round(above), round(pz), round(nx), round(nz), round(width), name]);
+      signs.push([round(px), round(above), round(pz), round(nx), round(nz), round(width), name, night]);
       break;
     }
   }
