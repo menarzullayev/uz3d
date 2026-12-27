@@ -175,7 +175,11 @@ export function startHud(
     const player = ctx.find('player');
     const around = player ? nearby(link?.others() ?? [], player.position.x, player.position.z, player.yaw) : [];
     const who = spoke(m, around, windows.recall);
-    if (!who) return chat.hear(translate(lang, 'chat.someone'), text);
+    // a message that carries a name is never from just "somebody": an empty one is a guest's
+    if (!who) {
+      const unnamed = translate(lang, m.name === undefined ? 'chat.someone' : 'chat.guest');
+      return chat.hear(m.name || unnamed, text);
+    }
     const name = called(who.name, who.code, translate(lang, 'chat.guest'));
     if (!who.code || !ctx.find('account')) return chat.hear(name, text);
     // as they were when they spoke: one who drove off can still be reported
