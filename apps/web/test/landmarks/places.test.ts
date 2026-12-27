@@ -203,6 +203,7 @@ test('at every door one stands on a floor, clear of the walls', () => {
     read('chorsu-inside'),
     read('temurids-inside'),
     read('tsum-inside'),
+    read('navoi-inside'),
   ])
     for (const { inside } of each.doors) {
       const solids = solidsFrom(inside.y, each);
@@ -277,4 +278,23 @@ test('TsUM: in at the door, up the escalator and round the gallery; the counter 
   const ground = solidsFrom(inside.y, hall);
   go(by, ground, at(0, 9), 10);
   assert.ok(go(by, ground, at(0, 17), 10) > 2, 'the counter in the middle stops the walker');
+});
+
+test('from the steps of the Navoiy theatre through the foyer into the stalls', () => {
+  const theatre = read('navoi-inside');
+  const angle = (-110.31 * Math.PI) / 180;
+  const at = (u: number, v: number): [number, number] => [
+    -732.4 + Math.cos(angle) * u + Math.sin(angle) * v,
+    216 - Math.sin(angle) * u + Math.cos(angle) * v,
+  ];
+  const floor = theatre.doors[0].inside.y;
+  const solids = solidsFrom(floor - 0.6, theatre);
+  const [x, z] = at(0, 8.5);
+  const w = walker(x, floor - 0.6, z, 0);
+  w.grounded = true;
+  assert.ok(go(w, solids, at(0, -30)) <= 0.25, 'into the stalls');
+  assert.ok(Math.abs(w.y - floor) < 0.05, `on the theatre floor, not at ${w.y}`);
+  assert.ok(go(w, solids, at(-6, -30), 10) > 4, 'the seats stop the walker');
+  go(w, solids, at(0, -30), 10);
+  assert.ok(go(w, solids, at(0, -50), 20) > 5, 'and so does the pit before the stage');
 });
