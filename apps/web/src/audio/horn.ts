@@ -8,6 +8,8 @@ export const LONGEST = 3;
 export const HEARD = 90;
 /** Seconds a blow lasts that no finger holds. */
 const TAP = 0.6;
+/** The shortest a press sounds: a tap quicker than a slow phone's frame must not be lost. */
+const SHORT = 0.25;
 
 export function createHorn() {
   let held = false;
@@ -18,6 +20,7 @@ export function createHorn() {
       held = true;
     },
     release() {
+      if (held) tap = Math.max(tap, SHORT - sounded);
       held = false;
     },
     /** From a keyboard's Enter or a screen reader, which hold nothing down. */
@@ -52,7 +55,8 @@ export function createOthersHorns() {
     const sounding = new Map<number, number>();
     let loud = 0;
     for (const o of others) {
-      if (!(o.flags & Flag.Horn)) continue;
+      // on foot the same bits say which gesture is made (protocol.ts), and two of them have the horn's bit
+      if (!(o.flags & Flag.Horn) || o.flags & Flag.OnFoot) continue;
       const long = (since.get(o.id) ?? 0) + dt;
       sounding.set(o.id, long);
       // half a second over: what arrives over the network is stretched a little

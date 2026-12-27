@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Flag } from '@uz3d/core';
+import { Flag, Gesture } from '@uz3d/core';
 import { createHorn, createOthersHorns, HEARD, LONGEST } from '../../src/audio/horn.ts';
 
 const seconds = (horn: ReturnType<typeof createHorn>, s: number, driving = true) => {
@@ -17,6 +17,10 @@ test('it sounds while held, falls silent when leant on, and blows again once let
   assert.equal(seconds(horn, 1), 0);
   horn.release();
   assert.equal(seconds(horn, 0.1), 0);
+  // pressed and let go between two frames
+  horn.press();
+  horn.release();
+  assert.ok(seconds(horn, 1) >= 0.2);
   horn.press();
   assert.equal(seconds(horn, 1), 1);
 });
@@ -36,6 +40,8 @@ test('the nearest horn is the loudest, a far one and a silent car are not heard,
   const car = (id: number, x: number, flags: number = Flag.Horn) => ({ id, x, z: 0, flags });
   assert.equal(others([car(1, HEARD / 2), car(2, HEARD / 4)], 0, 0, 0.1), 0.75);
   assert.equal(others([car(1, HEARD + 1), car(2, 0, Flag.Brake)], 0, 0, 0.1), 0);
+  // somebody on foot who bows or sits is not honking
+  assert.equal(others([car(4, 0, Flag.OnFoot | Gesture.Bow), car(5, 0, Flag.OnFoot | Gesture.Sit)], 0, 0, 0.1), 0);
   for (let i = 0; i < 40; i++) others([car(3, 0)], 0, 0, 0.1);
   assert.equal(others([car(3, 0)], 0, 0, 0.1), 0);
   others([car(3, 0, 0)], 0, 0, 0.1);

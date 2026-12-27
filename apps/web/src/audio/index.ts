@@ -96,8 +96,9 @@ const audio: Feature = {
     const button = document.getElementById('horn');
     // held by a thumb, the second one too, while the first drives
     button?.addEventListener('pointerdown', (e) => {
-      button.setPointerCapture(e.pointerId);
+      // first: a screen reader's made-up pointer cannot be captured, and that throws
       horn.press();
+      button.setPointerCapture(e.pointerId);
     });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
       button?.addEventListener(type, () => horn.release());
