@@ -1,5 +1,6 @@
 // The ground between the roads: patches of soil, dry grass and gravel, and the grain of art's ground atlas, over the
-// one colour pipeline/city paints each kind of ground with. A weak phone gets the patches without the pictures.
+// one colour pipeline/city paints each kind of ground with; paved squares and paths are laid in slabs, drawn here. A
+// weak phone gets the patches and the slabs without the pictures.
 import type { AssetEntry } from '@uz3d/core';
 import * as THREE from 'three';
 import registry from '../../../../assets/registry/mat-atlas-ground.json' with { type: 'json' };
@@ -12,9 +13,9 @@ export const linear = (hex: string) =>
 /** As pipeline/city paints them (mesh.ts and drape.ts); water, parking and asphalt stay as they are. */
 const KINDS = { EARTH: '8f8a74', GRASS: '6f8a4a', WOOD: '4f6b38', PAVED: 'b0ab9e', PATH: 'a59c8f' };
 /** The cells of the atlas, in the order the shader asks for them. */
-const CELLS = ['mat-ground-2', 'mat-ground-3', 'mat-ground-4', 'mat-paving'];
+const CELLS = ['mat-ground-2', 'mat-ground-3', 'mat-ground-4'];
 
-const HEAD = `uniform sampler2D soilMap; uniform float soilReady; uniform vec4 soilCells[4]; uniform vec3 soilGrid;
+const HEAD = `uniform sampler2D soilMap; uniform float soilReady; uniform vec4 soilCells[3]; uniform vec3 soilGrid;
 uniform sampler2D soilDice;
 varying vec2 vPlace;
 ${Object.entries(KINDS)
@@ -36,6 +37,14 @@ vec3 weave(vec4 cell, vec2 dx, vec2 dy) {
   // Far off the repeat would show as rows: the patches alone go on there.
   float near = 1.0 - smoothstep(0.04, 0.25, max(length(dx), length(dy))); // metres a pixel
   return mix(vec3(1.0), clamp(textureGrad(soilMap, uv, dx * one, dy * one).rgb / max(mean, vec3(0.02)), 0.4, 1.8), near);
+}
+// Slabs of half a metre with straight joints, each a shade of its own; gone before they would shimmer.
+float slabs(vec2 dx, vec2 dy) {
+  vec2 p = vPlace * 2.0, edge = abs(fract(p) - 0.5);
+  float pixel = max(length(dx), length(dy)); // metres a pixel
+  float joint = smoothstep(0.48 - pixel, 0.48 + pixel, max(edge.x, edge.y));
+  float shade = textureGrad(soilDice, (floor(p) + 0.5) / 64.0, dx / 32.0, dy / 32.0).a - 0.5;
+  return 1.0 + (1.0 - smoothstep(0.02, 0.12, pixel)) * (0.1 * shade - 0.16 * joint);
 }`;
 
 // Roads have uv: they are left to the road material.
@@ -56,8 +65,7 @@ const BODY = `if (vUv.x + vUv.y < 1e-4) {
     diffuseColor.rgb *= mix(vec3(0.82, 0.88, 0.8), vec3(1.22, 1.12, 0.9), patches * 0.6 + wide * 0.4) * (1.0 + 0.3 * grain);
     diffuseColor.rgb *= weave(soilCells[0], dx, dy);
   } else if (paintedAs(PAVED) || paintedAs(PATH)) {
-    diffuseColor.rgb *= 0.9 + 0.12 * patches + 0.08 * wide + 0.14 * grain;
-    diffuseColor.rgb *= mix(vec3(1.0), weave(soilCells[3], dx, dy), 0.8);
+    diffuseColor.rgb *= (0.94 + 0.07 * patches + 0.05 * wide) * slabs(dx, dy);
   }
 }`;
 
