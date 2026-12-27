@@ -70,17 +70,47 @@ export function terrain(x0: number, z0: number, heights: number[]): Mesh {
   return { vertices, indices };
 }
 
+/** How far a deck reaches past an end of its road, where the road may go on in another tile, metres. */
+const LEAD = 4;
+
+/** The line with one more point at each end, straight on, at the same height above the ground. */
+function longer(line: number[], y: number[], ground: (x: number, z: number) => number) {
+  const n = y.length,
+    points = [...line],
+    heights = [...y];
+  for (const [end, inner, first] of [
+    [0, 1, true],
+    [n - 1, n - 2, false],
+  ] as const) {
+    const [x, z] = [line[2 * end], line[2 * end + 1]],
+      [dx, dz] = [x - line[2 * inner], z - line[2 * inner + 1]],
+      l = Math.hypot(dx, dz) || 1,
+      [px, pz] = [x + (dx / l) * LEAD, z + (dz / l) * LEAD],
+      h = y[end] - ground(x, z) + ground(px, pz);
+    if (first) {
+      points.unshift(px, pz);
+      heights.unshift(h);
+    } else {
+      points.push(px, pz);
+      heights.push(h);
+    }
+  }
+  return { line: points, y: heights };
+}
+
 /**
- * Bridges, ramps and tunnels: the pieces of drivable road that leave the ground. A road stands whole in every tile it
- * touches, so each piece belongs to the one tile that holds its middle.
+ * Bridges, ramps and tunnels: the pieces of drivable road that leave the ground. Only segments whose middle lies in the
+ * tile are built here, whether a road stands whole in several tiles or is cut at their borders.
  */
 export function decks(x0: number, z0: number, tile: PhysicsTile) {
   const deck: Mesh = { vertices: [], indices: [] },
     sunk: Sunk[] = [],
     ground = (x: number, z: number) => bilinear(tile.heights, x, z);
-  for (const { line, y, width, lanes } of tile.roads) {
+  for (const road of tile.roads) {
+    const { width, lanes } = road;
     if (!lanes[0] && !lanes[1]) continue;
-    const n = y.length,
+    const { line, y } = longer(road.line, road.y, ground),
+      n = y.length,
       half = width / 2;
     /** Half the width, square to the road; shared by both pieces at a point, so that a bend leaves no gap. */
     const side = (i: number) => {

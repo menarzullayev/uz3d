@@ -355,6 +355,8 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
   let me = make(derive(VEHICLES[model]));
   /** Set while the car waits for the tile under it to know how high to stand. */
   let unplaced = false,
+    /** The last place with ground under it, since the car was last put somewhere. */
+    last: { x: number; y: number; z: number } | undefined,
     below = false,
     /** Where the car last pointed while it stood on its wheels. */
     heading = L.start.yaw;
@@ -363,6 +365,7 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
     const q = quat(yaw),
       road = ground(x, z);
     heading = yaw;
+    last = undefined;
     unplaced = y === undefined && !road;
     y ??= (road?.y ?? 0) + me.ride + 0.02;
     me.body.setTranslation({ x, y, z }, true);
@@ -450,8 +453,15 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
     step(dt, i) {
       const from = me.body.translation(),
         road = ground(from.x, from.z);
-      // Nothing to stand on yet: the car waits for its tile.
-      if (!road) return;
+      // Nothing to stand on: the car waits for its tile where it last had one, so the edge of the city holds it too.
+      if (!road) {
+        if (last) {
+          me.body.setTranslation(last, true);
+          me.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        }
+        return;
+      }
+      last = { x: from.x, y: from.y, z: from.z };
       if (unplaced) {
         unplaced = false;
         me.body.setTranslation({ x: from.x, y: road.y + me.ride + 0.02, z: from.z }, true);

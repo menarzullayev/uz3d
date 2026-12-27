@@ -151,3 +151,51 @@ test('the terrain height follows the two triangles a cell is drawn with', () => 
   assert.equal(surface(heights, 8, 8).y, 2);
   assert.equal(surface(heights, 8, 4).y, 1);
 });
+
+test('a road cut where the cutting begins still carries the car in', async () => {
+  const whole = street(dip);
+  const piece = (from: number, to: number) => ({
+    ...whole,
+    line: whole.line.slice(from * 2, to * 2 + 2),
+    y: whole.y.slice(from, to + 1),
+  });
+  const t = tile(0, 0, () => 0);
+  t.roads = [piece(0, 5), piece(5, 32)];
+  const p = await drivingPhysics(level(128, 20), 'cobalt');
+  p.add('a', 0, 0, t);
+  p.add(
+    'b',
+    0,
+    256,
+    tile(0, 256, () => 0),
+  );
+  let under = 9;
+  run(p, 30, go, (_x, road, z) => {
+    under = Math.min(under, road - dip(Math.min(z, 256)));
+    return z > 240;
+  });
+  assert.ok(p.pose().p[2] > 240 && under > -0.5, `z ${p.pose().p[2]}, ${under} m below the road`);
+});
+
+test('the car stops where the city ends and goes on when the next tile comes', async () => {
+  const p = await drivingPhysics(level(128, 200), 'cobalt');
+  p.add(
+    'a',
+    0,
+    0,
+    tile(0, 0, () => 0),
+  );
+  run(p, 12);
+  assert.ok(p.pose().p[2] < 257 && Math.abs(p.pose().speed) < 0.5, `z ${p.pose().p[2]}, ${p.pose().speed} m/s`);
+  p.reset();
+  run(p, 1);
+  assert.ok(p.pose().p[2] < 205, 'restart still works there');
+  p.add(
+    'b',
+    0,
+    256,
+    tile(0, 256, () => 0),
+  );
+  run(p, 12);
+  assert.ok(p.pose().p[2] > 280, `z ${p.pose().p[2]}`);
+});
