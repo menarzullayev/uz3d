@@ -39,6 +39,28 @@ test('a wide two-way street is lit from both sides in turn', () => {
   );
 });
 
+test('a one-way carriageway wider than four lanes is lit from both kerbs, one of four lanes from the right', () => {
+  const broad = lamps([road('primary', [0, 0, 220, 0], [6, 0], 21)], [], [], anywhere, nowhere);
+  assert.equal(broad.length, 10);
+  // Every post looks back at the road, whichever kerb it stands on.
+  assert.ok(broad.every((l) => Math.abs(l.z) === 11.5 && l.nz === -Math.sign(l.z)));
+  assert.equal(broad.filter((l) => l.z > 0).length, 5);
+  const four = lamps([road('primary', [0, 0, 320, 0], [4, 0], 14)], [], [], anywhere, nowhere);
+  assert.ok(four.length === 10 && four.every((l) => l.z === 8));
+  // Two broad carriageways: the posts of two arms in the middle stay, and the outer kerbs are lit too.
+  const two = lamps(
+    [road('primary', [0, 14, 320, 14], [6, 0], 21), road('primary', [320, -14, 0, -14], [6, 0], 21)],
+    [],
+    [],
+    anywhere,
+    nowhere,
+  );
+  const where = (kind: string) =>
+    [...new Set(two.filter((l) => LAMPS[l.kind] === kind).map((l) => l.z))].sort((a, b) => a - b);
+  assert.deepEqual(where('lamp-avenue').map(Math.abs), [0]);
+  assert.deepEqual(where('lamp-road'), [-25.5, 25.5]);
+});
+
 test('two carriageways of an avenue share posts of two arms in the middle', () => {
   const list = lamps(
     [road('primary', [0, 7, 320, 7], [3, 0], 10), road('primary', [320, -7, 0, -7], [3, 0], 10)],
