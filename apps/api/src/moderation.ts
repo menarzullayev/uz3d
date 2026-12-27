@@ -270,6 +270,9 @@ export class Moderation {
         .values({ account_id: s.account, blocked_id: blocked, guest_code: SEALED.test(code) ? code : '' })
         .onConflict((c) => c.doNothing())
         .execute();
+      // and they are friends no longer: a friend sees where one is
+      await sql`delete from social.friendship where (requester_id, addressee_id) in
+        ((${s.account}::uuid, ${blocked}::uuid), (${blocked}::uuid, ${s.account}::uuid))`.execute(q);
     });
   }
 

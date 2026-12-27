@@ -109,6 +109,25 @@ test('reports are limited for one account', async () => {
   assert.deepEqual([statuses.slice(0, 10).every((s) => s === 201), statuses[10]], [true, 429]);
 });
 
+test('a block ends a friendship, whichever of the two asked for it', async () => {
+  const [a, b, c] = [await guest(), await guest(), await guest()];
+  for (const [from, to] of [
+    [a, b],
+    [c, a],
+    [b, c],
+  ])
+    await db.query(`insert into social.friendship (requester_id, addressee_id, state) values ($1, $2, 'accepted')`, [
+      from.id,
+      to.id,
+    ]);
+  assert.equal((await post(`/blocks/${a.code}`, b.token)).status, 204);
+  assert.equal((await post(`/blocks/${c.code}`, a.token)).status, 204);
+  const left = await rows('select requester_id, addressee_id from social.friendship where requester_id = any($1)', [
+    [a.id, b.id, c.id],
+  ]);
+  assert.deepEqual(left, [{ requester_id: b.id, addressee_id: c.id }]);
+});
+
 test('blocks: kept, listed and taken back', async () => {
   const [a, b] = [await guest(), await guest()];
   assert.equal((await post(`/blocks/${a.code}`, a.token)).status, 400);
