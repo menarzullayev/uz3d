@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { type Building, createPlay, footprint, type Road } from '@uz3d/core/rules/index';
+import { type Building, cityRoads, createPlay, footprint, type Road, streetsOf } from '@uz3d/core/rules/index';
 // @ts-expect-error plain JavaScript helper shared with the command line tools
 import { assetsDir } from '../../../../tools/home.mjs';
 import type { GameCtx, GameFeature } from '../feature.ts';
@@ -39,11 +39,14 @@ const play: GameFeature = {
   name: 'play',
   start(ctx) {
     server = ctx;
-    // shortcut: reads the prototype city; take TileLogic.roads once pipeline/city writes level 0 tiles.
-    const city = readFileSync(path.join(assetsDir() as string, 'city', 'prototype', 'scene.json'), 'utf8');
+    const read = (...file: string[]) => readFileSync(path.join(assetsDir() as string, ...file), 'utf8');
+    // Jobs must lie on what the client shows: the small prototype, unless the server is started for the whole city.
+    const whole = (process.env.GAME_CITY ?? 'prototype') !== 'prototype';
+    // shortcut: buildings are still the prototype's; take them from the logic tiles when the whole city is shown.
+    const city = read('city', 'prototype', 'scene.json');
     // shortcut: nothing is stored yet, money lasts as long as the connection; give `store` once db has accounts.
     rules = createPlay({
-      roads: prototypeRoads(city),
+      streets: streetsOf(whole ? cityRoads(read('build', 'city', 'roads.json')) : prototypeRoads(city)),
       buildings: prototypeBuildings(city),
       send: (id, events) => ctx.say(id, { type: 'play', events }),
       random: Math.random,

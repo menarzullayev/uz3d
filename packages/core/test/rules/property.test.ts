@@ -14,6 +14,7 @@ import {
   playEvent,
   priceOf,
   rentDue,
+  streetsOf,
 } from '../../src/rules/index.ts';
 
 const DAY = 86_400_000;
@@ -32,7 +33,7 @@ function market(balance = 100_000_000, deeds: Change['deed'][] = []) {
   const stored: Change[] = [];
   let now = START;
   const play = createPlay({
-    roads: [{ line: [0, 0, 100, 0] }],
+    streets: streetsOf([{ line: [0, 0, 100, 0] }]),
     send: (id, events) => sent[id].push(...events),
     store: (c) => stored.push(c),
     random: () => 0.5,

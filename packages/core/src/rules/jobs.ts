@@ -5,7 +5,7 @@
  */
 
 import type { Reward } from './reward.ts';
-import { type Graph, wayBetween } from './roads.ts';
+import type { Streets } from './roads.ts';
 
 export type JobKind = 'taxi' | 'delivery';
 export const JOB = {
@@ -129,31 +129,24 @@ export function offerJob(
   kind: JobKind,
   id: string,
   car: { x: number; z: number },
-  g: Graph,
+  streets: Streets,
   random: () => number,
   now: number,
 ): Job | undefined {
-  const ring = (x: number, z: number, near: number, far: number) =>
-    g.main.filter((i) => {
-      const d = Math.hypot(g.x[i] - x, g.z[i] - z);
-      return d >= near && d <= far;
-    });
-  const pick = (list: number[]) => list[Math.floor(random() * list.length)];
-  const starts = ring(car.x, car.z, JOB.pickupNear, JOB.pickupFar);
-  for (let attempt = 0; attempt < 12 && starts.length; attempt++) {
-    const from = pick(starts);
-    const ends = ring(g.x[from], g.z[from], JOB.rideShort * 0.6, JOB.rideLong);
-    if (!ends.length) continue;
-    const to = pick(ends);
-    const way = wayBetween(g, from, to);
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const from = streets.pick(car.x, car.z, JOB.pickupNear, JOB.pickupFar, random);
+    if (!from) return undefined;
+    const to = streets.pick(from[0], from[1], JOB.rideShort * 0.6, JOB.rideLong, random);
+    if (!to) continue;
+    const way = streets.way(from, to);
     if (!way || way.metres < JOB.rideShort || way.metres > JOB.rideLong) continue;
     const fragile = kind === 'delivery' && random() < FRAGILE.share;
     return {
       id,
       kind,
       state: 'offered',
-      pickup: [g.x[from], g.z[from]],
-      dropoff: [g.x[to], g.z[to]],
+      pickup: from,
+      dropoff: to,
       routeM: Math.round(way.metres),
       fare: round500(fareFor(kind, way.metres) * (fragile ? FRAGILE.pay : 1)),
       fragile,
