@@ -11,8 +11,8 @@ export function cheapen(model: Group) {
   model.traverse((node) => {
     const mesh = node as Mesh;
     if (!mesh.isMesh) return;
-    const { color, map, side, alphaTest } = mesh.material as MeshStandardMaterial;
-    mesh.material = new MeshLambertMaterial({ color, map, side, alphaTest });
+    const { color, map, side, alphaTest, vertexColors, transparent, opacity } = mesh.material as MeshStandardMaterial;
+    mesh.material = new MeshLambertMaterial({ color, map, side, alphaTest, vertexColors, transparent, opacity });
   });
 }
 

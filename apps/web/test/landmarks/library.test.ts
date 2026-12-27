@@ -16,7 +16,7 @@ import { sway } from '../../src/landmarks/wind.ts';
 
 test('the cheap material keeps the leaf picture, its cut-off, both sides and the wind', () => {
   const map = new Texture();
-  const leaf = new MeshStandardMaterial({ map, side: DoubleSide, alphaTest: 0.5, color: 0x808080 });
+  const leaf = new MeshStandardMaterial({ map, side: DoubleSide, alphaTest: 0.5, color: 0x808080, vertexColors: true });
   const mesh = new Mesh(new BoxGeometry(), leaf);
   const model = new Group().add(mesh);
   cheapen(model);
@@ -24,6 +24,7 @@ test('the cheap material keeps the leaf picture, its cut-off, both sides and the
 
   const material = mesh.material as unknown as MeshLambertMaterial;
   assert.ok(material instanceof MeshLambertMaterial);
+  assert.equal(material.vertexColors, true);
   assert.deepEqual(
     [material.map, material.side, material.alphaTest, material.color.getHex()],
     [map, DoubleSide, 0.5, 0x808080],
