@@ -87,3 +87,22 @@ export class Claims {
     this.sent.clear();
   }
 }
+
+/** Tells when the server has for long had the player otherwise than the page: on foot, or in the car. */
+export class Disagreement {
+  private since: number | undefined;
+  private readonly most: number;
+  constructor(most = 3000) {
+    this.most = most;
+  }
+  /** True once the two have differed for `most` ms on end; the count then starts anew. */
+  lasted(mine: boolean, theirs: boolean, now: number): boolean {
+    if (mine === theirs) this.since = undefined;
+    else if (this.since === undefined) this.since = now;
+    else if (now - this.since > this.most) {
+      this.since = undefined;
+      return true;
+    }
+    return false;
+  }
+}
