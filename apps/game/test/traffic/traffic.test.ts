@@ -156,7 +156,7 @@ test('the server shows the traffic around its players as bodies', async (t) => {
   fs.writeFileSync(process.env.GAME_TRANSIT, '{"bus": [{}]}');
   const world = new World();
   const feature = trafficFeature(file, 80);
-  const ctx = { world, now: () => 0 } as unknown as GameCtx;
+  const ctx = { world, now: () => 0, provide: () => {} } as unknown as GameCtx;
   t.after(async () => {
     await feature.stop!(); // also when an assertion fails: a live thread would keep the test from ending
     fs.rmSync(file);
@@ -376,7 +376,7 @@ test('a traffic thread that dies or hangs is replaced three times, and /health i
     // Losses hours apart are each forgiven.
     let clock = 0;
     const now = () => (how === 'crash-rarely' ? (clock += 2 * 3600_000) : 0);
-    await feature.start!({ world, now } as unknown as GameCtx);
+    await feature.start!({ world, now, provide: () => {} } as unknown as GameCtx);
     feature.join!({ body: world.add(0, 0, 0, 0) } as unknown as Player);
     const said: string[] = [];
     for (let i = 0; i < 500 && !said.includes('the traffic is gone'); i++) {

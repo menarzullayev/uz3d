@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { offerJob, type PlayEvent, RACE, sighting, stepJob } from '../../src/rules/index.ts';
+import {
+  FINE_KINDS,
+  type FineKind,
+  FREE_PAINTS,
+  offerJob,
+  PAINTS,
+  type PlayEvent,
+  PRIZES,
+  RACE,
+  sighting,
+  stepJob,
+} from '../../src/rules/index.ts';
 import { streets, town } from './town.ts';
 
 type Town = ReturnType<typeof town>;
@@ -38,7 +49,7 @@ test('a race starts after the countdown, gates are passed at speed and a medal p
   assert.equal(done.place, 1);
   // The database has no job kind for a race: only the money and experience are handed over.
   assert.ok(t.stored.every((c) => !c.job));
-  assert.equal(t.stored.at(-1)!.rows[0].reason, 'race');
+  assert.equal(t.stored.findLast((c) => c.rows.length)!.rows[0].reason, 'race');
   assert.equal(t.me().balance, done.earned! - done.fuel!);
 });
 
@@ -52,6 +63,7 @@ test('a slow race wins nothing, and driving off before the start ends it', () =>
   assert.equal(jobOf(d).state, 'done');
   assert.equal(jobOf(d).earned, 0);
   assert.equal(t.me().balance, 0);
+  assert.ok(!d.sent.some((e) => e.type === 'prize'), 'no gold, no prize');
   t.wait(30);
   line(t, d);
   d.car.x += 100;
@@ -147,4 +159,49 @@ test('an offer to join is worthless once the race has started', () => {
   assert.equal(late.sent.at(-1)!.type, 'refused');
   lap(t, d, 30);
   assert.equal(jobOf(d).tip, 0);
+});
+
+test('a gold medal brings a colour that is sold nowhere, once', () => {
+  const t = town();
+  t.wait(5);
+  const d = one(t);
+  const gold = () => {
+    line(t, d);
+    t.wait(RACE.countdownMs / 1000);
+    lap(t, d, 30);
+    assert.equal(jobOf(d).rating, 3);
+  };
+  const prizes = () => d.sent.filter((e) => e.type === 'prize');
+  assert.equal(t.play.mayPaint(1, PRIZES.chempion.color), false);
+  gold();
+  assert.deepEqual(prizes(), [{ type: 'prize', code: 'chempion' }]);
+  assert.equal(t.play.mayPaint(1, PRIZES.chempion.color), true);
+  assert.deepEqual(
+    t.stored.filter((c) => c.item),
+    [{ player: 'p', rows: [], item: 'chempion' }],
+  );
+  t.wait(30);
+  gold();
+  assert.equal(prizes().length, 1);
+  const sold = [...FREE_PAINTS, ...Object.values(PAINTS).map((p) => p.color)];
+  assert.ok(!sold.includes(PRIZES.chempion.color), 'a colour of its own');
+});
+
+test('nobody is fined or told while racing; waiting for the start and after the finish as everybody', () => {
+  const t = town();
+  t.wait(5);
+  const d = one(t);
+  line(t, d);
+  const told = () => d.sent.flatMap((e) => (e.type === 'fine' ? [e.kind] : []));
+  const offend = (kind: FineKind) => t.play.fine(1, { kind, speed: 100, limit: 60 }, t.at());
+  offend('speed');
+  assert.deepEqual(told(), ['speed'], 'waiting for the start');
+  t.wait(RACE.countdownMs / 1000);
+  assert.equal(jobOf(d).state, 'picked_up');
+  for (const kind of FINE_KINDS) offend(kind);
+  assert.deepEqual(told(), ['speed']);
+  lap(t, d, 30);
+  assert.equal(jobOf(d).state, 'done');
+  offend('red-light');
+  assert.deepEqual(told(), ['speed', 'red-light']);
 });

@@ -62,5 +62,11 @@ export function market(
   const pass = (ms: number) => {
     now += ms;
   };
-  return { play, cars, say, of, balanceOf, refused, buy, pass, stored };
+  /** What a player is told while `act` runs, each checked as the client reads it. */
+  const hear = (id: number, act: () => void) => {
+    const from = sent[id].length;
+    act();
+    return sent[id].slice(from).map((e) => playEvent.parse(e));
+  };
+  return { play, cars, say, hear, of, balanceOf, refused, buy, pass, stored };
 }

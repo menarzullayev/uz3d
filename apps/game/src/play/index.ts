@@ -9,6 +9,7 @@ import {
   createPlay,
   FREE_PAINTS,
   footprint,
+  type Offence,
   type Road,
   type Saved,
   streetsOf,
@@ -22,6 +23,8 @@ import { cityBuildings } from './buildings.ts';
 
 declare module '../feature.ts' {
   interface GameServices {
+    /** Offences the traffic sees (CAR-12). */
+    violations: { on(f: (v: Offence, p: Player) => void): void };
     /** By account: whether either of the two has blocked the other (the moderation feature). */
     moderation: { blocked(a: string, b: string): boolean; cut(a: string, b: string): boolean };
   }
@@ -62,6 +65,8 @@ let saves: (Saves & { keepsOpenings?: boolean }) | undefined;
 /** By body id: players not seated yet, because their saved state could not be read or their old seat is still taken. */
 const waiting = new Map<number, Player>();
 let tried = 0;
+/** Whether the traffic's offences are listened to already. */
+let watching = false;
 /** Players a message did not reach (a slow reader): a little later they are told everything again. */
 const behind = new Set<number>();
 
@@ -96,6 +101,7 @@ const play: GameFeature = {
   after: ['save'],
   async start(ctx) {
     server = ctx;
+    watching = false;
     saves = ctx.find('saves');
     const read = (...file: string[]) => readFileSync(path.join(assetsDir() as string, ...file), 'utf8');
     // Jobs must lie on what the client shows: the small prototype, unless the server is started for the whole city.
@@ -160,6 +166,13 @@ const play: GameFeature = {
   tick() {
     const now = server.now();
     rules?.tick(now);
+    // Looked up here: the traffic may start after this feature, and the game goes on without it.
+    if (!watching) {
+      const violations = server.find('violations');
+      // Marked first: a service that throws here must not stop every later tick at this line.
+      watching = !!violations;
+      violations?.on((v, p) => rules?.fine(p.body.id, v, server.now()));
+    }
     if (now - tried < 5000) return;
     tried = now;
     if (!rules) return void open().catch(report);
