@@ -141,6 +141,7 @@ const play: Feature = {
       }
       line.geometry.dispose();
       line.geometry = ribbon(job?.route ?? [], 1.8, 0.3);
+      ctx.find('minimap')?.show(job?.target, job?.route);
       draw();
     };
 
