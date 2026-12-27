@@ -2,6 +2,7 @@
 
 import { MAX_SEEN } from '@uz3d/core';
 import type { Pose } from '@uz3d/core/physics';
+import { STREET_PAINTS } from '@uz3d/core/physics/paints';
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -27,21 +28,7 @@ export interface CarInfo {
 const CORNERS: Corner[] = ['fl', 'fr', 'rl', 'rr'],
   NEAR = [32, 95],
   POOL = 28;
-/** Common body colours on Tashkent streets, white first. */
-const COLOURS = (
-  [
-    [0xf3f3f0, 46],
-    [0xb9bec3, 15],
-    [0x17191c, 11],
-    [0x5d6267, 10],
-    [0xd8cfb8, 6],
-    [0x1f3f6e, 5],
-    [0x7b1c22, 4],
-    [0x2f5a45, 3],
-  ] as const
-)
-  .flatMap(([c, n]) => Array(n).fill(c))
-  .map((c) => new THREE.Color(c));
+const COLOURS = STREET_PAINTS.map((c) => new THREE.Color(c));
 const WHITE = new THREE.Color(1, 1, 1),
   NOTHING = new THREE.Matrix4().makeScale(0, 0, 0);
 
