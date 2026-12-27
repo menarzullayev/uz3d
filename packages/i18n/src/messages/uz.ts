@@ -50,7 +50,7 @@ export default {
   'account.delete.note':
     'Hisob öçirilsa, hamma qurilmada çiqasiz; 14 kun içida yana kirsangiz, bekor böladi. Keyin ism, tuğilgan sana, kiriş usullari va mulkingiz öçiriladi. Pul, tajriba, rozilik, şikoyat va jazo yozuvlari nomsiz qoladi; jazo amalda bölsa, kiriş usuli u tugagunça saqlanadi.',
   'account.delete.note.guest':
-    'Mehmon hisobi öçirilsa, yiğganlaringiz yöqoladi va ularni qaytarib bölmaydi. Jazolangan bölsangiz, jazo yozuvi muddati bilan saqlanadi, muddatsizi bir yildan keyin öçadi.',
+    'Mehmon hisobi öçirilsa, yiğganlaringiz yöqoladi va ularni qaytarib bölmaydi. Jazolangan bölsangiz, jazo yozuvi muddati tugagunça saqlanadi, muddatsizi esa bir yildan keyin öçadi.',
   'account.delete.done': 'Hisob {days} kundan keyin öçiriladi. Şu muddatda yana kirsangiz, bekor böladi.',
   'sanction.title': 'Jazolar',
   'sanction.kind.warning': 'Ogohlantiriş',

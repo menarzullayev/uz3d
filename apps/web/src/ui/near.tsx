@@ -76,6 +76,9 @@ function Near({ lang, account, list, onClose }: Props) {
       // changed here and not asked again: a list that then fails to load must not say the block failed
       const now = new Date().toISOString();
       setBlocked((old) => [...(on ? [{ since: now, ...who }] : []), ...old.filter((b) => b.code !== who.code)]);
+      // then the server's own entry, quietly: only it says who is a guest and is listed by the time, not the name
+      const list = on && (await account.request('GET', '/blocks'));
+      if (list && typeof list !== 'string' && list.status === 200) setBlocked(list.data as Blocked[]);
     });
   const report = (player: string, form: FormData) =>
     send(async () => {
