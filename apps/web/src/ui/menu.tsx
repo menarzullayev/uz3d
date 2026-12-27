@@ -51,7 +51,7 @@ function Menu({ lang, sound, account, near, onFoot, onClose }: MenuProps) {
     : ['help.drive', 'help.handbrake', 'help.keys', 'help.lamps', 'help.foot'];
   const keys: Key[] = matchMedia('(pointer:coarse)').matches
     ? [onFoot ? 'hud.stick.walk' : 'hud.stick']
-    : [...moving, 'help.map', 'help.menu'];
+    : [...moving, 'help.map', 'help.chat', 'help.menu'];
   return (
     <Sheet title={t('menu.title')} closeLabel={t('ui.close')} onClose={onClose}>
       <Choices

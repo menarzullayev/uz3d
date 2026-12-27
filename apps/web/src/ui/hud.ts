@@ -4,7 +4,9 @@ import { Flag, TILE } from '@uz3d/core';
 import { type Lang, translate } from '@uz3d/i18n';
 import type { Ctx } from '../engine/feature.ts';
 import { followTiles } from '../vehicles/tiles.ts';
+import { createChat } from './chat.ts';
 import { clockText, type Picture, paint, startMap } from './minimap.ts';
+import { called, type Neighbour, nearby } from './near.ts';
 import { openOnce } from './open.ts';
 import { createRenewal } from './renew.ts';
 import { boundsOf, overview, tileStreets } from './roads.ts';
@@ -26,7 +28,12 @@ const EVERY = 0.05;
 const byId = (id: string) => document.getElementById(id)!;
 
 /** Returns what to call before every frame. */
-export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
+export function startHud(
+  ctx: Ctx,
+  lang: Lang,
+  /** The windows of `ui/index.ts` that a chat line or the game's words open. */
+  windows: { report(who: Neighbour): void; age(): void },
+): (dt: number) => void {
   // the buttons wrap into two rows on a narrow phone: what hangs below them starts where they end (hud.css)
   const top = byId('top');
   new ResizeObserver(() =>
@@ -115,6 +122,34 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
   // Listened to from the moment the server places the player, which comes before the album. This starts before the line
   // does (`net` waits for the cars), so the greeting cannot go by unheard.
   let listening = false;
+  const chat = createChat(
+    {
+      box: byId('chat'),
+      button: byId('chat-open') as HTMLButtonElement,
+      log: byId('chat-log'),
+      form: byId('chat-form') as HTMLFormElement,
+      input: byId('chat-text') as HTMLInputElement,
+      note: byId('chat-note'),
+      count: byId('chat-count'),
+    },
+    (text) => ctx.find('link')?.send({ type: 'chat', text }) === true,
+    () => translate(lang, 'chat.offline'),
+  );
+  /** A line as it is shown; somebody else's can be pressed, to report or block them. */
+  const hear = (from: number, text: string) => {
+    const link = ctx.find('link');
+    if (from === link?.id) return chat.hear(translate(lang, 'chat.you'), text, { mine: true });
+    const other = link?.others().find((o) => o.id === from);
+    const player = ctx.find('player');
+    const who = other && player && nearby([other], player.position.x, player.position.z, player.yaw)[0];
+    if (!who) return chat.hear(translate(lang, 'chat.someone'), text);
+    const name = called(who.name, who.code, translate(lang, 'chat.guest'));
+    if (!who.code || !ctx.find('account')) return chat.hear(name, text);
+    // as they were when they spoke: one who drove off can still be reported
+    const at = performance.now();
+    const act = () => windows.report({ ...who, name, ago: Math.floor((performance.now() - at) / 60_000) });
+    chat.hear(name, text, { act, title: translate(lang, 'chat.act') });
+  };
   // the version of the city the server has read
   let served: string | undefined;
   const renewal = createRenewal(
@@ -126,7 +161,19 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
   ctx.on('net:place', () => {
     if (listening) return;
     listening = true;
+    ctx.find('link')?.on('chat', (m) => hear(m.from, m.text));
+    ctx.find('link')?.on('error', (m) => {
+      if (m.code === 'muted') chat.refuse(translate(lang, 'chat.muted'));
+      if (m.code === 'chat-too-fast') chat.refuse(translate(lang, 'chat.fast'));
+      // the account window asks the age; once it is said the line starts again, and the words are still here
+      if (m.code === 'say-age-first')
+        chat.refuse(
+          translate(lang, 'chat.age'),
+          ctx.find('account') && { label: translate(lang, 'chat.age.say'), act: windows.age },
+        );
+    });
     ctx.find('link')?.on('welcome', (m) => {
+      chat.hush();
       served = m.tiles;
     });
     ctx.find('link')?.on('play', ({ events }) => {
@@ -180,6 +227,7 @@ export function startHud(ctx: Ctx, lang: Lang): (dt: number) => void {
     // still: not moving, and not in the middle of typing into a window
     const still = () => Math.abs(player?.speed ?? 0) < 0.5 && !document.querySelector('dialog[open]');
     renewal(served, ctx.find('cityIndex')?.version, still, dt);
+    chat.available(ctx.find('link')?.state === 'in');
     if (waited < every || !player) return;
     waypoint.move(waited, player.position.x, player.position.z);
     help.hidden = (toldFor[Number(walking)] -= waited) < 0;
