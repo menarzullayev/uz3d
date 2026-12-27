@@ -22,6 +22,10 @@ export const PAINTS = {
 } as const;
 export type PaintCode = keyof typeof PAINTS;
 export const PAINT_CODES = Object.keys(PAINTS) as [PaintCode, ...PaintCode[]];
+/** Colours that are won, never sold or drawn: a gold medal in a race brings the champion's. */
+export const PRIZES = { chempion: { color: 0xff2d7a } } as const;
+export type PrizeCode = keyof typeof PRIZES;
+export const PRIZE_CODES = Object.keys(PRIZES) as [PrizeCode, ...PrizeCode[]];
 /** A box, and how much may go on boxes in one Tashkent day and one calendar month. */
 export const BOX = { price: 150_000, perDay: 450_000, perMonth: 1_500_000 } as const;
 
@@ -122,6 +126,7 @@ export function createShop(
     const spent = boxSpent(openings.get(me.player) ?? [], now);
     return {
       type: 'shop',
+      prizes: PRIZE_CODES.map((code) => ({ code, color: PRIZES[code].color, owned: have.has(code) })),
       paints: PAINT_CODES.map((code) => ({
         code,
         color: PAINTS[code].color,
@@ -190,11 +195,26 @@ export function createShop(
       items.set(player, new Set(saved.items));
       openings.set(player, [...(saved.openings ?? [])]);
     },
+    /** A prize won: kept like a colour bought, once, and nothing is paid. */
+    award(id: number, code: PrizeCode, now: number) {
+      const me = members.get(id);
+      if (!me || owned(me.player).has(code)) return;
+      items.set(me.player, owned(me.player).add(code));
+      // shortcut: the store writes any code into game.item, but Change.item is typed for the colours sold; widen it
+      // there and here when the store wants to tell a prize from a purchase.
+      o.store?.({ player: me.player, rows: [], item: code as string as PaintCode });
+      o.send(id, [{ type: 'prize', code }, shelf(me, now)]);
+    },
     /** Whether this member may drive in this colour. */
     mayPaint(id: number, color: number): boolean {
       if (FREE_PAINTS.includes(color)) return true;
       const me = members.get(id);
-      return !!me && PAINT_CODES.some((code) => PAINTS[code].color === color && owned(me.player).has(code));
+      if (!me) return false;
+      const have = owned(me.player);
+      return (
+        PAINT_CODES.some((code) => PAINTS[code].color === color && have.has(code)) ||
+        PRIZE_CODES.some((code) => PRIZES[code].color === color && have.has(code))
+      );
     },
     command(id: number, cmd: Command, now: number) {
       const me = members.get(id);

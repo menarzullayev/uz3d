@@ -7,7 +7,7 @@ import { BUSINESS_KINDS } from './business.ts';
 import { EVENT_CODES } from './events.ts';
 import { FINE_KINDS } from './fines.ts';
 import { REASONS } from './ledger.ts';
-import { PAINT_CODES } from './shop.ts';
+import { PAINT_CODES, PRIZE_CODES } from './shop.ts';
 import { SOCIAL } from './social.ts';
 
 const whole = z.number().int();
@@ -71,6 +71,7 @@ export const playEvent = z.discriminatedUnion('type', [
   /** The colours for sale, and the box with the chance of each colour and what has been spent on boxes. */
   z.object({
     type: z.literal('shop'),
+    prizes: z.array(z.object({ code: z.enum(PRIZE_CODES), color: whole, owned: z.boolean() })),
     paints: z.array(z.object({ code: z.enum(PAINT_CODES), color: whole, price: whole, owned: z.boolean() })),
     box: z.object({
       price: whole,
@@ -98,6 +99,8 @@ export const playEvent = z.discriminatedUnion('type', [
   }),
   /** What a box gave. */
   z.object({ type: z.literal('paint'), code: z.enum(PAINT_CODES) }),
+  /** A colour won: see shop.ts. */
+  z.object({ type: z.literal('prize'), code: z.enum(PRIZE_CODES) }),
   z.object({ type: z.literal('level'), level: whole }),
   /** The holidays on now: said when this changes, and with `me` when any is on. */
   z.object({ type: z.literal('events'), on: z.array(z.enum(EVENT_CODES)) }),
