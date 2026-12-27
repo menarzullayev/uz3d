@@ -1,9 +1,8 @@
 // The menu: language, picture quality and how to drive. Loaded only when somebody opens it.
 import { type Key, LANG_NAMES, LANGS, type Lang, translate } from '@uz3d/i18n';
-import { createRoot } from 'react-dom/client';
 import type { Services } from '../engine/feature.ts';
 import { chosenQuery, QUALITY_CHOICES, read, TIER_KEY, write } from './settings.ts';
-import { Sheet } from './sheet.tsx';
+import { Sheet, show } from './sheet.tsx';
 
 /** Nothing when the game runs without sound. */
 type Sound = Services['sound'] | undefined;
@@ -79,19 +78,19 @@ function Menu({ lang, sound, onClose }: { lang: Lang; sound: Sound; onClose(): v
   );
 }
 
-let close: (() => void) | undefined;
+let open = false;
 
 export function openMenu(lang: Lang, sound: Sound): void {
-  if (close) return;
-  const host = document.body.appendChild(document.createElement('div'));
-  const root = createRoot(host);
-  close = () => {
-    close = undefined;
-    // not while React is still handling the close that brought us here
-    queueMicrotask(() => {
-      root.unmount();
-      host.remove();
-    });
-  };
-  root.render(<Menu lang={lang} sound={sound} onClose={close} />);
+  if (open) return;
+  open = true;
+  show((close) => (
+    <Menu
+      lang={lang}
+      sound={sound}
+      onClose={() => {
+        open = false;
+        close();
+      }}
+    />
+  ));
 }

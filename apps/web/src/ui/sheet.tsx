@@ -1,5 +1,6 @@
 // A game window: the browser's own dialog, so focus stays inside, Escape closes and the game behind is inert.
 import { type ReactNode, useId, useLayoutEffect, useRef } from 'react';
+import { createRoot } from 'react-dom/client';
 
 interface Props {
   title: string;
@@ -44,4 +45,17 @@ export function Sheet({ title, closeLabel, onClose, children }: Props) {
       <div className="uz-sheet__body">{children}</div>
     </dialog>
   );
+}
+
+/** Puts a window on the page and takes it away again when it closes. */
+export function show(window: (close: () => void) => ReactNode): void {
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  // not while React is still handling the close that brought us here
+  const close = () =>
+    queueMicrotask(() => {
+      root.unmount();
+      host.remove();
+    });
+  root.render(window(close));
 }
