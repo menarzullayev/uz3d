@@ -97,37 +97,65 @@ test('the inside is drawn from under the street only', () => {
   assert.equal(within(place, { ...eye, x: eye.x + 500 }), false);
 });
 
-test('Chorsu: from the south door round the counters, up the east stair and along the gallery', () => {
-  const chorsu = read('chorsu-inside');
-  const { inside } = chorsu.doors[0];
-  /** `r` metres out from the fountain at `degrees` from south. */
+/**
+ * From the first door of a round hall towards its axis `centre`, then along `route` up a stair, then at the gallery
+ * railing at each of `rails` degrees. Spots are `[degrees from south, metres from the axis]`.
+ */
+function tour(
+  code: string,
+  [cx, cz]: [number, number],
+  { route, rails, gallery }: { route: [number, number][]; rails: number[]; gallery: { walk: number; edge: number } },
+) {
+  const hall = read(code);
+  const { inside } = hall.doors[0];
   const spot = (degrees: number, r: number): [number, number] => {
     const a = (degrees * Math.PI) / 180;
-    return [-3733 + Math.sin(a) * r, -1720 + Math.cos(a) * r];
+    return [cx + Math.sin(a) * r, cz + Math.cos(a) * r];
   };
-  const radius = (w: { x: number; z: number }) => Math.hypot(w.x + 3733, w.z + 1720);
-  const solids = solidsFrom(inside.y, chorsu);
+  const radius = (w: { x: number; z: number }) => Math.hypot(w.x - cx, w.z - cz);
+  const solids = solidsFrom(inside.y, hall);
   const w = walker(inside.x, inside.y, inside.z, inside.yaw);
   w.grounded = true;
 
   go(w, solids, spot(0, 0), 60);
-  assert.ok(radius(w) > 5 && radius(w) < 5.7, `the pool stops the walker, at ${radius(w)}`);
-  const route = [spot(0, 31), spot(45, 31), spot(75, 30), spot(85, 29), spot(86, 23.3), spot(90, 23.3), spot(90, 35.5)];
-  for (const [i, next] of route.entries()) assert.ok(go(w, solids, next) <= 0.25, `waypoint ${i} was not reached`);
+  const stopped = radius(w);
+  for (const [i, [degrees, r]] of route.entries())
+    assert.ok(go(w, solids, spot(degrees, r)) <= 0.25, `waypoint ${i} was not reached`);
   assert.ok(Math.abs(w.y - inside.y - 5) < 0.05, `on the gallery, not at ${w.y}`);
 
   // The railing: far from the stair, and close beside it on either hand.
-  for (const degrees of [70, 85, 95]) {
-    go(w, solids, spot(degrees, 35.5), 15);
-    go(w, solids, spot(degrees, 28), 15);
-    assert.ok(radius(w) > 33.2, `the railing at ${degrees} stops the walker, at ${radius(w)}`);
+  for (const degrees of rails) {
+    go(w, solids, spot(degrees, gallery.walk), 15);
+    go(w, solids, spot(degrees, gallery.edge - 5), 15);
+    assert.ok(radius(w) > gallery.edge, `the railing at ${degrees} stops the walker, at ${radius(w)}`);
     assert.ok(Math.abs(w.y - inside.y - 5) < 0.05, `fell off the gallery at ${degrees}, to ${w.y}`);
   }
-  assert.equal(within(chorsu, { x: w.x, y: w.y + 2.3, z: w.z }), true);
+  assert.equal(within(hall, { x: w.x, y: w.y + 2.3, z: w.z }), true);
+  return stopped;
+}
+
+test('Chorsu: from the south door round the counters, up the east stair and along the gallery', () => {
+  const pool = tour('chorsu-inside', [-3733, -1720], {
+    // biome-ignore format: a route reads as one line
+    route: [[0, 31], [45, 31], [75, 30], [85, 29], [86, 23.3], [90, 23.3], [90, 35.5]],
+    rails: [70, 85, 95],
+    gallery: { walk: 35.5, edge: 33.2 },
+  });
+  assert.ok(pool > 5 && pool < 5.7, `the pool stops the walker, at ${pool}`);
+});
+
+test('Temurids museum: from the portal to the Quran stand, up the east stair and along the gallery', () => {
+  const stand = tour('temurids-inside', [-59.7, -264.6], {
+    // biome-ignore format: a route reads as one line
+    route: [[0, 10], [45, 10], [90, 8.5], [90, 19]],
+    rails: [70, 83, 97],
+    gallery: { walk: 19, edge: 16.7 },
+  });
+  assert.ok(stand > 1.6 && stand < 2.2, `the stand stops the walker, at ${stand}`);
 });
 
 test('at every door one stands on a floor, clear of the walls', () => {
-  for (const each of [place, read('chorsu-inside')])
+  for (const each of [place, read('chorsu-inside'), read('temurids-inside')])
     for (const { inside } of each.doors) {
       const solids = solidsFrom(inside.y, each);
       assert.ok(Math.abs(solids.floor(inside.x, inside.z, inside.y) - inside.y) < 1e-6, 'a floor inside');
@@ -144,13 +172,37 @@ test('the inside is loaded near the door, not before', () => {
 });
 
 test('a hall above the ground is not drawn for someone standing in front of it', () => {
-  const hall = read('chorsu-inside');
-  for (const { street, inside } of hall.doors) {
-    // The walking camera: 4 m behind a walker who faces the door, at the height of the floor inside.
-    const away = Math.hypot(street.x + 3733, street.z + 1720);
-    const [x, z] = [street.x + ((street.x + 3733) / away) * 4, street.z + ((street.z + 1720) / away) * 4];
-    const eye = { x, y: inside.y + 2.3, z };
-    assert.equal(within(hall, eye), false, `drawn from ${x}, ${z}`);
-    assert.equal(wanted(hall, eye), true, 'and loaded by then');
+  for (const [code, cx, cz] of [
+    ['chorsu-inside', -3733, -1720],
+    ['temurids-inside', -59.7, -264.6],
+  ] as const) {
+    const hall = read(code);
+    for (const { street, inside } of hall.doors) {
+      // The walking camera: 4 m behind a walker who faces the door, at the height of the floor inside.
+      const away = Math.hypot(street.x - cx, street.z - cz);
+      const [x, z] = [street.x + ((street.x - cx) / away) * 4, street.z + ((street.z - cz) / away) * 4];
+      const eye = { x, y: inside.y + 2.3, z };
+      assert.equal(within(hall, eye), false, `${code} drawn from ${x}, ${z}`);
+      assert.equal(wanted(hall, eye), true, 'and loaded by then');
+    }
+  }
+});
+
+test('every column under a round gallery stops a walker, those beside the stairs too', () => {
+  for (const [code, cx, cz, r] of [
+    ['chorsu-inside', -3733, -1720, 33.45],
+    ['temurids-inside', -59.7, -264.6, 16.95],
+  ] as const) {
+    const hall = read(code);
+    const { y } = hall.doors[0].inside;
+    // The columns stand at every other segment of the 48; walk at each from the wall's side.
+    for (let i = 0; i < 48; i += 2) {
+      const a = ((i + 0.5) / 48) * Math.PI * 2;
+      const at = (from: number): [number, number] => [cx + Math.sin(a) * from, cz + Math.cos(a) * from];
+      const [x, z] = at(r + 2);
+      const w = walker(x, y, z, 0);
+      w.grounded = true;
+      assert.ok(go(w, solidsFrom(y, hall), at(r), 5) > 0.4, `${code}: column ${i} is walked through`);
+    }
   }
 });

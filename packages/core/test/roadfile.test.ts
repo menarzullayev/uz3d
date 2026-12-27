@@ -19,11 +19,11 @@ const road = (id: string, more: Partial<DrawnRoad>) =>
     ...more,
   }) as DrawnRoad;
 
-test('the drivable roads come back as they went in, the footpaths are left out', () => {
+test('drivable and closed roads come back as they went in, the footpaths are left out', () => {
   const graph = {
     roads: [
       road('7:0', {}),
-      road('8:0', { drive: false }),
+      road('8:0', { drive: false, kind: 'footway', lanes: [0, 0] }),
       road('9:1', {
         a: '2',
         b: '12345678901',
@@ -35,6 +35,8 @@ test('the drivable roads come back as they went in, the footpaths are left out',
         kind: 'primary',
         bridge: true,
       }),
+      // Closed to driving, its lanes still mapped.
+      road('9:2', { drive: false, lanes: [1, 1], tunnel: true }),
     ],
     turns: [['7:0', '2', '9:1', 'no']] as [string, string, string, 'no'][],
     signals: ['2'],
@@ -43,7 +45,7 @@ test('the drivable roads come back as they went in, the footpaths are left out',
   assert.deepEqual(back.turns, graph.turns);
   assert.deepEqual(back.signals, graph.signals);
   const plain = back.roads.map((r) => ({ ...r, line: [...r.line], y: [...r.y] }));
-  assert.deepEqual(plain, [graph.roads[0], graph.roads[2]]);
+  assert.deepEqual(plain, [graph.roads[0], graph.roads[2], graph.roads[3]]);
 });
 
 test('a file that is not whole or not ours is refused, and one that starts askew is read', () => {

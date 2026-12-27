@@ -22,6 +22,7 @@ up | back | rollback | restore) [ -n "$ip" ] || { echo "this computer has no net
 esac
 mkdir -p "$base/dumps" "$base/daily" "$base/aktivlar"
 cd "$base"
+chmod 700 dumps daily # they hold everything
 
 read_tag() { cat "$base/$1" 2>/dev/null || true; }
 
@@ -78,10 +79,12 @@ networks() {
 database() {
   docker image inspect uz3d-pg:18 >/dev/null 2>&1 || docker build -q -t uz3d-pg:18 "src/$1/db"
   . "$base/secrets"
+  # in a file: every user of the computer can read the arguments of a running `docker run`
+  (umask 077 && printf '%s\n' "POSTGRES_PASSWORD=$password" "PGPASSWORD=$password" > db.env)
   # `container`: the volume has the same name
   docker container inspect uz3d-db >/dev/null 2>&1 ||
     docker run -d --name uz3d-db --restart unless-stopped --network uz3d-int --memory 2g \
-      --env "POSTGRES_PASSWORD=$password" --env POSTGRES_DB=uz3d --volume uz3d-db:/var/lib/postgresql uz3d-pg:18 >/dev/null
+      --env-file db.env --env POSTGRES_DB=uz3d --volume uz3d-db:/var/lib/postgresql uz3d-pg:18 >/dev/null
   docker start uz3d-db >/dev/null
   ready uz3d-db uz3d
   # as the one who runs this, so that the files can be read and removed without being root; with its clock, so that
@@ -89,22 +92,32 @@ database() {
   # made anew each time: the one already there would keep the old loop, image and password for ever
   docker rm -f -v uz3d-backup >/dev/null 2>&1 || true
   docker run -d --name uz3d-backup --restart unless-stopped --network uz3d-int --memory 512m \
-      --user "$(id -u):$(id -g)" --env "PGPASSWORD=$password" --volume "$base/daily:/daily" \
+      --user "$(id -u):$(id -g)" --env-file db.env --volume "$base/daily:/daily" \
     --volume /etc/localtime:/etc/localtime:ro \
       --entrypoint sh uz3d-pg:18 -c "$daily" >/dev/null
 }
 
-# What the backup container does for ever: a dump when the newest is a day old, kept for 14 days. A failed one is tried
-# again in ten minutes, and a restart of the container makes no second one.
-daily='rm -f /daily/*.part
+# What the backup container does for ever: one dump a day, named by the day, kept for 14 days. A failed one is tried
+# again in ten minutes. `daily/seen` is how many accounts the last one held. A database with none, or with less than half
+# of them, is empty or lost and filling again (every update signs a guest in): nothing is saved, so nothing is pushed out.
+daily='umask 077
+rm -f /daily/*.part
 while :; do
-  if [ -z "$(find /daily -name "*.dump" -mtime -1)" ]; then
-    f=/daily/$(date +%Y%m%d-%H%M%S).dump
-    if pg_dump -h uz3d-db -U postgres -Fc uz3d > "$f.part"; then
-      mv "$f.part" "$f"
-      find /daily -name "*.dump" -mtime +14 -delete
-    else
-      rm -f "$f.part"
+  day=$(date +%Y%m%d)
+  if [ -z "$(find /daily -name "$day*.dump")" ]; then
+    n=$(psql -h uz3d-db -U postgres -d uz3d -Atc "select count(*) from iam.account")
+    seen=$(cat /daily/seen 2>/dev/null)
+    if [ "${n:-0}" -gt 0 ] && [ $((n * 2)) -ge "${seen:-0}" ]; then
+      f=/daily/$day.dump
+      if pg_dump -h uz3d-db -U postgres -Fc uz3d > "$f.part"; then
+        mv "$f.part" "$f"
+        echo "$n" > /daily/seen
+        find /daily -name "*.dump" -mtime +14 -delete
+      else
+        rm -f "$f.part"
+      fi
+    elif [ "${n:-0}" -gt 0 ]; then
+      echo "$n accounts, the last dump held $seen: nothing saved or removed; if that is right, remove daily/seen"
     fi
   fi
   sleep 600
@@ -122,24 +135,33 @@ ready() {
 
 # Whole or not at all: under another name until it is, so that half a dump never pushes a good one out.
 dump() {
-  docker exec uz3d-db pg_dump -U postgres -Fc uz3d > "$1.part" && mv "$1.part" "$1" || { rm -f "$1.part"; return 1; }
+  (umask 077 && docker exec uz3d-db pg_dump -U postgres -Fc uz3d > "$1.part") && mv "$1.part" "$1" || { rm -f "$1.part"; return 1; }
 }
 
 # Brings the tables in container $2 up to the code of version $1. After a rollback they are newer than the code, and
 # stay so, as they did before.
 upgrade() {
-  said=$(python3 "src/$1/db/migrate.py" up -- docker exec -i "$2" psql -U postgres -d uz3d 2>&1) && return 0
+  said=$(python3 "src/$1/db/migrate.py" up -- docker exec -i "$2" psql -U postgres -d "${3:-uz3d}" 2>&1) && return 0
   echo "$said" | grep -q "a migration this checkout does not know" && return 0
   echo "$said" >&2
   return 1
 }
 
-# Replaces the database with a dump and brings its tables up to the code of version $2. Chained: see `start`.
+# Puts a dump in the place of the database, brought up to the code of version $2. It is restored under another name and
+# takes the name when it is whole: both names change in one statement, so a restore that fails or is cut short leaves
+# the old database. Chained: see `start`.
 replace() {
-  docker exec uz3d-db dropdb -U postgres --force --if-exists uz3d &&
-    docker exec uz3d-db createdb -U postgres -T template0 uz3d &&
-    docker exec -i uz3d-db pg_restore -U postgres -d uz3d --exit-on-error < "$1" &&
-    upgrade "$2" uz3d-db
+  docker exec uz3d-db dropdb -U postgres --force --if-exists uz3d_new &&
+    docker exec uz3d-db dropdb -U postgres --force --if-exists uz3d_old &&
+    docker exec uz3d-db createdb -U postgres -T template0 uz3d_new &&
+    docker exec -i uz3d-db pg_restore -U postgres -d uz3d_new --exit-on-error < "$1" &&
+    upgrade "$2" uz3d-db uz3d_new &&
+    # there is none only when somebody has dropped it: an empty one, so that there is a name to move
+    { docker exec uz3d-db createdb -U postgres uz3d >/dev/null 2>&1 || true; } &&
+    docker exec uz3d-db psql -U postgres -v ON_ERROR_STOP=1 -q \
+      -c "select pg_terminate_backend(pid) from pg_stat_activity where datname = 'uz3d'" \
+      -c "alter database uz3d rename to uz3d_old; alter database uz3d_new rename to uz3d" >/dev/null &&
+    { docker exec uz3d-db dropdb -U postgres --force --if-exists uz3d_old || true; }
 }
 
 # The tunnel goes with them: what runs next has not been checked, `tunnel on` checks it and lets the public in again.
@@ -184,7 +206,12 @@ tidy() {
     docker images "$name" --format '{{.Tag}}' | grep -Ev "$keep" | while read -r tag; do docker rmi "$name:$tag" >/dev/null; done || true
   done
   ls src | grep -Ev "$keep" | while read -r tag; do rm -rf "src/$tag"; done || true
-  ls -t dumps | tail -n +11 | while read -r old; do rm -f "dumps/$old"; done
+  # by age, not by number, and by the rule of the daily loop: an empty or a lost database removes nothing
+  n=$(docker exec uz3d-db psql -U postgres -d uz3d -Atc "select count(*) from iam.account" 2>/dev/null) || n=0
+  seen=$(read_tag daily/seen)
+  if [ "${n:-0}" -gt 0 ] && [ $((n * 2)) -ge "${seen:-0}" ]; then
+    find dumps -name '*.dump' -mtime +14 -delete
+  fi
 }
 
 # Restores a dump into a database of its own and looks into it; ends the script when it cannot. $1 the dump, or the
@@ -194,8 +221,8 @@ drill() {
   file=$1
   if [ -z "$file" ]; then
     file=$(ls -t daily/*.dump 2>/dev/null | head -n 1)
-    [ -n "$file" ] && [ -z "$(find "$file" -mtime -2)" ] &&
-      { echo "the newest daily dump, $file, is older than two days: see the logs of uz3d-backup" >&2; exit 1; }
+    [ -n "$file" ] && [ -z "$(find "$file" -mmin -1560)" ] &&
+      { echo "the newest daily dump, $file, is older than 26 hours: see the logs of uz3d-backup" >&2; exit 1; }
   fi
   [ -s "$file" ] || { echo "there is no dump to try" >&2; exit 1; }
   begun=$(date +%s)
@@ -212,8 +239,16 @@ drill() {
     (select count(*) from public.schema_migration) || ' migrations, ' || (select count(*) from iam.account) ||
     ' accounts, ' || (select count(*) from game.player) || ' players'") ||
     { echo "$file restores, but the tables of the game are not in it" >&2; exit 1; }
+  accounts=$(echo "$found" | sed -n 's/.*, \([0-9][0-9]*\) accounts.*/\1/p')
+  [ "${accounts:-0}" -gt 0 ] || { echo "$file restores, but nobody has an account in it" >&2; exit 1; }
   [ -z "${2:-}" ] || upgrade "$2" uz3d-drill ||
     { echo "$file restores, but the migrations of $2 do not apply to it" >&2; exit 1; }
+  # the daily one is also held against what the last made by the loop held: a lost database is not empty for long
+  seen=$(read_tag daily/seen)
+  [ -n "$1" ] || [ $((accounts * 2)) -ge "${seen:-0}" ] || {
+    echo "$file has $accounts accounts, the last daily dump held $seen; if that is right, remove daily/seen" >&2
+    exit 1
+  }
   echo "$file restores: $found, $(($(date +%s) - begun)) s"
   docker rm -f -v uz3d-drill >/dev/null 2>&1 || true
 }
@@ -332,19 +367,12 @@ restore)
   # stopped, not killed: the game writes what it still holds, and nobody writes while the tables are replaced
   docker stop uz3d-web uz3d-api uz3d-game uz3d-backup >/dev/null 2>&1 || true
   failed=0
-  if ! replace "$file" "$current"; then
-    failed=1
-    if [ -n "$safety" ] && replace "$safety" "$current"; then
-      echo "$file could not be restored: what was there is back ($safety)" >&2
-    else
-      echo "$file could not be restored: the database needs a person" >&2
-      # the daily backup stays stopped: it would save what is left as if it were the database
-      exit 1
-    fi
-  fi
+  replace "$file" "$current" || failed=1
+  # an older dump may hold far fewer accounts, and rightly so
+  [ "$failed" = 1 ] || rm -f daily/seen
   docker start uz3d-backup >/dev/null
   { start "$current" && healthy; } || { echo "$current does not answer after the restore" >&2; exit 1; }
-  [ "$failed" = 0 ] || exit 1
+  [ "$failed" = 0 ] || { echo "$file could not be restored: the database is as it was" >&2; exit 1; }
   echo "restored $file${safety:+; what was there before is in $safety}"
   ;;
 tunnel)
