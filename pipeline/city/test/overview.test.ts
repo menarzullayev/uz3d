@@ -31,3 +31,7 @@ test('a junction stays a point, classes do not mix, small streets and footpaths 
   ]);
   assert.deepEqual(out.roads.map((r) => r[0]).sort(), [1, 1, 1, 2]);
 });
+
+test('a street that doubles back on itself keeps its far end', () => {
+  assert.deepEqual(overview([road('primary', 0, 0, 400, 0, 200, 0)]).roads[0].length, 1 + 3 * 2);
+});

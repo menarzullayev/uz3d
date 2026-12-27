@@ -24,12 +24,14 @@ type Point = [x: number, z: number];
 function simple(points: Point[], far: number): Point[] {
   if (points.length < 3) return points;
   const [[ax, az], [bx, bz]] = [points[0], points[points.length - 1]];
-  const length = Math.hypot(bx - ax, bz - az);
+  const length2 = (bx - ax) ** 2 + (bz - az) ** 2;
   let worst = 0;
   let at = 0;
   for (let i = 1; i < points.length - 1; i++) {
     const [x, z] = points[i];
-    const off = length ? Math.abs((bx - ax) * (az - z) - (ax - x) * (bz - az)) / length : Math.hypot(x - ax, z - az);
+    // Off the segment, not the endless line through it: a street that doubles back keeps its far end.
+    const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / (length2 || 1)));
+    const off = Math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t);
     if (off > worst) [worst, at] = [off, i];
   }
   if (worst <= far) return [points[0], points[points.length - 1]];
