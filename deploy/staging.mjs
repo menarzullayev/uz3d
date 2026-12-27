@@ -6,12 +6,14 @@
 //   node deploy/staging.mjs backup | drill [dump] | restore <dump>
 //   node deploy/staging.mjs assets        send the heavy files (models, sounds, the city, its road graph when it differs)
 //   node deploy/staging.mjs cache         check what a cache in front of the site may keep
+//   node deploy/staging.mjs iphone        what phones sent from the check page
 //   node deploy/staging.mjs tunnel check|on|off    the public way in, off unless turned on (deploy/README.md)
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { assetsDir } from '../tools/home.mjs';
 import { check } from './cache.mjs';
+import { reports } from './iphone.mjs';
 import { roadsToSend } from './roads.mjs';
 
 const host = process.env.UZ3D_STAGING;
@@ -36,6 +38,11 @@ const send = async (program, args, unpack) => {
   );
   await Promise.all([ssh(unpack, local.stdout), done]);
 };
+
+/** What a command over there prints. */
+const ask = (command) =>
+  execFileSync('ssh', ['-o', 'BatchMode=yes', host, command], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+const address = () => ask('sh uz3d/server.sh status').match(/http:\/\/\S+/)[0];
 
 const [command, wanted] = process.argv.slice(2);
 if (command === 'up') {
@@ -78,9 +85,13 @@ if (command === 'up') {
   await ssh(`sh uz3d/server.sh ${command} ${wanted ?? ''}${unsafe}`);
 } else if (command === 'tunnel' && ['check', 'on', 'off'].includes(wanted)) {
   await ssh(`sh uz3d/server.sh tunnel ${wanted}`);
+} else if (command === 'iphone') {
+  // the rotated files too: whoever fills the live one must not push the others out of sight
+  const files = 'cat /reports/check.log; zcat /reports/check-*.log.gz; true';
+  const rows = reports(ask(`docker exec uz3d-web sh -c "(${files}) 2>/dev/null"`));
+  console.log(rows.length ? rows.join('\n') : `no report yet: open ${address()}/check/ on the phone`);
 } else if (command === 'cache') {
-  const status = execFileSync('ssh', ['-o', 'BatchMode=yes', host, 'sh uz3d/server.sh status'], { encoding: 'utf8' });
-  const wrong = await check(status.match(/http:\/\/\S+/)[0]);
+  const wrong = await check(address());
   console.log(wrong.length ? wrong.join('\n') : 'cache rules hold');
   process.exit(wrong.length ? 1 : 0);
 } else if (['rollback', 'status', 'down', 'backup'].includes(command)) {
@@ -91,7 +102,7 @@ if (command === 'up') {
   await ssh(`sh uz3d/server.sh load ${seconds}`);
 } else {
   console.error(
-    'use: node deploy/staging.mjs up [commit] | rollback | status | down | load [seconds] | backup | drill [dump] | restore <dump> [--no-safety] | assets | cache | tunnel check|on|off',
+    'use: node deploy/staging.mjs up [commit] | rollback | status | down | load [seconds] | backup | drill [dump] | restore <dump> [--no-safety] | assets | cache | tunnel check|on|off | iphone',
   );
   process.exit(2);
 }
