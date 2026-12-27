@@ -159,6 +159,7 @@ test('the server shows the traffic around its players as bodies', () => {
   for (let i = 0; i < 30; i++) feature.tick!(1 / 15);
   const cars = [...world.bodies.values()].filter((b) => b.look.kind === 'traffic');
   assert.ok(cars.length > 30, `${cars.length} cars`);
+  assert.ok(new Set(cars.map((c) => c.look.paint)).size > 3, 'not all of one colour');
   for (const c of cars) {
     assert.match(c.look.model, /^(car|bus)-[a-z0-9]+$/);
     assert.ok(Math.hypot(c.x - 300, c.z - 300) < 460, 'near the player');
@@ -261,4 +262,20 @@ test('cars wait at a red light and go at green, without touching anybody', () =>
   assert.ok(waited > 100, `${waited}`);
   assert.equal(onRed, 0, 'cars in the junction long after red');
   assert.equal(touched, 0, 'collisions');
+});
+
+test('standing cars hold the brake, and those where a player is put down drive elsewhere', () => {
+  const t = new Traffic({ roads: new Roads(city()), models: fleet(), count: 60 });
+  t.step(1 / 30);
+  assert.ok(
+    t.cars.filter((c) => c.on && c.speed < 0.5).every((c) => c.braking),
+    'brake lamps of standing cars',
+  );
+  const { x, z } = t.pose(t.cars.find((c) => c.on)!),
+    close = () => t.cars.filter((c) => c.on && Math.hypot(t.pose(c).x - x, t.pose(c).z - z) < 12).length;
+  assert.ok(close() > 0);
+  const player: Obstacle = { x, y: 0, z, yaw: 0, speed: 0, length: 4.5, width: 1.8 };
+  t.obstacles([player]);
+  t.vacate(x, z);
+  assert.equal(close(), 0);
 });
