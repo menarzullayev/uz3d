@@ -84,6 +84,11 @@ const SLOW_PER_SECOND = 10;
 /** A chat line goes to everybody near, so it costs more than other messages. */
 const CHAT_COST = 5;
 const INPUTS_PER_SECOND = TICK * 2;
+/**
+ * The largest honest message is `hello` with a ticket of 4096 characters. A crowd that sends larger ones delays
+ * everybody (qa: 1100 lines of 16 KB, a ping of 21 ms instead of 1).
+ */
+const MAX_MESSAGE = 5 * 1024;
 /** Answer of uWebSockets.js when the message was thrown away because the client does not read. */
 const DROPPED = 2;
 
@@ -300,7 +305,7 @@ export async function startServer(o: Options) {
     );
   });
   app.ws<Client>('/ws', {
-    maxPayloadLength: 16 * 1024,
+    maxPayloadLength: MAX_MESSAGE,
     maxBackpressure: 64 * 1024,
     idleTimeout: 30,
     upgrade(res, req, context) {
