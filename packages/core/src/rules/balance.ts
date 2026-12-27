@@ -1,0 +1,214 @@
+/**
+ * The economy played by made-up players, to see where money comes from and goes before real players find out.
+ * Pays go through the same fares, rewards, ledger and estate as the game; only the driving is guessed.
+ * Not exported from the index: nothing of the game needs it.
+ */
+
+import { foundReward, PLACES } from './explore.ts';
+import { BUS, fareFor, JOB, type Job, type JobKind, jobReward, RACE, TOUR, tipFor } from './jobs.ts';
+import { type Book, newBook, openWallet, type Reason } from './ledger.ts';
+import { levelOf, newProgress, type Progress } from './level.ts';
+import { type Building, createEstate, deedLimit, PROPERTY, priceOf } from './property.ts';
+import { type Reward, reward } from './reward.ts';
+
+/** How people are assumed to play: the share of them, minutes on a day they play, and how often that is. */
+export const HABITS = [
+  { name: 'casual', share: 0.7, minutes: 20, days: 0.4 },
+  { name: 'regular', share: 0.25, minutes: 90, days: 0.7 },
+  { name: 'heavy', share: 0.05, minutes: 360, days: 0.95 },
+] as const;
+
+const KINDS: JobKind[] = ['taxi', 'delivery', 'bus', 'race'];
+const round500 = (soums: number) => Math.round(soums / 500) * 500;
+
+/** One finished job of a driver of some skill (0..1): what it pays and how long it takes, minutes. */
+export function guessJob(kind: JobKind, skill: number, random: () => number) {
+  const between = (a: number, b: number) => a + (b - a) * random();
+  const tour = kind === 'bus' || kind === 'race';
+  const metres = tour
+    ? Array.from({ length: TOUR.legs }, () => between(TOUR.short, TOUR.long)).reduce((a, b) => a + b)
+    : between(JOB.rideShort, JOB.rideLong);
+  const fare = round500(fareFor(kind, metres));
+  const good = random() < skill;
+  // Average speed through town, m/s, and the time to reach the start.
+  const pace = kind === 'race' ? 8 + 10 * skill : 9;
+  let minutes = 1 + metres / pace / 60;
+  let earned = fare;
+  if (kind === 'taxi') earned += tipFor(fare, good ? 5 : 4);
+  if (kind === 'delivery') earned += good ? round500(fare * 0.15) : 0;
+  if (kind === 'bus') {
+    minutes += (TOUR.legs * BUS.boardMs) / 60_000;
+    earned += (((TOUR.legs - 1) * (1 + BUS.crowd)) / 2) * BUS.ticket + tipFor(fare, good ? 5 : 3);
+  }
+  if (kind === 'race') {
+    const medal = RACE.medals.findIndex((needed) => pace >= needed);
+    earned = medal < 0 ? 0 : round500(fare * RACE.pay[medal]);
+  }
+  return { metres: Math.round(metres), earned: Math.round(earned), minutes };
+}
+
+interface Sim {
+  player: string;
+  habit: (typeof HABITS)[number];
+  skill: number;
+  progress: Progress;
+  unseen: number;
+}
+
+export interface Snapshot {
+  day: number;
+  /** Money in all wallets, and the wallet of the middle player, the richest tenth and hundredth. */
+  supply: number;
+  median: number;
+  p90: number;
+  p99: number;
+  level: number;
+}
+export interface Report {
+  players: number;
+  days: number;
+  snapshots: Snapshot[];
+  /** Net money put into the game by each reason; negative ones are sinks. */
+  flow: Partial<Record<Reason, number>>;
+  /** Income for an hour of each job, for a middle driver. */
+  perHour: Record<JobKind, number>;
+  /** Days of rent that pay a building back. */
+  paybackDays: number;
+  /** Gross sums of the last ten days: what work and places paid, what rent paid, what went into buildings. */
+  last: { work: number; rent: number; bought: number };
+  deeds: number;
+  /** Share of players who own as many buildings as their level allows: they have nothing left to spend on. */
+  full: number;
+  book: Book;
+}
+
+export interface SimOptions {
+  players: number;
+  days: number;
+  seed: number;
+  /** Real building shapes; used again under new names when there are not enough, as in a bigger city. */
+  buildings: Building[];
+}
+
+export function simulate(o: SimOptions): Report {
+  let seed = (o.seed % 2147483646) + 1;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const book = newBook();
+  const estate = createEstate(book);
+  const start = Date.UTC(2027, 0, 1, 7);
+  const sims: Sim[] = Array.from({ length: o.players }, (_, i) => {
+    const at = random();
+    let sum = 0;
+    const habit = HABITS.find((h) => at < (sum += h.share)) ?? HABITS[0];
+    openWallet(book, `s${i}`);
+    return { player: `s${i}`, habit, skill: random(), progress: newProgress(), unseen: 0 };
+  });
+
+  /** Free buildings by price, dearest first; a bought one is replaced by a copy. */
+  const market = o.buildings.map((b) => ({ b, price: priceOf(b) })).sort((a, b) => b.price - a.price);
+  let copies = 0;
+  const dearest = (money: number) => {
+    let low = 0;
+    let high = market.length;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (market[mid].price > money) low = mid + 1;
+      else high = mid;
+    }
+    return low < market.length ? low : -1;
+  };
+
+  const snapshots: Snapshot[] = [];
+  const last = { work: 0, rent: 0, bought: 0 };
+  for (let day = 1; day <= o.days; day++) {
+    const now = start + (day - 1) * 86_400_000;
+    for (const sim of sims) {
+      if (random() >= sim.habit.days) continue;
+      const late = day > o.days - 10;
+      const pay = (r: Reward) => {
+        for (const row of reward(book, sim.progress, r, now).rows) if (late) last.work += row.delta;
+      };
+      // A new player meets a few places a day until there are none left.
+      for (let n = 0; n < 2 && sim.unseen < PLACES.length; n++) pay(foundReward(PLACES[sim.unseen++], sim.player));
+
+      const done = new Map<JobKind, { money: number; xp: number; cap?: number }>();
+      for (let left = sim.habit.minutes; left > 0; ) {
+        const kind = KINDS[Math.floor(random() * KINDS.length)];
+        const job = guessJob(kind, sim.skill, random);
+        left -= job.minutes;
+        const r = jobReward({ kind, id: '', state: 'done', earned: job.earned, routeM: job.metres } as Job, sim.player);
+        const sum = done.get(kind) ?? { money: 0, xp: 0, cap: r.xp!.dailyCap };
+        sum.money += r.money!;
+        sum.xp += r.xp!.amount;
+        done.set(kind, sum);
+      }
+      // One pay for a kind and a day: the same money and capped experience, without millions of ledger keys.
+      for (const [kind, sum] of done) {
+        pay({
+          key: `${kind}:${sim.player}:${day}`,
+          player: sim.player,
+          reason: kind === 'bus' ? 'taxi' : kind,
+          money: sum.money,
+          xp: { code: kind, amount: sum.xp, dailyCap: sum.cap },
+        });
+      }
+
+      for (const deed of estate.owned(sim.player)) {
+        const got = estate.collect(sim.player, deed.building, now);
+        if (got.ok && late) last.rent += got.amount;
+      }
+      // An investor: while there is room, buys the dearest building the money reaches.
+      while (estate.owned(sim.player).length < deedLimit(levelOf(sim.progress.xp))) {
+        const i = dearest(book.balances.get(sim.player)!);
+        if (i < 0) break;
+        const { b, price } = market[i];
+        if (!estate.buy(sim.player, levelOf(sim.progress.xp), b, now).ok) break;
+        market[i] = { b: { ...b, id: `${b.id}+${++copies}` }, price };
+        if (late) last.bought += price;
+      }
+    }
+    book.done.clear(); // every key names its day, so none can come again
+    if (day === 1 || day % 10 === 0 || day === o.days) {
+      const wallets = sims.map((s) => book.balances.get(s.player)!).sort((a, b) => a - b);
+      const at = (q: number) => wallets[Math.min(wallets.length - 1, Math.floor(q * wallets.length))];
+      const levels = sims.map((s) => levelOf(s.progress.xp)).sort((a, b) => a - b);
+      snapshots.push({
+        day,
+        supply: wallets.reduce((a, b) => a + b, 0),
+        median: at(0.5),
+        p90: at(0.9),
+        p99: at(0.99),
+        level: levels[levels.length >> 1],
+      });
+    }
+  }
+
+  const flow: Report['flow'] = {};
+  for (const [account, balance] of book.balances) {
+    if (account.startsWith('world:')) flow[account.slice(6) as Reason] = -balance;
+  }
+  const perHour = Object.fromEntries(
+    KINDS.map((kind) => {
+      let money = 0;
+      let minutes = 0;
+      for (let i = 0; i < 2000; i++) {
+        const job = guessJob(kind, 0.5, random);
+        money += job.earned;
+        minutes += job.minutes;
+      }
+      return [kind, Math.round((money / minutes) * 60)];
+    }),
+  ) as Report['perHour'];
+  return {
+    players: o.players,
+    days: o.days,
+    snapshots,
+    flow,
+    perHour,
+    paybackDays: 1 / PROPERTY.rentPerDay,
+    last,
+    deeds: sims.reduce((n, s) => n + estate.owned(s.player).length, 0),
+    full: sims.filter((s) => estate.owned(s.player).length >= deedLimit(levelOf(s.progress.xp))).length / sims.length,
+    book,
+  };
+}
