@@ -164,14 +164,17 @@ function hear(bot, e) {
   if (e.type !== 'job') return;
   if (e.state === 'offered') bot.send(writeSlow({ type: 'play', cmd: { type: 'job', kind: e.kind, do: 'accept' } }));
   if (e.state === 'offered' || e.state === 'accepted' || e.state === 'picked_up') {
+    if (e.state === 'accepted' && !bot.job?.accepted) count('accepted');
     const target = e.target.join();
     // the same target again is only news about the job: the road is kept
-    if (bot.job?.target === target) return;
-    if (e.state === 'accepted') count('accepted');
+    if (bot.job?.target === target) {
+      bot.job.accepted ||= e.state === 'accepted';
+      return;
+    }
     const way = [];
     for (let i = 0; i + 1 < e.route.length; i += 2) way.push([e.route[i], e.route[i + 1]]);
     way.push(e.target);
-    bot.job = { kind: e.kind, target, way, waited: 0 };
+    bot.job = { kind: e.kind, target, way, waited: 0, accepted: e.state !== 'offered' };
     return;
   }
   count(e.state === 'done' ? 'done' : 'failed');
