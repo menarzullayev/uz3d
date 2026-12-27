@@ -59,3 +59,23 @@ export function roadMaterial(material: THREE.Material) {
   };
   return material;
 }
+
+/**
+ * The road material for the whole ground of a tile in one mesh: terrain, flat areas and roads, drawn in one call. The
+ * mesh gives `_layer`, what lies on what: each step comes a hair nearer, so that it covers what is under it from any
+ * distance, in whatever order the triangles come. Where nothing is painted, uv and `_code` are 0.
+ */
+export function groundMaterial(material: THREE.Material) {
+  const road = roadMaterial(material).onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    road.call(material, shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float _layer;')
+      // A step of the depth buffer for each layer: less than what lies on the ground (cars' lights, shadows) takes.
+      .replace(
+        '#include <project_vertex>',
+        '#include <project_vertex>\ngl_Position.z -= _layer * 1.2e-7 * gl_Position.w;',
+      );
+  };
+  return material;
+}

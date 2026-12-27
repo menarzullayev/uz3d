@@ -112,6 +112,10 @@ const LOOK: Record<AreaKind, [Color, number]> = {
   water: [rgb('4a7086'), 0.11],
 };
 
+/** What covers what, from the ground up: the `lift` of each kind. The roads go over all of them (`ROAD_LIFT`). */
+const LIFT: Record<AreaKind, number> = { paved: 1, grass: 2, wood: 3, pitch: 4, parking: 4, water: 5 };
+export const ROAD_LIFT = 6;
+
 /** Farther levels keep water and green ground only, and only what is large enough to be seen. */
 export function showsArea(level: number, { kind, rings, width }: Area) {
   if (level < 2) return true;
@@ -129,7 +133,7 @@ export function showsArea(level: number, { kind, rings, width }: Area) {
 export function areaMeshes(grid: Grid, areas: Area[], level: number, floor?: Map<string, Color>) {
   const step = (TILE * 2 ** level) / 16;
   const height = (x: number, z: number) => meshHeight(grid, level, x, z);
-  const pieces: { triangle: Point[]; color: Color; rank: number; half: string }[] = [];
+  const pieces: { triangle: Point[]; color: Color; lift: number; rank: number; half: string }[] = [];
   /** How high up in the order the area is that covers a triangle of the ground whole. */
   const covered = new Map<string, number>();
   for (const [rank, one] of areas.toSorted((a, b) => LOOK[a.kind][1] - LOOK[b.kind][1]).entries()) {
@@ -142,7 +146,7 @@ export function areaMeshes(grid: Grid, areas: Area[], level: number, floor?: Map
       const [x, z] = [(a[0] + b[0] + c[0]) / 3 / step, (a[2] + b[2] + c[2]) / 3 / step];
       const [i, j] = [Math.floor(x), Math.floor(z)];
       const half = halfKey(i, j, z - j >= x - i ? 0 : 1);
-      pieces.push({ triangle, color, rank, half });
+      pieces.push({ triangle, color, lift: LIFT[one.kind], rank, half });
       const size = Math.abs((b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0])) / 2;
       taken.set(half, (taken.get(half) ?? 0) + size);
     }
@@ -154,13 +158,14 @@ export function areaMeshes(grid: Grid, areas: Area[], level: number, floor?: Map
         }
   }
   const meshes = new Map<string, Mesh>();
-  for (const { triangle, color, rank, half } of pieces) {
+  for (const { triangle, color, lift, rank, half } of pieces) {
     if (rank <= (covered.get(half) ?? -1)) continue;
     const [a, b, c] = triangle;
     const t = tileAt((a[0] + b[0] + c[0]) / 3, (a[2] + b[2] + c[2]) / 3, level);
     let mesh = meshes.get(tileKey(t));
     if (!mesh) meshes.set(tileKey(t), (mesh = new Mesh()));
     const { x, z } = tileBounds(t);
+    mesh.lift = lift;
     mesh.face(
       triangle.map(([px, py, pz]): Point => [px - x, py, pz - z]),
       [0, 1, 0],
