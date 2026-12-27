@@ -1,10 +1,12 @@
 /**
- * The drivable roads as one binary file for the game server, `<assets>/build/city/roads.bin`: coordinates and numbers
- * stay typed arrays over the file's bytes, outside the JavaScript heap. `roads.json` stays for everything else.
+ * The drivable roads, and those closed to driving that have their lanes mapped (they count for the traffic lights), as one
+ * binary file for the game server, `<assets>/build/city/roads.bin`: coordinates and numbers stay typed arrays over the
+ * file's bytes, outside the JavaScript heap. `roads.json` stays for everything else.
  *
  * Layout, little endian: u32 magic, u32 length of the header, the header (JSON, padded with spaces to 4 bytes), then
  * f32 line[2 P], f32 y[P], u32 ends[N] (points before the end of each road), u32 a[N], u32 b[N], f32 width[N],
- * u8 speed[N], u8 forward[N], u8 back[N], u8 kind[N], u8 flags[N] (1 bridge, 2 tunnel).
+ * u8 speed[N], u8 forward[N], u8 back[N], u8 kind[N], u8 flags[N] (1 bridge, 2 tunnel,
+ * 4 closed).
  */
 /** What the server reads of one road: the same names as in roads.json. */
 export interface ServerRoad {
@@ -17,11 +19,12 @@ export interface ServerRoad {
   width: number;
   speed: number;
   kind: string;
-  drive: true;
+  /** False on a closed road: nobody drives on it. */
+  drive: boolean;
   bridge: boolean;
   tunnel: boolean;
 }
-/** One road as the pipeline has it; the ones not driven on are left out of the file. */
+/** One road as the pipeline has it; paths, which have no lanes, are left out of the file. */
 export type DrawnRoad = Omit<ServerRoad, 'line' | 'y' | 'drive'> & {
   line: ArrayLike<number>;
   y?: ArrayLike<number>;
@@ -46,7 +49,7 @@ interface Header {
 const MAGIC = 0x315a5255; // "URZ1"
 
 export function encodeRoads(graph: { roads: DrawnRoad[] } & Pick<ServerGraph, 'turns' | 'signals'>): Uint8Array {
-  const roads = graph.roads.filter((r) => r.drive);
+  const roads = graph.roads.filter((r) => r.drive || r.lanes[0] + r.lanes[1] > 0);
   const points = roads.reduce((sum, r) => sum + r.line.length / 2, 0);
   const kinds = [...new Set(roads.map((r) => r.kind))];
   const nodes = new Map<string, number>();
@@ -70,7 +73,7 @@ export function encodeRoads(graph: { roads: DrawnRoad[] } & Pick<ServerGraph, 't
     speed[i] = r.speed;
     [forward[i], back[i]] = r.lanes;
     kind[i] = kinds.indexOf(r.kind);
-    flags[i] = (r.bridge ? 1 : 0) | (r.tunnel ? 2 : 0);
+    flags[i] = (r.bridge ? 1 : 0) | (r.tunnel ? 2 : 0) | (r.drive ? 0 : 4);
   });
   const header: Header = {
     roads: n,
@@ -134,7 +137,7 @@ export function readRoads(file: Uint8Array): ServerGraph {
       width: width[i],
       speed: speed[i],
       kind: kinds[kind[i]],
-      drive: true,
+      drive: !(flags[i] & 4),
       bridge: !!(flags[i] & 1),
       tunnel: !!(flags[i] & 2),
     };
