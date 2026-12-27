@@ -16,7 +16,7 @@ type Job = Extract<PlayEvent, { type: 'job' }>;
 type Goal = Extract<PlayEvent, { type: 'goal' }>;
 const live = (job?: Job) => !!job && ['offered', 'accepted', 'picked_up'].includes(job.state);
 
-const CSS = `#play{position:fixed;left:16px;top:64px;width:min(280px,calc(100vw - 32px));background:rgba(10,30,36,.74);
+const CSS = `#play{position:fixed;left:16px;top:64px;width:min(280px,calc(100vw - 32px));box-sizing:border-box;max-height:calc(100vh - 150px);overflow-y:auto;background:rgba(10,30,36,.74);
 border-radius:10px;padding:10px 14px}#play p{margin:6px 0 0}#play p:empty{display:none}#play b{font-size:20px;font-variant-numeric:tabular-nums}
 #play .way span{display:inline-block;margin-right:10px;font-variant-numeric:tabular-nums}#play button{margin:8px 8px 0 0}
 #play .toast{color:#ffd98a}`;
