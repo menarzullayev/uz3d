@@ -7,10 +7,13 @@ import type { Ctx } from '../engine/feature.ts';
 type Album = Extract<PlayEvent, { type: 'album' }>;
 const PHOTO = 'uz3d.photo.';
 
-const REACH = new Map(PLACES.map((p) => [p.code, p.reach]));
+/** Where the camera works: a metro station is underground, there is nothing to take there. */
+const REACH = new Map(PLACES.filter((p) => p.kind !== 'metro').map((p) => [p.code, p.reach]));
 /** Whether a picture of a found place can be taken from here; the server still decides, by the way one looks too. */
 export const atPhotoSpot = (places: Album['places'], x: number, z: number) =>
-  places.some((p) => p.found && Math.hypot(p.x - x, p.z - z) <= (REACH.get(p.code) ?? 0) + EXPLORE.photoExtra);
+  places.some(
+    (p) => p.found && REACH.has(p.code) && Math.hypot(p.x - x, p.z - z) <= REACH.get(p.code)! + EXPLORE.photoExtra,
+  );
 
 const CSS = `#album{position:fixed;right:16px;top:64px;width:min(280px,calc(100vw - 32px));max-height:calc(100vh - 220px);
 overflow:auto;background:rgba(10,30,36,.88);border-radius:10px;padding:10px 14px}#album h2{margin:0;font-size:18px}
