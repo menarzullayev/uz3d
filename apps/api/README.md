@@ -58,6 +58,32 @@ mulk qoidalar `saves` xizmatidan foydalanganda saqlanadi (`apps/game/src/save`).
 keyin bazaga yoziladi: server öldirilsa, qayta yonganda fayldan yoziladi va ikki marta tölanmaydi. Baza rad etgan
 yozuv `*.failed` faylida qoladi. Hozircha bitta bazaga bitta öyin serveri: hamyon va egalik server xotirasida.
 
+## Şikoyat, blok, jazo
+
+| Sörov                              | Kimga     | Javob                                                                       |
+| ---------------------------------- | --------- | --------------------------------------------------------------------------- |
+| `POST /reports`                    | token     | `{player, subject, category, body?}` → `201 {id}`; 10 daqiqada 10 ta, `429` |
+| `GET`, `POST`, `DELETE /blocks...` | token     | röyxat; `POST /blocks/:code`, `DELETE /blocks/:code` → `204`                |
+| `GET /me/sanctions`                | token     | `[{id,kind,reason,from,until,revokedAt,appeal}]`                            |
+| `POST /me/sanctions/:id/appeal`    | token     | `{body}` → `201`, ikkinçi marta `409`                                       |
+| `GET /mod/cases?state=open`        | nazoratçi | ochiq işlar, şoşilinçi birinçi                                              |
+| `GET /mod/cases/:id`               | nazoratçi | şikoyatlar va oldingi jazolar                                               |
+| `POST /mod/cases/:id`              | nazoratçi | `{}` = rad; `{sanction:{kind,reason,hours?}}`                               |
+| `GET /mod/appeals`                 | nazoratçi | kutayotgan arizalar                                                         |
+| `POST /mod/appeals/:id`            | nazoratçi | `{state:"upheld"\|"overturned"}` → `204`                                    |
+
+`player` va `code` — öyinçining ochiq kodi. Avtomatik filtr yöq (0003.A26): hammasini odam köradi. `suspension` va
+`permanent_ban` amal qilayotgan akkauntga çipta berilmaydi (`403 suspended`), öyindagisi 10 soniyada uziladi;
+seans qoladi, sababni körib ariza berişi mumkin. `text_mute` va blok öyin chatiga ta'sir qiladi. `voice_mute`,
+`trade_lock` yozib qöyiladi, hali qöllanmaydi.
+
+Nazoratçi rolini faqat baza egasi qölda beradi (mehmon bölmagan, ochiq akkauntga):
+
+```sql
+insert into iam.account_role (account_id, role_id)
+select a.id, r.id from iam.account a, iam.role r where a.public_code = '<kod>' and r.code = 'moderator';
+```
+
 ## Sozlamalar
 
 | Özgaruvçi              | Qayerda   | Nima                                                    |
@@ -72,6 +98,7 @@ yozuv `*.failed` faylida qoladi. Hozircha bitta bazaga bitta öyin serveri: hamy
 | `API_REQUEST_LIMIT`    | API       | bitta tarmoqdan daqiqasiga sörov, odatda 600            |
 | `API_GUEST_LIMIT`      | API       | bitta tarmoqdan 10 daqiqada yangi mehmon, odatda 30     |
 | `API_GUEST_LIMIT_ALL`  | API       | hammadan 10 daqiqada, odatda 3000                       |
+| `API_REPORT_LIMIT`     | API       | bitta akkauntdan 10 daqiqada şikoyat, odatda 10         |
 | `API_PORT`, `API_HOST` | API       | odatda 4600, 127.0.0.1                                  |
 
 Kalit juftini yasaş (ekranga çiqmaydi, faylga qoşiladi):

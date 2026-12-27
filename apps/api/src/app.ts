@@ -6,6 +6,7 @@ import { network } from '@uz3d/game/network';
 import { Auth, AuthController, SessionGuard } from './auth.ts';
 import { Db } from './db.ts';
 import { Limit } from './limit.ts';
+import { Moderation, ModerationController } from './moderation.ts';
 import { configuredIssuers, IdTokens, PROVIDERS } from './providers.ts';
 
 @Controller()
@@ -18,7 +19,10 @@ class HealthController {
   }
 }
 
-@Module({ controllers: [HealthController, AuthController], providers: [Db, Auth, SessionGuard] })
+@Module({
+  controllers: [HealthController, AuthController, ModerationController],
+  providers: [Db, Auth, SessionGuard, Moderation],
+})
 class AppModule {}
 
 export async function createApp(issuers = configuredIssuers()): Promise<NestFastifyApplication> {
@@ -45,7 +49,7 @@ export async function createApp(issuers = configuredIssuers()): Promise<NestFast
   app.useGlobalPipes(new StandardSchemaValidationPipe());
   // the game page is served from another origin; no cookies are used, so no credentials are allowed across
   const origins = process.env.API_CORS_ORIGINS?.split(',').filter(Boolean);
-  if (origins?.length) app.enableCors({ origin: origins, methods: ['GET', 'POST'] });
+  if (origins?.length) app.enableCors({ origin: origins, methods: ['GET', 'POST', 'DELETE'] });
   app.enableShutdownHooks();
   return app;
 }

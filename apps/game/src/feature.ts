@@ -32,6 +32,8 @@ export interface GameCtx extends Registry<GameServices> {
   now(): number;
   /** To one player, by body id. False when it was not sent: the player has left, or reads too slowly just now. */
   say(id: number, m: SlowFromServer): boolean;
+  /** Sends the player away: an error with this code, then the line is closed. */
+  kick(id: number, code: string): void;
 }
 /**
  * Every hook may be async. An exception or a rejection is printed and counted, it never stops the server.
@@ -50,6 +52,8 @@ export interface GameFeature {
   leave?(p: Player): void | Promise<void>;
   /** A validated slow message the server itself does not handle. Return true, at once, if it is yours. */
   message?(p: Player, m: SlowFromClient): boolean;
+  /** False keeps the chat of `from` from `to`. With `to` the speaker itself it asks whether they may speak at all. */
+  hears?(to: Player, from: Player): boolean;
   /** 15 times a second, dt in seconds. Not awaited. */
   tick?(dt: number): void;
   /** The server is going down: save what must not be lost. Everybody has left before. */
