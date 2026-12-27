@@ -56,6 +56,18 @@ export async function fresh(q: Kysely<Tables>, s: Session): Promise<void> {
     throw new ForbiddenException('sign in again first');
 }
 
+/** A ban that holds now: the account keeps its session, to read why and appeal, but gets no ticket. */
+export const activeSanction = (q: Kysely<Tables>, account: string) =>
+  q
+    .selectFrom('social.sanction')
+    .select('id')
+    .where('account_id', '=', account)
+    .where('kind', 'in', ['suspension', 'permanent_ban'])
+    .where('revoked_at', 'is', null)
+    .where(sql<boolean>`active @> now()`)
+    .limit(1)
+    .executeTakeFirst();
+
 const hash = (secret: string) => createHash('sha256').update(secret).digest('hex');
 
 export interface Session {
@@ -339,6 +351,7 @@ export class Auth {
     if (!this.key) throw new ServiceUnavailableException('login to the game is off: no ticket key');
     const p = await this.profile(s.account);
     if (p.years !== null && p.years < YOUNGEST) throw new ForbiddenException('too young');
+    if (await activeSanction(this.db.q, s.account)) throw new ForbiddenException('suspended');
     const ticket = signTicket(
       {
         account: s.account,
@@ -366,7 +379,7 @@ export class SessionGuard implements CanActivate {
     return true;
   }
 }
-const Current = createParamDecorator(
+export const Current = createParamDecorator(
   (_: unknown, c: ExecutionContext) => c.switchToHttp().getRequest<Authed>().session,
 );
 

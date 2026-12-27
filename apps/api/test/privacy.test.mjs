@@ -1,0 +1,268 @@
+// Taking one's data, removing oneself, the ways in, and what is thrown away with time: against the real database and a
+// stand-in provider that signs like Google does.
+import assert from 'node:assert/strict';
+import { createHash, randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
+import { after, before, test } from 'node:test';
+import { exportJWK, generateKeyPair, SignJWT } from 'jose';
+import pg from 'pg';
+import { createApp } from '../dist/app.js';
+import { Privacy } from '../dist/privacy.js';
+import { issuer } from '../dist/providers.js';
+
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
+assert.ok(process.env.DATABASE_URL, 'run through `pnpm test`, which starts the database');
+
+const keys = await generateKeyPair('RS256', { extractable: true });
+const jwk = { ...(await exportJWK(keys.publicKey)), kid: 'k1', alg: 'RS256', use: 'sig' };
+const provider = createServer((_, res) => res.end(JSON.stringify({ keys: [jwk] })));
+const VERIFIER = 'v'.repeat(43);
+const nonce = createHash('sha256').update(VERIFIER).digest('base64url');
+
+let app;
+let url;
+let privacy;
+const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+const rows = async (sql, values) => (await db.query(sql, values)).rows;
+const one = async (sql, values) => (await rows(sql, values))[0];
+before(async () => {
+  await db.connect();
+  await new Promise((ok) => provider.listen(0, '127.0.0.1', ok));
+  const jwks = `http://127.0.0.1:${provider.address().port}/jwks`;
+  app = await createApp({
+    google: issuer(['https://accounts.example'], 'our-site', jwks),
+    telegram: issuer(['https://oauth.example'], '4242', jwks),
+  });
+  await app.listen(0, '127.0.0.1');
+  url = (await app.getUrl()).replace('[::1]', '127.0.0.1');
+  privacy = app.get(Privacy);
+});
+after(async () => {
+  await app.close();
+  await db.end();
+  provider.close();
+});
+
+let n = 0;
+async function call(route, token, body, method = body === undefined ? 'GET' : 'POST') {
+  const r = await fetch(url + route, {
+    method,
+    headers: {
+      'x-forwarded-for': `192.0.2.${++n % 250}`,
+      ...(token && { authorization: `Bearer ${token}` }),
+      ...(body !== undefined && { 'content-type': 'application/json' }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await r.text();
+  return { status: r.status, body: text ? JSON.parse(text) : undefined };
+}
+const post = (route, token, body = {}) => call(route, token, body);
+const del = (route, token) => call(route, token, undefined, 'DELETE');
+const idOf = async (code) => (await one('select id from iam.account where public_code = $1', [code])).id;
+async function guest() {
+  const { body } = await call('/auth/guest', undefined, undefined, 'POST');
+  return { token: body.token, code: body.account.code, id: await idOf(body.account.code) };
+}
+async function signIn(sub, token, who = 'google') {
+  const [iss, aud] = who === 'google' ? ['https://accounts.example', 'our-site'] : ['https://oauth.example', '4242'];
+  const now = Math.floor(Date.now() / 1000);
+  const idToken = await new SignJWT({ iss, aud, sub, iat: now, exp: now + 3600, jti: randomUUID(), nonce })
+    .setProtectedHeader({ alg: 'RS256', kid: 'k1' })
+    .sign(keys.privateKey);
+  return post(`/auth/login/${who}`, token, { idToken, verifier: VERIFIER });
+}
+async function player(sub = randomUUID()) {
+  const { status, body } = await signIn(sub);
+  assert.equal(status, 200);
+  return { sub, token: body.token, code: body.account.code, id: await idOf(body.account.code) };
+}
+const playerId = async (account) => (await one('select id from game.player where account_id = $1', [account])).id;
+async function earns(account) {
+  await db.query(`insert into game.coin (code, name) values ('som', '{"uz":"som"}') on conflict (code) do nothing`);
+  const p = await playerId(account);
+  const w = await one(
+    `insert into game.wallet (player_id, coin_id) select $1, id from game.coin where code = 'som' returning id`,
+    [p],
+  );
+  await db.query(
+    `insert into game.wallet_entry (wallet_id, delta, balance_after, reason, idempotency_key)
+     values ($1, 500, 0, 'reward', $2)`,
+    [w.id, randomUUID()],
+  );
+  await db.query(`insert into game.player_place (player_id, code, found_at) values ($1, 'chorsu', now())`, [p]);
+}
+const age = (account, interval) =>
+  db.query(`update iam.session set created_at = now() - $2::interval where account_id = $1`, [account, interval]);
+const due = (account) =>
+  db.query(`update iam.data_request set due_at = now() - interval '1 second' where account_id = $1`, [account]);
+
+test('the export holds what is the player’s and nothing else about others', async () => {
+  const [a, b] = [await player(), await guest()];
+  await earns(a.id);
+  await post('/reports', a.token, { player: b.code, subject: 'behaviour', category: 'spam', body: 'my words' });
+  await post(`/blocks/${b.code}`, a.token);
+  await post('/reports', b.token, { player: a.code, subject: 'behaviour', category: 'insult', body: 'about them' });
+
+  assert.equal((await call('/me/export')).status, 401);
+  const { status, body } = await call('/me/export', a.token);
+  assert.equal(status, 200);
+  assert.equal(body.account.code, a.code);
+  assert.deepEqual([body.money[0].delta, body.money[0].balance, body.places[0].code], ['500', '500', 'chorsu']);
+  assert.deepEqual([body.reports.map((r) => r.about), body.blocks.map((r) => r.code)], [[b.code], [b.code]]);
+  assert.equal(body.identities[0].subject, a.sub);
+  const all = JSON.stringify(body);
+  assert.ok(!all.includes('about them') && !all.includes(b.id), 'what others say and who they are stays theirs');
+  assert.ok(!all.includes('refresh_hash'));
+  assert.equal((await one('select kind from iam.data_request where account_id = $1', [a.id])).kind, 'export');
+
+  await age(a.id, '11 minutes');
+  assert.equal((await call('/me/export', a.token)).body.message, 'sign in again first');
+  await age(b.id, '1 day');
+  assert.equal((await call('/me/export', b.token)).status, 200, 'a guest cannot sign in again');
+  const statuses = [];
+  for (let i = 0; i < 4; i++) statuses.push((await call('/me/export', b.token)).status);
+  assert.deepEqual(statuses.slice(-2), [429, 429]);
+});
+
+test('ways in: listed, taken off except the last, and every session can be ended', async () => {
+  const a = await player();
+  assert.equal((await del('/me/identities/google', a.token)).status, 409);
+  const linked = (await signIn(randomUUID(), a.token, 'telegram')).body.token;
+  assert.deepEqual(
+    (await call('/me/identities', linked)).body.map((i) => i.provider),
+    ['google', 'telegram'],
+  );
+  assert.equal((await del('/me/identities/apple', linked)).status, 404);
+  const elsewhere = (await signIn(a.sub)).body.token;
+  await age(a.id, '11 minutes');
+  assert.equal((await del('/me/identities/telegram', linked)).status, 403);
+  await age(a.id, '1 minute');
+  assert.equal((await del('/me/identities/telegram', linked)).status, 204);
+  assert.equal((await call('/me', linked)).status, 200);
+  assert.equal((await call('/me', elsewhere)).status, 401, 'the others are ended');
+
+  const second = (await signIn(a.sub)).body.token;
+  assert.equal((await post('/auth/logout-all', second)).status, 204);
+  for (const t of [linked, second]) assert.equal((await call('/me', t)).status, 401);
+});
+
+test('removal: asked twice over, called off by signing in, then done for good', async () => {
+  const [a, friend] = [await player(), await guest()];
+  await earns(a.id);
+  await db.query(`update iam.account set birth_date = '2000-01-01' where id = $1`, [a.id]);
+  await post(`/blocks/${friend.code}`, a.token);
+  await post(`/blocks/${a.code}`, friend.token);
+
+  assert.equal((await post('/me/delete', a.token, { confirm: friend.code })).status, 400);
+  await age(a.id, '11 minutes');
+  assert.equal((await post('/me/delete', a.token, { confirm: a.code })).status, 403);
+  await age(a.id, '1 minute');
+  const asked = await post('/me/delete', a.token, { confirm: a.code });
+  assert.equal(asked.status, 200);
+  assert.ok(new Date(asked.body.due) - Date.now() > 13 * 86_400_000);
+  assert.equal((await call('/me', a.token)).status, 401);
+  await privacy.sweep();
+  assert.equal((await one('select state from iam.account where id = $1', [a.id])).state, 'deletion_requested');
+
+  const back = await signIn(a.sub);
+  assert.deepEqual([back.body.restored, back.body.account.state, back.body.account.code], [true, 'active', a.code]);
+  assert.equal((await one(`select state from iam.data_request where account_id = $1`, [a.id])).state, 'rejected');
+
+  await post('/me/delete', back.body.token, { confirm: a.code });
+  await due(a.id);
+  await Promise.all([privacy.sweep(), privacy.sweep()]);
+  const gone = await one(
+    `select a.state, a.birth_date, a.public_code, p.display_name,
+       (select count(*)::int from iam.identity where account_id = a.id) ids,
+       (select count(*)::int from iam.session where account_id = a.id) sessions,
+       (select count(*)::int from iam.block where a.id in (account_id, blocked_id)) blocks,
+       (select count(*)::int from game.player_place l join game.player g on g.id = l.player_id where g.account_id = a.id) places,
+       (select count(*)::int from game.wallet_entry e join game.wallet w on w.id = e.wallet_id
+          join game.player g on g.id = w.player_id where g.account_id = a.id) money
+     from iam.account a join iam.profile p on p.account_id = a.id where a.id = $1`,
+    [a.id],
+  );
+  assert.deepEqual(
+    [gone.state, gone.birth_date, gone.display_name, gone.ids, gone.sessions, gone.blocks, gone.places, gone.money],
+    ['deleted', null, 'Öçirilgan', 0, 0, 0, 0, 1],
+  );
+  assert.notEqual(gone.public_code, a.code);
+  const fresh = await signIn(a.sub);
+  assert.deepEqual([fresh.status, fresh.body.restored, fresh.body.account.code === a.code], [200, undefined, false]);
+});
+
+test('a ban outlives the removal, and a guest is removed after an hour', async () => {
+  const [bad, g] = [await player(), await guest()];
+  await db.query(
+    `insert into social.sanction (account_id, kind, reason, active) values ($1, 'permanent_ban', '{"uz":"x"}', tstzrange(now(), null))`,
+    [bad.id],
+  );
+  assert.equal((await post('/me/delete', bad.token, { confirm: bad.code })).status, 200);
+  const asked = await post('/me/delete', g.token, { confirm: g.code });
+  assert.ok(new Date(asked.body.due) - Date.now() < 3_700_000);
+  await due(bad.id);
+  await due(g.id);
+  await privacy.sweep();
+  assert.equal((await one('select state from iam.account where id = $1', [g.id])).state, 'deleted');
+  assert.equal((await signIn(bad.sub)).status, 403, 'no new account for a banned sign-in');
+});
+
+test('time throws away idle guests, ended sessions and old words, and leaves the rest', async () => {
+  const [idle, played, recent, reported] = [await guest(), await guest(), await guest(), await guest()];
+  await earns(played.id);
+  await post('/reports', recent.token, {
+    player: reported.code,
+    subject: 'name',
+    category: 'other',
+    body: 'old words',
+  });
+  for (const g of [idle, played, reported])
+    await db.query(
+      `update iam.account set created_at = now() - interval '31 days', last_seen_at = null where id = $1`,
+      [g.id],
+    );
+  await db.query(`update social.moderation_case set state = 'closed' where target_account_id = $1`, [reported.id]);
+  // the trigger keeps updated_at current: switched off to make the case look old
+  await db.query('alter table social.moderation_case disable trigger user');
+  await db.query(
+    `update social.moderation_case set updated_at = now() - interval '2 years' where target_account_id = $1`,
+    [reported.id],
+  );
+  await db.query('alter table social.moderation_case enable trigger user');
+  await db.query(`update iam.session set expires_at = now() - interval '31 days' where account_id = $1`, [recent.id]);
+  await privacy.sweep();
+  const left = await rows('select id from iam.account where id = any($1)', [
+    [idle.id, played.id, recent.id, reported.id],
+  ]);
+  assert.deepEqual(left.map((r) => r.id).sort(), [played.id, recent.id, reported.id].sort());
+  assert.equal((await rows('select 1 from iam.session where account_id = $1', [recent.id])).length, 0);
+  assert.equal((await one('select body from social.report where target_account_id = $1', [reported.id])).body, null);
+});
+
+test('consent: the newest published text, given and taken back', async () => {
+  const a = await player();
+  const doc = async (kind, published = `now()`) =>
+    (
+      await one(
+        `insert into iam.consent_document (kind, version, body, published_at)
+         values ($1, $2, '{"uz":"matn"}', ${published}) returning id`,
+        [kind, randomUUID()],
+      )
+    ).id;
+  await doc('terms', `now() - interval '1 day'`);
+  const terms = await doc('terms');
+  const minor = await doc('minor');
+  const draft = await doc('privacy', 'null');
+  const list = async () => (await call('/me/consents', a.token)).body;
+  assert.deepEqual((await list()).map((d) => d.kind).sort(), ['minor', 'terms']);
+  assert.equal((await list()).find((d) => d.kind === 'terms').id, terms);
+  assert.equal((await post(`/me/consents/${draft}`, a.token)).status, 404);
+  assert.equal((await post(`/me/consents/${minor}`, a.token)).status, 403);
+  assert.equal((await post(`/me/consents/${terms}`, a.token)).status, 204);
+  assert.ok((await list()).find((d) => d.id === terms).grantedAt);
+  assert.equal((await del(`/me/consents/${terms}`, a.token)).status, 204);
+  assert.ok((await list()).find((d) => d.id === terms).withdrawnAt);
+  assert.equal((await post(`/me/consents/${terms}`, a.token)).status, 204);
+  assert.equal((await list()).find((d) => d.id === terms).withdrawnAt, null);
+});

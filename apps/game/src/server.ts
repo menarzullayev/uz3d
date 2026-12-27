@@ -137,6 +137,10 @@ export async function startServer(o: Options) {
       const ws = players.get(id);
       return ws !== undefined && send(ws, m);
     },
+    kick(id, code) {
+      const ws = players.get(id);
+      if (ws) refuse(ws, code);
+    },
   };
   const features: GameFeature[] = [];
   for (const f of inOrder(o.features ?? [])) {
@@ -279,9 +283,16 @@ export async function startServer(o: Options) {
       if (m.type === 'ping') return void send(ws, { type: 'pong', at: m.at, server: clock() });
       if (m.type === 'chat') {
         c.slowLeft -= CHAT_COST - 1;
+        const hears = (to: Player) => features.every((f) => guard(f.name, () => f.hears?.(to, player)) !== false);
+        if (!hears(player)) return void send(ws, { type: 'error', code: 'muted' });
         const packet = writeSlow({ type: 'chat', from: player.body.id, text: m.text });
         ws.send(packet, true);
-        for (const b of world.near(player.body)) players.get(b.id)?.send(packet, true); // as of the last tick
+        // neighbours as of the last tick
+        for (const b of world.near(player.body)) {
+          const other = players.get(b.id);
+          const to = other?.getUserData().player;
+          if (other && to && hears(to)) other.send(packet, true);
+        }
         return;
       }
       if (m.type === 'car') {

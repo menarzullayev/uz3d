@@ -58,6 +58,32 @@ mulk qoidalar `saves` xizmatidan foydalanganda saqlanadi (`apps/game/src/save`).
 keyin bazaga yoziladi: server öldirilsa, qayta yonganda fayldan yoziladi va ikki marta tölanmaydi. Baza rad etgan
 yozuv `*.failed` faylida qoladi. Hozircha bitta bazaga bitta öyin serveri: hamyon va egalik server xotirasida.
 
+## Şikoyat, blok, jazo
+
+| Sörov                              | Kimga     | Javob                                                                       |
+| ---------------------------------- | --------- | --------------------------------------------------------------------------- |
+| `POST /reports`                    | token     | `{player, subject, category, body?}` → `201 {id}`; 10 daqiqada 10 ta, `429` |
+| `GET`, `POST`, `DELETE /blocks...` | token     | röyxat; `POST /blocks/:code`, `DELETE /blocks/:code` → `204`                |
+| `GET /me/sanctions`                | token     | `[{id,kind,reason,from,until,revokedAt,appeal}]`                            |
+| `POST /me/sanctions/:id/appeal`    | token     | `{body}` → `201`, ikkinçi marta `409`                                       |
+| `GET /mod/cases?state=open&page=0` | nazoratçi | ochiq işlar, şoşilinçi birinçi                                              |
+| `GET /mod/cases/:id`               | nazoratçi | şikoyatlar va oldingi jazolar                                               |
+| `POST /mod/cases/:id`              | nazoratçi | `{}` = rad; `{sanction:{kind,reason,hours?}}`                               |
+| `GET /mod/appeals`                 | nazoratçi | kutayotgan arizalar                                                         |
+| `POST /mod/appeals/:id`            | nazoratçi | `{state:"upheld"\|"overturned"}` → `204`                                    |
+
+`player` va `code` — öyinçining ochiq kodi. Avtomatik filtr yöq (0003.A26): hammasini odam köradi. `suspension` va
+`permanent_ban` amal qilayotgan akkauntga çipta berilmaydi (`403 suspended`), öyindagisi 10 soniyada uziladi;
+seans qoladi, sababni körib ariza berişi mumkin. `text_mute` va blok öyin chatiga ta'sir qiladi. `voice_mute`,
+`trade_lock` yozib qöyiladi, hali qöllanmaydi.
+
+Nazoratçi rolini faqat baza egasi qölda beradi (mehmon bölmagan, ochiq akkauntga):
+
+```sql
+insert into iam.account_role (account_id, role_id)
+select a.id, r.id from iam.account a, iam.role r where a.public_code = '<kod>' and r.code = 'moderator';
+```
+
 ## Menyular uçun akkaunt xizmati
 
 `ctx.find('account')` (`apps/web/src/net/account.ts`): `me()`, `declareAge()`, `logout()`, `google(element, done)`,
@@ -65,6 +91,31 @@ yozuv `*.failed` faylida qoladi. Hozircha bitta bazaga bitta öyin serveri: hamy
 (`providers` da yöq). Provayder kutubxonasi faqat kiriş soralganda yuklanadi: sahifada CSP bölsa
 `accounts.google.com` va `oauth.telegram.org` ga ruxsat, `Cross-Origin-Opener-Policy` esa `same-origin` bölmasligi
 kerak.
+
+## Şaxsiy ma'lumot
+
+| Sörov                             | Javob                                                                                   |
+| --------------------------------- | --------------------------------------------------------------------------------------- |
+| `GET /me/export`                  | o'yinçi haqida saqlangan hamma narsa (JSON); soatiga 3 marta                            |
+| `POST /me/delete`                 | `{confirm:"<öz kodi>"}` → `{due}`: hamma seans yopiladi                                 |
+| `GET /me/identities`              | kiriş usullari                                                                          |
+| `DELETE /me/identities/:provider` | `204`; oxirgisini uzib bölmaydi (`409`); boşqa seanslar yopiladi                        |
+| `POST /auth/logout-all`           | `204`, hamma joydan çiqiş                                                               |
+| `GET /me/consents`                | har turdagi eng yangi matn va rozilik                                                   |
+| `POST`, `DELETE /me/consents/:id` | rozilik berildi / qaytarib olindi; bolalar roziligini (`minor`) bu yerda berib bölmaydi |
+
+Export, öçiriş va uziş uçun kirgan akkauntda seans 10 daqiqadan yangi bölişi kerak (`403 sign in again first`).
+
+**Öçiriş.** Kirgan o'yinçida 14 kun muhlat: şu muddatda yana kirsa, bekor böladi (javobda `restored:true`).
+Mehmonda 1 soat. Keyin: kiriş usullari, seanslar, ism, tuğilgan sana, bloklar, turgan joyi va mulki öçiriladi,
+ariza matnlari tozalanadi. Akkaunt qatori nomsiz qoladi: pul yozuvlari, şikoyat va jazolar unga bog'langan. Taqiq
+amalda bölsa, kiriş usuli taqiq tugaguncha saqlanadi.
+
+**Muddatlar** (API har soatda özi bajaradi): öynamagan va 30 kun kelmagan mehmon öçiriladi; tugagan seans 30
+kundan keyin; yopilgan şikoyat va ariza matni 1 yildan keyin. Pul, tajriba va amallar jurnali saqlanadi.
+
+Rozilik matnlari hali yöq (yuridik matnni egasi beradi): `iam.consent_document` ga çop etilgani qöşilguncha
+röyxat böş.
 
 ## Sozlamalar
 
@@ -80,6 +131,8 @@ kerak.
 | `API_REQUEST_LIMIT`    | API       | bitta tarmoqdan daqiqasiga sörov, odatda 600            |
 | `API_GUEST_LIMIT`      | API       | bitta tarmoqdan 10 daqiqada yangi mehmon, odatda 30     |
 | `API_GUEST_LIMIT_ALL`  | API       | hammadan 10 daqiqada, odatda 3000                       |
+| `API_REPORT_LIMIT`     | API       | bitta akkauntdan 10 daqiqada şikoyat, odatda 10         |
+| `API_EXPORT_LIMIT`     | API       | bitta akkauntdan soatiga export, odatda 3               |
 | `API_PORT`, `API_HOST` | API       | odatda 4600, 127.0.0.1                                  |
 
 Kalit juftini yasaş (ekranga çiqmaydi, faylga qoşiladi):

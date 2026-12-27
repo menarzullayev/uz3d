@@ -3102,4 +3102,4 @@ export interface DB {
 }
 
 /** The migration these types were made from. */
-export const SCHEMA = '0004_saves';
+export const SCHEMA = '0005_moderators';
