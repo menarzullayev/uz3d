@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Areas } from '../src/areas.ts';
 import type { Road } from '../src/lift.ts';
-import { covered, plant, SPECIES } from '../src/plant.ts';
+import { covered, plant, SPECIES, treeless } from '../src/plant.ts';
 
 const square = (w: number, n: number, size: number) => [w, n, w + size, n, w + size, n + size, w, n + size];
 
@@ -111,6 +111,15 @@ test('a many-cornered outline answers as every one of its edges would', () => {
   };
   for (let x = -260; x <= 260; x += 7)
     for (let z = -260; z <= 260; z += 7) assert.equal(at(x, z), slow(x, z), `${x} ${z}`);
+});
+
+test('no tree grows on water, a pitch or a car park, but trees stand on paved squares and lawns', () => {
+  const kinds = ['water', 'pitch', 'parking', 'paved', 'grass', 'wood'] as const;
+  const areas = kinds.map((kind, i) => ({ kind, rings: [square(i * 10, 0, 5)] }));
+  assert.deepEqual(
+    treeless(areas),
+    areas.slice(0, 3).map((a) => a.rings),
+  );
 });
 
 test('nothing is planted within four metres of a metro entrance', () => {

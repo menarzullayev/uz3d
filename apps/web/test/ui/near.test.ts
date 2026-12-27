@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Flag } from '@uz3d/core';
 import { isKey } from '@uz3d/i18n';
-import { CATEGORIES, nearby } from '../../src/ui/near.ts';
+import { CATEGORIES, memory, type Neighbour, nearby, REMEMBER } from '../../src/ui/near.ts';
 
 const seen = (id: number, x: number, kind: string, code?: string, z = 0, flags = 0) =>
   ({ id, x, z, flags, look: { name: `n${id}`, kind, code } }) as unknown as Parameters<typeof nearby>[0][number];
@@ -37,4 +37,21 @@ test('the side is told from where the player looks', () => {
 
 test('every report category has its words', () => {
   for (const c of CATEGORIES) assert.ok(isKey(`near.category.${c}`), c);
+});
+
+test('one who drove off stays listed for five minutes, and is listed once when back', () => {
+  const one = (id: number, code?: string) => ({ id, code, name: `n${id}`, metres: 5 }) as Neighbour;
+  const met = memory();
+  met([one(1, 'AB'), one(2)], 0);
+  // the guest is gone for good: there is nothing to report them by
+  assert.deepEqual(
+    met([], 90_000).map((p) => [p.code, p.ago]),
+    [['AB', 1]],
+  );
+  assert.deepEqual(
+    met([one(7, 'AB')], 100_000).map((p) => [p.id, p.ago]),
+    [[7, undefined]],
+  );
+  assert.equal(met([], 100_000 + REMEMBER).length, 1);
+  assert.deepEqual(met([], 100_001 + REMEMBER), []);
 });

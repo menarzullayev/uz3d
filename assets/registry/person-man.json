@@ -10,24 +10,24 @@
     "low": [
       {
         "path": "people/people.glb",
-        "bytes": 2154176,
-        "sha256": "898359d4fa59188fd87c9c54d0cc7a1307b0dcb7cfa02372b8c18a2abdf60fc2",
+        "bytes": 2469972,
+        "sha256": "126d3a627c8d11600f88926689ac2a907b0e13d7f28ad547d2a47941cc09b543",
         "triangles": 1552
       }
     ],
     "mid": [
       {
         "path": "people/people.glb",
-        "bytes": 2154176,
-        "sha256": "898359d4fa59188fd87c9c54d0cc7a1307b0dcb7cfa02372b8c18a2abdf60fc2",
+        "bytes": 2469972,
+        "sha256": "126d3a627c8d11600f88926689ac2a907b0e13d7f28ad547d2a47941cc09b543",
         "triangles": 1552
       }
     ],
     "high": [
       {
         "path": "people/people.glb",
-        "bytes": 2154176,
-        "sha256": "898359d4fa59188fd87c9c54d0cc7a1307b0dcb7cfa02372b8c18a2abdf60fc2",
+        "bytes": 2469972,
+        "sha256": "126d3a627c8d11600f88926689ac2a907b0e13d7f28ad547d2a47941cc09b543",
         "triangles": 1552
       }
     ]

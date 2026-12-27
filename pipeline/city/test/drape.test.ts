@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { areaMeshes, drape, showsArea } from '../src/drape.ts';
 import type { Grid } from '../src/grid.ts';
-import { meshHeight, type Point } from '../src/mesh.ts';
+import { meshHeight, type Point, rgb } from '../src/mesh.ts';
 
 // Bumpy ground: a different height at every grid point.
 const data = new Float32Array(17 * 17).map((_, i) => ((i * 7919) % 13) * 0.5);
@@ -49,4 +49,23 @@ test('far levels drop small areas and parking, and keep wide water', () => {
   assert.deepEqual([...tiles.keys()].sort(), ['0/0_0', '0/1_0']);
   const east = tiles.get('0/1_0');
   assert.ok(east?.position.every((v, i) => i % 3 !== 0 || (v >= 0 && v <= 256)));
+});
+
+test('flat areas are written lowest first, so that painting them in file order gets the overlaps right', () => {
+  const square = [10, 10, 60, 10, 60, 60, 10, 60];
+  const mesh = areaMeshes(
+    grid,
+    [
+      { kind: 'water', rings: [square] },
+      { kind: 'paved', rings: [square] },
+      { kind: 'grass', rings: [square] },
+    ],
+    0,
+  ).get('0/0_0');
+  assert.ok(mesh);
+  const colours = [...new Set(mesh.index.map((i) => mesh.color.slice(i * 3, i * 3 + 3).join()))];
+  assert.deepEqual(
+    colours,
+    ['b0ab9e', '6f8a4a', '4a7086'].map((c) => rgb(c).join()),
+  );
 });
