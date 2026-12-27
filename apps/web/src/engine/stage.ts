@@ -2,6 +2,7 @@
 import type { Tier } from '@uz3d/core';
 import * as THREE from 'three';
 import { createDay } from './day.ts';
+import { cheapShadows } from './shadow.ts';
 
 export interface Quality {
   tier: Tier;
@@ -48,6 +49,7 @@ export type SurfaceOptions = Pick<
 export type Stage = ReturnType<typeof createStage>;
 export function createStage(canvas: HTMLCanvasElement, tier: Tier) {
   const quality = QUALITY[tier];
+  if (tier === 'low') cheapShadows(THREE.ShaderChunk);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
