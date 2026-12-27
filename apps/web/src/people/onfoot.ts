@@ -33,6 +33,13 @@ const PADS: Record<string, keyof Keys> = { w: 'forward', s: 'back', a: 'left', d
 
 const LOOK_KEY = 'uz3d.look';
 
+declare module '../engine/feature.ts' {
+  interface Events {
+    /** The person went into a place (its code) or out of it (undefined). */
+    'place:change': string | undefined;
+  }
+}
+
 export function startOnFoot(
   ctx: Ctx,
   crowd: Crowd,
@@ -98,6 +105,11 @@ export function startOnFoot(
   const held = new Set<keyof Keys>();
   /** The place one is inside of, with its own floor and walls instead of the city's. */
   let inside: { place: Place; solids: ReturnType<typeof solidsOf> } | undefined;
+  /** Whoever makes sound or draws the street hears when it gets far. */
+  function setInside(next: typeof inside) {
+    if (next?.place.code !== inside?.place.code) ctx.emit('place:change', next?.place.code);
+    inside = next;
+  }
 
   const button = document.createElement('button');
   button.type = 'button';
@@ -143,6 +155,11 @@ export function startOnFoot(
   let at: ReturnType<typeof doorAt>;
   /** The camera goes straight to its next place, not through the ground on the way. */
   let cut = false;
+  // A short dark moment at a door hides the jump from one side to the other.
+  const veil = document.createElement('div');
+  veil.style.cssText = 'position:fixed;inset:0;background:#000;pointer-events:none;opacity:0';
+  document.body?.append(veil);
+  let dark = 0;
   let shown = '';
   function offer() {
     at = state === 'foot' && w.grounded ? doorAt(places, inside?.place, w.x, w.y, w.z) : undefined;
@@ -164,15 +181,16 @@ export function startOnFoot(
     if (!at) return;
     const { place, door } = at;
     if (inside) {
-      inside = undefined;
+      setInside(undefined);
       const { x, z, yaw } = door.street;
       w = walker(x, solids.floor(x, z), z, yaw);
     } else {
       const { x, y, z, yaw } = door.inside;
-      inside = { place, solids: solidsOf(place, y) };
+      setInside({ place, solids: solidsOf(place, y) });
       w = walker(x, y, z, yaw);
     }
     cut = true;
+    dark = 1;
     report();
     offer();
     enter.blur();
@@ -207,7 +225,7 @@ export function startOnFoot(
   function seat() {
     if (me) crowd.remove(me);
     me = undefined;
-    inside = undefined;
+    setInside(undefined);
     state = 'car';
     held.clear();
     player.position.set(car.x, car.y, car.z);
@@ -234,7 +252,7 @@ export function startOnFoot(
     if (state === 'car') leave();
     w = walker(place.x, place.y, place.z, place.yaw);
     const found = placeAt(places, place.x, place.y, place.z);
-    inside = found && { place: found, solids: solidsOf(found, place.y) };
+    setInside(found && { place: found, solids: solidsOf(found, place.y) });
     if (me) me.action = undefined;
     else me = crowd.add(look, { position: new THREE.Vector3(w.x, w.y, w.z), yaw: w.yaw });
     state = 'foot';
@@ -299,6 +317,10 @@ export function startOnFoot(
   const gaze = new THREE.Vector3();
   const frame = (dt: number) => {
     shut -= dt;
+    if (dark > 0) {
+      dark = Math.max(0, dark - dt / 0.4);
+      veil.style.opacity = String(dark);
+    }
     if (state === 'car' || !me) return;
     if (state === 'foot') {
       const keys = Object.fromEntries(Object.values(KEYS).map((k) => [k, held.has(k)])) as unknown as Keys;

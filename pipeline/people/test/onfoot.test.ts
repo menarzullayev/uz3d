@@ -33,7 +33,12 @@ function game(outlines: number[][] = [], places: unknown[] = []) {
     KeyboardEvent: Key,
     document: {
       createElement: () => {
-        const b = { label: '', blur() {}, setAttribute: (_: string, value: string) => void (b.label = value) };
+        const b = {
+          label: '',
+          style: {} as { opacity?: string; cssText?: string },
+          blur() {},
+          setAttribute: (_: string, value: string) => void (b.label = value),
+        };
         made.push(b);
         return b;
       },
@@ -52,7 +57,10 @@ function game(outlines: number[][] = [], places: unknown[] = []) {
     fleet: { info: { cobalt: { width: 1.74, length: 4.47 } }, size: new Float32Array([0.87, 1.5, 2.24]) },
   };
   const events = new Map<string, (place?: object) => void>();
+  /** What the feature has told the others. */
+  const sent: unknown[] = [];
   const ctx = {
+    emit: (name: string, value: unknown) => void sent.push([name, value]),
     stage: { camera },
     params: new URLSearchParams(),
     use: (name: string) => services[name],
@@ -82,7 +90,7 @@ function game(outlines: number[][] = [], places: unknown[] = []) {
     }
   };
   const send = (e: Event) => void target.dispatchEvent(e);
-  return { camera, player, people, carKeys, cars, press, send, play, events, made, window, ui };
+  return { camera, player, people, carKeys, cars, press, send, play, events, made, window, ui, sent };
 }
 
 test('K changes clothes on foot and not in the car', () => {
@@ -230,6 +238,11 @@ test('N goes in at a door and out again; inside there is no car to get into', ()
   g.press('KeyN');
   g.play(0.1);
   assert.equal(g.player.position.y, -8);
+  assert.deepEqual(g.sent, [['place:change', 'room']]);
+  const veil = g.made.at(-1) as { style?: { opacity?: string } };
+  assert.ok(Number(veil.style!.opacity) > 0.5, `dark as one steps through: ${veil.style!.opacity}`);
+  g.play(0.5);
+  assert.equal(veil.style!.opacity, '0');
   // The camera is in the room too, at once.
   assert.ok(g.camera.position.y < -5 && Math.abs(g.camera.position.z) < 5, `${g.camera.position.toArray()}`);
   assert.match(button.textContent!, /foot\.goOut/);
