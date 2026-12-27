@@ -328,3 +328,24 @@ test('one who sits on the ground gets up before getting into the car', () => {
   g.play(0.5);
   assert.equal(g.people.size, 0);
 });
+
+test("the walls of a place's entrance stop a walker in the street", () => {
+  const room = {
+    code: 'room',
+    name: { uz: 'Xona', ru: 'Комната', en: 'Room' },
+    doors: [
+      {
+        street: { x: 9, z: 0, yaw: 0, walls: [{ y: [0, 3], outline: [-3, 3, 3, 3, 3, 3.2, -3, 3.2] }] },
+        inside: { x: 9, y: -8, z: 0, yaw: 0 },
+      },
+    ],
+    decks: [],
+    walls: [],
+  };
+  const g = game([], [room]);
+  g.press('KeyG');
+  g.play(2);
+  g.press('KeyW');
+  g.play(6);
+  assert.ok(g.player.position.z > 2 && g.player.position.z < 2.8, `${g.player.position.z}`);
+});
