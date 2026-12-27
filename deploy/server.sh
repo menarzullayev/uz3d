@@ -27,8 +27,10 @@ read_tag() { cat "$base/$1" 2>/dev/null || true; }
 
 # One run at a time: two restores, or an update in the middle of one, would leave half a database. `back` is part of
 # an update and runs under its lock. The stand-ins of the tests on Windows have no flock.
-case "${1:-}" in
-up | rollback | restore | drill | backup | down | tunnel)
+# Closing the way in is the one thing that never waits for another run.
+case "${1:-} ${2:-}" in
+"tunnel off") ;;
+up\ * | rollback\ * | restore\ * | drill\ * | backup\ * | down\ * | tunnel\ *)
   if command -v flock >/dev/null 2>&1; then
     exec 9>"$base/lock"
     flock -n 9 || { echo "another run is going on: try again when it has ended" >&2; exit 1; }
@@ -140,7 +142,8 @@ replace() {
     upgrade "$2" uz3d-db
 }
 
-remove() { docker rm -f uz3d-web uz3d-api uz3d-game >/dev/null 2>&1 || true; }
+# The tunnel goes with them: what runs next has not been checked, `tunnel on` checks it and lets the public in again.
+remove() { docker rm -f uz3d-tunnel uz3d-web uz3d-api uz3d-game >/dev/null 2>&1 || true; }
 
 # Containers of one version. They hold nothing: what must last is in the volumes.
 # Chained with &&: where it is called in a condition, `set -e` is off.
@@ -221,6 +224,8 @@ addresses() {
 
 # Everything that can be checked here is, before anything is reachable from outside; the rest is in deploy/README.md.
 tunnel_on() {
+  # whatever is open now closes first: a check that fails must leave nothing open
+  docker rm -f -v uz3d-tunnel >/dev/null 2>&1 || true
   grep -q '^TUNNEL_TOKEN=.' tunnel.env 2>/dev/null || { echo "no TUNNEL_TOKEN=… in $base/tunnel.env" >&2; exit 1; }
   grep -q '^https://' public-url 2>/dev/null ||
     { echo "write the public address, https://…, into $base/public-url" >&2; exit 1; }
@@ -235,10 +240,11 @@ tunnel_on() {
   addresses "$current" || { echo "the tunnel stays off" >&2; exit 1; }
   # a way out for the tunnel alone: the web server has none and keeps none
   docker network inspect uz3d-out >/dev/null 2>&1 || docker network create uz3d-out >/dev/null
-  docker rm -f -v uz3d-tunnel >/dev/null 2>&1 || true
-  docker run -d --name uz3d-tunnel --restart unless-stopped --network uz3d-out --memory 256m --env-file tunnel.env \
+  # started only once it can reach the web server, so that a failure on the way leaves nothing running
+  docker create --name uz3d-tunnel --restart unless-stopped --network uz3d-out --memory 256m --env-file tunnel.env \
     --security-opt no-new-privileges cloudflare/cloudflared:latest tunnel --no-autoupdate run >/dev/null
   docker network connect uz3d-int uz3d-tunnel
+  docker start uz3d-tunnel >/dev/null
   echo "the tunnel is on: $(read_tag public-url)"
 }
 
@@ -345,7 +351,8 @@ tunnel)
   case "${2:-}" in
   on) tunnel_on ;;
   off)
-    docker rm -f -v uz3d-tunnel >/dev/null 2>&1 || true
+    # no `|| true`: "off" is said only when it is (removing what is not there succeeds)
+    docker rm -f -v uz3d-tunnel >/dev/null
     echo "the tunnel is off"
     ;;
   check) addresses "$(read_tag current)" ;;
@@ -359,7 +366,8 @@ status)
   echo
   ;;
 down)
-  docker stop uz3d-tunnel uz3d-web uz3d-api uz3d-game uz3d-backup uz3d-db >/dev/null
+  docker rm -f -v uz3d-tunnel >/dev/null 2>&1 || true
+  docker stop uz3d-web uz3d-api uz3d-game uz3d-backup uz3d-db >/dev/null
   echo "stopped; the database and the saves are kept"
   ;;
 *)

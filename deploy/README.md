@@ -58,6 +58,7 @@ out, and reaches the web server from inside at `http://uz3d-web:81`. Before turn
 5. `staging.mjs tunnel check` passes: the game tells players apart through port 81 and believes nobody on port 80.
 
 `tunnel on` itself refuses without the token and an https address, with an account server that does not read
-`API_TRUST_PROXY`, when the newest backup does not restore or is old, or when step 5 fails. `tunnel off` stops it.
+`API_TRUST_PROXY`, when the newest backup does not restore or is old, or when step 5 fails. `tunnel off` stops it,
+also while something else runs; every update, rollback, restore and `down` turns it off too.
 The `cloudflared` container has a way out, so it can also reach devices in the house network; stopping that takes a
 firewall rule on the server, which is not there.

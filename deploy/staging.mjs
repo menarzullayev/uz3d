@@ -41,7 +41,8 @@ if (command === 'up') {
   const tag = git('rev-parse', '--short=10', wanted ?? 'HEAD');
   // only committed files go: what runs there can always be found again
   await send('git', ['archive', tag], `mkdir -p uz3d/src/${tag} && tar -x -C uz3d/src/${tag}`);
-  await ssh(`sh uz3d/src/${tag}/deploy/server.sh up ${tag}`);
+  // an older commit's script may know nothing of the tunnel: it is closed here, whatever goes up
+  await ssh(`docker rm -f -v uz3d-tunnel >/dev/null 2>&1; sh uz3d/src/${tag}/deploy/server.sh up ${tag}`);
 } else if (command === 'assets') {
   const root = assetsDir();
   const city = JSON.parse(fs.readFileSync(path.join(root, 'city/manifest.json'), 'utf8')).version;
