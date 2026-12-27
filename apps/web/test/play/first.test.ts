@@ -11,6 +11,12 @@ test('a newcomer drives first, then takes a passenger, and only the paid see the
   for (const step of ['find', 'photo', undefined]) assert.equal(stageOf(step, false, 0), 'all');
 });
 
+test('after the first pay one thing still comes at a time: the place, then its picture', () => {
+  for (const step of ['find', 'photo']) assert.equal(stageOf(step, false, 0, true), 'tour');
+  assert.equal(stageOf(undefined, false, 0, true), 'all', 'both done');
+  assert.equal(stageOf('find', false, 0, false), 'all', 'who has played before keeps everything');
+});
+
 test('a finger is told of no key', () => {
   for (const lang of ['uz', 'uz-latn', 'uz-cyrl', 'ru', 'en'] as const) {
     for (const code of ['play.taxi.ask', 'play.taxi.accept', 'play.goal.job'] as const)

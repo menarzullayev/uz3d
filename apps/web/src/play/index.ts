@@ -28,7 +28,8 @@ border-radius:10px;padding:10px 14px}#play p{margin:6px 0 0}#play p:empty{displa
 /* The money stays in sight however long the panel grows: the panel scrolls under it. */
 #play .top{position:sticky;top:-10px;z-index:1;margin:-10px -14px 0;padding:10px 14px 2px;background:#0a1e24}
 #play .toast{color:#ffd98a}
-#play[data-stage=drive] .menu,#play:not([data-stage=all]) .later{display:none}`;
+#play[data-stage=drive] .menu,#play[data-stage=drive] .later,#play[data-stage=first] .later,
+#play[data-stage=tour] .extra{display:none}`;
 
 /** This near the place asked for, the way to it is taken away, metres. */
 const GUIDED = 40;
@@ -80,7 +81,7 @@ const play: Feature = {
     const text = add('p', panel);
     text.setAttribute('aria-live', 'polite');
     const hint = add('p', panel);
-    const holiday = add('p', panel, 'later');
+    const holiday = add('p', panel, 'later extra');
     const way = add('p', panel, 'way');
     const arrow = add('span', way);
     arrow.setAttribute('aria-hidden', 'true');
@@ -95,8 +96,8 @@ const play: Feature = {
     const menu = add('div', panel, 'menu');
     const jobs = add('button', menu);
     const work = add('div', menu);
-    const extras = add('button', menu, 'later');
-    const more = add('div', menu, 'later');
+    const extras = add('button', menu, 'later extra');
+    const more = add('div', menu, 'later extra');
     const main = add('button', work);
     const parcel = add('button', work, 'later');
     const bus = add('button', work, 'later');
@@ -110,7 +111,7 @@ const play: Feature = {
     const fold = (open?: HTMLElement) => {
       unfolded = open;
       // Before the first pay there is one job and one button for it: nothing to unfold.
-      const first = panel.dataset.stage !== 'all';
+      const first = panel.dataset.stage === 'drive' || panel.dataset.stage === 'first';
       jobs.hidden = live(job) || first;
       work.hidden = !first && !live(job) && open !== work; // a job on offer keeps its button in sight
       more.hidden = open !== more;
@@ -131,6 +132,8 @@ const play: Feature = {
 
     let job: Job | undefined;
     let goal: Goal | undefined;
+    /** The first call to work was heard on this visit. */
+    let newcomer = false;
     /** The way asked for from the album or the friends list; a running job comes before it. */
     let guide: Guide | undefined;
     let guideAt = 0;
@@ -179,7 +182,8 @@ const play: Feature = {
     };
     const draw = () => {
       const on = live(job);
-      panel.dataset.stage = stageOf(goal?.step, on, moved);
+      newcomer ||= goal?.step === 'job';
+      panel.dataset.stage = stageOf(goal?.step, on, moved, newcomer);
       marker.visible = line.visible = on || !!guide;
       way.hidden = !on && !guide;
       second.visible = on && !!job!.side && !job!.side.taken;

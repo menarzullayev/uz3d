@@ -3,9 +3,18 @@
 /** Metres driven before the first passenger is offered: enough to have found the pedals and the wheel. */
 export const DRIVE_FIRST = 60;
 
-/** `step` is the server's next step for a newcomer, `moved` how far the car has got since it was first said. */
-export function stageOf(step: string | undefined, live: boolean, moved: number): 'drive' | 'first' | 'all' {
-  if (step !== 'job') return 'all'; // somebody who has been paid, or has played before
+/**
+ * `step` is the server's next step for a newcomer, `moved` how far the car has got since it was first said. `began`:
+ * the first call to work was seen on this visit, so the place and the picture that follow it are still a tour.
+ */
+export function stageOf(
+  step: string | undefined,
+  live: boolean,
+  moved: number,
+  began = false,
+): 'drive' | 'first' | 'tour' | 'all' {
+  // Somebody who has been paid, or has played before.
+  if (step !== 'job') return began && (step === 'find' || step === 'photo') ? 'tour' : 'all';
   return !live && moved < DRIVE_FIRST ? 'drive' : 'first';
 }
 

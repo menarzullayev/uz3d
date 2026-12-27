@@ -259,6 +259,9 @@ export function createPlay(o: PlayOptions) {
     if (!album.photos.size) return 'photo';
   };
 
+  /** Whether this would be a newcomer's first ride: it is made short and easy. */
+  const first = (seat: Seat, kind: JobKind) => (kind === 'taxi' || kind === 'delivery') && goalOf(seat) === 'job';
+
   const goalEvent = (seat: Seat): PlayEvent => {
     const step = goalOf(seat);
     seat.goal = step;
@@ -693,7 +696,7 @@ export function createPlay(o: PlayOptions) {
         const open = cmd.kind === 'race' ? openRace(seat.car, now) : undefined;
         seat.job = open
           ? joinRace(open, o.newId(), seat.car, now)
-          : offerJob(cmd.kind, o.newId(), seat.car, o.streets, o.random, now);
+          : offerJob(cmd.kind, o.newId(), seat.car, o.streets, o.random, now, first(seat, cmd.kind));
         if (seat.job) seat.job.untimed = !seat.done.has(cmd.kind);
         return seat.job ? o.send(id, [report(seat, seat.job, now)]) : refuse('no-ride-here');
       }
