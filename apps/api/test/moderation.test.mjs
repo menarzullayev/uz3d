@@ -255,7 +255,8 @@ test('a line that was heard can be reported by what came with it, also after its
       return line;
     };
     const [there, gone] = [await enter(hearer), await enter(speaker)];
-    await new Promise((ok) => setTimeout(ok, 150));
+    // the game server reads their rules as they join, and until then keeps them apart
+    await new Promise((ok) => setTimeout(ok, 1000));
     gone.say({ type: 'chat', text: 'said and gone' });
     const said = await until(() => there.slow.find((m) => m.type === 'chat'), 'heard');
     gone.ws.close();

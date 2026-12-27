@@ -720,9 +720,13 @@ async function arrive(port: number, token: string) {
 
 test('a line comes with who says it, also between two who are on a bus and are not drawn', async () => {
   const s = await startServer({ ...plain, identify: named });
-  const [a, b] = [await arrive(s.port, 'a'), await arrive(s.port, 'b')];
   const place = { x: 0, y: 0, z: 0, yaw: 0 };
-  for (const { id } of [a, b]) s.world.bodies.get(id)!.held = { off: place, stop: place };
+  const board = ({ id }: { id: number }) => (s.world.bodies.get(id)!.held = { off: place, stop: place });
+  // the speaker boards before the other comes, so no tick can have drawn either for the hearer
+  const a = await arrive(s.port, 'a');
+  board(a);
+  const b = await arrive(s.port, 'b');
+  board(b);
   // who is near is as of the last tick
   await new Promise((r) => setTimeout(r, 200));
   const before = b.slow.length;
