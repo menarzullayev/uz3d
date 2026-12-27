@@ -8,6 +8,12 @@ export interface Street {
   width: number;
   /** A number that stays when streets come and go; without it the place in the list counts. */
   id?: number;
+  /** For people only: they walk on it, not beside it, and cross nothing. */
+  path?: boolean;
+  /** Passers-by here too though it is narrow or short, as every pavement of the tile city. */
+  every?: boolean;
+  /** Traffic lights, by the metres along the street: whether who crosses there may set off at a time, seconds. */
+  lights?: { at: number; may: (time: number) => boolean }[];
 }
 /** A stretch of street between two crossings. Crossing `id` is at `from`, crossing `id + 1` at `to` (metres along it). */
 export interface Block {
@@ -19,6 +25,8 @@ export interface Block {
   to: number;
   /** Whether the pavement to the right (+1) and to the left (-1) is clear of other roads. */
   open: [boolean, boolean];
+  /** The traffic light at `from` and at `to`, where there is one. */
+  may: [((time: number) => boolean)?, ((time: number) => boolean)?];
   /** A circle that holds everybody of this block. */
   x: number;
   z: number;
@@ -130,22 +138,40 @@ function roads(streets: Street[]) {
 
 export function blocks(streets: Street[]): Block[] {
   const out: Block[] = [];
-  const onRoad = roads(streets);
+  const onRoad = roads(streets.filter((street) => !street.path));
   streets.forEach((street, i) => {
-    if (street.width < 6) return;
+    const [narrowest, shortest] = street.every ? [3, 25] : [6, 40];
+    if (!street.path && street.width < narrowest) return;
     const { p } = street;
     const run = [0];
     for (let j = 2; j + 1 < p.length; j += 2)
       run.push(run[run.length - 1] + Math.hypot(p[j] - p[j - 2], p[j + 1] - p[j - 1]));
     const length = run[run.length - 1];
-    if (length < 40) return;
-    const count = Math.max(1, Math.round((length - 2 * MARGIN) / 150));
-    const size = (length - 2 * MARGIN) / count;
+    if (length < shortest) return;
+    const margin = street.path ? 1 : MARGIN;
+    // Where the street is crossed: its two ends, every light, and in between so that no walk is much over 150 m.
+    const marks: { d: number; may?: (time: number) => boolean }[] = [{ d: margin }];
+    const lit = (street.lights ?? []).map((l) => ({
+      d: Math.min(length - margin, Math.max(margin, l.at)),
+      may: l.may,
+    }));
+    for (const next of [...lit.sort((a, b) => a.d - b.d), { d: length - margin, may: undefined }]) {
+      const last = marks[marks.length - 1];
+      // Two crossings a few steps apart are one.
+      if (next.d - last.d < 15) {
+        last.may ??= next.may;
+        continue;
+      }
+      const pieces = Math.max(1, Math.round((next.d - last.d) / 150));
+      const from = last.d;
+      for (let k = 1; k < pieces; k++) marks.push({ d: from + ((next.d - from) * k) / pieces });
+      marks.push({ ...next });
+    }
+    const count = marks.length - 1;
     const half = street.width / 2;
     const probe = { street, run } as Block;
-    // A zebra that would lie inside a junction moves along until it is clear of the crossing road.
-    const zebras = Array.from({ length: count + 1 }, (_, k) => {
-      let d = MARGIN + k * size;
+    // A zebra that would lie inside a junction, and the end of a footway on a road, move along until clear of it.
+    const zebras = marks.map(({ d }, k) => {
       for (let tries = 0; tries < 12; tries++, d += k === count ? -2 : 2)
         if (
           ![-half, 0, half].some((s) => {
@@ -158,8 +184,11 @@ export function blocks(streets: Street[]): Block[] {
     });
     for (let k = 0; k < count; k++) {
       const [from, to] = [zebras[k], zebras[k + 1]];
+      // All of it lies in junctions.
+      if (to - from < 5) continue;
       // Two carriageways side by side, say: the pavement between them would be in the other one.
       const open = [1, -1].map((side) => {
+        if (street.path) return false;
         let taken = 0;
         let all = 0;
         for (let d = from; d <= to; d += 5, all++) {
@@ -169,6 +198,7 @@ export function blocks(streets: Street[]): Block[] {
         return taken <= all / 20;
       }) as [boolean, boolean];
       const [x, z] = along(street, run, (from + to) / 2);
+      const may: Block['may'] = [marks[k].may, marks[k + 1].may];
       out.push({
         id: (street.id ?? i) * 1000 + k,
         street,
@@ -176,6 +206,7 @@ export function blocks(streets: Street[]): Block[] {
         from,
         to,
         open,
+        may,
         x,
         z,
         r: (to - from) / 2 + street.width,
@@ -189,11 +220,12 @@ export function blocks(streets: Street[]): Block[] {
 export const busStop = (b: Block) => (b.id % 3 === 0 ? { d: (b.from + b.to) / 2, side: 1 } : undefined);
 
 export function walkers(b: Block): Walker[] {
-  const { width } = b.street;
+  const { width, path } = b.street;
   const both = b.open[0] && b.open[1];
-  if (!b.open[0] && !b.open[1]) return [];
-  // With one pavement only, half as many, who walk up and down it without crossing.
-  const count = Math.round(((b.to - b.from) / (width >= 9 ? 18 : 40)) * (both ? 1 : 0.5));
+  if (!path && !b.open[0] && !b.open[1]) return [];
+  // With one pavement only, half as many, who walk up and down it without crossing; on a path of their own, the same.
+  const per = path || width < 9 ? 40 : 18;
+  const count = Math.round(((b.to - b.from) / per) * (both || path ? 1 : 0.5));
   return Array.from({ length: count }, (_, i) => {
     const id = b.id * 64 + i;
     const rnd = random(id);
@@ -209,7 +241,7 @@ export function walkers(b: Block): Walker[] {
       legs.push({ end: t, d0, d1, s0, s1 });
     };
     const walk = (d0: number, d1: number, s: number) => {
-      const stop = busStop(b);
+      const stop = path ? undefined : busStop(b);
       if (stop && Math.sign(s) === stop.side && rnd() < 0.6) {
         leg(Math.abs(stop.d - d0) / speed, d0, stop.d, s, s);
         leg(20 + rnd() * 60, stop.d, stop.d, s, s);
@@ -218,14 +250,21 @@ export function walkers(b: Block): Walker[] {
     };
     const cross = (end: 'from' | 'to', s: number) => {
       const d = b[end];
-      const at = t - phase + (b.id + (end === 'to' ? 1 : 0)) * 17;
+      const may = b.may[end === 'to' ? 1 : 0];
+      const at = t - phase + (may ? 0 : (b.id + (end === 'to' ? 1 : 0)) * 17);
       // Those who had to stand set off a moment after the light, not all at once.
-      const wait = mod(at, LIGHT.cycle) < LIGHT.start - 1 ? 0 : LIGHT.cycle - mod(at, LIGHT.cycle) + 0.2 + rnd() * 2;
+      let wait = 0;
+      if (may) {
+        // The light is asked, half a second at a time: its cycle is its own business.
+        while (wait < LIGHT.cycle && !(may(at + wait) && may(at + wait + 2))) wait += 0.5;
+        if (wait) wait += rnd() * 2;
+      } else if (mod(at, LIGHT.cycle) >= LIGHT.start - 1) wait = LIGHT.cycle - mod(at, LIGHT.cycle) + 0.2 + rnd() * 2;
       leg(wait, d, d, s, s);
       leg((2 * off) / speed, d, d, s, -s);
     };
     const [first, last] = forward ? (['from', 'to'] as const) : (['to', 'from'] as const);
-    const near = b.open[0] ? off : -off;
+    // On a path: somewhere across its width, not beside it.
+    const near = path ? off - width / 2 - 1.55 : b.open[0] ? off : -off;
     walk(b[first], b[last], near);
     if (both) cross(last, near);
     else leg(5 + rnd() * 20, b[last], b[last], near, near);

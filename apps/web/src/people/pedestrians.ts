@@ -49,7 +49,13 @@ function zebras(all: ReturnType<typeof blocks>, floor?: Floor) {
     }
   const mesh = new THREE.InstancedMesh(
     new THREE.PlaneGeometry(0.5, 3).rotateX(-Math.PI / 2),
-    new THREE.MeshLambertMaterial({ color: 0xd8d8d2 }),
+    // Drawn over the streamed road, which is itself pulled towards the camera (world/stream.ts).
+    new THREE.MeshLambertMaterial({
+      color: 0xd8d8d2,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    }),
     stripes.length,
   );
   for (const [i, m] of stripes.entries()) mesh.setMatrixAt(i, m);
@@ -69,10 +75,10 @@ export interface Options {
 }
 
 type Floor = (x: number, z: number) => number;
-/** Streets that come and go: tiles of the streamed city, with its ground under them. */
+/** Pavements that come and go: tiles of the streamed city, with its ground under them. */
 export interface Land {
   version: number;
-  streets(): Street[];
+  blocks(): ReturnType<typeof blocks>;
   floor: Floor;
 }
 
@@ -90,15 +96,14 @@ export function startPedestrians(
   let all: ReturnType<typeof blocks> = [];
   let stripes: THREE.InstancedMesh | undefined;
   let built = -1;
-  const known = new Map<number, Walker[]>();
+  const known = new WeakMap<ReturnType<typeof blocks>[number], Walker[]>();
   /** By the walker's number, which stays when the streets are read again. */
   const shown = new Map<number, [Walker, Person]>();
   function read() {
     const version = live?.version ?? 0;
     if (version === built) return;
     built = version;
-    all = blocks(fixed ?? live?.streets() ?? []);
-    known.clear();
+    all = fixed ? blocks(fixed) : (live?.blocks() ?? []);
     if (stripes) {
       scene.remove(stripes);
       stripes.geometry.dispose();
@@ -120,8 +125,8 @@ export function startPedestrians(
     was = camera.position.clone();
     for (const b of all) {
       if (Math.hypot(b.x - x, b.z - z) > radius * 1.15 + b.r) continue;
-      let list = known.get(b.id);
-      if (!list) known.set(b.id, (list = walkers(b)));
+      let list = known.get(b);
+      if (!list) known.set(b, (list = walkers(b)));
       for (const w of list) {
         const at = walkerAt(w, time);
         const d = Math.hypot(at.x - x, at.z - z);
