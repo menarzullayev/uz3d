@@ -22,8 +22,13 @@ const roads = cityDefaults(process.env, assets, console.log);
 // The straightest street near Amir Temur square, for the prototype and when the city's roads are not built.
 let spawn: Spawn = [43.63, 0.7, -191.71, 2.9696];
 // shortcut: the road graph is read here and again by play and traffic; share it when starting gets slow.
-if (roads && process.env.GAME_CITY !== 'prototype')
-  spawn = streetSpawn(JSON.parse(readFileSync(roads, 'utf8')).roads) ?? spawn;
+const graph = process.env.GAME_ROADS || roads;
+if (graph && process.env.GAME_CITY !== 'prototype')
+  try {
+    spawn = streetSpawn(JSON.parse(readFileSync(graph, 'utf8')).roads) ?? spawn;
+  } catch (e) {
+    console.error(`start: the road graph ${graph} is not readable,`, (e as Error).message);
+  }
 console.log(`start: ${spawn.map((v) => v.toFixed(1)).join(' ')}`);
 const features = await findFeatures();
 const adults = process.env.GAME_ADULTS_ONLY || '0';

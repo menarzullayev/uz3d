@@ -21,6 +21,7 @@ test('the start is on the ground street nearest the middle, in the right-hand la
   );
   const back = streetSpawn([{ ...street, lanes: [0, 1], width: 8, line: [0, 10, 0, 50] }]);
   assert.deepEqual(back, [0, 0.7, 30, Math.PI], 'one way against the line: faces that way, in the middle');
+  assert.equal(streetSpawn([{ ...street, width: 8, line: [0, 10, 0, 50], y: [] }])?.[1], 0.7, 'no heights: flat');
   assert.equal(streetSpawn([]), undefined);
 });
 

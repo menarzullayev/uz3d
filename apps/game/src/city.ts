@@ -64,7 +64,8 @@ export function streetSpawn(roads: Street[]): Spawn | undefined {
     const yaw = Math.atan2(bx - ax, bz - az) + (along ? 0 : Math.PI);
     // two-way: the line is the middle of the street, so a quarter of its width to the right of the way one faces
     const aside = along && against ? r.width / 4 : 0;
-    const y = r.y ? r.y[k] + (r.y[k + 1] - r.y[k]) * t : 0;
+    const low = r.y?.[k] ?? 0;
+    const y = low + ((r.y?.[k + 1] ?? low) - low) * t;
     spawn = [x - Math.cos(yaw) * aside, y + DROP, z + Math.sin(yaw) * aside, yaw];
   }
   return spawn;
