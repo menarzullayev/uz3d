@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createCrowd, type Model, readModel } from '../../../apps/web/src/people/crowd.ts';
 import { type Kind, lookFor, PALETTE } from '../../../apps/web/src/people/looks.ts';
 import {
+  type Action,
   advance,
   type Clips,
   clipFor,
@@ -20,7 +21,7 @@ import { followWalkers } from '../../../apps/web/src/people/walkers.ts';
 import { peopleSample } from '../sample.ts';
 
 const span = (start: number, frames: number, speed: number) => ({ start, frames, speed });
-const CLIPS: Clips = {
+const CLIPS = {
   m_walk: span(0, 30, 1.4),
   m_stroll: span(30, 40, 0.6),
   m_phone: span(70, 40, 0.6),
@@ -29,7 +30,17 @@ const CLIPS: Clips = {
   f_stroll: span(260, 40, 0.6),
   f_phone: span(300, 40, 0.6),
   f_idle: span(340, 120, 0),
-};
+  ...Object.fromEntries(
+    ['m', 'f'].flatMap((body, b) =>
+      'jog run phonestand wave talk bow door sitdown sit standup getin drive getout'
+        .split(' ')
+        .map((clip, i) => [
+          `${body}_${clip}`,
+          span(500 + b * 700 + i * 50, 30, clip === 'jog' ? 1.9 : clip === 'run' ? 3.8 : 0),
+        ]),
+    ),
+  ),
+} as Clips;
 
 test('a look is repeatable and dressed for its body', () => {
   const seen = new Map<string, number>();
@@ -62,6 +73,81 @@ test('the clip follows the speed without flapping at the border', () => {
   assert.equal(clipFor(1.3, true, 'walk'), 'walk');
   assert.equal(clipFor(1.3, true, 'phone'), 'phone');
   assert.equal(clipFor(1.6, true, 'walk'), 'walk');
+  assert.equal(clipFor(0, true, 'idle'), 'phonestand');
+  assert.equal(clipFor(2.2, false, 'walk'), 'jog');
+  assert.equal(clipFor(3.8, false, 'jog'), 'run');
+  assert.equal(clipFor(1.85, false, 'jog'), 'jog');
+  assert.equal(clipFor(1.85, false, 'walk'), 'walk');
+});
+
+/** Runs a standing person for some seconds and returns the clips gone through. */
+function play(m: ReturnType<typeof motion>, seconds: number, action?: Action, speed = 0) {
+  const seen = [m.clip];
+  let over = false;
+  for (let i = 0; i < seconds * 60; i++) {
+    over = advance(m, CLIPS, 'm', speed, false, 30, 1 / 60, action) || over;
+    if (seen.at(-1) !== m.clip) seen.push(m.clip);
+  }
+  return { seen, over };
+}
+
+test('sitting down and getting into a car are entered, held and left', () => {
+  for (const [action, clips] of [
+    ['sit', ['idle', 'sitdown', 'sit', 'standup', 'idle']],
+    ['drive', ['idle', 'getin', 'drive', 'getout', 'idle']],
+  ] as const) {
+    const m = motion();
+    const entered = play(m, 3, action);
+    assert.deepEqual(entered.seen, clips.slice(0, 3));
+    assert.equal(entered.over, false);
+    assert.deepEqual(play(m, 3).seen, clips.slice(2));
+  }
+});
+
+test('a bow happens once, stops at its last frame and then is over', () => {
+  const m = motion();
+  advance(m, CLIPS, 'm', 0, false, 30, 1 / 60, 'bow');
+  m.time = 500;
+  m.fade = 0;
+  assert.equal(rows(m, CLIPS, 'm')[0], CLIPS.m_bow.start + CLIPS.m_bow.frames - 1);
+  assert.equal(advance(m, CLIPS, 'm', 0, false, 30, 1 / 60, 'bow'), true);
+  assert.equal(play(m, 1).seen.at(-1), 'idle');
+});
+
+test('letting go half way down turns back from the same pose', () => {
+  for (const [action, enter, leave] of [
+    ['sit', 'sitdown', 'standup'],
+    ['drive', 'getin', 'getout'],
+  ] as const) {
+    const m = motion();
+    play(m, 0.2, action);
+    assert.equal(m.clip, enter);
+    const reached = rows(m, CLIPS, 'm')[0] - CLIPS[`m_${enter}`].start;
+    advance(m, CLIPS, 'm', 0, false, 30, 0);
+    assert.equal(m.clip, leave);
+    const left = rows(m, CLIPS, 'm')[0] - CLIPS[`m_${leave}`].start;
+    assert.ok(Math.abs(left - (CLIPS[`m_${leave}`].frames - 1 - reached)) <= 1, `${left} after ${reached}`);
+    assert.equal(m.fade, 0);
+    advance(m, CLIPS, 'm', 0, false, 30, 0, action);
+    assert.equal(m.clip, enter, 'and back again');
+  }
+});
+
+test('a seated person gets up before doing something else', () => {
+  for (const [first, then, clips] of [
+    ['sit', 'talk', ['sit', 'standup', 'talk']],
+    ['sit', 'drive', ['sit', 'standup', 'getin', 'drive']],
+    ['drive', 'bow', ['drive', 'getout', 'bow']],
+  ] as const) {
+    const m = motion();
+    play(m, 3, first);
+    assert.deepEqual(play(m, 2.5, then).seen.slice(0, clips.length), clips);
+  }
+});
+
+test('walking off goes before whatever was asked', () => {
+  const m = motion('sit');
+  assert.deepEqual(play(m, 0.1, 'sit', 1.4).seen, ['sit', 'walk']);
 });
 
 test('a change of gait keeps the step and fades in', () => {
@@ -80,10 +166,10 @@ test('a change of gait keeps the step and fades in', () => {
 
 test('rows never leave their clip and the pace is limited', () => {
   for (const body of ['m', 'f'] as const) {
-    const m = motion('walk');
+    const m = motion('run');
     for (let i = 0; i < 500; i++) {
       advance(m, CLIPS, body, 30, false, 30, 1 / 60);
-      const span_ = CLIPS[`${body}_walk`];
+      const span_ = CLIPS[`${body}_run`];
       const [row] = rows(m, CLIPS, body);
       assert.ok(row >= span_.start && row < span_.start + span_.frames, `${row}`);
     }
@@ -123,7 +209,7 @@ function model(): Model {
       g.setIndex([0, 1, 2]);
       geometries.set(`${name}_${lod}`, g);
     }
-  return { geometries, anim: new ArrayBuffer(64 * 460 * 8), fps: 30, width: 64, rows: 460, clips: CLIPS };
+  return { geometries, anim: new ArrayBuffer(64 * 2000 * 8), fps: 30, width: 64, rows: 2000, clips: CLIPS };
 }
 
 test('three hundred people are one mesh, each with its own place and level', () => {
@@ -195,6 +281,24 @@ test('under a long garment the trimmed body is used', () => {
   m.geometries.delete('f_body_long_2');
   assert.throws(() => createCrowd(m, 5, 'high').add(lookFor(0, 'woman-atlas')), /f_body_long_2/);
   createCrowd(m, 5, 'high').add(lookFor(0, 'woman'));
+});
+
+test('the crowd starts seated people seated and takes back a finished bow', () => {
+  const crowd = createCrowd(model(), 3, 'high');
+  const sitter = crowd.add(lookFor(0, 'man'), { action: 'sit' });
+  const bower = crowd.add(lookFor(1, 'man'), { action: 'bow' });
+  const unseen = crowd.add(lookFor(2, 'man'), { action: 'bow', position: new THREE.Vector3(1000, 0, 0) });
+  for (let i = 0; i < 120; i++) crowd.update(1 / 60, new THREE.Vector3());
+  assert.equal(sitter.action, 'sit');
+  assert.equal(bower.action, undefined);
+  assert.equal(unseen.action, undefined);
+  assert.equal(crowd.stats.drawn, 2);
+});
+
+test('an old people.glb without the new clips is refused', () => {
+  const m = model();
+  const { m_bow: _, ...rest } = m.clips;
+  assert.throws(() => createCrowd({ ...m, clips: rest as Clips }, 1, 'low'), /m_bow/);
 });
 
 test('a missing mesh is named', () => {

@@ -4,7 +4,19 @@ import type { Tier } from '@uz3d/core';
 import * as THREE from 'three';
 import { type GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { type Look, REGIONS } from './looks.ts';
-import { advance, type Clips, lodFor, type Motion, motion, nearRadius, RANGES, rows } from './motion.ts';
+import {
+  ACTIONS,
+  type Action,
+  advance,
+  CLIP_NAMES,
+  type Clips,
+  lodFor,
+  type Motion,
+  motion,
+  nearRadius,
+  RANGES,
+  rows,
+} from './motion.ts';
 
 /** Instances per row of the per-person textures. */
 const ROW = 64;
@@ -17,9 +29,11 @@ export interface Person {
   position: THREE.Vector3;
   /** Radians, the person looks along (sin yaw, 0, cos yaw). */
   yaw: number;
-  /** m/s: picks standing, strolling or walking and the pace of the step. */
+  /** m/s: picks standing or the gait and the pace of the step. */
   speed: number;
   onPhone: boolean;
+  /** Done while standing still; movement comes first. */
+  action?: Action;
 }
 interface Slot extends Person {
   motion: Motion;
@@ -156,6 +170,9 @@ export async function readModel(gltf: GLTF): Promise<Model> {
 /** `capacity` = the most people alive at once. */
 export function createCrowd(model: Model, capacity: number, tier: Tier) {
   const { geometries, clips, fps } = model;
+  for (const body of ['m', 'f'] as const)
+    for (const c of CLIP_NAMES)
+      if (!clips[`${body}_${c}`]) throw new Error(`people.glb has no clip ${body}_${c}: build it again`);
   const bones = new THREE.DataTexture(
     new Uint16Array(model.anim),
     model.width,
@@ -230,7 +247,9 @@ export function createCrowd(model: Model, capacity: number, tier: Tier) {
         yaw: at.yaw ?? 0,
         speed: at.speed ?? 0,
         onPhone: at.onPhone ?? false,
-        motion: motion('idle', (people.size * 37) % 120), // so that neighbours do not breathe in step
+        action: at.action,
+        // Whoever starts with an action is already in it. The offset keeps neighbours from breathing in step.
+        motion: motion((at.action && ACTIONS[at.action].hold) || 'idle', (people.size * 37) % 120),
         lod: -1,
         distance: 0,
         parts: [
@@ -273,9 +292,10 @@ export function createCrowd(model: Model, capacity: number, tier: Tier) {
           }
           p.lod = lod;
         }
+        // Also those out of sight move on, so that an action ends whether anyone watches or not.
+        if (advance(p.motion, clips, p.look.body, p.speed, p.onPhone, fps, dt, p.action)) p.action = undefined;
         if (lod < 0) continue;
         drawn++;
-        advance(p.motion, clips, p.look.body, p.speed, p.onPhone, fps, dt);
         const frame = rows(p.motion, clips, p.look.body);
         M.compose(p.position, Q.setFromAxisAngle(UP, p.yaw), S.setScalar(p.look.scale));
         for (const { id } of p.parts) {

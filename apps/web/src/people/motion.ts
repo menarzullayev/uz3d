@@ -1,7 +1,44 @@
 // Which animation a person plays, where in it, and which detail level is drawn. No graphics here.
 import type { Body } from './looks.ts';
 
-export type Clip = 'idle' | 'walk' | 'stroll' | 'phone';
+const GAITS = ['stroll', 'walk', 'jog', 'run'] as const;
+type Gait = (typeof GAITS)[number];
+export type Clip =
+  | Gait
+  | 'idle'
+  | 'phone'
+  | 'phonestand'
+  | 'wave'
+  | 'talk'
+  | 'bow'
+  | 'door'
+  | 'sitdown'
+  | 'sit'
+  | 'standup'
+  | 'getin'
+  | 'drive'
+  | 'getout';
+/** What a standing person is told to do. `bow` and `door` happen once, the others last until taken back. */
+export type Action = 'sit' | 'drive' | 'talk' | 'wave' | 'bow' | 'door';
+export const ACTIONS: Record<Action, { enter?: Clip; hold?: Clip; leave?: Clip }> = {
+  sit: { enter: 'sitdown', hold: 'sit', leave: 'standup' },
+  // The person stands beside the left door, facing the way the car does; the seat is 0.75 m to their right.
+  drive: { enter: 'getin', hold: 'drive', leave: 'getout' },
+  talk: { hold: 'talk' },
+  wave: { hold: 'wave' },
+  bow: { enter: 'bow' },
+  door: { enter: 'door' },
+};
+/** Every clip the game asks people.glb for. */
+export const CLIP_NAMES: Clip[] = [
+  ...GAITS,
+  'idle',
+  'phone',
+  'phonestand',
+  ...Object.values(ACTIONS).flatMap((a) => [a.enter, a.hold, a.leave].filter((c) => c !== undefined)),
+];
+/** Clips that stop at their last frame. */
+const ONCE = new Set<Clip>(['bow', 'door', 'sitdown', 'standup', 'getin', 'getout']);
 /** One clip of the baked animation texture: its rows and the ground speed at which the feet do not slide. */
 export interface Span {
   start: number;
@@ -23,28 +60,67 @@ export const FADE = 0.3;
 
 export const motion = (clip: Clip = 'idle', time = 0): Motion => ({ clip, time, from: clip, fromTime: 0, fade: 0 });
 
-/** Walking speeds below this look better with the slow gait. */
-const BRISK = 1.0;
+/** m/s between neighbouring gaits. */
+const LIMITS = [1.0, 1.9, 2.8];
 const STILL = 0.12;
 
-/** The clip for a ground speed. The margins keep a person at a border speed from switching every frame. */
-export function clipFor(speed: number, onPhone: boolean, now: Clip): Clip {
-  if (speed < (now === 'idle' ? STILL + 0.08 : STILL)) return 'idle';
-  if (onPhone && speed < BRISK + (now === 'phone' ? 0.4 : 0.2)) return 'phone';
-  return speed < (now === 'walk' ? BRISK - 0.1 : BRISK + 0.1) ? 'stroll' : 'walk';
+/** The margins keep a person at a border speed from switching every frame. */
+function gait(speed: number, now: Clip): Gait {
+  const was = GAITS.indexOf(now as Gait);
+  let i = 0;
+  while (i < LIMITS.length && speed >= LIMITS[i] + (was < 0 ? 0 : was > i ? -0.1 : 0.1)) i++;
+  return GAITS[i];
 }
 
-export function advance(m: Motion, clips: Clips, body: Body, speed: number, onPhone: boolean, fps: number, dt: number) {
-  const next = clipFor(speed, onPhone, m.clip);
+/** The next clip. `done`: the clip that plays once has reached its end. */
+export function clipFor(speed: number, onPhone: boolean, now: Clip, action?: Action, done = false): Clip {
+  const moving = now === 'phone' || (GAITS as readonly Clip[]).includes(now);
+  if (speed >= (moving ? STILL : STILL + 0.08)) {
+    if (onPhone && speed < LIMITS[0] + (now === 'phone' ? 0.4 : 0.2)) return 'phone';
+    return gait(speed, now);
+  }
+  const want = action && ACTIONS[action];
+  // Getting up from a seat comes before anything else; asking for the same seat again turns back.
+  const seat = Object.values(ACTIONS).find((a) => a.leave && (a.hold === now || a.enter === now));
+  if (seat && seat !== want) return seat.leave!;
+  if ((now === 'standup' || now === 'getout') && !done && want?.leave !== now) return now;
+  if (!want) return onPhone ? 'phonestand' : 'idle';
+  const { enter, hold } = want;
+  if (now === hold) return now;
+  if (!enter) return hold!;
+  return now === enter && done && hold ? hold : enter;
+}
+
+/** Sitting down and getting up (also into and out of the car) are the same movement, one played backwards. */
+const reverses = (a: Clip, b: Clip) =>
+  Object.values(ACTIONS).some((x) => x.leave && ((x.enter === a && x.leave === b) || (x.enter === b && x.leave === a)));
+
+/** Moves a person on by `dt` seconds. True when an action that happens once is over. */
+export function advance(
+  m: Motion,
+  clips: Clips,
+  body: Body,
+  speed: number,
+  onPhone: boolean,
+  fps: number,
+  dt: number,
+  action?: Action,
+): boolean {
+  const done = ONCE.has(m.clip) && m.time >= clips[`${body}_${m.clip}`].frames - 1;
+  const over = done && action !== undefined && ACTIONS[action].enter === m.clip && !ACTIONS[action].hold;
+  const next = clipFor(speed, onPhone, m.clip, action, done);
   if (next !== m.clip) {
     m.from = m.clip;
     m.fromTime = m.time;
-    // Walking clips start with the same foot forward, so the step goes on at the same point of the cycle.
     const was = clips[`${body}_${m.clip}`];
     const is = clips[`${body}_${next}`];
-    m.time = was.speed && is.speed ? ((m.time % was.frames) / was.frames) * is.frames : 0;
+    const back = reverses(m.clip, next);
+    // Turning back half way goes on from the same pose. Gaits start with the same foot forward, so the step goes on
+    // at the same point of the cycle.
+    if (back) m.time = Math.max(0, is.frames - 1 - m.time);
+    else m.time = was.speed && is.speed ? ((m.time % was.frames) / was.frames) * is.frames : 0;
     m.clip = next;
-    m.fade = 1;
+    m.fade = back ? 0 : 1;
   }
   const step = (clip: Clip) => {
     const span = clips[`${body}_${clip}`];
@@ -56,13 +132,15 @@ export function advance(m: Motion, clips: Clips, body: Body, speed: number, onPh
     m.fromTime += step(m.from);
     m.fade = Math.max(0, m.fade - dt / FADE);
   }
+  return over;
 }
 
 /** Row of the animation texture for the current clip and for the fading one. */
 export function rows(m: Motion, clips: Clips, body: Body): [now: number, before: number, fade: number] {
   const row = (clip: Clip, time: number) => {
     const span = clips[`${body}_${clip}`];
-    return span.start + (Math.floor(time) % span.frames);
+    const frame = Math.floor(time);
+    return span.start + (ONCE.has(clip) ? Math.min(frame, span.frames - 1) : frame % span.frames);
   };
   return [row(m.clip, m.time), row(m.from, m.fromTime), m.fade];
 }

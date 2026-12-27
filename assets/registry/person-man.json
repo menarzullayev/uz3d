@@ -10,29 +10,29 @@
     "low": [
       {
         "path": "people/people.glb",
-        "bytes": 719548,
-        "sha256": "2f672d7bafe0bc55a1d1ecc80284c859187c3931b661460a622ed778d4443704",
+        "bytes": 1834904,
+        "sha256": "0169d2a35728c12aa299ec5e2b3f16739158c0e3429565abe00bff32dbe5eee8",
         "triangles": 1552
       }
     ],
     "mid": [
       {
         "path": "people/people.glb",
-        "bytes": 719548,
-        "sha256": "2f672d7bafe0bc55a1d1ecc80284c859187c3931b661460a622ed778d4443704",
+        "bytes": 1834904,
+        "sha256": "0169d2a35728c12aa299ec5e2b3f16739158c0e3429565abe00bff32dbe5eee8",
         "triangles": 1552
       }
     ],
     "high": [
       {
         "path": "people/people.glb",
-        "bytes": 719548,
-        "sha256": "2f672d7bafe0bc55a1d1ecc80284c859187c3931b661460a622ed778d4443704",
+        "bytes": 1834904,
+        "sha256": "0169d2a35728c12aa299ec5e2b3f16739158c0e3429565abe00bff32dbe5eee8",
         "triangles": 1552
       }
     ]
   },
-  "size": [0.33, 0.62, 1.82],
+  "size": [0.39, 0.55, 1.82],
   "source": [
     {
       "title": "Male Basic Walk (30 frames loop)",
@@ -50,6 +50,36 @@
       "title": "Male Phone Walking (40 frames loop)",
       "author": "Denys Almaral",
       "url": "https://sketchfab.com/3d-models/male-phone-walking-40-frames-loop-b293815188874ddb9963b6c41981c84f",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Male Jogging (30 frames loop)",
+      "author": "Denys Almaral",
+      "url": "https://sketchfab.com/3d-models/male-jogging-30-frames-loop-a43e5f5cb96b44f39eaa8083c56dafe6",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Male Running (20 frames loop)",
+      "author": "Denys Almaral",
+      "url": "https://sketchfab.com/3d-models/male-running-20-frames-loop-ed3d7a4b8b124e1591be83ccb4c02dcd",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Idle 1 Male Free Animation (200 frames loop)",
+      "author": "Denys Almaral",
+      "url": "https://sketchfab.com/3d-models/idle-1-male-free-animation-200-frames-loop-4add87eb9b7744c593e6684c5df3551b",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Greeting Waving (110 frames loop)",
+      "author": "Denys Almaral",
+      "url": "https://sketchfab.com/3d-models/greeting-waving-110-frames-loop-dd18f016797e484ca2e1e3faddab61be",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Idle Talking By Phone Free Animation (180f loop)",
+      "author": "Denys Almaral",
+      "url": "https://sketchfab.com/3d-models/idle-talking-by-phone-free-animation-180f-loop-e6699dea686146f085fa1f737655b18e",
       "date": "2026-12-27"
     }
   ]
