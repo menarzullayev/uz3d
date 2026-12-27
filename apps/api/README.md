@@ -103,23 +103,31 @@ kassir `POST /staff/refunds` bilan yozib qöyadi. Kassir — `cashier` roli va o
 
 ## Şikoyat, blok, jazo
 
-| Sörov                              | Kimga     | Javob                                                                        |
-| ---------------------------------- | --------- | ---------------------------------------------------------------------------- |
-| `POST /reports`                    | token     | `{player, subject, category, body?}` → `201` (boş); 10 daqiqada 10 ta, `429` |
-| `GET`, `POST`, `DELETE /blocks...` | token     | röyxat; `POST /blocks/:code`, `DELETE /blocks/:code` → `204`                 |
-| `GET /me/sanctions`                | token     | `[{id,kind,reason,from,until,revokedAt,appeal,mayAppeal}]`                   |
-| `POST /me/sanctions/:id/appeal`    | token     | `{body}` → `201`, ikkinçi marta `409`                                        |
-| `GET /mod/cases?state=open&page=0` | nazoratçi | ochiq işlar, şoşilinçi birinçi                                               |
-| `GET /mod/cases/:id`               | nazoratçi | `latest`, şikoyatlar va oldingi jazolar                                      |
-| `POST /mod/cases/:id`              | nazoratçi | `{seen}` = rad; `{seen, sanction:{kind,reason,hours?}}`                      |
-| `GET /mod/appeals`                 | nazoratçi | kutayotgan arizalar, işning şikoyatlari bilan (`name`, `reports`, `own`)     |
-| `POST /mod/appeals/:id`            | nazoratçi | `{state:"upheld"\|"overturned"}` → `204`                                     |
-| `POST /mod/sanctions/:id/lift`     | nazoratçi | `{reason}` → `204`; kuçda bolmasa `409`                                      |
+| Sörov                                    | Kimga     | Javob                                                                        |
+| ---------------------------------------- | --------- | ---------------------------------------------------------------------------- |
+| `POST /reports`                          | token     | `{player, subject, category, body?}` → `201` (boş); 10 daqiqada 10 ta, `429` |
+| `GET`, `POST`, `DELETE /blocks...`       | token     | röyxat; `POST /blocks/:code`, `DELETE /blocks/:code` → `204`                 |
+| `GET /me/sanctions`                      | token     | `[{id,kind,reason,from,until,revokedAt,appeal,mayAppeal}]`                   |
+| `POST /me/sanctions/:id/appeal`          | token     | `{body}` → `201`, ikkinçi marta `409`                                        |
+| `GET /mod/cases?state=open&page=0`       | nazoratçi | ochiq işlar, şoşilinçi birinçi                                               |
+| `GET /mod/cases/:id`                     | nazoratçi | `latest`, şikoyatlar va oldingi jazolar                                      |
+| `POST /mod/cases/:id`                    | nazoratçi | `{seen}` = rad; `{seen, sanction:{kind,reason,hours?}}`                      |
+| `GET /mod/appeals`                       | nazoratçi | kutayotgan arizalar, işning şikoyatlari bilan (`name`, `reports`, `own`)     |
+| `POST /mod/appeals/:id`                  | nazoratçi | `{state:"upheld"\|"overturned"}` → `204`                                     |
+| `POST /mod/sanctions/:id/lift`           | nazoratçi | `{reason}` → `204`; kuçda bolmasa `409`                                      |
+| `GET /staff/players?code=` yoki `?name=` | nazoratçi | bitta o‘yinchi kartasi: kod (ochiq yoki yopiq) yoki aynan nomi; ro‘yxat yo‘q |
+| `GET /staff/server`                      | nazoratçi | protsessor, xotira, disk va baza hajmi (baytda)                              |
 
 `player` va `code` — öyinçining ochiq kodi. Avtomatik filtr yöq (0003.A26): hammasini odam köradi. `suspension` va
 `permanent_ban` amal qilayotgan akkauntga çipta berilmaydi (`403 suspended`), öyindagisi 10 soniyada uziladi;
 seans qoladi, sababni körib ariza berişi mumkin. `text_mute` va blok öyin chatiga ta'sir qiladi. `voice_mute`,
 `trade_lock` yozib qöyiladi, hali qöllanmaydi.
+
+Xodim kartasi (`/staff/players`): `{players:[{name,state,code?,reports,sanctions}], more}`. Tugilgan sana, kirish
+manzili va usuli yoq; mehmonning doimiy kodi yoq; `reports` — işga qoşilgan şikoyatlar soni. Bir nomdagi
+eng yangi 10 tasi (`more` — yana bor). Har korsatilgan karta auditda `moderation.player` (kim, qaysi akkaunt).
+`/staff/server`: `{cores,load,memory:{total,free},disk:{total,free},database}`. Ikkalasi ham jamoat portida (81)
+yoq: `deploy/Caddyfile`.
 
 Mehmonning ochiq kodi serverdan boşqalarga çiqmaydi (`code` chiptada va yaqindagilarda — har taşrifda yangi,
 akkaunt va kun muhrlangan 62 belgi; 30 kundan eski yoki buzilgani `400`). Şu kod bilan `POST /reports` va
