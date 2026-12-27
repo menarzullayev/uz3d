@@ -136,8 +136,11 @@ body > #play .toast {
     z-index: 1;
   }
 
+  /* wider than the map only with large text: never two lines over the clock */
   #speed {
-    width: 84px;
+    min-width: 84px;
+    width: max-content;
+    flex-wrap: nowrap;
     justify-content: center;
     border-width: 1.5px;
     box-shadow: none;
