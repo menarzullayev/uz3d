@@ -18,7 +18,8 @@ export function roadMaterial(material: THREE.Material) {
         `#include <color_fragment>
         // Stones of a quarter metre, gone before they would shimmer.
         float grain = fract(sin(dot(floor(vUv * vec2(12.0, 4.0)), vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-        diffuseColor.rgb *= 1.0 + 0.18 * grain * (1.0 - smoothstep(0.05, 0.2, fwidth(vUv.y)));
+        // Kerbs, decks, bars and the far levels have no uv: they get none.
+        diffuseColor.rgb *= 1.0 + 0.18 * grain * step(1e-4, vUv.x + vUv.y) * (1.0 - smoothstep(0.05, 0.2, fwidth(vUv.y)));
 
         float code = floor(vCode + 0.5);
         if (code > 0.0) {
