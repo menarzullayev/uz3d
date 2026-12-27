@@ -9,6 +9,9 @@ import { Sheet, show } from './sheet.tsx';
 interface Blocked {
   code: string;
   name: string;
+  /** A guest has no name of their own: the list tells them apart by the day and hour of the block. */
+  guest?: boolean;
+  since?: string;
 }
 interface Props {
   lang: Lang;
@@ -28,6 +31,10 @@ function Near({ lang, account, list, onClose }: Props) {
   // by code, which stays when a player comes back with a new id
   const [about, setAbout] = useState<string>();
   const [blocked, setBlocked] = useState<Blocked[]>([]);
+  // Chrome writes Uzbek dates like English ones; Russian writes them as Uzbek does
+  const date = new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'ru', { dateStyle: 'short', timeStyle: 'short' });
+  const titled = (b: Blocked) =>
+    b.name && !b.guest ? b.name : t('near.blocked.guest', { date: date.format(new Date(b.since ?? Date.now())) });
 
   const fail = (reply: Reply) => {
     // the list may have changed by nothing: a refusal of its own says why
@@ -67,7 +74,8 @@ function Near({ lang, account, list, onClose }: Props) {
       if (typeof reply === 'string' || reply.status !== 204) return fail(reply);
       setNote(on ? 'near.blocked' : 'near.unblocked');
       // changed here and not asked again: a list that then fails to load must not say the block failed
-      setBlocked((old) => [...(on ? [who] : []), ...old.filter((b) => b.code !== who.code)]);
+      const now = new Date().toISOString();
+      setBlocked((old) => [...(on ? [{ since: now, ...who }] : []), ...old.filter((b) => b.code !== who.code)]);
     });
   const report = (player: string, form: FormData) =>
     send(async () => {
@@ -177,12 +185,12 @@ function Near({ lang, account, list, onClose }: Props) {
               {blocked.map((b) => (
                 <li key={b.code}>
                   <p>
-                    <b>{b.name}</b>
+                    <b>{titled(b)}</b>
                   </p>
                   <button
                     type="button"
                     className="uz-btn"
-                    aria-label={`${t('near.unblock')}: ${b.name}`}
+                    aria-label={`${t('near.unblock')}: ${titled(b)}`}
                     onClick={() => block(b, false)}
                   >
                     {t('near.unblock')}
