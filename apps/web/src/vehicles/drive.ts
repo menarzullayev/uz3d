@@ -11,6 +11,8 @@ import { followTiles } from './tiles.ts';
 
 declare module '../engine/feature.ts' {
   interface Services {
+    /** Height of the ground at a place, metres; undefined where its tile is not there (yet). */
+    ground: (x: number, z: number) => number | undefined;
     player: {
       position: THREE.Vector3;
       yaw: number;
@@ -100,6 +102,7 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
     onFoot: false,
   };
   ctx.provide('player', player);
+  ctx.provide('ground', (x, z) => physics.ground(x, z)?.y);
   const choose = () => {
     void fleet.player(kind, PAINT[paint]);
     byId('car').textContent = fleet.info[kind].name;

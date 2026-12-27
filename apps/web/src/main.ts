@@ -12,6 +12,8 @@ const features = inOrder(
 );
 
 const params = new URLSearchParams(location.search);
+// `?world=prototype` is the small flat city the tests still use.
+if (!params.has('world')) params.set('world', 'tiles');
 const wait = document.getElementById('wait')!;
 try {
   const stage = createStage(document.getElementById('view') as HTMLCanvasElement, chooseTier(params));
