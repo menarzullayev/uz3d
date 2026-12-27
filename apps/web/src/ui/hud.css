@@ -72,16 +72,27 @@ button:focus-visible {
   }
 }
 
-/* the play panel (`src/play`): clear of the buttons above it, and on a phone held upright of the map and the pad */
-body > #play {
+/* the play panel and its album (`src/play`): clear of the buttons above, and on a phone held upright of the map and
+   the pad */
+body > #play,
+body > #album {
+  box-sizing: border-box;
   top: var(--uz-under-top, 64px);
   max-height: calc(100dvh - var(--uz-under-top, 64px) - 80px);
   overflow-y: auto;
 }
 
+/* what the game just said stays in sight when the panel is scrolled */
+body > #play .toast {
+  position: sticky;
+  bottom: 0;
+  background: rgb(10 30 36);
+}
+
 @media (orientation: portrait) and (pointer: coarse) {
-  body > #play {
-    max-height: calc(100dvh - var(--uz-under-top, 64px) - 215px);
+  body > #play,
+  body > #album {
+    max-height: calc(100dvh - var(--uz-under-top, 64px) - 215px - env(safe-area-inset-bottom));
   }
 }
 
