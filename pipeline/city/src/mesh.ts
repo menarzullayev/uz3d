@@ -414,8 +414,12 @@ export function sides(points: Point[], width: number): [Point, Point][] {
   });
 }
 
-/** Lime plaster, pale ochre, adobe, light blue and bare brick; the paint of the gates; the iron of a fence. */
-const YARD = colors('efe2c6', 'd9b877', 'b08460', 'b9d0dc', 'a8583f');
+/**
+ * White, ochre and adobe plaster, buff and red brick, and the cap of each (team art's tones); the paint of the gates;
+ * the iron of a fence.
+ */
+const YARD = colors('d8cdbb', 'c9a87e', 'b59a76', 'b9946a', 'a06a52');
+const CAPS = colors('8d8478', '6e4a34', '6b5640', '9b9085', 'c2b8a8');
 const GATES = colors('4f6f86', '7a4a32', '56704f');
 const FENCE = rgb('5c6266');
 
@@ -455,7 +459,7 @@ export function addWall(mesh: Mesh, wall: Wall, x: number, z: number, ground: (x
         layer,
       );
     const top = [at(ax, ga + height, az, -1), at(bx, gb + height, bz, -1), at(bx, gb + height, bz, 1)];
-    const cap = color.map((v) => Math.round(v * 0.6)) as Color;
+    const cap = kind || gate ? (color.map((v) => Math.round(v * 0.6)) as Color) : CAPS[tone];
     mesh.face([...top, at(ax, ga + height, az, 1)], [0, 1, 0], cap);
   }
 }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Road } from '../src/lift.ts';
 import type { Building } from '../src/merge.ts';
+import { logicWall } from '../src/tiles.ts';
 import { trespass, type Wall, yardWalls } from '../src/walls.ts';
 
 const way = (kind: string, line: number[], width: number, drive = true) => ({ kind, line, width, drive }) as Road;
@@ -56,4 +57,11 @@ test('a wall through a carriageway or nearer than a metre to it is counted', () 
   assert.equal(at([100, -10, 100, 10]), 1);
   assert.equal(at([0, 3.9, 200, 3.9]), 1);
   assert.equal(at([0, 4.1, 200, 4.1]), 0);
+});
+
+test('the logic tells a gate from a wall and a fence', () => {
+  const wall = { line: [260, 4, 263.004, 4], height: 2, tone: 0 };
+  assert.deepEqual(logicWall(wall, 256, 0), { line: [4, 4, 7, 4], height: 2, kind: undefined });
+  assert.equal(logicWall({ ...wall, gate: true }, 256, 0).kind, 2);
+  assert.equal(logicWall({ ...wall, kind: 1 }, 256, 0).kind, 1);
 });

@@ -514,6 +514,12 @@ export function yards(
   return walls;
 }
 
+/** A wall as the logic tile has it, from the tile's corner. `kind` 1 is a fence, 2 a gate: who walks may pass it. */
+export function logicWall({ line, height, kind, gate }: Wall, x: number, z: number) {
+  const round = (v: number) => Math.round(v * 100) / 100;
+  return { line: line.map((v, i) => round(v - (i % 2 ? z : x))), height, kind: gate ? 2 : kind };
+}
+
 /** By the level 0 tile that holds the middle of each. */
 export function wallTiles(walls: Wall[]) {
   const out = new Map<string, Wall[]>();
@@ -584,6 +590,8 @@ async function main() {
   const flatSpans = areas.map((a) => extent(a.rings[0]));
   const landmarks = replaced(fileURLToPath(new URL('../../../assets/registry/', import.meta.url)));
   console.log(`landmarks stand in for ${landmarks.size} buildings`);
+  const lost = unknown(landmarks, buildings);
+  if (lost.length) throw new Error(`assets/registry replaces buildings the city does not have: ${lost.join(', ')}`);
   const walls = wallTiles(yards(city, places, flat, roads, buildings, metro));
   for (let level = 0; level < LEVELS; level++) {
     const byTile = new Map<string, Building[]>();
@@ -777,11 +785,7 @@ async function main() {
       signals: own?.signals ?? [],
       zebras: own?.zebras ?? [],
       water: water.get(tileKey(t)),
-      walls: walls.get(tileKey(t))?.map(({ line, height, kind }) => ({
-        line: line.map((v, i) => round(v - (i % 2 ? z : x))),
-        height,
-        kind,
-      })),
+      walls: walls.get(tileKey(t))?.map((wall) => logicWall(wall, x, z)),
       heights: tileHeights(grid, t).map(round),
     });
     write(logicPath(t, aside), JSON.stringify(tile));

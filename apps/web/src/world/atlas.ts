@@ -29,6 +29,34 @@ interface Facade {
   bars?: number[];
 }
 
+type Patch = [Box, number];
+/** A raised frame round a panel of a gate's leaf. */
+const raised = (x0: number, x1: number, y0: number, y1: number, w = 0.018): Patch[] => [
+  [[x0, x1, y0, y0 + w], 240],
+  [[x0, x1, y1 - w, y1], 240],
+  [[x0, x0 + w, y0, y1], 240],
+  [[x1 - w, x1, y0, y1], 240],
+];
+/** A diamond in flat strips, `size` half as wide: the medallion of a leaf and its heart. */
+const diamond = (x: number, y: number, size: number, shade: number): Patch[] =>
+  [-4, -3, -2, -1, 0, 1, 2, 3, 4].map((i) => {
+    const [half, step] = [size * (1 - Math.abs(i) / 5), size * 0.3];
+    return [[x - half, x + half, y + (i - 0.5) * step, y + (i + 0.5) * step], shade];
+  });
+/** One leaf: a tall panel with its medallion above a low one. */
+const leaf = (x0: number, x1: number): Patch[] => [
+  ...diamond((x0 + x1) / 2, 0.55, 0.045, 115),
+  ...diamond((x0 + x1) / 2, 0.55, 0.1, 240),
+  ...raised(x0 + 0.05, x1 - 0.05, 0.34, 0.76),
+  ...raised(x0 + 0.05, x1 - 0.05, 0.07, 0.24),
+  [[x0, x1, 0, 0.82], 115],
+];
+/** A brick post with its joints. */
+const post = (x0: number, x1: number): Patch[] => [
+  ...Array.from({ length: 10 }, (_, i): Patch => [[x0, x1, 0.08 * i + 0.07, 0.08 * i + 0.085], 225]),
+  [[x0, x1, 0, 0.88], 160],
+];
+
 const DRAWN: Record<(typeof FACADES)[number], Facade> = {
   plain: {},
   house: { glass: [[0.32, 0.68, 0.32, 0.72]], bars: [0.5] },
@@ -54,18 +82,28 @@ const DRAWN: Record<(typeof FACADES)[number], Facade> = {
   },
   worship: { glass: [[0.4, 0.6, 0.2, 0.7]] },
   garage: { shade: [[[0.1, 0.9, 0, 0.75], 130]] },
-  // The gate of a mahalla yard: two leaves in a light frame. The first patch that holds a point wins.
+  // The gate of a mahalla yard: two panelled leaves between brick posts, under a tin roof. The first patch that
+  // holds a point wins.
   gate: {
     shade: [
-      [[0.49, 0.51, 0, 0.84], 80],
-      [[0.1, 0.9, 0, 0.84], 120],
-      [[0.04, 0.96, 0, 0.9], 255],
+      // The knobs and the seam between the leaves.
+      [[0.45, 0.475, 0.28, 0.31], 255],
+      [[0.525, 0.55, 0.28, 0.31], 255],
+      [[0.49, 0.51, 0, 0.82], 75],
+      ...leaf(0.11, 0.49),
+      ...leaf(0.51, 0.89),
+      ...post(0.01, 0.09),
+      ...post(0.91, 0.99),
+      // The lintel, and the roof with its ridge.
+      [[0.09, 0.91, 0, 0.88], 255],
+      [[0, 1, 0.945, 0.965], 235],
+      [[0, 1, 0.88, 0.945], 95],
     ],
   },
   // A yard wall from the ground to its top: a darker foot of some 30 cm and a cap.
   yard: {
     shade: [
-      [[0, 1, 0, 0.14], 130],
+      [[0, 1, 0, 0.14], 112],
       [[0, 1, 0.92, 1], 120],
       [[0, 1, 0.88, 0.92], 235],
     ],
