@@ -16,7 +16,7 @@ export const atPhotoSpot = (places: Album['places'], x: number, z: number) =>
   );
 
 const CSS = `#album{position:fixed;right:16px;top:64px;width:min(280px,calc(100vw - 32px));max-height:calc(100vh - 220px);
-overflow:auto;background:rgba(10,30,36,.88);border-radius:10px;padding:10px 14px}#album h2{margin:0;font-size:18px}
+overflow:auto;background:rgba(10,30,36,.88);border-radius:10px;padding:10px 14px}#album h2{margin:0;font-size:18px}#album .shut{float:right;min-width:44px;margin:-4px -6px 0 8px}
 #album p{margin:4px 0}#album ul{margin:8px 0 0;padding:0;list-style:none}#album li{display:flex;flex-wrap:wrap;gap:4px 8px;
 justify-content:space-between;margin:6px 0}#album img{width:100%;border-radius:6px}#play .story{color:#bfe9ff}`;
 
@@ -84,6 +84,10 @@ export function createAlbum(
   const draw = () => {
     if (list.hidden || !album) return;
     list.replaceChildren();
+    const shut = button(list, 'ui.close', shutAlbum);
+    shut.className = 'shut';
+    shut.textContent = '✕';
+    shut.setAttribute('aria-label', t('ui.close'));
     add('h2', list, t('play.album.title'));
     add('p', list, t('play.album.gates', { found: album.gates, total: album.gatesTotal }));
     const rows = add('ul', list);
@@ -95,7 +99,7 @@ export function createAlbum(
       const far = add('small', row, p.found ? '✓' : '');
       if (!p.found) waiting.push({ row, far, x: p.x, z: p.z });
       button(row, 'play.way.show', () => {
-        list.hidden = true;
+        shutAlbum();
         send({ type: 'way', code: p.code });
       });
       let picture: string | null = null;
@@ -108,8 +112,19 @@ export function createAlbum(
   };
 
   const shoot = () => send({ type: 'photo' });
-  const toggle = () => {
-    list.hidden = !list.hidden;
+  /** Where a keyboard player was when the album opened; a finger or a mouse leaves nothing to go back to. */
+  let from: HTMLElement | undefined;
+  function shutAlbum() {
+    list.hidden = true;
+    // the button that opened it folds away with the card's menu: then the button that unfolds that menu
+    const back = !from || from.offsetParent ? from : (more.previousElementSibling as HTMLElement | null);
+    back?.focus();
+    from = undefined;
+  }
+  const toggle = (at?: Element | null) => {
+    if (!list.hidden) return shutAlbum();
+    from = at instanceof HTMLElement && at !== document.body ? at : undefined;
+    list.hidden = false;
     draw();
   };
   const button = (parent: Element, key: string, act: () => void) => {
@@ -124,11 +139,24 @@ export function createAlbum(
   const camera = button(panel, 'play.photo.shoot', shoot);
   camera.hidden = true; // until the car stands where there is something to photograph
   camera.classList.add('later');
-  button(more, 'play.album.open', toggle).dataset.folds = '';
+  const opener = add('button', more, t('play.album.open'));
+  opener.type = 'button';
+  opener.dataset.folds = '';
+  opener.onclick = (e) => {
+    if (e.detail) opener.blur(); // a finger or a mouse, as the other buttons; from the keyboard it is remembered
+    toggle(e.detail ? null : opener);
+  };
   addEventListener('keydown', (e) => {
     if (e.repeat) return;
     if (e.code === 'KeyF') shoot();
-    if (e.code === 'KeyB') toggle();
+    if (e.code === 'KeyB') toggle(document.activeElement);
+  });
+  // on the document, so before the menu's own Escape on the window: this press shuts the album and nothing else
+  document.addEventListener('keydown', (e) => {
+    if (e.code !== 'Escape' || list.hidden || document.querySelector('dialog[open]')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    shutAlbum();
   });
 
   return {
