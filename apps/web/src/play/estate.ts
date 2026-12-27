@@ -34,7 +34,8 @@ export function createEstateCard(
   info.setAttribute('aria-live', 'polite');
   let view: View | undefined;
   let estate: Estate | undefined;
-  let shop: Shop | undefined;
+  /** By building: collecting reports them all, not only the one being looked at. */
+  const shops = new Map<string, Shop>();
 
   const look = () => send({ type: 'property', do: 'look' });
   const collect = () => send({ type: 'property', do: 'collect' });
@@ -52,11 +53,12 @@ export function createEstateCard(
     const open = () => view && send({ type: 'business', do: 'open', building: view.id, kind });
     return { kind, button: button(card, open) };
   });
-  const supplying = button(card, () => view && send({ type: 'business', do: 'supply', building: view.id }));
+  let hours = 0; // as offered on the button, so that no more than that is ever charged
+  const supplying = button(card, () => view && send({ type: 'business', do: 'supply', building: view.id, hours }));
   const hiring = button(card, () => view && send({ type: 'business', do: 'hire', building: view.id }));
 
   const drawBusiness = () => {
-    const mine = view?.owner === 'mine' && shop?.building === view.id ? shop : undefined;
+    const mine = view?.owner === 'mine' ? shops.get(view.id) : undefined;
     const kind = mine?.kind;
     trading.textContent =
       mine && kind
@@ -74,7 +76,7 @@ export function createEstateCard(
         price: BUSINESS[o.kind].setup,
       });
     }
-    const hours = kind ? Math.min(TRADE.order, TRADE.stock - mine.supplies) : 0;
+    hours = kind ? Math.min(TRADE.order, TRADE.stock - mine.supplies) : 0;
     supplying.hidden = !hours;
     supplying.textContent = kind ? t('play.business.supply', { hours, price: hours * BUSINESS[kind].supplies }) : '';
     hiring.hidden = !kind || mine.staff >= TRADE.hands;
@@ -123,7 +125,7 @@ export function createEstateCard(
       if (e.type === 'me') view = undefined;
       else if (e.type === 'building') view = e;
       else if (e.type === 'estate') estate = e;
-      else if (e.type === 'business') shop = e;
+      else if (e.type === 'business') shops.set(e.building, e);
       else return;
       draw();
     },

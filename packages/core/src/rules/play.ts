@@ -319,7 +319,9 @@ export function createPlay(o: PlayOptions) {
     const deal =
       cmd.do === 'open'
         ? openBusiness(book, deed, cmd.kind, now)
-        : (cmd.do === 'hire' ? hire : orderSupplies)(book, deed, now);
+        : cmd.do === 'hire'
+          ? hire(book, deed, now)
+          : orderSupplies(book, deed, cmd.hours, now);
     if (!deal.ok) return refuse(deal.why);
     o.send(id, [...traded(seat, deal, now), estateOf(seat, now)]);
   };

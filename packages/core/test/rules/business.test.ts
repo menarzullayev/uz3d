@@ -7,7 +7,7 @@ import { market, START } from './market.ts';
 const HOUR = 3_600_000;
 const shop = BUSINESS.teahouse;
 const open: PlayCommand = { type: 'business', do: 'open', building: 'a', kind: 'teahouse' };
-const supply: PlayCommand = { type: 'business', do: 'supply', building: 'a' };
+const supply: PlayCommand = { type: 'business', do: 'supply', building: 'a', hours: TRADE.order };
 const staff: PlayCommand = { type: 'business', do: 'hire', building: 'a' };
 const collect: PlayCommand = { type: 'property', do: 'collect' };
 
@@ -50,6 +50,28 @@ test('it earns only while supplied, for a day at most, and idle time is not made
   assert.equal(m.refused(1, supply), 'too-much');
   m.pass(100 * HOUR);
   assert.equal(m.till(), TRADE.keep * takings('teahouse', 0), 'a day at most');
+});
+
+test('an order is never more than was offered, even when more room has opened since', () => {
+  const m = owner();
+  m.say(1, supply);
+  m.pass(10 * HOUR);
+  const before = m.balanceOf(1);
+  m.say(1, { ...supply, hours: 8 } as PlayCommand);
+  assert.equal(m.balanceOf(1), before - 8 * shop.supplies);
+});
+
+test('a full till stands idle: not even a part of an hour of that is made up', () => {
+  const m = owner();
+  m.say(1, supply);
+  m.pass(1);
+  m.say(1, supply);
+  m.pass((TRADE.keep + 1) * HOUR - 60_000);
+  m.say(1, collect);
+  m.pass(60_000);
+  assert.equal(m.till(), 0);
+  m.pass(HOUR);
+  assert.equal(m.till(), takings('teahouse', 0));
 });
 
 test('collecting pays the till once, with the rent, and empties it', () => {

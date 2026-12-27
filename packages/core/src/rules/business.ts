@@ -54,7 +54,8 @@ export function worked(b: Business, now: number): Business {
     till: b.till + hours * takings(b.kind, b.staff),
     supplies: b.supplies - hours,
     hours: b.hours + hours,
-    at: hours === passed ? b.at + passed * HOUR : now,
+    // A part of an hour is carried only while it is still at work: a full till stands idle.
+    at: hours === passed && b.hours + hours < TRADE.keep ? b.at + passed * HOUR : now,
   };
 }
 
@@ -80,12 +81,12 @@ export function openBusiness(book: Book, deed: Deed, kind: BusinessKind, now: nu
   return paid(book, key('open', deed, now), deed.owner, WORLD, BUSINESS[kind].setup, { ...deed, business });
 }
 
-/** A day's supplies, or as much as still fits. */
-export function orderSupplies(book: Book, deed: Deed, now: number): Traded {
+/** As many hours of supplies as the player saw on offer, a day's at most, and never more than still fits. */
+export function orderSupplies(book: Book, deed: Deed, wanted: number, now: number): Traded {
   if (!deed.business) return no('no-business');
   const b = worked(deed.business, now);
-  const hours = Math.min(TRADE.order, TRADE.stock - b.supplies);
-  if (!hours) return no('too-much');
+  const hours = Math.min(wanted, TRADE.order, TRADE.stock - b.supplies);
+  if (hours <= 0) return no('too-much');
   // Out of supplies it stood idle: it starts again now.
   const business = { ...b, supplies: b.supplies + hours, at: b.supplies ? b.at : now };
   const price = hours * BUSINESS[b.kind].supplies;

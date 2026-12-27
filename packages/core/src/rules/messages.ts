@@ -20,8 +20,9 @@ export const playCommand = z.union([
   z.object({ type: z.literal('property'), do: z.enum(['buy', 'sell']), building: z.string().max(40) }),
   /** The rent and the takings of everything owned. */
   z.object({ type: z.literal('property'), do: z.literal('collect') }),
-  /** In an owned building: a day's supplies, one more pair of hands, or a business of a kind. */
-  z.object({ type: z.literal('business'), do: z.enum(['supply', 'hire']), building: z.string().max(40) }),
+  /** In an owned building: supplies for the hours shown, one more pair of hands, or a business of a kind. */
+  z.object({ type: z.literal('business'), do: z.literal('supply'), building: z.string().max(40), hours: whole }),
+  z.object({ type: z.literal('business'), do: z.literal('hire'), building: z.string().max(40) }),
   z.object({
     type: z.literal('business'),
     do: z.literal('open'),
