@@ -13,6 +13,9 @@ const RULES: [RegExp, string | ((...found: string[]) => string)][] = [
   [/(?<=[ -])(?:Tor|Berk)(?= )/g, (word) => word.toLowerCase()],
   [/ k[öou]ç?asi, (?=\d)/iu, ' '],
   [/(?<!\p{L})\p{Lu}{5,}(?!\p{L})/gu, (word) => word[0] + word.slice(1).toLowerCase()],
+  // Misspelt endings, first: the rules below look for the word spelt right.
+  [/(?<=\p{L}{3})köçasi$/iu, ' köçasi'],
+  [/ [kq][ʼ']?[öou][ʼ']?ç(?:a|asi|aci|as|si)\.?$/iu, ' köçasi'],
   // The word for street, in Russian or English, before the name or after it.
   [/^(?:ulitsa |uliza |ul\. ?)(.+)$/iu, '$1 köçasi'],
   [/ (?:ulitsa|uliza|ul\.?|street|str\.?)$/iu, ' köçasi'],
@@ -44,9 +47,6 @@ const RULES: [RegExp, string | ((...found: string[]) => string)][] = [
   [/^ulisi (.+)$/iu, '$1 köçasi'],
   [/ şoss?e(?:ssi)?$/iu, ' yöli'],
   [/^(?:alleya paradov|alley of parades)$/iu, 'Paradlar xiyoboni'],
-  // Misspelt endings.
-  [/(?<=\p{L}{3})köçasi$/iu, ' köçasi'],
-  [/ [kq][ʼ']?[öou][ʼ']?ç(?:a|asi|aci|as|si)\.?$/iu, ' köçasi'],
   [/ y[öou][ʼ']?li$/iu, ' yöli'],
   [/ şo[hx](?: köçasi)?$/iu, ' şoh köçasi'],
   [/^(.+) \(\1\)$/u, '$1'],
