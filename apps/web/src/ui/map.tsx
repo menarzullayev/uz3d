@@ -2,17 +2,20 @@
 import { PLACES, TRAVEL, travelFare } from '@uz3d/core/rules/explore';
 import { type Key, type Lang, type Params, translate } from '@uz3d/i18n';
 import { useEffect, useRef, useState } from 'react';
-import type { City } from './minimap.ts';
 import { findPlaces } from './places.ts';
+import { boundsOf, type Street } from './roads.ts';
 import { Sheet, show } from './sheet.tsx';
+import { centred, firstView, type View, zoomed } from './view.ts';
 import type { Spot, Waypoint } from './waypoint.ts';
 
 /** A tap this close to a sight's dot, in screen pixels, means the sight. */
 const TAP = 16;
+/** A finger that moves more than this is dragging the map, not choosing a place on it. */
+const DRAG = 8;
 
 interface Props {
   lang: Lang;
-  city: City;
+  streets: readonly Street[];
   /** Where the car is and where it looks; the game goes on behind the window, but the player is not driving. */
   car: { x: number; z: number; yaw: number };
   waypoint: Waypoint;
@@ -21,7 +24,7 @@ interface Props {
   onClose(): void;
 }
 
-function CityMap({ lang, city, car, waypoint, travel, onClose }: Props) {
+function CityMap({ lang, streets, car, waypoint, travel, onClose }: Props) {
   const t = (key: Key, values?: Params) => translate(lang, key, values);
   const [typed, setTyped] = useState('');
   const [target, setTarget] = useState(waypoint.target);
@@ -29,13 +32,16 @@ function CityMap({ lang, city, car, waypoint, travel, onClose }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const choice = useRef<HTMLDivElement>(null);
-  const { picture, scale, minX, minZ } = city;
+  const [box] = useState(() => boundsOf(streets));
+  const [view, setView] = useState(() => firstView(box, car));
+  const press = useRef<{ x: number; y: number; view: View }>(undefined);
+  const dragged = useRef(false);
   // only what is on this map: the small prototype city does not reach every sight
   const places = findPlaces(
     typed,
     car.x,
     car.z,
-    (p) => p.x >= minX && p.x <= minX + picture.width / scale && p.z >= minZ && p.z <= minZ + picture.height / scale,
+    (p) => p.x >= box.minX && p.x <= box.maxX && p.z >= box.minZ && p.z <= box.maxZ,
   );
   const mark = (spot: Spot | undefined, reach?: number) => {
     const stands = waypoint.set(spot, car.x, car.z, reach);
@@ -47,14 +53,11 @@ function CityMap({ lang, city, car, waypoint, travel, onClose }: Props) {
   const sight = travel && target ? PLACES.find((p) => p.kind === 'sight' && chosen(p)) : undefined;
   const far = sight ? Math.hypot(sight.x - car.x, sight.z - car.z) : 0;
   const fare = sight && far >= TRAVEL.near ? travelFare(far) : undefined;
-  // north up; `at` gives the pixels of a place on a square of `size`, `k` is pixels for a metre
-  const view = (size: number) => {
-    const fit = size / Math.max(picture.width, picture.height);
-    const left = (size - picture.width * fit) / 2;
-    const top = (size - picture.height * fit) / 2;
-    const k = fit * scale;
-    const at = (x: number, z: number): [number, number] => [left + (x - minX) * k, top + (z - minZ) * k];
-    return { fit, left, top, k, at };
+  // `at` gives the pixels of a place on a square of `size`, `k` is pixels for a metre
+  const on = (size: number) => {
+    const k = size / view.span;
+    const at = (x: number, z: number): [number, number] => [size / 2 + (x - view.x) * k, size / 2 + (z - view.z) * k];
+    return { k, at };
   };
 
   // a mouse and keyboard player types at once; on a phone the keyboard would cover the map
@@ -75,8 +78,22 @@ function CityMap({ lang, city, car, waypoint, travel, onClose }: Props) {
     element.width = element.height = Math.round(size * dense);
     const g = element.getContext('2d')!;
     g.scale(dense, dense);
-    const { fit, left, top, at } = view(size);
-    g.drawImage(picture, left, top, picture.width * fit, picture.height * fit);
+    const { k, at } = on(size);
+    // streets of one width are drawn together: a whole city has thousands
+    const widths = new Map<number, Path2D>();
+    for (const { p, width } of streets) {
+      const wide = Math.max(width > 20 ? 2 : 1, width * k);
+      let path = widths.get(wide);
+      if (!path) widths.set(wide, (path = new Path2D()));
+      path.moveTo(...at(p[0], p[1]));
+      for (let i = 2; i < p.length; i += 2) path.lineTo(...at(p[i], p[i + 1]));
+    }
+    g.lineCap = g.lineJoin = 'round';
+    g.strokeStyle = '#f6f8fb';
+    for (const [wide, path] of widths) {
+      g.lineWidth = wide;
+      g.stroke(path);
+    }
     g.lineWidth = 2;
     g.strokeStyle = '#0d1b36';
     const shape = (fill: string, trace: () => void) => {
@@ -118,6 +135,17 @@ function CityMap({ lang, city, car, waypoint, travel, onClose }: Props) {
     });
   });
 
+  // the wheel zooms the map, not the window around it
+  useEffect(() => {
+    const element = canvas.current!;
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      setView((v) => zoomed(v, e.deltaY > 0 ? 1.5 : 1 / 1.5, box));
+    };
+    element.addEventListener('wheel', wheel, { passive: false });
+    return () => element.removeEventListener('wheel', wheel);
+  }, [box]);
+
   return (
     <Sheet title={t('map.title')} closeLabel={t('ui.close')} onClose={onClose}>
       <div className="uz-map">
@@ -144,16 +172,55 @@ function CityMap({ lang, city, car, waypoint, travel, onClose }: Props) {
           ref={canvas}
           role="img"
           aria-label={t('map.picture')}
+          onPointerDown={(e) => {
+            press.current = { x: e.clientX, y: e.clientY, view };
+            dragged.current = false;
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }}
+          onPointerMove={(e) => {
+            const from = press.current;
+            if (!from) return;
+            const [dx, dy] = [e.clientX - from.x, e.clientY - from.y];
+            if (!dragged.current && Math.hypot(dx, dy) < DRAG) return;
+            dragged.current = true;
+            const k = e.currentTarget.clientWidth / from.view.span;
+            setView(centred(from.view, from.view.x - dx / k, from.view.z - dy / k, box));
+          }}
+          onPointerUp={() => {
+            press.current = undefined;
+          }}
+          onPointerCancel={() => {
+            press.current = undefined;
+          }}
           onClick={(e) => {
-            const box = e.currentTarget.getBoundingClientRect();
-            const { left, top, k, at } = view(box.width);
-            const [tapX, tapY] = [e.clientX - box.left, e.clientY - box.top];
+            if (dragged.current) return;
+            const frame = e.currentTarget.getBoundingClientRect();
+            const { k, at } = on(frame.width);
+            const [tapX, tapY] = [e.clientX - frame.left, e.clientY - frame.top];
             const off = (p: { x: number; z: number }) => Math.hypot(at(p.x, p.z)[0] - tapX, at(p.x, p.z)[1] - tapY);
             const near = places.toSorted((a, b) => off(a) - off(b))[0];
             if (near && off(near) < TAP) mark([near.x, near.z], near.reach);
-            else mark([minX + (tapX - left) / k, minZ + (tapY - top) / k]);
+            else mark([view.x + (tapX - frame.width / 2) / k, view.z + (tapY - frame.width / 2) / k]);
           }}
         />
+        <div className="uz-map__zoom">
+          <button
+            type="button"
+            className="uz-btn"
+            aria-label={t('map.zoom_in')}
+            onClick={() => setView(zoomed(view, 0.5, box))}
+          >
+            +
+          </button>
+          <button
+            type="button"
+            className="uz-btn"
+            aria-label={t('map.zoom_out')}
+            onClick={() => setView(zoomed(view, 2, box))}
+          >
+            −
+          </button>
+        </div>
         {target && (
           <div className="uz-map__go" ref={choice}>
             <button type="button" className="uz-btn uz-btn--primary" onClick={onClose}>
@@ -188,7 +255,14 @@ function CityMap({ lang, city, car, waypoint, travel, onClose }: Props) {
         <ul>
           {places.map((p) => (
             <li key={p.code}>
-              <button type="button" aria-pressed={chosen(p)} onClick={() => mark([p.x, p.z], p.reach)}>
+              <button
+                type="button"
+                aria-pressed={chosen(p)}
+                onClick={() => {
+                  mark([p.x, p.z], p.reach);
+                  setView(centred(view, p.x, p.z, box));
+                }}
+              >
                 <span>{t(`place.${p.code}` as Key)}</span>
                 <span>
                   {p.metres < 1000
