@@ -13,7 +13,7 @@ export function ownerOf(file) {
 }
 /** Files the team may not touch. */
 export const foreign = (team, files) =>
-  team === 'core' ? [] : files.filter((f) => !map.everyone.includes(f) && ownerOf(f) !== team);
+  team === 'core' ? [] : files.filter((f) => !map.everyone.some((p) => f.startsWith(p)) && ownerOf(f) !== team);
 
 if (process.argv[2] === '--self-test') {
   const same = (a, b) => {
@@ -38,6 +38,10 @@ if (process.argv[2] === '--self-test') {
   );
   same(foreign('map', ['pipeline/city/a.py', 'pnpm-lock.yaml', 'db/x.sql', 'README.md']), ['db/x.sql', 'README.md']);
   same(foreign('core', ['db/x.sql']), []);
+  // texts are everybody's, the code around them is not
+  same(foreign('play', ['packages/i18n/src/messages/uz.ts', 'packages/i18n/src/index.ts']), [
+    'packages/i18n/src/index.ts',
+  ]);
   console.log('owners self-test: ok');
 } else {
   const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).trim();
