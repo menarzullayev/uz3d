@@ -137,7 +137,7 @@ if (process.argv[1] === import.meta.filename) {
     {
       name: 'browser on the shared city',
       command: ['node', '--test', '--test-reporter=spec', 'tests/smoke/smoke.test.ts'],
-      env: { UZ3D_ASSETS: assets },
+      env: { UZ3D_ASSETS: assets, UZ3D_WORLD: 'tiles' },
       skip: unless('browser') || (!city && 'no shared city here'),
     },
     {
