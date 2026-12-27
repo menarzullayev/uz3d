@@ -160,3 +160,17 @@ test('put somewhere else from a standstill is not driving there, and a flyover i
   for (let i = 0; i <= 150; i++) seen.push(...over([[1, -390 + 1.2 * i, -5, Math.PI / 2, 10]], i / 10));
   assert.deepEqual(seen, []);
 });
+
+test('a car just over the edge of a cell touches too', () => {
+  const watch = createWatch(roads),
+    told: Offence[] = [];
+  for (let i = 0; i <= 100; i++) {
+    const x = -390 + 2.5 * i,
+      over = Math.floor(x / 20) !== Math.floor((x + 4) / 20);
+    told.push(...watch([[1, x, 5, Math.PI / 2]], i / 10, over ? [{ ...against(x, 5), x: x + 4, z: 5 }] : []));
+  }
+  assert.deepEqual(
+    told.map((v) => [v.kind, !!v.pushed]),
+    [['speed', true]],
+  );
+});
