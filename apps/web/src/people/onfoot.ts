@@ -51,6 +51,8 @@ export function startOnFoot(
   /** Whatever else one may walk into round a place. */
   furniture?: (near: (b: Box) => void, x: number, z: number) => void,
   places: Place[] = [],
+  /** Whether children play near a place: no gesture is made there. */
+  children?: (x: number, z: number) => boolean,
 ) {
   const { camera } = ctx.stage;
   const player = ctx.use('player');
@@ -169,6 +171,7 @@ export function startOnFoot(
   let gesture = 0;
   function gesticulate(next: number) {
     if (state !== 'foot' || !me || (next && !w.grounded)) return;
+    if (next && children?.(player.position.x, player.position.z)) return;
     gesture = next;
     me.action = GESTURES[next];
     wave.textContent = PICTURES[next];

@@ -13,6 +13,8 @@ export interface Look {
   layers: { name: Layer; colour: number }[];
   colours: Colours;
   scale: number;
+  /** A child: the same body, smaller, with a bigger head for its size. */
+  child?: boolean;
 }
 
 export const PALETTE = {
@@ -56,6 +58,8 @@ const KINDS_WINTER = [
   ['doctor', 2],
 ] as const;
 export type Kind = (typeof KINDS_WINTER)[number][0];
+/** Children are only where a scene puts them, with grown-ups: never among the passers-by, never a player's choice. */
+export type Child = 'boy' | 'girl';
 /** How the street is dressed: as usual, on a Friday at the time of the juma prayer, or on a holiday. */
 export type Dress = 'usual' | 'juma' | 'feast';
 type Shares = readonly (readonly [Kind, number])[];
@@ -126,8 +130,28 @@ export function kindFor(r: number, winter = false, dress: Dress = 'usual'): Kind
   return 'man';
 }
 
-export function lookFor(seed: number, kind?: Kind, winter = false, dress: Dress = 'usual'): Look {
+function childLook(rnd: () => number, kind: Child, winter: boolean): Look {
+  const pick = (list: number[]) => list[Math.floor(rnd() * list.length)];
+  const colours: Colours = {
+    skin: pick(PALETTE.skin),
+    hair: pick(PALETTE.hair),
+    top: pick(PALETTE.blouse),
+    bottom: pick(PALETTE.trousers),
+    shoes: pick(PALETTE.shoes),
+  };
+  const layers: Look['layers'] = [];
+  const add = (name: Layer, list: number[]) => layers.push({ name, colour: pick(list) });
+  if (winter) {
+    add('kurtka', PALETTE.atlas);
+    if (rnd() < 0.7) add('telpak', PALETTE.telpak);
+  } else if (kind === 'girl' && rnd() < 0.7) add('koylak', PALETTE.atlas);
+  else if (kind === 'boy' && rnd() < 0.5) add('doppi', [0xffffff]);
+  return { body: kind === 'boy' ? 'm' : 'f', layers, colours, scale: 0.62 + rnd() * 0.08, child: true };
+}
+
+export function lookFor(seed: number, kind?: Kind | Child, winter = false, dress: Dress = 'usual'): Look {
   const rnd = random(seed);
+  if (kind === 'boy' || kind === 'girl') return childLook(rnd, kind, winter);
   const pick = (list: number[]) => list[Math.floor(rnd() * list.length)];
   const k = kind ?? kindFor(rnd(), winter, dress);
   const elder = k === 'elder-man' || k === 'elder-woman';
