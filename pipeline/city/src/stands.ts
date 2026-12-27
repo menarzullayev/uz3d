@@ -134,21 +134,23 @@ export function stands(g: Ground): Stand[] {
     return best;
   };
   /**
-   * A row of them by a place of the map, facing the street: from the place towards it, at the first spot where the whole
-   * row finds room.
+   * A row of them by a place of the map, facing the street: at the first spot where the whole row finds room, going
+   * from the place to the street and then away from it. Says whether there was one.
    */
   const byPlace = (x: number, z: number, codes: (typeof STANDS)[number][0][], apart: number) => {
     const [nx, nz] = toStreet(x, z) ?? [0, 1];
-    for (let out = 0; out <= 20; out += 1) {
+    for (let step = 0; step <= 40; step++) {
+      const out = step % 2 ? -(step + 1) / 2 : step / 2;
       const row = codes.map((code, i): [(typeof STANDS)[number][0], number, number] => {
         const along = (i - (codes.length - 1) / 2) * apart;
         return [code, x + nx * out - nz * along, z + nz * out + nx * along];
       });
       if (row.every(([code, px, pz]) => free(px, pz, STANDS[kind(code)][1]))) {
         for (const [code, px, pz] of row) put(code, px, pz, nx, nz);
-        return;
+        return true;
       }
     }
+    return false;
   };
   const pairs = (flat: number[]) => Array.from({ length: flat.length / 2 }, (_, i) => [flat[2 * i], flat[2 * i + 1]]);
 
@@ -177,20 +179,11 @@ export function stands(g: Ground): Stand[] {
   for (const [x, z] of pairs(g.atms)) byPlace(x, z, [(x + z) & 1 ? 'prop-atm-2' : 'prop-atm'], 0);
   for (const [x, z] of pairs(g.choyxonas)) byPlace(x, z, ['prop-tapchan', 'prop-tapchan-2'], 3.6);
   for (const ring of g.markets) {
-    // At the corner of the market nearest a street.
-    let best: [number, number] = [ring[0], ring[1]];
-    let near = Number.POSITIVE_INFINITY;
-    for (const [x, z] of pairs(ring)) {
-      for (const p of drives(x, z)) {
-        const d = toPiece(x, z, p);
-        if (d < near) {
-          near = d;
-          best = [x, z];
-        }
-      }
-    }
-    byPlace(...best, ['prop-melon', 'prop-melon-2', 'prop-melon'], 3);
-    byPlace(...best, ['prop-atm-2'], 0);
+    // At the corners of the market, the ones nearest a street first, until there is room.
+    const off = ([x, z]: number[]) => Math.min(...drives(x, z).map((p) => toPiece(x, z, p)), 1000);
+    const corners = pairs(ring).sort((a, b) => off(a) - off(b));
+    corners.some(([x, z]) => byPlace(x, z, ['prop-melon', 'prop-melon-2', 'prop-melon'], 3));
+    corners.some(([x, z]) => byPlace(x, z, ['prop-atm-2'], 0));
   }
 
   // A playground in every park of some size that the map gives none.
