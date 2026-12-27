@@ -104,8 +104,13 @@ export function createSocial(
   };
   const waiting = (from: Member, to: Member, now: number) =>
     now - (asked.get(`${from.player}>${to.player}`) ?? Number.NEGATIVE_INFINITY) < SOCIAL.askFor;
-  /** Somebody one could ask, as far as `me` can tell: a blocked one passes too, or the block would show. */
-  const stranger = (me: Member) => (other: Member) => peers(me, other) && !are(me, other);
+  /**
+   * Somebody one could ask, as far as `me` can tell. Everybody who is not a friend passes, whether a request can reach
+   * them or not: what is offered and answered must say nothing about who stands there.
+   */
+  const stranger = (me: Member) => (other: Member) => !me.undeclared && !are(me, other);
+  /** Whether a request from one can reach the other. */
+  const reaches = (a: Member, b: Member) => peers(a, b) && !blocked(a, b);
   const tie = (a: string, b: string) => {
     for (const [x, y] of [
       [a, b],
@@ -183,17 +188,16 @@ export function createSocial(
   };
 
   const ask = (id: number, me: Member, now: number): string | undefined => {
-    // Somebody who has just asked is answered first, even when another stranger stands nearer; a blocked one only when
-    // there is nobody else.
-    const free = (other: Member) => stranger(me)(other) && !blocked(me, other);
+    // Somebody who has just asked is answered first, even when another stranger stands nearer; otherwise the nearest
+    // is asked, reachable or not: passing one over for a farther one would show which kind they are.
     const found =
-      nearest(me, (other) => free(other) && waiting(other, me, now)) ?? nearest(me, free) ?? nearest(me, stranger(me));
-    // Nothing is said of the other age group: not even that somebody of it stands there.
+      nearest(me, (other) => stranger(me)(other) && waiting(other, me, now) && reaches(me, other)) ??
+      nearest(me, stranger(me));
     if (!found) return nearest(me, (other) => are(me, other)) ? 'already-friends' : 'nobody-near';
     const [there, other] = found;
     if ([me, other].some((m) => (friends.get(m.player)?.size ?? 0) >= SOCIAL.friends)) return 'too-many';
-    const hidden = blocked(me, other);
-    if (hidden || !waiting(other, me, now)) {
+    const silent = !reaches(me, other);
+    if (silent || !waiting(other, me, now)) {
       const key = `${me.player}>${other.player}`;
       newDay(now);
       const times = askedToday.get(key) ?? 0;
@@ -201,8 +205,8 @@ export function createSocial(
       asked.set(key, now);
       askedToday.set(key, times + 1);
       o.send(id, [{ type: 'friend', state: 'asked' }]);
-      // A blocked pair is answered like any other, and the other hears nothing of it.
-      if (!hidden) o.send(there, [{ type: 'friend', state: 'asked-you' }]);
+      // Answered like any other, and one the request cannot reach hears nothing of it.
+      if (!silent) o.send(there, [{ type: 'friend', state: 'asked-you' }]);
       return;
     }
     asked.delete(`${other.player}>${me.player}`);
@@ -258,7 +262,8 @@ export function createSocial(
       else if (cmd.do === 'gift') why = gift(id, me, cmd.id, cmd.amount, now);
       else {
         const other = members.get(cmd.id);
-        if (!other || !tied(me, other) || blocked(me, other)) why = 'not-friends';
+        // Only one who is shown as a friend: any other answer would tell why they are not.
+        if (!other || !are(me, other)) why = 'not-friends';
         else {
           untie(me.player, other.player);
           if (!me.visitor && !other.visitor) o.store?.({ player: me.player, rows: [], unfriend: other.player });
