@@ -1,0 +1,55 @@
+{
+  "code": "lm-blue-domes-inside",
+  "kind": "landmark",
+  "name": {
+    "uz": "Moviy gumbazlar choyxonasi",
+    "ru": "Чайхана «Голубые купола»",
+    "en": "Blue Domes teahouse"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-blue-domes-inside/low-0.glb",
+        "bytes": 256416,
+        "sha256": "51bc8fcfaa4ee9393892d68e39147079a489412a53ac9d33169e5d3320ae66cc",
+        "triangles": 14020
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-blue-domes-inside/low-0.glb",
+        "bytes": 256416,
+        "sha256": "51bc8fcfaa4ee9393892d68e39147079a489412a53ac9d33169e5d3320ae66cc",
+        "triangles": 14020
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-blue-domes-inside/low-0.glb",
+        "bytes": 256416,
+        "sha256": "51bc8fcfaa4ee9393892d68e39147079a489412a53ac9d33169e5d3320ae66cc",
+        "triangles": 14020
+      }
+    ]
+  },
+  "size": [39.985, 30.979, 6.85],
+  "place": {
+    "lon": 69.26697547680322,
+    "lat": 41.30683053762992,
+    "yaw": 0,
+    "replaces": []
+  },
+  "source": [
+    {
+      "title": "Blue Domes teahouse inside (own model, pipeline/assets/make/bluedomes-inside.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    }
+  ]
+}

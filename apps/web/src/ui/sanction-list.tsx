@@ -1,4 +1,4 @@
-// The player's sanctions in the account window: what, why, until when, and one appeal for each.
+// The player's sanctions in the account window: what, why, until when, and the appeal where one may be made.
 import { type Key, type Lang, translate } from '@uz3d/i18n';
 import { useEffect, useState } from 'react';
 import type { Account } from '../net/account.ts';
@@ -40,7 +40,7 @@ export function SanctionList({ lang, account, lost }: Props) {
     if (typeof reply !== 'string' && reply.status === 409) await load();
     else if (typeof reply !== 'string' && reply.status === 201) {
       // marked here: a list that then fails to load must not say the appeal failed
-      setList((all) => all.map((s) => (s.id === id ? { ...s, appeal: 'pending' } : s)));
+      setList((all) => all.map((s) => (s.id === id ? { ...s, appeal: 'pending', mayAppeal: false } : s)));
       setNote('sanction.appeal.sent');
     } else fail(reply);
     setBusy(false);
@@ -59,9 +59,8 @@ export function SanctionList({ lang, account, lost }: Props) {
             </p>
             {s.kind === 'permanent_ban' && <p>{t('sanction.forever')}</p>}
             {s.until && <p>{t('sanction.until', { date: date.format(new Date(s.until)) })}</p>}
-            {s.appeal ? (
-              <p>{t(`sanction.appeal.${s.appeal}`)}</p>
-            ) : (
+            {s.appeal && <p>{t(`sanction.appeal.${s.appeal}`)}</p>}
+            {(s.mayAppeal ?? !s.appeal) && (
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
