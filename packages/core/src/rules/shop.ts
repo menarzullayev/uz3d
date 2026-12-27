@@ -75,6 +75,8 @@ interface Member {
   player: string;
   adult: boolean;
   guest: boolean;
+  /** A guest, with a ticket or without. */
+  visitor: boolean;
 }
 type Command = Extract<PlayCommand, { type: 'shop' }>;
 interface Change {
@@ -105,7 +107,7 @@ export function createShop(
   const closed = (me: Member, now: number) => {
     if (!me.adult) return 'box-age';
     // A limit that a restart or coming back forgets is no limit.
-    if (!o.keepsItems || me.guest) return 'shop-not-yet';
+    if (!o.keepsItems || me.visitor) return 'shop-not-yet';
     if (!left(owned(me.player)).length) return 'box-empty';
     const spent = boxSpent(openings.get(me.player) ?? [], now);
     if (spent.day + BOX.price > BOX.perDay) return 'box-day';
@@ -129,7 +131,10 @@ export function createShop(
         spentDay: spent.day,
         spentMonth: spent.month,
         closed: closed(me, now),
-        history: (openings.get(me.player) ?? []).filter((o): o is Required<Opening> => o.code !== undefined),
+        // Only a whole record is shown: a stored one may carry what the limits need and no more.
+        history: (openings.get(me.player) ?? []).filter(
+          (o): o is Required<Opening> => !!(o.code && o.table && o.pool) && o.roll !== undefined,
+        ),
       },
     };
   };

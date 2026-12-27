@@ -27,6 +27,7 @@ function counter(
   o: {
     adult?: boolean;
     guest?: boolean;
+    visitor?: boolean;
     keepsItems?: boolean;
     balance?: number;
     items?: string[];
@@ -51,6 +52,7 @@ function counter(
     progress: newProgress(),
     adult: o.adult ?? true,
     guest: o.guest,
+    visitor: o.visitor,
     items: o.items,
     openings: o.openings,
   });
@@ -161,6 +163,10 @@ test('a box is closed to anybody not said to be 18, to an unkept account and whe
   assert.equal(minor.shelf().box.closed, 'box-age');
   assert.equal(counter({ keepsItems: false }).box(), 'shop-not-yet');
   assert.equal(counter({ guest: true }).box(), 'shop-not-yet', 'a guest who comes back is somebody new');
+  // With a ticket the guest's wallet is kept, but the next ticket may be another guest, with limits untouched.
+  const ticketed = counter({ visitor: true });
+  assert.equal(ticketed.box(), 'shop-not-yet');
+  assert.equal(ticketed.buy('anor'), undefined, "a colour may be bought with money of one's own");
   assert.equal(counter({ items: [...PAINT_CODES] }).box(), 'box-empty');
 });
 
