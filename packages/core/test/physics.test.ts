@@ -381,3 +381,16 @@ test('a correction of a few metres puts the car there and sweeps nothing', async
   });
   assert.ok(fastest < 0.5 && Math.hypot(p.pose().p[0], p.pose().p[2]) < 0.1, `${p.pose().p} at ${fastest}`);
 });
+
+test('a wall beside the road does not make the car from behind thin air', async () => {
+  const traffic = new Float32Array(16);
+  traffic.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -12, 1]);
+  const l = level();
+  l.world.outlines = [[1.2, -30, 6, -30, 6, 60, 1.2, 60]];
+  const p = await ready('cobalt', { ...l, traffic, trafficCount: 1, trafficSize: new Float32Array([0.9, 1.5, 2.2]) });
+  let steps = 0;
+  run(p, 2, idle, () => {
+    traffic[14] = -12 + (10 * ++steps) / 120;
+  });
+  assert.ok(p.pose().p[2] > 3, `pushed to ${p.pose().p[2]}`);
+});

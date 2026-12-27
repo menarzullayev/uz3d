@@ -436,15 +436,15 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
     gone = new Float32Array(cars.length),
     took = new Float32Array(cars.length),
     whose = new Float64Array(cars.length);
-  /** What stands where the hull of this vehicle, grown by `more` metres, would be at the player's place. */
-  const inTheWay = (spec: VehicleSpec, ride: number, more: number, flags: RAPIER.QueryFilterFlags) => {
+  /** What stands where the hull of this vehicle would be, `dx`, `dz` metres from the player's place. */
+  const inTheWay = (spec: VehicleSpec, ride: number, flags: RAPIER.QueryFilterFlags, dx = 0, dz = 0) => {
     const at = me.body.translation(),
       { size, wheel } = spec,
       half = (size[2] - wheel) / 2;
     return w.intersectionWithShape(
-      { x: at.x, y: at.y - ride + wheel + half + 0.02, z: at.z },
+      { x: at.x + dx, y: at.y - ride + wheel + half + 0.02, z: at.z + dz },
       me.body.rotation(),
-      new RAPIER.Cuboid(size[1] / 2 + more, half, size[0] / 2 + more),
+      new RAPIER.Cuboid(size[1] / 2, half, size[0] / 2),
       flags,
       FIT,
     );
@@ -524,7 +524,7 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
         yaw = Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y)),
         road = at.y - me.ride;
       // A longer vehicle may not fit between what stands around: then nothing changes.
-      const blocked = inTheWay(to.spec, me.ride, 0, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC);
+      const blocked = inTheWay(to.spec, me.ride, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC);
       if (blocked) return false;
       w.removeVehicleController(me.car);
       w.removeRigidBody(me.body);
@@ -594,7 +594,7 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
         // A new car in the slot, or a move no car makes in that time (the server's correction): it is put there, not
         // driven through what lies between.
         // (A car that stood still has been told nothing for long: that time does not count.)
-        const jump = !on[k] || whose[k] !== id || (moved > 1 && moved > FASTEST * Math.min(since[k], 1 / 15));
+        const jump = !on[k] || whose[k] !== id || (moved > 2 && moved > FASTEST * Math.min(since[k], 1 / 15));
         if (jump || Math.hypot(x - now.x, y - now.y, z - now.z) > 6) {
           // Never onto the player: a car that turns up where this one stands is thin air until they are apart.
           whose[k] = id;
@@ -627,15 +627,19 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
             z: now.z + (z - now.z) * share,
           };
         // A box has no end of force: against a wall it would press the player into it, or through. So it turns to thin
-        // air when it would push a car that has nowhere to go, and is solid again once they are apart.
-        if (
-          share > 0 &&
-          onPlayer(next.x, next.y, next.z, yaw, hw + 0.2, h, hl + 0.2) &&
-          inTheWay(v.spec, me.ride, 0.2 + pace * dt * 2, RAPIER.QueryFilterFlags.ONLY_FIXED)
-        ) {
-          cars[k].setEnabled(false);
-          on[k] = 0;
-          continue;
+        // air when it would push a car that has nowhere to go, and is solid again once they are apart. A car is pushed
+        // the way the box travels, and away from the box: a wall on either side of those is nowhere to go.
+        if (share > 0 && onPlayer(next.x, next.y, next.z, yaw, hw + 0.2, h, hl + 0.2)) {
+          const far = 0.3 + pace * dt * 2,
+            walled = (dx: number, dz: number) => {
+              const d = far / (Math.hypot(dx, dz) || 1);
+              return inTheWay(v.spec, me.ride, RAPIER.QueryFilterFlags.ONLY_FIXED, dx * d, dz * d);
+            };
+          if (walled(x - now.x, z - now.z) || walled(at.x - next.x, at.z - next.z)) {
+            cars[k].setEnabled(false);
+            on[k] = 0;
+            continue;
+          }
         }
         cars[k].setNextKinematicTranslation(next);
         cars[k].setNextKinematicRotation(turn);
