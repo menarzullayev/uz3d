@@ -635,3 +635,25 @@ test('a long stretch with no listed stop is given stops, where the map has one o
     `${x[lines[0].start!]}`,
   );
 });
+
+test('cars of two roads that join at a shallow angle stop clear of each other', () => {
+  const at = {
+    a: [-145, -39] as [number, number],
+    b: [-145, 39] as [number, number],
+    m: [0, 0] as [number, number],
+    c: [150, 0] as [number, number],
+    d: [0, 150] as [number, number],
+  };
+  const merge = new Roads(['am', 'bm', 'mc'].map(([x, y]) => road(x as 'a', y as 'a', at, [2, 0], 'primary')));
+  const into = merge.ways.find((w) => w.from === 'a')!;
+  const short = merge.short(into, 1.8);
+  assert.ok(short > 4, `${short}`);
+  // A bus needs more room beside it.
+  assert.ok(merge.short(into, 2.55) > short, `${merge.short(into, 2.55)}`);
+  // A crossing at a right angle needs nothing: the lanes end clear of each other.
+  const square = new Roads(['am', 'dm', 'mc'].map(([x, y]) => road(x as 'a', y as 'a', at, [2, 0], 'primary')));
+  assert.equal(square.short(square.ways.find((w) => w.from === 'd')!, 2.55), 0);
+  const t = new Traffic({ roads: merge, models: fleet(), count: 16, seed: 3 });
+  for (let tick = 0; tick < 15 * 900; tick++) t.step(1 / 15);
+  assert.equal(t.stuck, 0);
+});

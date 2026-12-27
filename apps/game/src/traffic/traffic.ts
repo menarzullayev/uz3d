@@ -520,20 +520,23 @@ export class Traffic {
       // In a sharp bend the turning lanes cross as well, so it is taken like a junction.
       if (light || this.roads.junction(last.way.to) || Math.abs(angle) > 0.6) {
         const size = this.end(car) - from;
+        // Short of the node where other roads run into this one; but not back into a junction already taken.
+        const before = car.zones.at(-1),
+          short = this.roads.short(last.way, car.model.width),
+          back = before?.held && from - short - before.to < car.model.length + GAP + 2 ? 0 : short;
         const zone: Zone = {
-            from: from - 0.5,
-            to: this.end(car) + 0.5,
-            // 2.5 m/s² sideways in the turn.
-            speed: Math.abs(angle) > 0.35 ? Math.max(3, Math.sqrt((2.5 * size) / Math.abs(angle))) : 30,
-            // x east, z south: a positive cross product turns to the right.
-            // Turning back is to the left, whichever way the rounding of an angle of 180 degrees falls.
-            side: Math.cos(angle) < -0.9 ? -1 : angle > 0.5 ? 1 : angle < -0.5 ? -1 : 0,
-            major: busy(last.way.edge.kind),
-            held: false,
-            light,
-            at: [],
-          },
-          before = car.zones.at(-1);
+          from: from - 0.5 - back,
+          to: this.end(car) + 0.5,
+          // 2.5 m/s² sideways in the turn.
+          speed: Math.abs(angle) > 0.35 ? Math.max(3, Math.sqrt((2.5 * size) / Math.abs(angle))) : 30,
+          // x east, z south: a positive cross product turns to the right.
+          // Turning back is to the left, whichever way the rounding of an angle of 180 degrees falls.
+          side: Math.cos(angle) < -0.9 ? -1 : angle > 0.5 ? 1 : angle < -0.5 ? -1 : 0,
+          major: busy(last.way.edge.kind),
+          held: false,
+          light,
+          at: [],
+        };
         // A car that cannot stand between two junctions takes them as one, or it would block the first.
         if (before && !before.held && zone.from - before.to < car.model.length + GAP + 2) {
           before.to = zone.to;

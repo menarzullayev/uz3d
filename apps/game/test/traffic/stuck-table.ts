@@ -36,7 +36,7 @@ interface Hold {
   zone?: Zone;
 }
 
-/** Its next step would touch a body the look-ahead does not see: across a lane change, or a bend too tight. */
+/** Its next step would touch a body the look-ahead does not see: where lanes run into each other, or a tight bend. */
 const TOUCH = 'body to body';
 
 /** What keeps a car where it is now: the car it waits for, if any, and what kind of waiting that is. */
@@ -95,7 +95,15 @@ function cause(t: Traffic, stuck: Car) {
   const from = last.by ? cars.indexOf(last.by) : -1,
     // A root that moves holds nobody by itself: the reason is what the one behind it waits for from it.
     root = ['moving', 'nothing now'].includes(last.kind) ? (holds.at(-2)?.kind ?? last.kind) : last.kind,
-    kind = from < 0 ? root : holds.slice(from).some((h) => h.kind === TOUCH) ? 'ring, body to body' : 'ring';
+    // The roads the ring stands on: two that lead to one node are two that join there.
+    ways = cars.slice(from).map((c) => (c.legs.findLast((l) => l.from <= c.odo) ?? c.legs[0]).way),
+    joins = ways.some((a) => ways.some((b) => a.edge !== b.edge && a.to === b.to)),
+    ring = !holds.slice(from).some((h) => h.kind === TOUCH)
+      ? 'ring'
+      : joins
+        ? 'where two roads join'
+        : 'body to body ring',
+    kind = from < 0 ? root : ring;
   const k = holds.findLastIndex((h) => h.zone);
   const zone = holds[k]?.zone,
     car = cars[k] ?? cars[cars.length - 1];
