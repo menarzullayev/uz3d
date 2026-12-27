@@ -1,0 +1,102 @@
+{
+  "code": "lm-navoi",
+  "kind": "landmark",
+  "name": {
+    "uz": "Navoiy nomidagi opera va balet teatri",
+    "ru": "Театр оперы и балета имени Навои",
+    "en": "Navoi Opera and Ballet Theatre"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-navoi/low-0.glb",
+        "bytes": 33748,
+        "sha256": "545c58bca00735a99a9a97dc277498c6e9cf35850bd459bde8091f123fdbc3f6",
+        "triangles": 3642
+      },
+      {
+        "path": "landmarks/lm-navoi/low-1.glb",
+        "bytes": 25656,
+        "sha256": "a25b0ff757511b523bfd5363ef556d6fb748f4226e0ba090a30e320d1df708cb",
+        "triangles": 2391
+      },
+      {
+        "path": "landmarks/lm-navoi/low-2.glb",
+        "bytes": 11008,
+        "sha256": "fb098b51d2dffd8c83bf7230bdd83de2bd99b24f271a177b7609559e4c0e2566",
+        "triangles": 700
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-navoi/low-0.glb",
+        "bytes": 33748,
+        "sha256": "545c58bca00735a99a9a97dc277498c6e9cf35850bd459bde8091f123fdbc3f6",
+        "triangles": 3642
+      },
+      {
+        "path": "landmarks/lm-navoi/low-1.glb",
+        "bytes": 25656,
+        "sha256": "a25b0ff757511b523bfd5363ef556d6fb748f4226e0ba090a30e320d1df708cb",
+        "triangles": 2391
+      },
+      {
+        "path": "landmarks/lm-navoi/mid-2.glb",
+        "bytes": 16892,
+        "sha256": "c295538c1777805cac12ae2d77024a3cad05d5bb31ad9e0ce352cbd169bbb3c1",
+        "triangles": 1400
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-navoi/low-0.glb",
+        "bytes": 33748,
+        "sha256": "545c58bca00735a99a9a97dc277498c6e9cf35850bd459bde8091f123fdbc3f6",
+        "triangles": 3642
+      },
+      {
+        "path": "landmarks/lm-navoi/low-1.glb",
+        "bytes": 25656,
+        "sha256": "a25b0ff757511b523bfd5363ef556d6fb748f4226e0ba090a30e320d1df708cb",
+        "triangles": 2391
+      },
+      {
+        "path": "landmarks/lm-navoi/high-2.glb",
+        "bytes": 20808,
+        "sha256": "11f1ed6d2f87ddf283265a4ce2aba06c1c2bf7501221927525b825ef51d9f0bb",
+        "triangles": 1894
+      }
+    ]
+  },
+  "size": [89.675, 176.371, 24.6],
+  "place": {
+    "lon": 69.2715343222126,
+    "lat": 41.30921705176156,
+    "yaw": 0,
+    "replaces": [
+      "w1331514632",
+      "w1331684477",
+      "w1331684478",
+      "w1331684479",
+      "w1331684480",
+      "w1331729959",
+      "w1331729960",
+      "w1331729961",
+      "w1331729962",
+      "w1331729963"
+    ]
+  },
+  "source": [
+    {
+      "title": "Navoi Opera and Ballet Theatre (own model, pipeline/assets/make/navoi.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    }
+  ]
+}

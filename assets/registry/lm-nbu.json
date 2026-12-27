@@ -1,0 +1,91 @@
+{
+  "code": "lm-nbu",
+  "kind": "landmark",
+  "name": {
+    "uz": "Milliy bank minorasi",
+    "ru": "Башня Нацбанка",
+    "en": "National Bank tower"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-nbu/low-0.glb",
+        "bytes": 22172,
+        "sha256": "032d55f7a8c200864be9d62d3ea7945b4603d800bef56e728ca2b436cfe2e4f3",
+        "triangles": 1676
+      },
+      {
+        "path": "landmarks/lm-nbu/low-1.glb",
+        "bytes": 11908,
+        "sha256": "d342c48b684a710e5a3a8b79b449e8d880d62bf2155dd64eb7b3917162e77e88",
+        "triangles": 840
+      },
+      {
+        "path": "landmarks/lm-nbu/low-2.glb",
+        "bytes": 8116,
+        "sha256": "c6b89c20689cc1f7cff0ea5be83f6f7577169bf03a0fa8395e1f42ca381b2b0c",
+        "triangles": 500
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-nbu/low-0.glb",
+        "bytes": 22172,
+        "sha256": "032d55f7a8c200864be9d62d3ea7945b4603d800bef56e728ca2b436cfe2e4f3",
+        "triangles": 1676
+      },
+      {
+        "path": "landmarks/lm-nbu/low-1.glb",
+        "bytes": 11908,
+        "sha256": "d342c48b684a710e5a3a8b79b449e8d880d62bf2155dd64eb7b3917162e77e88",
+        "triangles": 840
+      },
+      {
+        "path": "landmarks/lm-nbu/mid-2.glb",
+        "bytes": 8704,
+        "sha256": "57eb995af937e6fe34bfe14b30699ea8e679b4b6a8478de2f67cf77708d059ae",
+        "triangles": 564
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-nbu/low-0.glb",
+        "bytes": 22172,
+        "sha256": "032d55f7a8c200864be9d62d3ea7945b4603d800bef56e728ca2b436cfe2e4f3",
+        "triangles": 1676
+      },
+      {
+        "path": "landmarks/lm-nbu/low-1.glb",
+        "bytes": 11908,
+        "sha256": "d342c48b684a710e5a3a8b79b449e8d880d62bf2155dd64eb7b3917162e77e88",
+        "triangles": 840
+      },
+      {
+        "path": "landmarks/lm-nbu/mid-2.glb",
+        "bytes": 8704,
+        "sha256": "57eb995af937e6fe34bfe14b30699ea8e679b4b6a8478de2f67cf77708d059ae",
+        "triangles": 564
+      }
+    ]
+  },
+  "size": [52.904, 52.913, 106.4],
+  "place": {
+    "lon": 69.28352764871035,
+    "lat": 41.33579026620921,
+    "yaw": 0,
+    "replaces": ["w1341351302", "w1341351303", "w1341762859"]
+  },
+  "source": [
+    {
+      "title": "National Bank tower (own model, pipeline/assets/make/nbu.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    }
+  ]
+}
