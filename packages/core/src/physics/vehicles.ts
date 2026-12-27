@@ -35,6 +35,8 @@ export interface VehicleSpec {
   wheel: number;
   /** Length, width, height. */
   size: [number, number, number];
+  /** A bus's doors, all on its right side: each from and to, metres from the middle, forward positive. */
+  doors?: [number, number][];
 }
 
 const car = { brake: 9.3, grip: 1.05, drag: 0.65, front: 0.6 };
@@ -59,9 +61,9 @@ export const VEHICLES = {
   malibu: { ...car, mass: 1495, accel: [100, 8.9], top: 200, circle: 11.4, axles: [1.49, -1.32], track: 1.59, wheel: 0.33, size: [4.93, 1.85, 1.49] },
   transit: { mass: 2350, accel: [100, 16], top: 150, brake: 8, circle: 13.3, front: 0.52, grip: 0.95, drag: 1.6, axles: [1.72, -1.59], track: 1.69, wheel: 0.36, size: [5.53, 2.06, 2.76] },
   isuzu: { mass: 5500, accel: [60, 15], top: 100, brake: 6.5, circle: 14.5, front: 0.4, grip: 0.85, launch: 1.5, drag: 3.6, axles: [2.43, -1.3], track: 1.66, wheel: 0.39, size: [7.2, 2.2, 2.56] },
-  yutong: { ...bus, mass: 14500, accel: [50, 13], top: 80, circle: 23, axles: [2.99, -3.23], track: 2.1, wheel: 0.49, size: [12.87, 2.55, 3.23] },
-  man: { ...bus, mass: 13500, accel: [50, 15], top: 85, circle: 21.8, axles: [3.09, -2.75], track: 2.06, wheel: 0.48, size: [12, 2.55, 3.23] },
-  citiport: { ...bus, mass: 13000, accel: [50, 15], top: 90, circle: 22, axles: [2.95, -3.18], track: 2.1, wheel: 0.47, size: [11.8, 2.55, 3.05] },
+  yutong: { ...bus, mass: 14500, accel: [50, 13], top: 80, circle: 23, axles: [2.99, -3.23], track: 2.1, wheel: 0.49, size: [12.87, 2.55, 3.23], doors: [[4.12, 5.22], [-2.06, -0.63]] },
+  man: { ...bus, mass: 13500, accel: [50, 15], top: 85, circle: 21.8, axles: [3.09, -2.75], track: 2.06, wheel: 0.48, size: [12, 2.55, 3.23], doors: [[3.94, 5.22], [-1.12, 0.27]] },
+  citiport: { ...bus, mass: 13000, accel: [50, 15], top: 90, circle: 22, axles: [2.95, -3.18], track: 2.1, wheel: 0.47, size: [11.8, 2.55, 3.05], doors: [[3.89, 5.17], [-1.66, -0.19]] },
 } satisfies Record<string, VehicleSpec>;
 export type VehicleKey = keyof typeof VEHICLES;
 
