@@ -6,9 +6,15 @@ import { type ChatParts, createChat } from '../../src/ui/chat.ts';
 const setup = (online = true) => {
   const page = new Window();
   page.document.body.innerHTML =
-    '<div id="box"><button type="button" hidden></button><ol></ol><form hidden><input></form></div>';
+    '<div id="box"><button type="button" hidden></button><div></div><form hidden><input><button></button></form></div>';
   const q = (s: string) => page.document.querySelector(s) as unknown as never;
-  const parts: ChatParts = { box: q('#box'), button: q('button'), log: q('ol'), form: q('form'), input: q('input') };
+  const parts: ChatParts = {
+    box: q('#box'),
+    button: q('button'),
+    log: q('div div'),
+    form: q('form'),
+    input: q('input'),
+  };
   const sent: string[] = [];
   let line = online;
   const chat = createChat(
@@ -59,6 +65,19 @@ test('Escape closes and keeps the words; an empty line sends nothing', () => {
   parts.input.value = '   ';
   submit();
   assert.deepEqual(sent, []);
+});
+
+test('Escape on Send closes the chat, and its keys reach neither the car nor the menu', () => {
+  const { page, parts, key } = setup();
+  const heard: string[] = [];
+  page.addEventListener('keydown', (e) => heard.push((e as unknown as KeyboardEvent).code));
+  key(page.document.body, 'Enter');
+  heard.length = 0;
+  const send = parts.form.querySelector('button');
+  key(send, 'KeyW');
+  assert.ok(key(send, 'Escape').defaultPrevented);
+  assert.equal(parts.form.hidden, true);
+  assert.deepEqual(heard, []);
 });
 
 test('without a line there is no chat, and words that did not go stay in the field', () => {

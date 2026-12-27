@@ -20,14 +20,14 @@ export function createChat(parts: ChatParts, send: (text: string) => boolean, lo
   let from: HTMLButtonElement | undefined;
 
   const line = (who: string, text: string) => {
-    const li = doc.createElement('li');
-    if (who) li.appendChild(doc.createElement('b')).textContent = `${who}: `;
+    const said = doc.createElement('p');
+    if (who) said.appendChild(doc.createElement('b')).textContent = `${who}: `;
     // as text: what somebody wrote is never markup
-    li.appendChild(doc.createTextNode(text));
-    log.appendChild(li);
+    said.appendChild(doc.createTextNode(text));
+    log.appendChild(said);
     while (log.children.length > LINES) log.firstElementChild!.remove();
     setTimeout(() => {
-      li.dataset.old = '';
+      said.dataset.old = '';
     }, FADE).unref?.();
   };
   const close = () => {
@@ -61,6 +61,13 @@ export function createChat(parts: ChatParts, send: (text: string) => boolean, lo
   // on the way up: ui/index.ts stops every key that goes down in a field, so that typing drives nothing
   input.addEventListener('keyup', (e) => {
     if (e.key === 'Escape') close();
+  });
+  // Send is a button: its keys are the chat's too, not the car's, and Escape does not open the menu
+  form.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    close();
   });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
