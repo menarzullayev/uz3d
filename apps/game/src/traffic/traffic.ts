@@ -219,15 +219,17 @@ class Space {
 }
 
 /**
- * Whether `other`, a car of the traffic going much the same way, has its middle behind that of `car` at `at`: it is
- * beside or behind, and nothing this one drives into.
+ * Whether `other`, a car of the traffic going much the same way, is the farther back of the two: it is beside or behind,
+ * and nothing `car` drives into. Their middles are compared along the heading between theirs, so that of any two only one
+ * says so of the other.
  */
-function behind(other: Car, car: Car, at: number[]) {
+function behind(other: Car, car: Car) {
   if (!other.model || Math.cos(other.yaw - car.yaw) < 0.7) return false;
-  const theirs = other.body.at,
-    x = theirs[0] + theirs[theirs.length - 3] - at[0] - at[at.length - 3],
-    z = theirs[2] + theirs[theirs.length - 1] - at[2] - at[at.length - 1];
-  return x * Math.sin(car.yaw) + z * Math.cos(car.yaw) < 0;
+  const a = car.body.at,
+    b = other.body.at,
+    x = b[0] + b[b.length - 3] - a[0] - a[a.length - 3],
+    z = b[2] + b[b.length - 1] - a[2] - a[a.length - 1];
+  return x * (Math.sin(car.yaw) + Math.sin(other.yaw)) + z * (Math.cos(car.yaw) + Math.cos(other.yaw)) < 0;
 }
 
 export class Traffic {
@@ -903,7 +905,7 @@ export class Traffic {
         const body: number[] = [];
         const radius = this.cover(car, car.odo + move, body);
         // Two side by side whose lanes run together would each wait for the other: the one farther along goes.
-        if (this.clear(car, body, radius, (other) => behind(other, car, body))) {
+        if (this.clear(car, body, radius, (other) => behind(other, car))) {
           this.bodies.remove(car);
           car.body.at = body;
           car.body.radius = radius;
