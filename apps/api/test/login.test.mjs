@@ -284,7 +284,12 @@ test("the menus' account service: sign in keeps the guest, sign out, the other a
   let answer;
   const libraries = {
     google: { initialize: (o) => (given = o), renderButton() {} },
-    telegram: { auth: (o, f) => ((given = o), answer().then(f)) },
+    telegram: {
+      auth(o, f) {
+        given = o;
+        void answer().then(f);
+      },
+    },
   };
   let changes = 0;
   const locks = { request: (_, f) => f() };
@@ -336,13 +341,14 @@ test("the menus' account service: sign in keeps the guest, sign out, the other a
   assert.deepEqual(await menu.declareAge('2015-01-01'), { ok: false, why: 'age-given' });
 
   const own = kept.get();
-  await menu.logout();
+  assert.equal(await menu.logout(), 'out');
   assert.deepEqual([kept.get(), kept.signed(), await menu.me()], [undefined, false, undefined]);
   assert.equal((await call('/me', { method: 'GET', token: own })).status, 401, 'the session is ended for all');
 
   await tickets(url, kept, fetch, locks)();
   assert.notEqual((await menu.me()).code, guest.code);
   assert.deepEqual(await google('menu-player'), { ok: false, why: 'other-account' });
+  assert.equal(kept.signed(), false, 'a refusal leaves a guest a guest');
   await menu.logout();
   const back = await google('menu-player');
   assert.equal(back.me.code, guest.code, 'the account is where it was left');
@@ -350,10 +356,65 @@ test("the menus' account service: sign in keeps the guest, sign out, the other a
   await call('/auth/logout', { token: kept.get() });
   assert.equal((await google('menu-player')).me.code, guest.code);
 
+  // another window changes the account: what this menu still shows is not acted on
+  await menu.me();
+  kept.drop(kept.get());
+  kept.mark(false);
+  await tickets(url, kept, fetch, locks)();
+  assert.deepEqual(await menu.declareAge('1990-01-01'), { ok: false, why: 'switched' });
+  assert.equal((await menu.me()).declared, false, 'the other account is untouched');
+
+  // the answer to a sign-in is lost after the service acted: no new guest takes the account's place
+  const losing = account({
+    api: url,
+    kept,
+    ids: { google: 'our-site' },
+    changed() {},
+    load: async (p) => libraries[p],
+    locks,
+    ask: async (u, init) => {
+      const r = await fetch(u, init);
+      if (u.endsWith('/auth/login/google')) throw new Error('the line dropped');
+      if (u.endsWith('/auth/logout')) throw new Error('the line dropped');
+      return r;
+    },
+  });
+  let heard;
+  const lost = new Promise((ok) => (heard = ok));
+  await losing.google({}, heard);
+  given.callback({ credential: await idToken('lost-player', { nonce: given.nonce }) });
+  assert.deepEqual(await lost, { ok: false, why: 'failed' });
+  await tickets(url, kept, fetch, locks)();
+  assert.equal(kept.get(), undefined, 'the ended guest session is not replaced');
+  const found = await google('lost-player');
+  assert.equal(found.me.state, 'active');
+  assert.equal(await losing.logout(), 'unreached');
+  assert.equal(kept.get(), undefined);
+
   const off = account({ api: url, kept, ids: {}, changed() {}, locks });
   assert.deepEqual(off.providers, []);
   await assert.rejects(
     off.google({}, () => {}),
     /no client id/,
   );
+});
+
+test('the kept session: another window signing out is believed, a refused write is not', () => {
+  const box = new Map();
+  let full = false;
+  const kept = keptSession(() => ({
+    getItem: (k) => box.get(k) ?? null,
+    setItem(k, v) {
+      if (full) throw new Error('quota');
+      box.set(k, v);
+    },
+    removeItem: (k) => box.delete(k),
+  }));
+  kept.set('one');
+  box.delete('uz3d.session');
+  assert.equal(kept.get(), undefined);
+  kept.set('two');
+  full = true;
+  kept.set('three');
+  assert.equal(kept.get(), 'three', 'not the older one in storage');
 });

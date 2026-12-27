@@ -1,6 +1,6 @@
 // The pass for the game server, from the account service. A guest account is made on the first visit and its
 // session is kept in this browser.
-const KEY = 'uz3d.session';
+export const KEY = 'uz3d.session';
 /** Kept while the account has a real sign-in: its session, once ended, is not replaced by a new guest. */
 const SIGNED = 'uz3d.signed-in';
 
@@ -19,14 +19,23 @@ export function keptSession(store: () => Storage) {
   }
   let mine: string | undefined;
   let signed = false;
+  /** Storage refused the last write, so an empty storage does not mean that there is no session. */
+  let unsaved = false;
   return {
     get(): string | undefined {
-      mine = keep((s) => s.getItem(KEY)) ?? mine;
+      const stored = keep((s) => s.getItem(KEY));
+      // another window has signed out: what this page remembers is over too
+      if (stored || (stored === null && !unsaved)) mine = stored ?? undefined;
       return mine;
     },
     set(token: string) {
       mine = token;
-      keep((s) => s.setItem(KEY, token));
+      unsaved = !keep((s) => {
+        s.setItem(KEY, token);
+        return true;
+      });
+      // the one before must not come back
+      if (unsaved) keep((s) => s.removeItem(KEY));
     },
     /** Only the named one: without locks another window may have saved a new one meanwhile. */
     drop(token: string) {

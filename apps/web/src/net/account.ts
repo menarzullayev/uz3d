@@ -14,8 +14,10 @@ export interface Me {
 /**
  * other-account: that sign-in has an account of its own (to use it: `logout`, then sign in). already-linked: this
  * account has another sign-in of that provider. stale: sign in again before adding one. age-given: it is given once.
+ * switched: another window changed the account since `me()`; show it again and ask again.
  */
-export type Why = 'other-account' | 'already-linked' | 'stale' | 'closed' | 'age-given' | 'invalid' | 'failed';
+export type Why =
+  'other-account' | 'already-linked' | 'stale' | 'closed' | 'age-given' | 'switched' | 'invalid' | 'failed';
 export type Result = { ok: true; me: Me } | { ok: false; why: Why };
 export type Provider = 'google' | 'telegram';
 export interface Account {
@@ -25,8 +27,11 @@ export interface Account {
   me(): Promise<Me | undefined>;
   /** `birthDate` is YYYY-MM-DD and is accepted once. */
   declareAge(birthDate: string): Promise<Result>;
-  /** A guest who signs out cannot come back to that account: the menu asks first. */
-  logout(): Promise<void>;
+  /**
+   * A guest who signs out cannot come back to that account: the menu asks first. unreached: forgotten here, but the
+   * service could not be told, so the session lives on there. switched: nothing was done, as for `Why`.
+   */
+  logout(): Promise<'out' | 'unreached' | 'switched'>;
   /** Puts Google's own button into `parent`; `done` hears how it went after the player has used it. */
   google(parent: HTMLElement, done: (r: Result) => void): Promise<void>;
   /** Gets ready and returns what the menu's button calls. It must be called straight from the click. */
@@ -55,10 +60,16 @@ const fromPage: Load = (provider) =>
     const script = document.createElement('script');
     script.src = SCRIPTS[provider];
     const fail = () => {
+      clearTimeout(late);
       script.remove();
       no(new Error(`cannot load the ${provider} sign-in`));
     };
-    script.onload = () => (library() ? ok(library()) : fail());
+    const late = setTimeout(fail, 15_000);
+    script.onload = () => {
+      clearTimeout(late);
+      if (library()) ok(library());
+      else fail();
+    };
     script.onerror = fail;
     document.head.append(script);
   });
@@ -96,6 +107,15 @@ export function account(o: {
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(8000),
     });
+  /** The session the menu last showed: what it then does must land on that account and no other. */
+  let shown: string | undefined;
+  const switched = () => {
+    const now = kept.get();
+    // with no session at all there is no other account to hit: signing in is what helps then
+    const moved = shown !== undefined && now !== undefined && now !== shown;
+    if (moved) shown = undefined;
+    return moved;
+  };
   const refused = async (r: Response, conflict: Why): Promise<Result> => {
     const { message } = (await r.json().catch(() => ({}))) as { message?: string };
     let why: Why = 'failed';
@@ -107,17 +127,25 @@ export function account(o: {
 
   const signIn = (provider: Provider, idToken: string, verifier: string) =>
     locked(locks, async (): Promise<Result> => {
+      if (switched()) return { ok: false, why: 'switched' };
       try {
         const token = kept.get();
         const route = `/auth/login/${provider}`;
+        const was = kept.signed();
+        // if the answer is lost, the guest session may be gone already: then no new guest, but signing in again
+        if (token) kept.mark(true);
         // with a session the sign-in is added to this account, so a guest keeps what they have
         let r = await call(route, token, { idToken, verifier });
         // a session that has ended must not stand in the way of signing in
         if (r.status === 401 && token) r = await call(route, undefined, { idToken, verifier });
-        if (!r.ok) return await refused(r, 'already-linked');
+        if (!r.ok) {
+          kept.mark(was);
+          return await refused(r, 'already-linked');
+        }
         const made = (await r.json()) as { token: string; account: Me };
         kept.set(made.token);
         kept.mark(true);
+        shown = made.token;
         changed();
         return { ok: true, me: made.account };
       } catch {
@@ -135,6 +163,7 @@ export function account(o: {
     providers: (['google', 'telegram'] as const).filter((p) => ids[p]),
     async me() {
       const token = kept.get();
+      shown = token;
       if (!token) return undefined;
       try {
         const r = await call('/me', token, undefined, 'GET');
@@ -145,6 +174,7 @@ export function account(o: {
     },
     declareAge: (birthDate) =>
       locked(locks, async (): Promise<Result> => {
+        if (switched()) return { ok: false, why: 'switched' };
         try {
           const r = await call('/me/age', kept.get(), { birthDate });
           if (!r.ok) return await refused(r, 'age-given');
@@ -157,14 +187,21 @@ export function account(o: {
       }),
     logout: () =>
       locked(locks, async () => {
+        if (switched()) return 'switched';
         const token = kept.get();
+        let told = true;
         if (token) {
-          // forgotten here even if the service cannot be told
-          await call('/auth/logout', token).catch(() => {});
+          // forgotten here even if the service cannot be told; 401: it had ended already
+          told = await call('/auth/logout', token).then(
+            (r) => r.ok || r.status === 401,
+            () => false,
+          );
           kept.drop(token);
         }
         kept.mark(false);
+        shown = undefined;
         changed();
+        return told ? 'out' : 'unreached';
       }),
     async google(parent, done) {
       const id = need('google');
