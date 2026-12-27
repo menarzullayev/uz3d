@@ -5,13 +5,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Flag } from '@uz3d/core';
+import { rideOf } from '@uz3d/core/physics';
+import { LIFT } from '@uz3d/core/physics/terrain';
+import type { VehicleKey } from '@uz3d/core/physics/vehicles';
 import type { GameCtx, GameFeature } from '../feature.ts';
 import type { Body } from '../world.ts';
 import { Roads } from './roads.ts';
 import { type Model, type Obstacle, Traffic } from './traffic.ts';
 
-/** How far a body is above the road, as for the players' cars. */
+/** About how far above the road the players report their cars. */
 const RIDE = 0.6;
+/** How far a traffic car's body is above the road line: the drawn road lies LIFT above it. */
+export const rideHeight = (code: string) => LIFT + rideOf(code.slice(4) as VehicleKey);
 /** Somebody on foot takes this much of the road. */
 const PERSON = 0.6;
 
@@ -83,11 +88,15 @@ export function trafficFeature(file: string | undefined, count: number): GameFea
         if (!car.on) continue;
         const { x, y, z, yaw } = traffic.pose(car);
         if (!s) {
-          const body = ctx.world.add(x, y + RIDE, z, ctx.now(), { name: '', kind: 'traffic', model: car.model.code });
+          const body = ctx.world.add(x, y + rideHeight(car.model.code), z, ctx.now(), {
+            name: '',
+            kind: 'traffic',
+            model: car.model.code,
+          });
           s = shown[i] = { body, life: car.life };
         }
         const turn = traffic.signal(car);
-        Object.assign(s.body, { x, y: y + RIDE, z, yaw, speed: car.speed });
+        Object.assign(s.body, { x, y: y + rideHeight(car.model.code), z, yaw, speed: car.speed });
         s.body.flags = (car.braking ? Flag.Brake : 0) | (turn < 0 ? Flag.Left : turn > 0 ? Flag.Right : 0);
       }
     },

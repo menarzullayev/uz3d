@@ -138,7 +138,15 @@ export class Roads {
       /** The point `t` metres into this piece, moved to the right of the direction of travel. */
       const at = (t: number) => {
         const f = size ? t / size : 0;
-        out.push([x(i) + dx * t - dz * offset, h(i) + (h(i + 1) - h(i)) * f, z(i) + dz * t + dx * offset]);
+        let [rx, rz] = [-dz, dx];
+        // At a bend inside the road, where the lanes of the two pieces meet, so that neither is skewed.
+        const other = t === size && i < n - 2 ? i + 1 : t === 0 && i > 0 ? i - 1 : -1;
+        if (other >= 0) {
+          const [ox, oz] = dir(other),
+            k = 1 / Math.max(0.5, 1 - rx * oz + rz * ox);
+          [rx, rz] = [(rx - oz) * k, (rz + ox) * k];
+        }
+        out.push([x(i) + dx * t + rx * offset, h(i) + (h(i + 1) - h(i)) * f, z(i) + dz * t + rz * offset]);
       };
       const lo = Math.max(0, start - along),
         hi = Math.min(size, end - along);

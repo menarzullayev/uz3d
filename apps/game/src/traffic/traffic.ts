@@ -55,6 +55,14 @@ const LISTS = 1 << 17;
 const STEP = 1.6;
 /** Bodies this far apart in height are on different levels of a bridge. */
 const LEVEL = 3;
+/** Cars put somewhere new in one step at most: all at once would stall the tick. */
+const SPAWNS = 25;
+
+/** A way and the sum of the weights up to and including it, to draw one at random. */
+interface Start {
+  way: Way;
+  upTo: number;
+}
 
 interface Zone {
   from: number;
@@ -189,7 +197,9 @@ export class Traffic {
   private readonly bodies = new Space((c) => c.body);
   private readonly claims = new Space((c) => c.claim);
   private readonly wants = new Space((c) => c.want);
-  private readonly starts: { way: Way; upTo: number }[] = [];
+  private readonly starts: Start[] = [];
+  /** The same by the square of side FAR they touch. */
+  private readonly blocks = new Map<string, Start[]>();
   private readonly others: Car[] = [];
   private seed: number;
   /** Cars taken off the road because they stopped moving. */
@@ -200,11 +210,22 @@ export class Traffic {
     this.models = o.models;
     this.focus = o.focus ?? (() => []);
     this.seed = o.seed ?? 1;
-    let sum = 0;
     for (const way of this.roads.ways) {
       if (way.length < 20) continue;
-      sum += way.length * way.lanes * busy(way.edge.kind);
-      this.starts.push({ way, upTo: sum });
+      this.add(this.starts, way);
+      const { line } = way.edge,
+        touched = new Set<string>();
+      for (let i = 0; i + 3 < line.length; i += 2) {
+        const [x1, x2] = [line[i], line[i + 2]].sort((a, b) => a - b),
+          [z1, z2] = [line[i + 1], line[i + 3]].sort((a, b) => a - b);
+        for (let x = Math.floor(x1 / FAR); x * FAR <= x2; x++)
+          for (let z = Math.floor(z1 / FAR); z * FAR <= z2; z++) touched.add(`${x},${z}`);
+      }
+      for (const k of touched) {
+        let list = this.blocks.get(k);
+        if (!list) this.blocks.set(k, (list = []));
+        this.add(list, way);
+      }
     }
     if (!this.starts.length) throw new Error('no road long enough to drive on');
     for (let i = 0; i < o.count; i++) {
@@ -223,6 +244,42 @@ export class Traffic {
       } as unknown as Car;
       this.cars.push(car);
       this.spawn(car);
+    }
+  }
+
+  private add(list: Start[], way: Way) {
+    list.push({ way, upTo: (list.at(-1)?.upTo ?? 0) + way.length * way.lanes * busy(way.edge.kind) });
+  }
+
+  /**
+   * A way to start on, longer and busier ones more often. With a place, one of the ways around it: looking all over a
+   * whole city would almost never come up with one close enough.
+   */
+  private somewhere(near?: [x: number, z: number]) {
+    let lists = [this.starts];
+    if (near) {
+      lists = [];
+      for (let i = -1; i < 2; i++)
+        for (let k = -1; k < 2; k++) {
+          const list = this.blocks.get(`${Math.floor(near[0] / FAR) + i},${Math.floor(near[1] / FAR) + k}`);
+          if (list) lists.push(list);
+        }
+    }
+    let at = this.random() * lists.reduce((sum, l) => sum + l.at(-1)!.upTo, 0);
+    for (const list of lists) {
+      const total = list.at(-1)!.upTo;
+      if (at >= total) {
+        at -= total;
+        continue;
+      }
+      let lo = 0,
+        hi = list.length - 1;
+      while (lo < hi) {
+        const m = (lo + hi) >> 1;
+        if (list[m].upTo < at) lo = m + 1;
+        else hi = m;
+      }
+      return list[lo].way;
     }
   }
 
@@ -352,7 +409,8 @@ export class Traffic {
             // 2.5 m/s² sideways in the turn.
             speed: Math.abs(angle) > 0.35 ? Math.max(3, Math.sqrt((2.5 * size) / Math.abs(angle))) : 30,
             // x east, z south: a positive cross product turns to the right.
-            side: angle > 0.5 ? 1 : angle < -0.5 ? -1 : 0,
+            // Turning back is to the left, whichever way the rounding of an angle of 180 degrees falls.
+            side: Math.cos(angle) < -0.9 ? -1 : angle > 0.5 ? 1 : angle < -0.5 ? -1 : 0,
             major: busy(last.way.edge.kind),
             held: false,
             at: [],
@@ -419,17 +477,10 @@ export class Traffic {
     car.on = false;
     car.life++;
     const players = this.focus(),
-      total = this.starts[this.starts.length - 1].upTo;
-    for (let attempt = 0; attempt < 40; attempt++) {
-      const at = this.random() * total;
-      let lo = 0,
-        hi = this.starts.length - 1;
-      while (lo < hi) {
-        const m = (lo + hi) >> 1;
-        if (this.starts[m].upTo < at) lo = m + 1;
-        else hi = m;
-      }
-      const { way } = this.starts[lo];
+      home = players[Math.floor(this.random() * players.length)];
+    for (let attempt = 0; attempt < (home ? 8 : 40); attempt++) {
+      const way = this.somewhere(home);
+      if (!way) return;
       const model = this.pick(this.models, (m) => m.share);
       if (model.bus ? busy(way.edge.kind) < 2 : way.edge.kind === 'busway') continue;
       car.model = model;
@@ -587,9 +638,11 @@ export class Traffic {
     // Who has waited longest, then who comes on the bigger road, gets the junction first.
     const rank = (c: Car) => c.waiting * 2 + (c.zones[0]?.major ?? 0);
     const players = this.focus();
+    // Putting many cars at once, as when the first player arrives, is spread over several steps.
+    let spawns = SPAWNS;
     for (const car of [...this.cars].sort((a, b) => rank(b) - rank(a))) {
       if (!car.on) {
-        this.spawn(car);
+        if (spawns-- > 0) this.spawn(car);
         continue;
       }
       const { model } = car,
@@ -639,7 +692,7 @@ export class Traffic {
         this.spawn(car);
       } else if (players.length) {
         const [x, , z] = this.point(car, car.odo);
-        if (players.every(([px, pz]) => Math.hypot(px - x, pz - z) > FAR + 50)) this.spawn(car);
+        if (players.every(([px, pz]) => Math.hypot(px - x, pz - z) > FAR + 50) && spawns-- > 0) this.spawn(car);
       }
     }
   }

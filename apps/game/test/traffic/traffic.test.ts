@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import type { GameCtx, Player } from '../../src/feature.ts';
-import { fleet, trafficFeature } from '../../src/traffic/index.ts';
+import { fleet, rideHeight, trafficFeature } from '../../src/traffic/index.ts';
 import { type Edge, Roads } from '../../src/traffic/roads.ts';
 import { type Obstacle, Traffic } from '../../src/traffic/traffic.ts';
 import { World } from '../../src/world.ts';
@@ -135,7 +135,8 @@ test('cars stop behind what stands in their lane', () => {
   for (let tick = 0; tick < 15 * 40; tick++) {
     t.step(1 / 15);
     for (const b of boxes(t)) if (overlap(b, left)) touched++;
-    waiting = Math.max(waiting, boxes(t).filter((b) => b.z > 0 && b.x < 248 && b.x > 200).length);
+    const stopped = t.cars.filter((c) => c.on && c.speed < 0.3).map((c) => t.pose(c));
+    waiting = Math.max(waiting, stopped.filter((b) => b.z > 0 && b.x < 248 && b.x > 200).length);
   }
   // A car that was put there on top of it at the start would not count: it is placed only on free road.
   assert.equal(touched, 0);
@@ -161,4 +162,68 @@ test('the server shows the traffic around its players as bodies', () => {
     assert.match(c.look.model, /^(car|bus)-[a-z0-9]+$/);
     assert.ok(Math.hypot(c.x - 300, c.z - 300) < 460, 'near the player');
   }
+});
+
+test('a lane keeps its place in the road through a bend', () => {
+  const edge: Edge = {
+    id: 'x',
+    a: 'a',
+    b: 'b',
+    line: [0, 0, 100, 0, 100, 100],
+    lanes: [1, 1],
+    width: 7,
+    speed: 40,
+    kind: 'residential',
+  };
+  const roads = new Roads([edge]);
+  // East, then south: the right-hand lane runs inside the corner, 1.75 m from both pieces.
+  const corner = roads.lane(roads.ways.find((w) => w.from === 'a')!, 0)[1];
+  assert.ok(Math.hypot(corner[0] - 98.25, corner[2] - 1.75) < 1e-9, `${corner}`);
+});
+
+test('in a whole city the cars come to where the players are, a few in each step', () => {
+  // Two towns 20 km apart, one of them far bigger than the other.
+  const far = city(9).map((e) => ({
+    ...e,
+    id: `far-${e.id}`,
+    a: `far-${e.a}`,
+    b: `far-${e.b}`,
+    line: e.line.map((v) => v + 20_000),
+  }));
+  let at: [number, number][] = [];
+  const t = new Traffic({
+    roads: new Roads([...city(5), ...far]),
+    models: fleet(),
+    count: 80,
+    seed: 5,
+    focus: () => at,
+  });
+  at = [[300, 300]];
+  const near = () => t.cars.filter((c) => c.on && Math.hypot(t.pose(c).x - 300, t.pose(c).z - 300) < 450).length;
+  const before = near();
+  t.step(1 / 15);
+  assert.ok(near() - before <= 25, `${near() - before} cars in one step`);
+  for (let i = 0; i < 30; i++) t.step(1 / 15);
+  assert.ok(near() >= 70, `${near()} of 80 around the player`);
+});
+
+test('every model of the fleet has a height above the road', () => {
+  for (const m of fleet())
+    assert.ok(rideHeight(m.code) > 0.4 && rideHeight(m.code) < 2, `${m.code} ${rideHeight(m.code)}`);
+});
+
+test('turning back at the end of a road is signalled to the left', () => {
+  const at = { a: [0, 0], b: [150, 0] };
+  const t = new Traffic({
+    roads: new Roads([road('a', 'b', at, [1, 1], 'residential')]),
+    models: fleet(),
+    count: 3,
+    seed: 2,
+  });
+  const seen = new Set<number>();
+  for (let tick = 0; tick < 15 * 60; tick++) {
+    t.step(1 / 15);
+    for (const c of t.cars) if (c.on) seen.add(t.signal(c));
+  }
+  assert.deepEqual([...seen].sort(), [-1, 0]);
 });
