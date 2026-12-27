@@ -1,12 +1,13 @@
 // Connects the play rules of @uz3d/core to the game server: the streets from the city files, the saved state of a
 // player, joins, messages, ticks.
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Building, cityRoads, createPlay, footprint, type Road, streetsOf } from '@uz3d/core/rules/index';
 // @ts-expect-error plain JavaScript helper shared with the command line tools
 import { assetsDir } from '../../../../tools/home.mjs';
 import type { GameCtx, GameFeature, Player } from '../feature.ts';
+import { roadGraph } from '../roadgraph.ts';
 import type { Saves } from '../save/saves.ts';
 
 /** Drivable streets of the prototype city file: [width, 0 = for cars, points], everything in decimetres. */
@@ -71,7 +72,13 @@ const play: GameFeature = {
     const whole = (process.env.GAME_CITY ?? 'prototype') !== 'prototype';
     // shortcut: buildings are still the prototype's; take them from the logic tiles when the whole city is shown.
     const city = read('city', 'prototype', 'scene.json');
-    const streets = streetsOf(whole ? cityRoads(read('build', 'city', 'roads.json')) : prototypeRoads(city));
+    const streets = streetsOf(
+      whole
+        ? cityRoads(
+            roadGraph(process.env.GAME_ROADS || path.join(assetsDir() as string, 'build/city/roads.json')).roads,
+          )
+        : prototypeRoads(city),
+    );
     const buildings = prototypeBuildings(city);
     open = async () => {
       const deeds = await saves?.deeds();
@@ -83,7 +90,8 @@ const play: GameFeature = {
         send: (id, events) => {
           if (!ctx.say(id, { type: 'play', events })) behind.add(id);
         },
-        random: Math.random,
+        // A box's content is drawn with this: not a generator that can be guessed.
+        random: () => randomInt(2 ** 32) / 2 ** 32,
         newId: randomUUID,
       });
     };

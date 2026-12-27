@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { Road } from '../src/lift.ts';
-import { encodeRoads, readRoads } from '../src/roadfile.ts';
+import { type DrawnRoad, encodeRoads, readRoads } from '../src/roadfile.ts';
 
-const road = (id: string, more: Partial<Road>) =>
+const road = (id: string, more: Partial<DrawnRoad>) =>
   ({
     id,
     a: '1',
@@ -18,7 +17,7 @@ const road = (id: string, more: Partial<Road>) =>
     bridge: false,
     tunnel: false,
     ...more,
-  }) as Road;
+  }) as DrawnRoad;
 
 test('the drivable roads come back as they went in, the footpaths are left out', () => {
   const graph = {

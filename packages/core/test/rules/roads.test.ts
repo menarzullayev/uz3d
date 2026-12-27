@@ -101,6 +101,8 @@ test('the way is the shortest one on a grid with holes and one-way streets, chec
     [all[0], all.at(-1)!],
     [all.at(-1)!, all[0]],
     [all[5], all[17]],
+    // Again: a search leaves nothing behind for the next one.
+    [all[0], all.at(-1)!],
   ]) {
     const best = new Map([[key(from), 0]]);
     for (let round = 0; round < N * N; round++) {
@@ -142,16 +144,12 @@ test('a car joins the street it is on, not the carriageway across, and only forw
 
 test('the city file: only drivable roads, lanes give the direction, junctions survive thinning', () => {
   const road = (drive: boolean, lanes: [number, number], line: number[]) => ({ drive, lanes, line });
-  const roads = cityRoads(
-    JSON.stringify({
-      roads: [
-        road(true, [1, 0], [0, 0, 10, 0, 40, 0, 50, 0, 100, 0]), // forwards
-        road(true, [0, 2], [0, 0, 100, 0]), // drawn 0 to 100, driven back
-        road(true, [1, 1], [0, 0, 0, 5]), // two-way, shorter than the thinning step
-        road(false, [0, 0], [0, 5, 100, 0]),
-      ],
-    }),
-  );
+  const roads = cityRoads([
+    road(true, [1, 0], [0, 0, 10, 0, 40, 0, 50, 0, 100, 0]), // forwards
+    road(true, [0, 2], [0, 0, 100, 0]), // drawn 0 to 100, driven back
+    road(true, [1, 1], [0, 0, 0, 5]), // two-way, shorter than the thinning step
+    road(false, [0, 0], [0, 5, 100, 0]),
+  ]);
   assert.deepEqual(roads, [
     { line: [0, 0, 40, 0, 100, 0], oneWay: true },
     { line: [100, 0, 0, 0], oneWay: true },

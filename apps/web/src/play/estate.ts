@@ -11,6 +11,7 @@ import { ribbon } from './ribbon.ts';
 type View = Extract<PlayEvent, { type: 'building' }>;
 type Estate = Extract<PlayEvent, { type: 'estate' }>;
 type Shop = Extract<PlayEvent, { type: 'business' }>;
+type Hashar = Extract<PlayEvent, { type: 'mahalla' }>;
 
 export function createEstateCard(
   ctx: Ctx,
@@ -36,6 +37,7 @@ export function createEstateCard(
   let estate: Estate | undefined;
   /** By building: collecting reports them all, not only the one being looked at. */
   const shops = new Map<string, Shop>();
+  let hashar: Hashar | undefined;
 
   const look = () => send({ type: 'property', do: 'look' });
   const collect = () => send({ type: 'property', do: 'collect' });
@@ -44,9 +46,11 @@ export function createEstateCard(
       send({ type: 'property', do: view.owner === 'mine' ? 'sell' : 'buy', building: view.id });
     }
   };
+  const mahalla = add('p', card);
   const looking = button(card, look);
   const dealing = button(card, deal);
   const collecting = button(card, collect);
+  const renovating = button(card, () => view && send({ type: 'property', do: 'renovate', building: view.id }));
   const trading = add('p', card);
   trading.setAttribute('aria-live', 'polite');
   const opening = BUSINESS_KINDS.map((kind) => {
@@ -98,11 +102,21 @@ export function createEstateCard(
           t('play.property.price', { price: view.owner === 'mine' ? view.resale : view.price }),
           t('play.property.rent', { rent: view.rentPerDay }),
           estate ? t('play.property.count', { count: estate.owned.length, limit: estate.limit }) : '',
+          view.level ? t('play.property.level', { level: view.level }) : '',
         ].join(' ')
       : '';
+    // Only somebody with a home has a mahalla.
+    mahalla.textContent =
+      hashar && estate?.owned.length
+        ? t(hashar.paid ? 'play.mahalla.done' : 'play.mahalla.progress', { done: hashar.done, jobs: hashar.jobs })
+        : '';
     looking.textContent = t('play.property.look');
     dealing.hidden = !view || view.owner === 'taken';
     dealing.textContent = view ? t(view.owner === 'mine' ? 'play.property.sell' : 'play.property.buy') : '';
+    renovating.hidden = !view?.renovate;
+    renovating.textContent = view?.renovate
+      ? t('play.property.renovate', { price: view.renovate, level: (view.level ?? 0) + 1 })
+      : '';
     collecting.hidden = !estate?.owned.length;
     collecting.textContent = t('play.property.collect', { due });
     mark.visible = !!view;
@@ -115,7 +129,7 @@ export function createEstateCard(
 
   addEventListener('keydown', (e) => {
     if (e.repeat) return;
-    if (e.code === 'KeyE') look();
+    if (e.code === 'KeyI') look();
     if (e.code === 'KeyH') collect();
   });
   draw();
@@ -126,6 +140,7 @@ export function createEstateCard(
       else if (e.type === 'building') view = e;
       else if (e.type === 'estate') estate = e;
       else if (e.type === 'business') shops.set(e.building, e);
+      else if (e.type === 'mahalla') hashar = e;
       else return;
       draw();
     },

@@ -17,6 +17,12 @@ export const Msg = { Input: 1, Snapshot: 2, Slow: 3 } as const;
 
 /** Flags of an entity in a snapshot. */
 export const Flag = { Brake: 1, Horn: 2, Lights: 4, Left: 8, Right: 16, OnFoot: 32, Air: 64, Talking: 128 } as const;
+/**
+ * On foot the five lower bits, which belong to the car otherwise, hold one gesture: read them with `gestureOf`, never as
+ * `Flag.Brake` to `Flag.Right`. Up to 31.
+ */
+export const Gesture = { None: 0, Wave: 1, Bow: 2, Sit: 3, Dance: 4 } as const;
+export const gestureOf = (flags: number) => (flags & Flag.OnFoot ? flags & 31 : Gesture.None);
 
 export interface InputMsg {
   seq: number;

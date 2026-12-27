@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fareFor, JOB, playEvent, TARIFF, tipFor } from '../../src/rules/index.ts';
+import { fareFor, fuelFor, JOB, playEvent, TARIFF, tipFor } from '../../src/rules/index.ts';
 import { ride, START, town } from './town.ts';
 
 test('a ride from the order to the money, played to the end', () => {
@@ -19,13 +19,22 @@ test('a ride from the order to the money, played to the end', () => {
   assert.equal(done.tip, tipFor(done.fare, 5));
   const earned = done.fare + done.tip!;
   const [change] = t.stored;
-  assert.deepEqual([change.rows.length, change.rows[0].delta, change.rows[0].reason], [1, earned, 'taxi']);
+  const fuel = fuelFor({ kind: 'taxi', routeM: change.job!.routeM });
+  assert.ok(fuel > 0 && fuel < done.fare / 3, `a ride must be worth its fuel: ${fuel} of ${done.fare}`);
+  assert.equal(done.fuel, fuel);
+  assert.deepEqual(
+    change.rows.map((r) => [r.delta, r.reason]),
+    [
+      [earned, 'taxi'],
+      [-fuel, 'refuel'],
+    ],
+  );
   assert.ok(change.job!.routeM >= JOB.rideShort && change.job!.routeM <= JOB.rideLong);
   assert.equal(done.fare, fareFor('taxi', change.job!.routeM));
   assert.equal(change.xp!.rule, 'taxi');
-  assert.deepEqual([t.me().balance, t.me().xp], [earned, change.xp!.amount]);
+  assert.deepEqual([t.me().balance, t.me().xp], [earned - fuel, change.xp!.amount]);
   t.wait(60);
-  assert.equal(t.me().balance, earned, 'paid once');
+  assert.equal(t.me().balance, earned - fuel, 'paid once');
   assert.equal(t.stored.length, 1);
   for (const e of t.sent) {
     const wire = JSON.parse(JSON.stringify(e));

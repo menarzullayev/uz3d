@@ -23,6 +23,7 @@ import {
   type Car,
   cancelJob,
   driven,
+  fuelFor,
   JOB,
   type Job,
   jobLive,
@@ -36,6 +37,7 @@ import {
 } from './jobs.ts';
 import { type Book, isWorld, newBook, openWallet, type Row, transfer, worldAccount } from './ledger.ts';
 import { levelOf, newProgress, type Progress } from './level.ts';
+import { createHashar, HASHAR, mahallaOf, weekOf } from './mahalla.ts';
 import type { PlayCommand, PlayEvent } from './messages.ts';
 import {
   type Building,
@@ -47,12 +49,14 @@ import {
   footprint,
   PROPERTY,
   priceOf,
+  renovationCost,
   rentDue,
   rentPerDay,
   resaleOf,
 } from './property.ts';
 import { me, type Reward, reward, type XpEntry } from './reward.ts';
 import type { Streets } from './roads.ts';
+import { createShop, type Opening, type PaintCode } from './shop.ts';
 import { createSocial, SOCIAL } from './social.ts';
 
 /** A new offer comes no sooner than this, so asking cannot be used to shop for the best fare. */
@@ -70,6 +74,9 @@ export interface Saved {
   adult?: boolean;
   /** social.friendship: who this player is friends with. */
   friends?: string[];
+  /** game.inventory: colours owned, and game.loot_opening: this month's boxes. */
+  items?: string[];
+  openings?: Opening[];
 }
 /** What has to be stored after something was paid or a job ended. */
 export interface Change {
@@ -90,6 +97,9 @@ export interface Change {
   /** social.friendship: begun or ended with this player. */
   friend?: string;
   unfriend?: string;
+  /** game.inventory: a colour got, bought or from a box. */
+  item?: PaintCode;
+  opening?: Opening;
 }
 export interface PlayOptions {
   streets: Streets;
@@ -98,6 +108,8 @@ export interface PlayOptions {
   store?(change: Change): void;
   /** The store keeps what runs in a building; without that only a guest, who keeps nothing anyway, may open one. */
   keepsBusiness?: boolean;
+  /** The store keeps how often a building was renovated; without that only a guest may renovate. */
+  keepsRenovation?: boolean;
   /** 0 up to 1. */
   random(): number;
   /** A uuid for every job. */
@@ -105,6 +117,8 @@ export interface PlayOptions {
   /** The city's buildings, and who owned which when the server started. */
   buildings?: Building[];
   deeds?: Deed[];
+  /** The store keeps colours and box openings; without that accounts cannot buy, and no box opens. */
+  keepsItems?: boolean;
 }
 /** A newcomer is shown the way to a first job until this level, or until one is done. */
 const NEWCOMER_LEVEL = 5;
@@ -136,6 +150,30 @@ export function createPlay(o: PlayOptions) {
   const estate = createEstate(book, o.deeds);
   const seats = new Map<number, Seat>();
   const social = createSocial(book, seats, o);
+  const hashar = createHashar();
+  const cells = new Map<string, string>();
+  /** Where this player lives: the mahalla of the first building owned. */
+  const home = (seat: Seat) => {
+    const deed = estate.owned(seat.player)[0];
+    if (!deed) return;
+    // Worked out once a building: every finished job asks this of every player.
+    let mahalla = cells.get(deed.building);
+    const b = mahalla ? undefined : buildings.get(deed.building);
+    if (b) {
+      const { x, z } = footprint(b.outline);
+      cells.set(deed.building, (mahalla = mahallaOf(x, z)));
+    }
+    return mahalla;
+  };
+  /** The week the players were last told of. */
+  let week: number | undefined;
+  const hasharOf = (seat: Seat, now: number): PlayEvent[] => {
+    const mahalla = home(seat);
+    if (!mahalla) return [];
+    const { done, paid } = hashar.goal(mahalla, now);
+    return [{ type: 'mahalla', done: Math.min(done, HASHAR.jobs), jobs: HASHAR.jobs, paid }];
+  };
+  const shop = createShop(book, seats, o);
   /** By player, so that leaving and coming back does not skip the wait. */
   const nextOffer = new Map<string, number>();
 
@@ -152,6 +190,7 @@ export function createPlay(o: PlayOptions) {
       target,
       route: way?.line.map((v) => Math.round(v * 10) / 10) ?? [],
       fare: job.fare,
+      fuel: job.fuel,
       secondsLeft: jobLive(job) ? Math.max(0, Math.round((job.deadline - now) / 1000)) : 0,
       ...(job.kind === 'delivery' ? { fragile: job.fragile, condition: Math.round(job.condition) } : {}),
       ...(job.legs.length > 1 ? { stop: job.leg + 1, stops: job.legs.length } : {}),
@@ -236,13 +275,16 @@ export function createPlay(o: PlayOptions) {
     const deed = estate.get(b.id);
     const price = deed?.price ?? priceOf(b);
     const mine = deed?.owner === seat.player;
+    const level = deed?.level ?? 0;
     return {
       type: 'building',
       id: b.id,
       outline: b.outline,
       price,
-      rentPerDay: rentPerDay(price),
+      rentPerDay: rentPerDay(price, level),
       resale: resaleOf(price),
+      level,
+      ...(mine && level < PROPERTY.renovations ? { renovate: renovationCost(price) } : {}),
       due: deed && mine ? rentDue(deed, now) : 0,
       owner: !deed ? 'free' : mine ? 'mine' : 'taken',
     };
@@ -275,7 +317,7 @@ export function createPlay(o: PlayOptions) {
         id: d.building,
         x: at.x,
         z: at.z,
-        rentPerDay: rentPerDay(d.price),
+        rentPerDay: rentPerDay(d.price, d.level),
         due: rentDue(d, now) + (d.business ? worked(d.business, now).till : 0),
       };
     }),
@@ -360,12 +402,25 @@ export function createPlay(o: PlayOptions) {
       return events.length ? o.send(id, [...events, estateOf(seat, now)]) : refuse(early ? 'too-soon' : 'nothing-due');
     }
     const b = buildings.get(cmd.building);
+    if (cmd.do === 'renovate') {
+      // What nobody keeps would be paid for and lost at the next restart.
+      if (!seat.guest && !o.keepsRenovation) return refuse('repair-not-yet');
+      const deal = estate.renovate(player, cmd.building, now);
+      if (!deal.ok) return refuse(deal.why);
+      const events = settled(seat, deal, { deed: deal.deed });
+      return o.send(id, [...events, ...(b ? shown(seat, b, now) : []), estateOf(seat, now)]);
+    }
     if (cmd.do === 'buy') {
       // Bought only from in front of it.
       if (!b || distanceTo(b.outline, car.x, car.z) > PROPERTY.reach) return refuse('no-building');
       const deal = estate.buy(player, levelOf(seat.progress.xp), b, now);
       if (!deal.ok) return refuse(deal.why);
-      return o.send(id, [...settled(seat, deal, { deed: deal.deed }), ...shown(seat, b, now), estateOf(seat, now)]);
+      return o.send(id, [
+        ...settled(seat, deal, { deed: deal.deed }),
+        ...shown(seat, b, now),
+        estateOf(seat, now),
+        ...hasharOf(seat, now),
+      ]);
     }
     // What waits in the till goes to the seller before the building does.
     const held = estate.get(cmd.building);
@@ -373,7 +428,7 @@ export function createPlay(o: PlayOptions) {
     const deal = estate.sell(player, cmd.building, now);
     if (!deal.ok) return refuse(deal.why);
     const events = [...till, ...settled(seat, deal, { sold: cmd.building })];
-    o.send(id, [...events, ...(b ? [buildingEvent(seat, b, now)] : []), estateOf(seat, now)]);
+    o.send(id, [...events, ...(b ? [buildingEvent(seat, b, now)] : []), estateOf(seat, now), ...hasharOf(seat, now)]);
   };
 
   /**
@@ -403,11 +458,51 @@ export function createPlay(o: PlayOptions) {
     }
     const paid = job.state === 'done' ? reward(book, seat.progress, jobReward(job, seat.player), now) : undefined;
     if (job.state === 'done') seat.worked = true;
+    const burned = job.state === 'done' ? refuel(seat, job) : [];
+    const rows = [...(paid?.rows ?? []), ...burned];
     const kept = record(job, offered);
-    if (paid?.rows.length || paid?.xp || kept) {
-      o.store?.({ player: seat.player, rows: paid?.rows ?? [], xp: paid?.xp, job: kept });
+    if (rows.length || paid?.xp || kept) o.store?.({ player: seat.player, rows, xp: paid?.xp, job: kept });
+    const spent = burned.map(
+      (r): PlayEvent => ({ type: 'money', delta: r.delta, balance: r.balance, reason: r.reason }),
+    );
+    o.send(id, [report(seat, job, now), ...(paid?.events ?? []), ...spent]);
+    if (job.state === 'done') together(seat, now);
+  };
+
+  /** Driving a job took fuel. Somebody with less than that in the wallet drives on what is in the tank. */
+  const refuel = (seat: Seat, job: Job): Row[] => {
+    const cost = fuelFor(job);
+    if (!cost) return [];
+    const tank = worldAccount('refuel');
+    const posted = transfer(book, `fuel:${job.id}:${seat.player}`, 'refuel', seat.player, tank, cost);
+    if (!posted.ok) return [];
+    job.fuel = cost;
+    return posted.rows.filter((r) => !isWorld(r.account));
+  };
+
+  /** A finished job counts for the mahalla; when the hashar is reached, those who helped and are here get their share. */
+  const together = (seat: Seat, now: number) => {
+    const mahalla = home(seat);
+    if (!mahalla) return;
+    const helpers = new Set(hashar.add(mahalla, seat.player, now));
+    for (const [id, neighbour] of seats) {
+      const share = helpers.has(neighbour.player)
+        ? reward(
+            book,
+            neighbour.progress,
+            // A new id each time: after a restart the week begins anew, and its share is a new row in the database.
+            {
+              key: `hashar:${mahalla}:${weekOf(now)}:${o.newId()}`,
+              player: neighbour.player,
+              reason: 'reward',
+              money: HASHAR.prize,
+            },
+            now,
+          )
+        : undefined;
+      if (share?.rows.length) o.store?.({ player: neighbour.player, rows: share.rows });
+      if (share || home(neighbour) === mahalla) o.send(id, [...(share?.events ?? []), ...hasharOf(neighbour, now)]);
     }
-    o.send(id, [report(seat, job, now), ...(paid?.events ?? [])]);
   };
 
   return {
@@ -419,6 +514,7 @@ export function createPlay(o: PlayOptions) {
       const progress = saved?.progress ?? newProgress();
       seats.set(id, { player, car, progress, album, warm: 0, guest: !!saved?.guest, adult: !!saved?.adult });
       social.join(player, saved?.friends);
+      shop.join(player, saved ?? {});
       return true;
     },
     leave(id: number) {
@@ -431,15 +527,19 @@ export function createPlay(o: PlayOptions) {
         for (const sold of estate.release(seat.player)) o.store?.({ player: seat.player, rows: [], sold });
       }
       social.leave(id);
+      shop.leave(id);
       book.balances.delete(seat.player);
       seats.delete(id);
     },
+    /** For the server, before it dresses a car in a colour a client asks for. */
+    mayPaint: shop.mayPaint,
     command(id: number, cmd: PlayCommand, now: number) {
       const seat = seats.get(id);
       if (!seat) return;
       const refuse = (code: string) => o.send(id, [{ type: 'refused', code }]);
       const { job } = seat;
       if (cmd.type === 'social') return social.command(id, cmd, now);
+      if (cmd.type === 'shop') return shop.command(id, cmd, now);
       if (cmd.type === 'me') {
         // A client that (re)connects forgets its job and hears it again here.
         const running = job && jobLive(job) ? [report(seat, job, now)] : [];
@@ -447,7 +547,7 @@ export function createPlay(o: PlayOptions) {
         const state = [me(book, seat.progress, seat.player), albumOf(seat), estateOf(seat, now)];
         const on = eventsAt(now);
         const holiday: PlayEvent[] = on.length ? [{ type: 'events', on }] : [];
-        o.send(id, [...state, ...holiday, ...first, ...running]);
+        o.send(id, [...state, ...hasharOf(seat, now), ...holiday, ...first, ...running]);
         return social.hello(id);
       }
       if (cmd.type === 'photo') return photograph(id, seat, now);
@@ -479,6 +579,16 @@ export function createPlay(o: PlayOptions) {
       if (on.join() !== holidays) {
         holidays = on.join();
         for (const id of seats.keys()) o.send(id, [{ type: 'events', on }]);
+      }
+      if (weekOf(now) !== week) {
+        // A new week begins at nothing, and whoever is looking should see that.
+        if (week !== undefined) {
+          for (const [id, seat] of seats) {
+            const events = hasharOf(seat, now);
+            if (events.length) o.send(id, events);
+          }
+        }
+        week = weekOf(now);
       }
       for (const [id, seat] of seats) {
         explore(id, seat, now);

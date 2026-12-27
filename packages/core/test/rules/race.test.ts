@@ -39,7 +39,7 @@ test('a race starts after the countdown, gates are passed at speed and a medal p
   // The database has no job kind for a race: only the money and experience are handed over.
   assert.ok(t.stored.every((c) => !c.job));
   assert.equal(t.stored.at(-1)!.rows[0].reason, 'race');
-  assert.equal(t.me().balance, done.earned);
+  assert.equal(t.me().balance, done.earned! - done.fuel!);
 });
 
 test('a slow race wins nothing, and driving off before the start ends it', () => {
