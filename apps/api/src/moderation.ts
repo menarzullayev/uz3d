@@ -271,6 +271,12 @@ export class Moderation {
         .values({ account_id: s.account, blocked_id: blocked, guest_code: SEALED.test(code) ? code : '' })
         .onConflict((c) => c.doNothing())
         .execute();
+      await this.tellGame(q, s.account);
+      // And they are friends no longer: a friend sees where one is. Not by a sealed code: who then is missing from
+      // the list of friends would say whose code it was. The game server hides that pair all the same.
+      if (!SEALED.test(code))
+        await sql`delete from social.friendship where (requester_id, addressee_id) in
+          ((${s.account}::uuid, ${blocked}::uuid), (${blocked}::uuid, ${s.account}::uuid))`.execute(q);
     });
   }
 
@@ -284,6 +290,12 @@ export class Moderation {
         .where('blocked_id', '=', await this.player(this.db.q, code))
         .where('guest_code', '=', '')
         .execute();
+    await this.tellGame(this.db.q, s.account);
+  }
+
+  /** The game server reads this account's rules again at once; inside a transaction, when it commits. */
+  private async tellGame(q: Kysely<Tables>, account: string): Promise<void> {
+    await sql`select pg_notify('moderation', ${account})`.execute(q);
   }
 
   sanctions(s: Session) {

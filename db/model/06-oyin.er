@@ -141,7 +141,9 @@ table loot_box_version | Ehtimollar jadvalining versiyasi: e'lon qilingandan key
   version int!
   published_at ts
   guarantee_after small | Necha ochishda noyob buyum kafolatlanadi
+  table_hash text | Ehtimollar jadvalining xeshi: shu jadval bo'yicha ochilishlar shu versiyaga yoziladi
   uk(loot_box_id,version)
+  uk(loot_box_id,table_hash)
 table loot_drop | Qutidan chiqishi mumkin bo'lgan narsa va ehtimoli
   box_version_id > game.loot_box_version
   item_id >? game.item
@@ -155,8 +157,9 @@ table loot_opening | Quti ochilishi: natija serverda tanlanadi va isbotlanadi
   box_version_id > game.loot_box_version
   drop_id > game.loot_drop
   order_item_id >? pay.order_item
-  server_seed_hash text!
+  server_seed_hash text! ='' | Server urug'i oldindan e'lon qilinmaguncha bo'sh
   roll num(12,11)!
+  pool texts | Shu ochilishda chiqishi mumkin bo'lganlar: egasida yo'q ranglar
   -upd
 table vehicle_model | Transport modeli: mashina, mototsikl, avtobus, vertolyot
   code text! uk

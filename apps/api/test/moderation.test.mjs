@@ -109,6 +109,32 @@ test('reports are limited for one account', async () => {
   assert.deepEqual([statuses.slice(0, 10).every((s) => s === 201), statuses[10]], [true, 429]);
 });
 
+test('a block ends a friendship, whichever of the two asked for it', async () => {
+  const [a, b, c] = [await guest(), await guest(), await guest()];
+  for (const [from, to] of [
+    [a, b],
+    [c, a],
+    [b, c],
+  ])
+    await db.query(`insert into social.friendship (requester_id, addressee_id, state) values ($1, $2, 'accepted')`, [
+      from.id,
+      to.id,
+    ]);
+  assert.equal((await post(`/blocks/${a.code}`, b.token)).status, 204);
+  assert.equal((await post(`/blocks/${c.code}`, a.token)).status, 204);
+  const left = await rows('select requester_id, addressee_id from social.friendship where requester_id = any($1)', [
+    [a.id, b.id, c.id],
+  ]);
+  assert.deepEqual(left, [{ requester_id: b.id, addressee_id: c.id }]);
+  // by the code of a visit the record stays: who is gone from one's friends would say whose code it was
+  const code = guestCodes(signingKey(process.env.TICKET_PRIVATE_KEY)).seal(c.id, Math.floor(Date.now() / 86_400_000));
+  assert.equal((await post(`/blocks/${code}`, b.token)).status, 204);
+  assert.equal(
+    (await rows('select 1 from social.friendship where requester_id = $1 and addressee_id = $2', [b.id, c.id])).length,
+    1,
+  );
+});
+
 test('the decisions are listed newest first, each with when it was made', async () => {
   const [a, one, two, mod] = [await guest(), await guest(), await guest(), await moderator()];
   for (const about of [one, two]) await report(a, about, 'insult');
@@ -126,6 +152,24 @@ test('the decisions are listed newest first, each with when it was made', async 
   assert.ok(done.every((c, i) => c.at && (i === 0 || c.at <= done[i - 1].at)));
   assert.deepEqual((await call('/mod/cases?state=done&page=1000', mod.token)).body, []);
   assert.equal((await call('/mod/cases?state=open', mod.token)).body.at(0)?.at, undefined);
+});
+
+test('the game server is told at once who changed their blocks', async () => {
+  const [a, b] = [await guest(), await guest()];
+  const told = [];
+  const hear = (n) => told.push(n.payload);
+  db.on('notification', hear);
+  await db.query('listen moderation');
+  const heard = async (times) => {
+    for (let i = 0; i < 100 && told.length < times; i++) await db.query('select 1');
+    assert.deepEqual(told, Array(times).fill(a.id));
+  };
+  await post(`/blocks/${b.code}`, a.token);
+  await heard(1);
+  await call(`/blocks/${b.code}`, a.token, undefined, 'DELETE');
+  await heard(2);
+  await db.query('unlisten moderation');
+  db.off('notification', hear);
 });
 
 test('blocks: kept, listed and taken back', async () => {

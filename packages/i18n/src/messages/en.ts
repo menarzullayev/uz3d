@@ -578,7 +578,7 @@ export default {
   'panel.failed': 'The service did not answer. Try again.',
   'panel.game': 'Open the game',
   'panel.decided': 'Decisions',
-  'panel.empty.decided': 'No case with a sanction.',
+  'panel.empty.decided': 'No decided cases.',
   'panel.new': 'New',
   'panel.basis': 'The reports behind the sanction',
   'panel.appeal.own': 'Another moderator decides this appeal: you gave the sanction or made one of the reports.',
@@ -588,4 +588,7 @@ export default {
   'panel.sure.lift': '{name}: lift “{what}”?',
   'panel.newer': 'A newer report came in. Read it, then decide again.',
   'panel.stale': 'Moderating needs a sign-in less than 12 hours old. Sign out in the game and sign in again.',
+  'panel.at': 'Last decided: {date}',
+  'panel.page.newer': 'Newer',
+  'panel.page.older': 'Older',
 } satisfies Record<keyof typeof uz, string>;

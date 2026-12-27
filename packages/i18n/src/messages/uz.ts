@@ -572,7 +572,7 @@ export default {
   'panel.failed': 'Xizmat javob bermadi. Yana urinib köring.',
   'panel.game': 'Öyinni oçiş',
   'panel.decided': 'Qarorlar',
-  'panel.empty.decided': 'Jazo berilgan iş yöq.',
+  'panel.empty.decided': 'Qaror qilingan iş yöq.',
   'panel.new': 'Yangi',
   'panel.basis': 'Jazo berilgan şikoyatlar',
   'panel.appeal.own':
@@ -583,4 +583,7 @@ export default {
   'panel.sure.lift': '{name}: «{what}» jazosi bekor qilinsinmi?',
   'panel.newer': 'Yangi şikoyat keldi. Uni öqib, qaytadan qaror qiling.',
   'panel.stale': 'Nazorat uçun kiriş 12 soatdan eski bolmasligi kerak. Öyinda hisobdan çiqib, qayta kiring.',
+  'panel.at': 'Öxirgi qaror: {date}',
+  'panel.page.newer': 'Yangiroqlari',
+  'panel.page.older': 'Eskiroqlari',
 };

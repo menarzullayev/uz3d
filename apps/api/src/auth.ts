@@ -399,6 +399,7 @@ export class Auth {
     const p = await this.profile(s.account);
     if (p.years !== null && p.years < YOUNGEST) throw new ForbiddenException('too young');
     if (await activeSanction(this.db.q, s.account)) throw new ForbiddenException('suspended');
+    const { age, declared } = this.describe(p);
     const ticket = signTicket(
       {
         account: s.account,
@@ -407,7 +408,8 @@ export class Auth {
         // a guest's own code stays here: whoever stands near could follow them by it for months
         code: p.state === 'guest' ? this.codes.seal(s.account) : p.public_code,
         guest: p.state === 'guest',
-        age: this.describe(p).age,
+        age,
+        declared,
         id: randomUUID(),
         expires: Math.floor(Date.now() / 1000) + TICKET_SECONDS,
       },

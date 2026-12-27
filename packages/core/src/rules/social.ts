@@ -1,7 +1,8 @@
 /**
  * Players who meet: two who stand together and both ask become friends and see each other on the way; friends beside
  * each other may give game money, within a day's limits; a job finished with a friend near pays a little more.
- * Under 18 and adults do not mix. Mirrors social.friendship and social.gift; money moves between the two wallets only.
+ * Under 18 and adults do not mix, and a block hides two people from each other. Mirrors social.friendship and
+ * social.gift; money moves between the two wallets only.
  */
 import { type Book, type Row, transfer } from './ledger.ts';
 import { levelOf, type Progress } from './level.ts';
@@ -23,6 +24,8 @@ export const SOCIAL = {
   friends: 100,
   /** An unanswered request is forgotten after this, ms. */
   askFor: 60_000,
+  /** Requests of one person to another in a day, answered or not. */
+  asks: 3,
   /** How often the whereabouts of friends are told, ms. */
   every: 2000,
 } as const;
@@ -32,7 +35,10 @@ interface Member {
   car: { x: number; z: number };
   progress: Progress;
   adult: boolean;
+  /** Nothing of theirs is kept, so no money crosses between them and an account. */
   guest: boolean;
+  /** A guest, with a ticket or without: a friendship with them lasts the visit, or a friend could follow them for days. */
+  visitor: boolean;
 }
 type Command = Extract<PlayCommand, { type: 'social' }>;
 interface Change {
@@ -49,12 +55,20 @@ const DAY = 86_400_000;
 export function createSocial(
   book: Book,
   members: ReadonlyMap<number, Member>,
-  o: { send(id: number, events: PlayEvent[]): void; store?(change: Change): void },
+  o: {
+    send(id: number, events: PlayEvent[]): void;
+    store?(change: Change): void;
+    /** Whether either has blocked the other. True too while that cannot be said: hide by it, end nothing by it. */
+    blocked?(a: string, b: string): boolean;
+    /** A block that has been read and ends a friendship: only this unties one. */
+    cut?(a: string, b: string): boolean;
+  },
 ) {
   const friends = new Map<string, Set<string>>();
   /** Who has asked whom and waits, as `from>to`, with when. */
   const asked = new Map<string, number>();
-  // shortcut: a day's gifts are counted in memory, so a restart opens the limits again; store them with social.gift.
+  // shortcut: a day's requests and gifts are counted in memory, so a restart opens the limits again; store them.
+  const askedToday = new Map<string, number>();
   const sent = new Map<string, number>();
   const received = new Map<string, number>();
   let day = 0;
@@ -62,13 +76,32 @@ export function createSocial(
   const told = new Map<number, string>();
   let next = 0;
 
+  /** A day is Tashkent's, as for experience. */
+  const newDay = (now: number) => {
+    const today = Math.floor((now + 5 * 3_600_000) / DAY);
+    if (today === day) return;
+    day = today;
+    askedToday.clear();
+    sent.clear();
+    received.clear();
+  };
+
   const tied = (a: Member, b: Member) => friends.get(a.player)?.has(b.player) ?? false;
+  /** Not to be shown to each other. Asked every time: a block may be made in the middle of a visit. */
+  const blocked = (a: Member, b: Member) => o.blocked?.(a.player, b.player) ?? false;
   /** Friends who may act as such now: the age group is checked every time, it can be said anew between visits. */
-  const are = (a: Member, b: Member) => tied(a, b) && a.adult === b.adult;
+  const are = (a: Member, b: Member) => {
+    if (!tied(a, b) || a.adult !== b.adult) return false;
+    if (!blocked(a, b)) return true;
+    // A block that ends a friendship has ended it in the store too, so it is forgotten here or lifting the block would
+    // bring it back. `blocked` alone is said also while nothing can be read: that only hides.
+    if (o.cut?.(a.player, b.player)) untie(a.player, b.player);
+    return false;
+  };
   const waiting = (from: Member, to: Member, now: number) =>
     now - (asked.get(`${from.player}>${to.player}`) ?? Number.NEGATIVE_INFINITY) < SOCIAL.askFor;
-  /** Somebody one could ask: of the same age group and not yet a friend. */
-  const stranger = (me: Member) => (other: Member) => other.adult === me.adult && !tied(me, other);
+  /** Somebody one could ask, as far as `me` can tell: a blocked one passes too, or the block would show. */
+  const stranger = (me: Member) => (other: Member) => other.adult === me.adult && !are(me, other);
   const tie = (a: string, b: string) => {
     for (const [x, y] of [
       [a, b],
@@ -146,23 +179,32 @@ export function createSocial(
   };
 
   const ask = (id: number, me: Member, now: number): string | undefined => {
-    // Somebody who has just asked is answered first, even when another stranger stands nearer.
-    const found = nearest(me, (other) => stranger(me)(other) && waiting(other, me, now)) ?? nearest(me, stranger(me));
+    // Somebody who has just asked is answered first, even when another stranger stands nearer; a blocked one only when
+    // there is nobody else.
+    const free = (other: Member) => stranger(me)(other) && !blocked(me, other);
+    const found =
+      nearest(me, (other) => free(other) && waiting(other, me, now)) ?? nearest(me, free) ?? nearest(me, stranger(me));
     // Nothing is said of the other age group: not even that somebody of it stands there.
     if (!found) return nearest(me, (other) => are(me, other)) ? 'already-friends' : 'nobody-near';
     const [there, other] = found;
     if ([me, other].some((m) => (friends.get(m.player)?.size ?? 0) >= SOCIAL.friends)) return 'too-many';
-    if (!waiting(other, me, now)) {
-      if (waiting(me, other, now)) return 'already-asked';
-      asked.set(`${me.player}>${other.player}`, now);
+    const hidden = blocked(me, other);
+    if (hidden || !waiting(other, me, now)) {
+      const key = `${me.player}>${other.player}`;
+      newDay(now);
+      const times = askedToday.get(key) ?? 0;
+      if (waiting(me, other, now) || times >= SOCIAL.asks) return 'already-asked';
+      asked.set(key, now);
+      askedToday.set(key, times + 1);
       o.send(id, [{ type: 'friend', state: 'asked' }]);
-      o.send(there, [{ type: 'friend', state: 'asked-you' }]);
+      // A blocked pair is answered like any other, and the other hears nothing of it.
+      if (!hidden) o.send(there, [{ type: 'friend', state: 'asked-you' }]);
       return;
     }
     asked.delete(`${other.player}>${me.player}`);
     tie(me.player, other.player);
-    // Kept only between two accounts: a guest is gone for good when they leave.
-    if (!me.guest && !other.guest) o.store?.({ player: me.player, rows: [], friend: other.player });
+    // Kept only between two who stay: a visitor is gone for good when they leave.
+    if (!me.visitor && !other.visitor) o.store?.({ player: me.player, rows: [], friend: other.player });
     for (const [to, member] of [
       [id, me],
       [there, other],
@@ -175,16 +217,11 @@ export function createSocial(
   const gift = (id: number, me: Member, there: number, amount: number, now: number): string | undefined => {
     const other = members.get(there);
     if (!other || !are(me, other) || apart(me, other) > SOCIAL.near) return 'no-friend-near';
-    // A guest's money is not kept: moved between a guest and an account it would be made or lost in the database.
-    if (me.guest !== other.guest) return 'gift-guest';
+    // No money between a guest and an account: a ticket's wallet is kept, and throw-away guests would feed one account.
+    // Without a ticket it is not kept, and money moved there would be made or lost in the database.
+    if (me.visitor !== other.visitor || me.guest !== other.guest) return 'gift-guest';
     if (levelOf(me.progress.xp) < SOCIAL.giftLevel) return 'level';
-    // A day is Tashkent's, as for experience.
-    const today = Math.floor((now + 5 * 3_600_000) / DAY);
-    if (today !== day) {
-      day = today;
-      sent.clear();
-      received.clear();
-    }
+    newDay(now);
     const given = sent.get(me.player) ?? 0;
     const got = received.get(other.player) ?? 0;
     if (given + amount > SOCIAL.sentPerDay || got + amount > SOCIAL.receivedPerDay) return 'gift-limit';
@@ -200,8 +237,10 @@ export function createSocial(
   };
 
   return {
-    /** Friends as they were stored. */
-    join(player: string, saved: readonly string[] = []) {
+    /** Friends as they were stored: what the store says replaces what was held. */
+    join(player: string, saved?: readonly string[]) {
+      if (!saved) return;
+      for (const other of [...(friends.get(player) ?? [])]) untie(player, other);
       for (const other of saved) tie(player, other);
     },
     command(id: number, cmd: Command, now: number) {
@@ -212,10 +251,10 @@ export function createSocial(
       else if (cmd.do === 'gift') why = gift(id, me, cmd.id, cmd.amount, now);
       else {
         const other = members.get(cmd.id);
-        if (!other || !tied(me, other)) why = 'not-friends';
+        if (!other || !tied(me, other) || blocked(me, other)) why = 'not-friends';
         else {
           untie(me.player, other.player);
-          if (!me.guest && !other.guest) o.store?.({ player: me.player, rows: [], unfriend: other.player });
+          if (!me.visitor && !other.visitor) o.store?.({ player: me.player, rows: [], unfriend: other.player });
           tell(id, me, true);
           tell(cmd.id, other, true);
         }
@@ -243,8 +282,7 @@ export function createSocial(
       const me = members.get(id);
       told.delete(id);
       if (!me) return;
-      for (const key of asked.keys()) if (key.split('>').includes(me.player)) asked.delete(key);
-      if (!me.guest) return;
+      if (!me.visitor) return;
       for (const other of [...(friends.get(me.player) ?? [])]) untie(me.player, other);
       friends.delete(me.player);
     },
