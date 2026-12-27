@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { lookFor } from '../../src/people/looks.ts';
-import { at, clear, company, open, playing, spotOf, startMahalla } from '../../src/people/mahalla.ts';
+import { at, clear, company, open, playing, type Spot, spotOf, startMahalla } from '../../src/people/mahalla.ts';
 
 const street = (id: string) => ({ id, width: 5, line: [0, 0, 60, 0, 120, 0] });
 const empty = { roads: [], homes: [], outlines: [], trunks: [] };
@@ -206,9 +206,15 @@ test('children play by daylight only, clothed, and never without grown-ups', () 
 /** A game on its own, with whoever comes by in `coming`; the people as they are drawn. */
 function game(
   coming: () => { x: number; z: number; yaw: number; speed: number; halfWidth: number; halfLength: number }[],
+  outlines: (spot: Spot) => number[][] = () => [],
 ) {
   const { road, spot } = with_('play');
-  const land = { version: 1, around: () => ({ ...empty, roads: [road], homes: [road] }), floor: () => 0 };
+  const walls = outlines(spot);
+  const land = {
+    version: 1,
+    around: () => ({ ...empty, outlines: walls, roads: [road], homes: [road] }),
+    floor: () => 0,
+  };
   const people: { position: THREE.Vector3; speed: number }[] = [];
   const crowd = {
     add: (_: unknown, p: object) => {
@@ -314,4 +320,37 @@ test('a watched game ends by half past closing, watched or not', () => {
   hour = 17.6;
   mahalla.update(1);
   assert.equal(people.size, 0);
+});
+
+test('getting out of the way of cars takes nobody into a house', () => {
+  let cars: { x: number; z: number; yaw: number; speed: number; halfWidth: number; halfLength: number }[] = [];
+  // A house behind the game, from 3.5 m back.
+  const house = (spot: Spot) => [
+    [
+      [-15, -3.5],
+      [15, -3.5],
+      [15, -20],
+      [-15, -20],
+    ].flatMap(([side, ahead]) => at(spot, side, ahead)),
+  ];
+  const { spot, people, step } = game(() => cars, house);
+  step(1.1);
+  assert.equal(people.length, 6);
+  cars = [-0.7, 0.8].map((side) => {
+    const [x, z] = at(spot, side, -0.5);
+    return { x, z, yaw: spot.yaw, speed: 0, halfWidth: 0.95, halfLength: 3 };
+  });
+  for (let i = 0; i < 90; i++) {
+    step(1 / 30);
+    for (const p of people) {
+      const [dx, dz] = [p.position.x - spot.x, p.position.z - spot.z];
+      assert.ok(dx * Math.sin(spot.yaw) + dz * Math.cos(spot.yaw) > -3.5, 'inside the house');
+      for (const car of cars) {
+        const [cx, cz] = [p.position.x - car.x, p.position.z - car.z];
+        const along = Math.abs(cx * Math.sin(spot.yaw) + cz * Math.cos(spot.yaw));
+        const across = Math.abs(cx * Math.cos(spot.yaw) - cz * Math.sin(spot.yaw));
+        assert.ok(along > 3.2 || across > 1.15, `${along} ${across}`);
+      }
+    }
+  }
 });

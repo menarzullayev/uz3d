@@ -152,14 +152,16 @@ const data = (width: number, height: number) => {
 /** How much larger a child's head is than a shrunken grown-up's would be. */
 const HEAD_GROW = 1.3;
 
-/** The mesh with what is above the neck widened round it, or nothing when it has nothing up there. `height` of the body. */
+/** The mesh with the head (what is above the neck, near the middle) widened, or nothing when it has no head in it.
+ * `height` of the body. */
 export function bigHeaded(g: THREE.BufferGeometry, height: number): THREE.BufferGeometry | undefined {
   const neck = height * 0.85;
   const from = g.getAttribute('position');
   let out: THREE.BufferGeometry | undefined;
   for (let i = 0; i < from.count; i++) {
     const y = from.getY(i);
-    if (y <= neck) continue;
+    // Out to the sides at that height are shoulders and sleeves, not head or hat.
+    if (y <= neck || Math.hypot(from.getX(i), from.getZ(i)) > height * 0.095) continue;
     out ??= g.clone();
     // Over the first centimetres the head widens bit by bit, so that the neck is not torn.
     const k = 1 + (HEAD_GROW - 1) * Math.min(1, (y - neck) / (height * 0.04));

@@ -277,6 +277,32 @@ export function playing(s: Spot, i: number, t: number, still: { x: number; z: nu
   return { x, z, yaw: still.yaw };
 }
 
+/** Between cars side by side there is no way out sideways: the nearest place clear of them back from the street, or
+ * along it. A way ends at the first wall. */
+export function outOfTheWay(
+  s: Spot,
+  x: number,
+  z: number,
+  movers: Mover[],
+  indoors: (x: number, z: number) => boolean,
+): readonly [number, number] {
+  if (!inCar(x, z, movers)) return [x, z];
+  const from = { ...s, x, z };
+  const ways = [
+    [0, -1],
+    [1, 0],
+    [-1, 0],
+  ];
+  const shut = ways.map(() => false);
+  for (let d = 0.5; d <= 20; d += 0.5)
+    for (const [i, [side, ahead]] of ways.entries()) {
+      const [px, pz] = at(from, side * d, ahead * d);
+      shut[i] ||= indoors(px, pz);
+      if (!shut[i] && !inCar(px, pz, movers)) return [px, pz];
+    }
+  return [x, z];
+}
+
 /** A bench for the grandmother and hopscotch chalked on the ground. */
 const play = () =>
   mergeGeometries([
@@ -444,14 +470,16 @@ export function startMahalla(
       if (!people) continue;
       movers_ ??= movers?.(dt) ?? [];
       const t = now() / 1000;
+      let walls: number[][] | undefined;
+      const indoors = (x: number, z: number) =>
+        (walls ??= ground!.outlines.filter((ring) => close(ring, s.x, s.z, 25))).some((ring) => within(x, z, ring));
       for (const [i, c] of company(s, winter).entries()) {
         const p = people[i];
         const from = { x: p.position.x, z: p.position.z };
         let [x, z] = giveWay(from, playing(s, i, t, c), movers_, dt);
-        // Between cars side by side there is no way out sideways: back from the street until clear.
-        for (let k = 0; k < 40 && inCar(x, z, movers_); k++) {
-          [x, z] = [x - 0.5 * Math.sin(s.yaw), z - 0.5 * Math.cos(s.yaw)];
-        }
+        // No push takes anybody into a house.
+        if (indoors(x, z)) ({ x, z } = from);
+        [x, z] = outOfTheWay(s, x, z, movers_, indoors);
         const went = Math.hypot(x - from.x, z - from.z);
         p.speed = went / (dt || 1);
         p.yaw = went > 0.01 ? Math.atan2(x - from.x, z - from.z) : c.yaw;

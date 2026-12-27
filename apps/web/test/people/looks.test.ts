@@ -40,10 +40,12 @@ test('isWinter follows Tashkent months (UTC+5)', () => {
 
 test('a child’s head is larger for its body; what has nothing above the neck is left as it is', () => {
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute([0.2, 1, 0, 0.1, 1.7, 0.1, 0, 1.75, 0], 3));
+  // A hand, a cheek, the crown, and the top of a sleeve out at neck height.
+  g.setAttribute('position', new THREE.Float32BufferAttribute([0.2, 1, 0, 0.1, 1.7, 0.1, 0, 1.75, 0, 0.5, 1.55, 0], 3));
   const out = bigHeaded(g, 1.75)!.getAttribute('position');
   assert.deepEqual([out.getX(0), out.getY(0)], [g.getAttribute('position').getX(0), 1]);
   assert.ok(out.getX(1) > 0.125 && out.getY(2) > 1.8);
+  assert.deepEqual([out.getX(3), out.getY(3)], [0.5, g.getAttribute('position').getY(3)]);
   g.setAttribute('position', new THREE.Float32BufferAttribute([0.2, 1, 0], 3));
   assert.equal(bigHeaded(g, 1.75), undefined);
 });
