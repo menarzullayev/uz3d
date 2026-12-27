@@ -459,6 +459,15 @@ button.uz-row:hover {
   text-align: start;
 }
 
+.uz-map li small {
+  color: var(--uz-muted);
+  font-size: 0.85rem;
+}
+
+.uz-map li button[aria-pressed="true"] small {
+  color: inherit;
+}
+
 .uz-map li button[aria-pressed="true"] {
   background: var(--uz-apricot);
   color: var(--uz-ink);
