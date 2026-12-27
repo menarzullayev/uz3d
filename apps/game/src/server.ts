@@ -85,8 +85,8 @@ const SLOW_PER_SECOND = 10;
 const CHAT_COST = 5;
 const INPUTS_PER_SECOND = TICK * 2;
 /**
- * The largest honest message is `hello` with a ticket of 4096 characters. A crowd that sends larger ones delays
- * everybody (qa: 1100 lines of 16 KB, a ping of 21 ms instead of 1).
+ * The longest message the protocol allows is `hello` with a token of 4096 characters. A crowd that sends larger ones
+ * delays everybody (qa: 1100 lines of 16 KB, a ping of 21 ms instead of 1).
  */
 const MAX_MESSAGE = 5 * 1024;
 /** Answer of uWebSockets.js when the message was thrown away because the client does not read. */
