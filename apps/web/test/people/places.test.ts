@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { FOOT, type Keys, walk, walker } from '../../src/people/foot.ts';
+import { city, FOOT, type Keys, walk, walker } from '../../src/people/foot.ts';
 import { doorAt, type Place, placeAt, REACH, solidsOf } from '../../src/people/places.ts';
 
 /** Two triangles for the ground between x0..x1 and z0..z1, at height a on the z0 side and b on the z1 side. */
@@ -106,6 +106,13 @@ test('every place in the repository can be come into', () => {
       assert.equal(placeAt([place], inside.x, inside.y, inside.z), place, `${file}: no floor inside a door`);
       const [x, z] = solidsOf(place, inside.y).push(inside.x, inside.z, 0.3);
       assert.ok(Math.hypot(x - inside.x, z - inside.z) < 0.01, `${file}: a wall at a door`);
+      const porch = city(
+        (street.walls ?? []).map((w) => w.outline),
+        [],
+        () => {},
+      );
+      const [sx, sz] = porch.push(street.x, street.z, 0.3);
+      assert.ok(Math.hypot(sx - street.x, sz - street.z) < 0.01, `${file}: a wall at a door's street side`);
     }
     assert.equal(traps(place), 0, `${file}: there are spots with no way back to a door`);
   }

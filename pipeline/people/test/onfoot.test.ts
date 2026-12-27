@@ -275,3 +275,24 @@ test("on foot the flags are the person's: none of the car's lamps, and the air w
   g.play(2);
   assert.equal(g.player.flags, 0);
 });
+
+test("the walls of a place's entrance stop a walker in the street", () => {
+  const room = {
+    code: 'room',
+    name: { uz: 'Xona', ru: 'Комната', en: 'Room' },
+    doors: [
+      {
+        street: { x: 9, z: 0, yaw: 0, walls: [{ y: [0, 3], outline: [-3, 3, 3, 3, 3, 3.2, -3, 3.2] }] },
+        inside: { x: 9, y: -8, z: 0, yaw: 0 },
+      },
+    ],
+    decks: [],
+    walls: [],
+  };
+  const g = game([], [room]);
+  g.press('KeyG');
+  g.play(2);
+  g.press('KeyW');
+  g.play(6);
+  assert.ok(g.player.position.z > 2 && g.player.position.z < 2.8, `${g.player.position.z}`);
+});

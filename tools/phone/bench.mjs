@@ -350,7 +350,7 @@ try {
   const address = drive || views ? '' : (page ?? 'bench.html');
   const opened = Date.now();
   await send('Page.navigate', {
-    url: `http://localhost:${PORT}/${address}?mark=${mark}${drive || views ? '&debug' : ''}${views ? '&still' : ''}&${extra}`,
+    url: `http://localhost:${PORT}/${address}?mark=${mark}${drive || views ? '&debug' : ''}${views ? '&still' : ''}${drive && !/\bhour=/.test(extra) ? '&hour=10.5' : ''}&${extra}`,
   });
   if (views) {
     await until('!!window.uz3d && document.getElementById("wait").hidden');
