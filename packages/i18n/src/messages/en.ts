@@ -176,7 +176,7 @@ export default {
   'play.found': 'Discovered: {place}.',
   'play.warm.1': 'Something is close by...',
   'play.warm.2': 'You are very close!',
-  'play.property.look': 'Look at the building (`E`)',
+  'play.property.look': 'Look at the building (`I`)',
   'play.property.free': 'The building is free.',
   'play.property.mine': 'This building is yours.',
   'play.property.taken': 'This building has an owner.',

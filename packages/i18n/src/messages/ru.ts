@@ -176,7 +176,7 @@ export default {
   'play.found': 'Открыто: {place}.',
   'play.warm.1': 'Где-то рядом что-то есть...',
   'play.warm.2': 'Вы совсем близко!',
-  'play.property.look': 'Осмотреть здание (`E`)',
+  'play.property.look': 'Осмотреть здание (`I`)',
   'play.property.free': 'Здание свободно.',
   'play.property.mine': 'Это ваше здание.',
   'play.property.taken': 'У этого здания есть владелец.',
