@@ -44,7 +44,11 @@ export function trafficFeature(file: string | undefined, count: number): GameFea
   /** Where every player was when the traffic was last asked for a step. */
   const places = new WeakMap<Body, [x: number, z: number]>();
   let ctx: GameCtx;
+  /** The traffic's thread, also while it is still reading the roads; undefined once stopped. */
   let worker: Worker | undefined;
+  let ready = false,
+    restarts = 0,
+    lost = false;
   let models: Model[];
   let sizes: Map<string, Model>;
   /** The traffic's last answer, not shown yet. */
@@ -108,6 +112,41 @@ export function trafficFeature(file: string | undefined, count: number): GameFea
     return { dt, time: ctx.now() / 1000, players: [...players].map((b) => [b.x, b.z]), put, others };
   }
 
+  /** Starts the traffic's thread; resolves when it has read the roads. */
+  function run() {
+    const thread = new Worker(new URL('./worker.ts', import.meta.url), { workerData: { file, count, models } });
+    worker = thread;
+    ready = busy = false;
+    return new Promise<void>((done, failed) => {
+      thread.on('message', (cars: Float64Array | null) => {
+        if (cars) {
+          answer = cars;
+          busy = false;
+        } else {
+          ready = true;
+          done();
+        }
+      });
+      thread.on('error', (e) => {
+        console.error('the traffic has failed:', e);
+        failed(e);
+      });
+      thread.on('exit', () => {
+        failed(new Error('the traffic ended'));
+        if (worker !== thread || !ready) return; // stopped on purpose, or never got going
+        // Its cars would stand in the city for ever: they go, and the traffic starts again, but not for ever.
+        answer = undefined;
+        show(new Float64Array());
+        ready = false;
+        if (restarts++ < 3)
+          run().catch(() => {
+            lost = true;
+          });
+        else lost = true;
+      });
+    });
+  }
+
   return {
     name: 'traffic',
     start(c) {
@@ -115,29 +154,27 @@ export function trafficFeature(file: string | undefined, count: number): GameFea
       if (!file) return;
       models = fleet();
       sizes = new Map(models.map((m) => [m.code, m]));
-      worker = new Worker(new URL('./worker.ts', import.meta.url), { workerData: { file, count, models } });
-      worker.on('message', (cars: Float64Array) => {
-        answer = cars;
-        busy = false;
-      });
-      worker.on('error', (e) => console.error('the traffic has stopped:', e));
+      return run(); // a road file that cannot be read leaves the feature out, as any failed start
     },
     join: (p) => void players.add(p.body),
     leave: (p) => void players.delete(p.body),
     tick(dt) {
-      if (!worker || !players.size) return; // nobody to see it
+      if (lost) throw new Error('the traffic is gone'); // counted in /health
+      if (!ready || !players.size) return; // nobody to see it
       if (answer) show(answer);
       answer = undefined;
       due += dt;
-      // Still at work, or still reading the roads: the time is kept for the next step.
-      if (busy) return;
+      if (busy) return; // still at work: the time is kept for the next step
       // A step longer than this would jump cars past what they should stop for.
-      worker.postMessage(ask(Math.min(due, 0.1)));
+      worker?.postMessage(ask(Math.min(due, 0.1)));
       due = 0;
       busy = true;
     },
     async stop() {
-      await worker?.terminate();
+      const thread = worker;
+      worker = undefined;
+      ready = false;
+      await thread?.terminate();
     },
   };
 }

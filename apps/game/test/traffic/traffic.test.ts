@@ -144,18 +144,24 @@ test('cars stop behind what stands in their lane', () => {
   assert.ok(waiting >= 1, 'somebody waits behind it');
 });
 
-test('the server shows the traffic around its players as bodies', async () => {
+test('the server shows the traffic around its players as bodies', async (t) => {
   const file = path.join(os.tmpdir(), `uz3d-roads-${process.pid}.json`);
   fs.writeFileSync(file, JSON.stringify({ roads: city(), turns: [] }));
   const world = new World();
   const feature = trafficFeature(file, 80);
-  feature.start!({ world, now: () => 0 } as unknown as GameCtx);
+  const ctx = { world, now: () => 0 } as unknown as GameCtx;
+  t.after(async () => {
+    await feature.stop!(); // also when an assertion fails: a live thread would keep the test from ending
+    fs.rmSync(file);
+  });
+  await feature.start!(ctx);
+  await assert.rejects(async () => trafficFeature(`${file}.missing`, 5).start!(ctx), /ENOENT/);
   feature.tick!(1 / 15);
   assert.equal(world.bodies.size, 0, 'no players, no traffic');
 
   const body = world.add(300, 0.6, 300, 0);
   feature.join!({ body } as Player);
-  // The traffic is driven in its own thread, which first has to start and read the roads.
+  // The traffic is driven in its own thread: every answer comes a moment later.
   let cars = [] as ReturnType<World['add']>[];
   for (let i = 0; i < 500 && !(i > 30 && cars.length > 30); i++) {
     feature.tick!(1 / 15);
@@ -168,8 +174,6 @@ test('the server shows the traffic around its players as bodies', async () => {
     assert.match(c.look.model, /^(car|bus)-[a-z0-9]+$/);
     assert.ok(Math.hypot(c.x - 300, c.z - 300) < 460, 'near the player');
   }
-  await feature.stop!();
-  fs.rmSync(file);
 });
 
 test('a lane keeps its place in the road through a bend', () => {

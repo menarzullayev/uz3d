@@ -2,6 +2,7 @@
 // thread for up to a third of a second: here it holds up the traffic for a moment, not the whole city.
 import fs from 'node:fs';
 import { parentPort, workerData } from 'node:worker_threads';
+import { readRoads } from '../../../../pipeline/city/src/roadfile.ts';
 import { Roads } from './roads.ts';
 import { type Model, type Obstacle, Traffic } from './traffic.ts';
 
@@ -17,7 +18,12 @@ export interface Ask {
 
 /** Read in a function, so that what the traffic does not keep of the file can go. */
 function roads(file: string) {
-  const graph = JSON.parse(fs.readFileSync(file, 'utf8'));
+  // The same roads as typed arrays outside the heap, which the collector does not go through: twice as quick a pause.
+  const packed = file.replace(/\.json$/, '.bin');
+  const graph =
+    packed !== file && fs.existsSync(packed)
+      ? readRoads(fs.readFileSync(packed))
+      : JSON.parse(fs.readFileSync(file, 'utf8'));
   return new Roads(graph.roads, graph.turns, graph.signals);
 }
 
@@ -25,6 +31,7 @@ const { file, count, models } = workerData as { file: string; count: number; mod
 let players: Ask['players'] = [];
 const traffic = new Traffic({ roads: roads(file), models, count, focus: () => players });
 
+parentPort!.postMessage(null); // ready: the roads are read
 parentPort!.on('message', (ask: Ask) => {
   players = ask.players;
   traffic.obstacles(ask.others);
