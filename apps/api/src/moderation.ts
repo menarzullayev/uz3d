@@ -662,6 +662,7 @@ export class Moderation {
           .returning('id')
           .executeTakeFirstOrThrow();
         sanction = made.id;
+        await this.tellGame(q, c.target);
       }
       const after = { ...d.sanction, sanction, seen: d.seen, moved };
       await this.audit(q, s, 'moderation.decide', 'moderation_case', id, after, ip);
@@ -758,8 +759,14 @@ export class Moderation {
     });
   }
 
-  private revoke(q: Kysely<Tables>, sanction: string) {
-    return q.updateTable('social.sanction').set({ revoked_at: new Date() }).where('id', '=', sanction).execute();
+  private async revoke(q: Kysely<Tables>, sanction: string): Promise<void> {
+    const of = await q
+      .updateTable('social.sanction')
+      .set({ revoked_at: new Date() })
+      .where('id', '=', sanction)
+      .returning('account_id')
+      .executeTakeFirstOrThrow();
+    await this.tellGame(q, of.account_id);
   }
 
   private close(q: Kysely<Tables>, id: string) {

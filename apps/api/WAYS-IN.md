@@ -90,7 +90,8 @@ rejimda şaharning yarmi (300); jami 600; akkauntga bitta seans. `Origin` tekşi
 `chat`: 300 belgi (eşitiladigani 200); 2 s da 1, 30 s da 5; yoş guruhlari bir-birini eşitmaydi; yoşini aytmagan
 yozmaydi; havola, pochta va telefon niqoblanadi; blok va `text_mute` qöllanadi.
 
-Jazo va blok bazadan öqiladi: blokni API `NOTIFY` bilan darhol aytadi, jazo va uning bekor qilinişi 10 s içida. Öqilmagan
+Jazo va blok bazadan öqiladi: blokni, jazoni va uning bekor qilinişini API `NOTIFY` bilan darhol aytadi (u yetmasa,
+10 s içida öqiladi). Öqilmagan
 qoidalar odamlarni ajratib turadi. Şikoyat kelsa, öyin serveri eşitilgan çat satrlarini `social.report.heard` ga
 yozadi. Saqlanmagan pul va tajriba `/saves/journal-4500.jsonl` jurnalida turadi va yonganda bazaga qayta yoziladi.
 
