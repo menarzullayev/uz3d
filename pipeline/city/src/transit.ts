@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { toWorld } from '@uz3d/core';
 import { assets, docker, sourceFile } from './env.ts';
-import { newLatin, SPELT } from './names.ts';
+import { fromCyrillic, newLatin, SPELT } from './names.ts';
 import { type Osm, type OsmRelation, parseOpl } from './opl.ts';
 import { simple } from './overview.ts';
 
@@ -32,6 +32,28 @@ export interface Transit {
 }
 
 const round = (v: number) => Math.round(v * 10) / 10;
+/** The metro lines as they are called: the map names three of them in Russian or English. */
+const LINES: Record<string, string> = { 1: 'Çilonzor', 2: 'Özbekiston', 3: 'Yunusobod', 4: 'Halqa yöli' };
+/** A stop mapped farther than this from its route's line, metres, is not on it: the mapping is wrong. */
+const OFF = 100;
+/** Any script, letters of one script that look like the other's included, in the app's alphabet. */
+const latin = (text: string) => {
+  const spelt = newLatin(text);
+  return /\p{Script=Cyrillic}/u.test(spelt) ? fromCyrillic(spelt) : spelt;
+};
+/** How far a place is from a line [x, z, ...], metres. */
+function away({ x, z }: { x: number; z: number }, path: number[]) {
+  let best = Number.POSITIVE_INFINITY;
+  for (let i = 2; i < path.length; i += 2) {
+    const [ax, az, bx, bz] = [path[i - 2], path[i - 1], path[i], path[i + 1]];
+    const t = Math.max(
+      0,
+      Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2 || 1)),
+    );
+    best = Math.min(best, Math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t));
+  }
+  return best;
+}
 
 /** The node ids of ways travelled one after another, or nothing when they do not join up. */
 export function chain(ways: number[][]): number[] | undefined {
@@ -61,12 +83,12 @@ export function chain(ways: number[][]): number[] | undefined {
 
 export function transit(osm: Osm) {
   const ways = new Map(osm.ways.map((w) => [w.id, w]));
-  const dropped = { missing: 0, broken: 0 };
+  const dropped = { missing: 0, broken: 0, stopless: 0 };
   const stops = new Map<string, Stop>();
   const named = (name = '') => {
     // A former name kept in brackets is no part of what is on the sign.
-    const latin = newLatin(name.replace(/ \(.*\)$/, ''));
-    return SPELT[latin] ?? latin;
+    const spelt = latin(name.replace(/ \(.*\)$/, ''));
+    return SPELT[spelt] ?? spelt;
   };
   const world = (node: number) => {
     const at = osm.points.get(node);
@@ -117,9 +139,18 @@ export function transit(osm: Osm) {
     if (kind === 'bus') {
       const run = line(route);
       if (!run) continue;
-      const own = waits(route);
+      const own = waits(route).filter((s) => away(s, run) <= OFF);
+      if (own.length < 2) {
+        dropped.stopless++;
+        continue;
+      }
       for (const one of own) stops.set(one.id, one);
-      bus.push({ ref, name: newLatin(name), path: run, stops: own.map((s) => s.id) });
+      const number = latin(ref);
+      const given = route.tags['name:uz'] ?? name;
+      // A name in Russian is not spelt over: its ends say the same in the city's own words.
+      const ends = [own[0].name, own.at(-1)?.name].filter(Boolean).join(' => ');
+      const written = /\p{Script=Cyrillic}{2}/u.test(given) ? `${number} avtobus: ${ends}` : latin(given);
+      bus.push({ ref: number, name: written, path: run, stops: own.map((s) => s.id) });
     } else if (kind === 'subway' && !metro.has(ref)) {
       const run = line(route);
       if (!run) continue;
@@ -127,7 +158,7 @@ export function transit(osm: Osm) {
         .filter((m) => m.role.startsWith('stop'))
         .flatMap((m) => stop(m.type, m.ref) ?? [])
         .map(({ id: _, ...station }) => station);
-      metro.set(ref, { ref, name: newLatin(name), colour, path: run, stations });
+      metro.set(ref, { ref, name: LINES[ref] ?? latin(route.tags['name:uz'] ?? name), colour, path: run, stations });
     }
   }
   const file: Transit = { format: 1, stops: [...stops.values()], bus, metro: [...metro.values()] };
@@ -158,7 +189,8 @@ async function main() {
   console.log(
     `transit.json: ${file.stops.length} stops, ${file.bus.length} bus routes, ${file.metro.length} metro lines ` +
       `(${file.metro.map((m) => m.stations.length).join('+')} stations), left out ${dropped.missing} with a way ` +
-      `outside the clip and ${dropped.broken} that do not join up, ${(Buffer.byteLength(text) / 1000).toFixed(0)} kB`,
+      `outside the clip, ${dropped.broken} that do not join up and ${dropped.stopless} with fewer than two stops, ` +
+      `${(Buffer.byteLength(text) / 1000).toFixed(0)} kB`,
   );
 }
 
