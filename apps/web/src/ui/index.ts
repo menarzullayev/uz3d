@@ -2,6 +2,7 @@
 import { detectLang, HTML_LANG, isKey, isLang, type Key, type Lang, type Params, translate } from '@uz3d/i18n';
 import type { Feature } from '../engine/feature.ts';
 import { startHud } from './hud.ts';
+import { openOnce } from './open.ts';
 import { LANG_KEY, read, TIER_KEY, withTier, write } from './settings.ts';
 
 declare module '../engine/feature.ts' {
@@ -42,6 +43,16 @@ if (query) history.replaceState(history.state, '', query);
 document.documentElement.lang = HTML_LANG[lang];
 localizePage(document, lang);
 
+// Keys typed into a field are text, not driving. Stopped here, on import, so before any feature that listens for them
+// on the way down; the letter is still typed. (`?.`: a test imports this file with no window.)
+globalThis.addEventListener?.(
+  'keydown',
+  (e) => {
+    if (e.target instanceof Element && e.target.closest('input, textarea, select')) e.stopImmediatePropagation();
+  },
+  true,
+);
+
 let told = false;
 let hud: ((dt: number) => void) | undefined;
 
@@ -51,12 +62,18 @@ const ui: Feature = {
   start(ctx) {
     ctx.provide('lang', lang);
     ctx.provide('i18n', { t: (key, values) => (isKey(key) ? translate(lang, key, values) : key) });
-    hud = startHud(ctx);
+    // the style sheets leave the soft shadows out on a weak phone
+    document.documentElement.dataset.tier = ctx.stage.quality.tier;
+    hud = startHud(ctx, lang);
     // fetched while it still exists: after a release the server may no longer have this build's files
     ctx.on('ready', () => {
       if (ctx.find('link')?.state !== 'off') void import('./notice.tsx');
     });
-    const menu = () => void import('./menu.tsx').then((m) => m.openMenu(lang, ctx.find('sound')));
+    const menu = () =>
+      void openOnce(
+        () => import('./menu.tsx'),
+        (m) => m.openMenu(lang, ctx.find('sound')),
+      );
     const button = document.getElementById('menu')!;
     button.onclick = () => {
       button.blur(); // as the other buttons: otherwise the space bar presses it again instead of braking

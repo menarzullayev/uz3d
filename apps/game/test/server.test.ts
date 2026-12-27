@@ -133,6 +133,32 @@ test('two players see each other move, a teleport is refused, leaving is announc
   await until(() => server.world.bodies.size === 0, 'empty world');
 });
 
+test('the chosen car: others see model and paint, unknown models and a change on foot are refused', async () => {
+  const a = await join();
+  const b = await join();
+  const look = () =>
+    a.slow
+      .flatMap((m) => (m.type === 'seen' ? m.list : []))
+      .filter((l) => l.id === b.id)
+      .at(-1);
+  const refused = () => b.slow.filter((m) => m.type === 'error' && m.code === 'no-such-car').length;
+  await until(() => look()?.model === 'car-cobalt', 'a sees the first car');
+  b.say({ type: 'car', model: 'bus-yutong', paint: 0x1f3f6e });
+  await until(() => look()?.model === 'bus-yutong' && look()?.paint === 0x1f3f6e, 'a sees the bus in its colour');
+  const { lookVersion } = server.world.bodies.get(b.id)!;
+  b.say({ type: 'car', model: 'bus-yutong', paint: 0x1f3f6e });
+  for (const model of ['car-tank', 'yutong', 'car-constructor']) b.say({ type: 'car', model });
+  await until(() => refused() === 3, 'three refusals');
+  assert.equal(server.world.bodies.get(b.id)!.lookVersion, lookVersion, 'the same car again is told to nobody');
+  b.move(11, -20, Flag.OnFoot);
+  await until(() => b.snapshot()!.me.flags & Flag.OnFoot, 'on foot');
+  b.say({ type: 'car', model: 'car-damas' });
+  await until(() => refused() === 4, 'refused on foot');
+  a.ws.close();
+  b.ws.close();
+  await until(() => server.world.bodies.size === 0, 'empty world');
+});
+
 test('somebody gets out: the others see a person and a parked car, the person is told when it is still on foot', async () => {
   const a = await join();
   const b = await join();

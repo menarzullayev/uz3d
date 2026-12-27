@@ -1,0 +1,45 @@
+// Other players are drawn as people only while they are out of their cars.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Flag } from '@uz3d/core';
+import * as THREE from 'three';
+import { startOthers } from '../../src/people/others.ts';
+
+test('a player on foot appears, moves, and disappears on getting into a car', () => {
+  const people = new Set<{ position: THREE.Vector3; speed: number }>();
+  const crowd = {
+    add: () => {
+      const p = { position: new THREE.Vector3(), yaw: 0, speed: 0 };
+      people.add(p);
+      return p;
+    },
+    remove: (p: { position: THREE.Vector3; speed: number }) => void people.delete(p),
+  };
+  let list: object[] = [];
+  const ctx = { find: () => ({ others: () => list }) };
+  const update = startOthers(ctx as never, crowd as never, false);
+  const at = (x: number, flags: number, kind = 'player') => ({
+    id: 7,
+    x,
+    y: 0,
+    z: 0,
+    yaw: 0,
+    speed: -1.5,
+    flags,
+    look: { kind },
+  });
+
+  list = [at(1, 0), at(2, Flag.OnFoot, 'parked')];
+  update();
+  assert.equal(people.size, 0);
+  list = [at(3, Flag.OnFoot)];
+  update();
+  list = [at(4, Flag.OnFoot | Flag.Lights)];
+  update();
+  assert.equal(people.size, 1);
+  const [p] = people;
+  assert.deepEqual([p.position.x, p.speed], [4, 1.5]);
+  list = [at(5, 0)];
+  update();
+  assert.equal(people.size, 0);
+});

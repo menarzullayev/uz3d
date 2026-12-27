@@ -19,6 +19,9 @@ export function toEdge([x, y]: Point, half: number): [number, number] {
   return out > 1 ? [x / out, y / out] : [x, y];
 }
 
+/** The whole city painted once: the small map turns it, the big one shows it north up. */
+export type City = ReturnType<typeof paint>;
+
 function paint(streets: Street[]) {
   let [minX, minZ, maxX, maxZ] = [Infinity, Infinity, -Infinity, -Infinity];
   for (const { p } of streets)
@@ -48,12 +51,18 @@ function paint(streets: Street[]) {
 export function startMap(canvas: HTMLCanvasElement, streets: Street[]) {
   const city = paint(streets);
   const g = canvas.getContext('2d')!;
-  let target: Point | undefined;
-  let route: readonly number[] = [];
+  // two marks that do not disturb each other: the job's (amber circle) and the player's own (turquoise diamond)
+  const job: { target?: Point; route: readonly number[] } = { route: [] };
+  const own: typeof job = { route: [] };
   return {
-    show(next?: Point, way: readonly number[] = []) {
-      target = next;
-      route = way;
+    city,
+    show(target?: Point, route: readonly number[] = []) {
+      job.target = target;
+      job.route = route;
+    },
+    mark(target?: Point, route: readonly number[] = []) {
+      own.target = target;
+      own.route = route;
     },
     draw(x: number, z: number, yaw: number) {
       const size = canvas.clientWidth;
@@ -71,17 +80,29 @@ export function startMap(canvas: HTMLCanvasElement, streets: Street[]) {
       g.scale(zoom / city.scale, zoom / city.scale);
       g.drawImage(city.picture, -(x - city.minX) * city.scale, -(z - city.minZ) * city.scale);
       g.restore();
-      if (route.length) {
+      // the job is drawn last, over the player's own mark
+      for (const [{ target, route }, colour, sides] of [
+        [own, '#2fd4c4', 4],
+        [job, '#ffb100', 0],
+      ] as const) {
+        if (route.length) {
+          g.beginPath();
+          for (let i = 0; i < route.length; i += 2) g.lineTo(...at(route[i], route[i + 1]));
+          g.strokeStyle = colour;
+          g.lineWidth = 3;
+          g.stroke();
+        }
+        if (!target) continue;
+        const [tx, ty] = toEdge(at(target[0], target[1]), size / 2 - 8);
         g.beginPath();
-        for (let i = 0; i < route.length; i += 2) g.lineTo(...at(route[i], route[i + 1]));
-        g.strokeStyle = '#ffb100';
-        g.lineWidth = 3;
-        g.stroke();
-      }
-      if (target) {
-        g.beginPath();
-        g.arc(...toEdge(at(target[0], target[1]), size / 2 - 7), 6, 0, Math.PI * 2);
-        g.fillStyle = '#ffb100';
+        if (sides) {
+          g.moveTo(tx, ty - 8);
+          g.lineTo(tx + 8, ty);
+          g.lineTo(tx, ty + 8);
+          g.lineTo(tx - 8, ty);
+          g.closePath();
+        } else g.arc(tx, ty, 6, 0, Math.PI * 2);
+        g.fillStyle = colour;
         g.strokeStyle = '#0d1b36';
         g.lineWidth = 2;
         g.fill();
