@@ -389,8 +389,8 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
         and not exists (select from social.voice_clip v where v.report_id = r.id)`.execute(this.db.q),
     );
     await this.step('old report words', () =>
-      sql`update social.report r set body = null from social.moderation_case c
-        where r.case_id = c.id and r.body is not null and c.state in ('closed', 'decided')
+      sql`update social.report r set body = null, heard = null from social.moderation_case c
+        where r.case_id = c.id and (r.body is not null or r.heard is not null) and c.state in ('closed', 'decided')
           and c.updated_at < ${days(WORDS_DAYS)}`.execute(this.db.q),
     );
     await this.step('old appeal words', () =>

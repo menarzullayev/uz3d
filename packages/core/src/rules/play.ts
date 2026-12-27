@@ -578,7 +578,9 @@ export function createPlay(o: PlayOptions) {
     /** An offence the traffic saw this player commit. */
     fine(id: number, offence: Offence, now: number) {
       const seat = seats.get(id);
-      const due = seat && fines(seat.player, offence, now, seat.progress.xp);
+      // A race is driven far over the limit and through red lights: nothing is said from the start signal to its end.
+      if (!seat || (seat.job?.kind === 'race' && seat.job.state === 'picked_up')) return;
+      const due = fines(seat.player, offence, now, seat.progress.xp);
       if (!due) return;
       const money = due.rows.length ? settled(seat, due, {}) : [];
       o.send(id, [...money, { type: 'fine', kind: offence.kind, amount: due.amount, ...(due.hint && { hint: true }) }]);

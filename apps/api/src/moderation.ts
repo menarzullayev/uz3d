@@ -181,8 +181,9 @@ export class Moderation {
           .set((e) => ({ ...joins, repeats: e('repeats', '+', 1) }))
           .where('id', '=', held.id)
           .execute();
-      else
-        await q
+      const { id } =
+        held ??
+        (await q
           .insertInto('social.report')
           .values({
             reporter_id: s.account,
@@ -196,7 +197,22 @@ export class Moderation {
             created_at: same[0] && sql<Date>`(select created_at from social.report where id = ${same[0].id})`,
             ...joins,
           })
-          .execute();
+          .returning('id')
+          .executeTakeFirstOrThrow());
+      // What the reporter heard the reported player say is added by the game server, to a report a moderator will read:
+      // one that joined no case goes to the reporter's own in the open case, if there is one.
+      const read =
+        !counted && found
+          ? await q
+              .selectFrom('social.report')
+              .select('id')
+              .where('case_id', '=', found.id)
+              .where('reporter_id', '=', s.account)
+              .orderBy('counted_at', 'desc')
+              .limit(1)
+              .executeTakeFirst()
+          : undefined;
+      await sql`select pg_notify('report', ${read?.id ?? id})`.execute(q);
     });
   }
 
@@ -485,7 +501,7 @@ export class Moderation {
 
   private reports(id: string, most: number) {
     return this.ordered(this.db.q, id)
-      .select(['r.subject', 'r.category', 'r.body', 'r.counted_at as at', 'a.public_code as reporter'])
+      .select(['r.subject', 'r.category', 'r.body', 'r.heard', 'r.counted_at as at', 'a.public_code as reporter'])
       .limit(most)
       .execute();
   }
