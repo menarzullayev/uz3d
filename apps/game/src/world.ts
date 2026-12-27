@@ -1,5 +1,6 @@
 // Where everybody is, and who sees whom. No network code here, so it can be tested and measured alone.
 import { type Appearance, Flag, type InputMsg, MAX_SEEN, type Seen, SIGHT } from '@uz3d/core';
+import { plateFor } from '@uz3d/core/physics/plates';
 
 /** Faster than any vehicle in the game, m/s. */
 const TOP_SPEED = 75;
@@ -135,7 +136,8 @@ export class World {
     } else {
       if (this.bodies.size >= MOST) return;
       const { model, paint, plate } = b.look;
-      b.car = this.add(b.x, b.y, b.z, now, { name: '', kind: 'parked', model, paint, plate });
+      // The number stays with the car: without one, it is the one the others saw on it while it was driven.
+      b.car = this.add(b.x, b.y, b.z, now, { name: '', kind: 'parked', model, paint, plate: plate ?? plateFor(b.id) });
       b.car.yaw = b.yaw;
     }
     b.insists = undefined;
