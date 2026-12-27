@@ -621,6 +621,7 @@ export default {
   'panel.at': 'Last decided: {date}',
   'panel.page.newer': 'Newer',
   'panel.page.older': 'Older',
+  'talk.key': '`E`: talk',
   'talk.start': 'Talk (E)',
   'talk.thanks': 'Thank you!',
   'talk.bye': 'Goodbye, all the best.',

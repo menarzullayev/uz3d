@@ -617,6 +617,7 @@ export default {
   'panel.at': 'Öxirgi qaror: {date}',
   'panel.page.newer': 'Yangiroqlari',
   'panel.page.older': 'Eskiroqlari',
+  'talk.key': '`E`: gaplaşiş',
   'talk.start': 'Gaplaşiş (E)',
   'talk.thanks': 'Rahmat!',
   'talk.bye': 'Xayr, yaxşi qoling.',

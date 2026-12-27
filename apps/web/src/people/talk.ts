@@ -130,6 +130,10 @@ export function startTalk(
   const offer = press('', () => open());
   offer.hidden = true;
   document.getElementById('top')?.append(offer);
+  // In the list of keys on the page (index.html), only while the key does something.
+  const key = make('div');
+  key.hidden = true;
+  document.getElementById('help-foot')?.append(key);
   // Not a modal window: the street goes on. While it is open the person does not walk (onfoot.ts).
   const panel = make('dialog', 'uz-talk');
   panel.style.cssText =
@@ -180,7 +184,7 @@ export function startTalk(
     person.yaw = Math.atan2(me.position.x - person.position.x, me.position.z - person.position.z);
     person.action = 'talk';
     name.textContent = t(`talk.${role}.name`);
-    offer.hidden = true;
+    offer.hidden = key.hidden = true;
     panel.show();
     show(TALKS[role][0]);
   }
@@ -214,7 +218,9 @@ export function startTalk(
       return;
     }
     near = me?.onFoot ? speakerNear(all, me.position.x, me.position.z) : undefined;
-    offer.hidden = !near;
-    if (near) offer.textContent = `💬 ${t('talk.start')}`;
+    offer.hidden = key.hidden = !near;
+    if (!near) return;
+    offer.textContent = `💬 ${t('talk.start')}`;
+    key.textContent = t('talk.key').replaceAll('`', '');
   };
 }

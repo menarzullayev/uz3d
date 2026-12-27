@@ -142,7 +142,10 @@ test('talking turns the person round, and going away gives them back their own b
   const offer = made.find((e) => e.tag === 'button')!;
   const panel = made.find((e) => e.tag === 'dialog')!;
   assert.equal(offer.hidden, false);
+  const hint = made.find((e) => e.textContent === 'talk.key')!;
+  assert.equal(hint.hidden, false, 'the key is in the list while somebody can be spoken to');
   offer.onclick!();
+  assert.equal(hint.hidden, true);
   assert.equal(panel.open, true);
   assert.equal(person.action, 'talk');
   assert.equal(person.yaw, 0, 'turned to the player, who is straight ahead of +z');
