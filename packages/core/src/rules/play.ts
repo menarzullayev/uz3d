@@ -54,6 +54,7 @@ import {
 } from './property.ts';
 import { me, type Reward, reward, type XpEntry } from './reward.ts';
 import type { Streets } from './roads.ts';
+import { createShop, type Opening, type PaintCode } from './shop.ts';
 import { createSocial, SOCIAL } from './social.ts';
 
 /** A new offer comes no sooner than this, so asking cannot be used to shop for the best fare. */
@@ -71,6 +72,9 @@ export interface Saved {
   adult?: boolean;
   /** social.friendship: who this player is friends with. */
   friends?: string[];
+  /** game.inventory: colours owned, and game.loot_opening: this month's boxes. */
+  items?: string[];
+  openings?: Opening[];
 }
 /** What has to be stored after something was paid or a job ended. */
 export interface Change {
@@ -91,6 +95,9 @@ export interface Change {
   /** social.friendship: begun or ended with this player. */
   friend?: string;
   unfriend?: string;
+  /** game.inventory: a colour got, bought or from a box. */
+  item?: PaintCode;
+  opening?: Opening;
 }
 export interface PlayOptions {
   streets: Streets;
@@ -106,6 +113,8 @@ export interface PlayOptions {
   /** The city's buildings, and who owned which when the server started. */
   buildings?: Building[];
   deeds?: Deed[];
+  /** The store keeps colours and box openings; without that accounts cannot buy, and no box opens. */
+  keepsItems?: boolean;
 }
 /** A newcomer is shown the way to a first job until this level, or until one is done. */
 const NEWCOMER_LEVEL = 5;
@@ -160,6 +169,7 @@ export function createPlay(o: PlayOptions) {
     const { done, paid } = hashar.goal(mahalla, now);
     return [{ type: 'mahalla', done: Math.min(done, HASHAR.jobs), jobs: HASHAR.jobs, paid }];
   };
+  const shop = createShop(book, seats, o);
   /** By player, so that leaving and coming back does not skip the wait. */
   const nextOffer = new Map<string, number>();
 
@@ -474,6 +484,7 @@ export function createPlay(o: PlayOptions) {
       const progress = saved?.progress ?? newProgress();
       seats.set(id, { player, car, progress, album, warm: 0, guest: !!saved?.guest, adult: !!saved?.adult });
       social.join(player, saved?.friends);
+      shop.join(player, saved ?? {});
       return true;
     },
     leave(id: number) {
@@ -486,15 +497,19 @@ export function createPlay(o: PlayOptions) {
         for (const sold of estate.release(seat.player)) o.store?.({ player: seat.player, rows: [], sold });
       }
       social.leave(id);
+      shop.leave(id);
       book.balances.delete(seat.player);
       seats.delete(id);
     },
+    /** For the server, before it dresses a car in a colour a client asks for. */
+    mayPaint: shop.mayPaint,
     command(id: number, cmd: PlayCommand, now: number) {
       const seat = seats.get(id);
       if (!seat) return;
       const refuse = (code: string) => o.send(id, [{ type: 'refused', code }]);
       const { job } = seat;
       if (cmd.type === 'social') return social.command(id, cmd, now);
+      if (cmd.type === 'shop') return shop.command(id, cmd, now);
       if (cmd.type === 'me') {
         // A client that (re)connects forgets its job and hears it again here.
         const running = job && jobLive(job) ? [report(seat, job, now)] : [];

@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { BUSINESS_KINDS } from './business.ts';
 import { EVENT_CODES } from './events.ts';
 import { REASONS } from './ledger.ts';
+import { PAINT_CODES } from './shop.ts';
 import { SOCIAL } from './social.ts';
 
 const whole = z.number().int();
@@ -24,6 +25,8 @@ const social = [
 
 export const playCommand = z.union([
   z.object({ type: z.literal('me') }),
+  z.object({ type: z.literal('shop'), do: z.enum(['look', 'box']) }),
+  z.object({ type: z.literal('shop'), do: z.literal('buy'), code: z.enum(PAINT_CODES) }),
   ...social,
   z.object({ type: z.literal('job'), kind: job, do: z.enum(['ask', 'accept', 'cancel']) }),
   z.object({ type: z.literal('photo') }),
@@ -59,6 +62,22 @@ export const playEvent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('xp'), gained: whole, total: whole }),
   /** The hashar of one's mahalla this week: jobs done of those needed, and whether it has been shared out. */
   z.object({ type: z.literal('mahalla'), done: whole, jobs: whole, paid: z.boolean() }),
+  /** The colours for sale, and the box with the chance of each colour and what has been spent on boxes. */
+  z.object({
+    type: z.literal('shop'),
+    paints: z.array(z.object({ code: z.enum(PAINT_CODES), color: whole, price: whole, owned: z.boolean() })),
+    box: z.object({
+      price: whole,
+      perDay: whole,
+      perMonth: whole,
+      spentDay: whole,
+      spentMonth: whole,
+      odds: z.array(z.tuple([z.enum(PAINT_CODES), z.number()])),
+      closed: z.enum(['box-age', 'shop-not-yet', 'box-empty', 'box-day', 'box-month']).optional(),
+    }),
+  }),
+  /** What a box gave. */
+  z.object({ type: z.literal('paint'), code: z.enum(PAINT_CODES) }),
   z.object({ type: z.literal('level'), level: whole }),
   /** The holidays on now: said when this changes, and with `me` when any is on. */
   z.object({ type: z.literal('events'), on: z.array(z.enum(EVENT_CODES)) }),

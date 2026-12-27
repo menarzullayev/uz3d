@@ -123,7 +123,7 @@ export function createEstateCard(
 
   addEventListener('keydown', (e) => {
     if (e.repeat) return;
-    if (e.code === 'KeyE') look();
+    if (e.code === 'KeyI') look();
     if (e.code === 'KeyH') collect();
   });
   draw();
