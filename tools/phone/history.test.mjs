@@ -28,6 +28,9 @@ test('a run survives the file', () => {
   assert.equal(a.commit, 'abc1234');
   assert.equal(b.fps, 40);
   assert.equal(b.query, '');
+  // What comes back from the file is still the same kind of run.
+  append(file, run(40, { device: 'Redmi, A5', query: 'ids=1,2' }));
+  assert.equal(judge(read(file), run(31, { device: 'Redmi, A5', query: 'ids=1,2' })).slower, true);
   fs.rmSync(path.dirname(file), { recursive: true });
 });
 
@@ -44,7 +47,7 @@ test('slower than the floor or than usual is a warning', () => {
   // Below the floor a further drop is still seen.
   assert.equal(judge([run(24)], run(20)).slower, true);
   // Another device, quality, screen size or length of flight is not compared.
-  for (const other of [{ device: 'other' }, { frames: 20 }, { screen: '730x360@2' }])
+  for (const other of [{ device: 'other' }, { frames: 20 }, { screen: '730x360@2' }, { query: 'drive' }])
     assert.deepEqual(judge(history, run(31, other)).warnings, []);
 });
 
