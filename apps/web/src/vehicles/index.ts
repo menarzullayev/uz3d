@@ -3,15 +3,19 @@ import type { Feature } from '../engine/feature.ts';
 import { startDriving } from './drive.ts';
 import { type Fleet, fetchFleet, loadFleet } from './fleet.ts';
 import { drawOthers } from './others.ts';
+import { solidCars } from './solid.ts';
 
 declare module '../engine/feature.ts' {
   interface Services {
     fleet: Fleet;
+    /** The cars one can drive or walk into: the painted ones when alone, the server's near the player when connected. */
+    solidCars: ReturnType<typeof solidCars>;
   }
 }
 
 let drive: Awaited<ReturnType<typeof startDriving>> | undefined;
 let others: ReturnType<typeof drawOthers> | undefined;
+let solid: ReturnType<typeof solidCars> | undefined;
 let files: ReturnType<typeof fetchFleet> | undefined;
 
 export const vehicles: Feature = {
@@ -31,13 +35,18 @@ export const vehicles: Feature = {
     scene.add(fleet.mesh);
     ctx.stage.day.mirrors.add(fleet.mesh.material as THREE.MeshStandardMaterial);
     ctx.provide('fleet', fleet);
-    others = drawOthers(ctx, fleet);
-    if (!ctx.params.has('still')) drive = await startDriving(ctx, world, fleet);
+    solid = solidCars(world.cars, fleet.size);
+    solid.alone();
+    ctx.provide('solidCars', solid);
+    others = drawOthers(ctx, fleet, solid);
+    if (!ctx.params.has('still')) drive = await startDriving(ctx, world, fleet, solid);
   },
   update(dt, ctx) {
     drive?.(dt);
     others?.(dt);
-    ctx.use('fleet').update(ctx.use('world').cars.matrices, ctx.stage.camera.position, ctx.stage.quality.far);
+    // Connected, the traffic is the server's, the same for everybody: the painted cars of the small city go.
+    const cars = (ctx.find('link')?.state === 'in' && solid?.hidden) || ctx.use('world').cars.matrices;
+    ctx.use('fleet').update(cars, ctx.stage.camera.position, ctx.stage.quality.far);
   },
 };
 export default vehicles;

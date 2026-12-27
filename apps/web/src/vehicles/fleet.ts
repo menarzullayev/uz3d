@@ -185,7 +185,7 @@ export async function loadFleet(
   mesh.add(spot);
   // Each near car's own number. Models without findable plates keep the painted one.
   const spots = new Map(kinds.map((k) => [k, plateSpot(meshes.get(`${k}_0`)!, info[k].height)])),
-    plates = createPlates();
+    plates = createPlates(POOL + 1 + MAX_SEEN);
   mesh.add(plates.mesh);
   const numbers = cars.map((_, n) => plateFor(1_000_000 + n));
   let ownPlate = plateFor(0),

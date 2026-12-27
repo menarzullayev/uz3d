@@ -96,13 +96,13 @@ function drawing() {
   return texture;
 }
 
-/** At most this many cars show their own number at once; beyond it they are too far to read anyway. */
-const MOST = 32,
-  QUADS = 2 * (1 + PLACES.length);
+/** Quads of one car: two plates, each the empty one and its characters. */
+const QUADS = 2 * (1 + PLACES.length);
 
-export function createPlates() {
+/** `most`: every car that can be near enough at once, so that none is left with the number painted on its model. */
+export function createPlates(most: number) {
   const geometry = new THREE.PlaneGeometry(1, 1),
-    cells = new THREE.InstancedBufferAttribute(new Float32Array(MOST * QUADS * 4), 4),
+    cells = new THREE.InstancedBufferAttribute(new Float32Array(most * QUADS * 4), 4),
     material = new THREE.MeshLambertMaterial({ map: drawing() });
   geometry.setAttribute('cell', cells);
   material.onBeforeCompile = (s) => {
@@ -111,7 +111,7 @@ export function createPlates() {
       '#include <uv_vertex>\nvMapUv = uv * cell.zw + cell.xy;',
     );
   };
-  const mesh = new THREE.InstancedMesh(geometry, material, MOST * QUADS);
+  const mesh = new THREE.InstancedMesh(geometry, material, most * QUADS);
   mesh.count = 0;
   mesh.frustumCulled = false;
   const M = new THREE.Matrix4(),
@@ -128,7 +128,7 @@ export function createPlates() {
     },
     /** Both plates of a car standing at `car`. */
     add(text: string, car: THREE.Matrix4, { front, frontY, back, backY }: PlateSpot) {
-      if (used + QUADS > MOST * QUADS) return;
+      if (used + QUADS > most * QUADS) return;
       let quads = known.get(text);
       if (!quads) {
         if (known.size > 500) known.clear();
