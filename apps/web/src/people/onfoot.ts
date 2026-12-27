@@ -9,6 +9,7 @@ import type {} from '../vehicles/index.ts';
 import type {} from '../world/index.ts';
 import type { Crowd, Person } from './crowd.ts';
 import { type Box, city, doorSpot, type Keys, reachable, walk, walker } from './foot.ts';
+import type { Ground } from './ground.ts';
 import { type Kind, lookFor, WARDROBE, winterAt } from './looks.ts';
 
 const KEYS: Record<string, keyof Keys> = {
@@ -29,7 +30,7 @@ const PADS: Record<string, keyof Keys> = { w: 'forward', s: 'back', a: 'left', d
 
 const LOOK_KEY = 'uz3d.look';
 
-export function startOnFoot(ctx: Ctx, crowd: Crowd) {
+export function startOnFoot(ctx: Ctx, crowd: Crowd, ground?: Ground) {
   const { camera } = ctx.stage;
   const player = ctx.use('player');
   const world = ctx.use('world');
@@ -44,9 +45,12 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd) {
   const car = { x: 0, y: 0, z: 0, yaw: 0 };
   const halfWidth = () => fleet.info[player.car].width / 2;
   const own = (): Box => ({ ...car, halfWidth: halfWidth(), halfLength: fleet.info[player.car].length / 2 });
+  // The streamed city brings its ground and walls tile by tile; the prototype is flat and whole.
+  const solid = (boxes: Parameters<typeof city>[2]) =>
+    ground?.solids(boxes) ?? city(world.outlines, world.trunks, boxes);
   /** Without the cars: for the door and the camera. */
-  const walls = city(world.outlines, world.trunks, () => {});
-  const solids = city(world.outlines, world.trunks, (near, x, z) => {
+  const walls = solid(() => {});
+  const solids = solid((near, x, z) => {
     near(own());
     const { matrices, count } = world.cars;
     for (let i = 0; i < count; i++) {
@@ -155,7 +159,7 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd) {
       const spot = doorSpot(player.position.x, player.position.z, player.yaw, halfWidth());
       if (!reachable(walls, player.position.x, player.position.z, spot)) return; // a wall or a tree at the door
       leave();
-      w = walker(spot.x, solids.floor(spot.x, spot.z), spot.z, spot.yaw);
+      w = walker(spot.x, solids.floor(spot.x, spot.z, player.position.y), spot.z, spot.yaw);
       // Added seated, then told to get up.
       me = crowd.add(look, { position: new THREE.Vector3(w.x, w.y, w.z), yaw: w.yaw, action: 'drive' });
       me.action = undefined;
@@ -164,7 +168,8 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd) {
       report();
     } else if (state === 'foot' && me && w.grounded) {
       const spot = doorSpot(car.x, car.z, car.yaw, halfWidth());
-      if (Math.hypot(w.x - spot.x, w.z - spot.z) > 2.5) return;
+      // Not from under the bridge the car stands on, or from the bridge over it.
+      if (Math.hypot(w.x - spot.x, w.z - spot.z) > 2.5 || Math.abs(w.y - car.y) > 2) return;
       Object.assign(w, { x: spot.x, z: spot.z, yaw: spot.yaw, speed: 0, pace: 0 });
       me.action = 'drive';
       wait = crowd.seconds(look.body, 'getin');
@@ -221,7 +226,8 @@ export function startOnFoot(ctx: Ctx, crowd: Crowd) {
       ahead(gaze);
     } else {
       const [x, z] = walls.push(w.x - Math.sin(w.look) * 4, w.z - Math.cos(w.look) * 4, 0.3);
-      want.set(x, w.y + 2.1, z);
+      // Not inside the hill behind.
+      want.set(x, Math.max(w.y + 2.1, solids.floor(x, z, w.y) + 1), z);
       gaze.set(w.x + Math.sin(w.look), w.y + 1.25, w.z + Math.cos(w.look));
     }
     const near = 1 - Math.exp(-dt * 10);
