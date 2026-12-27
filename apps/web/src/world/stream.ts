@@ -13,6 +13,8 @@ import { createUploads } from './upload.ts';
 
 const ASSETS = 'assets/';
 const DRAWN = ['terrain', 'water', 'buildings', 'roads'] as const satisfies Layer[];
+/** The ground first, the flat areas on it next, everything that stands on them after. */
+const ORDER = { terrain: -2, water: -1, buildings: 0, roads: 0 };
 /** Per tier: how early tiles are split, and how much graphics memory the city may hold, bytes. */
 const TIERS = { low: [1, 250e6], mid: [1.3, 600e6], high: [1.6, 1500e6] } as const;
 /** Two vertices and three indices a triangle; a wall's and a road's vertex also says what is drawn there. */
@@ -60,7 +62,14 @@ export async function startStreaming(ctx: Ctx) {
   };
   // Drawn over the ground it lies on.
   Object.assign(materials.roads, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  Object.assign(materials.water, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  // The flat areas lie centimetres apart, too little for the depth buffer from afar: they are painted over the terrain
+  // in the order of the file, lowest first, and leave the depth to the ground.
+  Object.assign(materials.water, {
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+    depthWrite: false,
+  });
   const [detail, budget] = TIERS[quality.tier];
   const exists = (t: TileId) => !!manifest.layers.terrain?.[tileKey(t)];
   const loaded = new Map<string, Loaded>();
@@ -91,6 +100,7 @@ export async function startStreaming(ctx: Ctx) {
         gltf.scene.traverse((o) => {
           if (!(o instanceof THREE.Mesh)) return;
           o.material = materials[layer];
+          o.renderOrder = ORDER[layer];
           o.castShadow = layer === 'buildings' && t.level === 0;
           o.receiveShadow = t.level <= 1;
         });

@@ -34,6 +34,8 @@ export interface Options {
   focus?: () => [x: number, z: number][];
 }
 
+/** Numbers per car in `snapshot`. */
+export const WIDTH = 10;
 /** Distance kept to the car in front when standing, m. */
 const GAP = 2;
 /** Seconds of headway at speed. */
@@ -351,6 +353,20 @@ export class Traffic {
     return zone && zone.from - car.odo < 30 ? zone.side : 0;
   }
 
+  /**
+   * Every car on the road as numbers, `WIDTH` of them each: index, life, model, x, y, z, yaw, speed, braking (0 or 1),
+   * indicator. In the order of the cars.
+   */
+  snapshot(): Float64Array<ArrayBuffer> {
+    const out: number[] = [];
+    for (const [i, car] of this.cars.entries()) {
+      if (!car.on) continue;
+      const { x, y, z, yaw } = this.pose(car);
+      out.push(i, car.life, this.models.indexOf(car.model), x, y, z, yaw, car.speed, +car.braking, this.signal(car));
+    }
+    return Float64Array.from(out);
+  }
+
   private cover(car: Car, odo: number, into: number[]) {
     const { length } = car.model,
       front = this.point(car, odo),
@@ -623,10 +639,10 @@ export class Traffic {
    * A player has been put down here: whoever stands this close starts somewhere else, or would be inside the player's
    * car.
    */
-  vacate(x: number, z: number, radius = 12) {
-    // With somebody else near enough to see, only what would stand inside the car put down goes: the rest stay, not to
+  vacate(x: number, z: number, length = 4.5, radius = 12) {
+    // With somebody else near enough to see, only what would stand inside the vehicle put down goes: the rest stay, not to
     // vanish before their eyes. The one put down is one of the focus.
-    if (this.focus().filter(([px, pz]) => Math.hypot(px - x, pz - z) < 150).length > 1) radius = 2.5;
+    if (this.focus().filter(([px, pz]) => Math.hypot(px - x, pz - z) < 150).length > 1) radius = length / 2 + 0.25;
     for (const car of this.cars) {
       if (!car.on) continue;
       const p = this.pose(car);
