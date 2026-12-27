@@ -524,8 +524,11 @@ async function main() {
   const built = covered([...buildings.map((b) => b.rings), ...treeless(areas)], 2);
   console.log(`Progress: planting trees, elapsed ${elapsed().toFixed(0)} s, ETA about 40 s`);
   const planted = new Map<string, Tree[]>();
+  // Map data reaches past the ground; a tree or a lamp out there would float, and widen the list of tiles.
+  const ground = new Set([...tilesOver(grid, 0)].map(tileKey));
   for (const tree of plant(roads, flat, built, clear(roads))) {
     const key = tileKey(tileAt(tree.x, tree.z));
+    if (!ground.has(key)) continue;
     const list = planted.get(key);
     if (list) list.push(tree);
     else planted.set(key, [tree]);
@@ -548,6 +551,7 @@ async function main() {
   const lit = new Map<string, Lamp[]>();
   for (const lamp of lamps(drawn, flat.lamps ?? [], graph.zebras, open, park)) {
     const key = tileKey(tileAt(lamp.x, lamp.z));
+    if (!ground.has(key)) continue;
     const list = lit.get(key);
     if (list) list.push(lamp);
     else lit.set(key, [lamp]);
