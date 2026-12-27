@@ -757,6 +757,10 @@ export interface GameLootDrop {
   item_id: string | null;
   probability: Numeric;
   updated_at: Generated<Timestamp>;
+  /**
+   * Jadvaldagi butun og'irlik: o'yin shu bilan tortadi, ehtimol shundan hisoblanadi
+   */
+  weight: number | null;
 }
 
 export interface GameLootOpening {
@@ -775,6 +779,10 @@ export interface GameLootOpening {
    * Server urug'i oldindan e'lon qilinmaguncha bo'sh
    */
   server_seed_hash: Generated<string>;
+  /**
+   * Shu ochilishning to'lovi
+   */
+  wallet_entry_id: string | null;
 }
 
 export interface GameMapMarker {
@@ -3172,4 +3180,4 @@ export interface DB {
 }
 
 /** The migration these types were made from. */
-export const SCHEMA = '0011_report_heard';
+export const SCHEMA = '0012_box_weights';

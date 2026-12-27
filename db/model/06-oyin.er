@@ -150,6 +150,8 @@ table loot_drop | Qutidan chiqishi mumkin bo'lgan narsa va ehtimoli
   coin_id >? game.coin
   coin_amount som
   probability num(9,8)!
+  weight int | Jadvaldagi butun og'irlik: o'yin shu bilan tortadi, ehtimol shundan hisoblanadi
+  ck(weight > 0)
   ck(probability > 0 and probability <= 1)
   ck(num_nonnulls(item_id, coin_id) = 1)
 table loot_opening | Quti ochilishi: natija serverda tanlanadi va isbotlanadi
@@ -160,6 +162,7 @@ table loot_opening | Quti ochilishi: natija serverda tanlanadi va isbotlanadi
   server_seed_hash text! ='' | Server urug'i oldindan e'lon qilinmaguncha bo'sh
   roll num(12,11)!
   pool texts | Shu ochilishda chiqishi mumkin bo'lganlar: egasida yo'q ranglar
+  wallet_entry_id >?! game.wallet_entry | Shu ochilishning to'lovi
   -upd
 table vehicle_model | Transport modeli: mashina, mototsikl, avtobus, vertolyot
   code text! uk
