@@ -1271,5 +1271,94 @@
         "date": "2026-12-27"
       }
     ]
+  },
+  "lm-metro-navoiy": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Alisher Navoiy bekati",
+      "ru": "Станция метро «Алишер Навоий»",
+      "en": "Alisher Navoiy metro station"
+    },
+    "make": "metro-navoiy",
+    "part": "hall",
+    "budget": [30000],
+    "texture": 1024,
+    "towers": [[-54, 9]],
+    "clock": {
+      "height": 6.7,
+      "out": 0.272,
+      "radius": 0.2
+    },
+    "silent": true,
+    "at": [-2121.1, -959.3],
+    "heading": -94.9,
+    "ground": -14.3,
+    "replaces": [],
+    "source": [
+      {
+        "title": "Alisher Navoiy station (own model, pipeline/assets/make/metro-navoiy.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Platform line and entrances: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      },
+      {
+        "title": "Alisher Navoiy metro bekati.jpg",
+        "author": "ShNajimova",
+        "url": "https://commons.wikimedia.org/wiki/File:Alisher_Navoiy_metro_bekati.jpg",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Alisher Navoiy station on Uzbekistan Line of Tashkent Metro in Tashkent Uzbekistan.jpg",
+        "author": "Tim Adams",
+        "url": "https://commons.wikimedia.org/wiki/File:Alisher_Navoiy_station_on_Uzbekistan_Line_of_Tashkent_Metro_in_Tashkent_Uzbekistan.jpg",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Metrostation Alisher Navoiy in Taschkent 1.jpg",
+        "author": "Schokifaktor",
+        "url": "https://commons.wikimedia.org/wiki/File:Metrostation_Alisher_Navoiy_in_Taschkent_1.jpg",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Metrostation Alisher Navoiy in Taschkent 2.jpg",
+        "author": "Schokifaktor",
+        "url": "https://commons.wikimedia.org/wiki/File:Metrostation_Alisher_Navoiy_in_Taschkent_2.jpg",
+        "date": "2026-12-27"
+      }
+    ]
+  },
+  "lm-metro-navoiy-kirish": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Alisher Navoiy bekatiga kiriş",
+      "ru": "Вход на станцию «Алишер Навоий»",
+      "en": "Alisher Navoiy station entrance"
+    },
+    "make": "metro-navoiy",
+    "part": "street",
+    "budget": [1500],
+    "texture": 256,
+    "at": [-2143.2, -1013.4],
+    "heading": 85.1,
+    "ground": -6.1,
+    "replaces": [],
+    "source": [
+      {
+        "title": "Alisher Navoiy station (own model, pipeline/assets/make/metro-navoiy.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Platform line and entrances: OpenStreetMap, extract of 2026-12-25",
+        "author": "OpenStreetMap contributors",
+        "url": "https://www.openstreetmap.org/copyright",
+        "date": "2026-12-25"
+      }
+    ]
   }
 }
