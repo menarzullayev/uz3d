@@ -86,6 +86,10 @@ const TERRAIN = 0x0002ffff,
   UNDER = 0x0001fffd,
   FIT = 0x0001fff9;
 
+/** Height of the body origin of a vehicle above the road at standstill: what a position sent to others includes. */
+export const rideOf = (model: VehicleKey) => rideFor(VEHICLES[model].wheel);
+const rideFor = (wheel: number) => 0.05 + REST - SAG + wheel;
+
 const trafficHalf = (L: Level, k: number): [number, number, number] =>
   L.trafficSize ? [L.trafficSize[3 * k], L.trafficSize[3 * k + 1], L.trafficSize[3 * k + 2]] : [0.86, 1.5, 2.15];
 
@@ -313,7 +317,7 @@ export async function drivingPhysics(L: Level, model: VehicleKey = 'cobalt'): Pr
   const make = (v: Vehicle) => {
     const { mass, wheel, track, axles } = v.spec,
       [long, wide, high] = v.spec.size,
-      ride = 0.05 + REST - SAG + wheel,
+      ride = rideFor(wheel),
       half = (high - wheel) / 2, // the body starts one wheel radius above the road
       body = w.createRigidBody(
         RAPIER.RigidBodyDesc.dynamic().setCanSleep(false).setCcdEnabled(true).setAngularDamping(0.25),

@@ -154,6 +154,8 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
   });
 
   const keys = new Set<string>();
+  /** Headlights and indicators, switched by keys; the brake lamp follows the pedal. */
+  let lamps = 0;
   addEventListener('keydown', (e) => {
     const k = KEYS[e.code];
     if (k) {
@@ -162,6 +164,11 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
     }
     if (e.code === 'KeyR') reset();
     if (e.code === 'KeyC') view = (view + 1) % 3;
+    if (e.repeat || player.onFoot) return;
+    if (e.code === 'KeyL') lamps ^= Flag.Lights;
+    // One indicator at a time.
+    if (e.code === 'KeyQ') lamps = (lamps & ~Flag.Right) ^ Flag.Left;
+    if (e.code === 'KeyE') lamps = (lamps & ~Flag.Left) ^ Flag.Right;
   });
   addEventListener('keyup', (e) => keys.delete(KEYS[e.code]));
   addEventListener('blur', () => keys.clear());
@@ -203,7 +210,7 @@ export async function startDriving(ctx: Ctx, world: World, fleet: Fleet) {
     fleet.drive(pose, physics.ride);
     player.gas = input.gas - input.brake;
     player.steer = input.steer;
-    player.flags = input.brake && pose.speed > 0.5 ? Flag.Brake : 0;
+    player.flags = lamps | (input.brake && pose.speed > 0.5 ? Flag.Brake : 0);
     player.position.set(x, y, z);
     player.speed = pose.speed;
     player.yaw = Math.atan2(2 * (q[0] * q[2] + q[3] * q[1]), 1 - 2 * (q[0] ** 2 + q[1] ** 2));
