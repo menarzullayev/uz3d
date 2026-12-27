@@ -82,7 +82,7 @@ export function covered(shapes: number[][][], margin: number) {
 }
 
 /**
- * `built` says that a house or water is there, `free` that no carriageway is. Mapped trees stand where they were seen;
+ * `built` says that a house, water, a pitch or a car park is there, `free` that no carriageway is. Mapped trees stand where they were seen;
  * the others only where both allow.
  */
 export function plant(
@@ -92,16 +92,18 @@ export function plant(
   free: (x: number, z: number) => boolean,
 ): Tree[] {
   const trees: Tree[] = [];
-  const taken = new Map<string, number[]>();
+  const taken = new Map<string, Tree[]>();
   const add = (x: number, z: number, species: number) => {
     const [cx, cz] = [Math.floor(x / CROWD), Math.floor(z / CROWD)];
     for (let dx = -1; dx <= 1; dx++)
-      for (let dz = -1; dz <= 1; dz++) {
-        const near = taken.get(`${cx + dx},${cz + dz}`);
-        if (near && Math.hypot(near[0] - x, near[1] - z) < CROWD) return;
-      }
-    taken.set(`${cx},${cz}`, [x, z]);
-    trees.push({ x, z, species });
+      for (let dz = -1; dz <= 1; dz++)
+        if (taken.get(`${cx + dx},${cz + dz}`)?.some((t) => Math.hypot(t.x - x, t.z - z) < CROWD)) return;
+    const tree = { x, z, species };
+    const key = `${cx},${cz}`;
+    const here = taken.get(key);
+    if (here) here.push(tree);
+    else taken.set(key, [tree]);
+    trees.push(tree);
   };
   const open = (x: number, z: number, species: number) => {
     if (free(x, z) && !built(x, z)) add(x, z, species);

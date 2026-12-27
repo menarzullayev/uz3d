@@ -82,3 +82,9 @@ test('parks are scattered over, mapped trees stay, and nothing crowds', () => {
     'the same city every time',
   );
 });
+
+test('a tree does not forget the others of its square metres', () => {
+  const none = () => false;
+  const trees = plant([], { areas: [], trees: [0.1, 0.1, 3.9, 3.9, 0.2, 0.2] }, none, () => true);
+  assert.equal(trees.length, 2);
+});
