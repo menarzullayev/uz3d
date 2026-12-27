@@ -1,6 +1,6 @@
 import { inOrder } from '@uz3d/core';
 import { createClock } from './engine/clock.ts';
-import { createCtx, type Feature, startAll } from './engine/feature.ts';
+import { createCtx, createFrames, type Feature, startAll } from './engine/feature.ts';
 import { createPace } from './engine/pace.ts';
 import { chooseTier, createStage } from './engine/stage.ts';
 
@@ -26,6 +26,7 @@ try {
   wait.hidden = true;
   // A computer that is slow for a moment should not blur the picture; phones may.
   const pace = stage.quality.tier === 'high' ? undefined : createPace();
+  const frame = createFrames();
   let last = 0;
   stage.renderer.setAnimationLoop((t: number) => {
     const dt = Math.min((t - (last || t)) / 1000, 0.1);
@@ -33,7 +34,7 @@ try {
     if (sharpness) stage.sharpen(sharpness);
     last = t;
     clock.frame(t);
-    for (const f of started.running) f.update?.(dt, ctx);
+    frame(started.running, dt, ctx);
     stage.render();
   });
   if (import.meta.env.DEV || params.has('debug')) Object.assign(window, { uz3d: ctx });
