@@ -383,10 +383,8 @@ export async function startServer(o: Options) {
         for (const b of world.near(player.body)) {
           const other = players.get(b.id);
           const to = other?.getUserData().player;
-          if (other && to && hears(to)) {
-            other.send(packet, true);
-            heard.add(to.account);
-          }
+          // one who reads too slowly is not sent it, and so has not heard it
+          if (other && to && hears(to) && other.send(packet, true) !== DROPPED) heard.add(to.account);
         }
         return;
       }

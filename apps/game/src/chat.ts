@@ -9,7 +9,9 @@ const LONGEST = 200;
 // careless, not somebody who spells a number out or sends it in two lines.
 const PRIVATE = [
   /[^\s@]+@[^\s@]+\.\p{L}{2,}/gu,
-  /(?:https?:\/\/|www\.)\S+/giu,
+  /(?:[a-z][a-z0-9+.-]*:\/\/|www\.)\S+/giu,
+  // any name with a path, whatever it ends in
+  /(?<![\p{L}\p{N}])[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}\/\S*/gu,
   // no `.biz` or `.top`: they are words here, and a full stop with no space after it is common
   /(?<![\p{L}\p{N}])[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.(?:com|net|org|uz|ru|su|kz|me|io|gg|ly|tv|info|xyz|app|dev|online|site|shop|link|page|club|pro)(?![\p{L}\p{N}])(?:\/\S*)?/giu,
   /@[\p{L}\p{N}_.]+/gu,
@@ -18,10 +20,15 @@ const PRIVATE = [
 
 /** As others may hear it; empty when nothing is left. */
 export function fit(text: string): string {
-  let s = text
-    .normalize('NFKC')
-    // signs that turn the direction or are not seen at all; the one that keeps an emoji in colour stays
-    .replace(/(?!\u{FE0F})[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cs}\p{Co}\p{Cn}\u{2800}]/gu, '')
+  // cut first: some signs grow many times when written out, and the patterns below are slow on long text
+  let s = [...text.normalize('NFKC')]
+    .slice(0, 300)
+    .join('')
+    // signs that turn the direction or are not seen at all; the one that keeps an emoji in colour stays, after one only
+    .replace(
+      /(?<!\p{Extended_Pictographic})\u{FE0F}|(?!\u{FE0F})[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cs}\p{Co}\p{Cn}\u{2800}]/gu,
+      '',
+    )
     .replace(/[\s\p{Cc}]+/gu, ' ');
   for (const p of PRIVATE) s = s.replace(p, '•••');
   return [...s.trim()].slice(0, LONGEST).join('').trim();
