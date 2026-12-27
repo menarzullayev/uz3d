@@ -31,6 +31,8 @@ function CityMap({ lang, streets, car, waypoint, been, travel, onClose }: Props)
   const [typed, setTyped] = useState('');
   const [target, setTarget] = useState(waypoint.target);
   const [here, setHere] = useState(false);
+  // the row that was chosen: a place beside the road moves the mark to the road, off its own point
+  const [picked, setPicked] = useState<string>();
   const canvas = useRef<HTMLCanvasElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const choice = useRef<HTMLDivElement>(null);
@@ -60,7 +62,7 @@ function CityMap({ lang, streets, car, waypoint, been, travel, onClose }: Props)
       metres: p.metres,
     })),
     ...findCity(city ?? [], typed, car.x, car.z, inside).map((p) => ({
-      key: `${p.kind} ${p.x} ${p.z}`,
+      key: `${p.kind} ${p.name} ${p.x} ${p.z}`,
       name: p.name,
       note: t(`map.kind.${p.kind}`),
       x: p.x,
@@ -73,6 +75,7 @@ function CityMap({ lang, streets, car, waypoint, been, travel, onClose }: Props)
     const stands = waypoint.set(spot, car.x, car.z, reach);
     setTarget(waypoint.target);
     setHere(spot !== undefined && !stands);
+    setPicked(undefined);
   };
   const chosen = (p: { x: number; z: number }) => target?.[0] === p.x && target[1] === p.z;
   // the chosen sight or station, when it is far enough to be taken there for a fare
@@ -217,6 +220,7 @@ function CityMap({ lang, streets, car, waypoint, been, travel, onClose }: Props)
             e.preventDefault();
             if (!rows[0]) return;
             mark([rows[0].x, rows[0].z], rows[0].reach);
+            setPicked(rows[0].key);
             setView(centred(view, rows[0].x, rows[0].z, box));
           }}
         >
@@ -323,9 +327,10 @@ function CityMap({ lang, streets, car, waypoint, been, travel, onClose }: Props)
             <li key={p.key}>
               <button
                 type="button"
-                aria-pressed={chosen(p)}
+                aria-pressed={picked ? picked === p.key : chosen(p)}
                 onClick={() => {
                   mark([p.x, p.z], p.reach);
+                  setPicked(p.key);
                   setView(centred(view, p.x, p.z, box));
                 }}
               >
