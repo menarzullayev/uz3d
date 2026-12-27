@@ -30,7 +30,12 @@ function site(t) {
   const read = (file) => fs.readFileSync(path.join(base, 'aktivlar', file), 'utf8');
   const live = () => JSON.parse(read('city/manifest.json')).version;
   const folders = () => fs.readdirSync(path.join(base, 'aktivlar/city')).filter((f) => f.startsWith('tas-'));
-  return { base, write, publish, read, live, folders };
+  /** Sets a published city's folder that many hours back. */
+  const age = (name, hours) => {
+    const then = new Date(Date.now() - hours * 3_600_000);
+    fs.utimesSync(path.join(base, 'aktivlar/city', name), then, then);
+  };
+  return { base, write, publish, read, live, folders, age };
 }
 
 test('the city is published under a name made of its content: the same name never means other files', (t) => {
@@ -48,7 +53,7 @@ test('the city is published under a name made of its content: the same name neve
   assert.equal(fs.existsSync(path.join(s.base, 'incoming')), false);
 });
 
-test('only the city in use and the one before it are kept; other files are replaced', (t) => {
+test('a replaced city stays for a day, for the tabs still open on it; other files are replaced', (t) => {
   const s = site(t);
   s.publish('tas-260101-1', 'one', 'old car');
   const one = s.live();
@@ -59,10 +64,49 @@ test('only the city in use and the one before it are kept; other files are repla
   const two = s.live();
   assert.equal(s.read('cars/a.glb'), 'new car');
   s.publish('tas-260103-1', 'three');
-  assert.deepEqual(s.folders().sort(), [two, s.live()].sort(), one);
-  // the same city sent again changes nothing, and the one before it stays
+  const three = s.live();
+  assert.deepEqual(s.folders().sort(), [one, two, three].sort(), 'a tab open on the first still gets its tiles');
+  // a day after it stopped being named, it goes
+  s.age(one, 25);
   s.publish('tas-260103-1', 'three');
-  assert.deepEqual(s.folders().sort(), [two, s.live()].sort());
+  assert.deepEqual(s.folders().sort(), [two, three].sort());
+});
+
+test('the day is counted from when a city stops being the named one, not from when it was built', (t) => {
+  const s = site(t);
+  s.publish('tas-260101-1', 'one');
+  const one = s.live();
+  // live for a month: the upload keeps the time the files were built at
+  s.age(one, 30 * 24);
+  s.publish('tas-260102-1', 'two');
+  assert.ok(s.folders().includes(one));
+});
+
+test('one upload at a time: a second one is turned away before it touches the first', (t) => {
+  if (spawnSync('flock', ['--version']).status !== 0) return t.skip('no flock here; CI and the server have it');
+  const s = site(t);
+  // the upload as `staging.mjs assets` sends it
+  s.write('from/city/manifest.json', JSON.stringify({ format: 1, version: 'tas-260101-1' }));
+  s.write('from/city/tas-260101-1/logic/1_2.json', 'one');
+  const args = ['-C', path.join(s.base, 'from'), 'city', '-C', import.meta.dirname, 'publish.py'];
+  const upload = spawnSync('tar', ['-cf', '-', ...args], { maxBuffer: 1 << 20 }).stdout;
+  const receive = fs.readFileSync(path.join(import.meta.dirname, 'receive.sh'), 'utf8');
+  assert.doesNotMatch(receive, /'/, 'staging.mjs sends it inside single quotes');
+  const run = (...front) =>
+    spawnSync(front[0], [...front.slice(1), 'sh', '-c', receive, 'receive', s.base, `${s.base}/incoming-2`], {
+      input: upload,
+      encoding: 'utf8',
+    });
+  s.write('incoming-1/half', 'of the upload that is running');
+  const second = run('flock', path.join(s.base, 'assets.lock'));
+  assert.notEqual(second.status, 0);
+  assert.match(second.stderr, /another upload is running/);
+  assert.equal(fs.existsSync(path.join(s.base, 'incoming-1/half')), true);
+  const alone = run('env');
+  assert.equal(alone.status, 0, alone.stderr);
+  assert.match(s.live(), /^tas-260101-1-[0-9a-f]{8}$/);
+  assert.equal(fs.existsSync(path.join(s.base, 'incoming-1')), false, 'what a failed run left is cleared');
+  assert.equal(fs.existsSync(path.join(s.base, 'aktivlar/publish.py')), false);
 });
 
 test('an upload that did not arrive whole leaves the site as it was', (t) => {
