@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  Flag,
+  Gesture,
+  gestureOf,
   MAX_SEEN,
   readInput,
   readSlow,
@@ -69,4 +72,11 @@ test('slow messages are validated, not trusted', () => {
   assert.equal(readSlow(slowFromClient, new Uint8Array([3, 123]).buffer), undefined);
   assert.equal(readSlow(slowFromClient, new ArrayBuffer(20000)), undefined);
   assert.equal(readSlow(slowFromClient, writeSlow({ type: 'gone', ids: [1] })), undefined);
+});
+
+test('a gesture is read only from people on foot, and never as a lamp of a car', () => {
+  assert.equal(gestureOf(Flag.OnFoot | Flag.Air | Gesture.Dance), Gesture.Dance);
+  assert.equal(gestureOf(Flag.OnFoot | Flag.Talking), Gesture.None);
+  assert.equal(gestureOf(Flag.Lights | Flag.Brake), Gesture.None, 'a car with its lamps on does not dance');
+  for (const g of Object.values(Gesture)) assert.ok(g < Flag.OnFoot);
 });
