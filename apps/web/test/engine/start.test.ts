@@ -4,6 +4,8 @@ import { inOrder } from '@uz3d/core';
 import { type Ctx, type Feature, startAll } from '../../src/engine/feature.ts';
 
 const ctx = {} as Ctx;
+/** Only against waiting for ever when `startAll` is broken. */
+const HANG = { timeout: 10_000 };
 /** Steps that end when the test says so: nothing here goes by the clock, which a busy computer stretches. */
 function stage() {
   const log: string[] = [];
@@ -22,11 +24,11 @@ function stage() {
     done();
     await settle();
   };
-  return { log, step, feature, end };
+  return { log, step, feature, end, settle };
 }
 const names = (list: Feature[]) => list.map((f) => f.name);
 
-test('what does not depend on each other starts side by side, the rest in order', async () => {
+test('what does not depend on each other starts side by side, the rest in order', HANG, async () => {
   const { log, feature, end } = stage();
   const all = startAll(
     inOrder([feature('c', { after: ['a', 'b'] }), feature('a'), feature('b'), feature('d', { after: ['b'] })]),
@@ -41,13 +43,14 @@ test('what does not depend on each other starts side by side, the rest in order'
   assert.deepEqual(names((await all).running), ['a', 'b', 'c', 'd'], 'updates keep the order');
 });
 
-test('files are fetched at once, but nobody starts before what it needs', async () => {
-  const { log, step, feature, end } = stage();
+test('files are fetched at once, but nobody starts before what it needs', HANG, async () => {
+  const { log, step, feature, end, settle } = stage();
   const all = startAll(
     [feature('a', { load: step('load a') }), feature('b', { after: ['a'], load: step('load b') })],
     ctx,
   );
-  assert.deepEqual(log, ['load a', 'load b']);
+  await settle();
+  assert.deepEqual(log, ['load a', 'load b'], 'nobody starts before its own files are there');
   await end('load a');
   await end('a');
   assert.deepEqual(log, ['load a', 'load b', 'a'], 'b waits for its own files too');
@@ -56,7 +59,7 @@ test('files are fetched at once, but nobody starts before what it needs', async 
   assert.deepEqual(names((await all).running), ['a', 'b']);
 });
 
-test('the first picture does not wait for the late ones, and a broken one does not stop the game', async (t) => {
+test('the first picture does not wait for the late ones, and a broken one does not stop the game', HANG, async (t) => {
   const said = t.mock.method(console, 'error', () => {});
   const { feature, end } = stage();
   const all = startAll(
@@ -76,7 +79,7 @@ test('the first picture does not wait for the late ones, and a broken one does n
   assert.match(String(said.mock.calls[0].arguments[0]), /broken/);
 });
 
-test('a needed one that fails is an error, and so is waiting for a late one', async () => {
+test('a needed one that fails is an error, and so is waiting for a late one', HANG, async () => {
   const broken = stage().feature('cars', { load: () => Promise.reject(new Error('no cars')) });
   await assert.rejects(startAll([broken, stage().feature('net', { after: ['cars'] })], ctx), /no cars/);
   await assert.rejects(
