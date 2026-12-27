@@ -278,6 +278,8 @@ test('every loop, from the first place to a sold building, with every soum accou
   const fare = await ask({ type: 'travel', code: 'amir-temur' }, 'money');
   assert.ok(fare.reason === 'travel' && fare.delta < 0, `${fare.reason} ${fare.delta}`);
   // It sets the car down somewhere on the streets by the square: a client goes on from where the server put it.
+  const off = Math.hypot(bot.body().x - square.x, bot.body().z - square.z);
+  assert.ok(off <= Math.max(square.reach, 100) + 1, `travel sets the car down by the square, not ${off} m off`);
   Object.assign(bot.car, { x: bot.body().x, z: bot.body().z });
 
   // Property: drive out to the house and buy it.
