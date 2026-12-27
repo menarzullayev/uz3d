@@ -54,3 +54,32 @@ test('road logic carries heights, and rules of a node stand beside its roads und
   assert.deepEqual(east.turns, [['7:c7.0.1:2', '2', '8:2:3', 'no']]);
   assert.deepEqual(east.signals, ['2']);
 });
+
+test('a rule names the piece that touches its node, and on a ring the one a car arrives by', () => {
+  const road = (id: string, a: string, b: string, line: number[], lanes = [1, 1]) => {
+    const y = line.filter((_, i) => i % 2).map(() => 0);
+    return { id, a, b, line, y, width: 6, lanes, kind: 'residential', speed: 30 } as unknown as Road;
+  };
+  // All three cross the border of two tiles, so each is cut into pieces.
+  const ring = (z: number) => [250, z, 264, z, 264, z + 20, 250, z + 20, 250, z];
+  const roads = [
+    road('7:0', '1', '2', [240, 10, 250, 10, 264, 10]),
+    road('8:0', '5', '2', [250, 40, 240, 40]),
+    road('9:0', '5', '5', ring(40), [1, 0]),
+    road('6:0', '4', '4', ring(80), [0, 1]),
+  ];
+  const turns: Parameters<typeof logicTiles>[2]['turns'] = [
+    ['7:0', '1', '7:0', 'no'],
+    ['9:0', '5', '8:0', 'no'],
+    ['8:0', '5', '9:0', 'only'],
+    ['6:0', '4', '6:0', 'only'],
+  ];
+  const tile = logicTiles(roads, [], { turns, signals: [] }).get('0/0_0');
+  assert.ok(tile);
+  assert.deepEqual(tile.turns.map((t) => t.join(' ')).sort(), [
+    '6:4:c6.0.3 4 6:c6.0.3:4 only',
+    '7:1:c7.0.1 1 7:1:c7.0.1 no',
+    '8:5:2 5 9:5:c9.0.3 only',
+    '9:c9.0.3:5 5 8:5:2 no',
+  ]);
+});
