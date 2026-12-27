@@ -51,6 +51,8 @@ export function startOnFoot(
   /** Whatever else one may walk into round a place. */
   furniture?: (near: (b: Box) => void, x: number, z: number) => void,
   places: Place[] = [],
+  /** Whether children play near a place: no gesture is made there. */
+  children?: (x: number, z: number) => boolean,
 ) {
   const { camera } = ctx.stage;
   const player = ctx.use('player');
@@ -169,6 +171,7 @@ export function startOnFoot(
   let gesture = 0;
   function gesticulate(next: number) {
     if (state !== 'foot' || !me || (next && !w.grounded)) return;
+    if (next && children?.(player.position.x, player.position.z)) return;
     gesture = next;
     me.action = GESTURES[next];
     wave.textContent = PICTURES[next];
@@ -368,7 +371,8 @@ export function startOnFoot(
       const keys = Object.fromEntries(Object.values(KEYS).map((k) => [k, held.has(k)])) as unknown as Keys;
       walk(w, keys, inside?.solids ?? solids, dt);
       // Walking off ends it, and so does the end of the bow.
-      if (gesture && (keys.forward || keys.back || keys.jump || !me.action)) gesticulate(0);
+      const beside = gesture && children?.(player.position.x, player.position.z);
+      if (gesture && (keys.forward || keys.back || keys.jump || !me.action || beside)) gesticulate(0);
     } else if ((wait -= dt) <= 0) {
       if (state === 'entering') return seat();
       state = 'foot';

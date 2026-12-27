@@ -149,6 +149,46 @@ const data = (width: number, height: number) => {
   return t;
 };
 
+/** How much larger a child's head is than a shrunken grown-up's would be. */
+const HEAD_GROW = 1.3;
+/** The number a vertex colour carries for skin or hair. */
+const region = (name: (typeof REGIONS)[number]) => REGIONS.indexOf(name) + 1;
+
+/** A child is a grown body made smaller, less what a grown-up has and a child has not: the head is larger for the body,
+ * a boy has no beard, a girl is straight in front. Nothing when there is nothing to change. `height` of the body. */
+export function childShape(
+  g: THREE.BufferGeometry,
+  height: number,
+  body: Look['body'],
+): THREE.BufferGeometry | undefined {
+  const neck = height * 0.85;
+  const from = g.getAttribute('position');
+  const tint = g.getAttribute('tint');
+  /** How deep she is below the chest: nothing in front of the chest goes further. */
+  let waist = Number.NEGATIVE_INFINITY;
+  if (body === 'f')
+    for (let i = 0; i < from.count; i++)
+      if (from.getY(i) > height * 0.5 && from.getY(i) < height * 0.68) waist = Math.max(waist, from.getZ(i));
+  let out: THREE.BufferGeometry | undefined;
+  const own = (name: string) => (out ??= g.clone()).getAttribute(name);
+  for (let i = 0; i < from.count; i++) {
+    const [x, y, z] = [from.getX(i), from.getY(i), from.getZ(i)];
+    // Out to the sides at neck height are shoulders and sleeves, not head or hat.
+    if (y > neck && Math.hypot(x, z) <= height * 0.095) {
+      // Over the first centimetres the head widens bit by bit, so that the neck is not torn.
+      const k = 1 + (HEAD_GROW - 1) * Math.min(1, (y - neck) / (height * 0.04));
+      own('position').setXYZ(i, x * k, neck + (y - neck) * k, z * k);
+      // Below the nose and in front, a man's hair is his beard.
+      const beard = body === 'm' && tint && y < height * 0.915 && z > 0.02;
+      if (beard && Math.round(tint.getW(i) * 255) === region('hair'))
+        own('tint').setXYZW(i, 0.5, tint.getY(i), tint.getZ(i), region('skin') / 255);
+    } else if (z > waist && y >= height * 0.68 && y < height * 0.8 && Math.abs(x) < height * 0.1 && body === 'f') {
+      own('position').setZ(i, waist);
+    }
+  }
+  return out;
+}
+
 export interface Model {
   /** Meshes by name (`m_body_0`, `f_romol_2`, ...) with position, normal, tint, skinIndex, skinWeight. */
   geometries: Map<string, THREE.BufferGeometry>;
@@ -223,9 +263,22 @@ export function createCrowd(
         for (let i = 0; i < weights.count; i++) weights.setXYZW(i, 1, 0, 0, 0);
       }
 
+  // The children's shapes. Made after the weights above, which they take over.
+  const all = new Map(geometries);
+  for (const body of ['m', 'f'] as const) {
+    const grown = geometries.get(`${body}_body_0`);
+    if (!grown) continue;
+    grown.computeBoundingBox();
+    const height = grown.boundingBox!.max.y;
+    for (const [name, g] of geometries) {
+      const child = name.startsWith(`${body}_`) ? childShape(g, height, body) : undefined;
+      if (child) all.set(`child_${name}`, child);
+    }
+  }
+
   let V = 0;
   let I = 0;
-  for (const g of geometries.values()) {
+  for (const g of all.values()) {
     V += g.getAttribute('position').count;
     I += g.getIndex()!.count;
   }
@@ -237,9 +290,10 @@ export function createCrowd(
   mesh.castShadow = tier !== 'low';
   mesh.sortObjects = false;
   mesh.frustumCulled = false; // every instance is culled on its own
-  const ids = new Map([...geometries].map(([n, g]) => [n, mesh.addGeometry(g)]));
+  const ids = new Map([...all].map(([n, g]) => [n, mesh.addGeometry(g)]));
   const geometry = (name: string, lod: number) => {
-    const id = ids.get(`${name}_${lod}`);
+    // A garment with nothing to change is the same on a child.
+    const id = ids.get(`${name}_${lod}`) ?? ids.get(`${name.replace(/^child_/, '')}_${lod}`);
     if (id === undefined) throw new Error(`people.glb has no mesh ${name}_${lod}`);
     return id;
   };
@@ -267,7 +321,8 @@ export function createCrowd(
     stats: { people: 0, drawn: 0, near: 0 },
     add(look: Look, at: Partial<Person> = {}): Person {
       if (people.size === capacity) throw new Error(`the crowd is full: ${capacity} people`);
-      const part = (name: string, list: number[]) => {
+      const part = (of: string, list: number[]) => {
+        const name = look.child ? `child_${of}` : of;
         const id = mesh.addInstance(geometry(name, 2));
         paint(id, list);
         mesh.setVisibleAt(id, false);
@@ -328,8 +383,9 @@ export function createCrowd(
           p.lod = lod;
         }
         // Also those out of sight move on, so that an action ends whether anyone watches or not.
-        if (advance(p.motion, clips, p.look.body, p.speed, p.onPhone, fps, dt, p.action, p.airborne))
-          p.action = undefined;
+        // Short legs: for its size a child goes faster than its speed says.
+        const pace = p.look.child ? p.speed / p.look.scale : p.speed;
+        if (advance(p.motion, clips, p.look.body, pace, p.onPhone, fps, dt, p.action, p.airborne)) p.action = undefined;
         if (lod < 0) continue;
         drawn++;
         const frame = rows(p.motion, clips, p.look.body);

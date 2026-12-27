@@ -39,6 +39,14 @@ function beside(x: number, z: number, m: Mover, keep: number, ahead: number): [n
   return [m.x + along * fx + across * fz, m.z + along * fz - across * fx];
 }
 
+/** Whether the place is in the box, or in the way it is about to take: `beside` would move it. */
+const blocked = (x: number, z: number, m: Mover, keep: number, ahead: number) => {
+  const [bx, bz] = beside(x, z, m, keep, ahead);
+  return bx !== x || bz !== z;
+};
+/** Whether somebody there is inside a car, or too close to somebody on foot. */
+export const inCar = (x: number, z: number, movers: Mover[]) => movers.some((m) => blocked(x, z, m, BODY, 0));
+
 type Point = readonly [number, number];
 const dist = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
@@ -91,7 +99,7 @@ function round(from: Point, to: Point, m: Mover): Point {
 export function giveWay(from: { x: number; z: number }, to: { x: number; z: number }, movers: Mover[], dt: number) {
   let { x, z } = to;
   const coming = (at: { x: number; z: number }) =>
-    movers.some((m) => Math.abs(m.speed) > 0.5 && beside(at.x, at.z, m, BODY + ROOM, AHEAD)[0] !== at.x);
+    movers.some((m) => Math.abs(m.speed) > 0.5 && blocked(at.x, at.z, m, BODY + ROOM, AHEAD));
   // Somebody is coming there: wait here until it has passed.
   if (coming(to)) ({ x, z } = from);
   const hurry = coming(from) ? TROT : BRISK;

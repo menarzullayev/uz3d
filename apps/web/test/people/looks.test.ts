@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as THREE from 'three';
+import { childShape } from '../../src/people/crowd.ts';
 import { isWinter, lookFor } from '../../src/people/looks.ts';
 
 const SEEDS = 1000;
@@ -34,4 +36,51 @@ test('isWinter follows Tashkent months (UTC+5)', () => {
   // 1 March 00:00 in Tashkent is 29 February 19:00 UTC.
   assert.equal(isWinter(Date.UTC(2028, 1, 29, 19, 0)), false);
   assert.equal(isWinter(Date.UTC(2027, 6, 1)), false);
+});
+
+/** Vertices as [x, y, z, region]: 1 skin, 2 hair. */
+function mesh(...vertices: number[][]) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute(
+      vertices.flatMap((v) => v.slice(0, 3)),
+      3,
+    ),
+  );
+  const tint = new Uint8Array(vertices.flatMap((v) => [100, 0, 0, v[3] ?? 0]));
+  g.setAttribute('tint', new THREE.BufferAttribute(tint, 4, true));
+  return g;
+}
+
+test('a child’s head is larger for its body; hands and sleeves are left as they are', () => {
+  // A hand, a cheek, the crown, and the top of a sleeve out at neck height.
+  const g = mesh([0.2, 1, 0], [0.1, 1.7, 0.1], [0, 1.75, 0], [0.5, 1.55, 0]);
+  const out = childShape(g, 1.75, 'm')!.getAttribute('position');
+  assert.deepEqual([out.getX(0), out.getY(0)], [g.getAttribute('position').getX(0), 1]);
+  assert.ok(out.getX(1) > 0.125 && out.getY(2) > 1.8);
+  assert.deepEqual([out.getX(3), out.getY(3)], [0.5, g.getAttribute('position').getY(3)]);
+  assert.equal(childShape(mesh([0.2, 1, 0]), 1.75, 'm'), undefined);
+});
+
+test('a boy has no beard, and keeps the hair on his head', () => {
+  // The chin, the top of the head in front, the nape.
+  const g = mesh([0, 1.55, 0.09, 2], [0, 1.72, 0.08, 2], [0, 1.55, -0.09, 2]);
+  const tint = childShape(g, 1.75, 'm')!.getAttribute('tint');
+  assert.deepEqual(
+    [0, 1, 2].map((i) => Math.round(tint.getW(i) * 255)),
+    [1, 2, 2],
+  );
+  assert.equal(Math.round(g.getAttribute('tint').getW(0) * 255), 2, 'the grown man keeps his');
+});
+
+test('a girl is straight in front', () => {
+  // The waist, the chest, and the back behind it.
+  const g = mesh([0, 1.1, 0.1], [0.08, 1.3, 0.13], [0.08, 1.3, -0.13]);
+  const out = childShape(g, 1.75, 'f')!.getAttribute('position');
+  assert.deepEqual(
+    [out.getZ(1), out.getZ(2)],
+    [g.getAttribute('position').getZ(0), g.getAttribute('position').getZ(2)],
+  );
+  assert.equal(childShape(g, 1.75, 'm'), undefined);
 });
