@@ -91,8 +91,8 @@ export const tileLogic = z
     water: z.array(flat).optional(),
     /**
      * The mahallas' yard walls, gates and fences: open lines [x, z, x, z, ...] that stand on the ground, `height` metres
-     * high; `kind` 1 is a fence, 2 a closed gate (who walks passes it, a car does not), without it a wall. Each in the
-     * one tile that holds its middle. Missing in older cities, and gates are not marked before city -20.
+     * high; `kind` 1 is a fence, without it a wall or a gate. Each in the one tile that holds its middle. Missing in older
+     * cities.
      */
     walls: z.array(z.object({ line: flat, height: z.number(), kind: z.number().int().optional() })).optional(),
     /** Ground heights on a 17 x 17 grid, row by row from the north-west corner. */
