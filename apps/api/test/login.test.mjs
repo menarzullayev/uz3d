@@ -357,6 +357,10 @@ test("the menus' account service: sign in keeps the guest, sign out, the other a
   assert.equal((await call('/me', { method: 'GET', token: second })).status, 401);
   await menu.logout();
   await tickets(url, kept, fetch, locks)();
+  // what one session was told is not held against the next one: it is warned first
+  assert.deepEqual(await google('menu-player'), { ok: false, why: 'other-account' });
+  await menu.logout();
+  await tickets(url, kept, fetch, locks)();
   // the game makes a guest right after a sign-out, so signing out first never gets there: pressing again does
   assert.deepEqual(await google('menu-player'), { ok: false, why: 'other-account' });
   const left = kept.get();
