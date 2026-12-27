@@ -89,6 +89,8 @@ const SEED = 500_000_000;
 test('every loop, from the first place to a sold building, with every soum accounted for', {
   timeout: 240_000,
 }, async (t) => {
+  // Where the server can go on without what it was refused, it only says so: that fails here too.
+  const said = t.mock.method(console, 'error');
   const [{ id: account }] = await rows('insert into iam.account (public_code) values ($1) returning id', [
     randomUUID().slice(0, 12),
   ]);
@@ -384,4 +386,8 @@ test('every loop, from the first place to a sold building, with every soum accou
     jobs.map((j) => `${j.kind} ${j.state}`),
     ['bus done', 'delivery done', 'taxi done'],
   );
+  const refused = said.mock.calls
+    .map((c) => c.arguments.join(' '))
+    .filter((line) => line.includes('permission denied'));
+  assert.deepEqual(refused, [], 'no query was refused to the server');
 });
