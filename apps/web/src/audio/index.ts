@@ -27,6 +27,8 @@ function remembered(): number {
 let synth: ReturnType<typeof startSynth> | undefined;
 let city: ReturnType<typeof startCity> | undefined;
 let gas = false;
+/** The code of the place one is inside of. */
+let inside: string | undefined;
 
 const audio: Feature = {
   name: 'audio',
@@ -64,6 +66,9 @@ const audio: Feature = {
       if (document.hidden) void context?.suspend();
       else void context?.resume();
     });
+    ctx.on('place:change', (code) => {
+      inside = code;
+    });
     // the pedal, as the driving code hears it: the thumb pad speaks in the same keys
     const still = () => synth?.still();
     ctx.on('net:place', still);
@@ -85,7 +90,7 @@ const audio: Feature = {
     // on foot the walking keys are not the pedal
     if (player.onFoot) synth.off();
     else synth.update(player.speed, gas, motorOf(player.car), dt);
-    city?.update(cityMix(player.position, player.speed, ctx.stage.day.dark.value), dt);
+    city?.update(cityMix(player.position, player.speed, ctx.stage.day.dark.value, inside), dt);
   },
 };
 

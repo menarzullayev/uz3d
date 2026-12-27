@@ -42,8 +42,9 @@ export async function createApp(issuers = configuredIssuers()): Promise<NestFast
     if (!issuers[p]) console.warn(`${p.toUpperCase()}_CLIENT_ID is not set: ${p} login is off`);
   const app = await NestFactory.create<NestFastifyApplication>(
     { module: AppModule, providers: [{ provide: IdTokens, useValue: new IdTokens(issuers) }] },
-    // the client address comes from the tunnel's X-Forwarded-For, and only the tunnel on this machine is believed
-    new FastifyAdapter({ bodyLimit: 256 * 1024, trustProxy: 'loopback' }),
+    // the client address comes from the proxy's X-Forwarded-For, and only a proxy at these addresses is believed: by
+    // default one on this machine; a proxy in another container needs its network named
+    new FastifyAdapter({ bodyLimit: 256 * 1024, trustProxy: process.env.API_TRUST_PROXY || 'loopback' }),
     {
       logger: ['error', 'warn'],
       abortOnError: false,

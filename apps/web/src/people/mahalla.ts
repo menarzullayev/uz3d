@@ -1,5 +1,6 @@
 // Mahalla life beside the residential streets of the streamed city: men over tea at a choyxona table, a baker at the
-// tandoor. Which street has one, and where, follows from the street's id alone, so everybody sees the same.
+// tandoor, and here and there a wedding of an evening. Which street has one, and where, follows from the street's id
+// alone, so everybody sees the same.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tashkentHour } from '../../../game/src/life/walkers.ts';
@@ -10,7 +11,7 @@ import { unseen } from './pedestrians.ts';
 
 export interface Spot {
   id: number;
-  kind: 'choyxona' | 'tandir';
+  kind: 'choyxona' | 'tandir' | 'toy';
   x: number;
   z: number;
   /** Towards its street, radians. */
@@ -38,9 +39,8 @@ const PEOPLE = { low: [60, 3], mid: [100, 6], high: [150, 10] } as const;
 const MOST = 64;
 /** Spots looked over for room in one second: all of them at once would cost a weak phone a frame or more. */
 const CHECKS = 4;
-/** Half of the room a spot needs, along its street and across. */
-const ALONG = 1.4;
-const ACROSS = 1.2;
+/** Half of the room a spot needs, along its street and across, and how far the nearest tree has to be. */
+const ROOM = { choyxona: [1.4, 1.2, 1.8], tandir: [1.4, 1.2, 1.8], toy: [3, 2.2, 4] } as const;
 /** What the passers-by keep to beside a road with traffic, past its kerb (game/src/life/walkers.ts). */
 const PAVEMENT = 2.3;
 
@@ -61,7 +61,8 @@ export function spotOf({ id, width, line }: Road): Spot | undefined {
   const h = number(id);
   const rnd = random(h);
   const what = rnd();
-  if (what >= 0.7) return;
+  if (what >= 0.76) return;
+  const kind = what < 0.45 ? 'choyxona' : what < 0.7 ? 'tandir' : 'toy';
   const lengths: number[] = [];
   for (let i = 0; i + 3 < line.length; i += 2)
     lengths.push(Math.hypot(line[i + 2] - line[i], line[i + 3] - line[i + 1]));
@@ -73,10 +74,10 @@ export function spotOf({ id, width, line }: Road): Spot | undefined {
   while (d > lengths[k]) d -= lengths[k++];
   const [dx, dz] = [(line[2 * k + 2] - line[2 * k]) / lengths[k], (line[2 * k + 3] - line[2 * k + 1]) / lengths[k]];
   // Behind the pavement, on one side.
-  const off = side * (width / 2 + 4.5);
+  const off = side * (width / 2 + 3.3 + ROOM[kind][1]);
   return {
     id: h,
-    kind: what < 0.45 ? 'choyxona' : 'tandir',
+    kind,
     x: line[2 * k] + dx * d - dz * off,
     z: line[2 * k + 1] + dz * d + dx * off,
     yaw: Math.atan2(side * dz, -side * dx),
@@ -121,12 +122,15 @@ function close(line: number[], x: number, z: number, r: number) {
 /** Whether nothing stands or runs where the spot would be. */
 export function clear(s: Spot, around: Around) {
   const { trunks } = around;
-  const reach = Math.hypot(ALONG, ACROSS);
+  const [along, across, tree] = ROOM[s.kind];
+  const reach = Math.hypot(along, across);
   const outlines = around.outlines.filter((ring) => close(ring, s.x, s.z, reach));
   const roads = around.roads.filter((r) => close(r.line, s.x, s.z, reach + r.width / 2 + PAVEMENT));
-  for (let i = 0; i < trunks.length; i += 2) if (Math.hypot(trunks[i] - s.x, trunks[i + 1] - s.z) < 1.8) return false;
-  return [-ALONG, 0, ALONG].every((side) =>
-    [-ACROSS, 0, ACROSS].every((ahead) => {
+  for (let i = 0; i < trunks.length; i += 2) if (Math.hypot(trunks[i] - s.x, trunks[i + 1] - s.z) < tree) return false;
+  // Looked over every metre and a half or so: a wall may not slip between.
+  const across_ = (half: number) => Array.from({ length: 5 }, (_, i) => (half * (i - 2)) / 2);
+  return across_(along).every((side) =>
+    across_(across).every((ahead) => {
       const [x, z] = at(s, side, ahead);
       return !outlines.some((ring) => within(x, z, ring)) && !roads.some((r) => onRoad(x, z, r));
     }),
@@ -134,12 +138,16 @@ export function clear(s: Spot, around: Around) {
 }
 
 export const open = (kind: Spot['kind'], hour: number) =>
-  kind === 'choyxona' ? hour >= 7 && hour < 22 : (hour >= 6 && hour < 11) || (hour >= 16 && hour < 19);
+  kind === 'choyxona'
+    ? hour >= 7 && hour < 22
+    : kind === 'toy'
+      ? hour >= 17 && hour < 22
+      : (hour >= 6 && hour < 11) || (hour >= 16 && hour < 19);
 
 /** Who is at the spot: where each stands (the feet), which way they look, and what they do. */
 export function company(s: Spot, winter = false) {
   const rnd = random(s.id + 1);
-  const place = (side: number, ahead: number, yaw: number, action: 'sit' | 'talk' | 'door', kind: Kind) => {
+  const place = (side: number, ahead: number, yaw: number, action: 'sit' | 'talk' | 'door' | 'dance', kind: Kind) => {
     const [x, z] = at(s, side, ahead);
     return { x, z, yaw: s.yaw + yaw, action, kind };
   };
@@ -150,6 +158,23 @@ export function company(s: Spot, winter = false) {
     const r = rnd();
     return r < 0.5 ? 'elder-man' : winter ? 'man-winter' : r < 0.8 ? 'man-doppi' : 'man';
   };
+  if (s.kind === 'toy') {
+    const woman = (): Kind => (winter ? 'woman-winter' : rnd() < 0.7 ? 'woman-atlas' : 'elder-woman');
+    return [
+      // Two dance in the middle, facing each other.
+      place(-0.7, 0.6, Math.PI / 2, 'dance', winter ? 'woman-winter' : 'woman-atlas'),
+      place(0.7, 0.6, -Math.PI / 2, 'dance', keeper),
+      // The elders look on from the table behind, the young stand round.
+      place(-1.5, -1.0, 0, 'sit', 'elder-man'),
+      place(-0.6, -1.0, 0, 'sit', man()),
+      place(0.6, -1.0, 0, 'sit', 'elder-woman'),
+      place(1.5, -1.0, 0, 'sit', woman()),
+      place(-2.5, 0.5, Math.PI / 2, 'talk', man()),
+      place(2.5, 0.3, -Math.PI / 2, 'talk', woman()),
+      place(2.4, 1.3, -Math.PI * 0.65, 'talk', woman()),
+      place(-2.4, 1.3, Math.PI * 0.65, 'talk', man()),
+    ];
+  }
   // On the two benches: the hips of who sits are 0.33 m behind their feet, over the middle of the bench.
   const seats = [
     place(-0.4, -0.45, 0, 'sit', man()),
@@ -217,6 +242,25 @@ const tandir = () =>
     ...[-0.14, 0.14].flatMap((x) => [-0.2, 0.08, 0.34].map((z) => disc(0.13, 0.035, -1 + x, 0.765, z, BREAD))),
   ])!;
 
+/** A long table under a white cloth with a bench behind, and strings of little flags on four poles. */
+const toy = () =>
+  mergeGeometries([
+    box(4, 0.06, 0.6, 0, 0.72, -0.45, 0xf2f2ee),
+    ...[-1.9, 1.9].flatMap((x) => [-0.67, -0.23].map((z) => box(0.07, 0.7, 0.07, x, 0.35, z))),
+    box(4, 0.06, 0.32, 0, 0.42, -1.22),
+    ...[-1.9, 0, 1.9].map((x) => box(0.08, 0.4, 0.26, x, 0.2, -1.22)),
+    ...[-1.5, -0.5, 0.5, 1.5].flatMap((x) => [
+      disc(0.15, 0.035, x, 0.768, -0.45, BREAD),
+      disc(0.055, 0.05, x + 0.45, 0.775, -0.38, 0x1f3c88),
+    ]),
+    ...[-2.9, 2.9].flatMap((x) => [-2.1, 2.1].map((z) => box(0.08, 2.8, 0.08, x, 1.4, z))),
+    ...[-2.1, 2.1].flatMap((z) =>
+      Array.from({ length: 19 }, (_, i) =>
+        box(0.16, 0.22, 0.02, -2.7 + i * 0.3, 2.62, z, [0xc62f3c, 0xe0a12a, 0x1f8a5b, 0x2a55a8][i % 4]),
+      ),
+    ),
+  ])!;
+
 export interface Options {
   tier: keyof typeof PEOPLE;
   /** The time in ms, and the city's hour of the day; by the clock of Tashkent when not given. */
@@ -238,7 +282,7 @@ export function startMahalla(
   { tier, now = Date.now, hour = () => tashkentHour(now()), winter = false }: Options,
 ) {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const meshes = { choyxona: choyxona(), tandir: tandir() };
+  const meshes = { choyxona: choyxona(), tandir: tandir(), toy: toy() };
   const furniture = Object.fromEntries(
     Object.entries(meshes).map(([kind, geometry]) => {
       const mesh = new THREE.InstancedMesh(geometry, material, MOST);
@@ -358,7 +402,11 @@ export function startMahalla(
         if (Math.abs(s.x - x) > 5 || Math.abs(s.z - z) > 5) continue;
         const { yaw } = s;
         if (s.kind === 'choyxona') solid({ x: s.x, z: s.z, yaw, halfWidth: 0.85, halfLength: 0.95 });
-        else {
+        else if (s.kind === 'toy') {
+          // The table and its bench; one may walk in among the dancers.
+          const [tx, tz] = at(s, 0, -0.77);
+          solid({ x: tx, z: tz, yaw, halfWidth: 2, halfLength: 0.62 });
+        } else {
           solid({ x: s.x, z: s.z, yaw, halfWidth: 0.65, halfLength: 0.65 });
           // The tray of bread beside the oven.
           const [tx, tz] = at(s, -1, 0.15);

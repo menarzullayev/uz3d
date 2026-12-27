@@ -32,3 +32,10 @@ test('at night crickets take over from the birds, the bazaar closes and the city
   assert.equal(cityMix(from(0), 0, 1).market, 0);
   assert.equal(cityMix(from(1000), 20, 1).crickets, 0);
 });
+
+test('inside a place the street is only a murmur, and the covered bazaar keeps its voices', () => {
+  const metro = cityMix(from(0), 0, 0, 'metro-kosmonavtlar');
+  assert.deepEqual(metro, { market: 0, birds: 0, crickets: 0, traffic: 0.1 });
+  assert.equal(cityMix(from(1000), 0, 0, 'chorsu-inside').market, 1);
+  assert.equal(cityMix(from(1000), 0, 1, 'chorsu-inside').market, 0);
+});
