@@ -59,7 +59,7 @@ import type { Source } from './sources.ts';
 import { misplaced, STANDS, stands } from './stands.ts';
 import { deck, type Face, type Free, junctions, kerbs, pillars, trim, type Zebra, zebra } from './street.ts';
 import { streetName } from './streets.ts';
-import { trespass, type Wall, yardWalls } from './walls.ts';
+import { atGate, trespass, type Wall, yardWalls } from './walls.ts';
 import { waterOutlines } from './water.ts';
 import { clearWay, entranceRings, hull, type Ring } from './ways.ts';
 
@@ -600,6 +600,8 @@ async function main() {
   const lost = unknown(landmarks, buildings);
   if (lost.length) throw new Error(`assets/registry replaces buildings the city does not have: ${lost.join(', ')}`);
   const yardPieces = yards(city, places, flat, roads, buildings, metro);
+  // No tree, lamp or pole stands before a gate.
+  const gated = atGate(yardPieces);
   const walls = wallTiles(yardPieces);
   const keeping = keepOf(city, places, flat, buildings, metro);
   const stalls = stands({
@@ -709,7 +711,7 @@ async function main() {
   const ground = new Set([...tilesOver(grid, 0)].map(tileKey));
   for (const tree of plant(roads, flat, (x, z) => built(x, z) || standing(x, z), clear(roads))) {
     const key = tileKey(tileAt(tree.x, tree.z));
-    if (!ground.has(key)) continue;
+    if (!ground.has(key) || gated(tree.x, tree.z)) continue;
     const list = planted.get(key);
     if (list) list.push(tree);
     else planted.set(key, [tree]);
@@ -732,7 +734,7 @@ async function main() {
   const lit = new Map<string, Lamp[]>();
   for (const lamp of lamps(drawn, flat.lamps ?? [], graph.zebras, open, park)) {
     const key = tileKey(tileAt(lamp.x, lamp.z));
-    if (!ground.has(key)) continue;
+    if (!ground.has(key) || gated(lamp.x, lamp.z)) continue;
     const list = lit.get(key);
     if (list) list.push(lamp);
     else lit.set(key, [lamp]);
