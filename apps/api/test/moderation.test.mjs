@@ -1,10 +1,14 @@
 // Reports, blocks, sanctions, appeals and the moderator's side, against the real database.
 import assert from 'node:assert/strict';
-import { generateKeyPairSync, randomUUID } from 'node:crypto';
+import { createPublicKey, generateKeyPairSync, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
 import { signingKey } from '@uz3d/game/ticket';
 import pg from 'pg';
+import { ticketIdentify } from '../../game/src/identify.ts';
+import { moderationFeature } from '../../game/src/moderation/index.ts';
+import { startServer } from '../../game/src/server.ts';
+import { connect, until } from '../../game/test/client.ts';
 import { createApp } from '../dist/app.js';
 import { guestCodes, SEALED } from '../dist/guest-code.js';
 
@@ -179,6 +183,56 @@ test('the game server is told at once who changed their blocks', async () => {
   await heard(2);
   await db.query('unlisten moderation');
   db.off('notification', hear);
+});
+
+test('a sanction given or lifted is told to the game server at once: a banned player is out within a second', async () => {
+  const [reporter, second, bad, mod, judge] = [
+    ...[await guest(), await guest(), await guest()],
+    ...[await moderator(), await moderator()],
+  ];
+  // only the word from the service can do it here: the game server's own look comes after a quarter of an hour
+  const game = await startServer({
+    ...{ host: '127.0.0.1', port: 0, maxPlayers: 2, city: 'test', spawn: [0, 0.6, 0, 0] },
+    identify: ticketIdentify(createPublicKey(signingKey(process.env.TICKET_PRIVATE_KEY))),
+    features: [moderationFeature({ url: process.env.TEST_GAME_DATABASE_URL, everySeconds: 1000 })],
+  });
+  const told = [];
+  const hear = (n) => n.channel === 'moderation' && told.push(n.payload);
+  db.on('notification', hear);
+  await db.query('listen moderation');
+  const heard = async (times) => {
+    for (let i = 0; i < 100 && told.length < times; i++) await db.query('select 1');
+    assert.deepEqual(told, Array(times).fill(bad.id));
+  };
+  const give = async (by, sanction) => {
+    await report(by, bad, 'threat');
+    const made = await decide(mod, (await caseOf(bad)).id, { sanction });
+    assert.equal(made.status, 200);
+    return made.body.sanction;
+  };
+  try {
+    const line = await connect(game.port);
+    line.hello((await post('/game/ticket', bad.token)).body.ticket);
+    await line.welcome();
+    const ban = await give(reporter, { kind: 'permanent_ban', reason: 'why' });
+    await until(() => line.slow.find((m) => m.type === 'error' && m.code === 'banned'), 'put out', 1000);
+    // the page is refused at the door, and the account window reads why
+    assert.equal((await post('/game/ticket', bad.token)).status, 403);
+    assert.deepEqual((await mine(bad))[0].reason, { uz: 'why' });
+    await heard(1);
+    await post(`/me/sanctions/${ban}/appeal`, bad.token, { body: 'it was not me' });
+    const [{ id }] = await rows('select id from social.appeal where sanction_id = $1', [ban]);
+    assert.equal((await post(`/mod/appeals/${id}`, judge.token, { state: 'overturned' })).status, 204);
+    await heard(2);
+    const mute = await give(second, { kind: 'text_mute', hours: 1, reason: 'x' });
+    await heard(3);
+    assert.equal((await post(`/mod/sanctions/${mute}/lift`, judge.token, { reason: 'x' })).status, 204);
+    await heard(4);
+  } finally {
+    await db.query('unlisten moderation');
+    db.off('notification', hear);
+    await game.stop();
+  }
 });
 
 test('blocks: kept, listed and taken back', async () => {
@@ -437,7 +491,10 @@ test('any moderator takes a sanction back, with a reason that stays', async () =
   assert.equal((await caseOf(bad)).state, 'closed');
   const again = await lift(mod);
   assert.deepEqual([again.status, again.body.message], [409, 'already lifted']);
-  const [logged] = await rows(`select actor_id, after from iam.audit where action = 'moderation.lift'`);
+  const [logged] = await rows(
+    `select actor_id, after from iam.audit where action = 'moderation.lift' and subject_id = $1`,
+    [sanction],
+  );
   assert.deepEqual([logged.actor_id, logged.after.reason], [other.id, 'the wrong player']);
 });
 
