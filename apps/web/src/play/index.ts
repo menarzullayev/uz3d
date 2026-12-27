@@ -9,6 +9,7 @@ import type { Feature } from '../engine/feature.ts';
 import { createAlbum } from './album.ts';
 import { createEstateCard } from './estate.ts';
 import { ribbon } from './ribbon.ts';
+import { createShopCard } from './shop.ts';
 import { createFriendsCard } from './social.ts';
 
 type Job = Extract<PlayEvent, { type: 'job' }>;
@@ -148,6 +149,7 @@ const play: Feature = {
     const album = createAlbum(ctx, panel, t, send, say);
     const estate = createEstateCard(ctx, panel, t, send);
     const friends = createFriendsCard(ctx, panel, t, send, say);
+    const shop = createShopCard(ctx, panel, t, send, say);
 
     /** Where to go and what to do: the running job, else a newcomer's next step. */
     const point = () => {
@@ -206,6 +208,7 @@ const play: Feature = {
         album.hear(e);
         estate.hear(e);
         friends.hear(e);
+        shop.hear(e);
       }
     });
     show(undefined); // the server introduces the player when the connection is made, and again after every reconnect

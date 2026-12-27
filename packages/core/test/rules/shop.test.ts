@@ -1,0 +1,148 @@
+// The shop: colours bought once, and a box with its odds shown, limited, for adults only.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  BOX,
+  boxOdds,
+  type Change,
+  createPlay,
+  drawBox,
+  FREE_PAINTS,
+  newProgress,
+  type Opening,
+  PAINT_CODES,
+  PAINTS,
+  type PlayCommand,
+  type PlayEvent,
+  playCommand,
+  playEvent,
+  streetsOf,
+} from '../../src/rules/index.ts';
+
+const START = Date.parse('2027-05-10T12:00:00+05:00');
+const DAY = 86_400_000;
+
+function counter(
+  o: {
+    adult?: boolean;
+    guest?: boolean;
+    keepsItems?: boolean;
+    balance?: number;
+    items?: string[];
+    openings?: Opening[];
+  } = {},
+) {
+  const sent: PlayEvent[] = [];
+  const stored: Change[] = [];
+  let now = START;
+  let next = 0;
+  const play = createPlay({
+    streets: streetsOf([{ line: [0, 0, 100, 0] }]),
+    send: (_id, events) => sent.push(...events),
+    store: (c) => stored.push(c),
+    random: () => next,
+    newId: () => 'job',
+    keepsItems: o.keepsItems ?? true,
+  });
+  const car = { x: 0, z: 0, speed: 0, yaw: 0, moved: START };
+  play.join(1, 'p', car, {
+    balance: o.balance ?? 5_000_000,
+    progress: newProgress(),
+    adult: o.adult ?? true,
+    guest: o.guest,
+    items: o.items,
+    openings: o.openings,
+  });
+  const say = (cmd: PlayCommand) => {
+    const from = sent.length;
+    play.command(1, playCommand.parse(cmd), now);
+    const events = sent.slice(from);
+    for (const e of events) playEvent.parse(e);
+    return events;
+  };
+  const shelf = () =>
+    say({ type: 'shop', do: 'look' }).find((e) => e.type === 'shop') as Extract<PlayEvent, { type: 'shop' }>;
+  const refused = (events: PlayEvent[]) => events.flatMap((e) => (e.type === 'refused' ? [e.code] : []))[0];
+  const buy = (code: (typeof PAINT_CODES)[number]) => refused(say({ type: 'shop', do: 'buy', code }));
+  const box = (r = 0) => {
+    next = r;
+    now += 1;
+    const events = say({ type: 'shop', do: 'box' });
+    return refused(events) ?? events.flatMap((e) => (e.type === 'paint' ? [e.code] : []))[0];
+  };
+  const pass = (ms: number) => {
+    now += ms;
+  };
+  const balance = () => (say({ type: 'me' }).find((e) => e.type === 'me') as { balance: number }).balance;
+  return { say, shelf, buy, box, pass, balance, stored, play };
+}
+
+test('a colour is bought once, for its price, and stored with the money', () => {
+  const c = counter();
+  assert.equal(c.buy('anor'), undefined);
+  assert.equal(c.balance(), 5_000_000 - PAINTS.anor.price);
+  assert.equal(c.shelf().paints.find((p) => p.code === 'anor')?.owned, true);
+  assert.equal(c.buy('anor'), 'owned');
+  assert.equal(c.balance(), 5_000_000 - PAINTS.anor.price);
+  const change = c.stored.at(-1)!;
+  assert.deepEqual(
+    [change.item, change.rows.map((r) => [r.delta, r.reason])],
+    ['anor', [[-PAINTS.anor.price, 'purchase']]],
+  );
+  assert.equal(counter({ balance: 1000 }).buy('oltin'), 'not-enough');
+  assert.equal(counter({ keepsItems: false }).buy('anor'), 'shop-not-yet');
+  assert.equal(counter({ keepsItems: false, guest: true }).buy('anor'), undefined);
+  assert.throws(() => playCommand.parse({ type: 'shop', do: 'buy', code: 'free-car' }));
+});
+
+test("only the free colours and one's own may be driven in", () => {
+  const c = counter({ items: ['anor'] });
+  assert.ok(c.play.mayPaint(1, FREE_PAINTS[0]!));
+  assert.ok(c.play.mayPaint(1, PAINTS.anor.color));
+  assert.ok(!c.play.mayPaint(1, PAINTS.oltin.color));
+  assert.ok(!c.play.mayPaint(1, PAINTS.anor.color + 1), 'nor a shade next to it');
+  assert.ok(!c.play.mayPaint(2, PAINTS.anor.color), 'nor a stranger');
+});
+
+test('the odds shown are the odds drawn by, among what is not yet owned', () => {
+  const none = new Set<string>();
+  const odds = boxOdds(none);
+  assert.ok(Math.abs(odds.reduce((all, [, p]) => all + p, 0) - 100) < 0.5);
+  // Drawn evenly over [0, 1), each colour comes exactly as often as shown.
+  const draws = 10_000;
+  const counts = new Map<string, number>();
+  for (let i = 0; i < draws; i++) {
+    const code = drawBox(none, i / draws)!;
+    counts.set(code, (counts.get(code) ?? 0) + 1);
+  }
+  for (const [code, percent] of odds) assert.ok(Math.abs((counts.get(code)! * 100) / draws - percent) < 0.1, code);
+  assert.ok(!boxOdds(new Set(['anor'])).some(([code]) => code === 'anor'));
+  assert.equal(drawBox(new Set(PAINT_CODES), 0.5), undefined);
+});
+
+test('a box gives a new colour for its price, until the day limit', () => {
+  const c = counter();
+  const got = [c.box(), c.box(), c.box()];
+  assert.deepEqual(got, PAINT_CODES.slice(0, 3));
+  assert.equal(c.box(), 'box-day');
+  assert.equal(c.balance(), 5_000_000 - BOX.perDay);
+  assert.equal(c.shelf().box.closed, 'box-day');
+  assert.deepEqual(c.stored.at(-1)!.opening?.price, BOX.price);
+  c.pass(DAY);
+  assert.equal(c.box(0.999999), 'oltin');
+});
+
+test('the month limit holds across visits, and ends with the month', () => {
+  const spent = (at: number) => [{ at, price: BOX.perMonth }];
+  assert.equal(counter({ openings: spent(START - 3 * DAY) }).box(), 'box-month');
+  assert.equal(counter({ openings: spent(Date.parse('2027-04-30T23:00:00+05:00')) }).box(), PAINT_CODES[0]);
+});
+
+test('a box is closed to anybody not said to be 18, to an unkept account and when nothing is left', () => {
+  const minor = counter({ adult: false });
+  assert.equal(minor.box(), 'box-age');
+  assert.equal(minor.balance(), 5_000_000);
+  assert.equal(minor.shelf().box.closed, 'box-age');
+  assert.equal(counter({ keepsItems: false }).box(), 'shop-not-yet');
+  assert.equal(counter({ items: [...PAINT_CODES] }).box(), 'box-empty');
+});
