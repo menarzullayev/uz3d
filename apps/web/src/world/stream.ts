@@ -17,7 +17,7 @@ const DRAWN = ['terrain', 'water', 'buildings', 'roads'] as const satisfies Laye
 /** The ground first, the flat areas on it next, everything that stands on them after. */
 const ORDER = { terrain: -2, water: -1, buildings: 0, roads: 0 };
 /** Per tier: how early tiles are split, and how much graphics memory the city may hold, bytes. */
-const TIERS = { low: [1, 250e6], mid: [1.3, 600e6], high: [1.6, 1500e6] } as const;
+const TIERS = { low: [0.7, 250e6], mid: [1.3, 600e6], high: [1.6, 1500e6] } as const;
 /** Two vertices and three indices a triangle; a wall's and a road's vertex also says what is drawn there. */
 const BYTES_PER_TRIANGLE = { terrain: 76, water: 60, roads: 76, buildings: 76 };
 const AT_ONCE = 6;

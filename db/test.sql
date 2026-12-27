@@ -91,6 +91,8 @@ select t.ok('rad etilgan amallar qoldiqqa ta''sir qilmadi', (select balance = 10
 select t.fails('pulli quti 12+ bo''lolmaydi', '23514', $$insert into game.loot_box(code, name, age_mode, is_sold_for_money) values ('b0', '{"uz":"x"}', 'all', true)$$);
 insert into game.loot_box(id, code, name, is_sold_for_money) values (t.id(1), 'b1', '{"uz":"Sandiq"}', true);
 insert into game.loot_box_version(id, loot_box_id, version) values (t.id(1), t.id(1), 1);
+update game.loot_box_version set table_hash = 'aaaa0001' where id = t.id(1);
+select t.fails('bitta jadvalning ikki versiyasi bo''lmaydi', '23505', $$insert into game.loot_box_version(loot_box_id, version, table_hash) values (t.id(1), 2, 'aaaa0001')$$);
 insert into game.loot_drop(id, box_version_id, coin_id, coin_amount, probability) values (t.id(1), t.id(1), t.id(1), 100, 0.7), (t.id(2), t.id(1), t.id(1), 5000, 0.2);
 select t.fails('ehtimollar yig''indisi 1 bo''lmasa e''lon qilinmaydi', '23514', $$update game.loot_box_version set published_at = now() where id = t.id(1)$$);
 select t.fails('e''lon qilinmagan quti ochilmaydi', '23514', $$insert into game.loot_opening(player_id, box_version_id, drop_id, server_seed_hash, roll) values (t.id(1), t.id(1), t.id(1), 'h', 0.1)$$);

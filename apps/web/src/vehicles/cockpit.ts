@@ -178,9 +178,12 @@ export function createCockpit(scene: THREE.Scene, renderer: THREE.WebGLRenderer,
     holder.position.set(0, up - 0.05, reach - 0.05); // hung under the header
   };
 
+  /** The camera told how far behind it the trees are wanted, while the mirror shows the real picture. */
+  let told: THREE.Camera | undefined;
   const hide = () => {
     group.visible = false;
     level = undefined;
+    delete told?.userData.lookBack;
   };
   return {
     group,
@@ -224,6 +227,8 @@ export function createCockpit(scene: THREE.Scene, renderer: THREE.WebGLRenderer,
       const yaw = Math.atan2(forward.x, forward.z);
       camera.position.copy(eye).applyMatrix4(car);
       camera.lookAt(ahead.set(Math.sin(yaw), Math.tan(level) - DOWN, Math.cos(yaw)).add(camera.position));
+      // team map's trees keep them that far behind (world/trees.ts), as far as the mirror's camera sees
+      if (!low) (told = camera).userData.lookBack = 200;
       mirror.update(car, size.length, eye.y, ride.night, ride.behind);
     },
   };

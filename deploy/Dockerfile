@@ -7,7 +7,7 @@ ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 CI=1
 RUN corepack enable
 COPY . .
 RUN pnpm install --frozen-lockfile
-RUN VITE_GAME_URL=/ws VITE_API_URL=/api pnpm --filter @uz3d/web build && pnpm --filter @uz3d/api build
+RUN VITE_GAME_URL=/ws VITE_API_URL=/api pnpm --filter @uz3d/web build && pnpm --filter @uz3d/api build && pnpm --filter @uz3d/panel build
 
 FROM build AS app
 ENV NODE_ENV=production UZ3D_ASSETS=/aktivlar GAME_SAVE_DIR=/saves
@@ -17,3 +17,5 @@ USER node
 FROM caddy:2-alpine AS web
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /app/apps/web/dist /srv
+# the moderator's page, beside the game on the same origin
+COPY --from=build /app/apps/panel/dist /srv/panel

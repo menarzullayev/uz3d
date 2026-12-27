@@ -22,7 +22,7 @@ export interface Lamp {
 const STREET = /^((motorway|trunk|primary|secondary|tertiary)(_link)?|unclassified|residential|living_street)$/;
 const BIG = /^(motorway|trunk|primary|secondary)$/;
 const WALK = /^(footway|pedestrian|path)$/;
-/** Metres between the lamps of a street, of a wide two-way street (its sides in turn) and of a walk. */
+/** Metres between the lamps of a street, of a wide street (its sides in turn) and of a walk. */
 const APART = { street: 32, wide: 22, walk: 28 };
 const WIDE = 14;
 /** The two carriageways of one avenue lie no farther apart than this, middle to middle, metres. */
@@ -159,11 +159,14 @@ export function lamps(
   for (const road of streets) {
     const one = way(road);
     const both = !one && (BIG.test(road.kind) || road.width >= WIDE);
-    for (const [px, pz, ux, uz, k] of along(road, both ? APART.wide : APART.street)) {
+    // A one-way carriageway wider than four lanes is too wide for one side: its kerbs in turn, or the median and a kerb.
+    const broad = !!one && road.width > WIDE;
+    for (const [px, pz, ux, uz, k] of along(road, both || broad ? APART.wide : APART.street)) {
       const flip = one || (both && k % 2 ? -1 : 1);
       // The kerb on the right of who drives this way: x east, z south.
       const [rx, rz] = [-uz * flip, ux * flip];
-      if (one && BIG.test(road.kind)) {
+      const left = broad && k % 2 === 1;
+      if (one && BIG.test(road.kind) && (!broad || left)) {
         // The other carriageway of the avenue runs the other way, on the left.
         const across = near(px, pz).filter((s) => {
           const length = Math.hypot(s.bx - s.ax, s.bz - s.az);
@@ -180,9 +183,10 @@ export function lamps(
           }
         }
       }
-      const off = road.width / 2 + 1;
+      const side = left ? -1 : 1;
+      const off = (road.width / 2 + 1) * side;
       const [x, z] = [px + rx * off, pz + rz * off];
-      if (stands(x, z)) add({ x, z, nx: -rx, nz: -rz, kind: ROAD }, CROWD[ROAD]);
+      if (stands(x, z)) add({ x, z, nx: -rx * side, nz: -rz * side, kind: ROAD }, CROWD[ROAD]);
     }
   }
 

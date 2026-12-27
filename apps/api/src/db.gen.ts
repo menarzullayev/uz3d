@@ -740,6 +740,10 @@ export interface GameLootBoxVersion {
   id: Generated<string>;
   loot_box_id: string;
   published_at: Timestamp | null;
+  /**
+   * Ehtimollar jadvalining xeshi: shu jadval bo'yicha ochilishlar shu versiyaga yoziladi
+   */
+  table_hash: string | null;
   updated_at: Generated<Timestamp>;
   version: number;
 }
@@ -762,8 +766,15 @@ export interface GameLootOpening {
   id: Generated<string>;
   order_item_id: string | null;
   player_id: string;
+  /**
+   * Shu ochilishda chiqishi mumkin bo'lganlar: egasida yo'q ranglar
+   */
+  pool: string[] | null;
   roll: Numeric;
-  server_seed_hash: string;
+  /**
+   * Server urug'i oldindan e'lon qilinmaguncha bo'sh
+   */
+  server_seed_hash: Generated<string>;
 }
 
 export interface GameMapMarker {
@@ -3157,4 +3168,4 @@ export interface DB {
 }
 
 /** The migration these types were made from. */
-export const SCHEMA = '0009_moderation_mistakes';
+export const SCHEMA = '0010_box_openings';

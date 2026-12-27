@@ -56,7 +56,7 @@ import {
   resaleOf,
 } from './property.ts';
 import { me, type Reward, reward, type XpEntry } from './reward.ts';
-import type { Streets } from './roads.ts';
+import type { Streets, Way } from './roads.ts';
 import { createShop, type Opening, type PaintCode } from './shop.ts';
 import { createSocial, SOCIAL } from './social.ts';
 
@@ -111,6 +111,8 @@ export interface PlayOptions {
   store?(change: Change): void;
   /** Whether either of two players has blocked the other: they are hidden from each other. */
   blocked?(a: string, b: string): boolean;
+  /** A block that has been read and ends a friendship; nothing while that cannot be said. */
+  cut?(a: string, b: string): boolean;
   /** The store keeps what runs in a building; without that only a guest, who keeps nothing anyway, may open one. */
   keepsBusiness?: boolean;
   /** The store keeps how often a building was renovated; without that only a guest may renovate. */
@@ -194,7 +196,7 @@ export function createPlay(o: PlayOptions) {
       kind: job.kind,
       state: job.state,
       target,
-      route: way?.line.map((v) => Math.round(v * 10) / 10) ?? [],
+      ...drawn(way),
       fare: job.fare,
       fuel: job.fuel,
       secondsLeft: jobLive(job) ? Math.max(0, Math.round((job.deadline - now) / 1000)) : 0,
@@ -207,6 +209,13 @@ export function createPlay(o: PlayOptions) {
       tip: job.tip,
       why: job.why,
     };
+  };
+
+  /** A way as a client draws it, to a tenth of a metre. */
+  const drawn = (way: Way | undefined) => {
+    const rounded = (v: number) => Math.round(v * 10) / 10;
+    const route = way?.line.map(rounded) ?? [];
+    return way?.heights ? { route, heights: way.heights.map(rounded) } : { route };
   };
 
   /** From what was done so far, so it needs nothing stored of its own. */
@@ -222,8 +231,7 @@ export function createPlay(o: PlayOptions) {
     seat.goal = step;
     if (step !== 'find') return { type: 'goal', step };
     const way = o.streets.way([seat.car.x, seat.car.z], [FIRST.x, FIRST.z]);
-    const route = way?.line.map((v) => Math.round(v * 10) / 10) ?? [];
-    return { type: 'goal', step, target: [Math.round(FIRST.x), Math.round(FIRST.z)], route };
+    return { type: 'goal', step, target: [Math.round(FIRST.x), Math.round(FIRST.z)], route: drawn(way).route };
   };
 
   const albumOf = ({ album }: Seat): PlayEvent => ({

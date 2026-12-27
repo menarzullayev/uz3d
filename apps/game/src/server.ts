@@ -69,7 +69,7 @@ interface Client {
   /** Who is near, as last asked: it is asked every `NEAR_EVERY` ticks, their places are sent every tick. */
   near?: Body[];
   /** Whom this client already knows by name, and in which look. */
-  known: Map<number, { body: Body; look: number }>;
+  known: Map<number, { body: Body; look: number; hidden: boolean }>;
   /** Of those, who has left and this client has not been told of yet. */
   gone: number[];
   /** Left in this second. */
@@ -359,9 +359,13 @@ export async function startServer(o: Options) {
       const { player } = c;
       if (!player) return void send(ws, { type: 'error', code: 'hello-first' });
       if (m.type === 'ping') return void send(ws, { type: 'pong', at: m.at, server: Date.now() });
+      // whoever has not said their age talks to nobody, is talked to by nobody, and asks no one to be a friend
+      const social = m.type === 'chat' || (m.type === 'play' && m.cmd.type === 'social' && m.cmd.do !== 'unfriend');
+      if (social && player.undeclared) return void send(ws, { type: 'error', code: 'say-age-first' });
       if (m.type === 'chat') {
         c.slowLeft -= CHAT_COST - 1;
-        const hears = (to: Player) => features.every((f) => guard(f.name, () => f.hears?.(to, player)) !== false);
+        const hears = (to: Player) =>
+          !to.undeclared && features.every((f) => guard(f.name, () => f.hears?.(to, player)) !== false);
         if (!hears(player)) return void send(ws, { type: 'error', code: 'muted' });
         const packet = writeSlow({ type: 'chat', from: player.body.id, text: m.text });
         ws.send(packet, true);
@@ -380,15 +384,16 @@ export async function startServer(o: Options) {
           const key = /^(?:car|bus)-(.+)$/.exec(m.model)?.[1] ?? '';
           // On foot the car stands parked with the look it had.
           if (body.car || !Object.hasOwn(VEHICLES, key)) return void send(ws, { type: 'error', code: 'no-such-car' });
-          if (body.look.model === m.model && body.look.paint === m.paint) return;
-          const { paint } = m;
+          const { look } = body;
+          const { model, paint, damage = 0 } = m;
+          if (look.model === model && look.paint === paint && (look.damage ?? 0) === damage) return;
           // a colour of the shop is for who has it; a check that fails refuses
           if (
             paint !== undefined &&
             features.some((f) => f.mayPaint && guard(f.name, () => f.mayPaint!(player, paint)) !== true)
           )
             return void send(ws, { type: 'error', code: 'no-such-paint' });
-          world.dress(body, { ...body.look, model: m.model, paint: m.paint });
+          world.dress(body, { ...look, model, paint, damage: damage || undefined });
         };
         // asked for right after the welcome, it waits for what the features load: which colours are theirs
         return c.state === 'joining' ? void c.joined.then(change) : change();
@@ -421,6 +426,13 @@ export async function startServer(o: Options) {
       leavings.add(leaving);
     },
   });
+
+  /** Whether `me` is not told who drives, or parked, this body. */
+  const hidden = (b: Body, me: Player) => {
+    const of = players.get((b.owner ?? b).id)?.getUserData().player;
+    if (!of || of === me) return false;
+    return features.some((f) => f.hides && guard(f.name, () => f.hides!(of, me)) !== false);
+  };
 
   let ticks = 0;
   const tick = () => {
@@ -458,12 +470,19 @@ export async function startServer(o: Options) {
       // the neighbours of a third of the players are looked up each tick
       if (!c.near || (me.id + ticks) % NEAR_EVERY === 0) {
         c.near = world.near(me).slice();
-        const news = c.near.filter((b) => {
+        const news: [Body, boolean][] = [];
+        for (const b of c.near) {
+          const hide = hidden(b, c.player);
           const k = c.known.get(b.id);
-          return !k || k.body !== b || k.look !== b.lookVersion;
+          if (!k || k.body !== b || k.look !== b.lookVersion || k.hidden !== hide) news.push([b, hide]);
+        }
+        const list = news.map(([b, hide]) => {
+          if (!hide) return { id: b.id, ...b.look };
+          const { plate, code, ...look } = b.look;
+          return { ...look, id: b.id, name: '' };
         });
-        if (told && news.length && send(ws, { type: 'seen', list: news.map((b) => ({ id: b.id, ...b.look })) }))
-          for (const b of news) c.known.set(b.id, { body: b, look: b.lookVersion });
+        if (told && news.length && send(ws, { type: 'seen', list }))
+          for (const [b, hide] of news) c.known.set(b.id, { body: b, look: b.lookVersion, hidden: hide });
       }
       const n = writeSnapshot(out, { time, ack: me.ack, me, others: c.near });
       // a view, not a copy: what cannot be written at once is copied by the library
