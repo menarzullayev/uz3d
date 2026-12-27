@@ -3,6 +3,10 @@
 {
 	auto_https off
 	admin off
+	# before the `handle` blocks, which would otherwise answer first
+	order error first
+	# and before that, or every refused request would be written into the reports of the phones
+	order log_skip first
 	# Port 81 is not published: only containers reach it, and the one that does is the tunnel. It alone is believed
 	# about who the client is (`server.sh tunnel check` tries this).
 	servers :81 {
@@ -13,6 +17,13 @@
 
 :80, :81 {
 	encode zstd gzip
+	# The tunnel may only use port 81. Should its route at Cloudflare be pointed at port 80, where the staff's page is,
+	# what comes through carries Cloudflare's mark and finds nothing.
+	@through_cloudflare {
+		vars {http.request.local.port} 80
+		header Cf-Ray *
+	}
+	error @through_cloudflare 404
 	# What the check page sends (deploy/check): the numbers come in the address, and only these requests are written.
 	log {
 		output file /reports/check.log {
@@ -120,6 +131,12 @@
 		@list path *.bin
 		encode @list zstd gzip {
 			match header Content-Type application/octet-stream
+		}
+		# Models: `publish.py` leaves a packed one beside each. A range is cut from the file itself: a piece of the packed
+		# one could not be read.
+		@whole not header Range *
+		file_server @whole {
+			precompressed gzip
 		}
 		file_server
 	}

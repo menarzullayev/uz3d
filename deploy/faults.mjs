@@ -10,16 +10,47 @@ export const QUERY = `select coalesce(json_agg(t), '[]') as faults from (
     (select device, context, stack from ops.client_error_sample where error_id = e.id order by id desc limit 1) s on true
   order by e.occurrences desc, e.last_seen_at desc limit 30) t;`;
 
+const OPEN = "t.topic = 'bug' and t.account_id is null and t.state = 'open'";
+const PAGE = 50;
+
 /** The testers' own reports of the last days, the newest first, each with its picture in base64. */
-export const REPORTS = `select coalesce(json_agg(r), '[]') from (
+const rowsOf = (page) => `
   select t.id, t.priority as level, t.title,
     to_char(t.created_at at time zone 'Asia/Tashkent', 'MM-DD HH24:MI') as seen, w.body as text,
     replace(encode(w.picture, 'base64'), E'\\n', '') as picture, f.body as facts
   from ops.support_ticket t
   join ops.support_message w on w.ticket_id = t.id and not w.is_internal
-  left join ops.support_message f on f.ticket_id = t.id and f.is_internal
-  where t.topic = 'bug' and t.account_id is null and t.state = 'open'
-  order by t.priority, t.created_at desc limit 50) r;`;
+  left join ops.support_message f on f.ticket_id = t.id and f.is_internal and f.body like '{%'
+  where ${OPEN}
+  order by t.priority, t.created_at desc limit ${PAGE} offset ${(page - 1) * PAGE}`;
+
+/** The first page as a plain list: the account service's test reads a filed report back with it. */
+export const REPORTS = `select coalesce(json_agg(r), '[]') from (${rowsOf(1)}) r;`;
+
+export const reportsQuery = (page) => `select json_build_object(
+  'total', (select count(*) from ops.support_ticket t where ${OPEN}),
+  'list', coalesce(json_agg(r), '[]')) from (${rowsOf(page)}) r;`;
+
+/** A report's number: what `reports` shows before it, and the name of its picture. */
+const numberOf = (report) => report.id.slice(-12);
+
+/** Closes the open report of this number, with a word why. Both come from a command line. */
+export function closing(number, why) {
+  if (!/^[0-9a-f]{12}$/.test(number ?? '')) throw new Error('name the report by its number, as `reports` shows it');
+  const word = clean(why).trim().slice(0, 300).replaceAll("'", "''");
+  if (!word) throw new Error('say why it is closed');
+  return `with closed as (update ops.support_ticket t set state = 'closed', updated_at = now()
+      where ${OPEN} and right(t.id::text, 12) = '${number}' returning id),
+    noted as (insert into ops.support_message (ticket_id, body, is_internal)
+      select id, 'closed: ${word}', true from closed)
+  select count(*) from closed;`;
+}
+
+/** What `reports` prints: one page, and how many are open in all. */
+export function formatPage({ total, list }, page, save) {
+  if (!total) return 'no report is open';
+  return `${formatReports(list, save)}\n\n${total} open; page ${page} of ${Math.ceil(total / PAGE)}`;
+}
 
 const LEVELS = { 1: 'BLOCKS', 2: 'hurts', 3: 'annoys' };
 
@@ -28,10 +59,10 @@ export function formatReports(reports, save) {
   return reports
     .map((r, i) => {
       const facts = JSON.parse(r.facts ?? '{}');
-      const file = r.picture ? save(`${r.id.slice(-12)}.jpg`, Buffer.from(r.picture, 'base64')) : undefined;
+      const file = r.picture ? save(`${numberOf(r)}.jpg`, Buffer.from(r.picture, 'base64')) : undefined;
       return [
         `${i + 1}. ${LEVELS[r.level] ?? r.level}  ${r.seen}  ${clean(r.text)}`,
-        `   build ${clean(facts.release)}; ${clean(facts.device)}, ${clean(facts.tier)}, ${clean(facts.city)}`,
+        `   number ${numberOf(r)}; build ${clean(facts.release)}; ${clean(facts.device)}, ${clean(facts.tier)}, ${clean(facts.city)}`,
         `   steps: ${clean((facts.steps ?? []).join(' > '))}`,
         ...(file ? [`   picture: ${file}`] : []),
       ].join('\n');

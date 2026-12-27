@@ -30,29 +30,41 @@ The page is at `http://<the computer's address>:8480`, on the home network only.
   it: erase them again.
 - Only one of restore, drill, update, rollback, backup and down runs at a time.
 - A drill fails on a dump with no account in it. The drill of the newest daily dump also fails when that one is older
-  than 26 hours, or holds less than half of the accounts of the last one the daily loop made.
+  than 26 hours, or holds less than half of the accounts to keep that the last one of the daily loop held.
 - One daily dump a day, and the dumps from before updates, are kept for 14 days. Nothing is saved or removed while the
-  database has no account, or less than half of those of the last daily dump (`~/uz3d/daily/seen`): a lost database
-  must not push the good dumps out. If the drop is right, remove that file. All dumps lie on the same disk as the
+  database has no account to keep, or less than half of those of the last daily dump (`~/uz3d/daily/kept`): a lost
+  database must not push the good dumps out. Kept are those who signed in and guests who have played; a guest who never
+  played is swept away after a month and is not counted. If the drop is right, remove that file. All dumps lie on the same disk as the
   database, so a dead disk takes both. A copy elsewhere needs a place to put it.
+- No dump is begun unless the disk has room for the whole database and 1 GB more. A daily dump that was not made says
+  so in capitals (`NO DAILY DUMP`, with why) in `staging.mjs status` and `staging.mjs daily`, and is tried again in ten
+  minutes.
+- Of the testers' pictures the newest 2000 are kept, 200 MB at the most; older ones are let go by the daily loop. What
+  was written with them stays.
+- No container may gain rights (`no-new-privileges`). The tunnel's image is pinned by its digest: to move it, take the
+  new release's digest with `docker buildx imagetools inspect cloudflare/cloudflared:<version>`.
 - Before every update the database is dumped to `~/uz3d/dumps`, then the migrations run. A rollback changes the code
   only: the newer tables stay, and `db/README.md` says how to undo a migration.
 - Passwords and ticket keys are made on the server at the first update and stay in `~/uz3d/secrets`.
 - The account server and the game server log in to the database as their own roles (`uz3d_api`, `uz3d_game`), which an
   update gives new passwords each time; only migrations, dumps and the commands of this file use the superuser. Neither
   server is started when its login is a superuser's or does not work.
-- Behind this proxy the account service sees one address for everybody, so its request limit is shared. The limit on new
-  guests is raised to 300 in ten minutes for the same reason.
+- The servers take each visitor's address from the proxy. On the house network the limit on new guests is raised to 300
+  in ten minutes: the load tools make 500 guests from one address.
 
 ## A cache in front (Cloudflare), when there is an account
 
 Nothing is switched on. `staging.mjs assets` gives the city's folder a name made from its content and switches the
 manifest to it when everything has arrived, one upload at a time; a city that was replaced stays for a day, for the
-tabs still open on it (about 2 GB each); the web server says `immutable` for those files and for the built
+tabs still open on it (about 3 GB each); the web server says `immutable` for those files and for the built
 scripts, `no-cache` for every other one. The tunnel puts Cloudflare in front; by default it keeps only some file
 types (not `.glb`, `.ktx2` or `.json`), so it needs one Cache Rule: path starts with `/assets/` or `/code/` →
 eligible for cache, with the origin's `Cache-Control`. The models and sounds outside the city have fixed names and
 are asked about each time; keeping those for a year needs the client to ask for them by content.
+
+A model goes out packed: publishing leaves a `.gz` beside each `.glb` (an update does the same for those already there),
+and the web server hands that out, so no visitor costs the server's processor. A tile shrinks to under 60 %. Send
+assets only from a checkout that does this: an older one leaves the old `.gz` beside a new model until the next update.
 
 ## The tunnel (off)
 
@@ -64,7 +76,7 @@ out, and reaches the web server from inside at `http://uz3d-web:81`. Before turn
 3. In Cloudflare: one public hostname, its service `http://uz3d-web:81` and nothing else (not `:80`, no private
    network), "Always Use HTTPS" on, an Access policy that lets in only the invited, and the Cache Rule above.
    **No script can see what is set there.** Look in Cloudflare before every `on`: the route names port 81, and the
-   Access policy covers the hostname. A route to `:80` would open the staff's page, without the public headers.
+   Access policy covers the hostname. Should the route name `:80`, the proxy answers `404` to whatever carries Cloudflare's mark.
 4. On the server: `TUNNEL_TOKEN=…` in `~/uz3d/tunnel.env`, the public address in `~/uz3d/public-url`.
 5. `staging.mjs tunnel check` passes: both servers tell players apart through port 81 and believe no claimed address on port 80; and port 81
    has no `/panel/`, `/health/game`, `/api/mod/*` or `/api/staff/*` (moderators work from the house network).
@@ -99,7 +111,8 @@ that page tells them what is kept about them and for how long.
 
 Once a day, from this computer:
 
-1. `node deploy/staging.mjs reports`: what testers wrote, BLOCKS first. A blocker goes to the owning team the same day.
+1. `node deploy/staging.mjs reports`: what testers wrote, BLOCKS first, 50 to a page (`reports 2`), with how many are open.
+   A blocker goes to the owning team the same day. What is dealt with is closed: `reports close <number> <why>`.
 2. `node deploy/staging.mjs faults`: what broke without anybody writing. A new one with many meetings is a blocker too.
 3. `node deploy/staging.mjs daily`: players, how far newcomers got in ten minutes, frames by tier. The step where
    most stop is the next thing to make easier; a `low` tier under 25 frames goes to the performance queue.

@@ -8,6 +8,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import zlib from 'node:zlib';
 import { check } from './cache.mjs';
 import { roadsToSend, unmet } from './roads.mjs';
 
@@ -142,11 +143,15 @@ test('an upload that did not arrive whole leaves the site as it was', (t) => {
 test('the cache check names a rule that is broken', async (t) => {
   const version = 'tas-260101-1-0123abcd';
   let widened = false;
+  let packed = true;
   const server = http.createServer((req, res) => {
     if (/nothing\.js/.test(req.url)) return res.writeHead(404).end();
     const kept = [`/assets/city/${version}/`, '/code/', ...(widened ? ['/assets/city/prototype/'] : [])];
     const year = 'public, max-age=31536000, immutable';
-    res.writeHead(200, { 'Cache-Control': kept.some((k) => req.url.startsWith(k)) ? year : 'no-cache' });
+    res.writeHead(200, {
+      'Cache-Control': kept.some((k) => req.url.startsWith(k)) ? year : 'no-cache',
+      ...(packed && req.url.endsWith('.glb') ? { 'Content-Encoding': 'gzip' } : {}),
+    });
     res.end(req.url === '/' ? '<script src="./code/index-a.js"></script>' : JSON.stringify({ version }));
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
@@ -155,6 +160,30 @@ test('the cache check names a rule that is broken', async (t) => {
   assert.deepEqual(await check(url), []);
   widened = true;
   assert.match((await check(url)).join(), /prototype\/scene\.json/);
+  widened = false;
+  packed = false;
+  assert.match((await check(url)).join(), /fleet\.glb: answered 200, not packed/);
+});
+
+test('a model is published with a packed one beside it, and an old packed one never stays', (t) => {
+  const s = site(t);
+  const bytes = (file) => fs.readFileSync(path.join(s.base, 'aktivlar', file));
+  const unpacked = () => zlib.gunzipSync(bytes('cars/a.glb.gz')).toString();
+  s.publish('tas-260101-1', 'one', 'first car');
+  assert.equal(unpacked(), 'first car');
+  s.publish('tas-260101-2', 'two', 'second car');
+  assert.equal(unpacked(), 'second car');
+  // what was there before packing began, or was changed by hand, is packed by `--pack`
+  s.write('aktivlar/cars/a.glb', 'third car');
+  s.write('aktivlar/cars/old.glb', 'old car');
+  const pack = () => spawnSync(python, [script, '--pack', path.join(s.base, 'aktivlar')], { encoding: 'utf8' });
+  assert.equal(pack().status, 0, pack().stderr);
+  assert.equal(unpacked(), 'third car');
+  assert.equal(zlib.gunzipSync(bytes('cars/old.glb.gz')).toString(), 'old car');
+  // and nothing is packed twice
+  const then = fs.statSync(path.join(s.base, 'aktivlar/cars/a.glb.gz'));
+  pack();
+  assert.equal(fs.statSync(path.join(s.base, 'aktivlar/cars/a.glb.gz')).ino, then.ino);
 });
 
 test('the road graph goes when either file is not the same over there, both together, and is published', (t) => {
