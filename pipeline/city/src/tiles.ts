@@ -56,6 +56,7 @@ import { covered, plant, SPECIES, type Tree, treeless } from './plant.ts';
 import { area, centroid } from './shapes.ts';
 import { hang } from './signs.ts';
 import type { Source } from './sources.ts';
+import { misplaced, STANDS, stands } from './stands.ts';
 import { deck, type Face, type Free, junctions, kerbs, pillars, trim, type Zebra, zebra } from './street.ts';
 import { streetName } from './streets.ts';
 import { trespass, type Wall, yardWalls } from './walls.ts';
@@ -490,12 +491,22 @@ export function yards(
   buildings: Building[],
   metro: Pavilion[],
 ) {
+  const walls = yardWalls(roads, buildings, flat.barriers ?? [], keepOf(city, places, flat, buildings, metro));
+  const crossing = trespass(walls, roads);
+  console.log(`${walls.length} pieces of yard wall, ${crossing} on a way`);
+  if (crossing) throw new Error(`${crossing} pieces of yard wall stand on a way`);
+  return walls;
+}
+
+/** Where nothing of the streets stands: houses, water, parking, what a door has of its own, stops and doors. */
+function keepOf(city: string, places: string, flat: Areas, buildings: Building[], metro: Pavilion[]) {
   const { stops } = JSON.parse(fs.readFileSync(path.join(city, 'transit.json'), 'utf8')) as {
     stops: { x: number; z: number }[];
   };
   const spots = (at: number[], r: number) =>
     Array.from({ length: at.length / 2 }, (_, i): [number, number, number] => [at[2 * i], at[2 * i + 1], r]);
-  const walls = yardWalls(roads, buildings, flat.barriers ?? [], {
+  return {
+    stops: stops.flatMap((s) => [s.x, s.z]),
     areas: [
       ...buildings.map((b) => b.rings),
       ...flat.areas.filter((a) => a.kind === 'water' || a.kind === 'parking').map((a) => a.rings),
@@ -507,11 +518,7 @@ export function yards(
       ...spots(doorSteps(places), 6),
       ...spots(flat.entrances ?? [], 4),
     ],
-  });
-  const crossing = trespass(walls, roads);
-  console.log(`${walls.length} pieces of yard wall, ${crossing} on a way`);
-  if (crossing) throw new Error(`${crossing} pieces of yard wall stand on a way`);
-  return walls;
+  };
 }
 
 /** A wall as the logic tile has it, from the tile's corner. `kind` 1 is a fence, 2 a gate: who walks may pass it. */
@@ -592,7 +599,37 @@ async function main() {
   console.log(`landmarks stand in for ${landmarks.size} buildings`);
   const lost = unknown(landmarks, buildings);
   if (lost.length) throw new Error(`assets/registry replaces buildings the city does not have: ${lost.join(', ')}`);
-  const walls = wallTiles(yards(city, places, flat, roads, buildings, metro));
+  const yardPieces = yards(city, places, flat, roads, buildings, metro);
+  const walls = wallTiles(yardPieces);
+  const keeping = keepOf(city, places, flat, buildings, metro);
+  const stalls = stands({
+    roads,
+    buildings,
+    walls: yardPieces,
+    // What is stood against a wall needs the wall drawn: a landmark draws its own.
+    faces: buildings.filter((b) => !landmarks.has(b.id.split('.')[0])),
+    areas: [...keeping.areas, ...flat.areas.filter((a) => a.kind === 'pitch').map((a) => a.rings)],
+    spots: keeping.spots,
+    stops: keeping.stops,
+    atms: flat.atms ?? [],
+    choyxonas: flat.choyxonas ?? [],
+    playgrounds: flat.playgrounds ?? [],
+    markets: flat.markets ?? [],
+    parks: flat.parks ?? [],
+    centres: flat.centres ?? [],
+  });
+  console.log(STANDS.map(([code], k) => `${code} ${stalls.reduce((n, s) => n + Number(s.kind === k), 0)}`).join(', '));
+  const trouble = misplaced(stalls, roads, buildings);
+  console.log(`${trouble.onWay} of them on a way, ${trouble.inBuilding} in a building`);
+  if (trouble.onWay || trouble.inBuilding) throw new Error('props stand on a way or in a building');
+  // No tree and no lamp where one of them stands.
+  const standing = covered(
+    stalls.map((s) => {
+      const r = STANDS[s.kind][1];
+      return [[s.x - r, s.z - r, s.x + r, s.z - r, s.x + r, s.z + r, s.x - r, s.z + r]];
+    }),
+    0.5,
+  );
   for (let level = 0; level < LEVELS; level++) {
     const byTile = new Map<string, Building[]>();
     for (const b of buildings) {
@@ -670,7 +707,7 @@ async function main() {
   const planted = new Map<string, Tree[]>();
   // Map data reaches past the ground; a tree or a lamp out there would float, and widen the list of tiles.
   const ground = new Set([...tilesOver(grid, 0)].map(tileKey));
-  for (const tree of plant(roads, flat, built, clear(roads))) {
+  for (const tree of plant(roads, flat, (x, z) => built(x, z) || standing(x, z), clear(roads))) {
     const key = tileKey(tileAt(tree.x, tree.z));
     if (!ground.has(key)) continue;
     const list = planted.get(key);
@@ -687,7 +724,7 @@ async function main() {
     for (let i = 0; i < steps.length; i += 2) if (Math.hypot(steps[i] - x, steps[i + 1] - z) < 5) return true;
     return false;
   };
-  const open = (x: number, z: number) => offRoad(x, z) && !walled(x, z) && !atDoor(x, z);
+  const open = (x: number, z: number) => offRoad(x, z) && !walled(x, z) && !atDoor(x, z) && !standing(x, z);
   const park = covered(
     areas.filter((a) => a.kind === 'grass' || a.kind === 'paved').map((a) => a.rings),
     0,
@@ -736,10 +773,19 @@ async function main() {
     }
   }
   await points('trees', planted, SPECIES, (p) => p.species);
+  // The stands go in the same layer as the lamps, under their own names: an older client passes over them.
+  for (const stand of stalls) {
+    const key = tileKey(tileAt(stand.x, stand.z));
+    if (!ground.has(key)) continue;
+    const placed = { ...stand, kind: LAMPS.length + stand.kind };
+    const list = lit.get(key);
+    if (list) list.push(placed);
+    else lit.set(key, [placed]);
+  }
   await points(
     'props',
     lit,
-    LAMPS,
+    [...LAMPS, ...STANDS.map(([code]) => code)],
     (p) => p.kind,
     (p) => [p.nx, p.nz],
   );
