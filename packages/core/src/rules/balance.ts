@@ -4,8 +4,8 @@
  * Not exported from the index: nothing of the game needs it.
  */
 
-import { foundReward, PLACES } from './explore.ts';
-import { BUS, fareFor, JOB, type Job, type JobKind, jobReward, RACE, TOUR, tipFor } from './jobs.ts';
+import { foundReward, gatesReward, newAlbum, PLACES, photoReward } from './explore.ts';
+import { BUS, FRAGILE, fareFor, JOB, type Job, type JobKind, jobReward, RACE, TOUR, tipFor } from './jobs.ts';
 import { type Book, newBook, openWallet, type Reason } from './ledger.ts';
 import { levelOf, newProgress, type Progress } from './level.ts';
 import { type Building, createEstate, deedLimit, PROPERTY, priceOf } from './property.ts';
@@ -21,6 +21,9 @@ export const HABITS = [
 const KINDS: JobKind[] = ['taxi', 'delivery', 'bus', 'race'];
 const round500 = (soums: number) => Math.round(soums / 500) * 500;
 
+/** What nobody can know before there are players: how often a race has a rival in it. */
+const RIVALS = 0.3;
+
 /** One finished job of a driver of some skill (0..1): what it pays and how long it takes, minutes. */
 export function guessJob(kind: JobKind, skill: number, random: () => number) {
   const between = (a: number, b: number) => a + (b - a) * random();
@@ -28,14 +31,16 @@ export function guessJob(kind: JobKind, skill: number, random: () => number) {
   const metres = tour
     ? Array.from({ length: TOUR.legs }, () => between(TOUR.short, TOUR.long)).reduce((a, b) => a + b)
     : between(JOB.rideShort, JOB.rideLong);
-  const fare = round500(fareFor(kind, metres));
+  const fragile = kind === 'delivery' && random() < FRAGILE.share;
+  const fare = round500(fareFor(kind, metres) * (fragile ? FRAGILE.pay : 1));
   const good = random() < skill;
   // Average speed through town, m/s, and the time to reach the start.
   const pace = kind === 'race' ? 8 + 10 * skill : 9;
   let minutes = 1 + metres / pace / 60;
   let earned = fare;
   if (kind === 'taxi') earned += tipFor(fare, good ? 5 : 4);
-  if (kind === 'delivery') earned += good ? round500(fare * 0.15) : 0;
+  // A careless driver shakes a parcel, a fragile one most.
+  if (kind === 'delivery') earned = good ? fare + round500(fare * 0.15) : round500(fare * (fragile ? 0.6 : 0.9));
   if (kind === 'bus') {
     minutes += (TOUR.legs * BUS.boardMs) / 60_000;
     earned += (((TOUR.legs - 1) * (1 + BUS.crowd)) / 2) * BUS.ticket + tipFor(fare, good ? 5 : 3);
@@ -43,6 +48,7 @@ export function guessJob(kind: JobKind, skill: number, random: () => number) {
   if (kind === 'race') {
     const medal = RACE.medals.findIndex((needed) => pace >= needed);
     earned = medal < 0 ? 0 : round500(fare * RACE.pay[medal]);
+    if (medal >= 0 && random() < RIVALS * skill) earned += round500(fare * RACE.winner);
   }
   return { metres: Math.round(metres), earned: Math.round(earned), minutes };
 }
@@ -118,6 +124,7 @@ export function simulate(o: SimOptions): Report {
     return low < market.length ? low : -1;
   };
 
+  const everything = newAlbum({ found: PLACES.map((p) => p.code), photos: [] });
   const snapshots: Snapshot[] = [];
   const last = { work: 0, rent: 0, bought: 0 };
   for (let day = 1; day <= o.days; day++) {
@@ -129,7 +136,12 @@ export function simulate(o: SimOptions): Report {
         for (const row of reward(book, sim.progress, r, now).rows) if (late) last.work += row.delta;
       };
       // A new player meets a few places a day until there are none left.
-      for (let n = 0; n < 2 && sim.unseen < PLACES.length; n++) pay(foundReward(PLACES[sim.unseen++], sim.player));
+      for (let n = 0; n < 2 && sim.unseen < PLACES.length; n++) {
+        const place = PLACES[sim.unseen++];
+        pay(foundReward(place, sim.player));
+        pay(photoReward(place, sim.player));
+        if (sim.unseen === PLACES.length) pay(gatesReward(everything, sim.player)!);
+      }
 
       const done = new Map<JobKind, { money: number; xp: number; cap?: number }>();
       for (let left = sim.habit.minutes; left > 0; ) {

@@ -36,7 +36,8 @@ test('a guessed job pays at least the least fare, a race only with a medal', () 
   const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
   for (let i = 0; i < 100; i++) {
     for (const kind of ['taxi', 'delivery', 'bus'] as const) {
-      assert.ok(guessJob(kind, random(), random).earned >= TARIFF[kind].minimum);
+      const least = kind === 'delivery' ? TARIFF.delivery.minimum * 0.6 : TARIFF[kind].minimum;
+      assert.ok(guessJob(kind, random(), random).earned >= least);
     }
   }
   assert.equal(guessJob('race', 0, random).earned, 0);
