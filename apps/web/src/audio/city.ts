@@ -18,13 +18,16 @@ export interface Mix {
   traffic: number;
 }
 
-/** `dark` is the city's: 0 by day, 1 at night. */
+/** `dark` is the city's: 0 by day, 1 at night. `inside` is the code of the place one is in. */
 export function cityMix(
   at: { x: number; z: number },
   speed: number,
   dark = 0,
+  inside?: string,
   bazaars: readonly { x: number; z: number }[] = BAZAARS,
 ): Mix {
+  // indoors the street is a murmur behind the walls; the covered bazaar keeps its voices
+  if (inside) return { market: inside === 'chorsu-inside' ? 1 - dark : 0, birds: 0, crickets: 0, traffic: 0.1 };
   const away = Math.min(...bazaars.map((p) => Math.hypot(at.x - p.x, at.z - p.z)));
   // the bazaars close for the night
   const market = Math.min(1, Math.max(0, (FAR - away) / (FAR - NEAR))) * (1 - dark);

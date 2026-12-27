@@ -1962,6 +1962,10 @@ export interface IamPermission {
    */
   mfa_within: Interval | null;
   name: Json;
+  /**
+   * Bu amal uchun shu vaqt ichida qayta kirgan bo'lishi kerak
+   */
+  signed_in_within: Interval | null;
   updated_at: Generated<Timestamp>;
 }
 
@@ -2636,8 +2640,10 @@ export interface SchemaMigration {
 export interface SocialAppeal {
   body: string;
   created_at: Generated<Timestamp>;
+  decided_at: Timestamp | null;
   decided_by: string | null;
   id: Generated<string>;
+  round: Generated<number>;
   sanction_id: string;
   state: Generated<string>;
   updated_at: Generated<Timestamp>;
@@ -3151,4 +3157,4 @@ export interface DB {
 }
 
 /** The migration these types were made from. */
-export const SCHEMA = '0008_guest_marks';
+export const SCHEMA = '0009_moderation_mistakes';
