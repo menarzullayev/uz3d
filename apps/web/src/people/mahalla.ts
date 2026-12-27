@@ -35,6 +35,9 @@ export interface Around {
   homes: Road[];
   outlines: number[][];
   trunks: number[];
+  /** Yard walls and fences, open lines, and the outlines of water; where the city has them. */
+  walls?: number[][];
+  water?: number[][];
 }
 
 /** Metres from the camera within which the furniture is there, and people at it, and at how many places. */
@@ -99,14 +102,31 @@ export function within(x: number, z: number, ring: number[]) {
   return inside;
 }
 
-export function onRoad(x: number, z: number, { line, width, lanes }: Road) {
-  const beside = lanes?.[0] || lanes?.[1] ? PAVEMENT : 0.4;
+/** Whether a place is nearer than `off` to a line of x, z pairs. */
+function beside(x: number, z: number, line: number[], off: number) {
   for (let i = 0; i + 3 < line.length; i += 2) {
     const [ex, ez] = [line[i + 2] - line[i], line[i + 3] - line[i + 1]];
     const t = Math.min(1, Math.max(0, ((x - line[i]) * ex + (z - line[i + 1]) * ez) / (ex * ex + ez * ez || 1)));
-    if (Math.hypot(x - line[i] - ex * t, z - line[i + 1] - ez * t) < width / 2 + beside) return true;
+    if (Math.hypot(x - line[i] - ex * t, z - line[i + 1] - ez * t) < off) return true;
   }
   return false;
+}
+
+export function onRoad(x: number, z: number, { line, width, lanes }: Road) {
+  return beside(x, z, line, width / 2 + (lanes?.[0] || lanes?.[1] ? PAVEMENT : 0.4));
+}
+
+/** Whether a place is in water, or nearer than `off` to a yard wall or to the water's edge. */
+export function barred(x: number, z: number, { walls = [], water = [] }: Pick<Around, 'walls' | 'water'>, off: number) {
+  return (
+    walls.some((line) => beside(x, z, line, off)) ||
+    water.some((ring) => within(x, z, ring) || beside(x, z, [...ring, ring[0], ring[1]], off))
+  );
+}
+
+/** Of the walls and waters, those that may come within r of a place. */
+export function nearby({ walls = [], water = [] }: Pick<Around, 'walls' | 'water'>, x: number, z: number, r: number) {
+  return { walls: walls.filter((l) => close(l, x, z, r)), water: water.filter((l) => close(l, x, z, r)) };
 }
 
 const bounds = new WeakMap<number[], [number, number, number, number]>();
@@ -131,12 +151,19 @@ export function clear(s: Spot, around: Around) {
   const outlines = around.outlines.filter((ring) => close(ring, s.x, s.z, reach));
   const roads = around.roads.filter((r) => close(r.line, s.x, s.z, reach + r.width / 2 + PAVEMENT));
   for (let i = 0; i < trunks.length; i += 2) if (Math.hypot(trunks[i] - s.x, trunks[i + 1] - s.z) < tree) return false;
+  // The places looked at are up to 1.9 m apart: a wall keeps a metre from each, so that none passes between them.
+  const off = 1;
+  const barriers = nearby(around, s.x, s.z, reach + off);
   // Looked over every metre and a half or so: a wall may not slip between.
   const across_ = (half: number) => Array.from({ length: 5 }, (_, i) => (half * (i - 2)) / 2);
   return across_(along).every((side) =>
     across_(across).every((ahead) => {
       const [x, z] = at(s, side, ahead);
-      return !outlines.some((ring) => within(x, z, ring)) && !roads.some((r) => onRoad(x, z, r));
+      return (
+        !outlines.some((ring) => within(x, z, ring)) &&
+        !roads.some((r) => onRoad(x, z, r)) &&
+        !barred(x, z, barriers, off)
+      );
     }),
   );
 }
@@ -209,6 +236,8 @@ export function company(s: Spot, winter = false) {
       place(2.5, 0.3, -Math.PI / 2, 'talk', woman()),
       place(2.4, 1.3, -Math.PI * 0.65, 'talk', woman()),
       place(-2.4, 1.3, Math.PI * 0.65, 'talk', man()),
+      // The cook at the qozon, their back to the street.
+      place(-2.6, -0.75, Math.PI, undefined, keeper, 'cook'),
     ];
   }
   // On the two benches: the hips of who sits are 0.33 m behind their feet, over the middle of the bench.
@@ -325,12 +354,30 @@ const play = () =>
     ),
   ])!;
 
-/** A long table under a white cloth with a bench behind, and strings of little flags on four poles. */
+/** A long table under a white cloth with a bench behind, a qozon on its hearth beside it, and strings of little flags
+ * on four poles. */
 const toy = () =>
   mergeGeometries([
     box(4, 0.06, 0.6, 0, 0.72, -0.45, 0xf2f2ee),
     ...[-1.9, 1.9].flatMap((x) => [-0.67, -0.23].map((z) => box(0.07, 0.7, 0.07, x, 0.35, z))),
     box(4, 0.06, 0.32, 0, 0.42, -1.22),
+    disc(0.4, 0.34, -2.6, 0.17, -1.5, 0x8d5a44),
+    part(
+      new THREE.LatheGeometry(
+        [
+          [0.2, 0],
+          [0.42, 0.1],
+          [0.52, 0.26],
+          [0.55, 0.3],
+        ].map(([r, y]) => new THREE.Vector2(r, y)),
+        14,
+      ),
+      0x23231f,
+      -2.6,
+      0.34,
+      -1.5,
+    ),
+    disc(0.49, 0.02, -2.6, 0.6, -1.5, 0xe9c468),
     ...[-1.9, 0, 1.9].map((x) => box(0.08, 0.4, 0.26, x, 0.2, -1.22)),
     ...[-1.5, -0.5, 0.5, 1.5].flatMap((x) => [
       disc(0.15, 0.035, x, 0.768, -0.45, BREAD),
@@ -479,9 +526,11 @@ export function startMahalla(
       if (!people) continue;
       movers_ ??= movers?.(dt) ?? [];
       const t = now() / 1000;
-      let walls: number[][] | undefined;
+      let houses: number[][] | undefined;
+      let barriers: Pick<Around, 'walls' | 'water'> | undefined;
       const indoors = (x: number, z: number) =>
-        (walls ??= ground!.outlines.filter((ring) => close(ring, s.x, s.z, 25))).some((ring) => within(x, z, ring));
+        (houses ??= ground!.outlines.filter((ring) => close(ring, s.x, s.z, 25))).some((ring) => within(x, z, ring)) ||
+        barred(x, z, (barriers ??= nearby(ground!, s.x, s.z, 25)), 0.5);
       for (const [i, c] of company(s, winter).entries()) {
         const p = people[i];
         const from = { x: p.position.x, z: p.position.z };
@@ -538,6 +587,8 @@ export function startMahalla(
           // The table and its bench; one may walk in among the dancers.
           const [tx, tz] = at(s, 0, -0.77);
           solid({ x: tx, z: tz, yaw, halfWidth: 2, halfLength: 0.62 });
+          const [qx, qz] = at(s, -2.6, -1.5);
+          solid({ x: qx, z: qz, yaw, halfWidth: 0.5, halfLength: 0.5 });
         } else {
           solid({ x: s.x, z: s.z, yaw, halfWidth: 0.65, halfLength: 0.65 });
           // The tray of bread beside the oven.

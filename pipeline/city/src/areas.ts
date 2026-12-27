@@ -29,6 +29,17 @@ export interface Areas {
   lamps?: number[];
   /** [x, z, name, open all night: 1 or 0] of the shops and services that have a name. */
   shops?: [number, number, string, number][];
+  /** The walls and fences the map has: an open line [x, z, ...] in city metres, how high, and 1 for a fence. */
+  barriers?: { line: number[]; height: number; kind?: number }[];
+  /** [x, z, ...] of the banks and cash machines, of the choyxonas and of the playgrounds. */
+  atms?: number[];
+  choyxonas?: number[];
+  playgrounds?: number[];
+  /** Outer rings of the markets (a market mapped as a point is a ring of one) and of the parks and gardens. */
+  markets?: number[][];
+  parks?: number[][];
+  /** Outer rings of the shopping centres and hotels. */
+  centres?: number[][];
 }
 
 /** Width of a water course that says nothing about itself, metres. */
@@ -85,11 +96,36 @@ const flat = (points: [number, number][], closed: boolean) =>
     return [round(x), round(z)];
   });
 
+const CHOYXONA = /cho[’'ʼ‘`]?y ?x[ao]na|choyhona|chaykhana|chayxana|chaihana|чайхана|чойхона/iu;
+
+/** What people stop at (stands.ts puts team art's models there). */
+function stopPlace(type: string, coordinates: ReturnType<typeof JSON.parse>, tags: Record<string, string>, out: Areas) {
+  const eats = /^(restaurant|cafe|fast_food)$/.test(tags.amenity ?? '');
+  const choyxona = eats && CHOYXONA.test(`${tags.name} ${tags['name:uz']} ${tags['name:ru']}`);
+  const atm = /^(atm|bank)$/.test(tags.amenity ?? '');
+  const play = tags.leisure === 'playground';
+  const market = tags.amenity === 'marketplace';
+  const park = /^(park|garden)$/.test(tags.leisure ?? '');
+  const centre = tags.shop === 'mall' || tags.tourism === 'hotel';
+  if (!(choyxona || atm || play || market || park || centre)) return;
+  const ring: [number, number][] =
+    type === 'Point' ? [coordinates] : (type === 'Polygon' ? coordinates[0] : coordinates[0][0]).slice(0, -1);
+  const at = flat(ring, false);
+  const middle = [0, 1].map((odd) => round(at.reduce((sum, v, i) => (i % 2 === odd ? sum + v : sum), 0) / ring.length));
+  if (choyxona) (out.choyxonas ??= []).push(...middle);
+  if (atm) (out.atms ??= []).push(...middle);
+  if (play) (out.playgrounds ??= []).push(...middle);
+  if (market) (out.markets ??= []).push(at);
+  if (park && type !== 'Point') (out.parks ??= []).push(at);
+  if (centre && type !== 'Point') (out.centres ??= []).push(at);
+}
+
 /** Adds what one line of `osmium export -f geojsonseq` holds. */
 export function read(line: string, out: Areas) {
   const { geometry, properties: tags } = JSON.parse(line);
   const { type, coordinates } = geometry;
-  // A closed way comes as a line too: the sign is taken from the node or the outline.
+  // A closed way comes as a line too: the sign and the places are taken from the node or the outline.
+  if (type !== 'LineString') stopPlace(type, coordinates, tags, out);
   const sign = type !== 'LineString' && signName(tags);
   if (sign) {
     const ring: [number, number][] =
@@ -106,6 +142,12 @@ export function read(line: string, out: Areas) {
   }
   if (type === 'LineString') {
     const p = flat(coordinates, false);
+    if (/^(wall|city_wall|fence)$/.test(tags.barrier ?? '')) {
+      const fence = tags.barrier === 'fence';
+      const height = Math.min(Number.parseFloat(tags.height ?? '') || (fence ? 1.2 : 2.2), 4);
+      (out.barriers ??= []).push(fence ? { line: p, height, kind: 1 } : { line: p, height });
+      return;
+    }
     if (tags.natural === 'tree_row') {
       let next = 0;
       for (let i = 2; i < p.length; i += 2) {
@@ -162,6 +204,11 @@ async function main() {
     'nwr/shop',
     'nw/amenity=restaurant,cafe,fast_food,pharmacy,bank,clinic,dentist',
     'w/waterway=riverbank,river,canal,stream,ditch,drain',
+    'w/barrier=wall,city_wall,fence',
+    'nw/amenity=atm',
+    'nwr/leisure=playground',
+    'n/amenity=marketplace',
+    'wr/tourism=hotel',
   ];
   docker(work, [
     'sh',

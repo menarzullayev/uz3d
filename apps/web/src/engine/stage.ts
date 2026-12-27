@@ -101,6 +101,11 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier) {
       renderer.setPixelRatio(Math.min(devicePixelRatio, quality.pixelRatio) * sharpness);
       renderer.setSize(innerWidth, innerHeight, false);
       camera.aspect = innerWidth / innerHeight;
+      // Held upright, the thumbs' controls cover the bottom of a touch screen: the picture moves up by about their
+      // height, so that one's own car stands in the free middle.
+      if (innerHeight > innerWidth && matchMedia('(pointer: coarse)').matches)
+        camera.setViewOffset(innerWidth, innerHeight, 0, Math.round(innerHeight * 0.12), innerWidth, innerHeight);
+      else camera.clearViewOffset();
       camera.updateProjectionMatrix();
     },
     render() {

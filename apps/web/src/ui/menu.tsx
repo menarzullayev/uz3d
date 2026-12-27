@@ -5,6 +5,9 @@ import { openOnce } from './open.ts';
 import { chosenQuery, QUALITY_CHOICES, read, STEADY_KEY, TIER_KEY, write } from './settings.ts';
 import { Sheet, show } from './sheet.tsx';
 
+/** The buttons that are not on the screen (hud.css): pressed from here, while they would do something. */
+const PUT_AWAY = ['car', 'paint', 'reset', 'phone', 'chat-open'];
+
 /** Nothing when the game runs without sound. */
 type Sound = Services['sound'] | undefined;
 
@@ -53,8 +56,30 @@ function Menu({ lang, sound, account, near, onFoot, onClose }: MenuProps) {
   const keys: Key[] = matchMedia('(pointer:coarse)').matches
     ? [onFoot ? 'hud.stick.walk' : 'hud.stick']
     : [...moving, 'help.map', 'help.chat', 'help.phone', 'help.menu'];
+  // hidden: on foot, or no line to the server; disabled: nobody is in the car
+  const away = PUT_AWAY.flatMap((id) => {
+    const b = document.getElementById(id) as HTMLButtonElement | null;
+    return b && !b.hidden && !b.disabled ? [b] : [];
+  });
   return (
     <Sheet title={t('menu.title')} closeLabel={t('ui.close')} onClose={onClose}>
+      <div className="uz-actions">
+        {away.map((b) => (
+          <button
+            key={b.id}
+            type="button"
+            className="uz-btn"
+            data-for={b.id}
+            onClick={(e) => {
+              // closed first: the car is to be seen, and the phone and the chat open windows of their own
+              e.currentTarget.closest('dialog')!.close();
+              b.click();
+            }}
+          >
+            {b.title || b.textContent}
+          </button>
+        ))}
+      </div>
       <Choices
         legend={t('menu.language')}
         value={lang}
@@ -85,45 +110,47 @@ function Menu({ lang, sound, account, near, onFoot, onClose }: MenuProps) {
           />
         </label>
       )}
-      {(
-        [
-          [account, 'account.title'],
-          [near, 'near.title'],
-        ] as const
-      ).map(
-        ([open, title]) =>
-          open && (
-            <button
-              key={title}
-              type="button"
-              className="uz-btn"
-              onClick={(e) => {
-                // closed first, at once: only one window is opened at a time
-                e.currentTarget.closest('dialog')!.close();
-                open();
-              }}
-            >
-              {t(title)}
-            </button>
-          ),
-      )}
-      {/* only where there is a server of ours to tell */}
-      {import.meta.env.VITE_API_URL && (
-        <button
-          type="button"
-          className="uz-btn"
-          onClick={(e) => {
-            // closed first, or the picture would be taken behind this window
-            e.currentTarget.closest('dialog')!.close();
-            void openOnce(
-              () => import('./feedback.tsx'),
-              (m) => m.openFeedback(lang),
-            );
-          }}
-        >
-          {t('feedback.title')}
-        </button>
-      )}
+      <div className="uz-actions">
+        {(
+          [
+            [account, 'account.title'],
+            [near, 'near.title'],
+          ] as const
+        ).map(
+          ([open, title]) =>
+            open && (
+              <button
+                key={title}
+                type="button"
+                className="uz-btn"
+                onClick={(e) => {
+                  // closed first, at once: only one window is opened at a time
+                  e.currentTarget.closest('dialog')!.close();
+                  open();
+                }}
+              >
+                {t(title)}
+              </button>
+            ),
+        )}
+        {/* only where there is a server of ours to tell */}
+        {import.meta.env.VITE_API_URL && (
+          <button
+            type="button"
+            className="uz-btn"
+            onClick={(e) => {
+              // closed first, or the picture would be taken behind this window
+              e.currentTarget.closest('dialog')!.close();
+              void openOnce(
+                () => import('./feedback.tsx'),
+                (m) => m.openFeedback(lang),
+              );
+            }}
+          >
+            {t('feedback.title')}
+          </button>
+        )}
+      </div>
       <h3>{t('menu.driving')}</h3>
       {/* the car reads this while it drives: no restart */}
       <label className="uz-row">

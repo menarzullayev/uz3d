@@ -12,6 +12,8 @@ export interface Road {
   y?: number[];
   /** Driven only from the first point towards the last. */
   oneWay?: boolean;
+  /** A street with room to drive: where a newcomer's first job begins and ends. */
+  wide?: boolean;
 }
 export type Point = [x: number, z: number];
 export interface Way {
@@ -24,7 +26,9 @@ export interface Way {
 /** All a job needs to know of the streets. */
 export interface Streets {
   /** A random place a car may stop, between `near` and `far` metres from (x, z). */
-  pick(x: number, z: number, near: number, far: number, random: () => number): Point | undefined;
+  pick(x: number, z: number, near: number, far: number, random: () => number, wide?: boolean): Point | undefined;
+  /** How many metres of a way's line run off the wide streets. */
+  narrow?(line: number[]): number;
   /**
    * The way by road between the stopping places nearest to two points; undefined when there is none, or none as short
    * as `most` metres. Saying how long is too long makes the answer "no" much cheaper.
@@ -61,9 +65,9 @@ function thinned(line: ArrayLike<number>, y?: ArrayLike<number>): number[] {
 
 /** The drivable streets of the whole city from the graph of the map team: lines in metres, lanes along and against them. */
 export function cityRoads(
-  roads: { drive: boolean; lanes: [number, number]; line: ArrayLike<number>; y?: ArrayLike<number> }[],
+  roads: { drive: boolean; lanes: [number, number]; line: ArrayLike<number>; y?: ArrayLike<number>; width?: number }[],
 ): Road[] {
-  return roads.flatMap(({ drive, lanes: [along, against], line, y }) => {
+  return roads.flatMap(({ drive, lanes: [along, against], line, y, width = 0 }) => {
     if (!drive) return [];
     const kept = thinned(line, y);
     // Driven only against the way it is drawn: turned round.
@@ -71,16 +75,20 @@ export function cityRoads(
     const road: Road = { line: kept.flatMap((i) => [line[2 * i], line[2 * i + 1]]) };
     if (y) road.y = kept.map((i) => y[i]);
     if (!(along && against)) road.oneWay = true;
+    if (width >= WIDE) road.wide = true;
     return [road];
   });
 }
+
+/** From this width, m, a city road is a street and not a yard or a lane between houses. */
+const WIDE = 7;
 
 /** Stopping places are kept in squares of this side, metres. */
 const CELL = 128;
 /** Farther than this from any street there is no street. */
 const LOST = 40 * CELL;
 
-function build(roads: Road[]): Graph {
+function build(roads: Road[]): Graph & { roomy: Set<number> } {
   const x: number[] = [];
   const z: number[] = [];
   const y: number[] = [];
@@ -99,10 +107,12 @@ function build(roads: Road[]): Graph {
   };
   const from: number[] = [];
   const to: number[] = [];
-  for (const { line, y: heights, oneWay } of roads) {
+  const roomy = new Set<number>();
+  for (const { line, y: heights, oneWay, wide } of roads) {
     let last = -1;
     for (let i = 0; i + 1 < line.length; i += 2) {
       const at = node(line[i], line[i + 1], heights?.[i / 2]);
+      if (wide && last >= 0) roomy.add(last).add(at);
       if (last >= 0 && last !== at) {
         from.push(last);
         to.push(at);
@@ -120,7 +130,7 @@ function build(roads: Road[]): Graph {
     metres[at] = Math.hypot(x[to[i]] - x[from[i]], z[to[i]] - z[from[i]]);
   });
   const points = { x: Float64Array.from(x), z: Float64Array.from(z), y: Float64Array.from(y) };
-  return { ...points, head: sorted.head, to: sorted.to, metres };
+  return { ...points, head: sorted.head, to: sorted.to, metres, roomy };
 }
 
 /**
@@ -270,7 +280,7 @@ export function streetsOf(roads: Road[], prepare = false): Streets {
     return starts;
   };
   return {
-    pick(x, z, near, far, random) {
+    pick(x, z, near, far, random, wide) {
       // By squares first: a ride picks its end among a few hundred thousand places, too many to list each time.
       const runs: [number, number][] = [];
       let total = 0;
@@ -280,7 +290,7 @@ export function streetsOf(roads: Road[], prepare = false): Streets {
       });
       const inRing = (n: number) => {
         const metres = Math.hypot(g.x[n] - x, g.z[n] - z);
-        return metres >= near && metres <= far;
+        return metres >= near && metres <= far && (!wide || g.roomy.has(n));
       };
       // Any place of those squares, again and again until one lies in the ring: each place there is equally likely.
       for (let attempt = 0; attempt < 40 && total; attempt++) {
@@ -303,6 +313,16 @@ export function streetsOf(roads: Road[], prepare = false): Streets {
       const starts = join(from);
       const goal = nearest(to);
       return !starts.length || goal < 0 ? undefined : shortest(starts, goal, most);
+    },
+    narrow(line) {
+      let metres = 0;
+      let last = g.roomy.has(nearest([line[0], line[1]]));
+      for (let i = 2; i < line.length; i += 2) {
+        const here = g.roomy.has(nearest([line[i], line[i + 1]]));
+        if (!(last && here)) metres += Math.hypot(line[i] - line[i - 2], line[i + 1] - line[i - 1]);
+        last = here;
+      }
+      return metres;
     },
     height(at) {
       const n = nearest(at);

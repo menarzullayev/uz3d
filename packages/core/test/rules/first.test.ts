@@ -1,8 +1,8 @@
 // The first job of each kind cannot be lost, and a jam is not held against anybody.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FRAGILE, JOB, type JobKind, RACE } from '../../src/rules/index.ts';
-import { town } from './town.ts';
+import { FRAGILE, JOB, type JobKind, offerJob, RACE, streetsOf } from '../../src/rules/index.ts';
+import { roads, streets, town } from './town.ts';
 
 const HOUR = 3600;
 const newcomer = () => town(undefined, undefined, undefined, []);
@@ -135,4 +135,47 @@ test('somebody past the newcomer levels has the ordinary clock, even where the s
   t.play.join(1, 'p', t.car, { progress: { xp: 1_000_000, day: 0, today: {} } });
   accept(t);
   assert.ok(t.job().secondsLeft! > 0);
+});
+
+/** The town again, with every third street wide. */
+const roomy = roads.map((r, i) => (i % 6 < 2 ? { ...r, wide: true } : r));
+const onWide = ([x, z]: number[]) => roomy.some((r) => r.wide && near(r.line, x, z));
+const near = (line: number[], x: number, z: number) =>
+  line.some((v, i) => i % 2 === 0 && Math.hypot(v - x, line[i + 1] - z) < 1);
+const dice = () => {
+  let seed = 3;
+  return () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+};
+
+test('a first ride is short and begins and ends on wide streets', () => {
+  const s = streetsOf(roomy);
+  const random = dice();
+  for (let i = 0; i < 40; i++) {
+    const job = offerJob(i % 2 ? 'taxi' : 'delivery', `j${i}`, { x: 0, z: 0 }, s, random, 0, true)!;
+    assert.ok(job.routeM >= JOB.rideShort && job.routeM <= JOB.firstLong, `${job.routeM} m`);
+    assert.ok(onWide(job.pickup) && onWide(job.dropoff), `${job.pickup} to ${job.dropoff}`);
+  }
+});
+
+test('where no street is wide there is still a first ride', () => {
+  assert.ok(offerJob('taxi', 'j', { x: 0, z: 0 }, streets, dice(), 0, true));
+});
+
+test('the rules make the first ride of a newcomer the short one, and nobody else’s', () => {
+  const city = streetsOf(roomy);
+  const longest = (done: JobKind[]) => {
+    const t = town(undefined, undefined, { streets: city }, done);
+    let most = 0;
+    for (let i = 0; i < 8; i++) {
+      t.wait(10);
+      accept(t);
+      const from = t.job().target;
+      t.drive(from);
+      most = Math.max(most, city.way(from, t.job().target)!.metres);
+      t.command('cancel');
+    }
+    return most;
+  };
+  assert.ok(longest([]) <= JOB.firstLong);
+  assert.ok(longest(['taxi', 'delivery']) > JOB.firstLong);
 });

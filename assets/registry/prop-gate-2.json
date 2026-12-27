@@ -1,0 +1,61 @@
+{
+  "code": "prop-gate-2",
+  "kind": "prop",
+  "name": {
+    "uz": "Öyma yoğoç darvoza",
+    "ru": "Резные деревянные ворота",
+    "en": "Carved wooden gate"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-gate-2/low-0.glb",
+        "bytes": 55084,
+        "sha256": "695743299bc0eb705bd296565748455ec4e89e4dc287cdf535033ebf53802309",
+        "triangles": 340
+      },
+      {
+        "path": "props/prop-gate-2/low-1.glb",
+        "bytes": 2852,
+        "sha256": "6bdf0b0935a62cacc0004c4d5d548dcf68c2e3989e0a947d6fb619540b407b10",
+        "triangles": 48
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-gate-2/low-0.glb",
+        "bytes": 55084,
+        "sha256": "695743299bc0eb705bd296565748455ec4e89e4dc287cdf535033ebf53802309",
+        "triangles": 340
+      },
+      {
+        "path": "props/prop-gate-2/low-1.glb",
+        "bytes": 2852,
+        "sha256": "6bdf0b0935a62cacc0004c4d5d548dcf68c2e3989e0a947d6fb619540b407b10",
+        "triangles": 48
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-gate-2/low-0.glb",
+        "bytes": 55084,
+        "sha256": "695743299bc0eb705bd296565748455ec4e89e4dc287cdf535033ebf53802309",
+        "triangles": 340
+      },
+      {
+        "path": "props/prop-gate-2/low-1.glb",
+        "bytes": 2852,
+        "sha256": "6bdf0b0935a62cacc0004c4d5d548dcf68c2e3989e0a947d6fb619540b407b10",
+        "triangles": 48
+      }
+    ]
+  },
+  "size": [0.797, 3.96, 2.841],
+  "source": [
+    {
+      "title": "Carved wooden gate (own model, pipeline/assets/make/gates.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-28"
+    }
+  ]
+}

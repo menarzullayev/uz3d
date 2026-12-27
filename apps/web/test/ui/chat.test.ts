@@ -181,3 +181,11 @@ test('a guest without a name is told apart by the code of the visit', () => {
   assert.equal(called('Ali', 'Qx7_abcdef', 'Mehmon'), 'Ali');
   assert.equal(called('', undefined, 'Mehmon'), 'Mehmon');
 });
+
+test('the button to answer comes onto the screen once somebody else has spoken', () => {
+  const { chat, parts } = setup();
+  chat.hear('Siz', 'salom', { mine: true });
+  assert.equal(parts.button.hasAttribute('data-new'), false);
+  chat.hear('Mehmon', 'va alaykum');
+  assert.equal(parts.button.hasAttribute('data-new'), true);
+});

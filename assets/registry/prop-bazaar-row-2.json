@@ -1,0 +1,79 @@
+{
+  "code": "prop-bazaar-row-2",
+  "kind": "prop",
+  "name": {
+    "uz": "Bozor rastasi: ziravor va yonğoq",
+    "ru": "Торговый ряд: специи и орехи",
+    "en": "Bazaar row: spices and nuts"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-bazaar-row-2/low-0.glb",
+        "bytes": 12360,
+        "sha256": "370523ea7a9d8da22efe46d394ce87823079db66be33d896f159c75fdac8dd68",
+        "triangles": 860
+      },
+      {
+        "path": "props/prop-bazaar-row-2/low-1.glb",
+        "bytes": 4936,
+        "sha256": "e8cf4f213a4be2ba27750e1dbc8ba3a0f92b19318ac9e116cbd13d788d825099",
+        "triangles": 200
+      },
+      {
+        "path": "props/prop-bazaar-row-2/low-2.glb",
+        "bytes": 2660,
+        "sha256": "f9a546db6b90e9b1fb950d7a7bafccc18b8968ed56eabffd452c2399d4c42037",
+        "triangles": 36
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-bazaar-row-2/low-0.glb",
+        "bytes": 12360,
+        "sha256": "370523ea7a9d8da22efe46d394ce87823079db66be33d896f159c75fdac8dd68",
+        "triangles": 860
+      },
+      {
+        "path": "props/prop-bazaar-row-2/low-1.glb",
+        "bytes": 4936,
+        "sha256": "e8cf4f213a4be2ba27750e1dbc8ba3a0f92b19318ac9e116cbd13d788d825099",
+        "triangles": 200
+      },
+      {
+        "path": "props/prop-bazaar-row-2/low-2.glb",
+        "bytes": 2660,
+        "sha256": "f9a546db6b90e9b1fb950d7a7bafccc18b8968ed56eabffd452c2399d4c42037",
+        "triangles": 36
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-bazaar-row-2/low-0.glb",
+        "bytes": 12360,
+        "sha256": "370523ea7a9d8da22efe46d394ce87823079db66be33d896f159c75fdac8dd68",
+        "triangles": 860
+      },
+      {
+        "path": "props/prop-bazaar-row-2/low-1.glb",
+        "bytes": 4936,
+        "sha256": "e8cf4f213a4be2ba27750e1dbc8ba3a0f92b19318ac9e116cbd13d788d825099",
+        "triangles": 200
+      },
+      {
+        "path": "props/prop-bazaar-row-2/low-2.glb",
+        "bytes": 2660,
+        "sha256": "f9a546db6b90e9b1fb950d7a7bafccc18b8968ed56eabffd452c2399d4c42037",
+        "triangles": 36
+      }
+    ]
+  },
+  "size": [3.6, 6, 2.95],
+  "source": [
+    {
+      "title": "Bazaar row: spices and nuts (own model, pipeline/assets/make/bazaarrow.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-28"
+    }
+  ]
+}

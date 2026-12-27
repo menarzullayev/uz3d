@@ -17,9 +17,13 @@ Sinov serverida (`deploy/server.sh`):
 | `uz3d-backup` (`daily/` ga damp)   | içki                      | hech kim ulanmaydi                                |
 | `uz3d-tunnel` (cloudflared)        | tashqariga va 81-portga   | Cloudflare                                        |
 
-Proksi (`deploy/Caddyfile`): `/ws` va `/health/game` öyin serveriga, `/api/*` hisob xizmatiga; `X-Forwarded-For` ni
+API va öyin serveri bazaga superfoydalanuvçi bölib emas, öz roli bilan ulanadi (`uz3d_api`, `uz3d_game`; `db/README.md`).
+
+Proksi (`deploy/Caddyfile`): `/ws` va `/health/game` (faqat 80-portda) öyin serveriga, `/api/*` hisob xizmatiga; `X-Forwarded-For` ni
 özi yozadi; 81-portda istalgan xususiy manzildan kelgan `Cf-Connecting-Ip` ga işonadi. 81-portda `404`: `/api/mod*`, `/api/staff*`, `/panel*`,
-`/check*`. Faqat uy tarmoğida (80-port) `GET /check/report`
+`/health/game`, `/check*` va kodlangan `/` li (`%2f`) `/api` manzillari. `/mod` va `/staff` uçun ikkinçi devor:
+proksi 80-portdan kelgan sörovga `X-Uz3d-House: 1` qöyadi (81-portda mijoz yozganini olib taşlaydi); proksi ortidagi
+API (`API_TRUST_PROXY` berilgan) busiz bu yöllarga `404` deydi. Faqat uy tarmoğida (80-port) `GET /check/report`
 parolsiz: sörov satri va `User-Agent` `/reports/check.log` ga yoziladi, `deploy/check/iphone.mjs` uni tozalab öqiydi.
 Serverga boşqaruv yöli — SSH: `deploy/staging.mjs` kodni yuklab, öşa yerda bajaradi.
 
@@ -67,7 +71,7 @@ Hammasiga: bitta tarmoqdan daqiqasiga 600 sörov, tana 256 KB, CORS — faqat `A
 
 ## Öyin serveri (`apps/game`)
 
-`GET /health` — ulanişlar, öyinçilar, jismlar, tik vaqti, xatolar soni (tunnel orqali hammaga oçiq).
+`GET /health` — ulanişlar, öyinçilar, jismlar, tik vaqti, xatolar soni (faqat uy tarmoğidan; tunnel orqali `404`).
 
 `WS /ws`: xabar 5 KB gaça; salom (`hello`) 10 s içida; 30 s jim bölsa uziladi (uWebSockets qoidasi; sinalmagan); öqimagan mijozga navbat 64 KB.
 Salomsiz ulanişlar: jami 300; 150 dan oşgandagina manzildan 10, tarmoqdan 60 (3 s muhlat). Salomlilar: çiptasiz manzildan 40, çiptali
@@ -86,7 +90,8 @@ rejimda şaharning yarmi (300); jami 600; akkauntga bitta seans. `Origin` tekşi
 `chat`: 300 belgi (eşitiladigani 200); 2 s da 1, 30 s da 5; yoş guruhlari bir-birini eşitmaydi; yoşini aytmagan
 yozmaydi; havola, pochta va telefon niqoblanadi; blok va `text_mute` qöllanadi.
 
-Jazo va blok bazadan öqiladi: blokni API `NOTIFY` bilan darhol aytadi, jazo va uning bekor qilinişi 10 s içida. Öqilmagan
+Jazo va blok bazadan öqiladi: blokni, jazoni va uning bekor qilinişini API `NOTIFY` bilan darhol aytadi (u yetmasa,
+10 s içida öqiladi). Öqilmagan
 qoidalar odamlarni ajratib turadi. Şikoyat kelsa, öyin serveri eşitilgan çat satrlarini `social.report.heard` ga
 yozadi. Saqlanmagan pul va tajriba `/saves/journal-4500.jsonl` jurnalida turadi va yonganda bazaga qayta yoziladi.
 
@@ -100,9 +105,10 @@ serveriga `moderation` va `report` kanallari orqali xabar beradi.
 
 | Özgaruvçi                                  | Nima böladi                                   |
 | ------------------------------------------ | --------------------------------------------- |
-| `TICKET_PUBLIC_KEY` yöq (öyin)             | **har kim çiptasiz kiradi**                   |
-| `DATABASE_URL` yöq (öyin)                  | **ban, jim qiliş va blok qöllanmaydi**        |
+| `TICKET_PUBLIC_KEY` yöq (öyin)             | **har kim çiptasiz kiradi** (faqat lokalda)   |
+| `DATABASE_URL` yöq (öyin)                  | **ban va blok qöllanmaydi** (faqat lokalda)   |
 | `GAME_HOST`, `API_HOST`                    | qaysi manzilda eşitiladi (odatda `127.0.0.1`) |
+| `GAME_HOST` `127.0.0.1` emas               | yuqoridagi ikkisisiz server işga tuşmaydi     |
 | `GAME_ADDRESS_HEADER`, `API_TRUST_PROXY`   | kimning manzili işonarli                      |
 | `API_*_LIMIT`, `GAME_ADULTS_ONLY`          | çegaralar; faqat kattalar                     |
 | `PAY_MODE`, `CLICK_TEST_SERVICE`, kalitlar | tölov yöllari (kalitsiz öçiq)                 |

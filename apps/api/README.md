@@ -123,7 +123,7 @@ Nazoratçiga mehmonning doimiy kodi ham, nomi ham berilmaydi (`/mod/cases...`, `
 eski işda yorliq qoladi. `/staff/players` mehmonni faqat kod böyiça topadi va kodini, raqamli nomini aytmaydi.
 
 `player` va `code` — öyinçining ochiq kodi. Avtomatik filtr yöq (0003.A26): hammasini odam köradi. `suspension` va
-`permanent_ban` amal qilayotgan akkauntga çipta berilmaydi (`403 suspended`), öyindagisi 10 soniyada uziladi;
+`permanent_ban` amal qilayotgan akkauntga çipta berilmaydi (`403 suspended`), öyindagisi 1 soniya içida uziladi;
 seans qoladi, sababni körib ariza berişi mumkin. `text_mute` va blok öyin chatiga ta'sir qiladi. `voice_mute`,
 `trade_lock` yozib qöyiladi, hali qöllanmaydi.
 
@@ -241,4 +241,4 @@ Kalit juftini yasaş (ekranga çiqmaydi, faylga qoşiladi):
 node apps/api/scripts/ticket-keys.mjs <API env fayli> <öyin env fayli>
 ```
 
-Tarmoqqa oçiladigan öyin serverida `TICKET_PUBLIC_KEY` albatta bölsin.
+Öyin serveri `127.0.0.1` dan boşqa manzilda (`GAME_HOST`) `TICKET_PUBLIC_KEY` va `DATABASE_URL` siz işga tuşmaydi. Moderatsiya qismi işga tuşmasa (manzil xato yozilgan), server ham tuşmaydi.

@@ -49,9 +49,14 @@ const adults = process.env.GAME_ADULTS_ONLY || '0';
 // `true` or `yes` must not quietly open an 18+ server to everybody
 if (adults !== '0' && adults !== '1') throw new Error('GAME_ADULTS_ONLY must be 0 or 1');
 const key = process.env.TICKET_PUBLIC_KEY;
+const host = process.env.GAME_HOST ?? '127.0.0.1';
+// Without the key anybody comes in, and without the database no ban holds: fine on one's own machine alone.
+const missing = ['TICKET_PUBLIC_KEY', 'DATABASE_URL'].filter((name) => !process.env[name]);
+if (missing.length && !/^(127(\.\d+){3}|::1|localhost)$/.test(host))
+  throw new Error(`GAME_HOST "${host}" can be reached by others: set ${missing.join(' and ')}`);
 if (!key) console.warn('TICKET_PUBLIC_KEY is not set: login is off, everybody is a guest');
 const server = await startServer({
-  host: process.env.GAME_HOST ?? '127.0.0.1',
+  host,
   port: number('GAME_PORT', 4500),
   maxPlayers: number('GAME_MAX_PLAYERS', 600),
   city: process.env.GAME_CITY as string,

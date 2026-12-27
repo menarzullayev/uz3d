@@ -12,6 +12,7 @@ import { startPavilions } from './pavilions.ts';
 import type { Instances, Mesh, World } from './prototype.ts';
 import { distance, evict, plan, type View } from './select.ts';
 import { startSigns } from './signboards.ts';
+import { startStands } from './stands.ts';
 import { startTrees } from './trees.ts';
 import { createUploads } from './upload.ts';
 
@@ -204,12 +205,14 @@ export async function startStreaming(ctx: Ctx) {
   let trees: ((dt: number) => void) | undefined;
   let signs: (() => void) | undefined;
   let metro: (() => void) | undefined;
+  let stands: ((dt: number) => void) | undefined;
   ctx.on('ready', () => {
     starting = false;
     pump();
     trees = startTrees(ctx, listed, ASSETS);
     signs = startSigns(ctx, ASSETS, listed.version);
     metro = startPavilions(ctx, ASSETS, listed.version);
+    stands = startStands(ctx, listed, ASSETS);
     groundPictures(soil, ctx.stage.renderer, quality.tier, ASSETS).catch((e) => console.warn('ground atlas', e));
   });
 
@@ -219,6 +222,7 @@ export async function startStreaming(ctx: Ctx) {
     trees?.(dt);
     signs?.();
     metro?.();
+    stands?.(dt);
     clock += dt;
     since += dt;
     if (since < 0.2) return;

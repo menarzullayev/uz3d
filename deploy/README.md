@@ -38,6 +38,9 @@ The page is at `http://<the computer's address>:8480`, on the home network only.
 - Before every update the database is dumped to `~/uz3d/dumps`, then the migrations run. A rollback changes the code
   only: the newer tables stay, and `db/README.md` says how to undo a migration.
 - Passwords and ticket keys are made on the server at the first update and stay in `~/uz3d/secrets`.
+- The account server and the game server log in to the database as their own roles (`uz3d_api`, `uz3d_game`), which an
+  update gives new passwords each time; only migrations, dumps and the commands of this file use the superuser. Neither
+  server is started when its login is a superuser's or does not work.
 - Behind this proxy the account service sees one address for everybody, so its request limit is shared. The limit on new
   guests is raised to 300 in ten minutes for the same reason.
 
@@ -57,7 +60,7 @@ are asked about each time; keeping those for a year needs the client to ask for 
 out, and reaches the web server from inside at `http://uz3d-web:81`. Before turning it on:
 
 1. The security review is passed and the permission to use the network is written down (who, when).
-2. The open items in `tests/security/README.md` are read and accepted or closed.
+2. The open security points (kept by the team, not in this repository) are read and accepted or closed.
 3. In Cloudflare: one public hostname, its service `http://uz3d-web:81` and nothing else (not `:80`, no private
    network), "Always Use HTTPS" on, an Access policy that lets in only the invited, and the Cache Rule above.
    **No script can see what is set there.** Look in Cloudflare before every `on`: the route names port 81, and the
