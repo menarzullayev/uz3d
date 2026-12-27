@@ -51,6 +51,8 @@ let full = false;
 let bare = false;
 let away = false;
 let game: object | undefined = { ok: true, lines: 3, players: 2, bodies: 9, tickMs: 4.5, failures: 0 };
+let machine: object | undefined;
+let cards: { status: number; body: object } = { status: 200, body: { players: [], more: false } };
 const asked: string[] = [];
 Object.assign(globalThis, {
   fetch: async (url: string, o: RequestInit) => {
@@ -65,6 +67,8 @@ Object.assign(globalThis, {
     if (path === '/health') return new Response(JSON.stringify({ ok: true }), { status: 200 });
     if (path === '/health/game')
       return game ? new Response(JSON.stringify(game), { status: 200 }) : new Response('<html>', { status: 200 });
+    if (path === '/staff/server') return new Response(JSON.stringify(machine ?? {}), { status: machine ? 200 : 404 });
+    if (path.startsWith('/staff/players')) return new Response(JSON.stringify(cards.body), { status: cards.status });
     const answer = path.startsWith('/mod/cases/')
       ? caseFile
       : path.startsWith('/mod/appeals')
@@ -210,4 +214,81 @@ test('the server section says who is in the game and that a silent game server i
   await press(en('panel.refresh'));
   assert.equal(line(), en('panel.server.away'));
   assert.equal(all('.panel-server').length, 0);
+});
+
+test('the machine under the servers is told, and a disk nearly full is said in words', async () => {
+  away = false;
+  game = undefined;
+  const gib = 2 ** 30;
+  machine = {
+    cores: 4,
+    load: [1.25, 1, 1],
+    memory: { total: 16 * gib, free: 8 * gib },
+    disk: { total: 100 * gib, free: 5 * gib },
+    database: 300 * 2 ** 20,
+  };
+  await press(en('panel.refresh'));
+  const rows = all('.panel-server dd').map((d) => d.textContent);
+  const gb = (n: number) => en('panel.gb', { n });
+  assert.deepEqual(rows.slice(2), [
+    en('panel.server.load.of', { load: '1.3', cores: 4 }),
+    en('panel.server.free', { free: gb(8), total: gb(16) }),
+    `${en('panel.server.free', { free: gb(5), total: gb(100) })} — ${en('panel.server.low')}`,
+    en('panel.mb', { n: 300 }),
+  ]);
+});
+
+test('a player is found by a name or a code; nobody and too many searches have their own words', async () => {
+  await press(en('panel.players'), '.panel-tabs button');
+  assert.equal(all('.panel-head button').length, 0, 'nothing to refresh');
+  const before = asked.length;
+  const field = all('.panel-players input')[0] as HTMLInputElement;
+  const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')!.set!;
+  const search = async (typed: string) => {
+    await act(async () => {
+      set.call(field, typed);
+      field.dispatchEvent(new page.Event('input', { bubbles: true }) as unknown as Event);
+    });
+    await press(en('panel.players.find'));
+  };
+  const told = () => all('.panel-players .panel-status')[0].textContent;
+  assert.equal(asked.length, before, 'the tab alone asks nothing: every look is written down');
+
+  const player = { name: 'Öyinçi 1234', state: 'active', code: 'ABCDEFGH23', reports: 2, sanctions: [sanction] };
+  cards = { status: 200, body: { players: [player], more: true } };
+  await search('  Öyinçi   1234 ');
+  assert.equal(asked.at(-1), `/staff/players?name=${encodeURIComponent('Öyinçi 1234')}`);
+  assert.equal(told(), en('panel.players.found', { n: 1 }));
+  const card = all('.panel-players li')[0].textContent ?? '';
+  assert.ok(
+    card.includes(en('panel.players.state.active')) && card.includes(en('panel.players.reports', { n: 2 })),
+    card,
+  );
+  assert.ok(card.includes(en(`sanction.kind.${sanction.kind}` as 'sanction.kind.warning')), card);
+  assert.ok(host.textContent?.includes(en('panel.players.more')));
+
+  const looked = asked.length;
+  await search('#3F9A2C');
+  assert.equal(asked.length, looked, 'a case label is not a code: not asked, so not counted against the limit');
+  assert.equal(told(), en('panel.players.label'));
+
+  cards = { status: 404, body: { message: 'no such player' } };
+  await search('abcdefgh23');
+  assert.equal(asked.at(-1), '/staff/players?code=ABCDEFGH23');
+  assert.equal(told(), en('panel.players.none'));
+  assert.equal(all('.panel-players li').length, 0, 'the last card does not stand for this answer');
+
+  cards = { status: 429, body: {} };
+  await search('ABCDEFGH23');
+  assert.equal(told(), en('panel.too-many'));
+
+  cards = { status: 403, body: { message: 'sign in again first' } };
+  await search('ABCDEFGH23');
+  assert.equal(all('.panel-players').length, 0);
+  assert.ok(host.textContent?.includes(en('panel.stale')));
+
+  const sent = asked.length;
+  await press(en('panel.refresh'));
+  assert.equal(all('.panel-players input').length, 1, 'signed in again, the search is back');
+  assert.equal(asked.length, sent, 'and nothing was looked up by itself');
 });

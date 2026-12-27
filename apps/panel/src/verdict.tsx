@@ -1,7 +1,7 @@
 // What a moderator decides, each thing asked twice: close a case, give a sanction, take one back.
 import { useEffect, useRef, useState } from 'react';
-import { type Decision, KINDS, type Kind, LENGTHS, TIMED } from './api.ts';
-import { length, t } from './words.ts';
+import { type Decision, KINDS, type Kind, LENGTHS, type Sanction, TIMED } from './api.ts';
+import { length, t, when } from './words.ts';
 
 /** What waits to be confirmed. Going back returns the focus to the button that asked; `drop` leaves it where it is. */
 export function useSure<T>() {
@@ -179,6 +179,23 @@ export function Lift({
           {t('panel.next')}
         </button>
       </form>
+    </>
+  );
+}
+
+/** A sanction as it was given: what for, when, and whether it was taken back. */
+export function Past({ s }: { s: Sanction }) {
+  return (
+    <>
+      <p>
+        <b>{t(`sanction.kind.${s.kind}`)}</b>
+        {s.reason.uz ? `: ${s.reason.uz}` : ''}
+      </p>
+      <p className="panel-meta">
+        {when(s.from)}
+        {s.until ? ` – ${when(s.until)}` : ''}
+        {s.revokedAt ? `. ${t('panel.revoked')}` : ''}
+      </p>
     </>
   );
 }

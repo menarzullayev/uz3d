@@ -156,6 +156,8 @@ replace() {
     docker exec uz3d-db dropdb -U postgres --force --if-exists uz3d_old &&
     docker exec uz3d-db createdb -U postgres -T template0 uz3d_new &&
     docker exec -i uz3d-db pg_restore -U postgres -d uz3d_new --exit-on-error < "$1" &&
+    # a database's own permissions are not in a dump of it
+    docker exec uz3d-db psql -U postgres -v ON_ERROR_STOP=1 -qc 'revoke temporary on database uz3d_new from public' &&
     upgrade "$2" uz3d-db uz3d_new &&
     # there is none only when somebody has dropped it: an empty one, so that there is a name to move
     { docker exec uz3d-db createdb -U postgres uz3d >/dev/null 2>&1 || true; } &&
@@ -239,6 +241,8 @@ drill() {
     --env POSTGRES_HOST_AUTH_METHOD=trust uz3d-pg:18 >/dev/null
   ready uz3d-drill postgres
   docker exec uz3d-drill createdb -U postgres -T template0 uz3d
+  # a dump of one database carries grants but not the roles they are given to
+  docker exec uz3d-drill psql -U postgres -qc 'create role uz3d_api; create role uz3d_game;'
   docker exec -i uz3d-drill pg_restore -U postgres -d uz3d --exit-on-error < "$file" ||
     { echo "$file does not restore" >&2; exit 1; }
   found=$(docker exec uz3d-drill psql -U postgres -d uz3d -v ON_ERROR_STOP=1 -Atc "select
@@ -306,8 +310,8 @@ case "${1:-}" in
 up)
   tag=$2
   current=$(read_tag current)
-  docker build --target app -t "uz3d-app:$tag" -f "src/$tag/deploy/Dockerfile" "src/$tag"
-  docker build --target web -t "uz3d-web:$tag" -f "src/$tag/deploy/Dockerfile" "src/$tag"
+  docker build --target app --build-arg UZ3D_RELEASE="$tag" -t "uz3d-app:$tag" -f "src/$tag/deploy/Dockerfile" "src/$tag"
+  docker build --target web --build-arg UZ3D_RELEASE="$tag" -t "uz3d-web:$tag" -f "src/$tag/deploy/Dockerfile" "src/$tag"
   secrets "$tag"
   networks
   database "$tag"

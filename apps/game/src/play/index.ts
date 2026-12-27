@@ -114,6 +114,8 @@ const play: GameFeature = {
             roadGraph(process.env.GAME_ROADS || path.join(assetsDir() as string, 'build/city/roads.json')).roads,
           )
         : prototypeRoads(city),
+      // Some seconds at the start, so that a way costs a millisecond afterwards and fits in a tick.
+      true,
     );
     const tiled = whole ? cityBuildings(assetsDir() as string) : undefined;
     const buildings = tiled ?? prototypeBuildings(city);

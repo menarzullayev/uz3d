@@ -2263,6 +2263,7 @@ export interface OpsMetricDay {
 
 export interface OpsPerfSample {
   at: Timestamp;
+  device: string | null;
   fps_p5: Numeric | null;
   fps_p50: Numeric | null;
   gpu: string | null;
@@ -2270,6 +2271,7 @@ export interface OpsPerfSample {
   load_ms: number | null;
   memory_mb: number | null;
   quality_code: string | null;
+  release: string | null;
   session_hash: string;
   tile_id: string | null;
 }
@@ -2300,6 +2302,10 @@ export interface OpsSupportMessage {
   file_id: string | null;
   id: Generated<string>;
   is_internal: Generated<boolean>;
+  /**
+   * Sinovchi yuborgan o'yin rasmi (JPEG)
+   */
+  picture: Buffer | null;
   ticket_id: string;
   updated_at: Generated<Timestamp>;
 }
@@ -3180,4 +3186,4 @@ export interface DB {
 }
 
 /** The migration these types were made from. */
-export const SCHEMA = '0012_box_weights';
+export const SCHEMA = '0014_tester_picture';

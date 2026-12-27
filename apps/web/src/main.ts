@@ -3,6 +3,7 @@ import { createClock } from './engine/clock.ts';
 import { createCtx, createFrames, type Feature, startAll } from './engine/feature.ts';
 import { createPace } from './engine/pace.ts';
 import { chooseTier, createStage } from './engine/stage.ts';
+import { pictureFrom, watchFaults } from './faults.ts';
 
 const found = Object.entries(import.meta.glob<Feature | undefined>('./*/index.ts', { eager: true, import: 'default' }));
 const features = inOrder(
@@ -12,6 +13,8 @@ const features = inOrder(
   }),
 );
 
+// first, so that a game that does not start is told too
+const faults = watchFaults();
 const params = new URLSearchParams(location.search);
 // `?world=prototype` is the small flat city the tests still use.
 if (!params.has('world')) params.set('world', 'tiles');
@@ -24,6 +27,12 @@ try {
   clock.listen();
   ctx.emit('ready', undefined);
   wait.hidden = true;
+  faults.step('ready');
+  pictureFrom(() => {
+    stage.render();
+    return stage.canvas;
+  });
+  const loaded = performance.now();
   // A computer that is slow for a moment should not blur the picture; phones may.
   const pace = stage.quality.tier === 'high' ? undefined : createPace();
   const frame = createFrames();
@@ -32,6 +41,7 @@ try {
     const dt = Math.min((t - (last || t)) / 1000, 0.1);
     const sharpness = last ? pace?.frame(t - last) : undefined;
     if (sharpness) stage.sharpen(sharpness);
+    faults.frame(t - (last || t), loaded);
     last = t;
     clock.frame(t);
     frame(started.running, dt, ctx);
