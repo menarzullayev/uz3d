@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { createPlay, type Road } from '@uz3d/core/rules/index';
+import { type Building, createPlay, footprint, type Road } from '@uz3d/core/rules/index';
 // @ts-expect-error plain JavaScript helper shared with the command line tools
 import { assetsDir } from '../../../../tools/home.mjs';
 import type { GameCtx, GameFeature } from '../feature.ts';
@@ -13,6 +13,23 @@ export function prototypeRoads(json: string): Road[] {
   return roads
     .filter(([width, onFoot]) => !onFoot && width >= 50)
     .map(([, , points]) => ({ line: points.map((v) => v / 10) }));
+}
+
+/**
+ * Buildings of the prototype city file: [height, rings], in decimetres, the first ring is the outline. The file has no
+ * ids, so a building is named by the middle of its outline, which a rebuild from the same data keeps.
+ */
+export function prototypeBuildings(json: string): Building[] {
+  const { buildings } = JSON.parse(json) as { buildings: [number, number[][]][] };
+  const seen = new Set<string>();
+  return buildings.flatMap(([height, [ring]]) => {
+    const outline = ring.map((v) => v / 10);
+    const at = footprint(outline);
+    const id = `p:${Math.round(at.x * 10)}:${Math.round(at.z * 10)}`;
+    if (seen.has(id)) return [];
+    seen.add(id);
+    return [{ id, outline, height: height / 10 }];
+  });
 }
 
 let server: GameCtx;
@@ -27,13 +44,14 @@ const play: GameFeature = {
     // shortcut: nothing is stored yet, money lasts as long as the connection; give `store` once db has accounts.
     rules = createPlay({
       roads: prototypeRoads(city),
+      buildings: prototypeBuildings(city),
       send: (id, events) => ctx.say(id, { type: 'play', events }),
       random: Math.random,
       newId: randomUUID,
     });
   },
-  join({ account, body }) {
-    if (rules.join(body.id, account, body)) rules.command(body.id, { type: 'me' }, server.now());
+  join({ account, body, guest }) {
+    if (rules.join(body.id, account, body, { guest })) rules.command(body.id, { type: 'me' }, server.now());
   },
   leave({ body }) {
     rules.leave(body.id);

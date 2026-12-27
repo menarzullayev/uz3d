@@ -8,10 +8,15 @@ import { REASONS } from './ledger.ts';
 const whole = z.number().int();
 const job = z.enum(['taxi', 'delivery']);
 
-export const playCommand = z.discriminatedUnion('type', [
+export const playCommand = z.union([
   z.object({ type: z.literal('me') }),
   z.object({ type: z.literal('job'), kind: job, do: z.enum(['ask', 'accept', 'cancel']) }),
   z.object({ type: z.literal('photo') }),
+  /** The building the car stands by. */
+  z.object({ type: z.literal('property'), do: z.literal('look') }),
+  z.object({ type: z.literal('property'), do: z.enum(['buy', 'sell']), building: z.string().max(40) }),
+  /** The rent of everything owned. */
+  z.object({ type: z.literal('property'), do: z.literal('collect') }),
 ]);
 export type PlayCommand = z.infer<typeof playCommand>;
 
@@ -51,6 +56,24 @@ export const playEvent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('found'), code: z.string(), x: z.number(), z: z.number() }),
   /** A hidden gate is near: 1 warm, 2 hot, 0 cold again. */
   z.object({ type: z.literal('warm'), level: whole }),
+  z.object({
+    type: z.literal('building'),
+    id: z.string(),
+    /** Closed outline x, z, x, z, ... */
+    outline: z.array(z.number()),
+    price: whole,
+    rentPerDay: whole,
+    /** What the city pays to take it back, and rent waiting. */
+    resale: whole,
+    due: whole,
+    owner: z.enum(['free', 'mine', 'taken']),
+  }),
+  /** Everything owned, and how much more may be. */
+  z.object({
+    type: z.literal('estate'),
+    owned: z.array(z.object({ id: z.string(), x: z.number(), z: z.number(), rentPerDay: whole, due: whole })),
+    limit: whole,
+  }),
   /** The picture is of this place; the client keeps the image itself. */
   z.object({ type: z.literal('photo'), code: z.string(), first: z.boolean() }),
 ]);
