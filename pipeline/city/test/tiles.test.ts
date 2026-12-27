@@ -10,6 +10,7 @@ import {
   extent,
   logicTiles,
   pieces,
+  piers,
   replaced,
   roadMeshes,
   shown,
@@ -129,9 +130,12 @@ test('a painted street carries its lanes, has kerbs that stop at junctions, and 
 });
 
 test('a place is clear when no carriageway runs there, over bridges aside', () => {
-  const road = (line: number[], bridge: boolean) => ({ line, bridge, drive: true, width: 6 }) as unknown as Road;
+  const road = (line: number[], bridge: boolean) =>
+    ({ line, y: [3, 3], bridge, drive: true, width: 6 }) as unknown as Road;
   const free = clear([road([0, 0, 8, 0], false), road([100, 100, 108, 100], true)]);
   assert.ok(!free(4, 3) && free(4, 5) && free(104, 100));
+  // A bridge is in the way of what reaches higher than it, and of nothing that ends below.
+  assert.ok(!free(104, 100, 5) && free(104, 100, 2));
 });
 
 test('a line spans from its westmost to its eastmost point', () => {
@@ -182,4 +186,28 @@ test('far off a road loses the points it does not need and keeps its bends and h
   ];
   assert.deepEqual(straightened(corner, 0.5, 0.05), corner);
   assert.deepEqual(straightened(line.slice(0, 2), 0.5, 0.05), line.slice(0, 2));
+});
+
+test('the pillars of a high bridge stand in the logic of their tile, and a low one has none', () => {
+  const flat: Grid = { x0: 0, z0: 0, step: 16, w: 17, h: 17, data: new Float32Array(17 * 17) };
+  const bridge = (y: number) =>
+    ({ line: [20, 100, 80, 100], y: [y, y], bridge: true, drive: true, width: 7, kind: 'primary' }) as unknown as Road;
+  assert.deepEqual(
+    piers(flat, [bridge(8)])
+      .get('0/0_0')
+      ?.map((p) => [p.x, p.z]),
+    [
+      [32, 100],
+      [56, 100],
+    ],
+  );
+  assert.equal(piers(flat, [bridge(2)]).size, 0);
+  // Another bridge a storey lower runs where one of the two would stand.
+  const lower = { line: [56, 90, 56, 110], y: [3, 3], bridge: true, drive: true, width: 7 } as unknown as Road;
+  assert.deepEqual(
+    piers(flat, [bridge(8), lower])
+      .get('0/0_0')
+      ?.map((p) => p.x),
+    [32],
+  );
 });
