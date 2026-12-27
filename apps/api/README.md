@@ -149,7 +149,9 @@ Nazoratçining xatosi odamga zarar qilmasligi uçun:
   koçadi: toşqin qarorni toxtata olmaydi, oqilmagan narsa yopilmaydi.
 - Oziga qarşi iş va oz arizasi korsatilmaydi (`403`); jazoni bergan odam uning arizasini korib çiqmaydi.
 - Istalgan nazoratçi kuçdagi jazoni sabab bilan bekor qiladi (auditda `moderation.lift`), kutayotgan ariza yopiladi.
-- Şikoyat qilgan nazoratçi oz işini hal qilmaydi va arizasini korib çiqmaydi.
+- Oyinçiga şikoyat qilgan nazoratçi bir yil davomida u haqdagi biror işni hal qilmaydi va arizasini korib çiqmaydi
+  (işga qoşilmagan şikoyat 30 kunda oçadi, taqiq ham şuncha turadi). Ikki nazoratçi çetda qolsa iş toxtab qolmasligi
+  uçun **kamida uç nazoratçi** kerak.
 - Roli bor akkauntga yangi kiriş usuli qoşilmaydi (`403`): tokenni bir daqiqaga olgan odam uni ozida qoldirolmaydi.
 - Rad etilgan ariza oxirgisi; faqat umrbod taqiqqa 30 kundan keyin yana bitta berilişi mumkin.
 - `moderation.*` huquqlari songi 12 soat içida kirilgan seansni talab qiladi, eskisiga `403 sign in again first`.

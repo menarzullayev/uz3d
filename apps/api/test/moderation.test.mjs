@@ -257,6 +257,11 @@ test('nothing is decided about a report the moderator has not read', async () =>
   // a sanction stands on what was read; what was not gets a case of its own, so a flood holds nothing back
   assert.equal((await post(`/mod/cases/${id}`, mod.token, { seen, sanction })).status, 200);
   const [first, next] = await casesOf(about);
+  const [{ after }] = await rows(`select after from iam.audit where subject_id = $1 and action = 'moderation.decide'`, [
+    id,
+  ]);
+  const held = await rows('select id from social.report where case_id = $1', [next.id]);
+  assert.deepEqual([after.seen, after.moved], [seen, { case: next.id, reports: held.map((r) => r.id) }]);
   assert.deepEqual([first.state, next.state, next.priority], ['decided', 'open', 1]);
   const moved = (await call(`/mod/cases/${next.id}`, mod.token)).body;
   assert.deepEqual(
@@ -297,14 +302,36 @@ test('who reported does not judge', async () => {
   await report(reporting, about, 'insult');
   const { id } = await caseOf(about);
   const refused = await decide(reporting, id, { sanction: { kind: 'warning', reason: 'x' } });
-  assert.deepEqual([refused.status, refused.body.message], [403, 'a case you reported is for somebody else']);
+  assert.deepEqual([refused.status, refused.body.message], [403, 'a player you reported is for somebody else']);
   const made = await decide(other, id, { sanction: { kind: 'warning', reason: 'x' } });
   assert.equal((await post(`/me/sanctions/${made.body.sanction}/appeal`, about.token, { body: 'no' })).status, 201);
   const appeal = (await call('/mod/appeals', reporting.token)).body.find((x) => x.case === id);
   assert.equal(appeal.own, true);
   assert.equal((await post(`/mod/appeals/${appeal.id}`, reporting.token, { state: 'upheld' })).status, 403);
   const third = await moderator();
+  assert.equal(appeal.total, 1);
   assert.equal((await post(`/mod/appeals/${appeal.id}`, third.token, { state: 'upheld' })).status, 204);
+});
+
+test('a report bars from judging the player for a year, in any case and past the cap', async () => {
+  const [about, a, mod, crowded] = [await guest(), await guest(), await moderator(), await moderator()];
+  const warn = { sanction: { kind: 'warning', reason: 'x' } };
+  await report(mod, about, 'insult', 'mine');
+  // past the reports of a day about one player: this one joins no case
+  for (const body of ['one', 'two', 'three']) await report(crowded, about, 'spam', body);
+  await report(crowded, about, 'hate', 'four');
+  const first = (await caseOf(about)).id;
+  await db.query('delete from social.report where reporter_id = $1 and case_id is not null', [crowded.id]);
+  assert.equal((await decide(await moderator(), first, {})).status, 200);
+  await report(a, about, 'cheating', 'flies');
+  const { id } = await caseOf(about);
+  assert.notEqual(id, first);
+  assert.equal((await decide(mod, id, warn)).status, 403, 'their report was dismissed in an earlier case');
+  assert.equal((await decide(crowded, id, warn)).status, 403, 'their report joined no case');
+  await db.query(`update social.report set created_at = now() - interval '366 days' where reporter_id = any($1)`, [
+    [mod.id, crowded.id],
+  ]);
+  assert.equal((await decide(mod, id, warn)).status, 200);
 });
 
 /** A player with a sanction of this kind, and who gave it. */
