@@ -224,3 +224,9 @@ test('the buyer sees their own openings with the numbers, stored ones too', () =
   c.box();
   assert.deepEqual(c.shelf().box.history, [old, c.stored.at(-1)!.opening]);
 });
+
+test('an opening with a colour no longer sold is still shown, and the message still reads', () => {
+  const old = { at: START - 40 * DAY, price: BOX.price, table: 'deadbeef', roll: 0.5, pool: ['gone'], code: 'gone' };
+  // `shelf` reads every event through the schema the client reads it with.
+  assert.deepEqual(counter({ openings: [old] }).shelf().box.history, [old]);
+});

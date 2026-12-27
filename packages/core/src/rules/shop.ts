@@ -36,9 +36,12 @@ export interface Opening {
   table?: string;
   /** The number drawn, from 0 up to 1, to 11 places. */
   roll?: number;
-  /** What could come out, in the table's order: a box never gives what the buyer has. */
-  pool?: PaintCode[];
-  code?: PaintCode;
+  /**
+   * What could come out, in the table's order: a box never gives what the buyer has. Plain text, here and in `code`: a
+   * colour sold once stays in the record when it is sold no more.
+   */
+  pool?: string[];
+  code?: string;
 }
 
 /** FNV-1a: a short name for a text, not a signature. */

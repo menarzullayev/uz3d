@@ -33,4 +33,16 @@ test('a car is painted only in a free colour or one of its own', async () => {
   const { roll } = stored.at(-1)!.opening!;
   assert.ok(roll >= 0 && roll < 1);
   assert.equal(s.last(owner, 'shop')!.box.history?.[0].roll, roll);
+
+  // Each box is drawn anew: the same number twice from a fair source is one chance in a hundred thousand million.
+  s.pass(1000);
+  s.send(owner, { type: 'shop', do: 'box' });
+  assert.equal(stored.filter((c) => c.opening).length, 2);
+  assert.notEqual(stored.at(-1)!.opening!.roll, roll);
+
+  // The age the ticket says is the age the rules go by.
+  const minor = { ...s.player(3), adult: false };
+  await play.join!(minor);
+  s.send(minor, { type: 'shop', do: 'box' });
+  assert.equal(s.last(minor, 'refused')!.code, 'box-age');
 });

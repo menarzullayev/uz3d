@@ -341,18 +341,9 @@ test('every loop, from the first place to a sold building, with every soum accou
   const trade = await bot.next('business', looking);
   assert.deepEqual([trade.kind, trade.staff], ['teahouse', 1]);
 
-  // The shop sells to accounts once the store keeps box openings (SRV-30); until then it refuses and takes nothing.
-  // shortcut: both ways are here while that store is on its way; drop the refusal when it is on main.
-  if ((seeding as { keepsOpenings?: boolean }).keepsOpenings) {
-    assert.equal(await spend({ type: 'shop', do: 'buy', code: 'anor' }), PAINTS.anor.price);
-    assert.equal(await spend({ type: 'shop', do: 'box' }), BOX.price);
-  } else {
-    const before = await bot.balance();
-    const refused = async (cmd: PlayCommand) => (await ask(cmd, 'refused')).code;
-    assert.equal(await refused({ type: 'shop', do: 'buy', code: 'anor' }), 'shop-not-yet');
-    assert.equal(await refused({ type: 'shop', do: 'box' }), 'shop-not-yet');
-    assert.equal(await bot.balance(), before);
-  }
+  // The shop: a colour and a box cost their price, and are in the sums at the end like everything else.
+  assert.equal(await spend({ type: 'shop', do: 'buy', code: 'anor' }), PAINTS.anor.price);
+  assert.equal(await spend({ type: 'shop', do: 'box' }), BOX.price);
 
   const sold = await ask({ type: 'property', do: 'sell', ...here }, 'money');
   assert.ok(sold.delta > 0 && sold.delta < building.price, 'selling gives back less than was paid');
