@@ -37,6 +37,9 @@ for file in [p for p in new.rglob('*') if p.is_file() and p != new / 'city/manif
     target = live / file.relative_to(new)
     target.parent.mkdir(parents=True, exist_ok=True)
     os.replace(file, target)
+# stamped before the switch: a run cut off right after it must not leave the replaced city looking a day old
+if before and before != name and (live / 'city' / before).is_dir():
+    os.utime(live / 'city' / before)
 manifest['version'] = name
 (new / 'city/manifest.json').write_text(json.dumps(manifest, separators=(',', ':')), 'utf-8')
 os.replace(new / 'city/manifest.json', live / 'city/manifest.json')
@@ -45,8 +48,6 @@ shutil.rmtree(new)
 # An open tab goes on asking for the tiles of the city it started with, however many are published meanwhile: each one
 # stays for a day after it stops being the named one, and its folder's time says when that was. After that it is renamed
 # out of the way before it is removed: a removal cut off half way must never pass for that city again.
-if before and before != name and (live / 'city' / before).is_dir():
-    os.utime(live / 'city' / before)
 for old in list((live / 'city').glob('tas-*')):
     if old.name != name and time.time() - old.stat().st_mtime > 24 * 60 * 60:
         old.rename(old.with_name(f'dead-{time.time_ns()}-{old.name}'))
