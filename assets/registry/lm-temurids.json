@@ -10,61 +10,61 @@
     "low": [
       {
         "path": "landmarks/lm-temurids/low-0.glb",
-        "bytes": 68896,
-        "sha256": "67b688ec99ccd7b19aaaed9e38990156906671e89dd9dbb77fa9f0a62f29ce04",
-        "triangles": 7857
+        "bytes": 69152,
+        "sha256": "c0a47ac572b626be19f4fd0b33351737a137bde0cd170c67ad6acc0e9afb4b28",
+        "triangles": 7937
       },
       {
         "path": "landmarks/lm-temurids/low-1.glb",
         "bytes": 21592,
-        "sha256": "3de89a86b6192fddd592fac15f485f6763abb1c7651f865e600ea290b71ff8e0",
-        "triangles": 2428
+        "sha256": "f3f2b137dd05f3d46070c6b8badd5723942a0a86a3f6073af50a9b7f0d393290",
+        "triangles": 2468
       },
       {
         "path": "landmarks/lm-temurids/low-2.glb",
-        "bytes": 7572,
-        "sha256": "6bf24a8b2803d7d196c31c0168a154870cc5bcee2c49e67771e3a1dcc177408c",
-        "triangles": 524
+        "bytes": 7628,
+        "sha256": "4cf1b10e045639e4f87fd63dbd6497c55fe914da7ef106bf475883889426f4d1",
+        "triangles": 544
       }
     ],
     "mid": [
       {
         "path": "landmarks/lm-temurids/low-0.glb",
-        "bytes": 68896,
-        "sha256": "67b688ec99ccd7b19aaaed9e38990156906671e89dd9dbb77fa9f0a62f29ce04",
-        "triangles": 7857
+        "bytes": 69152,
+        "sha256": "c0a47ac572b626be19f4fd0b33351737a137bde0cd170c67ad6acc0e9afb4b28",
+        "triangles": 7937
       },
       {
         "path": "landmarks/lm-temurids/low-1.glb",
         "bytes": 21592,
-        "sha256": "3de89a86b6192fddd592fac15f485f6763abb1c7651f865e600ea290b71ff8e0",
-        "triangles": 2428
+        "sha256": "f3f2b137dd05f3d46070c6b8badd5723942a0a86a3f6073af50a9b7f0d393290",
+        "triangles": 2468
       },
       {
         "path": "landmarks/lm-temurids/low-2.glb",
-        "bytes": 7572,
-        "sha256": "6bf24a8b2803d7d196c31c0168a154870cc5bcee2c49e67771e3a1dcc177408c",
-        "triangles": 524
+        "bytes": 7628,
+        "sha256": "4cf1b10e045639e4f87fd63dbd6497c55fe914da7ef106bf475883889426f4d1",
+        "triangles": 544
       }
     ],
     "high": [
       {
         "path": "landmarks/lm-temurids/low-0.glb",
-        "bytes": 68896,
-        "sha256": "67b688ec99ccd7b19aaaed9e38990156906671e89dd9dbb77fa9f0a62f29ce04",
-        "triangles": 7857
+        "bytes": 69152,
+        "sha256": "c0a47ac572b626be19f4fd0b33351737a137bde0cd170c67ad6acc0e9afb4b28",
+        "triangles": 7937
       },
       {
         "path": "landmarks/lm-temurids/low-1.glb",
         "bytes": 21592,
-        "sha256": "3de89a86b6192fddd592fac15f485f6763abb1c7651f865e600ea290b71ff8e0",
-        "triangles": 2428
+        "sha256": "f3f2b137dd05f3d46070c6b8badd5723942a0a86a3f6073af50a9b7f0d393290",
+        "triangles": 2468
       },
       {
         "path": "landmarks/lm-temurids/low-2.glb",
-        "bytes": 7572,
-        "sha256": "6bf24a8b2803d7d196c31c0168a154870cc5bcee2c49e67771e3a1dcc177408c",
-        "triangles": 524
+        "bytes": 7628,
+        "sha256": "4cf1b10e045639e4f87fd63dbd6497c55fe914da7ef106bf475883889426f4d1",
+        "triangles": 544
       }
     ]
   },
@@ -73,7 +73,7 @@
     "lon": 69.27898703680862,
     "lat": 41.313682495851694,
     "yaw": 0,
-    "replaces": ["w1348266537", "w1348266536"]
+    "replaces": ["w1348266537", "w1348266536", "w1348266535", "w523383977"]
   },
   "source": [
     {
