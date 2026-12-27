@@ -4,6 +4,7 @@ import earcut from 'earcut';
 import { type Grid, sample } from './grid.ts';
 import type { Building } from './merge.ts';
 import { area, centroid, minRect, simplify } from './shapes.ts';
+import type { Wall } from './walls.ts';
 
 export type Point = [number, number, number];
 type Uv = [number, number];
@@ -121,6 +122,7 @@ export const FACADES = [
   'worship',
   'garage',
   'gate',
+  'yard',
 ] as const;
 const FACADE: Record<Building['kind'], (typeof FACADES)[number]> = {
   house: 'house',
@@ -410,4 +412,54 @@ export function sides(points: Point[], width: number): [Point, Point][] {
       [p[0] + ux * half, p[1], p[2] + uz * half],
     ];
   });
+}
+
+/**
+ * White, ochre and adobe plaster, buff and red brick, and the cap of each (team art's tones); the paint of the gates;
+ * the iron of a fence.
+ */
+const YARD = colors('d8cdbb', 'c9a87e', 'b59a76', 'b9946a', 'a06a52');
+const CAPS = colors('8d8478', '6e4a34', '6b5640', '9b9085', 'c2b8a8');
+const GATES = colors('4f6f86', '7a4a32', '56704f');
+const FENCE = rgb('5c6266');
+
+/** A wall of a yard on the ground of a tile with its north-west corner at x, z: both faces and the top. */
+export function addWall(mesh: Mesh, wall: Wall, x: number, z: number, ground: (x: number, z: number) => number) {
+  const { line, height, kind, gate, tone } = wall;
+  const half = kind ? 0.04 : 0.12;
+  const color = kind ? FENCE : gate ? GATES[tone % GATES.length] : YARD[tone];
+  // The picture of a yard wall has its darker foot and its cap.
+  const layer = FACADES.indexOf(gate ? 'gate' : kind ? 'plain' : 'yard');
+  for (let i = 2; i < line.length; i += 2) {
+    const [ax, az, bx, bz] = [line[i - 2], line[i - 1], line[i], line[i + 1]];
+    const length = Math.hypot(bx - ax, bz - az);
+    const [nx, nz] = [(-(bz - az) / length) * half, ((bx - ax) / length) * half];
+    const [ga, gb] = [ground(ax, az), ground(bx, bz)];
+    const at = (px: number, y: number, pz: number, side: number): Point => [px - x + side * nx, y, pz - z + side * nz];
+    const u = gate ? 1 : length / 3;
+    // The picture starts at the ground; what is under it shows nothing.
+    const foot = -0.3 / height;
+    const uv: Uv[] = [
+      [0, foot],
+      [u, foot],
+      [u, 1],
+      [0, 1],
+    ];
+    for (const side of [-1, 1])
+      mesh.face(
+        [
+          at(ax, ga - 0.3, az, side),
+          at(bx, gb - 0.3, bz, side),
+          at(bx, gb + height, bz, side),
+          at(ax, ga + height, az, side),
+        ],
+        [side * nx, 0, side * nz],
+        color,
+        uv,
+        layer,
+      );
+    const top = [at(ax, ga + height, az, -1), at(bx, gb + height, bz, -1), at(bx, gb + height, bz, 1)];
+    const cap = kind || gate ? (color.map((v) => Math.round(v * 0.6)) as Color) : CAPS[tone];
+    mesh.face([...top, at(ax, ga + height, az, 1)], [0, 1, 0], cap);
+  }
 }
