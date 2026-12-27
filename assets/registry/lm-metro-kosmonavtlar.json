@@ -10,29 +10,29 @@
     "low": [
       {
         "path": "landmarks/lm-metro-kosmonavtlar/low-0.glb",
-        "bytes": 259196,
-        "sha256": "af5defac2d11cc61354781cf48a2eb50266197084861e043561a058840550ec0",
-        "triangles": 19318
+        "bytes": 267104,
+        "sha256": "0ebe3b14989003237f389ff6b1c137c0e491a43dfbfd9a5b8c068f524604320e",
+        "triangles": 20394
       }
     ],
     "mid": [
       {
         "path": "landmarks/lm-metro-kosmonavtlar/low-0.glb",
-        "bytes": 259196,
-        "sha256": "af5defac2d11cc61354781cf48a2eb50266197084861e043561a058840550ec0",
-        "triangles": 19318
+        "bytes": 267104,
+        "sha256": "0ebe3b14989003237f389ff6b1c137c0e491a43dfbfd9a5b8c068f524604320e",
+        "triangles": 20394
       }
     ],
     "high": [
       {
         "path": "landmarks/lm-metro-kosmonavtlar/low-0.glb",
-        "bytes": 259196,
-        "sha256": "af5defac2d11cc61354781cf48a2eb50266197084861e043561a058840550ec0",
-        "triangles": 19318
+        "bytes": 267104,
+        "sha256": "0ebe3b14989003237f389ff6b1c137c0e491a43dfbfd9a5b8c068f524604320e",
+        "triangles": 20394
       }
     ]
   },
-  "size": [32.2, 108, 8.1],
+  "size": [32.2, 108.02, 8.1],
   "place": {
     "lon": 69.2647201695121,
     "lat": 41.30516179615206,
