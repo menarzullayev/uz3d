@@ -76,7 +76,7 @@ const ui: Feature = {
     ctx.provide('i18n', { t: (key, values) => (isKey(key) ? translate(lang, key, values) : key) });
     // the style sheets leave the soft shadows out on a weak phone
     document.documentElement.dataset.tier = ctx.stage.quality.tier;
-    hud = startHud(ctx, lang, { report: (who) => near(who), age: () => account() });
+    hud = startHud(ctx, lang, { report: (who) => near(who), age: () => account(), recall: met.find });
     // fetched while it still exists: after a release the server may no longer have this build's files
     ctx.on('ready', () => {
       if (ctx.find('link')?.state !== 'off') void import('./notice.tsx');

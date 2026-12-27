@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Flag } from '@uz3d/core';
 import { isKey } from '@uz3d/i18n';
-import { CATEGORIES, memory, type Neighbour, nearby, REMEMBER } from '../../src/ui/near.ts';
+import { CATEGORIES, memory, type Neighbour, nearby, REMEMBER, spoke } from '../../src/ui/near.ts';
 
 const seen = (id: number, x: number, kind: string, code?: string, z = 0, flags = 0) =>
   ({ id, x, z, flags, look: { name: `n${id}`, kind, code } }) as unknown as Parameters<typeof nearby>[0][number];
@@ -84,4 +84,21 @@ test('on a new line the car numbers start anew: nobody takes the code of another
     list.map((p) => p.code),
     [undefined, 'AB'],
   );
+});
+
+test('a chat line has a sender whose card opens: in sight, seen lately, or as the message itself says', () => {
+  const met = memory();
+  const ali = { id: 3, code: 'AB', name: 'Ali', metres: 5 } as Neighbour;
+  met([ali], 0);
+  met([], 1000);
+  // drove off before the line was read
+  assert.equal(spoke({ from: 3 }, [], met.find)?.code, 'AB');
+  // somebody never seen, as the server names them
+  const far = spoke({ from: 9, code: 'CD', name: 'Vali' }, [], met.find);
+  assert.deepEqual([far?.code, far?.name, far?.id], ['CD', 'Vali', 9]);
+  // the message's own word comes before what was seen under that number
+  assert.equal(spoke({ from: 3, code: 'EF', name: 'Soli' }, [ali], met.find)?.code, 'EF');
+  // in a block with us one is in sight without a code: who they were before still counts
+  assert.equal(spoke({ from: 3 }, [{ ...ali, code: undefined, name: '' }], met.find)?.code, 'AB');
+  assert.equal(spoke({ from: 9 }, [], met.find), undefined);
 });
