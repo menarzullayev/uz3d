@@ -643,3 +643,44 @@ test('who has not said their age neither chats, is chatted to, nor asks for a fr
   assert.deepEqual([heard(mute), heard(said), refused()], [[], ['from one who said'], 2]);
   await s.stop();
 });
+
+test('adults and those under 18 do not hear each other, and an age said anew counts at the next visit', async () => {
+  const grown = new Set(['ota']);
+  const s = await startServer({
+    ...plain,
+    identify: async (token) => ({ account: token!, guest: false, name: token!, adult: grown.has(token!) }),
+  });
+  const enter = async (token: string) => {
+    const c = await connect(s.port);
+    c.say({ type: 'hello', protocol: PROTOCOL, token });
+    await until(() => c.slow.find((m) => m.type === 'welcome'), 'welcome');
+    const heard = () => c.slow.flatMap((m) => (m.type === 'chat' ? [m.text] : []));
+    return { ...c, heard };
+  };
+  const [adult, child, friend] = [await enter('ota'), await enter('bola'), await enter('doʻst')];
+  await new Promise((r) => setTimeout(r, 300));
+  adult.say({ type: 'chat', text: 'from the adult' });
+  child.say({ type: 'chat', text: 'from the child 90 123 45 67' });
+  await until(() => friend.heard().includes('from the child •••'), 'the young hear each other');
+  await new Promise((r) => setTimeout(r, 200));
+  assert.deepEqual(
+    [adult.heard(), child.heard()],
+    [['from the adult'], ['from the child •••']],
+    'nothing crosses, either way',
+  );
+  assert.ok(![adult, child].some((c) => c.slow.some((m) => m.type === 'error')), 'and nobody is told why');
+  child.say({ type: 'chat', text: 'at once again' });
+  await until(() => child.slow.some((m) => m.type === 'error' && m.code === 'chat-too-fast'), 'too fast');
+
+  friend.ws.close();
+  await until(() => s.world.bodies.size === 2, 'left');
+  grown.add('doʻst');
+  const again = await enter('doʻst');
+  await new Promise((r) => setTimeout(r, 1900));
+  adult.say({ type: 'chat', text: 'to a grown one' });
+  child.say({ type: 'chat', text: 'still a child' });
+  await until(() => again.heard().includes('to a grown one'), 'heard by the adults now');
+  await new Promise((r) => setTimeout(r, 200));
+  assert.deepEqual(again.heard(), ['to a grown one']);
+  await s.stop();
+});

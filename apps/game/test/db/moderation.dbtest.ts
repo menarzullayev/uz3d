@@ -36,6 +36,8 @@ after(async () => {
   await db.end();
 });
 
+/** An account says one line in two seconds at most. */
+const breath = () => new Promise((r) => setTimeout(r, 2100));
 async function account(): Promise<string> {
   const r = await db.query('insert into iam.account (public_code) values ($1) returning id', [
     randomUUID().slice(0, 12),
@@ -79,6 +81,7 @@ test('a block silences both ways, a mute the speaker, a ban ends the line', asyn
     [true, true, true],
   );
   await two.tell('from the blocked');
+  await breath();
   await one.tell('from the blocker');
   await pause();
   assert.ok(!one.heard().includes('from the blocked'));
@@ -91,6 +94,7 @@ test('a block silences both ways, a mute the speaker, a ban ends the line', asyn
   await two.error('muted');
   await pause();
   assert.ok(!one.heard().includes('while muted') && !two.heard().includes('while muted'));
+  await breath();
   await one.tell('still talking');
   await until(() => two.heard().includes('still talking'), 'the muted one still hears');
 
@@ -268,5 +272,46 @@ test('a blocked pair sees the car, not the name, number and code; nothing that w
   await db.query('delete from iam.block where account_id = $1', [a]);
   await db.query(`select pg_notify('moderation', $1)`, [a]);
   await until(() => sees(B, A)?.name === 'x', 'told again once the block is gone');
+  await s.stop();
+});
+
+test('a report carries what its reporter heard, written by the server', async () => {
+  const [speaker, reporter, away] = [await account(), await account(), await account()];
+  const { s } = await city({ url, everySeconds: 0.1 });
+  const [one, two] = [await player(speaker, s.port), await player(reporter, s.port)];
+  await new Promise((r) => setTimeout(r, 300));
+  one.chat('first, 90 123 45 67');
+  await until(() => two.heard().includes('first, •••'), 'heard');
+  const file = async (by: string) => {
+    const r = await db.query(
+      `insert into social.report (reporter_id, target_account_id, subject, category) values ($1, $2, 'message', 'insult')
+       returning id`,
+      [by, speaker],
+    );
+    await db.query(`select pg_notify('report', $1)`, [r.rows[0].id]);
+    return r.rows[0].id as string;
+  };
+  const lines = async (id: string) =>
+    (
+      (await db.query('select heard from social.report where id = $1', [id])).rows[0].heard as { text: string }[] | null
+    )?.map((l) => l.text) ?? null;
+  const carries = async (id: string, texts: string[]) => {
+    for (const end = Date.now() + 3000; Date.now() < end; await new Promise((r) => setTimeout(r, 50)))
+      if (JSON.stringify(await lines(id)) === JSON.stringify(texts)) return;
+    assert.deepEqual(await lines(id), texts);
+  };
+  const mine = await file(reporter);
+  await carries(mine, ['first, •••']);
+  await breath();
+  await one.tell('second');
+  await until(() => two.heard().includes('second'), 'heard');
+  // said again: what is there stays, what is new joins it once
+  await db.query(`select pg_notify('report', $1)`, [mine]);
+  await carries(mine, ['first, •••', 'second']);
+  // who heard nothing sends nothing with a report
+  const theirs = await file(away);
+  await db.query(`select pg_notify('report', $1)`, [mine]);
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(await lines(theirs), null);
   await s.stop();
 });
