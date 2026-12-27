@@ -4,6 +4,7 @@
 // ground. One set of numbers gives both the model and the walk data (`place`).
 import sharp from 'sharp';
 import * as THREE from 'three';
+import { paint } from './ornament.mjs';
 import { surfaces, textured } from './station.mjs';
 
 /** The floor: just over the plinth of the portico. */
@@ -240,7 +241,17 @@ const SHEET = {
   backdrop: { x: 512, y: 704, width: 512, height: 256 },
 };
 
-function paintings() {
+/** The walls' ornaments: white carving for Buxoro, glaze for Xiva, gilt plaster for the foyer. */
+const carvings = async () =>
+  (
+    await Promise.all([
+      paint('bukhara', 'mat-ganch', 200, { palette: 'mirror' }),
+      paint('khiva', 'mat-girih', 200, { palette: 'khiva' }),
+      paint('panel', 'mat-ganch', 200, { palette: 'ivory' }),
+    ])
+  ).join('');
+
+function paintings(defs) {
   const poly = (points, fill, stroke = 'none', w = 0) =>
     `<path d="M${points.map((p) => p.join(' ')).join(' L')} Z" fill="${fill}" stroke="${stroke}" stroke-width="${w}"/>`;
   const star = (x, y, outer, inner, turn = 0, n = 8) =>
@@ -256,18 +267,10 @@ function paintings() {
   const pointed = (x, y, w, h) =>
     `M${x} ${y + h} V${y + h * 0.36} Q${x} ${y + h * 0.1} ${x + w / 2} ${y} Q${x + w} ${y + h * 0.1} ${x + w} ${y + h * 0.36} V${y + h} Z`;
 
-  /** A carved panel: a lattice of eight-pointed stars inside a pointed arch. */
-  const carved = (ground, cut, light, heart) => {
+  /** A carved panel: the ornament `id` inside a pointed arch. */
+  const carved = (id, ground, cut, light) => {
     const { width: w, height: h } = SHEET.panel;
-    const stars = [];
-    for (let row = 0; row < 7; row++)
-      for (let col = 0; col < 5; col++) {
-        const [x, y] = [28 + col * 50, 70 + row * 46];
-        stars.push(poly(star(x, y, 27, 17, Math.PI / 8), cut, light, 3), poly(star(x, y, 11, 6), heart));
-      }
-    return `${rect(0, 0, w, h, ground)}<clipPath id="a${cut.slice(1)}${heart.slice(1)}"><path d="${pointed(18, 18, w - 36, h - 36)}"/></clipPath>
-<g clip-path="url(#a${cut.slice(1)}${heart.slice(1)})">${stars.join('')}</g>
-<path d="${pointed(18, 18, w - 36, h - 36)}" fill="none" stroke="${light}" stroke-width="12"/>
+    return `${rect(0, 0, w, h, ground)}<path d="${pointed(18, 18, w - 36, h - 36)}" fill="url(#${id})" stroke="${light}" stroke-width="12"/>
 <path d="${pointed(6, 4, w - 12, h - 10)}" fill="none" stroke="${cut}" stroke-width="5"/>`;
   };
 
@@ -327,10 +330,11 @@ function paintings() {
     );
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${SHEET.size}" height="${SHEET.size}">
+<defs>${defs}</defs>
 ${rect(0, 0, SHEET.size, SHEET.size, '#efe6cf')}
-${within(SHEET.bukhara, carved('#9fb2b8', '#f4f2ea', '#ffffff', '#c9d6da'))}
-${within(SHEET.khiva, carved('#17567a', '#2f9ea6', '#e9f4f2', '#d4a84a'))}
-${within(SHEET.panel, carved('#efe6cf', '#e2d3ab', '#c49a3f', '#8c1f2b'))}
+${within(SHEET.bukhara, carved('bukhara', '#9fb2b8', '#f4f2ea', '#ffffff'))}
+${within(SHEET.khiva, carved('khiva', '#17567a', '#2f9ea6', '#e9f4f2'))}
+${within(SHEET.panel, carved('panel', '#efe6cf', '#e2d3ab', '#c49a3f'))}
 ${within(SHEET.rose, rose.join(''))}${within(SHEET.mural, mural.join(''))}${within(SHEET.backdrop, night.join(''))}
 </svg>`;
 }
@@ -393,7 +397,9 @@ export default async function navoiInside(k) {
   sides(k, floor, wall);
   auditorium(k, floor, wall);
   const doc = k.document();
-  const image = await sharp(Buffer.from(paintings())).png().toBuffer();
+  const image = await sharp(Buffer.from(paintings(await carvings())))
+    .png()
+    .toBuffer();
   textured(doc, 'paintings', image, painted());
   return doc;
 }

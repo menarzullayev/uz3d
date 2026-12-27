@@ -10,25 +10,25 @@
     "low": [
       {
         "path": "landmarks/lm-tsum-inside/low-0.glb",
-        "bytes": 237488,
-        "sha256": "637f1ada046e0282884d27f1977045502564a1bbfbabc1d4aae5b7e75d595473",
-        "triangles": 18118
+        "bytes": 242600,
+        "sha256": "3aff57a4b6e5a2e62abb3b627c11f7a9e20ea7ba13048b9a78a31f5aafd20733",
+        "triangles": 18182
       }
     ],
     "mid": [
       {
         "path": "landmarks/lm-tsum-inside/low-0.glb",
-        "bytes": 237488,
-        "sha256": "637f1ada046e0282884d27f1977045502564a1bbfbabc1d4aae5b7e75d595473",
-        "triangles": 18118
+        "bytes": 242600,
+        "sha256": "3aff57a4b6e5a2e62abb3b627c11f7a9e20ea7ba13048b9a78a31f5aafd20733",
+        "triangles": 18182
       }
     ],
     "high": [
       {
         "path": "landmarks/lm-tsum-inside/low-0.glb",
-        "bytes": 237488,
-        "sha256": "637f1ada046e0282884d27f1977045502564a1bbfbabc1d4aae5b7e75d595473",
-        "triangles": 18118
+        "bytes": 242600,
+        "sha256": "3aff57a4b6e5a2e62abb3b627c11f7a9e20ea7ba13048b9a78a31f5aafd20733",
+        "triangles": 18182
       }
     ]
   },

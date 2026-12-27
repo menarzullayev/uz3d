@@ -4,6 +4,7 @@
 // Platform, stair, corridor and street entrance: station.mjs.
 import sharp from 'sharp';
 import * as THREE from 'three';
+import { paint } from './ornament.mjs';
 import {
   CEIL,
   COLUMN,
@@ -152,7 +153,7 @@ const SHEET = {
 /** The middle of each patch of plain colour. */
 const PATCH = { light: [760, 260], ceiling: [880, 260] };
 
-function paintings() {
+function paintings(defs) {
   const { width, height, medallion, ledge, side, capital } = SHEET;
   const poly = (points, fill, stroke = 'none', w = 0) =>
     `<path d="M${points.map((p) => p.join(' ')).join(' L')} Z" fill="${fill}" stroke="${stroke}" stroke-width="${w}"/>`;
@@ -165,21 +166,15 @@ function paintings() {
   const within = (box, inner) =>
     `<svg x="${box.x}" y="${box.y}" width="${box.width ?? box.size}" height="${box.height ?? box.size}">${inner}</svg>`;
 
-  // The carved plaster in the top of a coffer: star within star, all of one pale stone, the cuts in shadow.
+  // The carved plaster in the top of a coffer: girih in one pale stone, a rosette in its middle.
   const c = medallion.size / 2;
   const carved = [
     `<rect width="${medallion.size}" height="${medallion.size}" fill="#ece4d0"/>`,
-    `<rect x="10" y="10" width="${c * 2 - 20}" height="${c * 2 - 20}" fill="none" stroke="#b9a57e" stroke-width="12"/>`,
-    poly(star(c, c, 238, 186, Math.PI / 8), '#dccfae', '#fbf6e8', 7),
-    poly(star(c, c, 176, 130), '#c7b38a', '#fbf6e8', 7),
+    `<rect x="10" y="10" width="${c * 2 - 20}" height="${c * 2 - 20}" fill="url(#coffer)" stroke="#b9a57e" stroke-width="12"/>`,
     poly(star(c, c, 122, 92, Math.PI / 8), '#e8dec4', '#a8916a', 6),
     poly(star(c, c, 74, 36), '#c7b38a', '#fbf6e8', 5),
     `<circle cx="${c}" cy="${c}" r="26" fill="#fff8e0"/>`,
   ];
-  for (let i = 0; i < 4; i++) {
-    const [x, y] = [i % 2 ? c * 2 - 74 : 74, i < 2 ? 74 : c * 2 - 74];
-    carved.push(poly(star(x, y, 46, 24), '#d0bf97', '#fbf6e8', 4));
-  }
 
   const rim = [`<rect width="${ledge.width}" height="${ledge.height}" fill="#efe9da"/>`];
   for (let x = 16; x < ledge.width; x += 32) rim.push(poly(star(x, 32, 14, 7), '#cbb98f'));
@@ -198,6 +193,7 @@ ${poly(star(w / 2, h / 2, 66, 40, Math.PI / 8), '#efeae0')}${poly(star(w / 2, h 
 
   const patch = ([x, y], colour) => `<rect x="${x - 40}" y="${y - 40}" width="80" height="80" fill="${colour}"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+<defs>${defs}</defs>
 <rect width="${width}" height="${height}" fill="#e4ded0"/>
 ${within(medallion, carved.join(''))}${within(ledge, rim.join(''))}${within(side, edge)}${within(capital, panel)}
 ${patch(PATCH.light, '#fffbe6')}${patch(PATCH.ceiling, '#ede8dc')}
@@ -283,7 +279,9 @@ export default async function metroAmirTemur(k, _level, spec) {
   if (spec.part === 'street') return street(k, NAME, '#8a5047', '#e0bc62');
   hall(k);
   const doc = k.document();
-  const image = await sharp(Buffer.from(paintings())).png().toBuffer();
+  const image = await sharp(Buffer.from(paintings(await paint('coffer', 'mat-ganch', SHEET.medallion.size / 2))))
+    .png()
+    .toBuffer();
   textured(doc, 'paintings', image, painted());
   return doc;
 }

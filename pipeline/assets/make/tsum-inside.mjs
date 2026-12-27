@@ -4,6 +4,7 @@
 // One set of numbers gives both the model and the walk data (`place`).
 import sharp from 'sharp';
 import * as THREE from 'three';
+import { paint } from './ornament.mjs';
 import { FACE, surfaces, textured } from './station.mjs';
 
 const HALF = 24;
@@ -58,10 +59,18 @@ const DESKS = [
   [-12, 33, UPPER],
 ];
 
+/** The department of national dress upstairs: its rails and figures wear the silk. */
+const national = (x, z, y) => y === UPPER && Math.abs(x) <= 6 && z < 12;
+/** Silk in place of a flat colour: the shape takes a part of the atlas square of the sheet. */
+const silk = (shape, across = 1) => ({
+  shape,
+  uv: (u, v) => [((3 + u * across) * SHEET.tile) / SHEET.width, ((1 - v) * SHEET.tile) / SHEET.height],
+});
+
 function rack(k, x, z, y, i) {
   for (const end of [-1.15, 1.15]) k.box(0.06, 1.55, 0.06, STEEL, [x + end, y, z]);
   k.box(2.36, 0.05, 0.05, STEEL, [x, y + 1.5, z]);
-  for (let j = 0; j < 9; j++)
+  for (let j = 0; j < 9 && !national(x, z, y); j++)
     k.box(0.14, 0.95 - (j % 3) * 0.12, 0.52, CLOTHES[(i + j * 3) % CLOTHES.length], [
       x - 0.96 + j * 0.24,
       y + 0.55 + (j % 3) * 0.12,
@@ -105,8 +114,10 @@ function desk(k, x, z, y) {
 function mannequin(k, x, z, y, colour) {
   k.cylinder(0.28, 0.3, 0.06, 10, STEEL, [x, y, z]);
   k.cylinder(0.04, 0.04, 0.7, 5, STEEL, [x, y + 0.06, z]);
-  k.cylinder(0.16, 0.3, 0.55, 8, colour, [x, y + 0.7, z]);
-  k.cylinder(0.22, 0.15, 0.45, 8, colour, [x, y + 1.25, z]);
+  // Under silk the dress is a little narrower, so that it only holds the head up and never shows.
+  const under = national(x, z, y) ? 0.008 : 0;
+  k.cylinder(0.16 - under, 0.3 - under, 0.55, 8, colour, [x, y + 0.7, z]);
+  k.cylinder(0.22 - under, 0.15 - under, 0.45, 8, colour, [x, y + 1.25, z]);
   k.cylinder(0.05, 0.06, 0.1, 6, '#d9b99b', [x, y + 1.7, z]);
   k.cylinder(0.08, 0.11, 0.24, 8, '#d9b99b', [x, y + 1.8, z]);
 }
@@ -262,7 +273,7 @@ function goods(k) {
 const SHEET = { width: 1280, height: 320, tile: 256 };
 const PLAIN = { light: [64, 288], day: [192, 288] };
 
-function paintings() {
+function paintings(defs) {
   const { width, height, tile: t } = SHEET;
   const poly = (points, fill) => `<path d="M${points.map((p) => p.join(' ')).join(' L')} Z" fill="${fill}"/>`;
   const rectangle = (x, y, w, h, fill) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
@@ -297,16 +308,8 @@ function paintings() {
     return out.join('');
   };
 
-  // Atlas, the national silk: stripes whose colours run into each other in teeth.
-  const atlas = [rectangle(0, 0, t, t, '#f2ead8')];
-  const threads = ['#c2185b', '#f0a51e', '#1b7f6b', '#5b2a86', '#d8342c'];
-  for (let i = 0; i < 5; i++) {
-    const x = i * 51 + 25;
-    for (let j = -1; j < 6; j++) {
-      const y = j * 52 + (i % 2 ? 26 : 0);
-      atlas.push(diamond(x, y, 24, 38, threads[(i + j + 5) % 5]), diamond(x, y, 11, 20, threads[(i + j + 7) % 5]));
-    }
-  }
+  // Atlas, the national silk, from the library.
+  const atlas = rectangle(0, 0, t, t, 'url(#silk)');
 
   // Television screens: a landscape on each.
   const screens = [rectangle(0, 0, t, t, '#14171b')];
@@ -332,10 +335,11 @@ function paintings() {
     sky.join(''),
     carpet('#8e2b27', '#1f2a4d', '#e8d9b0'),
     carpet('#1f3d63', '#8e2b27', '#d8b35a'),
-    atlas.join(''),
+    atlas,
     screens.join(''),
   ];
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+<defs>${defs}</defs>
 ${rectangle(0, 0, width, height, '#ffffff')}
 ${tiles.map((inner, i) => `<svg x="${i * t}" width="${t}" height="${t}">${inner}</svg>`).join('')}
 ${rectangle(PLAIN.light[0] - 40, PLAIN.light[1] - 24, 80, 48, '#fffbe8')}
@@ -377,6 +381,19 @@ function painted() {
   for (const side of [-1, 1])
     for (let i = 0; i < 6; i++)
       plane(2.6, 3, [side * (HALF - 0.024), UPPER + 2.1, 5 + i * 6], side > 0 ? '-x' : '+x', picture(i % 2 ? 3 : 2));
+  // National dress: the hanging gowns of the rails and the figures' dresses.
+  for (const [x, z, y] of RACKS.filter((r) => national(...r)))
+    for (let j = 0; j < 9; j++) {
+      const long = 0.95 - (j % 3) * 0.12;
+      const shape = new THREE.BoxGeometry(0.14, long, 0.52).translate(x - 0.96 + j * 0.24, y + 1.5 - long / 2, z);
+      pieces.push(silk(shape, 0.5));
+    }
+  for (const [x, z, y] of FIGURES.filter((f) => national(...f)))
+    for (const [top, bottom, long, up] of [
+      [0.16, 0.3, 0.55, 0.7],
+      [0.22, 0.15, 0.45, 1.25],
+    ])
+      pieces.push(silk(new THREE.CylinderGeometry(top, bottom, long, 8, 1, true).translate(x, y + up + long / 2, z)));
   // Screens along the back wall downstairs.
   for (const a of [-16, -8, 0, 8, 16]) plane(3, 2, [a, 2.6, DEPTH.to - 0.024], '-z', picture(4));
   return pieces;
@@ -401,7 +418,9 @@ export default async function tsumInside(k) {
   escalators(k);
   goods(k);
   const doc = k.document();
-  const image = await sharp(Buffer.from(paintings())).png().toBuffer();
+  const image = await sharp(Buffer.from(paintings(await paint('silk', 'mat-adras', SHEET.tile))))
+    .png()
+    .toBuffer();
   textured(doc, 'paintings', image, painted());
   return doc;
 }
