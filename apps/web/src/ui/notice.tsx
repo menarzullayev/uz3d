@@ -4,25 +4,26 @@ import { Sheet, show } from './sheet.tsx';
 
 export type Stopped = 'elsewhere' | 'closed' | 'old' | 'signed-out';
 
-/** `signIn` is what the signed-out window's button does; the others start the page again. */
-export function openNotice(lang: Lang, why: Stopped, signIn?: () => void): void {
+/**
+ * `account` opens the account window: to sign in again, or to read why the account is closed and appeal. The other
+ * notices start the page again.
+ */
+export function openNotice(lang: Lang, why: Stopped, account?: () => void): void {
   show((close) => (
     <Sheet title={translate(lang, `net.${why}.title`)} closeLabel={translate(lang, 'ui.close')} onClose={close}>
       <p>{translate(lang, `net.${why}.text`)}</p>
-      {why !== 'closed' && (
-        <button
-          type="button"
-          className="uz-btn uz-btn--primary"
-          onClick={() => {
-            if (why !== 'signed-out' || !signIn) return location.reload();
-            // the notice may lie over another window, and only one opens at a time
-            for (const d of document.querySelectorAll('dialog')) d.close();
-            signIn();
-          }}
-        >
-          {translate(lang, `net.${why}.action`)}
-        </button>
-      )}
+      <button
+        type="button"
+        className="uz-btn uz-btn--primary"
+        onClick={() => {
+          if ((why !== 'signed-out' && why !== 'closed') || !account) return location.reload();
+          // the notice may lie over another window, and only one opens at a time
+          for (const d of document.querySelectorAll('dialog')) d.close();
+          account();
+        }}
+      >
+        {translate(lang, `net.${why}.action`)}
+      </button>
     </Sheet>
   ));
 }

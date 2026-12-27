@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Account, Me, Result } from '../net/account.ts';
 import type { Link } from '../net/index.ts';
 import { type Reply, saveFile, why } from './my-data.ts';
+import { SanctionList } from './sanction-list.tsx';
 import { Sheet, show } from './sheet.tsx';
 
 /** A button for what cannot be taken back: the first press asks, the second does it. */
@@ -146,6 +147,8 @@ function AccountWindow({ lang, account, line, onClose }: Props) {
           </p>
         )}
         <p role="status">{said ? t(said) : ''}</p>
+
+        {me && <SanctionList key={me.code} lang={lang} account={account} />}
 
         {me?.declared && <p>{t(me.age === 'adult' ? 'account.age.adult' : 'account.age.teen')}</p>}
         {me && !me.declared && (
