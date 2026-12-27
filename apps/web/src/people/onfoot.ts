@@ -1,4 +1,5 @@
 // Getting out of the car and walking: F (or the button at the top), W A S D, Shift runs, space jumps.
+import { Flag } from '@uz3d/core';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
 // The services and events used here are declared by these.
@@ -158,6 +159,8 @@ export function startOnFoot(
     player.position.set(w.x, w.y, w.z);
     player.yaw = w.yaw;
     player.speed = w.pace;
+    // The car's lamps are still in there from the drive, and on foot those bits mean a gesture.
+    player.flags = w.grounded ? 0 : Flag.Air;
   }
   // The server's word: with `onFoot` the place is the person's, without it the car's (and drive.ts puts it there).
   ctx.on('net:place', (place) => {

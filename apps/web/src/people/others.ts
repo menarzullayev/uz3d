@@ -16,6 +16,7 @@ export function startOthers(ctx: Ctx, crowd: Crowd, winter: boolean) {
       p.position.set(r.x, r.y, r.z);
       p.yaw = r.yaw;
       p.speed = Math.abs(r.speed);
+      p.airborne = (r.flags & Flag.Air) !== 0;
     }
     for (const [id, p] of shown)
       if (!seen.has(id)) {

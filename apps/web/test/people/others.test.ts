@@ -39,6 +39,9 @@ test('a player on foot appears, moves, and disappears on getting into a car', ()
   assert.equal(people.size, 1);
   const [p] = people;
   assert.deepEqual([p.position.x, p.speed], [4, 1.5]);
+  list = [at(4, Flag.OnFoot | Flag.Air)];
+  update();
+  assert.equal((p as { airborne?: boolean }).airborne, true);
   list = [at(5, 0)];
   update();
   assert.equal(people.size, 0);
