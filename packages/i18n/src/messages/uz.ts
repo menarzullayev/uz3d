@@ -149,6 +149,7 @@ export default {
   'foot.leave': 'Maşinadan tuşiş',
   'foot.enter': 'Maşinaga miniş',
   'foot.clothes': 'Kiyimni almaştiriş',
+  'foot.gesture': 'Imo-işora: qöl silkiş, taʼzim, ötiriş, raqs (1–4 tugmalari)',
   'foot.goIn': 'Kiriş',
   'foot.goOut': 'Çiqiş',
   'hud.car': 'Maşina',

@@ -1,6 +1,6 @@
 // Getting out of the car and walking: G (or the button at the top), W A S D, Shift runs, space jumps, N goes in or
-// out at the door of a place one can enter.
-import { Flag } from '@uz3d/core';
+// out at the door of a place one can enter, 1 to 4 make gestures.
+import { Flag, Gesture } from '@uz3d/core';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
 // The services and events used here are declared by these.
@@ -13,6 +13,7 @@ import type { Crowd, Person } from './crowd.ts';
 import { type Box, city, doorSpot, type Keys, reachable, walk, walker } from './foot.ts';
 import type { Ground } from './ground.ts';
 import { type Kind, lookFor, WARDROBE, winterAt } from './looks.ts';
+import { GESTURES } from './motion.ts';
 import { doorAt, type Place, placeAt, REACH, solidsOf } from './places.ts';
 
 const KEYS: Record<string, keyof Keys> = {
@@ -39,6 +40,9 @@ declare module '../engine/feature.ts' {
     'place:change': string | undefined;
   }
 }
+
+/** The button's picture, by the number of the gesture. */
+const PICTURES = ['👋', '👋', '🙏', '🧘', '💃'];
 
 export function startOnFoot(
   ctx: Ctx,
@@ -120,6 +124,12 @@ export function startOnFoot(
   clothes.textContent = '👕';
   clothes.hidden = true;
   document.getElementById('top')?.append(clothes);
+  // shortcut: one button steps through the gestures (keys 1 to 4 pick one); a row of four when touch players ask.
+  const wave = document.createElement('button');
+  wave.type = 'button';
+  wave.textContent = PICTURES[0];
+  wave.hidden = true;
+  document.getElementById('top')?.append(wave);
   // Not typed by `ui`'s own declaration: it brings .tsx along, which the pipeline's tests do not compile.
   const say = (key: string) => (ctx.find('i18n' as never) as { t(key: string): string } | undefined)?.t(key);
   /** The buttons are pictures: this is what a screen reader says. */
@@ -130,6 +140,7 @@ export function startOnFoot(
   const names = () => {
     name(button, state === 'car' || state === 'entering' ? 'foot.leave' : 'foot.enter');
     name(clothes, 'foot.clothes');
+    name(wave, 'foot.gesture');
   };
   names();
   // `ui` may start after us, and not every page has it: asked again once everything has started.
@@ -153,6 +164,19 @@ export function startOnFoot(
   enter.hidden = true;
   document.getElementById('top')?.append(enter);
   let at: ReturnType<typeof doorAt>;
+  /** The protocol's number of what the person is doing, 0 for nothing. */
+  let gesture = 0;
+  function gesticulate(next: number) {
+    if (state !== 'foot' || !me || (next && !w.grounded)) return;
+    gesture = next;
+    me.action = GESTURES[next];
+    wave.textContent = PICTURES[next];
+    report();
+  }
+  wave.onclick = () => {
+    gesticulate((gesture + 1) % GESTURES.length);
+    wave.blur();
+  };
   /** The camera goes straight to its next place, not through the ground on the way. */
   let cut = false;
   // A short dark moment at a door hides the jump from one side to the other.
@@ -180,6 +204,7 @@ export function startOnFoot(
     offer();
     if (!at) return;
     const { place, door } = at;
+    gesticulate(0);
     if (inside) {
       setInside(undefined);
       const { x, z, yaw } = door.street;
@@ -204,6 +229,10 @@ export function startOnFoot(
     button.textContent = sitting ? '🚶' : '🚗';
     name(button, sitting ? 'foot.leave' : 'foot.enter');
     clothes.hidden = state === 'car';
+    wave.hidden = state === 'car';
+    // Whatever was being done is over once the person gets out, gets in or is moved.
+    gesture = 0;
+    wave.textContent = PICTURES[0];
     for (const id of ['car', 'paint', 'reset'])
       document.getElementById(id)?.toggleAttribute('disabled', state !== 'car');
   }
@@ -241,7 +270,7 @@ export function startOnFoot(
     player.yaw = w.yaw;
     player.speed = w.pace;
     // The car's lamps are still in there from the drive, and on foot those bits mean a gesture.
-    player.flags = w.grounded ? 0 : Flag.Air;
+    player.flags = (w.grounded ? 0 : Flag.Air) | gesture;
   }
   // The server's word: with `onFoot` the place is the person's, without it the car's (and drive.ts puts it there).
   ctx.on('net:place', (place) => {
@@ -279,7 +308,8 @@ export function startOnFoot(
       if (Math.hypot(w.x - spot.x, w.z - spot.z) > 2.5 || Math.abs(w.y - car.y) > 2) return;
       Object.assign(w, { x: spot.x, z: spot.z, yaw: spot.yaw, speed: 0, pace: 0 });
       me.action = 'drive';
-      wait = crowd.seconds(look.body, 'getin');
+      // One who sits on the ground gets up first.
+      wait = crowd.seconds(look.body, 'getin') + (gesture === Gesture.Sit ? crowd.seconds(look.body, 'riseground') : 0);
       state = 'entering';
       report();
     }
@@ -297,6 +327,9 @@ export function startOnFoot(
     if (e.code === 'KeyG' && !e.repeat) toggle();
     if (e.code === 'KeyK' && !e.repeat) change();
     if (e.code === 'KeyN' && !e.repeat) pass();
+    const digit = /^Digit([1-4])$/.exec(e.code);
+    // The same again stops it.
+    if (digit && !e.repeat) gesticulate(Number(digit[1]) === gesture ? 0 : Number(digit[1]));
     if (state !== 'car' && e.code in KEYS) {
       held.add(KEYS[e.code]);
       e.preventDefault();
@@ -325,6 +358,8 @@ export function startOnFoot(
     if (state === 'foot') {
       const keys = Object.fromEntries(Object.values(KEYS).map((k) => [k, held.has(k)])) as unknown as Keys;
       walk(w, keys, inside?.solids ?? solids, dt);
+      // Walking off ends it, and so does the end of the bow.
+      if (gesture && (keys.forward || keys.back || keys.jump || !me.action)) gesticulate(0);
     } else if ((wait -= dt) <= 0) {
       if (state === 'entering') return seat();
       state = 'foot';

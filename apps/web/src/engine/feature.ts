@@ -8,8 +8,10 @@
 import { createRegistry, type Registry } from '@uz3d/core';
 import type { Stage } from './stage.ts';
 
-// biome-ignore lint/suspicious/noEmptyInterface: filled by declaration merging
-export interface Services {}
+export interface Services {
+  /** The server's clock in Unix ms, this device's as long as there is no line: what everybody has to see alike goes by it. */
+  now: () => number;
+}
 export interface Events {
   /** Everything has started and the first frame is about to be drawn. */
   ready: undefined;

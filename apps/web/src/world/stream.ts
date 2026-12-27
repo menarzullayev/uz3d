@@ -52,10 +52,7 @@ export async function startStreaming(ctx: Ctx) {
   };
   const materials: Record<(typeof DRAWN)[number], THREE.Material> = {
     terrain: ctx.stage.surface({ color: 0x8f8a74, roughness: 1 }),
-    // `?night` shows the lit windows until the game has a time of day.
-    buildings: facadeMaterial(ctx.stage.surface({ vertexColors: true, roughness: 0.9 }), {
-      value: ctx.params.has('night') ? 1 : 0,
-    }),
+    buildings: facadeMaterial(ctx.stage.surface({ vertexColors: true, roughness: 0.9 }), ctx.stage.day.dark),
     // Every flat area of pipeline/city comes in this layer: water, green ground, parking.
     water: ctx.stage.surface({ vertexColors: true, roughness: 0.9 }),
     roads: roadMaterial(ctx.stage.surface({ vertexColors: true, roughness: 0.95 })),

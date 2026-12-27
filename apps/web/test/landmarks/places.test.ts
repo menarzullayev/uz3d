@@ -6,24 +6,27 @@ import { test } from 'node:test';
 import { type Place, wanted, within } from '../../src/landmarks/places.ts';
 import { city, FOOT, type Keys, type Solids, walk, walker } from '../../src/people/foot.ts';
 
-const place: Place & {
+type Walkable = Place & {
   doors: { street: { x: number; z: number }; inside: { x: number; y: number; z: number; yaw: number } }[];
   walls: { y: number[]; outline: number[] }[];
-} = JSON.parse(readFileSync(new URL('../../../../assets/places/metro-kosmonavtlar.json', import.meta.url), 'utf8'));
+};
+const read = (code: string): Walkable =>
+  JSON.parse(readFileSync(new URL(`../../../../assets/places/${code}.json`, import.meta.url), 'utf8'));
+const place = read('metro-kosmonavtlar');
 const door = place.doors[0].inside;
 const platform = Math.min(...place.decks.filter((_, i) => i % 3 === 1));
 
 /** The game's own walls (`city`) between their heights, over the highest floor in reach: none, nowhere to stand. */
 // shortcut: the floor lookup is ours until `solidsOf` of people/places.ts (PR 224) is on main; use that then.
-function solidsFrom(start: number): Solids {
+function solidsFrom(start: number, { decks, walls } = place): Solids {
   let feet = start;
-  const walls = place.walls.map(({ y, outline }) => ({ y, ring: city([outline], [], () => {}) }));
+  const rings = walls.map(({ y, outline }) => ({ y, ring: city([outline], [], () => {}) }));
   return {
     floor(x, z, y = feet) {
       feet = y;
       let best = Number.NEGATIVE_INFINITY;
-      for (let i = 0; i < place.decks.length; i += 9) {
-        const [ax, ay, az, bx, by, bz, cx, cy, cz] = place.decks.slice(i, i + 9);
+      for (let i = 0; i < decks.length; i += 9) {
+        const [ax, ay, az, bx, by, bz, cx, cy, cz] = decks.slice(i, i + 9);
         const area = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
         const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / area;
         const v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / area;
@@ -35,7 +38,7 @@ function solidsFrom(start: number): Solids {
     },
     push(x, z, radius) {
       for (let pass = 0; pass < 2; pass++)
-        for (const { y, ring } of walls) if (feet >= y[0] && feet <= y[1]) [x, z] = ring.push(x, z, radius);
+        for (const { y, ring } of rings) if (feet >= y[0] && feet <= y[1]) [x, z] = ring.push(x, z, radius);
       return [x, z];
     },
   };
@@ -94,9 +97,60 @@ test('the inside is drawn from under the street only', () => {
   assert.equal(within(place, { ...eye, x: eye.x + 500 }), false);
 });
 
+test('Chorsu: from the south door round the counters, up the east stair and along the gallery', () => {
+  const chorsu = read('chorsu-inside');
+  const { inside } = chorsu.doors[0];
+  /** `r` metres out from the fountain at `degrees` from south. */
+  const spot = (degrees: number, r: number): [number, number] => {
+    const a = (degrees * Math.PI) / 180;
+    return [-3733 + Math.sin(a) * r, -1720 + Math.cos(a) * r];
+  };
+  const radius = (w: { x: number; z: number }) => Math.hypot(w.x + 3733, w.z + 1720);
+  const solids = solidsFrom(inside.y, chorsu);
+  const w = walker(inside.x, inside.y, inside.z, inside.yaw);
+  w.grounded = true;
+
+  go(w, solids, spot(0, 0), 60);
+  assert.ok(radius(w) > 5 && radius(w) < 5.7, `the pool stops the walker, at ${radius(w)}`);
+  const route = [spot(0, 31), spot(45, 31), spot(75, 30), spot(85, 29), spot(86, 23.3), spot(90, 23.3), spot(90, 35.5)];
+  for (const [i, next] of route.entries()) assert.ok(go(w, solids, next) <= 0.25, `waypoint ${i} was not reached`);
+  assert.ok(Math.abs(w.y - inside.y - 5) < 0.05, `on the gallery, not at ${w.y}`);
+
+  // The railing: far from the stair, and close beside it on either hand.
+  for (const degrees of [70, 85, 95]) {
+    go(w, solids, spot(degrees, 35.5), 15);
+    go(w, solids, spot(degrees, 28), 15);
+    assert.ok(radius(w) > 33.2, `the railing at ${degrees} stops the walker, at ${radius(w)}`);
+    assert.ok(Math.abs(w.y - inside.y - 5) < 0.05, `fell off the gallery at ${degrees}, to ${w.y}`);
+  }
+  assert.equal(within(chorsu, { x: w.x, y: w.y + 2.3, z: w.z }), true);
+});
+
+test('at every door one stands on a floor, clear of the walls', () => {
+  for (const each of [place, read('chorsu-inside')])
+    for (const { inside } of each.doors) {
+      const solids = solidsFrom(inside.y, each);
+      assert.ok(Math.abs(solids.floor(inside.x, inside.z, inside.y) - inside.y) < 1e-6, 'a floor inside');
+      const [x, z] = solids.push(inside.x, inside.z, 0.3);
+      assert.ok(Math.hypot(x - inside.x, z - inside.z) < 0.01, 'no wall at the door');
+    }
+});
+
 test('the inside is loaded near the door, not before', () => {
   const [{ street }] = place.doors;
   const from = (metres: number) => wanted(place, { x: street.x - metres, y: place.top + 5, z: street.z });
   assert.equal(from(50), true);
   assert.equal(from(70), false);
+});
+
+test('a hall above the ground is not drawn for someone standing in front of it', () => {
+  const hall = read('chorsu-inside');
+  for (const { street, inside } of hall.doors) {
+    // The walking camera: 4 m behind a walker who faces the door, at the height of the floor inside.
+    const away = Math.hypot(street.x + 3733, street.z + 1720);
+    const [x, z] = [street.x + ((street.x + 3733) / away) * 4, street.z + ((street.z + 1720) / away) * 4];
+    const eye = { x, y: inside.y + 2.3, z };
+    assert.equal(within(hall, eye), false, `drawn from ${x}, ${z}`);
+    assert.equal(wanted(hall, eye), true, 'and loaded by then');
+  }
 });

@@ -1,6 +1,7 @@
 // Renderer, camera, sun and the quality tier: the part every feature draws into.
 import type { Tier } from '@uz3d/core';
 import * as THREE from 'three';
+import { createDay } from './day.ts';
 
 export interface Quality {
   tier: Tier;
@@ -16,8 +17,8 @@ export const QUALITY: Record<Tier, Quality> = {
   mid: { tier: 'mid', shadow: 2048, shadowRange: 220, far: 2200, pixelRatio: 2, treeRange: 900 },
   high: { tier: 'high', shadow: 2048, shadowRange: 300, far: 3000, pixelRatio: 2, treeRange: 1200 },
 };
+/** The sky over the roofs at noon, for what is painted once and for all. */
 export const SKY = [0.66, 0.78, 0.88] as const;
-const SUN = [0.45, 0.8, 0.35] as const;
 
 /** `?tier=` wins; otherwise a computer gets high, a phone with at least 6 GB gets mid, the rest low. */
 export function chooseTier(params: URLSearchParams): Tier {
@@ -53,18 +54,15 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.info.autoReset = false; // the shadow pass is counted too
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(...SKY);
-  scene.fog = new THREE.Fog(new THREE.Color(...SKY), quality.far * 0.35, quality.far);
   const camera = new THREE.PerspectiveCamera(60, 1, 0.3, quality.far);
-  const sky = new THREE.HemisphereLight(new THREE.Color(0.75, 0.85, 1), new THREE.Color(0.35, 0.32, 0.27), 1.6);
-  const sun = new THREE.DirectionalLight(new THREE.Color(1, 0.95, 0.85), 3.2);
+  const day = createDay(scene, quality);
+  const { sun } = day;
   sun.castShadow = true;
   sun.shadow.mapSize.set(quality.shadow, quality.shadow);
   const r = quality.shadowRange / 2;
   Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 900 });
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.3;
-  scene.add(sky, sun, sun.target);
 
   const ahead = new THREE.Vector3();
   let sharpness = 1;
@@ -74,10 +72,10 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier) {
     renderer,
     scene,
     camera,
-    sky,
-    sun,
-    /** Where the sun is, unit vector. */
-    sunDirection: new THREE.Vector3(...SUN).normalize(),
+    /** The time of day and all light of the city. */
+    day,
+    /** Height of the ground the player is on: the shadow square lies there, also on the hills. */
+    floor: 0,
     /**
      * The material for walls, ground, trees and everything else that covers much of the screen. On a cheap phone it uses
      * the simple light formula without gloss: measured on a Redmi A5 that is 23 against 28 frames a second.
@@ -109,8 +107,8 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier) {
       const step = (quality.shadowRange / quality.shadow) * 8;
       const x = Math.round((camera.position.x + ahead.x) / step) * step;
       const z = Math.round((camera.position.z + ahead.z) / step) * step;
-      sun.target.position.set(x, 0, z);
-      sun.position.copy(stage.sunDirection).multiplyScalar(420).add(sun.target.position);
+      sun.target.position.set(x, Math.round(stage.floor / step) * step, z);
+      sun.position.copy(day.toLight).multiplyScalar(420).add(sun.target.position);
       renderer.info.reset();
       renderer.render(scene, camera);
     },

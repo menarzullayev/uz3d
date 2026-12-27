@@ -1217,5 +1217,30 @@
         "date": "2026-12-27"
       }
     ]
+  },
+  "lm-chorsu-inside": {
+    "kind": "landmark",
+    "name": { "uz": "Chorsu bozori ichi", "ru": "Внутри базара Чорсу", "en": "Inside Chorsu Bazaar" },
+    "make": "chorsu-inside",
+    "part": "hall",
+    "budget": [30000],
+    "texture": 256,
+    "at": [-3733.0, -1720.0],
+    "heading": 0,
+    "replaces": [],
+    "ground": -15.41,
+    "source": [
+      {
+        "title": "Inside of Chorsu (own model, pipeline/assets/make/chorsu-inside.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-27"
+      },
+      {
+        "title": "Inside Chorsu bazaar in Tashkent, Uzbekistan.jpg (reference only)",
+        "author": "Benjamin Goetzinger",
+        "url": "https://commons.wikimedia.org/wiki/File:Inside_Chorsu_bazaar_in_Tashkent,_Uzbekistan.jpg",
+        "date": "2026-12-27"
+      }
+    ]
   }
 }

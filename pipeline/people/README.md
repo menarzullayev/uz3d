@@ -28,8 +28,8 @@ python pipeline/assets/sketchfab.py <uid> aktivlar/source/people/<folder>
 python tools/gpu.py "life: people" -- blender -b --factory-startup --python-exit-code 1 -P pipeline/people/build.py
 ```
 
-The woman takes `wave` and the phone call from the man. Sitting, talking, the ta'zim bow, opening a door, getting
-into a car and driving are made in `poses.py` (hands and feet by inverse kinematics). In the game a person gets them
+The woman takes `wave` and the phone call from the man. Sitting, talking, the ta'zim bow, opening a door, dancing,
+sitting cross-legged on the ground, getting into a car and driving are made in `poses.py` (hands and feet by inverse kinematics). In the game a person gets them
 through `action` (`motion.ts`). Where the person stands matters: for `sit` the seat (0.45 m) is 0.33 m behind the
 feet; for `drive` the person stands beside the left door facing the car's way and the seat is 0.75 m to their right.
 
