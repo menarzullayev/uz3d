@@ -204,3 +204,18 @@ test('a car at its full speed is not taken for a cheat', () => {
   t.drive(t.job().target, 52);
   assert.equal(t.job().state, 'done');
 });
+
+test('an order never taken leaves nothing to store, a taken one does', () => {
+  const t = town();
+  t.command('ask');
+  t.command('cancel');
+  t.wait(10);
+  t.command('ask');
+  t.wait(JOB.offerSeconds + 1);
+  assert.equal(t.job().why, 'expired');
+  assert.equal(t.stored.length, 0);
+  t.command('ask');
+  t.command('accept');
+  t.command('cancel');
+  assert.equal(t.stored.at(-1)!.job!.state, 'cancelled');
+});

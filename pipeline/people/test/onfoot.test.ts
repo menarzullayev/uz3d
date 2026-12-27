@@ -6,7 +6,7 @@ import { startOnFoot } from '../../../apps/web/src/people/onfoot.ts';
 
 // Just enough of a browser. Listeners fire in the order they were added, so the car's is added after ours.
 const buttons = new Map(
-  ['car', 'reset'].map((id) => {
+  ['car', 'paint', 'reset'].map((id) => {
     const b = { off: false, toggleAttribute: (_: string, on: boolean) => void (b.off = on) };
     return [id, b];
   }),
@@ -33,18 +33,18 @@ function game(outlines: number[][] = []) {
     },
   });
   const camera = new THREE.PerspectiveCamera();
-  const player = { position: new THREE.Vector3(), yaw: 0, speed: 0, car: 'cobalt' };
+  const player = { position: new THREE.Vector3(), yaw: 0, speed: 0, car: 'cobalt', onFoot: false };
   const services: Record<string, unknown> = {
     player,
     world: { outlines, trunks: [], cars: { matrices: new Float32Array(0), count: 0 } },
     fleet: { info: { cobalt: { width: 1.74, length: 4.47 } }, size: new Float32Array(0) },
   };
-  const events = new Map<string, () => void>();
+  const events = new Map<string, (place?: object) => void>();
   const ctx = {
     stage: { camera },
     params: new URLSearchParams(),
     use: (name: string) => services[name],
-    on: (name: string, f: () => void) => void events.set(name, f),
+    on: (name: string, f: (place?: object) => void) => void events.set(name, f),
   };
   const people = new Set<{ position: THREE.Vector3 }>();
   const crowd = {
@@ -57,8 +57,8 @@ function game(outlines: number[][] = []) {
   };
   const update = startOnFoot(ctx as never, crowd as never);
   const carKeys = new Set<string>();
-  // The real car pays no attention to F.
-  target.addEventListener('keydown', (e) => void ((e as Key).code !== 'KeyF' && carKeys.add((e as Key).code)));
+  // The real car pays no attention to G.
+  target.addEventListener('keydown', (e) => void ((e as Key).code !== 'KeyG' && carKeys.add((e as Key).code)));
   target.addEventListener('keyup', (e) => void carKeys.delete((e as Key).code));
   const press = (code: string, type = 'keydown') => void target.dispatchEvent(new Key(type, { code }));
   /** The driving feature writes the camera every frame, then ours runs. */
@@ -68,14 +68,15 @@ function game(outlines: number[][] = []) {
       update(1 / 60);
     }
   };
-  return { camera, player, people, carKeys, press, play, events };
+  const send = (e: Event) => void target.dispatchEvent(e);
+  return { camera, player, people, carKeys, press, send, play, events };
 }
 
 test('K changes clothes on foot and not in the car', () => {
   const g = game();
   g.press('KeyK');
   assert.equal(g.people.size, 0);
-  g.press('KeyF');
+  g.press('KeyG');
   g.play(1);
   const worn = () => JSON.stringify(([...g.people][0] as { look?: unknown }).look);
   const before = worn();
@@ -84,51 +85,75 @@ test('K changes clothes on foot and not in the car', () => {
   assert.notEqual(worn(), before);
 });
 
-test('on foot the camera goes with the person while `player` stays the car', () => {
+test('on foot `player` is the person, the camera follows, and the car keeps its place', () => {
   const g = game();
-  g.press('KeyF');
+  g.press('KeyG');
+  assert.equal(g.player.onFoot, true);
   g.play(1);
   g.press('KeyW');
   g.play(6);
   const [me] = g.people;
   assert.ok(me.position.z > 7, `walked ${me.position.z}`);
+  assert.deepEqual(g.player.position.toArray(), me.position.toArray());
   assert.ok(g.camera.position.distanceTo(me.position) < 5, `camera ${g.camera.position.z}`);
-  assert.deepEqual(g.player.position.toArray(), [0, 0, 0]);
   assert.ok([...buttons.values()].every((b) => b.off));
 });
 
-test('getting out lets go of the car and pulls the handbrake; getting in releases it', () => {
+test('getting in puts `player` back into the car', () => {
   const g = game();
-  g.press('KeyW');
-  g.press('KeyF');
-  assert.deepEqual([...g.carKeys], ['Space']);
+  g.press('KeyG');
   g.play(1);
-  g.press('KeyS');
-  assert.deepEqual([...g.carKeys], ['Space'], 'keys on foot do not reach the car');
-  g.press('KeyS', 'keyup');
-  g.press('KeyF');
+  g.press('KeyG');
+  assert.equal(g.player.onFoot, true, 'still getting in');
   g.play(1);
+  assert.equal(g.player.onFoot, false);
+  assert.deepEqual(g.player.position.toArray(), [0, 0, 0]);
   assert.equal(g.people.size, 0);
-  assert.deepEqual([...g.carKeys], []);
   assert.ok([...buttons.values()].every((b) => !b.off));
+});
+
+test('the door takes a moment, and typing is not a command', () => {
+  const g = game();
+  g.press('KeyG');
+  g.play(1);
+  g.press('KeyG');
+  g.play(0.6);
+  g.press('KeyG');
+  assert.equal(g.people.size, 0, 'just sat down');
+  g.play(1.2);
+  const typed = new Key('keydown', { code: 'KeyG' });
+  Object.defineProperty(typed, 'target', { value: { closest: () => ({}) } });
+  g.send(typed);
+  assert.equal(g.people.size, 0);
+  g.press('KeyG');
+  assert.equal(g.people.size, 1);
 });
 
 test('no getting out into a wall or out of a moving car', () => {
   const walled = game([[0.9, -5, 0.9, 5]]);
-  walled.press('KeyF');
+  walled.press('KeyG');
   assert.equal(walled.people.size, 0);
   const moving = game();
   moving.player.speed = 3;
-  moving.press('KeyF');
+  moving.press('KeyG');
   assert.equal(moving.people.size, 0);
+  assert.equal(moving.player.onFoot, false);
 });
 
-test('when the server moves the car its driver goes with it', () => {
+test('the server decides: moved by car one sits, placed on foot one stands there', () => {
   const g = game();
-  g.press('KeyF');
+  g.press('KeyG');
   g.play(1);
-  g.events.get('net:place')?.();
+  g.events.get('net:place')?.({ x: 5, y: 0, z: 5, yaw: 0, onFoot: false });
   assert.equal(g.people.size, 0);
-  g.press('KeyW');
-  assert.ok(g.carKeys.has('KeyW'), 'the keys drive again');
+  assert.equal(g.player.onFoot, false);
+  // Sitting in the car, told to be on foot (the server has not let us in yet).
+  g.events.get('net:place')?.({ x: 3, y: 0, z: 4, yaw: 1, onFoot: true });
+  assert.equal(g.people.size, 1);
+  assert.equal(g.player.onFoot, true);
+  assert.deepEqual(g.player.position.toArray(), [3, 0, 4]);
+  g.events.get('net:place')?.({ x: 8, y: 0, z: 9, yaw: 0, onFoot: true });
+  g.play(0.1);
+  assert.equal(g.people.size, 1);
+  assert.deepEqual([g.player.position.x, g.player.position.z], [8, 9]);
 });
