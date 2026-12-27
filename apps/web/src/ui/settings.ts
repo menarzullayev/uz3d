@@ -1,6 +1,8 @@
 // What the player chose, kept in this browser.
 export const LANG_KEY = 'uz3d.lang';
 export const TIER_KEY = 'uz3d.tier';
+/** Steady view from the driver's seat; vehicles/drive.ts reads it. */
+export const STEADY_KEY = 'uz3d.steady';
 export const QUALITY_CHOICES = ['auto', 'low', 'mid', 'high'] as const;
 
 /** Storage is closed in some private windows: the game then forgets the choice, nothing else. */

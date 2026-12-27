@@ -569,3 +569,40 @@ test('those who come to one place are told places apart, and are put there', asy
     for (const b of places.slice(i + 1)) assert.ok(Math.hypot(a[0] - b[0], a[2] - b[2]) >= 8, `${a} and ${b}`);
   await s.stop();
 });
+
+test('a colour a feature does not allow is refused, also when the check itself fails', async () => {
+  // what is owned is known only when the join has loaded it
+  let loaded = false;
+  const s = await startServer({
+    ...plain,
+    features: [
+      {
+        name: 'shop',
+        join: async () => {
+          await new Promise((r) => setTimeout(r, 100));
+          loaded = true;
+        },
+        mayPaint: (_, paint) => {
+          if (paint === 3) throw new Error('a mistake of one team');
+          return loaded && paint === 1;
+        },
+      },
+    ],
+  });
+  const c = await connect(s.port);
+  c.say({ type: 'hello', protocol: PROTOCOL });
+  const { id } = await until(() => c.slow.find((m) => m.type === 'welcome'), 'welcome');
+  const refused = () => c.slow.filter((m) => m.type === 'error' && m.code === 'no-such-paint').length;
+  c.say({ type: 'car', model: 'car-nexia2', paint: 1 });
+  await until(() => s.world.bodies.get(id)!.look.paint === 1, 'asked for at once, given after the join');
+  c.say({ type: 'car', model: 'car-cobalt' });
+  await until(() => s.world.bodies.get(id)!.look.model === 'car-cobalt', 'back');
+  for (const paint of [2, 3]) c.say({ type: 'car', model: 'car-damas', paint });
+  await until(() => refused() === 2, 'both refused');
+  assert.equal(s.world.bodies.get(id)!.look.model, 'car-cobalt');
+  c.say({ type: 'car', model: 'car-damas', paint: 1 });
+  await until(() => s.world.bodies.get(id)!.look.paint === 1, 'allowed');
+  c.say({ type: 'car', model: 'car-cobalt' });
+  await until(() => s.world.bodies.get(id)!.look.model === 'car-cobalt', 'no colour named needs no leave');
+  await s.stop();
+});

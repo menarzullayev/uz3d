@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import pg from 'pg';
+import type { GameServices } from '../../src/feature.ts';
 import { moderationFeature } from '../../src/moderation/index.ts';
 import { startServer } from '../../src/server.ts';
 import { connect, until } from '../client.ts';
@@ -11,6 +12,7 @@ const url = process.env.TEST_DATABASE_URL!;
 assert.ok(url, 'run through `pnpm test`, which starts the database');
 const db = new pg.Client({ connectionString: url });
 let server: Awaited<ReturnType<typeof startServer>>;
+let service: GameServices['moderation'];
 before(async () => {
   await db.connect();
   server = await startServer({
@@ -21,7 +23,10 @@ before(async () => {
     spawn: [0, 0, 0, 0],
     // the token is the account, as a checked ticket would say
     identify: async (account) => ({ account: account!, guest: false, name: 'x', adult: true }),
-    features: [moderationFeature({ url, everySeconds: 0.1 })],
+    features: [
+      moderationFeature({ url, everySeconds: 0.1 }),
+      { name: 'probe', after: ['moderation'], start: (ctx) => void (service = ctx.find('moderation')!) },
+    ],
   });
 });
 after(async () => {
@@ -63,8 +68,14 @@ test('a block silences both ways, a mute the speaker, a ban ends the line', asyn
   await one.tell('hello');
   await until(() => two.heard().includes('hello'), 'the neighbour hears');
 
+  assert.equal(service.blocked(a, b), false);
   await db.query('insert into iam.block (account_id, blocked_id) values ($1, $2)', [a, b]);
   await pause();
+  // what another feature asks, whichever way round; nobody is taken as unblocked before their rules are read
+  assert.deepEqual(
+    [service.blocked(a, b), service.blocked(b, a), service.blocked(a, await account())],
+    [true, true, true],
+  );
   await two.tell('from the blocked');
   await one.tell('from the blocker');
   await pause();

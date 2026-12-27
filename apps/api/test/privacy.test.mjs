@@ -104,8 +104,18 @@ const due = (account) =>
 test('the export holds what is the player’s and nothing else about others', async () => {
   const [a, b] = [await player(), await guest()];
   await earns(a.id);
+  await db.query(
+    `with i as (insert into game.item (code, name, kind) values ('paint:anor', '{"uz":"anor"}', 'paint') returning id)
+     insert into game.inventory (player_id, item_id, origin) select $1, i.id, 'bought_coin' from i`,
+    [await playerId(a.id)],
+  );
   await post('/reports', a.token, { player: b.code, subject: 'behaviour', category: 'spam', body: 'my words' });
   await post(`/blocks/${b.code}`, a.token);
+  const friend = await player();
+  await db.query(
+    `insert into social.friendship (requester_id, addressee_id, state, accepted_at) values ($1, $2, 'accepted', now())`,
+    [friend.id, a.id],
+  );
   await post('/reports', b.token, { player: a.code, subject: 'behaviour', category: 'insult', body: 'about them' });
 
   assert.equal((await call('/me/export')).status, 401);
@@ -115,6 +125,14 @@ test('the export holds what is the player’s and nothing else about others', as
   assert.deepEqual([body.money[0].delta, body.money[0].balance, body.places[0].code], ['500', '500', 'chorsu']);
   assert.deepEqual([body.reports.map((r) => r.about), body.blocks.map((r) => r.code)], [[b.code], [b.code]]);
   assert.equal(body.identities[0].subject, a.sub);
+  assert.deepEqual(
+    body.items.map((i) => i.code),
+    ['paint:anor'],
+  );
+  assert.deepEqual(
+    body.friends.map((f) => f.code),
+    [friend.code],
+  );
   const all = JSON.stringify(body);
   assert.ok(!all.includes('about them') && !all.includes(b.id), 'what others say and who they are stays theirs');
   assert.ok(!all.includes('refresh_hash'));
@@ -381,14 +399,21 @@ test('one removal that fails does not stop the rest; an idle guest who gave a bi
 });
 
 test('what the game still holds about a removed account is not written back', async () => {
-  const a = await player();
+  const [a, friend] = [await player(), await player()];
+  const friendships = () => rows('select 1 from social.friendship where $1 in (requester_id, addressee_id)', [a.id]);
+  await db.query(`insert into social.friendship (requester_id, addressee_id, state) values ($1, $2, 'accepted')`, [
+    a.id,
+    friend.id,
+  ]);
   await post('/me/delete', a.token, { confirm: a.code });
   await due(a.id);
   await privacy.sweep();
+  assert.equal((await friendships()).length, 0, 'gone with the account');
   const file = path.join(mkdtempSync(path.join(tmpdir(), 'uz3d-')), 'journal.jsonl');
   const saves = await openSaves(process.env.DATABASE_URL, file);
   const p = await playerId(a.id);
   saves.keep(a.id, [1, 0, 1, 0]);
+  saves.store({ player: friend.id, rows: [], friend: a.id });
   saves.store({
     player: a.id,
     rows: [],
@@ -397,4 +422,5 @@ test('what the game still holds about a removed account is not written back', as
   await saves.close();
   assert.equal((await rows('select 1 from game.deed where player_id = $1', [p])).length, 0);
   assert.equal((await one('select last_position from game.player where id = $1', [p])).last_position, null);
+  assert.equal((await friendships()).length, 0);
 });

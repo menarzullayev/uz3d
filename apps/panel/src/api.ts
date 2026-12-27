@@ -13,7 +13,10 @@ export type Category =
   'child_safety' | 'threat' | 'sexual' | 'hate' | 'privacy' | 'fraud' | 'cheating' | 'insult' | 'spam' | 'other';
 export type Subject = 'message' | 'voice' | 'name' | 'avatar' | 'behaviour' | 'cheating' | 'other';
 
-/** An open case in the queue. */
+/** How many cases the service sends at once. */
+export const PER_PAGE = 100;
+
+/** A row of the queue or of the decided cases. */
 export interface Case {
   id: string;
   priority: 1 | 2 | 3;
@@ -22,6 +25,8 @@ export interface Case {
   name: string;
   /** A count, which the service sends as a string. */
   reports: string;
+  /** Decided cases only: when it was decided or, if appealed, when the appeal was settled. */
+  at?: string;
 }
 export interface Sanction {
   id: string;
