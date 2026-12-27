@@ -5,7 +5,7 @@ import { bang, firing, type Motor, revs } from './engine.ts';
 /** Seconds for a knob to reach its new value: no clicks, no lag to notice. */
 const SMOOTH = 0.05;
 
-function noise(audio: AudioContext): AudioBufferSourceNode {
+export function noise(audio: AudioContext): AudioBufferSourceNode {
   const buffer = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate);
   const samples = buffer.getChannelData(0);
   for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
@@ -16,6 +16,7 @@ function noise(audio: AudioContext): AudioBufferSourceNode {
   return source;
 }
 
+/** `out` carries everything: the city's sound joins it, so one volume rules both. */
 export function startSynth(audio: AudioContext) {
   const out = audio.createGain();
   out.connect(audio.destination);
@@ -53,6 +54,7 @@ export function startSynth(audio: AudioContext) {
   const set = (param: AudioParam, value: number) => param.setTargetAtTime(value, audio.currentTime, SMOOTH);
   let last = 0;
   return {
+    out,
     volume(v: number) {
       set(out.gain, v);
     },
