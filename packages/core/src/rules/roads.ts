@@ -226,7 +226,7 @@ function router(g: Graph) {
     keys.length = 0;
     items.length = 0;
     const left = (i: number) => Math.hypot(g.x[i] - g.x[to], g.z[i] - g.z[to]);
-    /** True when this is the shortest way to the node so far. */
+    /** Takes this way to a node if it is the shortest so far. */
     const reach = (node: number, metres: number, from: number, start: number) => {
       if (asked[node] === search && metres >= dist[node]) return;
       asked[node] = search;
