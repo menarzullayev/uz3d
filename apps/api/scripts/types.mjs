@@ -18,7 +18,7 @@ const raw = node([
   codegen,
   ...['--dialect', 'postgres', '--url', url, '--print', '--log-level', 'error'],
   // the schemas the API works with; add one here when a feature needs it
-  ...['--include-pattern', '{public.schema_migration,core.*,iam.*,game.*,social.*,pay.*,ops.*}'],
+  ...['--include-pattern', '{public.schema_migration,core.*,iam.*,game.*,social.*,pay.*,ops.*,biz.mxik_code}'],
 ]);
 const last = fs
   .readdirSync(path.join(root, 'db/migrations'))

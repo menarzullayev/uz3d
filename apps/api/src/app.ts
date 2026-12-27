@@ -4,9 +4,12 @@ import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { network } from '@uz3d/game/network';
 import { Auth, AuthController, SessionGuard } from './auth.ts';
+import { ClickController } from './click.ts';
 import { Db } from './db.ts';
 import { Limit } from './limit.ts';
 import { Moderation, ModerationController } from './moderation.ts';
+import { Pay, PayController } from './pay.ts';
+import { PaymeController } from './payme.ts';
 import { Privacy, PrivacyController } from './privacy.ts';
 import { configuredIssuers, IdTokens, PROVIDERS } from './providers.ts';
 
@@ -21,8 +24,16 @@ class HealthController {
 }
 
 @Module({
-  controllers: [HealthController, AuthController, ModerationController, PrivacyController],
-  providers: [Db, Auth, SessionGuard, Moderation, Privacy],
+  controllers: [
+    HealthController,
+    AuthController,
+    ModerationController,
+    PrivacyController,
+    PayController,
+    ClickController,
+    PaymeController,
+  ],
+  providers: [Db, Auth, SessionGuard, Moderation, Privacy, Pay],
 })
 class AppModule {}
 
@@ -38,6 +49,9 @@ export async function createApp(issuers = configuredIssuers()): Promise<NestFast
       abortOnError: false,
     },
   );
+  // Payme sends its JSON as text/json
+  const fastify = app.getHttpAdapter().getInstance();
+  fastify.addContentTypeParser('text/json', { parseAs: 'string' }, fastify.getDefaultJsonParser('error', 'error'));
   // Before anything touches the database: one address must not take all its connections.
   const requests = new Limit(Number(process.env.API_REQUEST_LIMIT ?? 600), 60_000);
   app
