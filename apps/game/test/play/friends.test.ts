@@ -22,7 +22,7 @@ test('a block hides at once, and a guest with a ticket makes no friendship that 
   let now = 1_800_000_000_000;
   let blocked = false;
   const stored: string[] = [];
-  const said: PlayEvent[][] = [[], [], [], []];
+  const said: PlayEvent[][] = [[], [], [], [], [], [], []];
   const saves = {
     load: async () => ({
       balance: 0,
@@ -68,4 +68,13 @@ test('a block hides at once, and a guest with a ticket makes no friendship that 
   play.tick!(0);
   assert.deepEqual(places(1), []);
   for (const p of players) play.leave!(p);
+
+  // Somebody who has not said their age (the ticket says so) is nobody to ask.
+  blocked = false;
+  const [asker, unsaid] = [player(5, false), { ...player(6, false), undeclared: true }];
+  for (const p of [asker, unsaid]) await play.join!(p);
+  ask(asker);
+  assert.equal(said[5].findLast((e) => e.type === 'refused')?.code, 'nobody-near');
+  assert.ok(said[6].every((e) => e.type !== 'friend'));
+  for (const p of [asker, unsaid]) play.leave!(p);
 });

@@ -72,6 +72,8 @@ export const joining = (p: Pick<Player, 'guest' | 'adult'>, saved: Saved | undef
   guest: !saved,
   visitor: p.guest,
   adult: p.adult,
+  // The account service says it on the ticket (SRV-32).
+  undeclared: (p as { undeclared?: boolean }).undeclared,
 });
 
 /** Somebody whose state cannot be read is not seated: taken for a newcomer, they would start with an empty wallet. */

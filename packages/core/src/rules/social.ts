@@ -35,6 +35,8 @@ interface Member {
   car: { x: number; z: number };
   progress: Progress;
   adult: boolean;
+  /** Has not said their age yet: nobody's friend and nobody to ask. */
+  undeclared: boolean;
   /** Nothing of theirs is kept, so no money crosses between them and an account. */
   guest: boolean;
   /** A guest, with a ticket or without: a friendship with them lasts the visit, or a friend could follow them for days. */
@@ -90,9 +92,11 @@ export function createSocial(
   /** Ties seen unblocked since they were made or loaded, as the two players in order. */
   const open = new Set<string>();
   const pair = (a: string, b: string) => (a < b ? `${a} ${b}` : `${b} ${a}`);
+  /** Of one age group, both having said which. */
+  const peers = (a: Member, b: Member) => a.adult === b.adult && !a.undeclared && !b.undeclared;
   /** Friends who may act as such now: the age group is checked every time, it can be said anew between visits. */
   const are = (a: Member, b: Member) => {
-    if (!tied(a, b) || a.adult !== b.adult) return false;
+    if (!tied(a, b) || !peers(a, b)) return false;
     const key = pair(a.player, b.player);
     if (!blocked(a, b)) {
       open.add(key);
@@ -107,7 +111,7 @@ export function createSocial(
   const waiting = (from: Member, to: Member, now: number) =>
     now - (asked.get(`${from.player}>${to.player}`) ?? Number.NEGATIVE_INFINITY) < SOCIAL.askFor;
   /** Somebody one could ask, as far as `me` can tell: a blocked one passes too, or the block would show. */
-  const stranger = (me: Member) => (other: Member) => other.adult === me.adult && !are(me, other);
+  const stranger = (me: Member) => (other: Member) => peers(me, other) && !are(me, other);
   const tie = (a: string, b: string) => {
     for (const [x, y] of [
       [a, b],
