@@ -290,7 +290,6 @@ export async function startServer(o: Options) {
         // On foot the car stands parked with the look it had.
         if (body.car || !Object.hasOwn(VEHICLES, key)) return void send(ws, { type: 'error', code: 'no-such-car' });
         if (body.look.model === m.model && body.look.paint === m.paint) return;
-        c.slowLeft -= CHAT_COST - 1; // everybody near is told
         return world.dress(body, { ...body.look, model: m.model, paint: m.paint });
       }
       if (c.state !== 'in') return void send(ws, { type: 'error', code: 'not-ready' });
