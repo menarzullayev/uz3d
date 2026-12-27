@@ -7,7 +7,7 @@ import test from 'node:test';
 import { toWorld } from '../src/geo.ts';
 import { bilinear } from '../src/physics/terrain.ts';
 import { drivingPhysics, type PhysicsTile } from '../src/physics.ts';
-import { type CityIndex, cityIndex, cityManifest, indexPath, logicPath, TILE, tileKey } from '../src/tile.ts';
+import { type CityIndex, cityIndex, cityManifest, indexPath, logicPath, TILE } from '../src/tile.ts';
 
 // A plain script without types: imported by its address.
 const { assetsDir } = await import(new URL('../../../tools/home.mjs', import.meta.url).href);
