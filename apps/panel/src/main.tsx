@@ -212,7 +212,9 @@ function Panel() {
   useEffect(() => {
     if (!turned.current || !cases) return;
     turned.current = false;
-    if (cases[0]) rows.current.get(cases[0].id)?.focus();
+    const row = cases[0] && rows.current.get(cases[0].id);
+    // a page past the last one has no row: the way back is the pager
+    (row ?? document.querySelector<HTMLElement>('.panel-queue .panel-acts button:not(:disabled)'))?.focus();
   }, [cases]);
   // after the drawing: an empty status line is not there to take the focus before
   useEffect(() => {
@@ -300,10 +302,13 @@ function Panel() {
                 aria-pressed={tab === k}
                 disabled={busy}
                 onClick={() => {
+                  turned.current = false;
+                  close();
+                  // the same list is not asked for again, so it must not be cleared
+                  if (k === tab && !page) return;
                   setTab(k);
                   setPage(0);
                   setCases(undefined);
-                  close();
                 }}
               >
                 {t(`panel.${k}`)}
