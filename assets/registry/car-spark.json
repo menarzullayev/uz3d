@@ -9,7 +9,7 @@
       {
         "path": "cars/hero-low-spark.glb",
         "bytes": 225944,
-        "sha256": "3067c02ae317f7f6f5dcec47733d59bfd966af774e8ce2b57b5e3b42edf14de5",
+        "sha256": "fc2fd59ea952afcb3b3de231806eaa025cb7b4f5aa093404a362d03cb364ebf3",
         "triangles": 17994
       }
     ],
@@ -17,7 +17,7 @@
       {
         "path": "cars/hero-high-spark.glb",
         "bytes": 715152,
-        "sha256": "a56f22c022086b5abc82937b6bb49a1886a84b055bb8be1f8b77b154a6825ae9",
+        "sha256": "b6f4ee5a1ec2ee103959f5478a6c02d08a9a0fd4462889bc2b856d3734e4fb97",
         "triangles": 59986
       }
     ],
@@ -25,7 +25,7 @@
       {
         "path": "cars/hero-high-spark.glb",
         "bytes": 715152,
-        "sha256": "a56f22c022086b5abc82937b6bb49a1886a84b055bb8be1f8b77b154a6825ae9",
+        "sha256": "b6f4ee5a1ec2ee103959f5478a6c02d08a9a0fd4462889bc2b856d3734e4fb97",
         "triangles": 59986
       }
     ]

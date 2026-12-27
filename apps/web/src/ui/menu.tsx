@@ -35,19 +35,23 @@ interface MenuProps {
   account: (() => void) | undefined;
   /** The players around; not there without the account service or the line. */
   near: (() => void) | undefined;
+  onFoot: boolean;
   onClose(): void;
 }
 
-function Menu({ lang, sound, account, near, onClose }: MenuProps) {
+function Menu({ lang, sound, account, near, onFoot, onClose }: MenuProps) {
   const t = (key: Key) => translate(lang, key);
   // the city, the car and every text are built at start: a new choice is a new start
   const restart = (name: 'lang' | 'tier', value: string) => {
     location.search = chosenQuery(location.search, name, value);
   };
   const tier = new URLSearchParams(location.search).get('tier') ?? read(TIER_KEY) ?? 'auto';
-  const driving: Key[] = matchMedia('(pointer:coarse)').matches
-    ? ['hud.stick']
-    : ['help.drive', 'help.handbrake', 'help.keys', 'help.foot', 'help.map', 'help.menu'];
+  const moving: Key[] = onFoot
+    ? ['help.walk', 'help.run', 'help.jump', 'help.car', 'help.door', 'help.clothes']
+    : ['help.drive', 'help.handbrake', 'help.keys', 'help.lamps', 'help.foot'];
+  const keys: Key[] = matchMedia('(pointer:coarse)').matches
+    ? [onFoot ? 'hud.stick.walk' : 'hud.stick']
+    : [...moving, 'help.map', 'help.menu'];
   return (
     <Sheet title={t('menu.title')} closeLabel={t('ui.close')} onClose={onClose}>
       <Choices
@@ -103,13 +107,13 @@ function Menu({ lang, sound, account, near, onClose }: MenuProps) {
           ),
       )}
       <h3>{t('menu.driving')}</h3>
-      {driving.map((key) => (
+      {keys.map((key) => (
         <p key={key}>{t(key).replaceAll('`', '')}</p>
       ))}
     </Sheet>
   );
 }
 
-export function openMenu(lang: Lang, sound: Sound, account?: () => void, near?: () => void): void {
-  show((close) => <Menu lang={lang} sound={sound} account={account} near={near} onClose={close} />);
+export function openMenu(lang: Lang, sound: Sound, onFoot: boolean, account?: () => void, near?: () => void): void {
+  show((close) => <Menu lang={lang} sound={sound} account={account} near={near} onFoot={onFoot} onClose={close} />);
 }

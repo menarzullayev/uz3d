@@ -103,22 +103,43 @@ kassir `POST /staff/refunds` bilan yozib qöyadi. Kassir — `cashier` roli va o
 
 ## Şikoyat, blok, jazo
 
-| Sörov                              | Kimga     | Javob                                                                       |
-| ---------------------------------- | --------- | --------------------------------------------------------------------------- |
-| `POST /reports`                    | token     | `{player, subject, category, body?}` → `201 {id}`; 10 daqiqada 10 ta, `429` |
-| `GET`, `POST`, `DELETE /blocks...` | token     | röyxat; `POST /blocks/:code`, `DELETE /blocks/:code` → `204`                |
-| `GET /me/sanctions`                | token     | `[{id,kind,reason,from,until,revokedAt,appeal}]`                            |
-| `POST /me/sanctions/:id/appeal`    | token     | `{body}` → `201`, ikkinçi marta `409`                                       |
-| `GET /mod/cases?state=open&page=0` | nazoratçi | ochiq işlar, şoşilinçi birinçi                                              |
-| `GET /mod/cases/:id`               | nazoratçi | şikoyatlar va oldingi jazolar                                               |
-| `POST /mod/cases/:id`              | nazoratçi | `{}` = rad; `{sanction:{kind,reason,hours?}}`                               |
-| `GET /mod/appeals`                 | nazoratçi | kutayotgan arizalar                                                         |
-| `POST /mod/appeals/:id`            | nazoratçi | `{state:"upheld"\|"overturned"}` → `204`                                    |
+| Sörov                              | Kimga     | Javob                                                                        |
+| ---------------------------------- | --------- | ---------------------------------------------------------------------------- |
+| `POST /reports`                    | token     | `{player, subject, category, body?}` → `201` (boş); 10 daqiqada 10 ta, `429` |
+| `GET`, `POST`, `DELETE /blocks...` | token     | röyxat; `POST /blocks/:code`, `DELETE /blocks/:code` → `204`                 |
+| `GET /me/sanctions`                | token     | `[{id,kind,reason,from,until,revokedAt,appeal}]`                             |
+| `POST /me/sanctions/:id/appeal`    | token     | `{body}` → `201`, ikkinçi marta `409`                                        |
+| `GET /mod/cases?state=open&page=0` | nazoratçi | ochiq işlar, şoşilinçi birinçi                                               |
+| `GET /mod/cases/:id`               | nazoratçi | şikoyatlar va oldingi jazolar                                                |
+| `POST /mod/cases/:id`              | nazoratçi | `{}` = rad; `{sanction:{kind,reason,hours?}}`                                |
+| `GET /mod/appeals`                 | nazoratçi | kutayotgan arizalar                                                          |
+| `POST /mod/appeals/:id`            | nazoratçi | `{state:"upheld"\|"overturned"}` → `204`                                     |
 
 `player` va `code` — öyinçining ochiq kodi. Avtomatik filtr yöq (0003.A26): hammasini odam köradi. `suspension` va
 `permanent_ban` amal qilayotgan akkauntga çipta berilmaydi (`403 suspended`), öyindagisi 10 soniyada uziladi;
 seans qoladi, sababni körib ariza berişi mumkin. `text_mute` va blok öyin chatiga ta'sir qiladi. `voice_mute`,
 `trade_lock` yozib qöyiladi, hali qöllanmaydi.
+
+Mehmonning ochiq kodi serverdan boşqalarga çiqmaydi (`code` chiptada va yaqindagilarda — har taşrifda yangi,
+akkaunt va kun muhrlangan 62 belgi; 30 kundan eski yoki buzilgani `400`). Şu kod bilan `POST /reports` va
+`/blocks` ishlaydi, hammasi akkaunt boyiça saqlanadi. Mehmon kodi bilan qoyilgan blok royxatda `Mehmon`, sana va
+oşa kod bilan turadi (kod faqat qaytarib olişga); har kodga alohida yozuv, ochiq kod unga tegmaydi. Eksportda
+bunday blok va şikoyat kimniki ekani yozilmaydi. `POST /reports` har doim bir xil javob beradi (`201`, boş):
+işga qoşilgan-qoşilmagani bilinmaydi, aks holda ikki kod bitta odamniki ekani korinib qolardi.
+
+Işga qoşiladigani:
+
+- xavf haqidagi (`child_safety`, `threat`) yangi soz — doim, oldin nima aytilganidan qatʼi nazar; iş yopilgan bolsa
+  yangisi oçiladi. Bitta odamdan kuniga 20 tagaça;
+- qolgani — bir odam haqida kuniga 3 ta; bitta işda 5 tadan keyin faqat yangi turdagi.
+
+Qoşilmagani nazoratçiga korinmaydi va 30 kundan keyin oçadi. Aynan oşa soz oşa kod bilan qayta yuborilsa, yangi qator
+emas, sanoq (`repeats`) oşadi. Eksportda faqat oxirgi 30 kundagi şikoyatlar turadi: eskilaridan qolganini korsatiş
+qaysi biri işga qoşilganini bildirib qoyardi.
+
+Jazo mehmonning çiqişiga va öçirtirişiga toşqinlik qilmaydi. Öçirilgan mehmondan jazo yozuvi (tur, sabab,
+muddat) qoladi, muddatsizi bir yildan keyin tugaydi va öçadi. Oyinga kirmagan mehmon 30 kundan keyin
+tozalanadi, faqat oçiq işi yoki amaldagi jazosi (ogohlantiriş emas) bolsa qoladi.
 
 Nazoratçi rolini faqat baza egasi qölda beradi (mehmon bölmagan, ochiq akkauntga):
 

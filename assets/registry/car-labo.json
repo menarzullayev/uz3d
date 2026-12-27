@@ -9,7 +9,7 @@
       {
         "path": "cars/hero-low-labo.glb",
         "bytes": 226744,
-        "sha256": "b2160c549a94e3e7a40c5ccc3045a918f23ae708c452f47ec82de275f38eed5f",
+        "sha256": "9599c7ac28030d901e5cf3eaeba5246ac18c9f7b54d8c8c42f37bc3084f8e513",
         "triangles": 17981
       }
     ],
@@ -17,7 +17,7 @@
       {
         "path": "cars/hero-high-labo.glb",
         "bytes": 421488,
-        "sha256": "a0b258a4c3d7ad3a916dc6c06418084c138f9dc9f21cbaac4835fbef8750ee78",
+        "sha256": "73975b59ccb395e19b0664f290bed01f82d0cee0201dd63a5da7abf1f1c5e910",
         "triangles": 37169
       }
     ],
@@ -25,7 +25,7 @@
       {
         "path": "cars/hero-high-labo.glb",
         "bytes": 421488,
-        "sha256": "a0b258a4c3d7ad3a916dc6c06418084c138f9dc9f21cbaac4835fbef8750ee78",
+        "sha256": "73975b59ccb395e19b0664f290bed01f82d0cee0201dd63a5da7abf1f1c5e910",
         "triangles": 37169
       }
     ]

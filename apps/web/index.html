@@ -16,13 +16,23 @@
     <button type="button" class="uz-btn" id="map-open" data-i18n="map.title" aria-haspopup="dialog">Xarita</button>
     <button type="button" class="uz-btn" id="menu" aria-label="Menyu" data-i18n-label="menu.title" aria-haspopup="dialog">☰</button>
   </div>
-  <div id="help"><span data-i18n="help.drive">W A S D yoki strelkalar: haydaş</span><br><span data-i18n="help.handbrake">Probel: qöl tormozi</span><br><span data-i18n="help.keys">C: kamera, R: boşidan</span><br><span data-i18n="help.foot">G: maşinadan tuşiş va miniş</span><br><span data-i18n="help.map">M: xarita</span><br><span data-i18n="help.menu">Esc: menyu</span></div>
+  <div id="help">
+    <div id="help-car"><span data-i18n="help.drive">W A S D yoki strelkalar: haydaş</span><br><span data-i18n="help.handbrake">Probel: qöl tormozi</span><br><span data-i18n="help.keys">C: kamera, R: boşidan</span><br><span data-i18n="help.lamps">L: faralar, Q/E: buriliş çiroqlari</span><br><span data-i18n="help.foot">G: maşinadan tuşiş va miniş</span><br></div>
+    <div id="help-foot" hidden><span data-i18n="help.walk">W A S D yoki strelkalar: yuriş</span><br><span data-i18n="help.run">Shift: yuguriş</span><br><span data-i18n="help.jump">Probel: sakraş</span><br><span data-i18n="help.car">G: maşinaga miniş</span><br><span data-i18n="help.door">N: eşikdan ötiş</span><br><span data-i18n="help.clothes">K: kiyim, 1–4: imo-işora</span><br></div>
+    <span data-i18n="help.map">M: xarita</span><br><span data-i18n="help.menu">Esc: menyu</span>
+  </div>
   <button type="button" id="stick" aria-label="Haydaş: bosib turing — gaz, çapga yoki öngga suring — buriş, pastga torting — tormoz" data-i18n-label="hud.stick">
     <span id="ring" aria-hidden="true"><b>▲</b><b>◀</b><b>▶</b><b>▼</b><span id="knob"></span></span>
     <span id="hint" aria-hidden="true" data-i18n="hud.stick.hint">Uşlab turing va suring</span>
   </button>
+  <div id="lamps">
+    <button type="button" data-lamp="left" aria-pressed="false" aria-label="Çapga buriliş çiroği" data-i18n-label="hud.lamp.left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4 2 12l9 8v-5h11V9H11z"/></svg></button>
+    <button type="button" data-lamp="lights" aria-pressed="false" aria-label="Faralar" data-i18n-label="hud.lamp.lights"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5c6 0 9 3 9 7s-3 7-9 7zM2 6h8v2H2zm0 5h8v2H2zm0 5h8v2H2z"/></svg></button>
+    <button type="button" data-lamp="right" aria-pressed="false" aria-label="Öngga buriliş çiroği" data-i18n-label="hud.lamp.right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 4 9 8-9 8v-5H2V9h11z"/></svg></button>
+  </div>
   <div id="info"><p class="uz-plate" id="speed"><b id="kmh">0</b><small data-i18n="unit.kmh">km/soat</small></p></div>
   <canvas id="map" aria-hidden="true"></canvas>
+  <p id="clock" hidden><span data-i18n="hud.clock">Şahar vaqti</span> <time></time></p>
   <div id="wait" data-i18n="load.wait" data-i18n-failed="load.failed" data-failed="Yuklab bölmadi. Internetni tekşirib, sahifani yangilang.">Toşkent yuklanmoqda</div>
   <script type="module" src="/src/main.ts"></script>
 </body>
