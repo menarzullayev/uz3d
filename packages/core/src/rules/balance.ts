@@ -15,7 +15,20 @@ import {
   takeTill,
 } from './business.ts';
 import { foundReward, gatesReward, newAlbum, PLACES, photoReward } from './explore.ts';
-import { BUS, FRAGILE, fareFor, fuelFor, JOB, type Job, type JobKind, jobReward, RACE, TOUR, tipFor } from './jobs.ts';
+import {
+  BUS,
+  FRAGILE,
+  fareFor,
+  fuelFor,
+  JOB,
+  type Job,
+  type JobKind,
+  jobReward,
+  PARCEL,
+  RACE,
+  TOUR,
+  tipFor,
+} from './jobs.ts';
 import { type Book, newBook, openWallet, type Reason, transfer, worldAccount } from './ledger.ts';
 import { levelOf, newProgress, type Progress } from './level.ts';
 import { type Building, createEstate, deedLimit, PROPERTY, priceOf, renovationCost } from './property.ts';
@@ -50,7 +63,12 @@ export function guessJob(kind: JobKind, skill: number, random: () => number) {
   let earned = fare;
   if (kind === 'taxi') earned += tipFor(fare, good ? 5 : 4);
   // A careless driver shakes a parcel, a fragile one most.
-  if (kind === 'delivery') earned = good ? fare + round500(fare * 0.15) : round500(fare * (fragile ? 0.6 : 0.9));
+  // A good driver takes the second parcel too, and arrives without a dent.
+  const side = metres >= PARCEL.least ? round500(fare * PARCEL.side) : 0;
+  if (kind === 'delivery')
+    earned = good
+      ? fare + round500(fare * 0.15) + round500(fare * PARCEL.whole) + side
+      : round500(fare * (fragile ? 0.6 : 0.9));
   if (kind === 'bus') {
     minutes += (TOUR.legs * BUS.boardMs) / 60_000;
     earned += (((TOUR.legs - 1) * (1 + BUS.crowd)) / 2) * BUS.ticket + tipFor(fare, good ? 5 : 3);

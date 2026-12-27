@@ -7,6 +7,7 @@ import { readCity } from '../engine/city.ts';
 import type { Ctx } from '../engine/feature.ts';
 import { groundMaterial, roadMaterial } from './asphalt.ts';
 import { facadeMaterial } from './facades.ts';
+import { startPavilions } from './pavilions.ts';
 import type { Instances, Mesh, World } from './prototype.ts';
 import { distance, evict, plan, type View } from './select.ts';
 import { startSigns } from './signboards.ts';
@@ -200,11 +201,13 @@ export async function startStreaming(ctx: Ctx) {
   // The cars, people and landmarks of the first picture are still to come: the far tiles and the trees leave them the line.
   let trees: ((dt: number) => void) | undefined;
   let signs: (() => void) | undefined;
+  let metro: (() => void) | undefined;
   ctx.on('ready', () => {
     starting = false;
     pump();
     trees = startTrees(ctx, listed, ASSETS);
     signs = startSigns(ctx, ASSETS, listed.version);
+    metro = startPavilions(ctx, ASSETS, listed.version);
   });
 
   let since = 0;
@@ -212,6 +215,7 @@ export async function startStreaming(ctx: Ctx) {
     uploads.step();
     trees?.(dt);
     signs?.();
+    metro?.();
     clock += dt;
     since += dt;
     if (since < 0.2) return;
