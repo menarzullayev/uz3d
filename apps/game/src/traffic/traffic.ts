@@ -232,6 +232,37 @@ function behind(other: Car, car: Car) {
   return x * (Math.sin(car.yaw) + Math.sin(other.yaw)) + z * (Math.cos(car.yaw) + Math.cos(other.yaw)) < 0;
 }
 
+/**
+ * Whether the vehicles themselves, and not only the padding of the circles `a` and `b` that cover them, are in each
+ * other: two rectangles are apart when along some side of one of them nothing of the other reaches.
+ */
+function meet(car: Car, a: number[], other: Car, b: number[]) {
+  const box = ({ model }: Car, at: number[]) => {
+    const x = at[at.length - 3] - at[0],
+      z = at[at.length - 1] - at[2],
+      d = Math.hypot(x, z) || 1;
+    return {
+      x: (at[0] + at[at.length - 3]) / 2,
+      z: (at[2] + at[at.length - 1]) / 2,
+      ux: x / d,
+      uz: z / d,
+      l: (model?.length ?? 0) / 2,
+      w: (model?.width ?? 0) / 2,
+    };
+  };
+  const p = box(car, a),
+    q = box(other, b);
+  return [p, q].every((side) =>
+    [
+      [side.ux, side.uz],
+      [-side.uz, side.ux],
+    ].every(([x, z]) => {
+      const reach = ({ ux, uz, l, w }: typeof p) => Math.abs(ux * x + uz * z) * l + Math.abs(ux * z - uz * x) * w;
+      return Math.abs((q.x - p.x) * x + (q.z - p.z) * z) < reach(p) + reach(q);
+    }),
+  );
+}
+
 export class Traffic {
   readonly cars: Car[] = [];
   private readonly roads: Roads;
@@ -904,8 +935,9 @@ export class Traffic {
       if (move > 0.001) {
         const body: number[] = [];
         const radius = this.cover(car, car.odo + move, body);
-        // Two side by side whose lanes run together would each wait for the other: the one farther along goes.
-        if (this.clear(car, body, radius, (other) => behind(other, car))) {
+        // Two side by side whose lanes run together would each wait for the other: the one farther along goes, though
+        // never into the other itself, as a long one turning would with its tail.
+        if (this.clear(car, body, radius, (other) => behind(other, car) && !meet(car, body, other, other.body.at))) {
           this.bodies.remove(car);
           car.body.at = body;
           car.body.radius = radius;
