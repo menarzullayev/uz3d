@@ -32,15 +32,17 @@ import { Limit } from './limit.ts';
 /**
  * A guest's code and name last as long as the account, and players may be twelve: a moderator needs to tell cases
  * apart, not to know a guest again elsewhere. So a guest is `Mehmon` and a label that holds for one case only (the
- * appeal of its sanction carries the same one). Guest = no way of signing in, also while being deleted.
+ * appeal of its sanction carries the same one). Guest = had no way of signing in `at` that time: what was filed about a
+ * guest stays a label after they sign in, and one who is being deleted is a guest still.
  */
-const isGuest = (account: string) =>
-  sql<boolean>`not exists (select 1 from iam.identity i where i.account_id = ${sql.ref(account)})`;
-const codeIn = (inCase: RawBuilder<unknown>, account: string, code: string) =>
-  sql<string>`case when ${isGuest(account)}
+const isGuest = (account: string, at: RawBuilder<unknown> = sql`now()`) =>
+  sql<boolean>`not exists (select 1 from iam.identity i
+    where i.account_id = ${sql.ref(account)} and i.created_at <= ${at})`;
+const codeIn = (inCase: RawBuilder<unknown>, at: RawBuilder<unknown>, account: string, code: string) =>
+  sql<string>`case when ${isGuest(account, at)}
     then '#' || upper(left(md5(${inCase}::text || ${sql.ref(account)}::text), 6)) else ${sql.ref(code)} end`;
-const nameOf = (account: string, name: string) =>
-  sql<string>`case when ${isGuest(account)} then 'Mehmon' else ${sql.ref(name)} end`;
+const nameOf = (account: string, name: string, at?: RawBuilder<unknown>) =>
+  sql<string>`case when ${isGuest(account, at)} then 'Mehmon' else ${sql.ref(name)} end`;
 
 /** How soon somebody should look: 1 within a day, 2 within three, 3 within a week. */
 const PRIORITY = {
@@ -114,6 +116,8 @@ const LIFT = z.strictObject({ reason: words(1000) });
 const CASES = z.enum(['open', 'assigned', 'decided', 'appealed', 'closed', 'done']).default('open');
 const PAGE = z.coerce.number().int().min(0).max(100_000).default(0);
 const PER_PAGE = 100;
+/** Of one exact name; names are not unique, and this is not a list to go through. */
+const MOST_NAMED = 10;
 
 @Injectable()
 export class Moderation {
@@ -135,6 +139,54 @@ export class Moderation {
       .executeTakeFirst();
     if (!a) throw new NotFoundException('no such player');
     return a.id;
+  }
+
+  /**
+   * The card of the player with this code, or of those with exactly this name: for who moderates, and each card shown is
+   * logged. No birth date, nothing of how they sign in or from where, and no lasting code of a guest.
+   */
+  async cards(s: Session, by: { code: string } | { name: string }, ip: string) {
+    await may(this.db.q, s, 'moderation.read');
+    const byCode = 'code' in by ? await this.player(this.db.q, by.code) : undefined;
+    if (byCode === s.account) throw new ForbiddenException('a card about you is for somebody else');
+    // shortcut: no index on the name, only staff ask; add one when the table is read in hundreds of thousands
+    const found = await this.db.q
+      .selectFrom('iam.account as a')
+      .innerJoin('iam.profile as p', 'p.account_id', 'a.id')
+      .select(['a.id', 'a.public_code as code', 'a.state'])
+      .select([isGuest('a.id').as('guest'), nameOf('a.id', 'p.display_name').as('name')])
+      .select((e) =>
+        e
+          .selectFrom('social.report')
+          .select(({ fn }) => fn.countAll<string>().as('n'))
+          .whereRef('target_account_id', '=', 'a.id')
+          // as in the cases: a report that joined none is shown to nobody
+          .where('case_id', 'is not', null)
+          .as('reports'),
+      )
+      // by name only those who signed in: a guest found by `Mehmon 1234` could be known again from day to day
+      .where((e) =>
+        byCode
+          ? e('a.id', '=', byCode)
+          : e.and([e('p.display_name', '=', (by as { name: string }).name.normalize()), e.not(isGuest('a.id'))]),
+      )
+      .where('a.state', '<>', 'deleted')
+      .where('a.id', '<>', s.account)
+      .orderBy('a.created_at', 'desc')
+      .limit(MOST_NAMED + 1)
+      .execute();
+    const players = [];
+    for (const { id, code, guest, reports, ...shown } of found.slice(0, MOST_NAMED)) {
+      // written before anything is answered: no card is seen unlogged
+      await this.audit(this.db.q, s, 'moderation.player', 'account', id, { by: 'code' in by ? 'code' : 'name' }, ip);
+      players.push({
+        ...shown,
+        code: guest ? undefined : code,
+        reports: Number(reports),
+        sanctions: await this.sanctions({ id: s.id, account: id }),
+      });
+    }
+    return { players, more: found.length > MOST_NAMED };
   }
 
   /**
@@ -428,8 +480,8 @@ export class Moderation {
         'c.priority',
         'c.state',
         'c.due_at as due',
-        codeIn(sql.ref('c.id'), 'a.id', 'a.public_code').as('player'),
-        nameOf('a.id', 'p.display_name').as('name'),
+        codeIn(sql.ref('c.id'), sql.ref('c.created_at'), 'a.id', 'a.public_code').as('player'),
+        nameOf('a.id', 'p.display_name', sql.ref('c.created_at')).as('name'),
         e
           .selectFrom('social.report')
           .select(({ fn }) => fn.countAll<string>().as('n'))
@@ -469,8 +521,8 @@ export class Moderation {
         'c.priority',
         'c.state',
         'c.target_account_id as target',
-        codeIn(sql.ref('c.id'), 'a.id', 'a.public_code').as('player'),
-        nameOf('a.id', 'p.display_name').as('name'),
+        codeIn(sql.ref('c.id'), sql.ref('c.created_at'), 'a.id', 'a.public_code').as('player'),
+        nameOf('a.id', 'p.display_name', sql.ref('c.created_at')).as('name'),
       ])
       .where('c.id', '=', id)
       .executeTakeFirst();
@@ -515,7 +567,7 @@ export class Moderation {
   private reports(id: string, most: number) {
     return this.ordered(this.db.q, id)
       .select(['r.subject', 'r.category', 'r.body', 'r.heard', 'r.counted_at as at'])
-      .select(codeIn(sql.ref('r.case_id'), 'a.id', 'a.public_code').as('reporter'))
+      .select(codeIn(sql.ref('r.case_id'), sql.ref('r.created_at'), 'a.id', 'a.public_code').as('reporter'))
       .limit(most)
       .execute();
   }
@@ -620,6 +672,7 @@ export class Moderation {
   /** Sanctions under appeal, with what they were given for. One's own is not listed. */
   async appeals(s: Session, ip: string) {
     await may(this.db.q, s, 'moderation.read');
+    const caseMade = sql`coalesce((select m.created_at from social.moderation_case m where m.id = s.case_id), s.created_at)`;
     const list = await this.db.q
       .selectFrom('social.appeal as a')
       .innerJoin('social.sanction as s', 's.id', 'a.sanction_id')
@@ -632,8 +685,8 @@ export class Moderation {
         's.kind',
         's.reason',
         's.case_id as case',
-        codeIn(sql`coalesce(s.case_id, s.id)`, 'c.id', 'c.public_code').as('player'),
-        nameOf('c.id', 'p.display_name').as('name'),
+        codeIn(sql`coalesce(s.case_id, s.id)`, caseMade, 'c.id', 'c.public_code').as('player'),
+        nameOf('c.id', 'p.display_name', caseMade).as('name'),
         // not theirs to judge: they gave the sanction, or reported the player
         sql<boolean>`s.issued_by is not distinct from ${s.account}
           or ${reportedBy(s.account, sql.ref('s.account_id'), sql.ref('s.case_id'))}`.as('own'),

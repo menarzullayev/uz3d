@@ -8,6 +8,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { toWorld } from '@uz3d/core';
 import { assets, docker, sourceFile } from './env.ts';
+import { streetName, TOLD } from './streets.ts';
 
 /** In this order in the file, so that a search shows the better known first; streets come last, the longest first. */
 const KINDS = [
@@ -177,10 +178,13 @@ export function named(line: string): Found | undefined {
   // A former name kept in brackets would list a station a second time.
   const own = <T extends string | undefined>(s: T) => (kind === 'metro' ? (s?.replace(/ \(.*\)$/, '') as T) : s);
   const latin = own(written(name));
+  const spelt = kind === 'street' || kind === 'square' ? streetName(latin) : (SPELT[latin] ?? latin);
+  if (!spelt) return;
+  const told = kind === 'street' ? TOLD[spelt] : undefined;
   return {
-    name: SPELT[latin] ?? latin,
-    ru: own(tags['name:ru'] ?? (tags.name && cyrillic(tags.name) ? tags.name : undefined)),
-    en: own(tags['name:en']),
+    name: spelt,
+    ru: told?.ru ?? own(tags['name:ru'] ?? (tags.name && cyrillic(tags.name) ? tags.name : undefined)),
+    en: told?.en ?? own(tags['name:en']),
     kind,
     points: lonLat.flatMap(([lon, lat]) => {
       const { x, z } = toWorld(lon, lat);
