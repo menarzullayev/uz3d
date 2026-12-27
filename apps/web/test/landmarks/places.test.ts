@@ -3,8 +3,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { type Place, within } from '../../src/landmarks/places.ts';
-import { FOOT, type Keys, type Solids, walk, walker } from '../../src/people/foot.ts';
+import { type Place, wanted, within } from '../../src/landmarks/places.ts';
+import { city, FOOT, type Keys, type Solids, walk, walker } from '../../src/people/foot.ts';
 
 const place: Place & {
   doors: { street: { x: number; z: number }; inside: { x: number; y: number; z: number; yaw: number } }[];
@@ -13,9 +13,11 @@ const place: Place & {
 const door = place.doors[0].inside;
 const platform = Math.min(...place.decks.filter((_, i) => i % 3 === 1));
 
-/** As the game reads it: the highest deck in reach, out of reach without one; a wall stands between its heights. */
+/** The game's own walls (`city`) between their heights, over the highest floor in reach: none, nowhere to stand. */
+// shortcut: the floor lookup is ours until `solidsOf` of people/places.ts (PR 224) is on main; use that then.
 function solidsFrom(start: number): Solids {
   let feet = start;
+  const walls = place.walls.map(({ y, outline }) => ({ y, ring: city([outline], [], () => {}) }));
   return {
     floor(x, z, y = feet) {
       feet = y;
@@ -32,19 +34,8 @@ function solidsFrom(start: number): Solids {
       return best === Number.NEGATIVE_INFINITY ? Number.POSITIVE_INFINITY : best;
     },
     push(x, z, radius) {
-      for (const { y, outline } of place.walls) {
-        if (feet < y[0] || feet > y[1]) continue;
-        for (let i = 0; i < outline.length; i += 2) {
-          const [ax, az] = [outline[i], outline[i + 1]];
-          const [bx, bz] = [outline[(i + 2) % outline.length], outline[(i + 3) % outline.length]];
-          const [dx, dz] = [bx - ax, bz - az];
-          const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-          const [ex, ez] = [x - ax - dx * t, z - az - dz * t];
-          const away = Math.hypot(ex, ez);
-          if (away < radius && away > 1e-6)
-            [x, z] = [x + (ex / away) * (radius - away), z + (ez / away) * (radius - away)];
-        }
-      }
+      for (let pass = 0; pass < 2; pass++)
+        for (const { y, ring } of walls) if (feet >= y[0] && feet <= y[1]) [x, z] = ring.push(x, z, radius);
       return [x, z];
     },
   };
@@ -99,6 +90,13 @@ test('neither platform edge, the stair side nor a column can be walked through',
 test('the inside is drawn from under the street only', () => {
   const eye = { x: door.x, y: door.y + 2, z: door.z };
   assert.equal(within(place, eye), true);
-  assert.equal(within(place, { ...eye, y: place.ground + 2 }), false);
+  assert.equal(within(place, { ...eye, y: place.top + 1 }), false);
   assert.equal(within(place, { ...eye, x: eye.x + 500 }), false);
+});
+
+test('the inside is loaded near the door, not before', () => {
+  const [{ street }] = place.doors;
+  const from = (metres: number) => wanted(place, { x: street.x - metres, y: place.top + 5, z: street.z });
+  assert.equal(from(50), true);
+  assert.equal(from(70), false);
 });

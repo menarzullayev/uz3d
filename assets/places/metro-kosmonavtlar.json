@@ -2,7 +2,7 @@
   "code": "metro-kosmonavtlar",
   "name": { "uz": "Kosmonavtlar bekati", "ru": "Станция метро «Космонавтлар»", "en": "Kosmonavtlar metro station" },
   "models": { "hall": "lm-metro-kosmonavtlar", "street": "lm-metro-kosmonavtlar-kirish" },
-  "ground": 10.9,
+  "top": 10.2,
   "doors": [
     {
       "street": {

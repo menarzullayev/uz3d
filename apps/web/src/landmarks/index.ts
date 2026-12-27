@@ -6,7 +6,7 @@ import type { Feature } from '../engine/feature.ts';
 import { createBell, createHands, type Dials, struck } from './clock.ts';
 import { createLibrary } from './library.ts';
 import { placeLandmark } from './place.ts';
-import { lit, type Place, within } from './places.ts';
+import { lit, type Place, wanted, within } from './places.ts';
 
 const entries = Object.values(
   import.meta.glob<AssetEntry>('../../../../assets/registry/lm-*.json', { eager: true, import: 'default' }),
@@ -26,6 +26,8 @@ const places = Object.values(
 );
 /** The inside of every place that has been loaded, hidden until the camera goes down to it. */
 const halls: { place: Place; model: THREE.Object3D }[] = [];
+/** Insides not asked for yet: nobody downloads a hall before coming near its door. */
+const waiting: { place: Place; load: () => void }[] = [];
 
 const clocks: { hands: ReturnType<typeof createHands>; at: { x: number; z: number }; hour?: number }[] = [];
 let ring: (loudness: number) => void;
@@ -43,30 +45,34 @@ const landmarks: Feature = {
     for (const entry of entries) {
       const place = places.find((p) => p.models.hall === entry.code);
       if (place && !tiles) continue;
-      library
-        .load(entry, quality.tier)
-        .then((levels) => {
-          // The prototype world is flat; the tiled one has terrain, and the spec knows its height here.
-          const ground = tiles ? (specs?.[entry.code]?.ground ?? 0) : 0;
-          const lod = placeLandmark(entry, levels, quality.tier, ground);
-          const { towers, clock } = specs?.[entry.code] ?? {};
-          if (towers && clock) {
-            const hands = createHands({ towers, clock });
-            levels[0].add(hands.group); // further away they are smaller than a pixel
-            clocks.push({ hands, at: lod.position });
-          }
-          if (place) {
-            lit(lod);
-            lod.visible = false;
-            halls.push({ place, model: lod });
-          }
-          scene.add(lod);
-        })
-        .catch((e) => console.error(`${entry.code}:`, e));
+      const load = () =>
+        library
+          .load(entry, quality.tier)
+          .then((levels) => {
+            // The prototype world is flat; the tiled one has terrain, and the spec knows its height here.
+            const ground = tiles ? (specs?.[entry.code]?.ground ?? 0) : 0;
+            const lod = placeLandmark(entry, levels, quality.tier, ground);
+            const { towers, clock } = specs?.[entry.code] ?? {};
+            if (towers && clock) {
+              const hands = createHands({ towers, clock });
+              levels[0].add(hands.group); // further away they are smaller than a pixel
+              clocks.push({ hands, at: lod.position });
+            }
+            if (place) {
+              lit(lod);
+              lod.visible = false;
+              halls.push({ place, model: lod });
+            }
+            scene.add(lod);
+          })
+          .catch((e) => console.error(`${entry.code}:`, e));
+      if (place) waiting.push({ place, load });
+      else load();
     }
   },
   update(_dt, ctx) {
     const eye = ctx.stage.camera.position;
+    for (let i = waiting.length - 1; i >= 0; i--) if (wanted(waiting[i].place, eye)) waiting.splice(i, 1)[0].load();
     for (const hall of halls) hall.model.visible = within(hall.place, eye);
     for (const c of clocks) {
       const hour = c.hands.set(Date.now());

@@ -16,7 +16,6 @@ export async function places(specs = loadSpecs()) {
       code: code.replace(/^lm-/, ''),
       name: spec.name,
       models: { hall: code, street: `${code}-kirish` },
-      ground: door.ground,
       ...place(spec, door),
     });
   }

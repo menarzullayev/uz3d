@@ -382,6 +382,9 @@ export function place(inside, door) {
   const [ix, iz] = world(u, v);
   const heading = THREE.MathUtils.degToRad(door.heading);
   return {
+    // The inside is drawn while the camera is below the highest ceiling: the hall's own height, not the street's,
+    // which may lie lower over another part of a hill.
+    top: round(inside.ground + HIGH + 0.5),
     doors: [
       {
         // A walker's yaw 0 looks along +z: out on the street one faces away from the stair, inside the station.

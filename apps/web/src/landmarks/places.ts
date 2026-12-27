@@ -5,8 +5,9 @@ import * as THREE from 'three';
 /** The walk data of `assets/places/<code>.json`, as far as drawing needs it. */
 export interface Place {
   models: { hall: string; street: string };
-  /** Street level at the door. */
-  ground: number;
+  /** The camera height under which the inside may be seen. */
+  top: number;
+  doors: { street: { x: number; z: number } }[];
   /** Floor triangles, x, y, z per corner. */
   decks: number[];
 }
@@ -32,7 +33,7 @@ export function lit(model: THREE.Object3D) {
 
 /** True while `eye` is under the street over the place or close beside it: a chase camera trails the walker. */
 export function within(place: Place, eye: { x: number; y: number; z: number }) {
-  if (eye.y > place.ground - 0.3) return false;
+  if (eye.y > place.top) return false;
   const { decks } = place;
   const near = (axis: 0 | 2, at: number) => {
     let [min, max] = [Infinity, -Infinity];
@@ -40,4 +41,9 @@ export function within(place: Place, eye: { x: number; y: number; z: number }) {
     return at > min - 12 && at < max + 12;
   };
   return near(0, eye.x) && near(2, eye.z);
+}
+
+/** True when the inside has to be loaded: the camera is near a door, or already inside. */
+export function wanted(place: Place, eye: { x: number; y: number; z: number }) {
+  return within(place, eye) || place.doors.some(({ street }) => Math.hypot(street.x - eye.x, street.z - eye.z) < 60);
 }
