@@ -3,6 +3,7 @@
  * the game server calls it, gives it the cars it has accepted and the wall time, and sends what comes back.
  */
 
+import { hire, openBusiness, orderSupplies, type Traded, takeTill, worked } from './business.ts';
 import { boosted, eventsAt } from './events.ts';
 import {
   type Album,
@@ -40,7 +41,6 @@ import {
   type Building,
   buildingIndex,
   createEstate,
-  type Dealt,
   type Deed,
   deedLimit,
   distanceTo,
@@ -88,6 +88,8 @@ export interface PlayOptions {
   send(id: number, events: PlayEvent[]): void;
   /** Must not throw: keep what could not be written and try again. */
   store?(change: Change): void;
+  /** The store keeps what runs in a building; without that only a guest, who keeps nothing anyway, may open one. */
+  keepsBusiness?: boolean;
   /** 0 up to 1. */
   random(): number;
   /** A uuid for every job. */
@@ -236,13 +238,36 @@ export function createPlay(o: PlayOptions) {
     };
   };
 
+  const businessEvent = (d: Deed, now: number): PlayEvent => {
+    const b = d.business && worked(d.business, now);
+    return {
+      type: 'business',
+      building: d.building,
+      kind: b?.kind,
+      staff: b?.staff ?? 0,
+      supplies: b?.supplies ?? 0,
+      till: b?.till ?? 0,
+    };
+  };
+  /** The building as the player sees it, with its business when it is theirs. */
+  const shown = (seat: Seat, b: Building, now: number): PlayEvent[] => {
+    const deed = estate.get(b.id);
+    return [buildingEvent(seat, b, now), ...(deed?.owner === seat.player ? [businessEvent(deed, now)] : [])];
+  };
+
   const estateOf = (seat: Seat, now: number): PlayEvent => ({
     type: 'estate',
     owned: estate.owned(seat.player).map((d) => {
       // A building that a newer map no longer has is still owned and still pays.
       const b = buildings.get(d.building);
       const at = b ? footprint(b.outline) : { x: 0, z: 0 };
-      return { id: d.building, x: at.x, z: at.z, rentPerDay: rentPerDay(d.price), due: rentDue(d, now) };
+      return {
+        id: d.building,
+        x: at.x,
+        z: at.z,
+        rentPerDay: rentPerDay(d.price),
+        due: rentDue(d, now) + (d.business ? worked(d.business, now).till : 0),
+      };
     }),
     limit: deedLimit(levelOf(seat.progress.xp)),
   });
@@ -278,9 +303,31 @@ export function createPlay(o: PlayOptions) {
   };
 
   /** Stores a property deal and returns what the player hears of the money. */
-  const settled = (seat: Seat, deal: Extract<Dealt, { ok: true }>, what: { deed?: Deed; sold?: string }) => {
+  const settled = (seat: Seat, deal: { rows: Row[] }, what: { deed?: Deed; sold?: string }) => {
     o.store?.({ player: seat.player, rows: deal.rows, ...what });
     return deal.rows.map((r): PlayEvent => ({ type: 'money', delta: r.delta, balance: r.balance, reason: r.reason }));
+  };
+
+  /** Keeps and stores a business deal, and returns what the player hears of it: nothing for a refused one. */
+  const traded = (seat: Seat, deal: Traded, now: number): PlayEvent[] => {
+    if (!deal.ok) return [];
+    estate.keep(deal.deed);
+    return [...settled(seat, deal, { deed: deal.deed }), businessEvent(deal.deed, now)];
+  };
+
+  const business = (id: number, seat: Seat, cmd: Extract<PlayCommand, { type: 'business' }>, now: number) => {
+    const refuse = (code: string) => o.send(id, [{ type: 'refused', code }]);
+    const deed = estate.get(cmd.building);
+    if (deed?.owner !== seat.player) return refuse('not-yours');
+    if (cmd.do === 'open' && !seat.guest && !o.keepsBusiness) return refuse('not-yet');
+    const deal =
+      cmd.do === 'open'
+        ? openBusiness(book, deed, cmd.kind, now)
+        : cmd.do === 'hire'
+          ? hire(book, deed, now)
+          : orderSupplies(book, deed, cmd.hours, now);
+    if (!deal.ok) return refuse(deal.why);
+    o.send(id, [...traded(seat, deal, now), estateOf(seat, now)]);
   };
 
   const property = (id: number, seat: Seat, cmd: Extract<PlayCommand, { type: 'property' }>, now: number) => {
@@ -288,7 +335,7 @@ export function createPlay(o: PlayOptions) {
     const { car, player } = seat;
     if (cmd.do === 'look') {
       const b = buildings.nearest(car.x, car.z);
-      return b ? o.send(id, [buildingEvent(seat, b, now), estateOf(seat, now)]) : refuse('no-building');
+      return b ? o.send(id, [...shown(seat, b, now), estateOf(seat, now)]) : refuse('no-building');
     }
     if (cmd.do === 'collect') {
       const events: PlayEvent[] = [];
@@ -298,6 +345,7 @@ export function createPlay(o: PlayOptions) {
         const deal = estate.collect(player, d.building, now);
         if (deal.ok) events.push(...settled(seat, deal, { deed: deal.deed }));
         else if (deal.why === 'too-soon' && rentDue(d, now)) early = true;
+        events.push(...traded(seat, takeTill(book, estate.get(d.building)!, now), now));
       }
       return events.length ? o.send(id, [...events, estateOf(seat, now)]) : refuse(early ? 'too-soon' : 'nothing-due');
     }
@@ -307,15 +355,14 @@ export function createPlay(o: PlayOptions) {
       if (!b || distanceTo(b.outline, car.x, car.z) > PROPERTY.reach) return refuse('no-building');
       const deal = estate.buy(player, levelOf(seat.progress.xp), b, now);
       if (!deal.ok) return refuse(deal.why);
-      return o.send(id, [
-        ...settled(seat, deal, { deed: deal.deed }),
-        buildingEvent(seat, b, now),
-        estateOf(seat, now),
-      ]);
+      return o.send(id, [...settled(seat, deal, { deed: deal.deed }), ...shown(seat, b, now), estateOf(seat, now)]);
     }
+    // What waits in the till goes to the seller before the building does.
+    const held = estate.get(cmd.building);
+    const till = held?.owner === player ? traded(seat, takeTill(book, held, now), now) : [];
     const deal = estate.sell(player, cmd.building, now);
     if (!deal.ok) return refuse(deal.why);
-    const events = settled(seat, deal, { sold: cmd.building });
+    const events = [...till, ...settled(seat, deal, { sold: cmd.building })];
     o.send(id, [...events, ...(b ? [buildingEvent(seat, b, now)] : []), estateOf(seat, now)]);
   };
 
@@ -388,6 +435,7 @@ export function createPlay(o: PlayOptions) {
       if (cmd.type === 'photo') return photograph(id, seat, now);
       if (cmd.type === 'travel') return travel(id, seat, cmd.code, now);
       if (cmd.type === 'property') return property(id, seat, cmd, now);
+      if (cmd.type === 'business') return business(id, seat, cmd, now);
       if (cmd.do === 'ask') {
         if (job && jobLive(job)) return refuse('busy');
         if (now < (nextOffer.get(seat.player) ?? 0)) return refuse('wait');
