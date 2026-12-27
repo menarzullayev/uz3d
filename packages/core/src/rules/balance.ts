@@ -175,7 +175,8 @@ export function simulate(o: SimOptions): Report {
         if (i < 0) break;
         const { b, price } = market[i];
         if (!estate.buy(sim.player, levelOf(sim.progress.xp), b, now).ok) break;
-        market[i] = { b: { ...b, id: `${b.id}+${++copies}` }, price };
+        // Named after the real building, not after the last copy: names that grow with every sale filled the memory.
+        market[i] = { b: { ...b, id: `${b.id.split('+')[0]}+${++copies}` }, price };
         if (late) last.bought += price;
       }
     }

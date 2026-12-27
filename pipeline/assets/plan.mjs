@@ -25,6 +25,18 @@ export function sides(points) {
   });
 }
 
+/** Sides as one sees them: pieces that run on in one line (turning less than `bend` radians) are one facade. */
+export function facades(points, bend = 0.1) {
+  const list = sides(points);
+  return sides(
+    points.filter((_, i) => {
+      const [ax, az] = list[(i + list.length - 1) % list.length].along;
+      const [bx, bz] = list[i].along;
+      return Math.abs(Math.atan2(ax * bz - az * bx, ax * bx + az * bz)) > bend;
+    }),
+  );
+}
+
 /** The outline moved `d` metres outwards (inwards when negative), corners kept sharp. */
 export function offset(points, d) {
   const list = sides(points);

@@ -36,6 +36,9 @@ test('a race starts after the countdown, gates are passed at speed and a medal p
   assert.equal(done.rating, 3, 'gold');
   assert.equal(done.earned, done.fare);
   assert.equal(done.place, 1);
+  // The database has no job kind for a race: only the money and experience are handed over.
+  assert.ok(t.stored.every((c) => !c.job));
+  assert.equal(t.stored.at(-1)!.rows[0].reason, 'race');
   assert.equal(t.me().balance, done.earned);
 });
 
