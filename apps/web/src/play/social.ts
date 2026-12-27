@@ -10,6 +10,7 @@ const GIFTS = [1000, 10_000];
 export function createFriendsCard(
   ctx: Ctx,
   panel: HTMLElement,
+  more: HTMLElement,
   t: (key: string, values?: Record<string, string | number>) => string,
   send: (cmd: PlayCommand) => void,
   say: (message: string) => void,
@@ -27,7 +28,7 @@ export function createFriendsCard(
   };
   const card = add('div', panel);
   const asking = button(card, () => send({ type: 'social', do: 'friend' }));
-  const list = add('div', card);
+  const list = add('div', more);
   let state: Friends | undefined;
   /** By friend: kept while they stay, so that a button is not replaced under the finger. */
   const rows = new Map<number, ReturnType<typeof row>>();
