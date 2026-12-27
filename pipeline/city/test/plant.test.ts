@@ -88,3 +88,27 @@ test('a tree does not forget the others of its square metres', () => {
   const trees = plant([], { areas: [], trees: [0.1, 0.1, 3.9, 3.9, 0.2, 0.2] }, none, () => true);
   assert.equal(trees.length, 2);
 });
+
+test('a many-cornered outline answers as every one of its edges would', () => {
+  const ring = Array.from({ length: 200 }, (_, i) => {
+    const [turn, far] = [(i / 200) * Math.PI * 2, 150 + 90 * Math.sin(i * 7)];
+    return [Math.cos(turn) * far, Math.sin(turn) * far];
+  });
+  const at = covered([[ring.flat()]], 3);
+  const slow = (x: number, z: number) => {
+    let inside = false;
+    let near = false;
+    ring.forEach(([bx, bz], i) => {
+      const [ax, az] = ring[(i + ring.length - 1) % ring.length];
+      if (az > z !== bz > z && x < ax + ((z - az) / (bz - az)) * (bx - ax)) inside = !inside;
+      const t = Math.max(
+        0,
+        Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)),
+      );
+      near ||= Math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t) < 3;
+    });
+    return inside || near;
+  };
+  for (let x = -260; x <= 260; x += 7)
+    for (let z = -260; z <= 260; z += 7) assert.equal(at(x, z), slow(x, z), `${x} ${z}`);
+});
