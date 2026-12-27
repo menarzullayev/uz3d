@@ -58,6 +58,8 @@ const STEP = 1.6;
 const LEVEL = 3;
 /** Cars put somewhere new in one step at most: all at once would stall the tick. */
 const SPAWNS = 25;
+/** Lane changes worked out in one step at most, for the same reason: it is the dearest thing done for a car. */
+const PASSES = 8;
 
 /** A way and the sum of the weights up to and including it, to draw one at random. */
 interface Start {
@@ -617,8 +619,21 @@ export class Traffic {
     return { free: Number.POSITIVE_INFINITY, lead: 0 };
   }
 
+  /**
+   * A player has been put down here: whoever stands this close starts somewhere else, or would be inside the player's
+   * car.
+   */
+  vacate(x: number, z: number, radius = 12) {
+    for (const car of this.cars) {
+      if (!car.on) continue;
+      const p = this.pose(car);
+      if (Math.hypot(p.x - x, p.z - z) < radius + car.model.length / 2) this.spawn(car);
+    }
+  }
+
   /** Passes a slower car if the lane beside is free. */
   private overtake(car: Car) {
+    car.changed = 1; // not again at once, whether it works out or not
     const leg = car.legs.findLast((l) => l.from <= car.odo);
     const change = Math.max(14, car.speed * 2);
     if (!leg || leg.way.lanes < 2 || car.zones.some((z) => z.held || z.from < car.odo + change + 10)) return;
@@ -673,7 +688,8 @@ export class Traffic {
     const rank = (c: Car) => c.waiting * 2 + (c.zones[0]?.major ?? 0);
     const players = this.focus();
     // Putting many cars at once, as when the first player arrives, is spread over several steps.
-    let spawns = SPAWNS;
+    let spawns = SPAWNS,
+      passes = PASSES;
     for (const car of [...this.cars].sort((a, b) => rank(b) - rank(a))) {
       if (!car.on) {
         if (spawns-- > 0) this.spawn(car);
@@ -695,7 +711,8 @@ export class Traffic {
         push = free === Number.POSITIVE_INFINITY ? 0 : (wished / gap) ** 2,
         a = Math.max(-HARDEST, most * (1 - (car.speed / want) ** 4 - push));
       car.speed = Math.max(0, car.speed + a * dt);
-      car.braking = a < -1;
+      // The brake lamps of a standing car are lit: the foot is on the pedal.
+      car.braking = a < -1 || car.speed < 0.5;
       const move = Math.min(car.speed * dt, Math.max(0, free - 0.3), this.end(car) - car.odo);
       if (move > 0.001) {
         const body: number[] = [];
@@ -713,7 +730,7 @@ export class Traffic {
       car.still = car.speed < 0.3 ? car.still + dt : 0;
       car.waiting = car.zones[0] && !car.zones[0].held && car.speed < 1 ? car.waiting + dt : 0;
       car.changed = Math.max(0, car.changed - dt);
-      if (!car.changed && lead < want * 0.6 && free < reach && car.speed > 1) this.overtake(car);
+      if (!car.changed && lead < want * 0.6 && free < reach && car.speed > 1 && passes-- > 0) this.overtake(car);
 
       while (car.zones[0] && car.odo - model.length > car.zones[0].to) {
         if (car.zones.shift()!.held) this.claim(car);
@@ -732,31 +749,32 @@ export class Traffic {
   }
 }
 
-/** A path that starts on `from` and is on `to` after `over` metres; both run beside each other. */
-function slide(from: Point[], to: Point[], over: number): Point[] {
-  const dense = (line: Point[]) => {
-    const out: { p: Point; d: number }[] = [{ p: line[0], d: 0 }];
-    for (let i = 1; i < line.length; i++) {
-      const [a, b] = [line[i - 1], line[i]],
-        size = Math.hypot(b[0] - a[0], b[2] - a[2]),
-        n = Math.max(1, Math.ceil(size / 2)),
-        d = out[out.length - 1].d;
-      for (let k = 1; k <= n; k++) {
-        const f = k / n;
-        out.push({
-          p: [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f],
-          d: d + size * f,
-        });
-      }
-    }
-    return out;
-  };
-  const a = dense(from),
-    b = dense(to);
-  return b.map(({ p, d }, i) => {
-    const q = a[Math.min(i, a.length - 1)].p,
-      f = Math.min(1, d / over),
+/**
+ * A path that starts on `from` and is on `to` after `over` metres. Both are lanes of one road from the same place, with
+ * the same corners; they are split alike, so that a point of one always goes with the point beside it.
+ */
+export function slide(from: Point[], to: Point[], over: number): Point[] {
+  const old = (i: number) => from[Math.min(i, from.length - 1)],
+    between = (a: Point, b: Point, f: number): Point => [
+      a[0] + (b[0] - a[0]) * f,
+      a[1] + (b[1] - a[1]) * f,
+      a[2] + (b[2] - a[2]) * f,
+    ];
+  /** The point `d` metres along: partly across from `q` to `p`. */
+  const across = (p: Point, q: Point, d: number): Point => {
+    const f = Math.min(1, d / over),
       s = f * f * (3 - 2 * f);
-    return [q[0] + (p[0] - q[0]) * s, p[1], q[2] + (p[2] - q[2]) * s] as Point;
-  });
+    return [q[0] + (p[0] - q[0]) * s, p[1], q[2] + (p[2] - q[2]) * s];
+  };
+  const out = [across(to[0], from[0], 0)];
+  let d = 0;
+  for (let i = 1; i < to.length; i++) {
+    const size = Math.hypot(to[i][0] - to[i - 1][0], to[i][2] - to[i - 1][2]);
+    // Close points only where the two paths differ: a road can go on for kilometres.
+    for (let m = 2; m < size && d + m < over + 2; m += 2)
+      out.push(across(between(to[i - 1], to[i], m / size), between(old(i - 1), old(i), m / size), d + m));
+    d += size;
+    out.push(across(to[i], old(i), d));
+  }
+  return out;
 }

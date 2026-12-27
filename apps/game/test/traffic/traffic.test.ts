@@ -7,7 +7,7 @@ import { colour } from '@uz3d/core/physics/signals';
 import type { GameCtx, Player } from '../../src/feature.ts';
 import { fleet, rideHeight, trafficFeature } from '../../src/traffic/index.ts';
 import { type Edge, Roads } from '../../src/traffic/roads.ts';
-import { type Obstacle, Traffic } from '../../src/traffic/traffic.ts';
+import { type Obstacle, slide, Traffic } from '../../src/traffic/traffic.ts';
 import { World } from '../../src/world.ts';
 
 /** A straight road from one node to another, through a point in the middle. */
@@ -159,6 +159,7 @@ test('the server shows the traffic around its players as bodies', () => {
   for (let i = 0; i < 30; i++) feature.tick!(1 / 15);
   const cars = [...world.bodies.values()].filter((b) => b.look.kind === 'traffic');
   assert.ok(cars.length > 30, `${cars.length} cars`);
+  assert.ok(new Set(cars.map((c) => c.look.paint)).size > 3, 'not all of one colour');
   for (const c of cars) {
     assert.match(c.look.model, /^(car|bus)-[a-z0-9]+$/);
     assert.ok(Math.hypot(c.x - 300, c.z - 300) < 460, 'near the player');
@@ -261,4 +262,35 @@ test('cars wait at a red light and go at green, without touching anybody', () =>
   assert.ok(waited > 100, `${waited}`);
   assert.equal(onRed, 0, 'cars in the junction long after red');
   assert.equal(touched, 0, 'collisions');
+});
+
+test('standing cars hold the brake, and those where a player is put down drive elsewhere', () => {
+  const t = new Traffic({ roads: new Roads(city()), models: fleet(), count: 60 });
+  t.step(1 / 30);
+  assert.ok(
+    t.cars.filter((c) => c.on && c.speed < 0.5).every((c) => c.braking),
+    'brake lamps of standing cars',
+  );
+  const { x, z } = t.pose(t.cars.find((c) => c.on)!),
+    close = () => t.cars.filter((c) => c.on && Math.hypot(t.pose(c).x - x, t.pose(c).z - z) < 12).length;
+  assert.ok(close() > 0);
+  const player: Obstacle = { x, y: 0, z, yaw: 0, speed: 0, length: 4.5, width: 1.8 };
+  t.obstacles([player]);
+  t.vacate(x, z);
+  assert.equal(close(), 0);
+});
+
+test('a lane change never strays from the two lanes, however they are cut in a bend', () => {
+  // Six short pieces, a little shorter in the old lane than in the new, then half a kilometre of straight road.
+  const lane = (piece: number, z: number): [number, number, number][] => [
+    ...[0, 1, 2, 3, 4, 5, 6].map((i): [number, number, number] => [i * piece, 0, z]),
+    [500, 0, z],
+  ];
+  const path = slide(lane(1.9, 0), lane(2.1, 3.5), 14);
+  for (const [i, [x, , z]] of path.entries()) {
+    assert.ok(z >= 0 && z <= 3.5, `z ${z}`);
+    assert.ok(i === 0 || x >= path[i - 1][0], `goes back at ${x}`);
+    if (i && x < 14) assert.ok(x - path[i - 1][0] < 3, `a jump to ${x}`);
+  }
+  assert.deepEqual(path.at(-1), [500, 0, 3.5]);
 });
