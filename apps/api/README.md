@@ -183,22 +183,22 @@ röyxat böş.
 
 ## Sozlamalar
 
-| Özgaruvçi              | Qayerda   | Nima                                                                                                                 |
-| ---------------------- | --------- | -------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`         | API, öyin | API uçun majburiy; öyinda bölmasa hec narsa saqlanmaydi                                                              |
-| `TICKET_PRIVATE_KEY`   | API       | çiptani imzolaydi; bölmasa çipta berilmaydi                                                                          |
-| `TICKET_PUBLIC_KEY`    | öyin      | çiptani tekşiradi; bölmasa kiriş öçiq, hamma mehmon                                                                  |
-| `GAME_SAVE_DIR`        | öyin      | saqlanmay qolganlar fayli, odatda `apps/game/data`                                                                   |
-| `GOOGLE_CLIENT_ID`     | API       | bölmasa Google bilan kiriş öçiq                                                                                      |
-| `TELEGRAM_CLIENT_ID`   | API       | BotFather bergan Client ID; bölmasa Telegram öçiq                                                                    |
-| `API_CORS_ORIGINS`     | API       | öyin sahifasining manzillari, vergul bilan                                                                           |
-| `API_REQUEST_LIMIT`    | API       | bitta tarmoqdan daqiqasiga sörov, odatda 600                                                                         |
-| `API_TRUST_PROXY`      | API       | `X-Forwarded-For` i ishoniladigan proksi manzillari, odatda `loopback`; proksi boşqa konteynerda bölsa `uniquelocal` |
-| `API_GUEST_LIMIT`      | API       | bitta tarmoqdan 10 daqiqada yangi mehmon, odatda 30                                                                  |
-| `API_GUEST_LIMIT_ALL`  | API       | hammadan 10 daqiqada, odatda 3000                                                                                    |
-| `API_REPORT_LIMIT`     | API       | bitta akkauntdan 10 daqiqada şikoyat, odatda 10                                                                      |
-| `API_EXPORT_LIMIT`     | API       | bitta akkauntdan soatiga export, odatda 3                                                                            |
-| `API_PORT`, `API_HOST` | API       | odatda 4600, 127.0.0.1                                                                                               |
+| Özgaruvçi              | Qayerda   | Nima                                                                                                                                                             |
+| ---------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`         | API, öyin | API uçun majburiy; öyinda bölmasa hec narsa saqlanmaydi                                                                                                          |
+| `TICKET_PRIVATE_KEY`   | API       | çiptani imzolaydi; bölmasa çipta berilmaydi                                                                                                                      |
+| `TICKET_PUBLIC_KEY`    | öyin      | çiptani tekşiradi; bölmasa kiriş öçiq, hamma mehmon                                                                                                              |
+| `GAME_SAVE_DIR`        | öyin      | saqlanmay qolganlar fayli, odatda `apps/game/data`                                                                                                               |
+| `GOOGLE_CLIENT_ID`     | API       | bölmasa Google bilan kiriş öçiq                                                                                                                                  |
+| `TELEGRAM_CLIENT_ID`   | API       | BotFather bergan Client ID; bölmasa Telegram öçiq                                                                                                                |
+| `API_CORS_ORIGINS`     | API       | öyin sahifasining manzillari, vergul bilan                                                                                                                       |
+| `API_REQUEST_LIMIT`    | API       | bitta tarmoqdan daqiqasiga sörov, odatda 600                                                                                                                     |
+| `API_TRUST_PROXY`      | API       | `X-Forwarded-For` i ishoniladigan proksi manzillari, odatda `loopback`; proksi boşqa konteynerda bölsa `uniquelocal`; proksi sarlavhani qoşmasin, ustidan yozsin |
+| `API_GUEST_LIMIT`      | API       | bitta tarmoqdan 10 daqiqada yangi mehmon, odatda 30                                                                                                              |
+| `API_GUEST_LIMIT_ALL`  | API       | hammadan 10 daqiqada, odatda 3000                                                                                                                                |
+| `API_REPORT_LIMIT`     | API       | bitta akkauntdan 10 daqiqada şikoyat, odatda 10                                                                                                                  |
+| `API_EXPORT_LIMIT`     | API       | bitta akkauntdan soatiga export, odatda 3                                                                                                                        |
+| `API_PORT`, `API_HOST` | API       | odatda 4600, 127.0.0.1                                                                                                                                           |
 
 Kalit juftini yasaş (ekranga çiqmaydi, faylga qoşiladi):
 
