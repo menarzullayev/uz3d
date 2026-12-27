@@ -7,6 +7,7 @@ import json
 import os
 import shutil
 import sys
+import time
 from pathlib import Path
 
 base, new = Path(sys.argv[1]), Path(sys.argv[2])
@@ -41,9 +42,12 @@ manifest['version'] = name
 os.replace(new / 'city/manifest.json', live / 'city/manifest.json')
 shutil.rmtree(new)
 
-# the one before stays: players who are in the game still walk its streets
+# The one before stays: players who are in the game still walk its streets. An older one is renamed out of the way
+# before it is removed: a removal cut off half way must never pass for that city again.
 if before != name:
-    for old in (live / 'city').glob('tas-*'):
+    for old in list((live / 'city').glob('tas-*')):
         if old.name not in (name, before):
-            shutil.rmtree(old)
+            old.rename(old.with_name(f'dead-{time.time_ns()}-{old.name}'))
+for dead in list((live / 'city').glob('dead-*')):
+    shutil.rmtree(dead)
 print(f'city {name}, before it {before}')

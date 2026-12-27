@@ -48,10 +48,14 @@ if (command === 'up') {
     fs.existsSync(path.join(root, f)),
   );
   // Into a folder of its own first: the site changes only when everything has arrived.
+  // What a failed run left behind goes first: one person publishes at a time, and each try is about 2 GB.
   const upload = `uz3d/incoming-${Date.now()}`;
-  await send('tar', ['-C', root, '-cf', '-', ...list], `mkdir -p ${upload} && tar -x -C ${upload}`);
+  const unpack = `rm -rf uz3d/incoming-* && mkdir -p ${upload} && tar -x -C ${upload}`;
+  await send('tar', ['-C', root, '-cf', '-', ...list], unpack);
   console.log(`sent ${list.join(', ')}`);
   await ssh(`python3 - uz3d ${upload}`, fs.createReadStream(path.join(import.meta.dirname, 'publish.py')));
+  // The game server reads the manifest once, when it starts: left running, it would keep the old streets.
+  await ssh('! docker container inspect uz3d-game >/dev/null 2>&1 || docker restart uz3d-game >/dev/null');
 } else if (command === 'cache') {
   const status = execFileSync('ssh', ['-o', 'BatchMode=yes', host, 'sh uz3d/server.sh status'], { encoding: 'utf8' });
   const wrong = await check(status.match(/http:\/\/\S+/)[0]);
