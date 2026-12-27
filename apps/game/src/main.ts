@@ -20,6 +20,7 @@ const server = await startServer({
   spawn: [43.63, 0.7, -191.71, 2.9696],
   features,
   identify: key ? ticketIdentify(checkingKey(key)) : undefined,
+  adultsOnly: process.env.GAME_ADULTS_ONLY === '1',
   addressHeader: process.env.GAME_ADDRESS_HEADER?.toLowerCase(),
 });
 console.log(`game server on port ${server.port}, features: ${features.map((f) => f.name).join(', ') || 'none'}`);

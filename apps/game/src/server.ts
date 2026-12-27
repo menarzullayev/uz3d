@@ -29,6 +29,8 @@ export interface Options {
   features?: GameFeature[];
   /** Turns the token of `hello` into a person. `undefined` = the token is not valid. Without it everybody is a guest. */
   identify?(token: string | undefined): Promise<Identity | undefined>;
+  /** The 18+ group: only people said to be adults come in. */
+  adultsOnly?: boolean;
   /** Lines from one address. A school or a cafe shares one address, so this is not one per person. */
   maxPerAddress?: number;
   /**
@@ -169,6 +171,7 @@ export async function startServer(o: Options) {
     // The line may have closed while the account was looked up; a closed socket must not be touched.
     if ((c.state as Client['state']) === 'closed') return;
     if (!who) return refuse(ws, 'bad-token');
+    if (o.adultsOnly && !who.adult) return refuse(ws, 'adults-only');
     const old = sessions.get(who.account);
     let over = () => {};
     const mine = { ws, client: c, over: new Promise<void>((done) => (over = done)) };

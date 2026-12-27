@@ -83,6 +83,18 @@ test('the game server takes a ticket, not a bare or a used one', async () => {
   await s.stop();
 });
 
+test('an 18+ server lets in adults only', async () => {
+  const s = await startServer({ ...plain, adultsOnly: true, identify: ticketIdentify(publicKey) });
+  const teen = await connect(s.port);
+  teen.hello(sign({ age: 'teen' }));
+  await teen.error('adults-only');
+  const adult = await connect(s.port);
+  adult.hello(sign({ age: 'adult' }));
+  await adult.welcome();
+  assert.equal(s.world.bodies.size, 1);
+  await s.stop();
+});
+
 test('address limits count an IPv6 network, not one of its addresses', async () => {
   assert.equal(network('2001:DB8::1'), '2001:db8:0:0::/64');
   assert.equal(network('2001:db8:1:2::1', 48), '2001:db8:1::/48');
