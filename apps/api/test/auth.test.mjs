@@ -211,6 +211,36 @@ test("the browser client's account: kept between visits, renewed when ended, not
     throw new Error('storage is off');
   };
   await enter(await accounts(url, refused, browser)());
+
+  // storage too full for the mark: the memory of the page still knows
+  const full = new Map();
+  const tight = {
+    ...storage,
+    getItem: (k) => full.get(k) ?? null,
+    setItem: (k, v) => (k === 'uz3d.session' ? full.set(k, v) : refused()),
+    removeItem: (k) => full.delete(k),
+  };
+  const page = accounts(url, () => tight, browser);
+  await enter(await page());
+  const own = full.get('uz3d.session');
+  await db.query(
+    "update iam.account set state = 'active' where id = (select account_id from iam.session where id = $1)",
+    [sessionId(own)],
+  );
+  await enter(await page());
+  await db.query('update iam.session set revoked_at = now() where id = $1', [sessionId(own)]);
+  assert.equal(await page(), false);
+
+  // a service that does not say whether it is a guest marks nobody
+  const silent = async (u, init) => {
+    const r = await browser(u, init);
+    if (!u.endsWith('/game/ticket') || !r.ok) return r;
+    const { ticket } = await r.json();
+    return new Response(JSON.stringify({ ticket }), { status: 201 });
+  };
+  saved.clear();
+  await enter(await accounts(url, () => storage, silent)());
+  assert.equal(saved.has('uz3d.signed-in'), false);
   assert.equal(await accounts('http://127.0.0.1:1', () => storage)(), undefined, 'no service');
 });
 

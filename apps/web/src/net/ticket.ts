@@ -36,9 +36,9 @@ export function accounts(api: string, store: () => Storage, ask: typeof fetch = 
         // read every time: another window may have made or renewed the account
         let token = keep((s) => s.getItem(KEY)) ?? mine;
         if (!token) {
-          // a new guest here would look like the old account with its money and home gone
-          const known = keep((s) => s.getItem(SIGNED));
-          if (known === undefined ? signed : known) return false;
+          // a new guest here would look like the old account with its money and home gone; the memory counts too,
+          // because storage may be refused or full
+          if (keep((s) => s.getItem(SIGNED)) || signed) return false;
           const made = await post('/auth/guest');
           if (!made.ok) return undefined;
           const fresh = ((await made.json()) as { token: string }).token;
@@ -50,9 +50,12 @@ export function accounts(api: string, store: () => Storage, ask: typeof fetch = 
         if (r.status === 403) return null; // no new account instead of a closed one
         if (r.status !== 401) {
           if (!r.ok) return undefined;
-          const { ticket, guest } = (await r.json()) as { ticket: string; guest: boolean };
-          signed = !guest;
-          keep((s) => (signed ? s.setItem(SIGNED, '1') : s.removeItem(SIGNED)));
+          const { ticket, guest } = (await r.json()) as { ticket: string; guest?: boolean };
+          // a service that does not say must not turn a guest into somebody who cannot start again
+          if (typeof guest === 'boolean') {
+            signed = !guest;
+            keep((s) => (guest ? s.removeItem(SIGNED) : s.setItem(SIGNED, '1')));
+          }
           return ticket;
         }
         mine = undefined;
