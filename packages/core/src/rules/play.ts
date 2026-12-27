@@ -18,6 +18,7 @@ import {
   travelFare,
   warmth,
 } from './explore.ts';
+import { createFines, type Offence } from './fines.ts';
 import {
   acceptJob,
   type Car,
@@ -162,6 +163,7 @@ export function createPlay(o: PlayOptions) {
   const seats = new Map<number, Seat>();
   const social = createSocial(book, seats, o);
   const hashar = createHashar();
+  const fines = createFines(book);
   const cells = new Map<string, string>();
   /** Where this player lives: the mahalla of the first building owned. */
   const home = (seat: Seat) => {
@@ -552,6 +554,14 @@ export function createPlay(o: PlayOptions) {
       shop.leave(id);
       book.balances.delete(seat.player);
       seats.delete(id);
+    },
+    /** An offence the traffic saw this player commit. */
+    fine(id: number, offence: Offence, now: number) {
+      const seat = seats.get(id);
+      const due = seat && fines(seat.player, offence, now);
+      if (!due) return;
+      const money = due.rows.length ? settled(seat, due, {}) : [];
+      o.send(id, [...money, { type: 'fine', kind: offence.kind, amount: due.amount }]);
     },
     /** For the server, before it dresses a car in a colour a client asks for. */
     mayPaint: shop.mayPaint,

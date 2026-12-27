@@ -261,6 +261,10 @@ const play: Feature = {
           say(t('play.level_up', { level: e.level }));
         }
         if (e.type === 'xp') say(t('play.xp', { gained: e.gained }));
+        if (e.type === 'fine') {
+          const what = t(`play.offence.${e.kind}`);
+          say(t(e.amount ? 'play.fine.paid' : 'play.fine.warned', { what, amount: e.amount }));
+        }
         if (e.type === 'refused') say(t(`play.refused.${e.code}`));
         if (e.type === 'job') show(e);
         album.hear(e);
