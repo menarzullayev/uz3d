@@ -67,10 +67,7 @@ import { createSocial, SOCIAL } from './social.ts';
 const BETWEEN_OFFERS = 5000;
 /** ms between two looks for the way to a place or a friend. */
 const BETWEEN_WAYS = 2000;
-/**
- * A search across the whole city takes 9 ms at the median and 70 at the worst, of a tick's 67: so many of them are run
- * in one tick, and the others wait their turn.
- */
+/** A search takes a millisecond or so (router.ts); a belt all the same, so that no crowd can fill a tick with them. */
 const WAYS_PER_TICK = 2;
 
 /** What a player brings back from the database. */

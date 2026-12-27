@@ -115,6 +115,95 @@ test('the way is the shortest one on a grid with holes and one-way streets, chec
   }
 });
 
+test('a city of bent and one-way streets: the same length as brute force, from any point to any, prepared or not', () => {
+  let seed = 11;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const roads: Road[] = [];
+  const N = 12;
+  const corner = (i: number, j: number): Point => [
+    i * 100 + ((i * 7 + j * 3) % 5) * 9,
+    j * 100 + ((i + j * 5) % 7) * 6,
+  ];
+  for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j++) {
+      for (const [k, l] of [
+        [i + 1, j],
+        [i, j + 1],
+      ]) {
+        if (k >= N || l >= N || random() < 0.12) continue;
+        // Bent in one to four places: points with just two neighbours, as most of a city's are.
+        const [[ax, az], [bx, bz]] = [corner(i, j), corner(k, l)];
+        const parts = 1 + Math.floor(random() * 4);
+        const line: number[] = [];
+        for (let p = 0; p <= parts; p++) {
+          const off = p && p < parts ? (random() - 0.5) * 20 : 0;
+          line.push(ax + ((bx - ax) * p) / parts + off, az + ((bz - az) * p) / parts - off);
+        }
+        roads.push({ line, oneWay: random() < 0.3 });
+      }
+    }
+  }
+  // A ring with a way on and off, and no crossing but that one.
+  roads.push({ line: [0, -100, 50, -150, 100, -100, 50, -50, 0, -100] }, { line: [0, -100, ...corner(0, 0)] });
+
+  const key = (p: Point) => `${p}`;
+  const out = new Map<string, { to: Point; metres: number }[]>();
+  const link = (a: Point, b: Point) => {
+    const list = out.get(key(a)) ?? [];
+    out.set(key(a), list);
+    list.push({ to: b, metres: Math.hypot(b[0] - a[0], b[1] - a[1]) });
+  };
+  for (const { line, oneWay } of roads) {
+    for (let i = 2; i < line.length; i += 2) {
+      const [a, b]: Point[] = [
+        [line[i - 2], line[i - 1]],
+        [line[i], line[i + 1]],
+      ];
+      link(a, b);
+      if (!oneWay) link(b, a);
+    }
+  }
+  const from = (start: Point) => {
+    const best = new Map([[key(start), 0]]);
+    const open: Point[] = [start];
+    while (open.length) {
+      open.sort((a, b) => best.get(key(b))! - best.get(key(a))!);
+      const at = open.pop()!;
+      for (const e of out.get(key(at)) ?? []) {
+        const metres = best.get(key(at))! + e.metres;
+        if (metres >= (best.get(key(e.to)) ?? Number.POSITIVE_INFINITY)) continue;
+        best.set(key(e.to), metres);
+        open.push(e.to);
+      }
+    }
+    return best;
+  };
+
+  const [prepared, plain] = [streetsOf(roads, true), streetsOf(roads)];
+  // Stopping places are of the part in which every point reaches every other.
+  const all = places(plain, 0, 0, 0, 10_000);
+  assert.ok(all.length > 150, `${all.length}`);
+  for (let pair = 0; pair < 400; pair++) {
+    const [a, b] = [all[Math.floor(random() * all.length)], all[Math.floor(random() * all.length)]];
+    const metres = from(a).get(key(b))!;
+    for (const s of [prepared, plain]) {
+      const way = s.way(a, b)!;
+      assert.ok(Math.abs(way.metres - metres) < 1e-6, `${a} to ${b}: ${way.metres} is not ${metres}`);
+      let drawn = 0;
+      for (let i = 2; i < way.line.length; i += 2) {
+        const [p, q]: Point[] = [
+          [way.line[i - 2], way.line[i - 1]],
+          [way.line[i], way.line[i + 1]],
+        ];
+        const piece = out.get(key(p))?.find((e) => key(e.to) === key(q));
+        assert.ok(piece, `${p} to ${q} is not driven`);
+        drawn += piece.metres;
+      }
+      assert.ok(Math.abs(drawn - metres) < 1e-6, `${a} to ${b}: the line measures ${drawn}, not ${metres}`);
+    }
+  }
+});
+
 test('no streets, no places', () => {
   const s = streetsOf([]);
   assert.equal(s.pick(0, 0, 0, 1000, Math.random), undefined);

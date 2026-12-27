@@ -3,6 +3,8 @@
  * Jobs see only `Streets`, so the lines they come from can change: the prototype file today, the city's road graph next.
  */
 
+import { type Adjacency, edges, type Graph, router, type Start } from './router.ts';
+
 /** A street as one line: x, z, x, z, ... in metres. Streets meet where they share a point. */
 export interface Road {
   line: number[];
@@ -75,36 +77,6 @@ const CELL = 128;
 /** Farther than this from any street there is no street. */
 const LOST = 40 * CELL;
 
-/**
- * The graph in typed arrays, as the whole city has some hundreds of thousands of points and every order is measured
- * on it. The edges from node i are those from head[i] up to head[i + 1].
- */
-interface Graph {
-  x: Float64Array;
-  z: Float64Array;
-  /** Height, NaN where none is known. */
-  y: Float64Array;
-  head: Int32Array;
-  to: Int32Array;
-  metres: Float64Array;
-}
-
-/** Edges sorted by the node they leave, in the order they were given. */
-function edges(nodes: number, from: number[], to: ArrayLike<number>) {
-  const head = new Int32Array(nodes + 1);
-  for (const f of from) head[f + 1]++;
-  for (let i = 0; i < nodes; i++) head[i + 1] += head[i];
-  const next = head.slice();
-  const sorted = new Int32Array(from.length);
-  const order = new Int32Array(from.length);
-  from.forEach((f, i) => {
-    const at = next[f]++;
-    sorted[at] = to[i] as number;
-    order[at] = i;
-  });
-  return { head, to: sorted, order };
-}
-
 function build(roads: Road[]): Graph {
   const x: number[] = [];
   const z: number[] = [];
@@ -152,11 +124,8 @@ function build(roads: Road[]): Graph {
  * The biggest part in which every point can reach every other by the rules of the road (Kosaraju). Job places come
  * only from here, so that there is always a way there and back and nobody is sent into a dead end of one-way streets.
  */
-function mainPart(g: Graph): number[] {
+function mainPart(g: Graph, back: Adjacency): number[] {
   const nodes = g.x.length;
-  const sources: number[] = [];
-  for (let i = 0; i < nodes; i++) for (let e = g.head[i]; e < g.head[i + 1]; e++) sources.push(i);
-  const back = edges(nodes, Array.from(g.to), sources);
   const seen = new Uint8Array(nodes);
   const finished: number[] = [];
   for (let start = 0; start < nodes; start++) {
@@ -197,102 +166,15 @@ function mainPart(g: Graph): number[] {
   return best;
 }
 
-/** Where a way may begin: the point of a street a car is at, and how far the node ahead of it still is. */
-interface Start {
-  node: number;
-  metres: number;
-  x: number;
-  z: number;
-  y: number;
-}
-
-/**
- * The shortest way from any of the starts to a node (A*). The same arrays serve every search: `asked` tells which
- * entries are this search's, so nothing has to be cleared or made again.
- */
-function router(g: Graph) {
-  const nodes = g.x.length;
-  const dist = new Float64Array(nodes);
-  const prev = new Int32Array(nodes);
-  const first = new Int32Array(nodes);
-  const asked = new Uint32Array(nodes);
-  const closed = new Uint32Array(nodes);
-  let search = 0;
-  /** A binary heap in two arrays: what the way through a node will at least measure, and the node. */
-  const keys: number[] = [];
-  const items: number[] = [];
-  const push = (key: number, item: number) => {
-    let i = keys.length;
-    for (let up = (i - 1) >> 1; i > 0 && keys[up] > key; i = up, up = (i - 1) >> 1) {
-      keys[i] = keys[up];
-      items[i] = items[up];
-    }
-    keys[i] = key;
-    items[i] = item;
-  };
-  const pop = () => {
-    const top = items[0];
-    const key = keys.pop()!;
-    const item = items.pop()!;
-    if (keys.length) {
-      let i = 0;
-      for (let c = 1; c < keys.length; i = c, c = 2 * c + 1) {
-        if (c + 1 < keys.length && keys[c + 1] < keys[c]) c++;
-        if (keys[c] >= key) break;
-        keys[i] = keys[c];
-        items[i] = items[c];
-      }
-      keys[i] = key;
-      items[i] = item;
-    }
-    return top;
-  };
-  return (starts: Start[], to: number): Way | undefined => {
-    search++;
-    keys.length = 0;
-    items.length = 0;
-    const left = (i: number) => Math.hypot(g.x[i] - g.x[to], g.z[i] - g.z[to]);
-    /** Takes this way to a node if it is the shortest so far. */
-    const reach = (node: number, metres: number, from: number, start: number) => {
-      if (asked[node] === search && metres >= dist[node]) return;
-      asked[node] = search;
-      dist[node] = metres;
-      prev[node] = from;
-      first[node] = start;
-      push(metres + left(node), node);
-    };
-    starts.forEach((s, i) => reach(s.node, s.metres, -1, i));
-    while (keys.length) {
-      const at = pop();
-      if (at === to) {
-        const line = [g.x[to], g.z[to]];
-        const heights = [g.y[to]];
-        let i = to;
-        for (; prev[i] >= 0; i = prev[i]) {
-          line.unshift(g.x[prev[i]], g.z[prev[i]]);
-          heights.unshift(g.y[prev[i]]);
-        }
-        const { x, z, y } = starts[first[i]];
-        if (Math.hypot(x - g.x[i], z - g.z[i]) > 0.5) {
-          line.unshift(x, z);
-          heights.unshift(y);
-        }
-        return heights.some(Number.isNaN) ? { metres: dist[to], line } : { metres: dist[to], line, heights };
-      }
-      if (closed[at] === search) continue;
-      closed[at] = search;
-      for (let e = g.head[at]; e < g.head[at + 1]; e++) reach(g.to[e], dist[at] + g.metres[e], at, first[at]);
-    }
-    return undefined;
-  };
-}
-
 /** `Streets` made of lines. shortcut: turn restrictions are not kept; add them when a job route must obey signs. */
-export function streetsOf(roads: Road[]): Streets {
+export function streetsOf(roads: Road[], prepare = false): Streets {
   const g = build(roads);
-  const shortest = router(g);
+  const sources = new Int32Array(g.to.length);
+  for (let i = 0; i < g.x.length; i++) sources.fill(i, g.head[i], g.head[i + 1]);
+  const back = edges(g.x.length, g.to, sources);
   const cells = new Map<string, number[]>();
-  const part = mainPart(g);
+  const part = mainPart(g, back);
+  const shortest = router(g, back, prepare);
   const inMain = new Uint8Array(g.x.length);
   for (const i of part) inMain[i] = 1;
   /** The longest piece between two points: how far round a car a street passing it may have its ends. */
