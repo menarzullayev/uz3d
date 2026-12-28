@@ -422,6 +422,7 @@ test('a restore tries the dump first, saves what is there, and puts it back if t
   keep(s, 'daily/good.dump');
   const good = s.run('restore', 'daily/good.dump');
   assert.equal(good.code, 0, good.text);
+  assert.match(good.text, /restored daily\/good\.dump; what was there before is in dumps\//);
   const calls = after(s.calls(), 'uz3d-drill pg_restore');
   const order = [
     'exec uz3d-db pg_dump',
@@ -446,7 +447,7 @@ test('a restore tries the dump first, saves what is there, and puts it back if t
   const before = s.calls().length;
   const sick = s.run('restore', 'daily/sick.dump');
   assert.notEqual(sick.code, 0, sick.text);
-  assert.match(sick.text, /the database is as it was/);
+  assert.match(sick.text, /daily\/sick\.dump could not be restored: the database is as it was/);
   assert.doesNotMatch(s.calls().slice(before), /rename to/);
 });
 
