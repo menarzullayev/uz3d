@@ -47,10 +47,10 @@ export function asphaltPicture(side = SIDE) {
       py += Math.sin(a);
       put(px, py, 0, 255);
       if (k < steps / 2) put(px + 1, py, 0, 150);
-      if (random() < 0.012 && steps > 60) walk(px, py, a + (random() < 0.5 ? 1.2 : -1.2), steps * 0.35);
+      if (random() < 0.007 && steps > 60) walk(px, py, a + (random() < 0.5 ? 1.2 : -1.2), steps * 0.35);
     }
   };
-  for (let n = 0; n < side / 40; n++) walk(random() * side, random() * side, random() * 7, side * (0.3 + random()));
+  for (let n = 0; n < side / 64; n++) walk(random() * side, random() * side, random() * 7, side * (0.3 + random()));
   // Leaves: small pointed blots, a few points each.
   for (let n = 0; n < side / 2; n++) {
     const [x, y, a] = [random() * side, random() * side, random() * 7];
@@ -109,27 +109,40 @@ const ASPHALT = `
   if (tarred) {
     vec4 wide = textureGrad(roadMap, vPlace / 7.0, roadDx / 7.0, roadDy / 7.0);
     float stones = textureGrad(roadMap, vPlace / 1.4, roadDx / 1.4, roadDy / 1.4).g;
-    float aged = noise(vPlace / 27.0 + 7.0), worn = noise(vPlace / 8.0);
-    vec3 tar = mix(vec3(0.078, 0.076, 0.074), vec3(0.15, 0.14, 0.126), aged);
-    tar *= 1.0 + 1.1 * (stones - 0.5) + 0.45 * (wide.b - 0.5) + 0.3 * (worn - 0.5);
-    crack = wide.r * smoothstep(0.38, 0.62, noise(vPlace / 13.0 + 3.0));
+    // Older and newer by places, and slightly uneven: read from the blotches at two large sizes.
+    float aged = textureGrad(roadMap, vPlace / 230.0, roadDx / 230.0, roadDy / 230.0).b;
+    float worn = textureGrad(roadMap, vPlace.yx / 70.0, roadDx.yx / 70.0, roadDy.yx / 70.0).b;
+    vec3 tar = mix(vec3(0.08, 0.078, 0.076), vec3(0.148, 0.138, 0.124), smoothstep(0.2, 0.8, aged));
+    float grit = 0.75 * (stones - 0.5);
+    tar *= 1.0 + 0.28 * (wide.b - 0.5) + 0.3 * (worn - 0.5);
     if (ribbon) {
       float inLane = fract(vUv.x);
       // Where the wheels run it is darker and polished; between them drips the oil.
       float track = (1.0 - smoothstep(0.06, 0.17, abs(abs(inLane - 0.5) - 0.24))) * (1.0 - smoothstep(0.3, 1.0, pixel));
       float oil = (1.0 - smoothstep(0.02, 0.13, abs(inLane - 0.5))) * smoothstep(0.42, 0.75, wide.b);
-      tar *= 1.0 - 0.13 * track - 0.18 * oil;
+      tar *= 1.0 - 0.2 * track - 0.14 * oil;
+      grit *= 1.0 - 0.6 * track;
       roadPolish = 0.6 * track + oil;
+      // Cracks come in clusters. A street nothing is painted on has many; a painted road one every 15 to 30 m,
+      // in one of its lanes.
+      if (code > 0.0) {
+        float bunch = floor(vUv.y / 22.0);
+        vec2 die2 = vec2(bunch, code + 11.0);
+        vec2 off2 = vec2(
+          (vUv.x - floor(lanes * dot1(die2 + 0.7)) - 0.5) * 3.3 / 2.2,
+          (vUv.y - bunch * 22.0 - 5.0 - 12.0 * dot1(die2 + 1.9)) / 4.0);
+        crack = wide.r * step(0.2, dot1(die2)) * (1.0 - smoothstep(0.5, 1.1, length(off2) + wide.b - 0.5));
+      } else crack = wide.r * smoothstep(0.3, 0.55, worn);
       // Repairs: here and there a straight-sided piece in a lane, newer and darker or older and paler, sealed round.
       float stretch = floor(vUv.y / 19.0), lane = floor(vUv.x);
       vec2 die = vec2(stretch, lane + 7.0 * code);
-      if (dot1(die) > 0.62) {
+      if (dot1(die) > 0.7) {
         vec2 half2 = vec2(0.6 + 0.95 * dot1(die + 1.3), 0.7 + 3.0 * dot1(die + 2.9));
         vec2 away = abs(vec2((inLane - 0.5) * 3.3, vUv.y - stretch * 19.0 - 4.0 - 11.0 * dot1(die + 4.1))) - half2;
         float edge2 = max(away.x, away.y) + 0.05 * (noise(vPlace * 4.0) - 0.5);
         float inside = 1.0 - smoothstep(-pixel, pixel, edge2);
         tar *= mix(1.0, dot1(die + 5.7) > 0.4 ? 0.68 : 1.28, inside);
-        tar *= 1.0 - 0.5 * (1.0 - smoothstep(0.025, 0.025 + pixel, abs(edge2))) * (1.0 - smoothstep(0.05, 0.2, pixel));
+        tar *= 1.0 - 0.3 * (1.0 - smoothstep(0.02, 0.02 + pixel, abs(edge2))) * (1.0 - smoothstep(0.05, 0.2, pixel));
         crack *= 1.0 - inside;
       }
       // Iron covers, in the middle of a lane.
@@ -149,7 +162,7 @@ const ASPHALT = `
       tar = mix(tar, vec3(0.215, 0.18, 0.132) * (0.6 + 0.8 * stones), 0.75 * dust);
       tar = mix(tar, vec3(0.24, 0.15, 0.025), wide.a * (1.0 - smoothstep(0.1, 0.4, side)));
     }
-    tar *= 1.0 - 0.62 * crack;
+    tar *= (1.0 + grit) * (1.0 - 0.36 * crack);
     diffuseColor.rgb = tar;
   } else {
     // Anything else with uv (a footway): a little grain of stones some 8 cm across.
@@ -165,7 +178,7 @@ const ASPHALT = `
 export function roadMaterial(material: THREE.Material) {
   // For engine/'s rain and snow: water may stand on it, and cars keep its snow thinner than a roof's.
   material.defines = { ...material.defines, USE_UV: '', PUDDLES: '', SNOW_PART: '0.7' };
-  const roadMap = { value: asphaltTexture(material instanceof THREE.MeshStandardMaterial ? 8 : 2) };
+  const roadMap = { value: asphaltTexture(material instanceof THREE.MeshStandardMaterial ? 4 : 2) };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { roadMap });
     shader.vertexShader = shader.vertexShader
