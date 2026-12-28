@@ -13,6 +13,8 @@ export function createSkylight(renderer: THREE.WebGLRenderer, scene: THREE.Scene
   let light: THREE.WebGLCubeRenderTarget | undefined;
   const last = new THREE.Vector3(Number.NaN); // so that the first picture is always taken
   let cover = 0;
+  // The picture is lost with the graphics card's memory.
+  renderer.domElement.addEventListener('webglcontextrestored', () => last.set(Number.NaN, 0, 0));
   return () => {
     if (last.distanceTo(day.air.toSun) + Math.abs(cover - day.cover.value) < STEP) return;
     last.copy(day.air.toSun);

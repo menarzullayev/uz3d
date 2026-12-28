@@ -31,9 +31,9 @@ const link = (label: string, asset: string, quality: string, current: boolean) =
   a.ariaCurrent = String(current);
   nav.append(a);
 };
-for (const quality of ['low', 'mid', 'high']) link(quality, asked, quality, quality === tier);
-link('Hammasi', '', tier, !asked);
-for (const e of entries) link(e.name.uz, e.code, tier, e.code === asked);
+for (const quality of Object.keys(QUALITY)) link(quality, asked, quality, quality === asLevel);
+link('Hammasi', '', asLevel, !asked);
+for (const e of entries) link(e.name.uz, e.code, asLevel, e.code === asked);
 
 const stage = createStage(document.getElementById('view') as HTMLCanvasElement, asLevel);
 const library = createLibrary(stage.renderer, '/assets/', '/basis/');

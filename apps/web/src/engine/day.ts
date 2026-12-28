@@ -176,6 +176,9 @@ export type Day = ReturnType<typeof createDay>;
 export function createDay(scene: THREE.Scene, quality: Quality) {
   const fog = new THREE.Fog(0, quality.far * 0.35, quality.far);
   scene.fog = fog;
+  // Drawing straight to the screen, three.js hands out the haze in the screen's own colours. Ours is light like all other
+  // and goes through the film with it (grade.ts).
+  fog.color.getRGB = (to) => THREE.Color.prototype.getRGB.call(fog.color, to);
   const sky = new THREE.HemisphereLight();
   const sun = new THREE.DirectionalLight();
   const toSun = new THREE.Vector3();

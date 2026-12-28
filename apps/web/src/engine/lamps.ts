@@ -56,9 +56,10 @@ const BODY = `
 if (lampBox.w > 0.0) {
   vec3 lampAt = (vec4(geometryPosition, 1.0) * viewMatrix).xyz + cameraPosition;
   vec2 lampUv = (lampAt.xz - lampMiddle.xz) / lampBox.x + 0.5;
+  vec2 rim = smoothstep(0.5, 0.44, abs(lampUv - 0.5)); // the maps end here, and the light with them
   vec4 from = texture2D(lampFrom, lampUv);
-  if (from.w > 0.002) {
-    vec4 light = texture2D(lampLight, lampUv);
+  if (from.w * rim.x * rim.y > 0.002) {
+    vec4 light = texture2D(lampLight, lampUv) * vec4(vec3(rim.x * rim.y), 1.0);
     vec3 way = from.xyz / from.w + lampMiddle.xyz - lampAt;
     float high = light.a / from.w, side = dot(way.xz, way.xz);
     // From the ground's share to that at this height: nearer to the lamp there is more, over it there is none.
@@ -132,6 +133,11 @@ export function createLamps(renderer: THREE.WebGLRenderer) {
   const board = new THREE.Scene().add(mesh);
   const eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   let stale = true;
+  // The maps are lost with the graphics card's memory.
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    stale = true;
+    middle.x = Number.NaN;
+  });
 
   return {
     /** The lamps of one source ('street', 'market'): they take the place of what it gave before. */

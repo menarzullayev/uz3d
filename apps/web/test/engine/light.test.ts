@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
+import { createDay } from '../../src/engine/day.ts';
 import { installFilm } from '../../src/engine/grade.ts';
 import { installLamps } from '../../src/engine/lamps.ts';
 import { chooseTier, QUALITY } from '../../src/engine/stage.ts';
@@ -26,6 +27,14 @@ test('this three.js takes our film, and the haze comes before it in every materi
     assert.ok(code.indexOf('<fog_fragment>') < code.indexOf('<tonemapping_fragment>'), name);
     assert.ok(code.indexOf('<fog_fragment>') > code.indexOf('<opaque_fragment>'), name);
   }
+});
+
+test('the haze is handed to the materials as light, also when they draw straight to the screen', () => {
+  const scene = new THREE.Scene();
+  createDay(scene, QUALITY.low).set(12);
+  const { color } = scene.fog as THREE.Fog;
+  const told = color.getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace);
+  assert.deepEqual([told.r, told.g, told.b], [color.r, color.g, color.b]);
 });
 
 test('all materials read the same lamps: a copy of a shader keeps the maps themselves', () => {
