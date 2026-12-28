@@ -193,6 +193,7 @@ test('an update that does not answer is taken back, and the command fails', (t) 
 
 test('the game gets the real weather through a fetcher of its own, and never a way out', (t) => {
   const s = server(t);
+  keep(s, 'src/aaa/deploy/weather.mjs', 'x');
   s.run('up', 'aaa');
   const calls = s.calls();
   assert.match(calls, /docker create --name uz3d-weather .*--network uz3d-out .* node \/deploy\/weather\.mjs/);
@@ -208,10 +209,15 @@ test('the game gets the real weather through a fetcher of its own, and never a w
   assert.match(s.read('game.env'), /^GAME_WEATHER_URL=http:\/\/uz3d-weather:8080\/$/m);
   // without the fetcher the game goes by its own weather: the update is not undone
   s.make('no-weather');
+  keep(s, 'src/bbb/deploy/weather.mjs', 'x'); // an update tidies away the folders it does not keep
   const r = s.run('up', 'bbb');
   assert.equal(r.code, 0, r.text);
   assert.match(r.text, /no real weather/);
   assert.equal(s.read('current'), 'bbb');
+  // a version from before the fetcher gets none, rather than a container that fails over and over
+  const mark = s.calls().length;
+  s.run('up', 'ccc');
+  assert.doesNotMatch(s.calls().slice(mark), /name uz3d-weather/);
 });
 
 test('the game server and the load run get the memory the whole city needs', (t) => {

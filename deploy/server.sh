@@ -131,6 +131,8 @@ networks() {
 # timer and shares a network of their own with the game alone, no way to the database (weather.mjs). The game goes by
 # its own table without it, so an update never fails on its account.
 weather() {
+  # a version from before it, run again by a rollback, has no fetcher to start
+  [ -f "$base/src/$1/deploy/weather.mjs" ] || return 0
   { docker network inspect uz3d-air >/dev/null 2>&1 || docker network create --internal uz3d-air >/dev/null; } &&
     { docker network inspect uz3d-out >/dev/null 2>&1 || docker network create uz3d-out >/dev/null; } &&
     docker create --name uz3d-weather --restart unless-stopped --network uz3d-out --memory 128m \
