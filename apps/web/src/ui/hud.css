@@ -719,3 +719,8 @@ body #album button {
     max-width: calc(100% - 296px);
   }
 }
+
+/* solid, not see-through: on a phone the speed lies over the small map's roads */
+#speed {
+  background: var(--uz-surface);
+}
