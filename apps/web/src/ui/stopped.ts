@@ -17,6 +17,10 @@ export const doorFor = (
   return me ? 'ask' : 'text';
 };
 
+/** A declared under-18: the device keeps it, so that a new account is not asked again the same day. */
+export const isYoung = (me: { declared: boolean; age: 'teen' | 'adult' } | undefined) =>
+  !!me?.declared && me.age === 'teen';
+
 /** Was somebody under 18 at this door within the last day, by what the device kept. */
 export const youngToday = (kept: string | null, now: number) => kept !== null && now - Number(kept) < 86_400_000;
 

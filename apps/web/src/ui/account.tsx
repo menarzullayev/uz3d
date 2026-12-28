@@ -6,7 +6,7 @@ import type { Account, Me, Result } from '../net/account.ts';
 import type { Link } from '../net/index.ts';
 import { type Reply, saveFile, why, years } from './my-data.ts';
 import { SanctionList } from './sanction-list.tsx';
-import { read, YOUNG_KEY } from './settings.ts';
+import { noteYoung, read, YOUNG_KEY } from './settings.ts';
 import { Sheet, show } from './sheet.tsx';
 import { youngToday } from './stopped.ts';
 
@@ -123,6 +123,9 @@ function AccountWindow({ lang, account, line, onClose }: Props) {
   const hear = (r: Result) => {
     setBusy(false);
     if (r.ok) setMe(r.me);
+    // the day's hold at the adults-only door counts a date given here too, also one whose answer was lost
+    if (r.ok) noteYoung(r.me);
+    else void account.me().then(noteYoung);
     setSaid(r.ok ? 'account.done' : `account.why.${r.why}`);
     // another window changed the account, or the date was already kept: show who it is now
     if (!r.ok && (r.why === 'switched' || r.why === 'age-given')) ask();
