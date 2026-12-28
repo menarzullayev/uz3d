@@ -60,12 +60,12 @@ export async function startStreaming(ctx: Ctx) {
     buildings: facadeMaterial(ctx.stage.surface({ vertexColors: true, roughness: 0.9 }), ctx.stage.day.dark),
     // Every flat area of pipeline/city comes in this layer: water, green ground, parking.
     water: ctx.stage.surface({ vertexColors: true, roughness: 0.9 }),
-    roads: roadMaterial(ctx.stage.surface({ vertexColors: true, roughness: 0.95 })),
+    roads: roadMaterial(ctx.stage.surface({ vertexColors: true, roughness: 0.95 }), quality.tier),
   };
   // The ground of a tile with squares, lawns or water painted into it; older cities have it in one colour.
   const painted = ctx.stage.surface({ vertexColors: true, roughness: 1 });
   // The newest cities have the roads and flat areas in the ground's own mesh, and no `roads` or `water` files.
-  const ground = groundMaterial(ctx.stage.surface({ vertexColors: true, roughness: 0.95 }));
+  const ground = groundMaterial(ctx.stage.surface({ vertexColors: true, roughness: 0.95 }), quality.tier);
   const soil = groundDetail(ground);
   const materialOf = (layer: (typeof DRAWN)[number], geometry: THREE.BufferGeometry) => {
     if (layer !== 'terrain') return materials[layer];
