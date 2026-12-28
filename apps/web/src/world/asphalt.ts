@@ -108,19 +108,19 @@ const ASPHALT = `
   bool tarred = all(lessThan(abs(vColor.rgb - TAR), vec3(0.003))) || all(lessThan(abs(vColor.rgb - LOT), vec3(0.003)));
   if (tarred) {
     vec4 wide = textureGrad(roadMap, vPlace / 7.0, roadDx / 7.0, roadDy / 7.0);
-    float stones = textureGrad(roadMap, vPlace / 1.4, roadDx / 1.4, roadDy / 1.4).g;
+    float stones = textureGrad(roadMap, vPlace / 2.6, roadDx / 2.6, roadDy / 2.6).g;
     // Older and newer by places, and slightly uneven: read from the blotches at two large sizes.
     float aged = textureGrad(roadMap, vPlace / 230.0, roadDx / 230.0, roadDy / 230.0).b;
     float worn = textureGrad(roadMap, vPlace.yx / 70.0, roadDx.yx / 70.0, roadDy.yx / 70.0).b;
-    vec3 tar = mix(vec3(0.08, 0.078, 0.076), vec3(0.148, 0.138, 0.124), smoothstep(0.2, 0.8, aged));
-    float grit = 0.75 * (stones - 0.5);
+    vec3 tar = mix(vec3(0.072, 0.07, 0.069), vec3(0.132, 0.123, 0.11), smoothstep(0.2, 0.8, aged));
+    float grit = 0.95 * (stones - 0.5);
     tar *= 1.0 + 0.28 * (wide.b - 0.5) + 0.3 * (worn - 0.5);
     if (ribbon) {
       float inLane = fract(vUv.x);
       // Where the wheels run it is darker and polished; between them drips the oil.
-      float track = (1.0 - smoothstep(0.06, 0.17, abs(abs(inLane - 0.5) - 0.24))) * (1.0 - smoothstep(0.3, 1.0, pixel));
+      float track = (1.0 - smoothstep(0.07, 0.2, abs(abs(inLane - 0.5) - 0.24))) * (1.0 - smoothstep(0.3, 1.0, pixel));
       float oil = (1.0 - smoothstep(0.02, 0.13, abs(inLane - 0.5))) * smoothstep(0.42, 0.75, wide.b);
-      tar *= 1.0 - 0.2 * track - 0.14 * oil;
+      tar *= 1.0 - 0.27 * track - 0.16 * oil;
       grit *= 1.0 - 0.6 * track;
       roadPolish = 0.6 * track + oil;
       // Cracks come in clusters. A street nothing is painted on has many; a painted road one every 15 to 30 m,
@@ -129,8 +129,8 @@ const ASPHALT = `
         float bunch = floor(vUv.y / 22.0);
         vec2 die2 = vec2(bunch, code + 11.0);
         vec2 off2 = vec2(
-          (vUv.x - floor(lanes * dot1(die2 + 0.7)) - 0.5) * 3.3 / 2.2,
-          (vUv.y - bunch * 22.0 - 5.0 - 12.0 * dot1(die2 + 1.9)) / 4.0);
+          (vUv.x - floor(lanes * dot1(die2 + 0.7)) - 0.5) * 3.3 / 2.8,
+          (vUv.y - bunch * 22.0 - 6.0 - 10.0 * dot1(die2 + 1.9)) / 5.0);
         crack = wide.r * step(0.2, dot1(die2)) * (1.0 - smoothstep(0.5, 1.1, length(off2) + wide.b - 0.5));
       } else crack = wide.r * smoothstep(0.3, 0.55, worn);
       // Repairs: here and there a straight-sided piece in a lane, newer and darker or older and paler, sealed round.
@@ -162,7 +162,7 @@ const ASPHALT = `
       tar = mix(tar, vec3(0.215, 0.18, 0.132) * (0.6 + 0.8 * stones), 0.75 * dust);
       tar = mix(tar, vec3(0.24, 0.15, 0.025), wide.a * (1.0 - smoothstep(0.1, 0.4, side)));
     }
-    tar *= (1.0 + grit) * (1.0 - 0.36 * crack);
+    tar *= (1.0 + grit) * (1.0 - 0.5 * crack);
     diffuseColor.rgb = tar;
   } else {
     // Anything else with uv (a footway): a little grain of stones some 8 cm across.
