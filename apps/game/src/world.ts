@@ -122,6 +122,11 @@ export class World {
     this.drop(id);
   }
 
+  /** Puts a body where the server wants it. What the client claims from where it was is then too far to be taken. */
+  put(b: Body, at: Place) {
+    Object.assign(b, { x: at.x, y: at.y, z: at.z, yaw: at.yaw, speed: 0, metres: 0, climb: 0 });
+  }
+
   /** Lets a carried body down where it was to be let down. */
   release(b: Body) {
     if (!b.held) return;
