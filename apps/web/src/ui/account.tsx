@@ -8,7 +8,7 @@ import { type Reply, saveFile, why, years } from './my-data.ts';
 import { SanctionList } from './sanction-list.tsx';
 import { read, YOUNG_KEY } from './settings.ts';
 import { Sheet, show } from './sheet.tsx';
-import { youngToday } from './stopped.ts';
+import { noteYoung, youngToday } from './stopped.ts';
 
 /** A button for what cannot be taken back: the first press asks, the second does it. */
 function Twice({
@@ -123,6 +123,7 @@ function AccountWindow({ lang, account, line, onClose }: Props) {
   const hear = (r: Result) => {
     setBusy(false);
     if (r.ok) setMe(r.me);
+    if (r.ok) noteYoung(r.me);
     setSaid(r.ok ? 'account.done' : `account.why.${r.why}`);
     // another window changed the account, or the date was already kept: show who it is now
     if (!r.ok && (r.why === 'switched' || r.why === 'age-given')) ask();
@@ -233,7 +234,12 @@ function AccountWindow({ lang, account, line, onClose }: Props) {
             off={busy}
             save={(born) => {
               setBusy(true);
-              void account.declareAge(born).then(hear);
+              void account.declareAge(born).then((r) => {
+                hear(r);
+                // the day's hold at the adults-only door counts a date whose answer was lost, too. Only here: asking
+                // who it is after a refused sign-in would forget the warning that sign-in just gave.
+                if (!r.ok) void account.me().then(noteYoung);
+              });
             }}
           />
         )}
