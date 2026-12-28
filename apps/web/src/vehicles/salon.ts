@@ -494,7 +494,8 @@ export function createSalon(group: THREE.Group) {
   };
 
   let signed: boolean | undefined,
-    shown = '';
+    shown = '',
+    wait = 0;
   return {
     /** Builds the cabin round the eyes of one car; `sign` puts the maker's badge on the wheel. */
     fit(frame: Frame, sign: boolean) {
@@ -524,7 +525,9 @@ export function createSalon(group: THREE.Group) {
       // a little light of its own by night, as from the instruments
       cloth.emissive.setRGB(night ? 0.006 : 0, night ? 0.008 : 0, night ? 0.013 : 0);
       const now = `${reading.kmh} ${reading.gear} ${clock(reading.hour)}`;
-      if (!context || !picture || now === shown) return;
+      // the canvas is drawn and sent to the card a few times a second at most: a weak phone feels each time
+      if (!context || !picture || wait-- > 0 || now === shown) return;
+      wait = 7;
       shown = now;
       drawGauges(context, reading);
       picture.needsUpdate = true;

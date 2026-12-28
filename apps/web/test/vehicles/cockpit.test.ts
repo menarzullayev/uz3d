@@ -162,10 +162,10 @@ test('elsewhere the real pictures are drawn a piece a frame, without the cabin a
     [
       [256, 0],
       [256, 64],
-      [128, 0],
+      [144, 0],
       [256, 128],
       [256, 192],
-      [128, 0],
+      [144, 0],
       [256, 0],
     ],
   );

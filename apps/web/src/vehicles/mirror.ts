@@ -55,7 +55,7 @@ export function createMirror(
       fov = i ? 24 : 20,
       up = Math.tan((fov * Math.PI) / 360),
       across = (up * size.width) / size.height;
-    const target = low ? undefined : new THREE.WebGLRenderTarget(i ? 128 : 256, i ? 80 : 96);
+    const target = low ? undefined : new THREE.WebGLRenderTarget(i ? 144 : 256, i ? 88 : 96);
     const glass = new THREE.Mesh(
       new THREE.PlaneGeometry(size.width, size.height).rotateY(Math.PI),
       dry(
