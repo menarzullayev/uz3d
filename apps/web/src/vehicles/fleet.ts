@@ -89,6 +89,8 @@ dust = 0.;
 if ( vHas.y > .5 && !pictured && shine > .5 && vBroken < .35 ) {
   float through;
   diffuseColor.rgb = saloon( vBody, normalize( vBody - vEye ) + 1e-5, through ) * ( 1. - through );
+  // by night the dashboard and the street light what is inside
+  totalEmissiveRadiance += diffuseColor.rgb * 1.2 * uNight;
   totalEmissiveRadiance += vec3( .13, .16, .2 ) * through * ( 1. - .93 * uNight );
 }
 if ( paint > .5 || shine > .5 ) {
@@ -156,7 +158,8 @@ export async function loadFleet(
     I += g.index!.count;
   }
   const ROOM = big ? [90000, 190000] : [32000, 64000]; // space for one finely detailed car, exchanged when the player changes cars
-  const look = { map, vertexColors: true, envMap: sky(renderer) as THREE.Texture, envMapIntensity: 1 },
+  // The strong tiers reflect the scene's own sky (`scene.environment`); the weak one has none and keeps a picture here.
+  const look = { map, vertexColors: true, ...(big ? {} : { envMap: sky(renderer), envMapIntensity: 1 }) },
     material: THREE.MeshStandardMaterial = big
       ? new THREE.MeshPhysicalMaterial({ ...look, clearcoat: 1, clearcoatRoughness: 0.05 })
       : new THREE.MeshStandardMaterial(look);
@@ -457,8 +460,9 @@ export async function loadFleet(
       for (let k = used; k < before; k++) for (let i = 0; i < 4; i++) mesh.setVisibleAt(pool[k * 4 + i], false);
       spot.instanceMatrix.needsUpdate = true;
     },
-    /** Renders the surroundings once and uses them as the reflection on paint and glass. */
+    /** Weak tier: renders the surroundings once and uses them as the reflection on paint and glass. */
     reflect(scene: THREE.Scene, x: number, z: number) {
+      if (!material.envMap) return;
       const shown = mesh.visible;
       mesh.visible = false;
       const p = new THREE.PMREMGenerator(renderer),
@@ -630,7 +634,7 @@ export async function loadFleet(
 export type Fleet = Awaited<ReturnType<typeof loadFleet>>;
 
 /** A small gradient sky for reflections: bright horizon, blue top, warm ground. */
-function sky(renderer: THREE.WebGLRenderer) {
+export function sky(renderer: THREE.WebGLRenderer) {
   const c = document.createElement('canvas');
   c.width = 8;
   c.height = 128;

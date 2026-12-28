@@ -1,7 +1,7 @@
 // Showroom: every car at its real size, three detail levels side by side. Drag to turn, wheel or pinch to zoom.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { loadFleet } from './vehicles/fleet.ts';
+import { loadFleet, sky } from './vehicles/fleet.ts';
 
 const $ = (id: string) => document.getElementById(id)!,
   canvas = $('view') as HTMLCanvasElement,
@@ -13,6 +13,7 @@ const scene = new THREE.Scene(),
   camera = new THREE.PerspectiveCamera(38, 1, 0.1, 400),
   orbit = new OrbitControls(camera, canvas);
 scene.background = new THREE.Color(0xcfd9de);
+scene.environment = sky(renderer);
 orbit.enableDamping = true;
 orbit.maxPolarAngle = 1.55;
 scene.add(new THREE.HemisphereLight(0xdfeaff, 0x5b5548, 1.6));
