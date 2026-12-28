@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Ctx } from '../engine/feature.ts';
+import type { Lamp as Light } from '../engine/lamps.ts';
 
 /** Milliseconds before a file that failed is asked for again. */
 const RETRY = 10_000;
@@ -14,11 +15,42 @@ type Shape = 'road' | 'park';
  * The posts of Tashkent: the grey road lamp with its arm over the street, the same with two arms in the middle of an
  * avenue, and the dark lantern of parks and squares. `arm` is how far the light hangs from the post, `pool` the width
  * of the light on the ground, `low` how the road lamp's plain shape is stretched to stand for the kind on a weak phone.
+ * `head` is the height its light comes from, `power` how strong (a road lamp is 1), `reach` how far it goes, metres.
  */
 export const KINDS = {
-  'lamp-road': { shape: 'road', size: 1, arms: [0], arm: 1.8, pool: 13, low: [1, 1, 1] },
-  'lamp-avenue': { shape: 'road', size: 1.15, arms: [0, Math.PI], arm: 2.07, pool: 14, low: [1, 1.15, 1] },
-  'lamp-park': { shape: 'park', size: 1, arms: [0], arm: 0, pool: 8, low: [1.4, 0.45, 0.45] },
+  'lamp-road': {
+    shape: 'road',
+    size: 1,
+    arms: [0],
+    arm: 1.8,
+    pool: 13,
+    low: [1, 1, 1],
+    head: 8.8,
+    power: 1,
+    reach: 30,
+  },
+  'lamp-avenue': {
+    shape: 'road',
+    size: 1.15,
+    arms: [0, Math.PI],
+    arm: 2.07,
+    pool: 14,
+    low: [1, 1.15, 1],
+    head: 10.1,
+    power: 1,
+    reach: 30,
+  },
+  'lamp-park': {
+    shape: 'park',
+    size: 1,
+    arms: [0],
+    arm: 0,
+    pool: 8,
+    low: [1.4, 0.45, 0.45],
+    head: 3.6,
+    power: 0.6,
+    reach: 16,
+  },
 } as const;
 export type Kind = keyof typeof KINDS;
 export interface Lamp {
@@ -28,6 +60,24 @@ export interface Lamp {
   z: number;
   /** Which way the arm reaches, radians from +z. */
   yaw: number;
+}
+
+const WARM = [1, 0.74, 0.44] as const;
+
+/** A light for every arm of every lamp, for core: it lights road, walls, cars and people on mid and high. */
+export function heads(lamps: Lamp[]): Light[] {
+  return lamps.flatMap((lamp) => {
+    const { arms, arm, head, power, reach } = KINDS[lamp.kind];
+    return arms.map((side) => ({
+      x: lamp.x + Math.sin(lamp.yaw + side) * arm,
+      y: lamp.y + head,
+      z: lamp.z + Math.cos(lamp.yaw + side) * arm,
+      height: head,
+      colour: WARM,
+      power,
+      reach,
+    }));
+  });
 }
 
 const STEEL = '#8b9298';
@@ -148,8 +198,9 @@ export function createStreet(plain: boolean, body: THREE.Material, dark: { value
     fragmentShader: `uniform float dark;
       varying vec2 vAt;
       void main() {
-        float near = max(0.0, 1.0 - dot(vAt, vAt) * 1.18);
-        gl_FragColor = vec4(vec3(1.0, 0.68, 0.34) * near * near * dark * 0.7, 1.0);
+        // Bright under the head with a long soft tail, nothing left at the octagon's edge (0.85).
+        float fall = max(0.0, (1.0 / (1.0 + 4.0 * dot(vAt, vAt)) - 0.227) / 0.773);
+        gl_FragColor = vec4(vec3(1.0, 0.62, 0.28) * fall * dark * 0.8, 1.0);
       }`,
   });
   // Every blended pixel is paid for by a weak phone: an octagon has no dark corners, and the patch there is smaller.
@@ -203,7 +254,7 @@ export function glowing(material: THREE.Material, dark: { value: number }) {
       .replace('#include <common>', '#include <common>\nuniform float dark; varying float vGlow;')
       .replace(
         '#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.7, 1.25, 0.7) * vGlow * dark;',
+        '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(4.5, 3.0, 1.6) * vGlow * dark;',
       );
   };
   return material;
@@ -278,22 +329,7 @@ export function startLamps(ctx: Ctx, assets = 'assets/') {
     last.set(x, z);
     const near = nearest([...tiles.values()].flat(), x, z, far, low ? 250 : 700);
     street.fill(near);
-    ctx.stage.lamps?.set(
-      'street',
-      near.flatMap((l) => {
-        const k = KINDS[l.kind];
-        const height = k.shape === 'road' ? 8.8 * k.size : 3.6;
-        return k.arms.map((a) => ({
-          x: l.x + Math.sin(l.yaw + a) * k.arm,
-          y: l.y + height,
-          z: l.z + Math.cos(l.yaw + a) * k.arm,
-          height,
-          colour: [1, 0.74, 0.44] as const,
-          power: k.shape === 'road' ? 1 : 0.6,
-          reach: k.shape === 'road' ? 30 : 16,
-        }));
-      }),
-    );
+    ctx.stage.lamps?.set('street', heads(near));
     street.night();
   };
 }

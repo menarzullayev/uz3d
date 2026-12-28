@@ -22,6 +22,10 @@ const BOTH_SIDES = `#include <normal_fragment_begin>
     normal *= faceDirection;
   #endif`;
 
+/** Plants are quieter than their pictures: beside a lamp the leaves turned a glaring green. */
+const MUTED = `#include <map_fragment>
+  diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.21, 0.72, 0.07))), diffuseColor.rgb, 0.75) * 0.72;`;
+
 /** `height` is the plant's height in metres. The model must still be where it was loaded, at its own origin. */
 export function sway(model: Group, height: number) {
   model.updateMatrixWorld(true);
@@ -45,7 +49,9 @@ export function sway(model: Group, height: number) {
     for (const material of [mesh.material].flat() as Material[])
       material.onBeforeCompile = (shader) => {
         bend(shader);
-        shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', BOTH_SIDES);
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <map_fragment>', MUTED)
+          .replace('#include <normal_fragment_begin>', BOTH_SIDES);
       };
     // The shadow moves with the plant. three itself copies the leaf picture and its cut-off onto this material.
     const depth = new MeshDepthMaterial();
