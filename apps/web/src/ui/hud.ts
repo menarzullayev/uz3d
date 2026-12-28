@@ -2,7 +2,7 @@
 // code into #kmh; jobs and money are drawn by the play team.
 import { Flag, TILE } from '@uz3d/core';
 import { type Lang, translate } from '@uz3d/i18n';
-import { motorOf } from '../audio/engine.ts';
+import { motorOf, revShare } from '../audio/engine.ts';
 import type { Ctx } from '../engine/feature.ts';
 import { followTiles } from '../vehicles/tiles.ts';
 import { createChat } from './chat.ts';
@@ -35,6 +35,25 @@ const EVERY = 0.05;
 const TOLD = 8;
 
 const byId = (id: string) => document.getElementById(id)!;
+const KEYS_ALWAYS = ['help.map', 'help.chat', 'help.phone', 'help.menu'] as const;
+const KEYS_CAR = [
+  'help.drive',
+  'help.handbrake',
+  'help.keys',
+  'help.lamps',
+  'help.horn',
+  'help.foot',
+  ...KEYS_ALWAYS,
+] as const;
+const KEYS_FOOT = [
+  'help.walk',
+  'help.run',
+  'help.jump',
+  'help.car',
+  'help.door',
+  'help.clothes',
+  ...KEYS_ALWAYS,
+] as const;
 
 /** Returns what to call before every frame. */
 export function startHud(
@@ -45,12 +64,9 @@ export function startHud(
 ): (dt: number) => void {
   // the buttons wrap into two rows on a narrow phone: what hangs below them starts where they end (hud.css)
   const top = byId('top');
-  // on a computer the row is at the bottom (hud.css): then nothing has to start under it
-  new ResizeObserver(() => {
-    const box = top.getBoundingClientRect();
-    const under = box.top < innerHeight / 2 ? box.bottom + 8 : 12;
-    document.documentElement.style.setProperty('--uz-under-top', `${under}px`);
-  }).observe(top);
+  new ResizeObserver(() =>
+    document.documentElement.style.setProperty('--uz-under-top', `${top.getBoundingClientRect().bottom + 8}px`),
+  ).observe(top);
 
   const pad = byId('stick');
   const ring = byId('ring');
@@ -75,14 +91,34 @@ export function startHud(
   }
   // out of the car: no speed plate, and the pad says it walks
   let walking = false;
+  // what one does on foot (and getting out of the car) belongs at the bottom: `people` puts its buttons in the row above
+  const acts = () => byId('acts').append(...top.querySelectorAll(':scope > button:not([id])'));
+  new MutationObserver(acts).observe(top, { childList: true });
+  acts();
+  /** The keyboard's map: written when asked for, and gone at the next press. */
+  const keyMap = byId('help');
+  addEventListener('keydown', (e) => {
+    if (e.code !== 'KeyH' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (document.querySelector('dialog[open]') || (e.target instanceof Element && e.target.closest('input'))) return;
+    if (keyMap.childElementCount) return void (keyMap.textContent = '');
+    for (const key of walking ? KEYS_FOOT : KEYS_CAR) {
+      const line = keyMap.appendChild(document.createElement('p'));
+      // what stands between backticks is a key's name
+      translate(lang, key)
+        .split('`')
+        .forEach((part, i) => {
+          if (i % 2) line.appendChild(document.createElement('kbd')).textContent = part;
+          else line.append(part);
+        });
+    }
+  });
   const show = () => {
     const now = ctx.find('player')?.onFoot === true;
     if (now === walking) return;
     walking = now;
     byId('info').hidden = walking;
     byId('lamps').hidden = walking;
-    byId('help-car').hidden = walking;
-    byId('help-foot').hidden = !walking;
+    byId('help').textContent = ''; // the other list of keys, at the next H
     // of no use on foot: the driving code only greys them
     for (const id of ['car', 'paint', 'reset']) byId(id).hidden = walking;
     byId('street').hidden = walking;
@@ -295,6 +331,7 @@ export function startHud(
     } else if ((plateFor -= waited) < 0 && plate.textContent) plate.textContent = '';
     waited = 0;
     put(gear, gearText(player.speed, motorOf(player.car)));
+    speedPlate.style.setProperty('--rev', `${Math.round(revShare(player.speed, motorOf(player.car)) * 100)}%`);
     limit.hidden = !road?.speed;
     if (road?.speed) {
       put(limit, String(road.speed));

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { revShare } from '../../src/audio/engine.ts';
 import { gearText, SKY_ICONS, skyOf } from '../../src/ui/dash.ts';
 import { roadAt } from '../../src/ui/street.ts';
 
@@ -30,4 +31,12 @@ test('the limit is that of the road driven along, not of the one crossed', () =>
   ];
   assert.equal(roadAt(streets, 0, 1, 0)?.speed, 40);
   assert.equal(roadAt(streets, 1, 0, Math.PI / 2)?.speed, 70);
+});
+
+test('the turns rise in a gear, fall at the next one and never pass the red line', () => {
+  assert.ok(revShare(0, 'petrol') < 0.2);
+  assert.ok(revShare(8.9, 'petrol') > revShare(9.1, 'petrol'));
+  assert.equal(revShare(100, 'petrol'), 1);
+  assert.equal(revShare(100, 'electric'), 1);
+  assert.ok(revShare(10, 'electric') < 0.3);
 });

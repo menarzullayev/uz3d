@@ -196,6 +196,7 @@ export default {
   'help.foot': '`G`: maşinadan tuşiş va miniş',
   'hud.stick.walk': 'Yuriş: bosib turing — oldinga, çapga yoki öngga suring — buriş, pastga torting — orqaga',
   'hud.clock': 'Şahar vaqti',
+  'hud.tip': 'H: tugmalar xaritasi',
   'hud.limit': 'Tezlik çeklovi {limit}',
   'hud.sky.clear': 'Ob-havo oçiq',
   'hud.sky.night': 'Oçiq tun',

@@ -127,7 +127,7 @@ const audit = () => {
       '#map',
       '#speed',
       '#street',
-      '#lamps button',
+      '#bar button',
       '#ring',
       '#chat-log p',
       '#chat-form',
@@ -137,7 +137,7 @@ const audit = () => {
     ].flatMap((s) =>
       [...document.querySelectorAll(s)]
         .filter((e) => shown(e) && e.textContent !== undefined)
-        .map((e) => [s === '#top button' || s === '#lamps button' ? name(e) : s, e]),
+        .map((e) => [s === '#top button' || s === '#bar button' ? name(e) : s, e]),
     );
     for (let i = 0; i < areas.length; i++)
       for (let j = i + 1; j < areas.length; j++) {

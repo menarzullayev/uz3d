@@ -143,8 +143,18 @@ const ui: Feature = {
           }),
       );
     const handset = document.getElementById('phone')!;
+    let had: number | undefined;
     heard.listen(() => {
       const { ask, friends, newcomer, balance } = heard.get();
+      // money that came in makes its pill jump once
+      if (
+        had !== undefined &&
+        balance !== undefined &&
+        balance > had &&
+        !matchMedia('(prefers-reduced-motion: reduce)').matches
+      )
+        document.querySelector('#play .top')?.animate({ scale: [1, 1.15, 1] }, 250);
+      had = balance ?? had;
       // on the screen once there is somebody in it (hud.css), and it stays: passers-by must not move the row
       if (ask || friends.length) handset.setAttribute('data-new', '');
       // until the first pay the pad and the camera are all there is to press. A reconnect forgets who the player is

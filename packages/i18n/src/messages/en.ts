@@ -198,6 +198,7 @@ export default {
   'help.foot': '`G`: get out of the car and back in',
   'hud.stick.walk': 'Walking: hold to go forward, slide left or right to turn, pull down to step back',
   'hud.clock': 'City time',
+  'hud.tip': 'H: keyboard map',
   'hud.limit': 'Speed limit {limit}',
   'hud.sky.clear': 'Clear sky',
   'hud.sky.night': 'Clear night',
