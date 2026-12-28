@@ -278,10 +278,10 @@ export function raceFeature(rules: Partial<typeof RULES> = {}): GameFeature {
   /** Before the start the car stays on its place; past the line it is out. */
   function hold(r: Race, c: Racer, p: Player, now: number) {
     const b = p.body;
-    if (b.car || b.held) return;
-    // silent on the grid and then far ahead: nothing saved up is taken past the start
+    // silent on the grid and then far ahead: nothing saved up is taken past the start. On foot too: one gets back in
     b.metres = Math.min(b.metres, o.saved);
     if (now >= r.startAt - o.readyMs) b.still = true;
+    if (b.car || b.held) return;
     const g = r.track.gates[0]!;
     const ahead = (b.x - g.x) * Math.sin(g.heading) + (b.z - g.z) * Math.cos(g.heading);
     if (ahead > 0 && now >= r.gridAt + o.settleMs) return out(r, c, 'early');

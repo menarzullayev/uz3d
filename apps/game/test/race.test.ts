@@ -1,7 +1,7 @@
 // A whole race over real sockets: twenty cars, the server alone deciding who passed what and when.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { type RaceNews, type SlowFromServer, writeInput } from '@uz3d/core';
+import { Flag, type RaceNews, type SlowFromServer, writeInput } from '@uz3d/core';
 import type { GameFeature, GameServices } from '../src/feature.ts';
 import { crossing, type Finish, raceFeature, type Track } from '../src/race/index.ts';
 import { startServer } from '../src/server.ts';
@@ -54,7 +54,7 @@ async function world() {
     const [x, y, z, yaw] = welcome.spawn;
     const at = { x, y, z, yaw };
     let seq = 0;
-    const send = () => c.ws.send(writeInput({ seq: ++seq, gas: 1, steer: 0, flags: 0, ...at }));
+    const send = (flags = 0) => c.ws.send(writeInput({ seq: ++seq, gas: 1, steer: 0, flags, ...at }));
     const grid = async () => {
       const g = await until(() => news(c.slow, 'grid').at(-1), `grid for ${account}`, 8000);
       Object.assign(at, { x: g.x, y: g.y, z: g.z, yaw: g.yaw });
@@ -187,11 +187,15 @@ test('nothing saved up on the grid, no time for a jump, and no way back from far
   const silent = await w.car('silent');
   const jumper = await w.car('jumper');
   const strayer = await w.car('strayer');
+  const walker = await w.car('walker');
   try {
-    for (const c of [silent, jumper, strayer]) c.join();
-    const [mine] = await Promise.all([silent.grid(), jumper.grid(), strayer.grid()]);
-    const body = () => w.server.world.bodies.get(silent.id)!;
-    const stood = body().z;
+    for (const c of [silent, jumper, strayer, walker]) c.join();
+    const [mine, , , its] = await Promise.all([silent.grid(), jumper.grid(), strayer.grid(), walker.grid()]);
+    const body = (c: typeof silent) => w.server.world.bodies.get(c.id)!;
+    const stood = body(silent).z;
+    await sleep(100);
+    // out of the car on the grid
+    walker.send(Flag.OnFoot);
     while (Date.now() < mine.startAt + 900) {
       jumper.send();
       strayer.send();
@@ -199,11 +203,14 @@ test('nothing saved up on the grid, no time for a jump, and no way back from far
     }
     // said nothing since the grid, then a long way ahead, and again
     for (const ahead of [59, 59]) {
-      silent.at.z += ahead;
-      silent.send();
+      for (const c of [silent, walker]) {
+        c.at.z += ahead;
+        c.send();
+      }
       await sleep(100);
     }
-    assert.equal(body().z, stood);
+    assert.equal(body(silent).z, stood);
+    assert.equal(body(walker).z, its.z);
 
     // saved up by standing, then spent at once: it is taken, the time is not
     jumper.at.z += 65;
@@ -223,7 +230,7 @@ test('nothing saved up on the grid, no time for a jump, and no way back from far
     assert.ok(back.at.x === 90 && news(back.slow, 'grid').length === 0, 'not back in the race');
     back.ws.close();
   } finally {
-    for (const c of [silent, jumper, strayer]) c.ws.close();
+    for (const c of [silent, jumper, strayer, walker]) c.ws.close();
     await w.server.stop();
   }
 });
