@@ -5,7 +5,7 @@
 import type { AssetEntry } from '@uz3d/core';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { chooseTier, createStage } from '../engine/stage.ts';
+import { chooseTier, createStage, QUALITY } from '../engine/stage.ts';
 import { createLibrary } from './library.ts';
 import { lit } from './places.ts';
 import { wind } from './wind.ts';
@@ -17,7 +17,8 @@ const entries = Object.values(
   .sort((a, b) => a.code.localeCompare(b.code));
 const params = new URLSearchParams(location.search);
 const kind = params.get('kind');
-const tier = chooseTier(params);
+const asLevel = chooseTier(params);
+const { tier } = QUALITY[asLevel];
 const asked = params.get('asset') ?? '';
 const sheet = params.has('sheet');
 const level = Number(params.get('level') ?? 0);
@@ -30,11 +31,11 @@ const link = (label: string, asset: string, quality: string, current: boolean) =
   a.ariaCurrent = String(current);
   nav.append(a);
 };
-for (const quality of ['low', 'mid', 'high']) link(quality, asked, quality, quality === tier);
-link('Hammasi', '', tier, !asked);
-for (const e of entries) link(e.name.uz, e.code, tier, e.code === asked);
+for (const quality of Object.keys(QUALITY)) link(quality, asked, quality, quality === asLevel);
+link('Hammasi', '', asLevel, !asked);
+for (const e of entries) link(e.name.uz, e.code, asLevel, e.code === asked);
 
-const stage = createStage(document.getElementById('view') as HTMLCanvasElement, tier);
+const stage = createStage(document.getElementById('view') as HTMLCanvasElement, asLevel);
 const library = createLibrary(stage.renderer, '/assets/', '/basis/');
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(600, 600).rotateX(-Math.PI / 2),
