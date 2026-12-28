@@ -15,6 +15,7 @@ export default {
   'net.elsewhere.action': 'Şu yerda öynaş',
   'net.closed.title': 'Şaharga kirib bölmaydi',
   'net.closed.text': 'Bu akkaunt yopilgan yoki yoş çeklovidan ötmaydi. Jazo bölsa, sababi va ariza hisob oynasida.',
+  'net.friend.confirm': 'Havolani yuborgan odamning yonida paydo bolasizmi? U qaysi öyinçi siz ekanini köradi.',
   'net.old.title': 'Öyin yangilandi',
   'net.old.text': 'Davom etiş uçun sahifani qayta yuklang.',
   'net.old.action': 'Qayta yuklaş',

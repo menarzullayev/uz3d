@@ -30,6 +30,8 @@ export interface Identity {
   undeclared?: boolean;
   /** When the ticket was signed, Unix seconds: none without one. */
   issued?: number;
+  /** Came by a friend's link: true for the friend's account. */
+  near?(account: string): boolean;
 }
 export interface Player extends Identity {
   body: Body;

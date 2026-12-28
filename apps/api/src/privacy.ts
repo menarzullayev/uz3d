@@ -215,6 +215,12 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
         .execute(),
     ]);
     const orders = await ordersOf(q, me);
+    // the code itself is not kept, only its hash, and gone a day after
+    const links = await q
+      .selectFrom('social.invite')
+      .select(['created_at as createdAt', 'uses'])
+      .where('account_id', '=', me)
+      .execute();
     await q
       .insertInto('iam.data_request')
       .values({ account_id: me, kind: 'export', state: 'done', due_at: new Date() })
@@ -238,6 +244,7 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       .limit(10_000)
       .execute();
     return {
+      friendLinks: links,
       account,
       openings,
       identities,
@@ -378,6 +385,10 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
         .where((e) => e.or([e('expires_at', '<', days(SESSION_DAYS)), e('revoked_at', '<', days(SESSION_DAYS))]))
         .execute(),
     );
+    // an hour's link: gone a day later, used or not
+    await this.step('old friend links', () =>
+      this.db.q.deleteFrom('social.invite').where('created_at', '<', days(1)).execute(),
+    );
     // kept past erasure only while a sanction needs them
     await this.step('sign-ins of removed accounts', () =>
       sql`delete from iam.identity i using iam.account a where a.id = i.account_id and a.state = 'deleted'
@@ -506,6 +517,7 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
     if (!(await sanctioned(q, account))) await q.deleteFrom('iam.identity').where('account_id', '=', account).execute();
     await q.deleteFrom('iam.age_verification').where('account_id', '=', account).execute();
     await q.deleteFrom('iam.session').where('account_id', '=', account).execute();
+    await q.deleteFrom('social.invite').where('account_id', '=', account).execute();
     await q.deleteFrom('iam.device').where('account_id', '=', account).execute();
     await q.deleteFrom('iam.setting').where('account_id', '=', account).execute();
     await q.updateTable('social.report').set({ network: null }).where('reporter_id', '=', account).execute();
@@ -585,6 +597,7 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
         .deleteFrom('iam.block')
         .where((e) => e.or([e('account_id', '=', id), e('blocked_id', '=', id)]))
         .execute();
+      await q.deleteFrom('social.invite').where('account_id', '=', id).execute();
       await q.deleteFrom('iam.session').where('account_id', '=', id).execute();
       await q.deleteFrom('iam.age_verification').where('account_id', '=', id).execute();
       await q.deleteFrom('iam.consent').where('account_id', '=', id).execute();
