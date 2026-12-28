@@ -9,11 +9,21 @@ const PHOTO = 'uz3d.photo.';
 
 /** Where the camera works: a metro station is underground, there is nothing to take there. */
 const REACH = new Map(PLACES.filter((p) => p.kind !== 'metro').map((p) => [p.code, p.reach]));
-/** Whether a picture of a found place can be taken from here; the server still decides, by the way one looks too. */
-export const atPhotoSpot = (places: Album['places'], x: number, z: number) =>
-  places.some(
-    (p) => p.found && REACH.has(p.code) && Math.hypot(p.x - x, p.z - z) <= REACH.get(p.code)! + EXPLORE.photoExtra,
-  );
+/**
+ * What the camera can do with a found place from here: 'shoot' when the car looks at it, 'turn' when one stands by it
+ * looking away. The server decides by the same rule when the button is pressed.
+ */
+export function atPhotoSpot(places: Album['places'], x: number, z: number, yaw: number): 'shoot' | 'turn' | undefined {
+  let found: 'turn' | undefined;
+  for (const p of places) {
+    const d = Math.hypot(p.x - x, p.z - z);
+    if (!p.found || !REACH.has(p.code) || d > REACH.get(p.code)! + EXPLORE.photoExtra) continue;
+    const turn = Math.atan2(p.x - x, p.z - z) - yaw;
+    if (d <= EXPLORE.close || Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) <= EXPLORE.photoView) return 'shoot';
+    found = 'turn';
+  }
+  return found;
+}
 
 const CSS = `#album{position:fixed;right:16px;top:64px;width:min(280px,calc(100vw - 32px));max-height:calc(100vh - 220px);
 overflow:auto;background:rgba(10,30,36,.88);border-radius:10px;padding:10px 14px}#album h2{margin:0;font-size:18px}#album .shut{float:right;min-width:44px;margin:-4px -6px 0 8px}
@@ -197,7 +207,10 @@ export function createAlbum(
           }
         }
       }
-      camera.hidden = !(player && album && atPhotoSpot(album.places, player.position.x, player.position.z));
+      const spot = player && album && atPhotoSpot(album.places, player.position.x, player.position.z, player.yaw);
+      camera.hidden = !spot;
+      const words = t(spot === 'turn' ? 'play.photo.turn' : 'play.photo.shoot');
+      if (spot && camera.textContent !== words) camera.textContent = words;
       // A newcomer's story waits until it can be seen, after their first pay.
       if (panel.dataset.stage !== 'all') storyUntil = now + 15_000;
       if (story.textContent && now > storyUntil) story.textContent = '';

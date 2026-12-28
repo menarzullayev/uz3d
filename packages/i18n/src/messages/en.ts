@@ -358,6 +358,7 @@ export default {
   'play.refused.no-offer': 'That request is gone.',
   'play.refused.no-job': 'You have no active job.',
   'play.photo.shoot': 'Take a photo (`F`)',
+  'play.photo.turn': 'Face the place',
   'play.photo.taken': 'Photo added to the album: {place}.',
   'play.refused.nothing-to-shoot': 'No place you have found is in front of you. Turn to face it and try again.',
   'play.album.open': 'Album (`B`)',
