@@ -35,25 +35,6 @@ const EVERY = 0.05;
 const TOLD = 8;
 
 const byId = (id: string) => document.getElementById(id)!;
-const KEYS_ALWAYS = ['help.map', 'help.chat', 'help.phone', 'help.menu'] as const;
-const KEYS_CAR = [
-  'help.drive',
-  'help.handbrake',
-  'help.keys',
-  'help.lamps',
-  'help.horn',
-  'help.foot',
-  ...KEYS_ALWAYS,
-] as const;
-const KEYS_FOOT = [
-  'help.walk',
-  'help.run',
-  'help.jump',
-  'help.car',
-  'help.door',
-  'help.clothes',
-  ...KEYS_ALWAYS,
-] as const;
 
 /** Returns what to call before every frame. */
 export function startHud(
@@ -78,7 +59,12 @@ export function startHud(
     ring.dataset.key = 'w';
   });
   // the car's own code listens to these; here they only show what is on
-  const bits: Record<string, number> = { lights: Flag.Lights, left: Flag.Left, right: Flag.Right };
+  const bits: Record<string, number> = {
+    lights: Flag.Lights,
+    left: Flag.Left,
+    right: Flag.Right,
+    both: Flag.Left | Flag.Right,
+  };
   const lamps = [...byId('lamps').querySelectorAll('button')];
   for (const b of lamps) {
     b.addEventListener('click', (e) => {
@@ -95,22 +81,23 @@ export function startHud(
   const acts = () => byId('acts').append(...top.querySelectorAll(':scope > button:not([id])'));
   new MutationObserver(acts).observe(top, { childList: true });
   acts();
-  /** The keyboard's map: written when asked for, and gone at the next press. */
-  const keyMap = byId('help');
+  /** The keyboard's map: on F1 or the "?" button, gone at the next press or at Esc. */
+  const list = byId('help');
+  const opener = byId('keys-open');
+  const keyMap = (open: boolean) => {
+    list.hidden = !open;
+    opener.setAttribute('aria-expanded', String(open));
+    if (open) list.focus(); // so that a screen reader reads it; Space still brakes
+  };
+  opener.addEventListener('click', () => {
+    opener.blur();
+    keyMap(!!list.hidden);
+  });
   addEventListener('keydown', (e) => {
-    if (e.code !== 'KeyH' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (document.querySelector('dialog[open]') || (e.target instanceof Element && e.target.closest('input'))) return;
-    if (keyMap.childElementCount) return void (keyMap.textContent = '');
-    for (const key of walking ? KEYS_FOOT : KEYS_CAR) {
-      const line = keyMap.appendChild(document.createElement('p'));
-      // what stands between backticks is a key's name
-      translate(lang, key)
-        .split('`')
-        .forEach((part, i) => {
-          if (i % 2) line.appendChild(document.createElement('kbd')).textContent = part;
-          else line.append(part);
-        });
-    }
+    if (e.code === 'Escape') return keyMap(false);
+    if (e.code !== 'F1') return;
+    e.preventDefault(); // the browser's own help
+    if (!e.repeat && !document.querySelector('dialog[open]')) keyMap(!!list.hidden);
   });
   const show = () => {
     const now = ctx.find('player')?.onFoot === true;
@@ -118,7 +105,8 @@ export function startHud(
     walking = now;
     byId('info').hidden = walking;
     byId('lamps').hidden = walking;
-    byId('help').textContent = ''; // the other list of keys, at the next H
+    byId('help-car').hidden = walking;
+    byId('help-foot').hidden = !walking;
     // of no use on foot: the driving code only greys them
     for (const id of ['car', 'paint', 'reset']) byId(id).hidden = walking;
     byId('street').hidden = walking;
@@ -352,7 +340,9 @@ export function startHud(
     if (time.textContent !== now) time.textContent = now;
     clock.hidden = false;
     // the driving code also lights the head lamps by itself at dusk
-    for (const b of lamps)
-      if (b.dataset.lamp) b.setAttribute('aria-pressed', String((player.flags & bits[b.dataset.lamp!]) !== 0));
+    for (const b of lamps) {
+      const bit = bits[b.dataset.lamp ?? ''];
+      if (bit) b.setAttribute('aria-pressed', String((player.flags & bit) === bit));
+    }
   };
 }

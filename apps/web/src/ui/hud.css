@@ -749,12 +749,12 @@ body.uz-ready :is(#tip, #hint) {
   }
 
   #speed {
-    min-width: 112px;
-    padding: 6px 12px 10px;
+    min-width: 96px;
+    padding: 4px 10px 8px;
   }
 
   #speed b {
-    font-size: 4.3rem;
+    font-size: 4rem;
   }
 }
 
@@ -782,7 +782,7 @@ body.uz-ready :is(#tip, #hint) {
   }
 
   body > #play {
-    max-height: calc(100dvh - var(--uz-map) - 76px - var(--uz-step, 0px));
+    max-height: calc(100dvh - var(--uz-map) - 44px - var(--uz-step, 0px));
   }
 }
 
@@ -823,6 +823,10 @@ body.uz-ready :is(#tip, #hint) {
   /* said by aria-keyshortcuts, not read out again */
   #lamps [data-lamp="left"]::after {
     content: "Q" / "";
+  }
+
+  #lamps [data-lamp="both"]::after {
+    content: "0" / "";
   }
 
   #lamps [data-lamp="lights"]::after {
@@ -956,7 +960,7 @@ body.uz-ready :is(#tip, #hint) {
   }
 }
 
-/* ---- the keyboard's map, on H ---- */
+/* ---- the keyboard's map, on F1 or the "?" button ---- */
 
 #help {
   position: fixed;
@@ -971,26 +975,7 @@ body.uz-ready :is(#tip, #hint) {
   margin: 0;
   padding: 16px 20px;
   border-radius: var(--uz-r);
-  font: 500 0.93rem / 1.4 var(--uz-text);
-}
-
-#help:empty {
-  visibility: hidden;
-}
-
-#help p {
-  margin: 8px 0;
-}
-
-#help kbd {
-  display: inline-block;
-  min-width: 1.6em;
-  padding: 1px 6px;
-  border: 1px solid var(--uz-dim);
-  border-bottom-width: 3px;
-  border-radius: 4px;
-  font: 700 0.87em / 1.4 var(--uz-text);
-  text-align: center;
+  font: 500 0.93rem / 1.8 var(--uz-text);
 }
 
 #help,
@@ -1032,5 +1017,51 @@ body > #play .top {
   #speed[data-over] + #limit,
   body > #play .top {
     animation: none;
+  }
+}
+
+/* ---- what the first pictures showed ---- */
+
+/* at the right, clear of the money */
+#top {
+  left: auto;
+  right: max(12px, env(safe-area-inset-right));
+  justify-content: flex-end;
+  max-width: calc(100vw - 168px);
+}
+
+@media (max-width: 420px) {
+  #top .uz-btn {
+    width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* a button's own display would win over `hidden` */
+#bar [hidden] {
+  display: none;
+}
+
+/* `people` draws its signs as pictures of the font; talking is a word, and wider */
+#acts > button:not([hidden]) {
+  font-size: 1.3rem;
+}
+
+#acts > .uz-btn:not([hidden]) {
+  width: auto;
+  padding-inline: 12px;
+  font-size: 0.87rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #acts > .uz-btn::after {
+    content: "E" / "";
+  }
+}
+
+/* no keyboard, no map of it */
+@media (pointer: coarse) {
+  #keys-open {
+    display: none;
   }
 }
