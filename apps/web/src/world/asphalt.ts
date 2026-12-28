@@ -119,7 +119,7 @@ const ASPHALT = `
       float inLane = fract(vUv.x);
       // Where the wheels run it is darker and polished; between them drips the oil.
       float track = (1.0 - smoothstep(0.07, 0.2, abs(abs(inLane - 0.5) - 0.24))) * (1.0 - smoothstep(0.3, 1.0, pixel));
-      float oil = (1.0 - smoothstep(0.02, 0.13, abs(inLane - 0.5))) * smoothstep(0.42, 0.75, wide.b);
+      float oil = (1.0 - smoothstep(0.02, 0.13, abs(inLane - 0.5))) * smoothstep(0.42, 0.75, wide.b) * (1.0 - smoothstep(0.3, 1.0, pixel));
       tar *= 1.0 - 0.27 * track - 0.16 * oil;
       grit *= 1.0 - 0.6 * track;
       roadPolish = 0.6 * track + oil;
@@ -140,7 +140,7 @@ const ASPHALT = `
         vec2 half2 = vec2(0.6 + 0.95 * dot1(die + 1.3), 0.7 + 3.0 * dot1(die + 2.9));
         vec2 away = abs(vec2((inLane - 0.5) * 3.3, vUv.y - stretch * 19.0 - 4.0 - 11.0 * dot1(die + 4.1))) - half2;
         float edge2 = max(away.x, away.y) + 0.05 * (noise(vPlace * 4.0) - 0.5);
-        float inside = 1.0 - smoothstep(-pixel, pixel, edge2);
+        float inside = (1.0 - smoothstep(-pixel, pixel, edge2)) * (1.0 - smoothstep(0.5, 2.0, pixel));
         tar *= mix(1.0, dot1(die + 5.7) > 0.4 ? 0.68 : 1.28, inside);
         tar *= 1.0 - 0.3 * (1.0 - smoothstep(0.02, 0.02 + pixel, abs(edge2))) * (1.0 - smoothstep(0.05, 0.2, pixel));
         crack *= 1.0 - inside;
@@ -150,7 +150,7 @@ const ASPHALT = `
       if (code > 0.0 && dot1(vec2(reach, code)) > 0.55) {
         float middle = floor(lanes * dot1(vec2(reach, 9.0))) + 0.5;
         float r = length(vec2((vUv.x - middle) * 3.3, vUv.y - reach * 43.0 - 6.0 - 30.0 * dot1(vec2(3.0, reach))));
-        float lid = 1.0 - smoothstep(0.36, 0.36 + pixel, r);
+        float lid = (1.0 - smoothstep(0.36, 0.36 + pixel, r)) * (1.0 - smoothstep(0.15, 0.6, pixel));
         float rim = 1.0 - smoothstep(0.02, 0.02 + pixel, min(abs(r - 0.36), abs(r - 0.25)));
         tar = mix(tar, vec3(0.055, 0.046, 0.04) * (1.0 + 0.6 * (stones - 0.5)), lid);
         tar *= 1.0 - 0.6 * rim * (1.0 - smoothstep(0.04, 0.15, pixel));
@@ -158,9 +158,9 @@ const ASPHALT = `
       }
       // Dust and leaves along the edges. A road nothing is painted on is two lanes wide: that is its other edge.
       float side = code > 0.0 ? min(vUv.x, lanes - vUv.x) : min(vUv.x, abs(2.0 - vUv.x));
-      dust = 1.0 - smoothstep(0.03, 0.14 + 0.2 * wide.b, side);
+      dust = (1.0 - smoothstep(0.03, 0.14 + 0.2 * wide.b, side)) * (1.0 - smoothstep(0.3, 1.5, pixel));
       tar = mix(tar, vec3(0.215, 0.18, 0.132) * (0.6 + 0.8 * stones), 0.75 * dust);
-      tar = mix(tar, vec3(0.24, 0.15, 0.025), wide.a * (1.0 - smoothstep(0.1, 0.4, side)));
+      tar = mix(tar, vec3(0.24, 0.15, 0.025), wide.a * (1.0 - smoothstep(0.1, 0.4, side)) * (1.0 - smoothstep(0.1, 0.5, pixel)));
     }
     tar *= (1.0 + grit) * (1.0 - 0.5 * crack);
     diffuseColor.rgb = tar;
