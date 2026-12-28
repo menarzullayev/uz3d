@@ -84,16 +84,17 @@ logins() {
 # Neither server comes up as the superuser: a forgotten or mistyped line in `environment` shows at once. Asked with the
 # very login the server will use, so a password the database does not take is found here too.
 ordinary() {
-  for file in api.env game.env; do
+  # not `file`: that is the dump `restore` still has to name when the servers are up
+  for env in api.env game.env; do
     # the login reaches psql by its environment: every user of the computer can read the arguments of a process, and
     # reach the database's address. Name and password are hex or plain words: nothing to unescape.
-    said=$(docker run --rm --network uz3d-int --env-file "$file" --security-opt no-new-privileges uz3d-pg:18 sh -c '
+    said=$(docker run --rm --network uz3d-int --env-file "$env" --security-opt no-new-privileges uz3d-pg:18 sh -c '
       login=${DATABASE_URL#*//}
       login=${login%@*}
       PGUSER=${login%%:*} PGPASSWORD=${login#*:} \
         psql -h uz3d-db -d uz3d -Atc "select rolsuper from pg_roles where rolname = current_user"') || said=
     [ "$said" = f ] || {
-      echo "$file: the database login is a superuser's, or does not work: the servers are not started" >&2
+      echo "$env: the database login is a superuser's, or does not work: the servers are not started" >&2
       return 1
     }
   done
