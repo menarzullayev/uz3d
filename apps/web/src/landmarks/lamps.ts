@@ -187,7 +187,7 @@ export function createStreet(plain: boolean, body: THREE.Material, dark: { value
   }
   /** By day the patches are not drawn at all. */
   const night = () => {
-    pool.visible = pool.count > 0 && dark.value > 0.01;
+    pool.visible = plain && pool.count > 0 && dark.value > 0.01;
   };
   return { group, pool, fill, night };
 }
@@ -276,7 +276,24 @@ export function startLamps(ctx: Ctx, assets = 'assets/') {
     if (!stale && Math.hypot(x - last.x, z - last.y) < 5) return;
     stale = false;
     last.set(x, z);
-    street.fill(nearest([...tiles.values()].flat(), x, z, far, low ? 250 : 700));
+    const near = nearest([...tiles.values()].flat(), x, z, far, low ? 250 : 700);
+    street.fill(near);
+    ctx.stage.lamps?.set(
+      'street',
+      near.flatMap((l) => {
+        const k = KINDS[l.kind];
+        const height = k.shape === 'road' ? 8.8 * k.size : 3.6;
+        return k.arms.map((a) => ({
+          x: l.x + Math.sin(l.yaw + a) * k.arm,
+          y: l.y + height,
+          z: l.z + Math.cos(l.yaw + a) * k.arm,
+          height,
+          colour: [1, 0.74, 0.44] as const,
+          power: k.shape === 'road' ? 1 : 0.6,
+          reach: k.shape === 'road' ? 30 : 16,
+        }));
+      }),
+    );
     street.night();
   };
 }
