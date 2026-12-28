@@ -2,7 +2,11 @@
 import type { Tier } from '@uz3d/core';
 import * as THREE from 'three';
 import { createDay } from './day.ts';
+import { installFilm } from './grade.ts';
+import { createLamps, installLamps } from './lamps.ts';
+import { createPicture, type Effects } from './picture.ts';
 import { cheapShadows } from './shadow.ts';
+import { createSkylight } from './skylight.ts';
 
 export interface Quality {
   tier: Tier;
@@ -14,20 +18,54 @@ export interface Quality {
   far: number;
   pixelRatio: number;
   treeRange: number;
+  /** What the strong tiers do with the finished picture; without it the materials draw straight to the screen. */
+  effects?: Effects;
 }
-export const QUALITY: Record<Tier, Quality> = {
+/** What `?tier=` may ask for. `ultra` takes the models and pictures of `high` and spends more on the light. */
+export type Level = Tier | 'ultra';
+export const QUALITY: Record<Level, Quality> = {
   low: { tier: 'low', shadow: 1024, shadowRange: 160, shadowEvery: 3, far: 1100, pixelRatio: 1.25, treeRange: 240 },
   mid: { tier: 'mid', shadow: 2048, shadowRange: 220, shadowEvery: 1, far: 2200, pixelRatio: 2, treeRange: 900 },
-  high: { tier: 'high', shadow: 2048, shadowRange: 300, shadowEvery: 1, far: 3000, pixelRatio: 2, treeRange: 1200 },
+  high: {
+    tier: 'high',
+    shadow: 2048,
+    shadowRange: 240,
+    shadowEvery: 1,
+    far: 3000,
+    pixelRatio: 1.5,
+    treeRange: 1200,
+    effects: { corners: 9, share: 0.5, pixels: 2.1e6 },
+  },
+  ultra: {
+    tier: 'high',
+    shadow: 4096,
+    shadowRange: 300,
+    shadowEvery: 1,
+    far: 3000,
+    pixelRatio: 2,
+    treeRange: 1600,
+    effects: { corners: 16, share: 1, pixels: 8.3e6 },
+  },
 };
 /** The sky over the roofs at noon, for what is painted once and for all. */
 export const SKY = [0.66, 0.78, 0.88] as const;
 
-/** `?tier=` wins; otherwise a computer gets high, a phone with at least 6 GB gets mid, the rest low. */
-export function chooseTier(params: URLSearchParams): Tier {
+/** Graphics cards of a computer that have the strength for everything. */
+const STRONG = /\b(RTX|GTX 1[06][678]0|RX [5-9]\d00|Radeon Pro|Arc A[57]|Apple M\d)/i;
+/** The graphics card by its own name, where the browser tells it. */
+function cardOf(): string {
+  const gl = document.createElement('canvas').getContext('webgl2');
+  const told = gl?.getExtension('WEBGL_debug_renderer_info');
+  const name = gl ? String(gl.getParameter(told ? told.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : '';
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  return name;
+}
+
+/** `?tier=` wins; otherwise a computer gets high, or ultra by its card, a phone with at least 6 GB mid, the rest low. */
+export function chooseTier(params: URLSearchParams, card = cardOf): Level {
   const asked = params.get('tier');
-  if (asked && asked in QUALITY) return asked as Tier;
-  if (!matchMedia('(pointer:coarse)').matches) return 'high';
+  if (asked && asked in QUALITY) return asked as Level;
+  if (!matchMedia('(pointer:coarse)').matches) return STRONG.test(card()) ? 'ultra' : 'high';
   return ((navigator as { deviceMemory?: number }).deviceMemory ?? 4) >= 6 ? 'mid' : 'low';
 }
 
@@ -49,19 +87,32 @@ export type SurfaceOptions = Pick<
   | 'emissiveIntensity'
 >;
 export type Stage = ReturnType<typeof createStage>;
-export function createStage(canvas: HTMLCanvasElement, tier: Tier) {
-  const quality = QUALITY[tier];
-  if (tier === 'low') cheapShadows(THREE.ShaderChunk);
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+let ready = false;
+export function createStage(canvas: HTMLCanvasElement, level: Level) {
+  const quality = QUALITY[level];
+  const low = quality.tier === 'low';
+  if (!ready) {
+    ready = true;
+    installFilm(THREE);
+    if (low) cheapShadows(THREE.ShaderChunk);
+    else installLamps(THREE);
+  }
+  const { effects } = quality;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !effects, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMapping = THREE.CustomToneMapping;
   renderer.info.autoReset = false; // the shadow pass is counted too
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(60, 1, 0.3, quality.far);
   const day = createDay(scene, quality);
   const { sun } = day;
+  const picture = effects && createPicture(renderer, effects);
+  // The weak tier's simple materials know no picture of the sky: a light from above and below stands for it.
+  const skylight = low ? undefined : createSkylight(renderer, scene, day);
+  day.sky.visible = low;
+  const lamps = low ? undefined : createLamps(renderer);
   sun.castShadow = true;
   sun.shadow.mapSize.set(quality.shadow, quality.shadow);
   const r = quality.shadowRange / 2;
@@ -80,6 +131,8 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier) {
     camera,
     /** The time of day and all light of the city. */
     day,
+    /** The street lamps, whose light falls on everything; the weak tier has none and paints the light itself. */
+    lamps,
     /** Height of the ground the player is on: the shadow square lies there, also on the hills. */
     floor: 0,
     /**
@@ -88,7 +141,7 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier) {
      * Metal, glass and paint need MeshStandardMaterial and should stay small on that tier.
      */
     surface(o: SurfaceOptions): THREE.Material {
-      if (quality.tier !== 'low') return new THREE.MeshStandardMaterial(o);
+      if (!low) return new THREE.MeshStandardMaterial(o);
       const { roughness: _r, roughnessMap: _rm, normalMap: _n, normalScale: _s, ...rest } = o;
       return new THREE.MeshLambertMaterial(rest);
     },
@@ -98,8 +151,11 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier) {
       stage.resize();
     },
     resize() {
-      renderer.setPixelRatio(Math.min(devicePixelRatio, quality.pixelRatio) * sharpness);
+      const ratio = Math.min(devicePixelRatio, quality.pixelRatio);
+      const most = effects ? Math.sqrt(effects.pixels / (innerWidth * innerHeight)) : ratio;
+      renderer.setPixelRatio(Math.min(ratio, most) * sharpness);
       renderer.setSize(innerWidth, innerHeight, false);
+      picture?.resize(canvas.width, canvas.height);
       camera.aspect = innerWidth / innerHeight;
       // Held upright, the thumbs' controls cover the bottom of a touch screen: the picture moves up by about their
       // height, so that one's own car stands in the free middle.
@@ -123,7 +179,18 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier) {
       // Between two drawings the map keeps the matrix it was drawn with, so the shadows stay in their places.
       if (frames++ % quality.shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
       renderer.info.reset();
-      renderer.render(scene, camera);
+      day.time.value = performance.now() / 1000;
+      renderer.toneMappingExposure = day.exposure;
+      skylight?.();
+      lamps?.follow(
+        camera.position.x,
+        stage.floor,
+        camera.position.z,
+        3.4 * THREE.MathUtils.smoothstep(day.dark.value, 0.3, 0.8),
+      );
+      // A page that draws into parts of the screen (the sheet of models) draws straight there.
+      if (picture && !renderer.getScissorTest()) picture.render(scene, camera, day.air, day.time.value);
+      else renderer.render(scene, camera);
     },
     /** Waits until the graphics card has finished, for measuring. */
     finish() {
