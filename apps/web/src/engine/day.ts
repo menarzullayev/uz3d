@@ -130,6 +130,18 @@ float noise(vec2 p) {
   return mix(mix(hash(vec3(i, 0.0)), hash(vec3(i + vec2(1.0, 0.0), 0.0)), f.x),
     mix(hash(vec3(i + vec2(0.0, 1.0), 0.0)), hash(vec3(i + 1.0, 0.0)), f.x), f.y);
 }
+#ifdef CLOUDS
+const mat2 TURN = mat2(1.6, 1.2, -1.2, 1.6); // each octave turned, so that no grid shows
+float billows(vec2 p, int octaves) {
+  float sum = 0.0, part = 0.5;
+  for (int i = 0; i < octaves; i++) {
+    sum += part * noise(p);
+    p = TURN * p + 3.7;
+    part *= 0.5;
+  }
+  return sum;
+}
+#endif
 void main() {
   vec3 ray = normalize(vRay);
   float up = max(ray.y, 0.0);
@@ -153,13 +165,29 @@ void main() {
     if (disc > 0.0) colour = mix(colour, vec3(0.85, 0.87, 0.8) * (0.72 + 0.28 * noise(ray.xy * 420.0)), disc * dark * (1.0 - smoothstep(0.5, 0.9, cover)));
   }
   #ifdef CLOUDS
-    vec2 at = ray.xz / (up + 0.18) * 1.6 + drift;
-    float cloud = noise(at) * 0.5 + noise(at * 2.1) * 0.25 + noise(at * 4.3) * 0.125 + noise(at * 8.7) * 0.0625;
-    float thick = smoothstep(0.62 - 0.5 * cover, 0.98 - 0.5 * cover, cloud) * smoothstep(0.0, 0.16, up);
-    // Their undersides are grey, their edges take the sun.
-    vec3 lit = horizon * 1.18 + warmth * (0.3 * wide + 0.12);
-    vec3 under = mix(horizon, zenith, 0.45) * 0.85;
-    colour = mix(colour, mix(mix(lit, under, smoothstep(0.25, 1.0, thick)), horizon * 0.55, dark), thick * 0.85);
+    if (ray.y > 0.0) {
+      // Fair-weather heaps on a layer above the city, pressed together towards the horizon.
+      vec2 at = ray.xz / (up + 0.12) * 1.15 + drift;
+      vec2 bent = at + 0.35 * vec2(noise(at * 1.3 + 9.1), noise(at * 1.3 - 4.7));
+      float mass = billows(bent, OCTAVES);
+      float edge = 0.6 - 0.42 * cover;
+      float thick = smoothstep(edge, edge + 0.24, mass) * smoothstep(0.0, 0.1, up);
+      if (thick > 0.0) {
+        // How much cloud lies between here and the sun: the near side shines, the far side is grey.
+        float before = billows(bent + normalize(toSun.xz + 1e-4) * 0.16, OCTAVES / 2) * NEARLY;
+        float shade = clamp((before - edge) * 2.6 + (mass - edge) * 1.1, 0.0, 1.0);
+        vec3 lit = horizon * 0.95 + warmth * (0.42 + 0.9 * wide * wide * (1.0 - thick));
+        vec3 under = mix(horizon, zenith, 0.35) * mix(0.82, 0.55, cover);
+        vec3 heap = mix(mix(lit, under, shade), horizon * (0.5 + 0.45 * (1.0 - shade)), dark);
+        // Far heaps drown in the haze.
+        colour = mix(colour, mix(horizon, heap, smoothstep(0.02, 0.22, up)), thick * (0.92 - 0.25 * dark));
+      }
+      #if OCTAVES > 4
+      // High and thin: streaks of ice, only on a fair day.
+      float ice = smoothstep(0.5, 0.95, billows(vec2(at.x * 0.35 + at.y * 0.2, at.y * 1.5) * 0.8 + 21.0, 4));
+      colour += (horizon * 0.35 + warmth * 0.1) * ice * (1.0 - thick) * (1.0 - cover) * (1.0 - dark) * smoothstep(0.1, 0.4, up);
+      #endif
+    }
   #endif
   #ifdef AROUND
     // The eye takes the light it stands in for white: what falls into the shade is less blue than the sky it is from.
@@ -216,7 +244,11 @@ export function createDay(scene: THREE.Scene, quality: Quality) {
     'position',
     new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3),
   );
-  const clouds: Record<string, string> = quality.tier === 'low' ? {} : { CLOUDS: '' };
+  // `NEARLY` makes up for what the fewer octaves of the second look leave out.
+  const clouds: Record<string, string> =
+    quality.tier === 'low'
+      ? {}
+      : { CLOUDS: '', OCTAVES: quality.effects ? '6' : '4', NEARLY: quality.effects ? '1.07' : '1.18' };
   const over = (material: THREE.Material) => {
     const mesh = new THREE.Mesh(whole, material);
     mesh.frustumCulled = false;
