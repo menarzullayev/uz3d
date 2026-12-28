@@ -30,3 +30,10 @@ export const TOUCH_STEPS: readonly (string | undefined)[] = ['drive', 'photo'];
  */
 export const holdsBack = (free: boolean, stage: string | undefined, job: string | undefined) =>
   free && stage !== 'all' && job !== 'accepted' && job !== 'picked_up';
+
+/** The first ride says one thing, for what the car is doing now; nothing while the job's own sentence is right. */
+export function coach(metres: number, speed: number): 'gas' | 'stop' | undefined {
+  const moving = Math.abs(speed) >= 1;
+  if (metres > 40) return moving ? undefined : 'gas';
+  return moving ? 'stop' : undefined;
+}

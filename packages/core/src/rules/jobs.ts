@@ -24,6 +24,8 @@ export const JOB = {
   /** A newcomer's first ride: no longer than this, at most this share of it off the wide streets. */
   firstLong: 900,
   firstNarrow: 0.2,
+  /** The ride that is there when a newcomer arrives: to the passenger, then on to where they go, both straight ahead. */
+  welcome: { near: 60, far: 150, short: 150, long: 300 },
   /** m/s: slower than this is standing still; faster than `fast` frightens a passenger and shakes cargo. */
   stopped: 1,
   fast: 22,
@@ -40,6 +42,46 @@ export const JOB = {
   /** m/s the time limits assume. A car that cannot move that fast is in a jam, and the limit waits for it. */
   pace: 4,
 } as const;
+/**
+ * A short ride straight ahead of the car, so that a newcomer's first pay comes within a minute. Nothing where no wide
+ * street goes on that way; then work is offered as to anybody.
+ */
+export function welcomeJob(
+  kind: 'taxi' | 'delivery',
+  id: string,
+  car: Car,
+  streets: Streets,
+  random: () => number,
+  now: number,
+): Job | undefined {
+  const ahead = (from: Point, near: number, far: number) => {
+    for (let attempt = 0; attempt < 200; attempt++) {
+      const to = streets.pick(from[0], from[1], near, far, random, true);
+      if (!to) return;
+      const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
+      const straight = Math.hypot(dx, dz);
+      // Within some 25 degrees of where the car points, and not by a way round the block.
+      if (dx * Math.sin(car.yaw) + dz * Math.cos(car.yaw) < straight * 0.9) continue;
+      const way = streets.way(from, to, far * 2);
+      if (way && way.metres <= straight * 1.2 + 10) return { to, metres: way.metres };
+    }
+  };
+  const { near, far, short, long } = JOB.welcome;
+  const pickup = ahead([car.x, car.z], near, far);
+  const dropoff = pickup && ahead(pickup.to, short, long);
+  if (!pickup || !dropoff) return;
+  return {
+    ...fresh(id, car, now),
+    kind,
+    pickup: pickup.to,
+    dropoff: dropoff.to,
+    routeM: Math.round(dropoff.metres),
+    fare: round500(fareFor(kind, dropoff.metres)),
+    fragile: false,
+    legs: [{ to: dropoff.to, metres: dropoff.metres, waiting: 0 }],
+  };
+}
+
 /** A first delivery, however it is driven, arrives at least this whole, percent: it cannot be lost. */
 const FIRST_CONDITION = 50;
 /** Soums. */

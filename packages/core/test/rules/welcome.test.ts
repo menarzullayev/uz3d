@@ -1,0 +1,60 @@
+// A newcomer finds a passenger waiting straight ahead, and the next work comes after the first pay.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { JOB, streetsOf, welcomeJob } from '../../src/rules/index.ts';
+import { roads, START, town } from './town.ts';
+
+const wide = streetsOf(roads.map((r) => ({ ...r, wide: true })));
+const newcomer = () => town(undefined, undefined, { streets: wide }, []);
+const north = { x: 0, z: 0, speed: 0, yaw: 0, moved: START };
+const dice = () => {
+  let seed = 7;
+  return () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+};
+
+test('the passenger and where they go are both near and ahead', () => {
+  const random = dice();
+  for (let i = 0; i < 50; i++) {
+    const job = welcomeJob('taxi', `w${i}`, north, wide, random, START)!;
+    const [px, pz] = job.pickup;
+    const [dx, dz] = job.dropoff;
+    const reach = Math.hypot(px, pz);
+    assert.ok(reach >= JOB.welcome.near && reach <= JOB.welcome.far && pz > 0.9 * reach, `${px} ${pz}`);
+    const on = Math.hypot(dx - px, dz - pz);
+    assert.ok(on >= JOB.welcome.short && on <= JOB.welcome.long && dz - pz > 0.9 * on, `${dx} ${dz}`);
+    assert.ok(job.fare > 0);
+  }
+});
+
+test('nothing where no wide street goes on ahead', () => {
+  assert.equal(welcomeJob('taxi', 'w', north, streetsOf(roads), dice(), START), undefined);
+});
+
+test('it is there taken, without a clock, once; the next work is offered after the pay, and only once', () => {
+  const t = newcomer();
+  t.play.welcome(1, START);
+  assert.deepEqual([t.job().state, t.job().kind, t.job().secondsLeft], ['accepted', 'taxi', undefined]);
+  const first = t.sent.filter((e) => e.type === 'job').length;
+  t.play.welcome(1, START);
+  assert.equal(t.sent.filter((e) => e.type === 'job').length, first);
+  t.drive(t.job().target);
+  t.drive(t.job().target);
+  assert.equal(t.job().state, 'done');
+  assert.ok(t.job().earned! > 0);
+  t.wait(2);
+  assert.equal(t.job().state, 'done', 'the pay is read first');
+  t.wait(3);
+  assert.deepEqual([t.job().state, t.job().kind], ['offered', 'delivery']);
+  t.command('accept', 'delivery');
+  t.drive(t.job().target);
+  t.drive(t.job().target);
+  assert.equal(t.job().state, 'done');
+  t.wait(10);
+  assert.equal(t.job().state, 'done');
+});
+
+test('who has worked before is met by nothing', () => {
+  const t = town(undefined, undefined, { streets: wide }, ['taxi']);
+  t.play.welcome(1, START);
+  assert.equal(t.sent.filter((e) => e.type === 'job').length, 0);
+});

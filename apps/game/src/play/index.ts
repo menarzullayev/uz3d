@@ -83,6 +83,43 @@ export const joining = (p: Pick<Player, 'guest' | 'adult' | 'undeclared'>, saved
   undeclared: p.undeclared,
 });
 
+/** By Chorsu, on a wide street with the dome ahead: a newcomer's ride is found straight on from here. */
+const FIRST_SPOT = { x: -3694, z: -1967, yaw: -0.69 };
+/** Where a newcomer is put, once the streets are read; none on the prototype. */
+let firstSpot: [number, number, number, number] | undefined;
+
+/** The point of the streets nearest `near`, in the right-hand lane of the way that agrees with its yaw. */
+export function spotOn(
+  roads: { drive: boolean; lanes: [number, number]; line: ArrayLike<number>; y?: ArrayLike<number>; width?: number }[],
+  near: typeof FIRST_SPOT,
+): [number, number, number, number] | undefined {
+  let best = 30;
+  let spot: [number, number, number, number] | undefined;
+  for (const { drive, lanes, line, y, width = 0 } of roads) {
+    if (!drive) continue;
+    for (let i = 0; i + 3 < line.length; i += 2) {
+      const [ax, az, dx, dz] = [line[i], line[i + 1], line[i + 2] - line[i], line[i + 3] - line[i + 1]];
+      const t = Math.max(0, Math.min(1, ((near.x - ax) * dx + (near.z - az) * dz) / (dx * dx + dz * dz || 1)));
+      const [x, z] = [ax + dx * t, az + dz * t];
+      const off = Math.hypot(x - near.x, z - near.z);
+      if (off >= best) continue;
+      const forward = Math.cos(Math.atan2(dx, dz) - near.yaw) >= 0;
+      if (!lanes[forward ? 0 : 1]) continue;
+      best = off;
+      const yaw = Math.atan2(dx, dz) + (forward ? 0 : Math.PI);
+      const aside = lanes[0] && lanes[1] ? width / 4 : 0;
+      const low = y?.[i / 2] ?? 0;
+      // Set down from a little above, as at the city's own starting places.
+      const height = low + ((y?.[i / 2 + 1] ?? low) - low) * t + 0.7;
+      spot = [x - Math.cos(yaw) * aside, height, z + Math.sin(yaw) * aside, yaw];
+    }
+  }
+  return spot;
+}
+
+/** Nothing has been earned or done yet. */
+export const isNew = (saved: Saved | undefined) => !saved?.progress?.xp && !saved?.done?.length;
+
 /** Somebody whose state cannot be read is not seated: taken for a newcomer, they would start with an empty wallet. */
 async function seat(p: Player) {
   if (!rules) return;
@@ -92,6 +129,7 @@ async function seat(p: Player) {
   if (!rules.join(id, p.account, p.body, joining(p, saved))) return;
   waiting.delete(id);
   rules.command(id, { type: 'me' }, server.now());
+  rules.welcome(id, server.now());
 }
 
 const report = (e: unknown) => console.error('play: the database did not answer,', (e as Error).message);
@@ -108,12 +146,12 @@ const play: GameFeature = {
     const whole = (process.env.GAME_CITY ?? 'prototype') !== 'prototype';
     // The prototype's file is read only when it is what is shown: a server of the whole city needs none.
     const city = whole ? '' : read('city', 'prototype', 'scene.json');
+    const graph = whole
+      ? roadGraph(process.env.GAME_ROADS || path.join(assetsDir() as string, 'build/city/roads.json')).roads
+      : undefined;
+    firstSpot = graph && spotOn(graph, FIRST_SPOT);
     const streets = streetsOf(
-      whole
-        ? cityRoads(
-            roadGraph(process.env.GAME_ROADS || path.join(assetsDir() as string, 'build/city/roads.json')).roads,
-          )
-        : prototypeRoads(city),
+      graph ? cityRoads(graph) : prototypeRoads(city),
       // Some seconds at the start, so that a way costs a millisecond afterwards and fits in a tick.
       true,
     );
@@ -151,6 +189,10 @@ const play: GameFeature = {
   },
   // Free colours first: there are no rules yet while the database is down.
   mayPaint: (p, paint) => FREE_PAINTS.includes(paint) || !!rules?.mayPaint(p.body.id, paint),
+  // After `save`, so a newcomer's place wins over wherever they last drove about without working.
+  async spawn(who) {
+    return firstSpot && isNew(await saves?.load(who.account)) ? firstSpot : undefined;
+  },
   join(p) {
     waiting.set(p.body.id, p);
     return seat(p);
