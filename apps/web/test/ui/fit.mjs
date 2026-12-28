@@ -1,4 +1,4 @@
-// Every screen and window of the game on a small phone, upright (360x640) and sideways (640x360), in three languages:
+// Every screen and window of the game on a small phone, upright (320x568, 360x640) and sideways (640x360), in three languages:
 // no button under 44 px, nothing over another, nothing cut off. A browser, the servers and a throwaway database, so it
 // is run by hand, about ten minutes:
 //   pnpm --filter @uz3d/api build
@@ -178,6 +178,7 @@ try {
   browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
   const errors = [];
   for (const [w, h] of [
+    [320, 568],
     [360, 640],
     [640, 360],
   ]) {
