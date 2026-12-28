@@ -39,7 +39,7 @@ const BODY = `
   // Metres along the wall and up it; a bay and a floor are about three, a yard wall about two high.
   vec2 wall = vUv * vec2(3.0, style == YARD ? 2.0 : 3.0);
   float px = max(length(fwidth(wall)), 1e-4); // metres a pixel
-  float near = 1.0 - smoothstep(0.015, 0.06, px), mid = 1.0 - smoothstep(0.1, 0.4, px);
+  float near = 1.0 - smoothstep(0.015, 0.06, px), mid = 1.0 - smoothstep(0.1, 0.4, px), fine = 1.0 - smoothstep(0.008, 0.035, px);
   // Stones and blotches: in the blue and the alpha of the atlas's plain layer.
   float grit = texture(facades, vec3(wall / 1.3, 0.0)).b - 0.5;
   float blot = texture(facades, vec3(wall / 11.0, 0.0)).a - 0.5;
@@ -54,12 +54,12 @@ const BODY = `
       // Fired brick, buff to red, of the building's own shade.
       vec3 fired = mix(vec3(0.5, 0.33, 0.17), vec3(0.34, 0.12, 0.07), step(0.3, pick) * (1.0 - step(0.45, pick)));
       vec3 brick = mix(paint, fired, style == YARD ? 0.45 : 0.75);
-      float shade = 1.0 + 0.45 * (wallDice(vec2(floor(x), row)) - 0.5) * near;
-      paint = mix(brick * shade, mix(brick, vec3(0.62, 0.58, 0.5), 0.7), mortar * near);
+      float shade = 1.0 + 0.45 * (wallDice(vec2(floor(x), row)) - 0.5) * fine;
+      paint = mix(brick * shade, mix(brick, vec3(0.62, 0.58, 0.5), 0.7), mortar * fine);
     } else if (style == PANEL && pick < 0.6) {
       vec2 tile = wall / 0.1;
       float grout = max(step(fract(tile.x), 0.1), step(fract(tile.y), 0.1));
-      paint *= 1.0 + near * (0.22 * (wallDice(floor(tile)) - 0.5) - 0.25 * grout);
+      paint *= 1.0 + fine * (0.22 * (wallDice(floor(tile)) - 0.5) - 0.25 * grout);
     }
     // Plaster and concrete, weathered: grain, blotches and damp that climbs from the ground.
     paint *= 1.0 + 0.3 * grit * mid + 0.3 * blot;
@@ -105,7 +105,7 @@ const BODY = `
   }
 #ifdef STANDARD
   // The window stands 12 cm back: the wall above and beside it throws its shadow into it.
-  if (glass > 0.001) {
+  {
     float above = texture(facades, vec3(vUv + vec2(0.0, 0.045), style)).g;
     float beside = texture(facades, vec3(vUv - vec2(0.035, 0.0), style)).g;
     pane *= 1.0 - 0.7 * mid * max(1.0 - above, 0.7 * (1.0 - beside));
@@ -115,6 +115,12 @@ const BODY = `
   // What is lit is brighter near the lamp above; brighter than 1 glows.
   glow = lamp * lit * through * (0.55 + 1.3 * two) * (0.7 + 0.45 * clamp(at.y, 0.0, 1.0)) * glass;
 
+  // The stone plinth, and its lip.
+  if (built) {
+    float plinth = 1.0 - smoothstep(0.55 - px, 0.55 + px, wall.y);
+    colour = mix(colour, vec3(0.2, 0.18, 0.16) * (1.0 + 0.7 * grit * mid + 0.4 * blot), plinth * (1.0 - glass));
+    colour *= 1.0 + 0.35 * slab(wall, vec2(wall.x, 0.57), vec2(1.0, 0.025), px) * mid;
+  }
   if (built && style != TOWER && style != OFFICE && style != INDUSTRIAL && style != WORSHIP && vUv.y >= 0.0) {
     vec2 spot = vec2((bay.x - 0.5) * 3.0, bay.y * 3.0); // metres from the middle of the bay's floor
     // A sill under each window, and the shadow under the sill.
@@ -124,29 +130,30 @@ const BODY = `
       colour *= 1.0 - 0.4 * slab(spot, vec2(0.04, shape.y * 3.0 - 0.2), vec2(wide, 0.05), px + 0.02) * mid;
     }
     // A mahalla house: a door in some bays of the ground floor, a wooden eave over every floor.
-    if (style == HOUSE && floor(vUv.y) == 0.0 && wallDice(vec2(floor(vUv.x), building + 2.0)) < 0.2) {
+    bool doored = style == HOUSE && floor(vUv.y) == 0.0 && wallDice(vec2(floor(vUv.x), building + 2.0)) < 0.2;
+    if (doored) {
       vec3 wood = frameDie < 0.33 ? vec3(0.045, 0.1, 0.22) : frameDie < 0.66 ? vec3(0.15, 0.075, 0.03) : vec3(0.05, 0.13, 0.085);
-      float door = slab(spot, vec2(0.0, 1.1), vec2(0.56, 1.12), px);
+      float door = slab(spot, vec2(0.0, 1.1), vec2(0.56, 1.12), px) * mid;
       float panels = slab(spot, vec2(0.0, 1.55), vec2(0.36, 0.45), px) + slab(spot, vec2(0.0, 0.55), vec2(0.36, 0.3), px);
-      colour = mix(colour, frame, slab(spot, vec2(0.0, 1.13), vec2(0.64, 1.19), px));
+      colour = mix(colour, frame, slab(spot, vec2(0.0, 1.13), vec2(0.64, 1.19), px) * mid);
       colour = mix(colour, wood * (1.0 - 0.3 * panels * near + 0.6 * grit), door);
       colour = mix(colour, vec3(0.45, 0.36, 0.12), slab(spot, vec2(0.38, 1.05), vec2(0.035), px) * near);
       glow *= 1.0 - door;
       glass *= 1.0 - door;
     }
     if (style == HOUSE) {
-      float eave = smoothstep(0.925, 0.935, bay.y);
+      float eave = smoothstep(0.925, 0.935, bay.y) * mid;
       colour = mix(colour, vec3(0.13, 0.08, 0.045) * (1.0 + 0.4 * step(0.5, fract(wall.x / 0.22)) * near), eave);
-      colour *= 1.0 - 0.4 * smoothstep(0.85, 0.93, bay.y) * (1.0 - eave);
+      colour *= 1.0 - 0.4 * smoothstep(0.85, 0.93, bay.y) * (1.0 - eave) * mid;
     }
     // An air conditioner under a window here and there, with its fan, its slats and its shadow.
-    if (style != SHOP && style != PUBLIC && wallDice(id + 93.1) > 0.84) {
+    if (style != SHOP && style != PUBLIC && !doored && wallDice(id + 93.1) > 0.84) {
       vec2 box = vec2(0.62, shape.y * 3.0 - 0.52);
-      colour *= 1.0 - 0.45 * slab(spot, box + vec2(0.07, -0.12), vec2(0.4, 0.25), 0.03 + px);
+      colour *= 1.0 - 0.45 * slab(spot, box + vec2(0.07, -0.12), vec2(0.4, 0.25), 0.03 + px) * mid;
       vec3 unit = vec3(0.6, 0.61, 0.59) * (0.92 + 0.3 * blot);
       float fan = 1.0 - smoothstep(0.17, 0.17 + px, length(spot - box + vec2(0.1, 0.0)));
-      unit = mix(unit, vec3(0.1) * (1.0 + 1.6 * step(0.5, fract(wall.y * 28.0)) * near), fan);
-      float there = slab(spot, box, vec2(0.4, 0.25), px);
+      unit = mix(unit, vec3(0.1) * (1.0 + 1.6 * step(0.5, fract(wall.y * 28.0)) * (1.0 - smoothstep(0.006, 0.018, px))), fan);
+      float there = slab(spot, box, vec2(0.4, 0.25), px) * mid;
       colour = mix(colour, unit, there);
       glow *= 1.0 - there;
     }
@@ -158,12 +165,6 @@ const BODY = `
       colour = mix(colour, vec3(0.2, 0.22, 0.23) * (1.0 + 9.0 * clamp(off, -0.055, 0.055)), pipe);
       glow *= 1.0 - pipe;
     }
-  }
-  // The stone plinth, and its lip.
-  if (built) {
-    float plinth = 1.0 - smoothstep(0.55 - px, 0.55 + px, wall.y);
-    colour = mix(colour, vec3(0.2, 0.18, 0.16) * (1.0 + 0.7 * grit * mid + 0.4 * blot), plinth * (1.0 - glass));
-    colour *= 1.0 + 0.35 * slab(wall, vec2(wall.x, 0.57), vec2(1.0, 0.025), px) * mid;
   }
   diffuseColor.rgb = colour;`;
 
