@@ -17,5 +17,5 @@ test('twelve views, each with what its camera needs', () => {
     assert.equal(numbers(v.eye, 3) && numbers(v.aim, 3), v.mode === 'free', v.id);
   }
   assert.ok(numbers(spec.size, 2));
-  for (const hour of Object.values(spec.hours)) assert.ok(hour >= 0 && hour < 24);
+  for (const hour of Object.values(spec.hours)) assert.ok(Number.isFinite(hour) && hour >= 0 && hour < 24);
 });
