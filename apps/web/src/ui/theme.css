@@ -13,7 +13,7 @@
   /* lies over the game: the city shows through, the words stay readable over a white wall at noon */
   --uz-panel: rgb(8 12 24 / 62%);
   --uz-rim: rgb(255 255 255 / 10%);
-  --uz-blur: blur(14px);
+  --uz-blur: blur(14px) brightness(0.7);
   --uz-raise: #22335f;
   --uz-on: #f2f6fc;
   --uz-dim: #a9b8d8;
