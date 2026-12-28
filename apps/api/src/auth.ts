@@ -22,7 +22,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { network } from '@uz3d/game/network';
-import { signingKey, signTicket, TICKET_SECONDS } from '@uz3d/game/ticket';
+import { nearMark, signingKey, signTicket, TICKET_SECONDS } from '@uz3d/game/ticket';
 import type { FastifyRequest } from 'fastify';
 import { type Kysely, sql } from 'kysely';
 import { z } from 'zod';
@@ -393,13 +393,51 @@ export class Auth {
     return this.describe(await this.profile(s.account));
   }
 
-  /** A short pass for the game server, good for one entry. */
-  async ticket(s: Session): Promise<{ ticket: string; expiresIn: number; guest: boolean }> {
+  /** A code for a link that puts one friend beside its maker: once, within the hour, between adults. */
+  async invite(s: Session): Promise<{ code: string; expiresIn: number }> {
+    const p = await this.profile(s.account);
+    if (this.describe(p).age !== 'adult') throw new ForbiddenException('adults only');
+    if (await activeSanction(this.db.q, s.account)) throw new ForbiddenException('suspended');
+    const code = randomBytes(16).toString('base64url');
+    await this.db.q
+      .insertInto('social.invite')
+      .values({ account_id: s.account, code: hash(code), channel: 'link' })
+      .execute();
+    return { code, expiresIn: INVITE_HOUR };
+  }
+
+  /**
+   * Spends a link's code: whose side to appear at. Where a block is in the way the code is spent all the same, for
+   * nobody: a refusal that left it unspent would let a second account find out who blocks whom.
+   */
+  // shortcut: spent with the ticket, so a join refused or cut right after needs a new link; spend it from the game
+  // server if that happens in practice
+  private async spend(account: string, code: string): Promise<string | undefined> {
+    const used = await sql<{ host: string }>`update social.invite i set uses = 1, updated_at = now()
+      where i.code = ${hash(code)} and i.uses = 0 and i.account_id <> ${account}
+        and i.created_at > now() - make_interval(secs => ${INVITE_HOUR})
+        and exists (select from iam.account a where a.id = i.account_id and a.state in ('guest', 'active'))
+      returning case when exists (select from iam.block b
+        where (b.account_id, b.blocked_id) in ((i.account_id, ${account}), (${account}, i.account_id)))
+        then gen_random_uuid() else i.account_id end as host`.execute(this.db.q);
+    return used.rows[0]?.host;
+  }
+
+  /**
+   * A short pass for the game server, good for one entry. `friend`: a link's code, asked with until the answer is not
+   * `age`: the link waits while the newcomer says their date of birth.
+   */
+  async ticket(
+    s: Session,
+    friend?: string,
+  ): Promise<{ ticket: string; expiresIn: number; guest: boolean; friend?: 'near' | 'gone' | 'age' }> {
     if (!this.key || !this.codes) throw new ServiceUnavailableException('login to the game is off: no ticket key');
     const p = await this.profile(s.account);
     if (p.years !== null && p.years < YOUNGEST) throw new ForbiddenException('too young');
     if (await activeSanction(this.db.q, s.account)) throw new ForbiddenException('suspended');
     const { age, declared } = this.describe(p);
+    const near = friend && age === 'adult' ? await this.spend(s.account, friend) : undefined;
+    const id = randomUUID();
     const ticket = signTicket(
       {
         account: s.account,
@@ -411,12 +449,14 @@ export class Auth {
         guest: p.state === 'guest',
         age,
         declared,
-        id: randomUUID(),
+        id,
+        ...(near && { near: nearMark(id, near) }),
         expires: Math.floor(Date.now() / 1000) + TICKET_SECONDS,
       },
       this.key,
     );
-    return { ticket, expiresIn: TICKET_SECONDS, guest: p.state === 'guest' };
+    const said = friend ? { friend: near ? ('near' as const) : declared ? ('gone' as const) : ('age' as const) } : {};
+    return { ticket, expiresIn: TICKET_SECONDS, guest: p.state === 'guest', ...said };
   }
 }
 
@@ -437,6 +477,9 @@ export const Current = createParamDecorator(
 
 const TEN_MINUTES = 600_000;
 const BIRTH = z.strictObject({ birthDate: z.iso.date() });
+const TICKET = z.strictObject({ friend: z.string().max(40).optional() }).optional();
+/** Seconds a friend's link lives. */
+const INVITE_HOUR = 3600;
 const SIGN_IN = z.strictObject({
   idToken: z.string().min(1).max(8192),
   /** The client gave the provider the SHA-256 of this as `nonce`: a token seen elsewhere is useless without it. */
@@ -453,6 +496,9 @@ export function ownPage(req: FastifyRequest): void {
 @Controller()
 export class AuthController {
   /** Per network, generous because mobile operators put many phones behind one address. */
+  private readonly invites = new Limit(10, TEN_MINUTES);
+  /** Accounts cost nothing, so the links of one network are counted too. */
+  private readonly invitesByNet = new Limit(100, TEN_MINUTES);
   private readonly guests = new Limit(Number(process.env.API_GUEST_LIMIT ?? 30), TEN_MINUTES);
   /** One subscriber can hold a whole IPv6 /48 of 65536 networks, so that is limited too. IPv4 never reaches it. */
   private readonly wide = new Limit(10 * Number(process.env.API_GUEST_LIMIT ?? 30), TEN_MINUTES);
@@ -518,7 +564,16 @@ export class AuthController {
   @Post('game/ticket')
   @Header('Cache-Control', 'no-store')
   @UseGuards(SessionGuard)
-  ticket(@Current() session: Session) {
-    return this.auth.ticket(session);
+  ticket(@Current() session: Session, @Body({ schema: TICKET }) body: z.infer<typeof TICKET>) {
+    return this.auth.ticket(session, body?.friend);
+  }
+
+  @Post('game/invite')
+  @Header('Cache-Control', 'no-store')
+  @UseGuards(SessionGuard)
+  invite(@Current() session: Session, @Req() req: FastifyRequest) {
+    if (!(this.invites.take(session.account) && this.invitesByNet.take(network(req.ip))))
+      throw new HttpException('too many links', 429);
+    return this.auth.invite(session);
   }
 }

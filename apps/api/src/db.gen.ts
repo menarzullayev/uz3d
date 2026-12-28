@@ -3194,4 +3194,4 @@ export interface DB {
 }
 
 /** The migration these types were made from. */
-export const SCHEMA = '0016_report_queue';
+export const SCHEMA = '0017_friend_link';
