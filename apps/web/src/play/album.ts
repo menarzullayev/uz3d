@@ -209,9 +209,7 @@ export function createAlbum(
       }
       const spot = player && album && atPhotoSpot(album.places, player.position.x, player.position.z, player.yaw);
       camera.hidden = !spot;
-      const turn = t('play.photo.turn');
-      // The usual words until `ui` has these.
-      const words = spot === 'turn' && turn !== 'play.photo.turn' ? turn : t('play.photo.shoot');
+      const words = t(spot === 'turn' ? 'play.photo.turn' : 'play.photo.shoot');
       if (spot && camera.textContent !== words) camera.textContent = words;
       // A newcomer's story waits until it can be seen, after their first pay.
       if (panel.dataset.stage !== 'all') storyUntil = now + 15_000;

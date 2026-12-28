@@ -359,6 +359,7 @@ export default {
   'play.refused.no-offer': 'Этого заказа больше нет.',
   'play.refused.no-job': 'Нет активного заказа.',
   'play.photo.shoot': 'Сфотографировать (`F`)',
+  'play.photo.turn': 'Повернитесь к месту',
   'play.photo.taken': 'Снимок добавлен в альбом: {place}.',
   'play.refused.nothing-to-shoot': 'Перед вами нет открытого места. Повернитесь к нему и попробуйте ещё раз.',
   'play.album.open': 'Альбом (`B`)',

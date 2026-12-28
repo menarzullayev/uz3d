@@ -356,6 +356,7 @@ export default {
   'play.refused.no-offer': 'Bu buyurtma endi yöq.',
   'play.refused.no-job': 'Faol buyurtma yöq.',
   'play.photo.shoot': 'Rasmga oliş (`F`)',
+  'play.photo.turn': 'Rasm uçun joyga qarang',
   'play.photo.taken': 'Rasm albomga qöşildi: {place}.',
   'play.refused.nothing-to-shoot': 'Oldingizda oçilgan joy yöq. Maşinani joyga qaratib, yana urining.',
   'play.album.open': 'Albom (`B`)',
