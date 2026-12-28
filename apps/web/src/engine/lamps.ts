@@ -1,6 +1,6 @@
 // The lamps of the city as light: thousands of them for the price of one. Those around the player are drawn into two
 // small maps seen from above: how much light falls on the ground in each place, and from where it comes on the whole.
-// Every material of the strong tiers reads them as one more lamp of its own, so that roads shine wet under them,
+// Every material reads them as one more lamp of its own, so that roads shine wet under them,
 // walls are lit beside them, and cars and people walk from one light into the next.
 import * as THREE from 'three';
 import { LIT, shared, type Three } from './shared.ts';
@@ -91,12 +91,26 @@ export const lampUniforms = {
   lampMiddle: { value: shared(new THREE.Vector4()) },
 };
 
+/**
+ * The weak tier's: one look into one map. What faces up takes all of the light, walls half of it, whichever way they
+ * look; nothing shines back.
+ */
+const PLAIN = `
+if (lampBox.w > 0.0) {
+  vec3 lampAt = (vec4(geometryPosition, 1.0) * viewMatrix).xyz + cameraPosition;
+  vec2 lampUv = (lampAt.xz - lampMiddle.xz) / lampBox.x + 0.5;
+  if (max(abs(lampUv.x - 0.5), abs(lampUv.y - 0.5)) < 0.5)
+    reflectedLight.directDiffuse += texture2D(lampLight, lampUv).rgb * diffuseColor.rgb * RECIPROCAL_PI * lampBox.w
+      * (0.75 + 0.25 * (vec4(geometryNormal, 0.0) * viewMatrix).y) * (1.0 - smoothstep(4.5, 11.0, lampAt.y - lampMiddle.y));
+}
+`;
+
 /** Changes three's own shaders, before the first material is compiled. */
-export function installLamps({ ShaderChunk, ShaderLib }: Three) {
+export function installLamps({ ShaderChunk, ShaderLib }: Three, plain = false) {
   const chunks = ShaderChunk as unknown as Record<string, string>;
   chunks.lights_pars_begin += `
 ${HEAD}`;
-  chunks.lights_fragment_begin += BODY;
+  chunks.lights_fragment_begin += plain ? PLAIN : BODY;
   for (const name of LIT) Object.assign(ShaderLib[name].uniforms, lampUniforms);
 }
 
