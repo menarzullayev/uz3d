@@ -25,21 +25,21 @@ html {
   touch-action: none;
 }
 
-/* Every button on the page, the other teams' too, is a small street sign. */
+/* Every button on the page, the other teams' too, is a small dark panel. */
 button {
   min-height: 40px;
   padding: 8px 14px;
   border: 2px solid transparent;
   border-radius: 9px;
-  background: var(--uz-sign);
-  box-shadow: inset 0 0 0 1.5px var(--uz-cotton);
-  color: var(--uz-cotton);
-  font: 600 1.1rem / 1.1 var(--uz-figures);
+  background: var(--uz-panel);
+  box-shadow: inset 0 0 0 1px var(--uz-edge);
+  color: var(--uz-on);
+  font: 600 0.9375rem / 1.2 var(--uz-text);
   cursor: pointer;
 }
 
 button:focus-visible {
-  outline: 3px solid var(--uz-apricot);
+  outline: 3px solid var(--uz-accent);
   outline-offset: 2px;
 }
 
@@ -135,9 +135,9 @@ body > #play .toast {
   bottom: calc(max(12px, env(safe-area-inset-bottom)) + 4rem);
   width: 128px;
   height: 128px;
-  border: 2px solid var(--uz-cotton);
+  border: 2px solid var(--uz-edge);
   border-radius: 14px;
-  background: var(--uz-sign);
+  background: var(--uz-panel);
   box-shadow: var(--uz-lift);
   pointer-events: none;
 }
@@ -203,12 +203,12 @@ body > #play .toast {
   width: 132px;
   margin: 0;
   padding: 3px 6px;
-  border: 2px solid var(--uz-cotton);
+  border: 2px solid var(--uz-edge);
   border-radius: 6px;
-  background: var(--uz-sign);
+  background: var(--uz-panel);
   box-shadow: var(--uz-lift);
   color: #fff;
-  font: 600 1rem / 1.15 var(--uz-figures);
+  font: 600 1rem / 1.15 var(--uz-text);
   text-align: center;
   overflow-wrap: anywhere;
   pointer-events: none;
@@ -248,8 +248,8 @@ body > #play .toast {
   margin: 0;
   padding: 1px 6px;
   border-radius: 5px;
-  background: rgb(13 27 54 / 80%);
-  font: 600 1rem / 1.3 var(--uz-figures);
+  background: var(--uz-panel);
+  font: 600 1rem / 1.3 var(--uz-text);
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
@@ -284,7 +284,7 @@ body > #play .toast {
   bottom: 12px;
   padding: 10px 14px;
   border-radius: 9px;
-  background: rgb(13 27 54 / 80%);
+  background: var(--uz-panel);
   font-size: 0.87rem;
   pointer-events: none;
 }
@@ -314,14 +314,14 @@ body > #play .toast {
   width: 136px;
   height: 136px;
   translate: -50% -50%;
-  border: 2px solid var(--uz-cotton);
+  border: 2px solid var(--uz-edge);
   border-radius: 50%;
-  background: rgb(13 27 54 / 45%);
+  background: rgb(11 22 48 / 45%);
   pointer-events: none;
 }
 
 #stick.held #ring {
-  border-color: var(--uz-apricot);
+  border-color: var(--uz-accent);
 }
 
 #ring b {
@@ -355,7 +355,7 @@ body > #play .toast {
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  background: var(--uz-cotton);
+  background: var(--uz-on);
   box-shadow: var(--uz-lift);
 }
 
@@ -366,7 +366,7 @@ body > #play .toast {
   max-width: calc(100% - 170px); /* large text wraps beside the map, not over it */
   padding: 6px 10px;
   border-radius: 9px;
-  background: rgb(13 27 54 / 80%);
+  background: var(--uz-panel);
   font: 500 0.93rem / 1.3 var(--uz-text);
   pointer-events: none;
 }
@@ -414,8 +414,8 @@ body > #play .toast {
 }
 
 #lamps [aria-pressed="true"] {
-  background: var(--uz-apricot);
-  color: var(--uz-ink);
+  background: var(--uz-accent);
+  color: var(--uz-on-accent);
 }
 
 /* a small phone held sideways: a smaller map keeps clear of the ring */
@@ -499,9 +499,9 @@ body > #play .toast {
   max-width: calc(100% - 24px);
   margin: 0;
   padding: 8px 14px;
-  border: 2px solid var(--uz-apricot);
+  border: 2px solid var(--uz-gold);
   border-radius: 9px;
-  background: var(--uz-sign);
+  background: var(--uz-panel);
   font: 600 1rem / 1.3 var(--uz-text);
   text-align: center;
   pointer-events: none;
@@ -570,7 +570,7 @@ body > #play .toast {
 /* nothing shows through between the lines of an open window */
 #chat[data-open] #chat-log:not(:empty) {
   border-radius: 9px;
-  background: rgb(13 27 54 / 92%);
+  background: rgb(11 22 48 / 92%);
 }
 
 #chat-log p {
@@ -578,7 +578,7 @@ body > #play .toast {
   align-self: flex-start;
   margin: 0;
   border-radius: 9px;
-  background: rgb(13 27 54); /* solid: the play panel may lie under it */
+  background: var(--uz-surface); /* solid: the play panel may lie under it */
   color: #fff;
   font: 500 0.9rem / 1.3 var(--uz-text);
   overflow-wrap: anywhere;
@@ -605,7 +605,7 @@ body > #play .toast {
 /* one's own, on the other side: no name can imitate that */
 #chat-log p[data-mine] {
   align-self: flex-end;
-  background: var(--uz-sign);
+  background: var(--uz-raise);
 }
 
 /* gone from sight after a while, and back while one is writing; a screen reader is not told twice */
@@ -637,9 +637,9 @@ body > #play .toast {
 
 #chat-count {
   color: #fff;
-  font: 600 0.85rem / 1 var(--uz-figures);
+  font: 600 0.85rem / 1 var(--uz-text);
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 0 4px var(--uz-ink);
+  text-shadow: 0 0 4px var(--uz-halo);
 }
 
 #chat-count:empty {
@@ -650,9 +650,9 @@ body > #play .toast {
 #chat-note {
   align-self: flex-start;
   padding: 8px 12px;
-  border: 2px solid var(--uz-apricot);
+  border: 2px solid var(--uz-gold);
   border-radius: 9px;
-  background: var(--uz-sign);
+  background: var(--uz-panel);
   color: #fff;
   font: 600 0.9rem / 1.3 var(--uz-text);
   pointer-events: auto;
@@ -677,14 +677,13 @@ body > #play .toast {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: var(--uz-sign);
-  box-shadow:
-    inset 0 0 0 10px var(--uz-sign),
-    inset 0 0 0 13px var(--uz-cotton);
+  background:
+    var(--uz-ikat) top repeat-x,
+    var(--uz-surface);
   align-content: center;
   gap: var(--uz-gap);
   color: #fff;
-  font: 600 1.25rem / 1.3 var(--uz-figures);
+  font: 600 1.25rem / 1.3 var(--uz-text);
   text-align: center;
 }
 
@@ -701,7 +700,7 @@ body > #play .toast {
 #wait progress {
   width: min(240px, 70vw);
   height: 12px;
-  accent-color: var(--uz-apricot);
+  accent-color: var(--uz-accent);
 }
 
 #wait[hidden] {
