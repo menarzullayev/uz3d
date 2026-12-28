@@ -45,7 +45,7 @@ case "$*" in
   "exec uz3d-gate node /deploy/gate.mjs ask") [ -f ${unix(dir)}/shut ] && { echo "tunnel check: nope"; exit 1; }
     echo open ;;
   "exec uz3d-tunnel cloudflared tunnel --metrics localhost:2000 ready") [ -f ${unix(dir)}/unreached ] && exit 1 ;;
-  "logs uz3d-game") echo "traffic: 200 cars" ;;
+  "logs uz3d-game") echo "traffic: 200 cars"; cat ${unix(dir)}/said 2>/dev/null ;;
   # a dump that does not restore, anywhere or only into the running database
   *"uz3d-drill pg_restore"*) grep -q broken && exit 1 ;;
   *"uz3d-db pg_restore"*) grep -q sick && exit 1 ;;
@@ -180,9 +180,22 @@ test('an update that does not answer is taken back, and the command fails', (t) 
   const s = server(t);
   s.run('up', 'aaa');
   s.bad('bbb');
+  for (const line of ['the traffic has failed: no room', 'feature traffic failed: out of memory', 'port 4500'])
+    s.make('said', line);
   const r = s.run('up', 'bbb');
   assert.equal(r.code, 1, r.text);
   assert.deepEqual([s.read('current'), s.running()], ['aaa', 'aaa']);
+  // the game's last failure is the last line of all
+  assert.match(r.text.trimEnd().split('\n').at(-1), /^bbb did not go up: feature traffic failed: out of memory$/);
+});
+
+test('the game server and the load run get the memory the whole city needs', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  s.run('load', '5');
+  const calls = s.calls();
+  assert.match(calls, /docker run -d --name uz3d-game .*--memory 5g .* node --max-old-space-size=2560 apps/);
+  assert.match(calls, /docker run --rm --name uz3d-load .*--memory 5g .*--env NODE_OPTIONS=--max-old-space-size=2560 /);
 });
 
 test('a version whose own script is at fault is undone with the script of the version before', (t) => {
