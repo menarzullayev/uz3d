@@ -108,7 +108,7 @@ if ( vHas.x > .5 ) {
   if ( on_ >= 16 && uNight > .25 ) on_ |= 1;
   // the drawn colour is brightest in the middle of a lamp, and so is its light
   float core = .4 + 2. * diffuseColor.r;
-  if ( lamp == 2. ) totalEmissiveRadiance += vec3( 1., 0., .004 ) * core * ( ( on_ & 2 ) != 0 ? mix( 1.6, 2., uNight ) : ( on_ & 1 ) != 0 ? .8 * uNight : 0. );
+  if ( lamp == 2. ) totalEmissiveRadiance += vec3( 1., 0., .004 ) * core * ( ( on_ & 2 ) != 0 ? mix( 2.6, 4.5, uNight ) : ( on_ & 1 ) != 0 ? .8 * uNight : 0. );
   if ( lamp == 3. && ( on_ & ( vBody.x > 0. ? 4 : 8 ) ) != 0 ) totalEmissiveRadiance += vec3( 1., .22, 0. ) * core * mix( 1.4, 2., uNight );
 } else if ( lamp > 1.5 ) totalEmissiveRadiance += diffuseColor.rgb * .35;
 `;
