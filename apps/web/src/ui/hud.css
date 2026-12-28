@@ -744,10 +744,6 @@ body.uz-ready :is(#tip, #hint) {
 }
 
 @media (orientation: portrait) and (pointer: coarse) {
-  #info {
-    bottom: calc(244px + env(safe-area-inset-bottom));
-  }
-
   #speed {
     min-width: 96px;
     padding: 4px 10px 8px;
@@ -1065,5 +1061,46 @@ body > #play .top {
 @media (pointer: coarse) {
   #keys-open {
     display: none;
+  }
+}
+
+/* a switched-on lamp: the whole sign lit, stronger than the glass of the bar's other buttons */
+#bar button[aria-pressed="true"] {
+  border-color: var(--uz-accent);
+  background: var(--uz-accent);
+  color: var(--uz-on-accent);
+}
+
+#deck {
+  display: contents;
+}
+
+/* a phone held upright: above the map and the pad stands the bar, and on it the dashboard */
+@media (orientation: portrait) and (pointer: coarse) {
+  #deck {
+    position: fixed;
+    right: 12px;
+    bottom: calc(var(--uz-bottom) + var(--uz-map) + 56px);
+    left: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  #deck > #info,
+  #deck > #bar {
+    position: static;
+    max-width: none;
+  }
+
+  #deck button {
+    pointer-events: auto;
+  }
+
+  /* the card ends above the two */
+  body > #play {
+    max-height: calc(100dvh - var(--uz-map) - 260px - var(--uz-step, 0px));
   }
 }
