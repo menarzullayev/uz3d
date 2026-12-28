@@ -1,6 +1,7 @@
 // The weather everybody shares: how the sky, the haze and the ground follow what the server says, and what falls.
 import type { Weather } from '@uz3d/core';
 import * as THREE from 'three';
+import { lampUniforms } from './lamps.ts';
 import { airUniforms } from './shared.ts';
 import type { Quality } from './stage.ts';
 
@@ -50,9 +51,9 @@ export function createWeather() {
 /** Side of the box around the eye in which it falls, metres. */
 const BOX = 34;
 const MANY = { low: 1200, mid: 4000, high: 11000 } as const;
-const VERTEX = (lamps: boolean) => `attribute vec3 seed;
+const VERTEX = `attribute vec3 seed;
 uniform vec4 air, falling; uniform vec3 sky; uniform float snowing;
-${lamps ? 'uniform sampler2D lampLight; uniform vec4 lampBox, lampMiddle;' : ''}
+uniform sampler2D lampLight; uniform vec4 lampBox, lampMiddle;
 varying vec2 vAt; varying vec4 vTint;
 void main() {
   float t = air.w;
@@ -70,12 +71,8 @@ void main() {
   seen += side * position.x * wide + mix(way, normalize(cross(side, seen / far)), snowing) * position.y * mix(0.3, wide, snowing);
   vAt = position.xy;
   vec3 light = sky * mix(1.35, 1.25, snowing);
-  ${
-    lamps
-      ? `vec2 uv = (at.xz - lampMiddle.xz) / lampBox.x + 0.5;
-  light += texture2D(lampLight, uv).rgb * lampBox.w * mix(0.5, 0.35, snowing) * (1.0 - smoothstep(5.0, 12.0, at.y - lampMiddle.y));`
-      : ''
-  }
+  vec2 uv = (at.xz - lampMiddle.xz) / lampBox.x + 0.5;
+  light += texture2D(lampLight, uv).rgb * lampBox.w * mix(0.5, 0.35, snowing) * (1.0 - smoothstep(5.0, 12.0, at.y - lampMiddle.y));
   float much = mix(falling.x, falling.y, snowing);
   // Not in the eye, nor in the cabin around it.
   float here = step(seed.z * 0.999 + 0.001 * seed.x, much) * smoothstep(1.6, 2.6, far) * (1.0 - smoothstep(12.0, 17.0, far));
@@ -91,7 +88,7 @@ void main() {
 }`;
 
 /** Drops and flakes around the eye: one draw call each, only while they fall. `sky` is the light they stand in. */
-export function createFall(tier: Quality['tier'], lamps: Record<string, THREE.IUniform>, sky: THREE.Color) {
+export function createFall(tier: Quality['tier'], sky: THREE.Color) {
   const count = MANY[tier];
   const geometry = new THREE.InstancedBufferGeometry();
   geometry.setAttribute('position', new THREE.PlaneGeometry(2, 2).getAttribute('position'));
@@ -104,8 +101,8 @@ export function createFall(tier: Quality['tier'], lamps: Record<string, THREE.IU
     const mesh = new THREE.Mesh(
       geometry,
       new THREE.ShaderMaterial({
-        uniforms: { ...airUniforms, ...lamps, sky: { value: sky }, snowing: { value: snowing } },
-        vertexShader: VERTEX(tier !== 'low'),
+        uniforms: { ...airUniforms, ...lampUniforms, sky: { value: sky }, snowing: { value: snowing } },
+        vertexShader: VERTEX,
         fragmentShader: FRAGMENT,
         transparent: true,
         depthWrite: false,

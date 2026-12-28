@@ -3,7 +3,7 @@ import type { Tier } from '@uz3d/core';
 import * as THREE from 'three';
 import { createDay } from './day.ts';
 import { installFilm } from './grade.ts';
-import { createLamps, installLamps, lampUniforms } from './lamps.ts';
+import { createLamps, installLamps } from './lamps.ts';
 import { createPicture, type Effects } from './picture.ts';
 import { cheapShadows } from './shadow.ts';
 import { installAir } from './shared.ts';
@@ -98,7 +98,7 @@ export function createStage(canvas: HTMLCanvasElement, level: Level) {
     installFilm(THREE);
     installAir(THREE);
     if (low) cheapShadows(THREE.ShaderChunk);
-    else installLamps(THREE);
+    installLamps(THREE, low);
   }
   const { effects } = quality;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !effects, powerPreference: 'high-performance' });
@@ -115,8 +115,8 @@ export function createStage(canvas: HTMLCanvasElement, level: Level) {
   // The weak tier's simple materials know no picture of the sky: a light from above and below stands for it.
   const skylight = low ? undefined : createSkylight(renderer, scene, day);
   day.sky.visible = low;
-  const lamps = low ? undefined : createLamps(renderer);
-  const falling = createFall(quality.tier, low ? {} : lampUniforms, day.air.sky);
+  const lamps = createLamps(renderer, low);
+  const falling = createFall(quality.tier, day.air.sky);
   scene.add(falling.group);
   sun.castShadow = true;
   sun.shadow.mapSize.set(quality.shadow, quality.shadow);
@@ -143,7 +143,7 @@ export function createStage(canvas: HTMLCanvasElement, level: Level) {
     camera,
     /** The time of day and all light of the city. */
     day,
-    /** The street lamps, whose light falls on everything; the weak tier has none and paints the light itself. */
+    /** The street lamps, whose light falls on everything. */
     lamps,
     /** Height of the ground the player is on: the shadow square lies there, also on the hills. */
     floor: 0,
@@ -199,7 +199,7 @@ export function createStage(canvas: HTMLCanvasElement, level: Level) {
       falling.show(day.weather);
       renderer.toneMappingExposure = day.exposure;
       skylight?.();
-      lamps?.follow(
+      lamps.follow(
         camera.position.x,
         stage.floor,
         camera.position.z,

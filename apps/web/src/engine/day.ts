@@ -46,8 +46,8 @@ const LOOKS: [number, Look][] = [
     -0.2,
     {
       // A million people's lamps under the haze: the sky of a big city is never black, nor blue.
-      horizon: [0.072, 0.064, 0.082],
-      zenith: [0.01, 0.014, 0.034],
+      horizon: [0.084, 0.075, 0.09],
+      zenith: [0.016, 0.02, 0.04],
       above: [0.5, 0.54, 0.76],
       below: [0.4, 0.32, 0.24],
       glow: 0.52,
@@ -349,10 +349,10 @@ export function createDay(scene: THREE.Scene, quality: Quality) {
         sun.intensity = 4.4 * smoothstep(toSun.y, -0.03, 0.3) * veil;
       } else {
         sun.color.setRGB(0.6, 0.72, 1);
-        sun.intensity = 0.34 * smoothstep(-toSun.y, 0.03, 0.25) * veil;
+        sun.intensity = 0.42 * smoothstep(-toSun.y, 0.03, 0.25) * veil;
       }
       warmth.multiplyScalar(smoothstep(toSun.y, -0.2, 0.02) * veil);
-      day.exposure = 0.84 + 0.18 * (1 - low) + 0.5 * dark + 0.34 * shut * (1 - dark);
+      day.exposure = 0.84 + 0.18 * (1 - low) + 0.68 * dark + 0.34 * shut * (1 - dark);
       day.air.sky.setRGB(...horizon).multiplyScalar(0.85);
       const back = 0.09 * sun.intensity * day.toLight.y + 0.4 * horizon[1];
       uniforms.bounce.value.setRGB(...below).multiplyScalar(back);
