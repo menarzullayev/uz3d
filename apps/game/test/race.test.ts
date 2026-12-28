@@ -9,7 +9,7 @@ import { connect, until } from './client.ts';
 
 const gate = (z: number) => ({ x: 0, y: 0, z, heading: 0, width: 20 });
 const TRACK: Track = { code: 'test', kind: 'sprint', laps: 1, gates: [gate(0), gate(40), gate(80)] };
-const FAST = { lobbyMs: 1500, gridMs: 900, settleMs: 300, spareMs: 3000, awayMs: 4000, newsMs: 100 };
+const FAST = { lobbyMs: 1500, gridMs: 900, settleMs: 300, readyMs: 200, spareMs: 3000, awayMs: 4000, newsMs: 100 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const news = <S extends RaceNews['state']>(slow: SlowFromServer[], state: S) =>
@@ -178,6 +178,52 @@ test('twenty race: places by the server, one jumps the start, one cuts the cours
     back!.ws.close();
   } finally {
     for (const c of cars) c.ws.close();
+    await w.server.stop();
+  }
+});
+
+test('nothing saved up on the grid, no time for a jump, and no way back from far off the course', async () => {
+  const w = await world();
+  const silent = await w.car('silent');
+  const jumper = await w.car('jumper');
+  const strayer = await w.car('strayer');
+  try {
+    for (const c of [silent, jumper, strayer]) c.join();
+    const [mine] = await Promise.all([silent.grid(), jumper.grid(), strayer.grid()]);
+    const body = () => w.server.world.bodies.get(silent.id)!;
+    const stood = body().z;
+    while (Date.now() < mine.startAt + 900) {
+      jumper.send();
+      strayer.send();
+      await sleep(50);
+    }
+    // said nothing since the grid, then a long way ahead, and again
+    for (const ahead of [59, 59]) {
+      silent.at.z += ahead;
+      silent.send();
+      await sleep(100);
+    }
+    assert.equal(body().z, stood);
+
+    // saved up by standing, then spent at once: it is taken, the time is not
+    jumper.at.z += 65;
+    jumper.send();
+    await sleep(100);
+    await jumper.drive(jumper.at.x, 85, 40);
+    await until(() => news(jumper.slow, 'out')[0]?.why === 'time', 'no time for it');
+    assert.equal(news(jumper.slow, 'done').length, 0);
+    assert.equal(w.finishes.length, 0);
+
+    await strayer.drive(190, strayer.at.z, 60);
+    await sleep(100);
+    strayer.ws.close();
+    await sleep(200);
+    const back = await w.car('strayer');
+    await sleep(300);
+    assert.ok(back.at.x === 90 && news(back.slow, 'grid').length === 0, 'not back in the race');
+    back.ws.close();
+  } finally {
+    for (const c of [silent, jumper, strayer]) c.ws.close();
     await w.server.stop();
   }
 });

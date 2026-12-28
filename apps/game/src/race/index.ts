@@ -39,7 +39,12 @@ export interface Finish {
 
 declare module '../feature.ts' {
   interface GameServices {
-    race: { add(tracks: readonly Track[]): void; onFinish(f: (finish: Finish) => void): void };
+    race: {
+      add(tracks: readonly Track[]): void;
+      onFinish(f: (finish: Finish) => void): void;
+      /** In a race past its lobby: what the street forbids is what a race is. */
+      racing(account: string): boolean;
+    };
   }
 }
 
@@ -49,6 +54,8 @@ export const RULES = {
   gridMs: 5000,
   /** For this long after that, what the page last claimed from elsewhere may still arrive: it is only put back. */
   settleMs: 1000,
+  /** This long before the start nothing more is saved up to move with, however long the car has been silent. */
+  readyMs: 1000,
   /** One joins no farther than this from the start line: a race is not a way to travel, m. */
   near: 100,
   /** The grid: this far behind the line, rows this far apart, this far to either side, m. */
@@ -272,7 +279,9 @@ export function raceFeature(rules: Partial<typeof RULES> = {}): GameFeature {
   function hold(r: Race, c: Racer, p: Player, now: number) {
     const b = p.body;
     if (b.car || b.held) return;
+    // silent on the grid and then far ahead: nothing saved up is taken past the start
     b.metres = Math.min(b.metres, o.saved);
+    if (now >= r.startAt - o.readyMs) b.still = true;
     const g = r.track.gates[0]!;
     const ahead = (b.x - g.x) * Math.sin(g.heading) + (b.z - g.z) * Math.cos(g.heading);
     if (ahead > 0 && now >= r.gridAt + o.settleMs) return out(r, c, 'early');
@@ -286,7 +295,10 @@ export function raceFeature(rules: Partial<typeof RULES> = {}): GameFeature {
     const n = r.track.gates.length;
     const lapDone = c.gate === (r.track.kind === 'circuit' ? 0 : n - 1);
     if (lapDone && c.lap >= (r.track.kind === 'circuit' ? r.track.laps : 1)) {
-      c.ms = Math.max(0, Math.round(at - r.startAt));
+      const ms = Math.max(0, Math.round(at - r.startAt));
+      // a time that was not driven is no time: it takes no place, and nobody is shown it
+      if (!c.counts || length(r.track) / (ms / 1000) > FASTEST) return out(r, c, 'time');
+      c.ms = ms;
       return;
     }
     if (lapDone) c.lap++;
@@ -296,12 +308,8 @@ export function raceFeature(rules: Partial<typeof RULES> = {}): GameFeature {
   function finish(r: Race, c: Racer & { ms: number }) {
     // over at once: one may join a race on another track while the others are still driving this one
     racing.delete(c.account);
-    if (length(r.track) / (c.ms / 1000) > FASTEST) c.counts = false;
-    const place = r.finished + 1;
-    // a time that does not count takes nobody's place
-    if (c.counts) r.finished = place;
+    const place = ++r.finished;
     tell(c, { type: 'race', track: r.track.code, state: 'done', ms: c.ms, place });
-    if (!c.counts) return;
     const word = {
       id: c.id,
       player: c.account,
@@ -324,7 +332,7 @@ export function raceFeature(rules: Partial<typeof RULES> = {}): GameFeature {
     const b = p.body;
     if (Math.hypot(b.x - c.x, b.z - c.z) > o.jump) c.counts = false;
     // on foot or riding nothing is passed; one step may go through two gates
-    for (let passed = 0; !b.car && !b.held && c.ms === undefined && passed < r.track.gates.length; passed++) {
+    for (let passed = 0; !b.car && !b.held && !c.out && c.ms === undefined && passed < r.track.gates.length; passed++) {
       const g = r.track.gates[c.gate]!;
       const k = crossing(g, c, b);
       if (k === undefined || Math.abs(b.y - g.y) > o.height) break;
@@ -390,6 +398,7 @@ export function raceFeature(rules: Partial<typeof RULES> = {}): GameFeature {
           }
         },
         onFinish: (f) => void listeners.push(f),
+        racing: (account) => (racing.get(account)?.state ?? 'open') !== 'open',
       });
     },
     async spawn(who) {
@@ -418,6 +427,11 @@ export function raceFeature(rules: Partial<typeof RULES> = {}): GameFeature {
       const c = racerOf(r, p.account);
       if (!r || !c || c.player !== p) return;
       if (r.state === 'open') return quit(r, c);
+      // from far off the course a lost line would be a quick way back: there is none from there
+      const at = resume(r, c);
+      const next = r.track.gates[c.gate]!;
+      if (Math.hypot(p.body.x - at.x, p.body.z - at.z) > Math.hypot(next.x - at.x, next.z - at.z) + o.near)
+        return out(r, c, 'left');
       c.player = undefined;
       c.gone = ctx.now();
     },
