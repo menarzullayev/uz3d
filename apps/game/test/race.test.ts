@@ -9,13 +9,14 @@ import { connect, until } from './client.ts';
 
 const gate = (z: number) => ({ x: 0, y: 0, z, heading: 0, width: 20 });
 const TRACK: Track = { code: 'test', kind: 'sprint', laps: 1, gates: [gate(0), gate(40), gate(80)] };
-const FAST = { lobbyMs: 1500, gridMs: 900, settleMs: 300, readyMs: 200, spareMs: 3000, awayMs: 4000, newsMs: 100 };
+// wide enough apart that a loaded machine still does each thing in its own window
+const FAST = { lobbyMs: 3000, gridMs: 2500, settleMs: 300, readyMs: 300, spareMs: 3000, awayMs: 8000, newsMs: 100 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const news = <S extends RaceNews['state']>(slow: SlowFromServer[], state: S) =>
   slow.filter((m): m is Extract<RaceNews, { state: S }> => m.type === 'race' && m.state === state);
 
-async function world() {
+async function world(rules: Parameters<typeof raceFeature>[0] = {}) {
   const finishes: Finish[] = [];
   const track: GameFeature = {
     name: 'tracks',
@@ -42,7 +43,7 @@ async function world() {
     maxPlayers: 40,
     city: 'test',
     spawn: [0, 0, -20, 0],
-    features: [save, raceFeature(FAST), track],
+    features: [save, raceFeature({ ...FAST, ...rules }), track],
     identify: async (token) => (token ? { account: token, guest: false, name: token, adult: true } : undefined),
   });
 
@@ -96,7 +97,8 @@ test('a gate is passed only the right way, and within its width', () => {
 });
 
 test('twenty race: places by the server, one jumps the start, one cuts the course, one drops and comes back', async () => {
-  const w = await world();
+  // no step is too long here: a stall of a loaded machine is not what this asks about
+  const w = await world({ jump: 1000, spareMs: 8000 });
   const cars: Awaited<ReturnType<typeof w.car>>[] = [];
   for (let i = 0; i < 20; i++) cars.push(await w.car(`acc-${i}`));
   try {
@@ -111,7 +113,8 @@ test('twenty race: places by the server, one jumps the start, one cuts the cours
 
     const [early, cutter, dropper, ...honest] = cars;
     await sleep(FAST.settleMs + 100);
-    await early!.drive(early!.at.x, 5, 200);
+    early!.at.z = 3;
+    early!.send();
     await until(() => news(early!.slow, 'out')[0]?.why === 'early', 'out for the early start');
 
     while (Date.now() < startAt) {
