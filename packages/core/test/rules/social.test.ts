@@ -129,7 +129,9 @@ test('friends are made only when both have asked, standing together', () => {
   const m = meeting();
   m.cars[3].x = 500;
   m.ask(1);
-  assert.equal(m.last(2, 'friend')?.state, 'asked-you');
+  // the one asked hears who asks; the one who asks hears nothing of whom
+  assert.deepEqual(m.last(2, 'friend'), { type: 'friend', state: 'asked-you', from: 1 });
+  assert.deepEqual(m.last(1, 'friend'), { type: 'friend', state: 'asked' });
   assert.equal(m.last(1, 'friends')?.list.length ?? 0, 0);
   assert.equal(m.refused(1, { type: 'social', do: 'friend' }), 'already-asked');
   m.ask(2);

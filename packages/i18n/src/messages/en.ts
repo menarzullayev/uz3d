@@ -188,6 +188,7 @@ export default {
   'menu.quality.low': 'Low',
   'menu.quality.mid': 'Medium',
   'menu.quality.high': 'High',
+  'menu.quality.ultra': 'Ultra',
   'menu.volume': 'Volume',
   'menu.driving': 'Controls',
   'menu.steady': 'Steady view',

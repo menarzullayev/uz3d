@@ -105,12 +105,13 @@ serveriga `moderation` va `report` kanallari orqali xabar beradi.
 
 ## Muhit özgaruvçilari nimani oçadi
 
-| Özgaruvçi                                  | Nima böladi                                   |
-| ------------------------------------------ | --------------------------------------------- |
-| `TICKET_PUBLIC_KEY` yöq (öyin)             | **har kim çiptasiz kiradi** (faqat lokalda)   |
-| `DATABASE_URL` yöq (öyin)                  | **ban va blok qöllanmaydi** (faqat lokalda)   |
-| `GAME_HOST`, `API_HOST`                    | qaysi manzilda eşitiladi (odatda `127.0.0.1`) |
-| `GAME_HOST` `127.0.0.1` emas               | yuqoridagi ikkisisiz server işga tuşmaydi     |
-| `GAME_ADDRESS_HEADER`, `API_TRUST_PROXY`   | kimning manzili işonarli                      |
-| `API_*_LIMIT`, `GAME_ADULTS_ONLY`          | çegaralar; faqat kattalar                     |
-| `PAY_MODE`, `CLICK_TEST_SERVICE`, kalitlar | tölov yöllari (kalitsiz öçiq)                 |
+| Özgaruvçi                                  | Nima böladi                                                                       |
+| ------------------------------------------ | --------------------------------------------------------------------------------- |
+| `TICKET_PUBLIC_KEY` yöq (öyin)             | **har kim çiptasiz kiradi** (faqat lokalda)                                       |
+| `DATABASE_URL` yöq (öyin)                  | **ban va blok qöllanmaydi** (faqat lokalda)                                       |
+| `GAME_HOST`, `API_HOST`                    | qaysi manzilda eşitiladi (odatda `127.0.0.1`)                                     |
+| `GAME_HOST` `127.0.0.1` emas               | yuqoridagi ikkisisiz server işga tuşmaydi                                         |
+| `GAME_ADDRESS_HEADER`, `API_TRUST_PROXY`   | kimning manzili işonarli                                                          |
+| `API_*_LIMIT`, `GAME_ADULTS_ONLY`          | çegaralar; faqat kattalar                                                         |
+| `GAME_WEATHER_URL`                         | ob-havo manbasi; soʻrovda faqat Toshkent koordinatasi ketadi. Boʻş: öz jadvalimiz |
+| `PAY_MODE`, `CLICK_TEST_SERVICE`, kalitlar | tölov yöllari (kalitsiz öçiq)                                                     |

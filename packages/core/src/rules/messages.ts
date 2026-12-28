@@ -72,7 +72,8 @@ export const playEvent = z.discriminatedUnion('type', [
     list: z.array(z.object({ id: whole, x: z.number(), z: z.number() })),
     ask: z.boolean(),
   }),
-  z.object({ type: z.literal('friend'), state: z.enum(['asked', 'asked-you', 'friends']) }),
+  /** `from`, with `asked-you` alone: the number of who asks, as in `seen`. */
+  z.object({ type: z.literal('friend'), state: z.enum(['asked', 'asked-you', 'friends']), from: whole.optional() }),
   z.object({ type: z.literal('money'), delta: whole, balance: whole, reason: z.enum(REASONS) }),
   /**
    * A road offence and what was taken for it, soums: nothing when the day's most is paid or the wallet is empty, or,

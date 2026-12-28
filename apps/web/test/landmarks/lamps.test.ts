@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { createStreet, type Lamp, lampsOf, nearest, post } from '../../src/landmarks/lamps.ts';
+import { createStreet, heads, KINDS, type Lamp, lampsOf, nearest, post } from '../../src/landmarks/lamps.ts';
 
 const triangles = (g: THREE.BufferGeometry) => (g.index?.count ?? g.getAttribute('position').count) / 3;
 
@@ -46,4 +46,24 @@ test('only the nearest lamps are taken when there are too many', () => {
     nearest(lamps, 0, 0, 150, 2).map((l) => l.x),
     [10, 20],
   );
+});
+
+test("core gets a head for every arm, at the arm's end and the lamp's height", () => {
+  const [east, west, park] = heads([
+    { kind: 'lamp-avenue', x: 10, y: 2, z: 5, yaw: Math.PI / 2 },
+    { kind: 'lamp-park', x: 0, y: -1, z: 0, yaw: 1 },
+  ]);
+  const at = (h: { x: number; y: number; z: number }) => [h.x, h.y, h.z].map((v) => Math.round(v * 100) / 100);
+  assert.deepEqual(at(east), [12.07, 12.1, 5]);
+  assert.deepEqual(at(west), [7.93, 12.1, 5]);
+  assert.deepEqual(at(park), [0, 2.6, 0]);
+  assert.equal(park.power, KINDS['lamp-park'].power);
+  assert.ok(park.reach < east.reach);
+});
+
+test('above the weak phone no patch is painted: core lights the ground', () => {
+  const street = createStreet(false, new THREE.MeshBasicMaterial(), { value: 1 }, 10);
+  street.fill([{ kind: 'lamp-road', x: 0, y: 0, z: 0, yaw: 0 }]);
+  street.night();
+  assert.equal(street.pool.visible, false);
 });

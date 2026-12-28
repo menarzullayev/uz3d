@@ -40,7 +40,20 @@
     "yaw": 180,
     "share": 54,
     "paintable": true,
-    "material": { "escape.008": "chrome", "roda.026": "rim", "roda.043": "rim" }
+    "lamps": true,
+    "cabin": true,
+    "material": {
+      "escape.008": "chrome",
+      "roda.026": "rim",
+      "roda.043": "rim",
+      "#lanterna_glass.002_0_bump_front_ok.014_0": "taillens",
+      "#lanterna1_escape.0_0_escape.008_0": "taillens",
+      "#lanternaa_door_rr_ok.0_0_bump_front_ok.014_0": "drop",
+      "#lamp_bump_front_ok.0_0_bump_front_ok.014_0": "drop",
+      "#ascende_escape.0_0_escape.008_0": "drop",
+      "#ascende_right rear light.001_0_right_rear_light.001_0": "drop",
+      "#ascende_left rear light_0_left_rear_light_0": "drop"
+    }
   },
   "nexia2": {
     "name": "Nexia 2",
@@ -149,7 +162,20 @@
     "yaw": 180,
     "share": 12,
     "paintable": false,
-    "material": { "escape.008": "chrome", "roda.026": "rim", "roda.043": "rim" }
+    "lamps": true,
+    "cabin": true,
+    "material": {
+      "escape.008": "chrome",
+      "roda.026": "rim",
+      "roda.043": "rim",
+      "#lanterna_glass.002_0_bump_front_ok.014_0": "taillens",
+      "#lanterna1_escape.0_0_escape.008_0": "taillens",
+      "#lanternaa_door_rr_ok.0_0_bump_front_ok.014_0": "drop",
+      "#lamp_bump_front_ok.0_0_bump_front_ok.014_0": "drop",
+      "#ascende_escape.0_0_escape.008_0": "drop",
+      "#ascende_right rear light.001_0_right_rear_light.001_0": "drop",
+      "#ascende_left rear light_0_left_rear_light_0": "drop"
+    }
   },
   "tracker": {
     "name": "Tracker",

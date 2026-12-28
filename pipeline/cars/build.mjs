@@ -149,6 +149,9 @@ async function add(at, k) {
     name: spec.name,
     share: spec.share,
     paintable: spec.paintable,
+    // Its rear lamps light as they are drawn; its glass shows a saloon.
+    lamps: spec.lamps,
+    cabin: spec.cabin,
     length: +length.toFixed(2),
     width,
     height: +height.toFixed(2),

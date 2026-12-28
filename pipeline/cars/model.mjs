@@ -29,6 +29,9 @@ export const SURFACE = {
   headlight: [[158, 166, 172], 0.07, 0.5, 0, 1],
   tail: [[150, 10, 12], 0.12, 0, 0, 2],
   turn: [[214, 96, 14], 0.14, 0, 0, 3],
+  // The white strip of a rear lamp, and the whole lens of one before it is cut into zones (`tailLens`).
+  lens: [[206, 210, 214], 0.08, 0.3, 0, 0],
+  taillens: [[150, 10, 12], 0.12, 0, 0, 2],
   taxi: [[250, 196, 18], 0.4, 0, 0, 0],
   own: [null, 0.38, 0, 0, 0],
   drop: null,
@@ -1355,9 +1358,63 @@ function pickup(body, W, cut) {
     }
   return { body: out, shift, back: -0.1 };
 }
+/**
+ * A rear lamp's lens, one piece of glass in the source, is cut by height into what lights by itself: the marker and stop
+ * lamp above, a white strip, the indicator below. Each zone is brightest in its middle, like a reflector behind glass.
+ */
+export function tailLens(all) {
+  const lens = all.filter((c) => c.part.type === 'taillens');
+  if (!lens.length) return all;
+  // Each side has its own lamp: the box of its lens, to place a point in it.
+  const boxes = [0, 1].map(() => ({ lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] }));
+  const side = (P, v) => boxes[+(P[3 * v] > 0)];
+  for (const c of lens)
+    for (const v of c.I)
+      for (let k = 0; k < 3; k++) {
+        const b = side(c.part.P, v);
+        b.lo[k] = Math.min(b.lo[k], c.part.P[3 * v + k]);
+        b.hi[k] = Math.max(b.hi[k], c.part.P[3 * v + k]);
+      }
+  /** Zone, its heights as parts of the lamp's, its colour. */
+  const zones = [
+    ['turn', 0, 0.3, [170, 44, 10]],
+    ['lens', 0.3, 0.42, SURFACE.lens[0]],
+    ['tail', 0.42, 1, SURFACE.tail[0]],
+  ];
+  const out = all.filter((c) => c.part.type !== 'taillens');
+  for (const c of lens) {
+    const { P, N } = c.part,
+      up = (v) => (P[3 * v + 1] - side(P, v).lo[1]) / (side(P, v).hi[1] - side(P, v).lo[1] || 1);
+    for (const [type, from, to, colour] of zones) {
+      const I = [];
+      for (let i = 0; i < c.I.length; i += 3) {
+        const t = [c.I[i], c.I[i + 1], c.I[i + 2]],
+          y = (up(t[0]) + up(t[1]) + up(t[2])) / 3;
+        if (y >= from && (y < to || to === 1)) I.push(...t);
+      }
+      if (!I.length) continue;
+      const C = new Uint8Array(c.part.C.length),
+        lo = [1e9, 1e9, 1e9],
+        hi = [-1e9, -1e9, -1e9];
+      for (const v of I) {
+        const b = side(P, v),
+          across = (P[3 * v] - b.lo[0]) / (b.hi[0] - b.lo[0] || 1),
+          edge = Math.min(1, 2 * Math.max(Math.abs(across - 0.5), Math.abs((up(v) - from) / (to - from) - 0.5))),
+          shine = 1.2 - 0.55 * edge ** 2;
+        for (let k = 0; k < 3; k++) {
+          C[3 * v + k] = Math.min(255, colour[k] * shine);
+          lo[k] = Math.min(lo[k], P[3 * v + k]);
+          hi[k] = Math.max(hi[k], P[3 * v + k]);
+        }
+      }
+      out.push({ part: { P, N, C, type }, I, lo, hi });
+    }
+  }
+  return out;
+}
 export async function model(file, spec) {
   const { list, dropped, size } = await parts(file, spec),
-    all = list.flatMap(pieces),
+    all = tailLens(list.flatMap(pieces)),
     W = findWheels(all, spec.sourceLength ?? spec.size[0]),
     sets = [[], [], [], []],
     body = [];

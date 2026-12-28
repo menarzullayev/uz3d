@@ -31,11 +31,12 @@ export const vehicles: Feature = {
   async start(ctx) {
     const { renderer, scene, quality } = ctx.stage;
     const world = ctx.use('world');
-    const fleet = await loadFleet(renderer, quality.tier !== 'low', world.cars.count, files);
+    const fleet = await loadFleet(renderer, quality.tier !== 'low', world.cars.count, files, ctx.stage.day.dark);
     // A shadow map that rests for some frames would let the shadow of a moving car jump: there only the soft spot is left.
     fleet.mesh.castShadow = quality.shadowEvery === 1;
     scene.add(fleet.mesh);
-    ctx.stage.day.mirrors.add(fleet.mesh.material as THREE.MeshStandardMaterial);
+    // only the weak tier's fleet carries a sky of its own, which must grow dark with the day
+    if (quality.tier === 'low') ctx.stage.day.mirrors.add(fleet.mesh.material as THREE.MeshStandardMaterial);
     ctx.provide('fleet', fleet);
     solid = solidCars(world.cars, fleet.size);
     solid.alone();
