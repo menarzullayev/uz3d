@@ -6,12 +6,14 @@ import { installFilm } from './grade.ts';
 import { createLamps, installLamps } from './lamps.ts';
 import { createPicture, type Effects } from './picture.ts';
 import { cheapShadows } from './shadow.ts';
+import { installAir } from './shared.ts';
 import { createSkylight } from './skylight.ts';
+import { createFall } from './weather.ts';
 
 export interface Quality {
   tier: Tier;
   shadow: number;
-  /** Side of the square around the player that gets sharp shadows, metres. */
+  /** Side of the square around the player that has shadows, metres; on the strong tiers how far ahead they go. */
   shadowRange: number;
   /** The shadow map is drawn again every so many frames; more than 1 only suits what stands still. */
   shadowEvery: number;
@@ -29,7 +31,7 @@ export const QUALITY: Record<Level, Quality> = {
   high: {
     tier: 'high',
     shadow: 2048,
-    shadowRange: 240,
+    shadowRange: 260,
     shadowEvery: 1,
     far: 3000,
     pixelRatio: 1.5,
@@ -39,7 +41,7 @@ export const QUALITY: Record<Level, Quality> = {
   ultra: {
     tier: 'high',
     shadow: 4096,
-    shadowRange: 300,
+    shadowRange: 380,
     shadowEvery: 1,
     far: 3000,
     pixelRatio: 2,
@@ -94,8 +96,9 @@ export function createStage(canvas: HTMLCanvasElement, level: Level) {
   if (!ready) {
     ready = true;
     installFilm(THREE);
+    installAir(THREE);
     if (low) cheapShadows(THREE.ShaderChunk);
-    else installLamps(THREE);
+    installLamps(THREE, low);
   }
   const { effects } = quality;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !effects, powerPreference: 'high-performance' });
@@ -112,17 +115,26 @@ export function createStage(canvas: HTMLCanvasElement, level: Level) {
   // The weak tier's simple materials know no picture of the sky: a light from above and below stands for it.
   const skylight = low ? undefined : createSkylight(renderer, scene, day);
   day.sky.visible = low;
-  const lamps = low ? undefined : createLamps(renderer);
+  const lamps = createLamps(renderer, low);
+  const falling = createFall(quality.tier, day.air.sky);
+  scene.add(falling.group);
   sun.castShadow = true;
   sun.shadow.mapSize.set(quality.shadow, quality.shadow);
-  const r = quality.shadowRange / 2;
-  Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 900 });
-  sun.shadow.bias = -0.0005;
-  sun.shadow.normalBias = 0.3;
+  if ('target' in sun) {
+    const r = quality.shadowRange / 2;
+    Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 900 });
+    sun.shadow.bias = -0.0005;
+    sun.shadow.normalBias = 0.3;
+  } else {
+    sun.shadow.camera.far = quality.shadowRange;
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.12;
+  }
 
   const ahead = new THREE.Vector3();
   let sharpness = 1;
   let frames = 0;
+  let drawn = performance.now() / 1000;
   const stage = {
     canvas,
     quality,
@@ -131,7 +143,7 @@ export function createStage(canvas: HTMLCanvasElement, level: Level) {
     camera,
     /** The time of day and all light of the city. */
     day,
-    /** The street lamps, whose light falls on everything; the weak tier has none and paints the light itself. */
+    /** The street lamps, whose light falls on everything. */
     lamps,
     /** Height of the ground the player is on: the shadow square lies there, also on the hills. */
     floor: 0,
@@ -165,31 +177,36 @@ export function createStage(canvas: HTMLCanvasElement, level: Level) {
       camera.updateProjectionMatrix();
     },
     render() {
-      // The shadow square follows the view in whole steps, so shadow edges do not swim.
-      camera
-        .getWorldDirection(ahead)
-        .setY(0)
-        .normalize()
-        .multiplyScalar(quality.shadowRange * 0.35);
-      const step = (quality.shadowRange / quality.shadow) * 8;
-      const x = Math.round((camera.position.x + ahead.x) / step) * step;
-      const z = Math.round((camera.position.z + ahead.z) / step) * step;
-      sun.target.position.set(x, Math.round(stage.floor / step) * step, z);
-      sun.position.copy(day.toLight).multiplyScalar(420).add(sun.target.position);
+      if ('target' in sun) {
+        // The shadow square follows the view in whole steps, so shadow edges do not swim.
+        camera
+          .getWorldDirection(ahead)
+          .setY(0)
+          .normalize()
+          .multiplyScalar(quality.shadowRange * 0.35);
+        const step = (quality.shadowRange / quality.shadow) * 8;
+        const x = Math.round((camera.position.x + ahead.x) / step) * step;
+        const z = Math.round((camera.position.z + ahead.z) / step) * step;
+        sun.target.position.set(x, Math.round(stage.floor / step) * step, z);
+        sun.position.copy(day.toLight).multiplyScalar(420).add(sun.target.position);
+      } else sun.position.copy(day.toLight); // it follows the view by itself
       // Between two drawings the map keeps the matrix it was drawn with, so the shadows stay in their places.
       if (frames++ % quality.shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
       renderer.info.reset();
-      day.time.value = performance.now() / 1000;
+      const seconds = performance.now() / 1000;
+      day.step(Math.min(seconds - drawn, 0.5), seconds);
+      drawn = seconds;
+      falling.show(day.weather);
       renderer.toneMappingExposure = day.exposure;
       skylight?.();
-      lamps?.follow(
+      lamps.follow(
         camera.position.x,
         stage.floor,
         camera.position.z,
         3.4 * THREE.MathUtils.smoothstep(day.dark.value, 0.3, 0.8),
       );
       // A page that draws into parts of the screen (the sheet of models) draws straight there.
-      if (picture && !renderer.getScissorTest()) picture.render(scene, camera, day.air, day.time.value);
+      if (picture && !renderer.getScissorTest()) picture.render(scene, camera, day.air, seconds);
       else renderer.render(scene, camera);
     },
     /** Waits until the graphics card has finished, for measuring. */

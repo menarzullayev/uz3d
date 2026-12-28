@@ -56,16 +56,67 @@ export function locked<T>(locks: LockManager | undefined, work: () => Promise<T>
   return locks ? (locks.request(KEY, work) as Promise<T>) : work();
 }
 
+const FRIEND = 'uz3d.friend';
+/**
+ * A friend's link, `#d=<code>`: in the fragment, so that the code goes to no server and into no log. `tidy` gets the
+ * address without it before anything else happens. `agree` asks the player, because whoever sent the link learns
+ * which player they are. An agreed code is kept for this window until the account service has answered for it.
+ */
+export function friendLink(address: URL, store: () => Storage, tidy: (rest: string) => void, agree: () => boolean) {
+  let code: string | undefined;
+  const done = () => {
+    code = undefined;
+    try {
+      store().removeItem(FRIEND);
+    } catch {
+      // storage is refused: the page's memory is all there is
+    }
+  };
+  const fragment = new URLSearchParams(address.hash.slice(1));
+  const given = fragment.get('d');
+  if (given === null) {
+    try {
+      code = store().getItem(FRIEND) ?? undefined;
+    } catch {
+      // as above
+    }
+  } else {
+    fragment.delete('d');
+    address.hash = String(fragment);
+    tidy(address.pathname + address.search + address.hash);
+    done();
+    if (/^[A-Za-z0-9_-]{16,32}$/.test(given) && agree()) {
+      code = given;
+      try {
+        store().setItem(FRIEND, given);
+      } catch {
+        // as above
+      }
+    }
+  }
+  return { code: () => code, done };
+}
+
 /**
  * Locks let several windows take turns, so that they end up with one account and not one each.
  * The answer: a ticket; `undefined` when there is no account service to talk to now; `null` when the account is closed;
  * `false` when the session of a signed-in account has ended and the player has to sign in again.
  */
-export function accounts(api: string, kept: Kept, ask: typeof fetch = fetch, locks = navigator.locks) {
-  const post = (path: string, bearer?: string) =>
+export function accounts(
+  api: string,
+  kept: Kept,
+  ask: typeof fetch = fetch,
+  locks = navigator.locks,
+  link?: ReturnType<typeof friendLink>,
+) {
+  const post = (path: string, bearer?: string, body?: object) =>
     ask(api + path, {
       method: 'POST',
-      headers: bearer ? { authorization: `Bearer ${bearer}` } : {},
+      headers: {
+        ...(bearer && { authorization: `Bearer ${bearer}` }),
+        ...(body && { 'content-type': 'application/json' }),
+      },
+      body: body && JSON.stringify(body),
       signal: AbortSignal.timeout(5000),
     });
 
@@ -82,11 +133,18 @@ export function accounts(api: string, kept: Kept, ask: typeof fetch = fetch, loc
           token = ((await made.json()) as { token: string }).token;
           kept.set(token);
         }
-        const r = await post('/game/ticket', token);
-        if (r.status === 403) return null; // no new account instead of a closed one
+        const friend = link?.code();
+        const r = await post('/game/ticket', token, friend ? { friend } : undefined);
+        if (r.status === 403) {
+          link?.done(); // it must not wait for whoever uses this window next
+          return null; // no new account instead of a closed one
+        }
         if (r.status !== 401) {
           if (!r.ok) return undefined;
-          const { ticket, guest } = (await r.json()) as { ticket: string; guest?: boolean };
+          const said = (await r.json()) as { ticket: string; guest?: boolean; friend?: 'near' | 'gone' | 'age' };
+          const { ticket, guest } = said;
+          // `age`: asked again once the date of birth is said
+          if (said.friend && said.friend !== 'age') link?.done();
           // a service that does not say must not turn a guest into somebody who cannot start again
           if (typeof guest === 'boolean') kept.mark(!guest);
           return ticket;

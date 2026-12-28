@@ -37,6 +37,7 @@ import {
   sighting,
   stepJob,
   TARIFF,
+  welcomeJob,
 } from './jobs.ts';
 import { type Book, isWorld, newBook, openWallet, type Row, transfer, worldAccount } from './ledger.ts';
 import { levelOf, newProgress, type Progress } from './level.ts';
@@ -66,6 +67,8 @@ import { createSocial, SOCIAL } from './social.ts';
 
 /** A new offer comes no sooner than this, so asking cannot be used to shop for the best fare. */
 const BETWEEN_OFFERS = 5000;
+/** ms a newcomer reads that they were paid before the next work is put before them. */
+const NEXT_AFTER = 4000;
 /** ms between two looks for the way to a place or a friend. */
 const BETWEEN_WAYS = 2000;
 /** A search takes a millisecond or so (router.ts); a belt all the same, so that no crowd can fill a tick with them. */
@@ -167,6 +170,8 @@ interface Seat {
   returned: boolean;
   /** The first steps as the client last heard them. */
   goal?: Goal;
+  /** When the work that follows a newcomer's first pay comes to them, ms. */
+  next?: number;
 }
 
 export function createPlay(o: PlayOptions) {
@@ -576,6 +581,8 @@ export function createPlay(o: PlayOptions) {
     }
     const paid = job.state === 'done' ? reward(book, seat.progress, jobReward(job, seat.player), now) : undefined;
     if (job.state === 'done') {
+      // The welcome ride's pay: the next work comes by itself, a moment after this one has been read.
+      if (job.easy && !seat.done.size) seat.next = now + NEXT_AFTER;
       seat.done.add(job.kind);
     }
     const burned = job.state === 'done' ? refuel(seat, job) : [];
@@ -662,6 +669,22 @@ export function createPlay(o: PlayOptions) {
       book.balances.delete(seat.player);
       seats.delete(id);
     },
+    /**
+     * A newcomer who has just arrived finds a passenger already waiting a little way ahead: nothing to press before
+     * driving. Not asked again for somebody who reconnects with a job or has been paid.
+     */
+    welcome(id: number, now: number) {
+      const seat = seats.get(id);
+      if (!seat || seat.job || goalOf(seat) !== 'job') return false;
+      const job = welcomeJob('taxi', o.newId(), seat.car, o.streets, o.random, now);
+      if (!job) return false;
+      job.untimed = true;
+      const road = o.streets.way([seat.car.x, seat.car.z], job.pickup)?.metres;
+      acceptJob(job, seat.car, now, road);
+      seat.job = job;
+      o.send(id, [report(seat, job, now)]);
+      return true;
+    },
     /** An offence the traffic saw this player commit. */
     fine(id: number, offence: Offence, now: number) {
       const seat = seats.get(id);
@@ -744,6 +767,18 @@ export function createPlay(o: PlayOptions) {
       for (const [id, seat] of seats) {
         explore(id, seat, now);
         if (goalOf(seat) !== seat.goal) o.send(id, [goalEvent(seat)]);
+        if (seat.next && now >= seat.next) {
+          seat.next = undefined;
+          // Offered, not taken: from here on it is theirs to choose. Bread to a mahalla, when a street leads on.
+          if (!seat.job || !jobLive(seat.job)) {
+            const job = welcomeJob('delivery', o.newId(), seat.car, o.streets, o.random, now);
+            if (job) {
+              job.untimed = !seat.done.has('delivery');
+              seat.job = job;
+              o.send(id, [report(seat, job, now)]);
+            }
+          }
+        }
         const { job } = seat;
         if (!job || !jobLive(job) || !stepJob(job, seat.car, now)) continue;
         if (jobLive(job)) o.send(id, [report(seat, job, now)]);

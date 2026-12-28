@@ -78,7 +78,8 @@ async function draw(browser: Browser, checkout: string, picture: (name: string) 
         }
         for (const view of views) {
           await look(view);
-          await page.screenshot({ path: picture(view[0]), animations: 'disabled' });
+          // A machine without a graphics card needs seconds for one frame of the high tier, and is often shared.
+          await page.screenshot({ path: picture(view[0]), animations: 'disabled', timeout: 120_000 });
         }
       });
       await close();

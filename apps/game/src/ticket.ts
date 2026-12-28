@@ -1,6 +1,6 @@
 // The pass from the API to the game server: the API signs it, the game server checks it without the database.
 // Ed25519, so a game server only holds the public key and cannot make tickets.
-import { createPrivateKey, createPublicKey, type KeyObject, sign, verify } from 'node:crypto';
+import { createHash, createPrivateKey, createPublicKey, type KeyObject, sign, verify } from 'node:crypto';
 
 export interface Ticket {
   /** iam.account id. */
@@ -21,7 +21,12 @@ export interface Ticket {
   id: string;
   /** Unix seconds. */
   expires: number;
+  /** Came by a friend's link: `nearMark` of the friend, to appear beside. */
+  near?: string;
 }
+/** The holder can read a ticket, so it names the friend by a hash that is another one on every ticket. */
+export const nearMark = (ticket: string, account: string) =>
+  createHash('sha256').update(`${ticket}:${account}`).digest('base64url');
 export const TICKET_SECONDS = 60;
 /** A genuine ticket is under 900 characters; anything longer is not worth a signature check. */
 const LONGEST = 1024;

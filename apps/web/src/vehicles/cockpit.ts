@@ -1,7 +1,7 @@
 // The driver's view: where the eyes are in each vehicle, and the cabin round them — dashboard, steering wheel,
 // speedometer and the rear-view mirror (mirror.ts). The car's own body stays: its bonnet is seen ahead.
 import * as THREE from 'three';
-import { type Behind, createMirror } from './mirror.ts';
+import { type Behind, createMirror, dry } from './mirror.ts';
 
 export interface Size {
   length: number;
@@ -58,13 +58,13 @@ export function createCockpit(scene: THREE.Scene, renderer: THREE.WebGLRenderer,
   group.visible = false;
   group.matrixAutoUpdate = false;
   scene.add(group);
-  const paint = (color: number) => new THREE.MeshLambertMaterial({ color }),
+  const paint = (color: number) => dry(new THREE.MeshLambertMaterial({ color })),
     dash = paint(0x4a4e56),
     black = paint(0x17181a),
     trim = paint(0x33363c),
     lining = paint(0xa9a69d),
-    white = new THREE.MeshBasicMaterial({ color: 0xe8e8e0 }),
-    red = new THREE.MeshBasicMaterial({ color: 0xff3a20 });
+    white = dry(new THREE.MeshBasicMaterial({ color: 0xe8e8e0 })),
+    red = dry(new THREE.MeshBasicMaterial({ color: 0xff3a20 }));
   const unit = new THREE.BoxGeometry(1, 1, 1);
   const box = (material: THREE.Material, parent: THREE.Object3D = group) => {
     const m = new THREE.Mesh(unit, material);

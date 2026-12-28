@@ -1,7 +1,7 @@
 // Who a `hello` token belongs to: a ticket signed by the API, good for one entry.
 import type { KeyObject } from 'node:crypto';
 import type { Identity } from './feature.ts';
-import { readTicket, TICKET_SECONDS } from './ticket.ts';
+import { nearMark, readTicket, TICKET_SECONDS } from './ticket.ts';
 
 export function ticketIdentify(key: KeyObject, clock = () => Date.now() / 1000) {
   /** `used` is empty after a restart, so nothing signed before the start gets in. */
@@ -26,6 +26,7 @@ export function ticketIdentify(key: KeyObject, clock = () => Date.now() / 1000) 
       ...code,
       adult: t.age === 'adult',
       issued: t.expires - TICKET_SECONDS,
+      ...(t.near && { near: (account: string) => nearMark(t.id, account) === t.near }),
     };
     return t.declared ? who : { ...who, undeclared: true };
   };

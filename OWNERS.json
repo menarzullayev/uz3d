@@ -48,7 +48,7 @@
       "apps/web/test/ui/",
       "apps/web/test/audio/"
     ],
-    "qa": ["tests/", "deploy/", ".github/", "tools/phone/", "tools/load/"]
+    "qa": ["tests/", "deploy/", ".github/", "tools/phone/", "tools/load/", "tools/duel/"]
   },
   "everyone": ["pnpm-lock.yaml", "apps/web/package.json", "apps/game/package.json", "packages/i18n/src/messages/"]
 }

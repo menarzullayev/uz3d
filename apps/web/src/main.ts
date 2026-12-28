@@ -33,8 +33,9 @@ try {
     return stage.canvas;
   });
   const loaded = performance.now();
-  // A computer that is slow for a moment should not blur the picture; phones may.
-  const pace = stage.quality.tier === 'high' ? undefined : createPace();
+  // Also on a computer: its card is judged by its name alone (stage.ts), and a weak one gets a smaller picture.
+  // Pictures that are compared (`?still`) all have the same pixels.
+  const pace = params.has('still') ? undefined : createPace();
   const frame = createFrames();
   let last = 0;
   stage.renderer.setAnimationLoop((t: number) => {

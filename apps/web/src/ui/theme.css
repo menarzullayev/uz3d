@@ -1,32 +1,49 @@
 /*
- * The look of the game, taken from Tashkent itself:
- *   signs    enamel street and metro signs: deep blue, a white line just inside the edge
- *   plates   read-outs shaped like the number plates: black on white, readable in sunlight
- *   ikat     the atlas silk stripe, only on the edge of windows and loading screens
+ * The game's design system, in one place: Registan's night blue over the city, the feruza of the domes for what is
+ * chosen or focused, gold for the one thing to press and for money, the atlas silk stripe on top of every window.
+ *   colours  made for dark surfaces; a page that wants light ones (apps/panel) sets the same names again
+ *   spacing  a 4 px grid
+ *   type     one family, Onest: 800 for figures and titles
  * Classes only, so nothing on a page changes until it asks for them.
  */
 @import "@uz3d/i18n/fonts.css";
 
 :root {
-  --uz-sign: #0f3d82;
-  --uz-ink: #0d1b36;
+  --uz-surface: #101c3a;
+  /* lies over the game: the city shows through, the words stay readable over a white wall at noon */
+  --uz-panel: rgb(11 22 48 / 84%);
+  --uz-raise: #22335f;
+  --uz-on: #f2f6fc;
+  --uz-dim: #a9b8d8;
+  --uz-edge: rgb(169 184 216 / 28%);
+  --uz-accent: #34d3c2;
+  --uz-on-accent: #04221f;
+  --uz-gold: #f2b63d;
+  --uz-on-gold: #241800;
+  --uz-danger: #c62b47;
+  --uz-on-danger: #fff;
+  --uz-halo: rgb(4 10 24 / 85%);
+  /* other teams' light windows ask for these two by name */
   --uz-cotton: #f6f8fb;
-  --uz-glaze: #0b7770;
-  --uz-apricot: #ffb100;
-  --uz-pomegranate: #b3213a;
-  --uz-line: #c9d3e3;
-  --uz-muted: #4a5874;
+  --uz-ink: #0b1630;
+
   --uz-text: "Onest Variable", system-ui, sans-serif;
-  --uz-figures: "Fira Sans Extra Condensed", "Arial Narrow", sans-serif;
+  --uz-figures: var(--uz-text);
+  --uz-ikat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='8'%3E%3Cpath fill='%2334d3c2' d='M2 0h10l-2 2 3 2-3 2 2 2H2l2-2-3-2 3-2z'/%3E%3Cpath fill='%23f2b63d' d='M15 0h7l-2 2 3 2-3 2 2 2h-7l2-2-3-2 3-2z'/%3E%3Cpath fill='%23c62b47' d='M26 0h12l-2 2 3 2-3 2 2 2H26l2-2-3-2 3-2z'/%3E%3Cpath fill='%233d6be0' d='M41 0h5l-2 2 3 2-3 2 2 2h-5l2-2-3-2 3-2z'/%3E%3C/svg%3E");
+  --uz-r: 12px;
+  --uz-r-s: 8px;
+  --uz-gap: 12px;
   /* the thumb needs this much */
   --uz-tap: 48px;
-  --uz-gap: 12px;
-  --uz-lift: 0 4px 14px rgb(8 20 40 / 35%);
+  --uz-lift: 0 4px 12px rgb(4 10 24 / 35%);
 }
 
 .uz {
-  font: 400 1rem / 1.45 var(--uz-text);
-  color: var(--uz-ink);
+  font: 400 1rem / 1.5 var(--uz-text);
+  color: var(--uz-on);
+  color-scheme: dark;
+  /* the browser's own ticks and dots */
+  accent-color: var(--uz-accent);
 }
 
 .uz *,
@@ -35,27 +52,25 @@
   box-sizing: border-box;
 }
 
-/* ---- signs and buttons ---- */
+/* ---- chips and buttons ---- */
 
 .uz-sign,
 .uz-btn {
-  --uz-face: var(--uz-sign);
-  /* the sign's edge: its own colour, then a white line. Declared here: on :root there is no face colour, and the
-     whole shadow would be thrown away */
-  --uz-keyline: inset 0 0 0 3px var(--uz-face), inset 0 0 0 4.5px var(--uz-cotton);
+  --uz-face: var(--uz-raise);
+  --uz-on-face: var(--uz-on);
   background: var(--uz-face);
-  color: var(--uz-cotton);
-  /* transparent borders stay visible in forced colours */
-  border: 2px solid transparent;
-  border-radius: 9px;
-  box-shadow: var(--uz-keyline), var(--uz-lift);
+  color: var(--uz-on-face);
+  /* stays visible in forced colours */
+  border: 1px solid var(--uz-edge);
+  border-radius: var(--uz-r-s);
+  box-shadow: var(--uz-lift);
 }
 
 .uz-sign {
   display: inline-block;
   margin: 0;
-  padding: 8px 18px;
-  font: 600 1.25rem / 1.2 var(--uz-figures);
+  padding: 8px 16px;
+  font: 800 1.25rem / 1.2 var(--uz-text);
   text-align: center;
 }
 
@@ -66,8 +81,8 @@
   gap: 8px;
   min-height: var(--uz-tap);
   min-width: var(--uz-tap);
-  padding: 8px 20px;
-  font: 600 1.25rem / 1.1 var(--uz-figures);
+  padding: 8px 16px;
+  font: 600 1rem / 1.2 var(--uz-text);
   cursor: pointer;
   touch-action: manipulation;
   transition:
@@ -80,51 +95,51 @@
 }
 
 .uz-btn:active {
-  transform: translateY(2px);
+  transform: translateY(1px);
 }
 
 .uz-btn:disabled {
   cursor: default;
-  filter: grayscale(1) opacity(0.55);
+  filter: grayscale(1) opacity(0.5);
   transform: none;
 }
 
 .uz-btn--primary {
-  --uz-face: var(--uz-apricot);
-  color: var(--uz-ink);
-  box-shadow:
-    inset 0 0 0 3px var(--uz-face),
-    inset 0 0 0 4.5px var(--uz-ink),
-    var(--uz-lift);
+  --uz-face: var(--uz-gold);
+  --uz-on-face: var(--uz-on-gold);
+  border-color: transparent;
+  font-weight: 800;
 }
 
 .uz-btn--danger {
-  --uz-face: var(--uz-pomegranate);
+  --uz-face: var(--uz-danger);
+  --uz-on-face: var(--uz-on-danger);
+  border-color: transparent;
 }
 
 .uz :focus-visible,
 .uz-btn:focus-visible {
-  outline: 3px solid var(--uz-apricot);
+  outline: 3px solid var(--uz-accent);
   outline-offset: 2px;
-  /* a second ring, so that the focus shows on light and on dark */
-  box-shadow: 0 0 0 7px var(--uz-ink);
+  /* a second, dark ring, so that the focus shows on a white wall too */
+  box-shadow: 0 0 0 7px var(--uz-halo);
 }
 
-/* ---- plate read-outs ---- */
+/* ---- read-outs ---- */
 
 .uz-plate {
   display: inline-flex;
   align-items: stretch;
   margin: 0;
-  background: #fff;
-  color: #000;
-  border: 2.5px solid #000;
-  border-radius: 7px;
+  background: var(--uz-panel);
+  color: var(--uz-on);
+  border: 1px solid var(--uz-edge);
+  border-radius: var(--uz-r);
   box-shadow: var(--uz-lift);
   flex-wrap: wrap;
   max-width: 100%;
-  font-family: var(--uz-figures);
-  font-weight: 600;
+  font-family: var(--uz-text);
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
@@ -133,22 +148,25 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 4px 10px;
+  padding: 4px 12px;
   min-width: 0;
 }
 
 .uz-plate > * + * {
-  border-left: 2px solid #000;
+  border-left: 1px solid var(--uz-edge);
 }
 
 .uz-plate b {
   font-size: 2.25rem;
-  font-weight: 600;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   min-width: 2.4ch;
 }
 
 .uz-plate small {
-  font-size: 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--uz-dim);
 }
 
 /* ---- windows: a sheet from the bottom on a phone, a panel in the middle on a computer ---- */
@@ -161,9 +179,9 @@
   padding: 0;
   border: 0;
   border-radius: 16px 16px 0 0;
-  background: var(--uz-cotton);
-  color: var(--uz-ink);
-  box-shadow: 0 -8px 40px rgb(8 20 40 / 45%);
+  background: var(--uz-surface);
+  color: var(--uz-on);
+  box-shadow: 0 -8px 40px rgb(4 10 24 / 55%);
   overflow: hidden;
 }
 
@@ -173,7 +191,7 @@
 }
 
 .uz-sheet::backdrop {
-  background: rgb(8 20 40 / 55%);
+  background: rgb(4 10 24 / 60%);
 }
 
 .uz-sheet__head {
@@ -181,14 +199,13 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--uz-gap);
-  padding: 10px 10px 10px 18px;
-  background: var(--uz-sign);
-  color: var(--uz-cotton);
+  padding: 8px 8px 8px 16px;
 }
 
 .uz-sheet__head h2 {
   margin: 0;
-  font: 600 1.5rem / 1.15 var(--uz-figures);
+  font: 800 1.375rem / 1.2 var(--uz-text);
+  letter-spacing: -0.01em;
 }
 
 /* the door to the city: the whole screen of a phone, a side panel with the city behind on a computer */
@@ -204,7 +221,7 @@
 }
 
 .uz-door .uz-sheet__head h2 {
-  font-size: 3rem;
+  font-size: 2.75rem;
   line-height: 1.1;
 }
 
@@ -214,14 +231,15 @@
 
 .uz-door__what {
   margin: 0;
-  font: 600 1.25rem / 1.3 var(--uz-figures);
+  font: 600 1.125rem / 1.4 var(--uz-text);
 }
 
+/* the stripe lies along the top of the window, above its title */
 .uz-ikat {
+  order: -1;
   flex: none;
-  height: 9px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='9'%3E%3Cpath fill='%23f6f8fb' d='M0 0h48v9H0z'/%3E%3Cpath fill='%23b3213a' d='M2 0h10l-2 2 3 2-3 2 2 3H2l2-3-3-2 3-2z'/%3E%3Cpath fill='%23ffb100' d='M15 0h7l-2 2 3 2-3 2 2 3h-7l2-3-3-2 3-2z'/%3E%3Cpath fill='%230b7770' d='M26 0h12l-2 2 3 2-3 2 2 3H26l2-3-3-2 3-2z'/%3E%3Cpath fill='%230f3d82' d='M41 0h5l-2 2 3 2-3 2 2 3h-5l2-3-3-2 3-2z'/%3E%3C/svg%3E")
-    repeat-x;
+  height: 8px;
+  background: var(--uz-ikat) repeat-x;
 }
 
 .uz-sheet__body {
@@ -229,14 +247,14 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 16px 18px max(18px, env(safe-area-inset-bottom));
+  padding: 8px 16px max(16px, env(safe-area-inset-bottom));
 }
 
 @media (min-width: 720px) {
   .uz-sheet {
     width: min(34rem, 92vw);
     margin: auto;
-    border-radius: 14px;
+    border-radius: var(--uz-r);
   }
 }
 
@@ -257,7 +275,7 @@
   min-height: 56px;
   padding: 8px 4px;
   border: 0;
-  border-bottom: 1px solid var(--uz-line);
+  border-bottom: 1px solid var(--uz-edge);
   background: none;
   color: inherit;
   font: inherit;
@@ -270,12 +288,12 @@ label.uz-row {
 }
 
 button.uz-row:hover {
-  background: rgb(15 61 130 / 7%);
+  background: rgb(169 184 216 / 10%);
 }
 
 .uz-row small {
   display: block;
-  color: var(--uz-muted);
+  color: var(--uz-dim);
 }
 
 /* A checkbox drawn as a switch: give it role="switch". */
@@ -286,37 +304,38 @@ button.uz-row:hover {
   width: 56px;
   height: 32px;
   margin: 0;
-  border: 2px solid var(--uz-ink);
+  border: 2px solid var(--uz-dim);
   border-radius: 16px;
-  background: #fff;
+  background: transparent;
   cursor: pointer;
 }
 
 .uz-switch::after {
   content: "";
   position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 22px;
-  height: 22px;
+  top: 4px;
+  left: 4px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  background: var(--uz-ink);
+  background: var(--uz-dim);
   transition: transform 120ms;
 }
 
 .uz-switch:checked {
-  background: var(--uz-glaze);
+  border-color: var(--uz-accent);
+  background: var(--uz-accent);
 }
 
 .uz-switch:checked::after {
-  background: #fff;
+  background: var(--uz-on-accent);
   transform: translateX(24px);
 }
 
 .uz-range {
   width: 100%;
   height: var(--uz-tap);
-  accent-color: var(--uz-sign);
+  accent-color: var(--uz-accent);
 }
 
 /* Buttons side by side that each do something of their own. */
@@ -324,21 +343,21 @@ button.uz-row:hover {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-block: 0 14px;
+  margin-block: 0 12px;
 }
 
 /* One choice of a few: radio buttons side by side. */
 .uz-seg {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
 .uz-seg legend {
-  padding: 0 0 6px;
+  padding: 0 0 4px;
   font-weight: 600;
 }
 
@@ -349,9 +368,9 @@ button.uz-row:hover {
   align-items: center;
   justify-content: center;
   min-height: var(--uz-tap);
-  padding: 4px 14px;
-  border: 2px solid var(--uz-sign);
-  border-radius: 9px;
+  padding: 4px 12px;
+  border: 1px solid var(--uz-edge);
+  border-radius: var(--uz-r-s);
   cursor: pointer;
 }
 
@@ -359,9 +378,9 @@ button.uz-row:hover {
 .uz-seg button {
   flex: 1 1 auto;
   min-height: var(--uz-tap);
-  padding: 4px 14px;
-  border: 2px solid var(--uz-sign);
-  border-radius: 9px;
+  padding: 4px 12px;
+  border: 1px solid var(--uz-edge);
+  border-radius: var(--uz-r-s);
   background: none;
   box-shadow: none;
   color: inherit;
@@ -377,16 +396,17 @@ button.uz-row:hover {
 
 .uz-seg label:has(input:checked),
 .uz-seg button[aria-pressed="true"] {
-  background: var(--uz-sign);
-  color: var(--uz-cotton);
+  border-color: var(--uz-accent);
+  background: var(--uz-accent);
+  color: var(--uz-on-accent);
   font-weight: 600;
 }
 
 .uz-seg button:focus-visible,
 .uz-seg label:has(input:focus-visible) {
-  outline: 3px solid var(--uz-apricot);
+  outline: 3px solid var(--uz-accent);
   outline-offset: 2px;
-  box-shadow: 0 0 0 7px var(--uz-ink);
+  box-shadow: 0 0 0 7px var(--uz-halo);
 }
 
 .uz-field {
@@ -398,12 +418,12 @@ button.uz-row:hover {
   display: block;
   width: 100%;
   min-height: var(--uz-tap);
-  margin-top: 6px;
+  margin-top: 4px;
   padding: 8px 12px;
-  border: 2px solid var(--uz-muted);
-  border-radius: 9px;
-  background: #fff;
-  color: var(--uz-ink);
+  border: 1px solid var(--uz-dim);
+  border-radius: var(--uz-r-s);
+  background: var(--uz-surface);
+  color: var(--uz-on);
   /* 16px or more, or phones zoom in on focus */
   font: 400 max(16px, 1rem) var(--uz-text);
 }
@@ -452,7 +472,7 @@ button.uz-row:hover {
   justify-content: space-between;
   gap: var(--uz-gap);
   padding: 6px 0;
-  border-bottom: 1px solid rgb(0 0 0 / 0.15);
+  border-bottom: 1px solid var(--uz-edge);
 }
 
 .uz-account .uz-field {
@@ -476,7 +496,7 @@ button.uz-row:hover {
   width: min(100%, 42dvh);
   aspect-ratio: 1;
   border-radius: 14px;
-  background: var(--uz-sign);
+  background: var(--uz-surface);
   cursor: crosshair;
   /* a finger on the map drags the map */
   touch-action: none;
@@ -518,7 +538,7 @@ button.uz-row:hover {
 }
 
 .uz-map li small {
-  color: var(--uz-muted);
+  color: var(--uz-dim);
   font-size: 0.85rem;
 }
 
@@ -527,8 +547,8 @@ button.uz-row:hover {
 }
 
 .uz-map li button[aria-pressed="true"] {
-  background: var(--uz-apricot);
-  color: var(--uz-ink);
+  background: var(--uz-accent);
+  color: var(--uz-on-accent);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -584,7 +604,7 @@ button.uz-row:hover {
 }
 
 .uz-sanctions li {
-  border-left: 4px solid var(--uz-apricot);
+  border-left: 4px solid var(--uz-gold);
   padding-left: var(--uz-gap);
   margin-bottom: var(--uz-gap);
 }
@@ -595,7 +615,7 @@ button.uz-row:hover {
 }
 
 .uz-near li {
-  border-bottom: 1px solid rgb(0 0 0 / 0.15);
+  border-bottom: 1px solid var(--uz-edge);
   padding-bottom: var(--uz-gap);
 }
 
@@ -604,7 +624,7 @@ button.uz-row:hover {
   width: 0.8em;
   height: 0.8em;
   margin-right: 0.4em;
-  border: 1px solid rgb(0 0 0 / 0.4);
+  border: 1px solid var(--uz-edge);
   /* round: a square reads as a box to tick */
   border-radius: 50%;
 }

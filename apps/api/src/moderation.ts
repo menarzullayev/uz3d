@@ -407,6 +407,8 @@ export class Moderation {
         .onConflict((c) => c.doNothing())
         .execute();
       await this.tellGame(q, s.account);
+      // A link handed out before may be in this person's hands, and a guest account they make now is not blocked.
+      await q.deleteFrom('social.invite').where('account_id', '=', s.account).where('uses', '=', 0).execute();
       // And they are friends no longer: a friend sees where one is. Not by a sealed code: who then is missing from
       // the list of friends would say whose code it was. The game server hides that pair all the same.
       if (!SEALED.test(code))

@@ -476,7 +476,7 @@ grant select on biz.mxik_code, game.item, game.loot_box_version, game.loot_drop,
   iam.consent_document, iam.permission, iam.role_permission, pay.price, pay.sku, pay.spending_limit,
   social.voice_clip to uz3d_api;
 grant select, insert, update, delete on iam.account, iam.consent, iam.data_request, iam.identity, iam.profile,
-  iam.session, social.appeal, social.report, social.sanction to uz3d_api;
+  iam.session, social.appeal, social.invite, social.report, social.sanction to uz3d_api;
 grant select, insert, update on social.moderation_case to uz3d_api;
 grant select, insert, delete on iam.age_verification, iam.block to uz3d_api;
 grant select, insert on core.currency, pay.ledger_account, pay.order_item, pay.provider to uz3d_api;

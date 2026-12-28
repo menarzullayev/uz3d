@@ -8,14 +8,14 @@
     "low": [
       {
         "path": "cars/fleet.glb",
-        "bytes": 4512500,
-        "sha256": "5872d6bf7fc05a2a5909db677e4b7fb2c77cc4faf855e1b8b5f40d4462432042",
-        "triangles": 262408
+        "bytes": 4509564,
+        "sha256": "66fb8c6bc11d43fafae23af1326dae0d451fdd832f433e23c70154ed10df4ed7",
+        "triangles": 262360
       },
       {
         "path": "cars/vehicles.json",
-        "bytes": 11160,
-        "sha256": "d74692afa609ad6d35f610f6efaa6088344adb49edd0cb0f90d784d637b316b1"
+        "bytes": 11228,
+        "sha256": "df6ad8bf441b35bfc048a8b4498628fff0a8b6ab8bde789f9858c74e246d484e"
       },
       {
         "path": "cars/plates-2048.ktx2",
@@ -26,14 +26,14 @@
     "mid": [
       {
         "path": "cars/fleet.glb",
-        "bytes": 4512500,
-        "sha256": "5872d6bf7fc05a2a5909db677e4b7fb2c77cc4faf855e1b8b5f40d4462432042",
-        "triangles": 262408
+        "bytes": 4509564,
+        "sha256": "66fb8c6bc11d43fafae23af1326dae0d451fdd832f433e23c70154ed10df4ed7",
+        "triangles": 262360
       },
       {
         "path": "cars/vehicles.json",
-        "bytes": 11160,
-        "sha256": "d74692afa609ad6d35f610f6efaa6088344adb49edd0cb0f90d784d637b316b1"
+        "bytes": 11228,
+        "sha256": "df6ad8bf441b35bfc048a8b4498628fff0a8b6ab8bde789f9858c74e246d484e"
       },
       {
         "path": "cars/plates-4096.ktx2",
@@ -44,14 +44,14 @@
     "high": [
       {
         "path": "cars/fleet.glb",
-        "bytes": 4512500,
-        "sha256": "5872d6bf7fc05a2a5909db677e4b7fb2c77cc4faf855e1b8b5f40d4462432042",
-        "triangles": 262408
+        "bytes": 4509564,
+        "sha256": "66fb8c6bc11d43fafae23af1326dae0d451fdd832f433e23c70154ed10df4ed7",
+        "triangles": 262360
       },
       {
         "path": "cars/vehicles.json",
-        "bytes": 11160,
-        "sha256": "d74692afa609ad6d35f610f6efaa6088344adb49edd0cb0f90d784d637b316b1"
+        "bytes": 11228,
+        "sha256": "df6ad8bf441b35bfc048a8b4498628fff0a8b6ab8bde789f9858c74e246d484e"
       },
       {
         "path": "cars/plates-4096.ktx2",

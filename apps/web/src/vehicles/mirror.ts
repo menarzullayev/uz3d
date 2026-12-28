@@ -2,6 +2,9 @@
 // their lamps, which is what a driver looks for. Elsewhere it is the real picture, small, a strip of it each frame.
 import * as THREE from 'three';
 
+/** Inside the car: core's weather (wet, snow, puddles) leaves such a material alone. */
+export const dry = <M extends THREE.Material>(m: M) => Object.assign(m, { defines: { SHELTERED: '' } });
+
 export const GLASS = { width: 0.25, height: 0.075 };
 /** The picture is drawn in this many strips, one a frame: no single frame carries it. */
 export const STRIPS = 4;
@@ -34,7 +37,11 @@ export function createMirror(
   const target = low ? undefined : new THREE.WebGLRenderTarget(256, 96);
   const glass = new THREE.Mesh(
     new THREE.PlaneGeometry(GLASS.width, GLASS.height).rotateY(Math.PI),
-    new THREE.MeshBasicMaterial(target ? { map: target.texture, fog: false } : { color: 0x151c28, toneMapped: false }),
+    dry(
+      new THREE.MeshBasicMaterial(
+        target ? { map: target.texture, fog: false } : { color: 0x151c28, toneMapped: false },
+      ),
+    ),
   );
   glass.position.z = -0.012;
   holder.add(glass);
@@ -43,7 +50,7 @@ export function createMirror(
     ? undefined
     : new THREE.InstancedMesh(
         new THREE.PlaneGeometry(1, 1).rotateY(Math.PI),
-        new THREE.MeshBasicMaterial({ toneMapped: false, fog: false }),
+        dry(new THREE.MeshBasicMaterial({ toneMapped: false, fog: false })),
         1 + CARS * 3,
       );
   if (shapes) {
