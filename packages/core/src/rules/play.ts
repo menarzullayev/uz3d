@@ -581,8 +581,8 @@ export function createPlay(o: PlayOptions) {
     }
     const paid = job.state === 'done' ? reward(book, seat.progress, jobReward(job, seat.player), now) : undefined;
     if (job.state === 'done') {
-      // The very first pay: the next work comes by itself, a moment after this one has been read.
-      if (!seat.done.size && !seat.returned) seat.next = now + NEXT_AFTER;
+      // The welcome ride's pay: the next work comes by itself, a moment after this one has been read.
+      if (job.easy && !seat.done.size) seat.next = now + NEXT_AFTER;
       seat.done.add(job.kind);
     }
     const burned = job.state === 'done' ? refuel(seat, job) : [];

@@ -146,6 +146,8 @@ const play: Feature = {
     let began: { x: number; z: number } | undefined;
     let moved = 0;
     let deadline = 0;
+    /** When the car on the first ride was last moving. */
+    let stoodAt = 0;
     const jam = createJam();
     const remarks = createRemarks();
     let toastUntil = 0;
@@ -490,7 +492,8 @@ const play: Feature = {
         return;
       }
       if (panel.dataset.stage === 'first' && job!.state !== 'offered') {
-        const said = coach(Math.hypot(dx, dz), player.speed);
+        if (Math.abs(player.speed) >= 1 || !stoodAt) stoodAt = now;
+        const said = coach(Math.hypot(dx, dz), player.speed, (now - stoodAt) / 1000);
         const sentence = said ? t(`play.first.${said}${said === 'gas' && touch ? '.touch' : ''}`) : describe(job!);
         if (text.textContent !== sentence) text.textContent = sentence;
       }

@@ -32,8 +32,18 @@ test('a look that finds no point is followed by another', () => {
   assert.ok(welcomeJob('taxi', 'w', north, patchy, dice(), START));
 });
 
-test('nothing where no wide street goes on ahead', () => {
-  assert.equal(welcomeJob('taxi', 'w', north, streetsOf(roads), dice(), START), undefined);
+test('nothing where no street goes on straight ahead', () => {
+  const across = streetsOf(roads.filter((_, i) => i % 2 === 0));
+  assert.equal(welcomeJob('taxi', 'w', north, across, dice(), START), undefined);
+});
+
+test('rolling slowly past the mark is enough, rushing past it is not', () => {
+  const t = newcomer();
+  t.play.welcome(1, START);
+  t.drive(t.job().target, 12, 6);
+  assert.equal(t.job().state, 'accepted', 'at 22 km/h');
+  t.drive(t.job().target, 12, 2.5);
+  assert.equal(t.job().state, 'picked_up', 'at 9 km/h');
 });
 
 test('it is there taken, without a clock, once; the next work is offered after the pay, and only once', () => {

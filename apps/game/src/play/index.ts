@@ -83,8 +83,11 @@ export const joining = (p: Pick<Player, 'guest' | 'adult' | 'undeclared'>, saved
   undeclared: p.undeclared,
 });
 
-/** By Chorsu, on a wide street with the dome ahead: a newcomer's ride is found straight on from here. */
-const FIRST_SPOT = { x: -3694, z: -1967, yaw: -0.69 };
+/**
+ * A quiet straight side street 400 m from the Chorsu dome, away from its crossings: few cars come there, and a
+ * newcomer's ride is found straight on.
+ */
+const FIRST_SPOT = { x: -4061, z: -1952, yaw: -0.658 };
 /** Where a newcomer is put, once the streets are read; none on the prototype. */
 let firstSpot: [number, number, number, number] | undefined;
 

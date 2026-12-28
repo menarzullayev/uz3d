@@ -31,9 +31,13 @@ export const TOUCH_STEPS: readonly (string | undefined)[] = ['drive', 'photo'];
 export const holdsBack = (free: boolean, stage: string | undefined, job: string | undefined) =>
   free && stage !== 'all' && job !== 'accepted' && job !== 'picked_up';
 
-/** The first ride says one thing, for what the car is doing now; nothing while the job's own sentence is right. */
-export function coach(metres: number, speed: number): 'gas' | 'stop' | undefined {
-  const moving = Math.abs(speed) >= 1;
-  if (metres > 40) return moving ? undefined : 'gas';
-  return moving ? 'stop' : undefined;
+/**
+ * The first ride says one thing, for what the car is doing now; nothing while the job's own sentence is right. `stood`:
+ * seconds without moving, after which something is in the way.
+ */
+export function coach(metres: number, speed: number, stood = 0): 'gas' | 'stop' | 'stuck' | undefined {
+  if (stood >= 15 && metres > 12) return 'stuck';
+  // Above 10 km/h the mark is passed too fast to count.
+  if (metres <= 40) return Math.abs(speed) >= 2.8 ? 'stop' : undefined;
+  return Math.abs(speed) < 1 ? 'gas' : undefined;
 }
