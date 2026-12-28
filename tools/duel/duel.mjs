@@ -201,6 +201,9 @@ async function draw(root, out) {
             report.views[name] = await take(page, settle, view, path.join(out, `${name}.jpg`));
           } catch (e) {
             report.problems.push(`${name}: ${e.message}`);
+            // What it left behind (another camera, somebody on foot) must not be in the next picture.
+            await page.reload();
+            await warm(page, settle, view);
           }
           const spent = (performance.now() - started) / 1000;
           done++;
@@ -217,6 +220,9 @@ async function draw(root, out) {
       const at = { browser, base: web.base, shot: path.join(out, 'failed.fps.png') };
       report.fps[view.id] = await rate(at, hours[0], view, report.problems);
     }
+  } catch (e) {
+    report.problems.push(e.message);
+    throw e;
   } finally {
     await browser?.close();
     await web?.close();
@@ -277,7 +283,11 @@ else {
       execSync('pnpm install --prefer-offline --frozen-lockfile', { cwd: dir, stdio: 'inherit' });
       reports.push(await draw(dir, path.join(out, side)));
     } finally {
-      git('worktree', 'remove', '--force', dir);
+      try {
+        git('worktree', 'remove', '--force', dir);
+      } catch (e) {
+        console.log(`PROBLEM a temporary checkout stays at ${dir}: ${e.message}`);
+      }
     }
   }
   await sheet(...reports);
