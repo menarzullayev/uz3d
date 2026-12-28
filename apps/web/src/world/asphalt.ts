@@ -155,8 +155,9 @@ const ASPHALT = `
   float roadPolish = 0.0, dust = 0.0, crack = 0.0;
   bool tarred = all(lessThan(abs(vColor.rgb - TAR), vec3(0.003))) || all(lessThan(abs(vColor.rgb - LOT), vec3(0.003)));
 #if ROAD_TIER < 2
-  // One look at a stretch of road drawn beforehand, four lanes wide; the parking places look at it where they lie.
-  vec3 look = texture(roadStrip, ribbon ? vec2(vUv.x / 4.0, vUv.y / 64.0 + 0.137 * code) : vPlace / 16.0).rgb;
+  // One look at a picture for everything: the stretch of road where a road runs, plain grain (where it lies) for the
+  // parking places and the footways.
+  vec3 look = texture(roadStrip, tarred && ribbon ? vec2(vUv.x / 4.0, vUv.y / 64.0 + 0.137 * code) : vPlace / 16.0).rgb;
 #endif
 #if ROAD_TIER == 1
   float cracks = texture(roadMap, vPlace / 7.0).r;
@@ -236,8 +237,12 @@ const ASPHALT = `
 #endif
   } else {
     // Anything else with uv (a footway): a little grain of stones some 8 cm across.
+#if ROAD_TIER < 2
+    if (ribbon) diffuseColor.rgb *= 1.0 + 0.4 * (look.g * 1.99 - 1.0);
+#else
     float grain = noise(vUv * vec2(40.0, 12.0)) - 0.5;
     diffuseColor.rgb *= 1.0 + 0.22 * grain * step(1e-4, vUv.x + vUv.y) * (1.0 - smoothstep(0.02, 0.07, pixel));
+#endif
   }
 `;
 
@@ -256,7 +261,7 @@ export function roadMaterial(material: THREE.Material, tier: Tier) {
     uniforms.roadMap = { value: cracksAndStones };
   }
   if (level < 2) {
-    strip ??= repeating(roadStrip(), 256, 512, 4);
+    strip ??= repeating(roadStrip(), 256, 512, level > 0 ? 4 : 2);
     uniforms.roadStrip = { value: strip };
   }
   material.onBeforeCompile = (shader) => {
