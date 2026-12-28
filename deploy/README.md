@@ -41,6 +41,10 @@ The page is at `http://<the computer's address>:8480`, on the home network only.
   minutes.
 - Of the testers' pictures the newest 2000 are kept, 200 MB at the most; older ones are let go by the daily loop. What
   was written with them stays.
+- The game server needs about 2 GB while it starts and 1.4 GB after, on the whole city with 500 cars: the road graph
+  (some 90 MB of JSON) is read by the server and again by the traffic's thread. `server.sh` gives the container 5 GB and
+  each thread a heap of 2.5 GB (`--max-old-space-size`). Left to itself in a 2 GB container, V8 allows 1.1 GB, the
+  traffic's thread runs out, and the update is taken back.
 - No container may gain rights (`no-new-privileges`). The tunnel's image is pinned by its digest: to move it, take the
   new release's digest with `docker buildx imagetools inspect cloudflare/cloudflared:<version>`.
 - Before every update the database is dumped to `~/uz3d/dumps`, then the migrations run. A rollback changes the code

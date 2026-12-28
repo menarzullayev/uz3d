@@ -14,9 +14,11 @@ servers="uz3d-game uz3d-api uz3d-db uz3d-web"
 
 # the bots are one address to the web server: the game takes theirs from a header, for this run only
 docker rm -f -v uz3d-game >/dev/null
-docker run -d --name uz3d-game --restart unless-stopped --network uz3d-int --memory 2g \
+# the memory and the heap of server.sh: the whole city needs them at the start
+docker run -d --name uz3d-game --restart unless-stopped --network uz3d-int --memory 5g \
   --security-opt no-new-privileges --env-file "$base/game.env" --env GAME_ADDRESS_HEADER=x-load-address \
-  --volume "$base/aktivlar:/aktivlar:ro" --volume uz3d-saves:/saves "uz3d-app:$tag" node apps/game/src/main.ts >/dev/null
+  --volume "$base/aktivlar:/aktivlar:ro" --volume uz3d-saves:/saves "uz3d-app:$tag" \
+  node --max-old-space-size=2560 apps/game/src/main.ts >/dev/null
 until curl -fs -m 3 "$url/health/game" >/dev/null; do sleep 2; done
 docker logs uz3d-game 2>&1 | head -12
 

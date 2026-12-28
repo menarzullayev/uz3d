@@ -281,15 +281,19 @@ remove() {
     { docker rm -f uz3d-web uz3d-api uz3d-game >/dev/null 2>&1 || true; }
 }
 
+# The whole city's road graph is read by the game server and again by the traffic's thread. In a container of 2 GB V8
+# allows a thread about 1.1 GB and the traffic's ran out; with these both have room (deploy/README.md).
+heap=--max-old-space-size=2560
+
 # Containers of one version. They hold nothing: what must last is in the volumes.
 # Chained with &&: where it is called in a condition, `set -e` is off.
 start() {
   environment &&
     ordinary &&
     remove &&
-    docker run -d --name uz3d-game --restart unless-stopped --network uz3d-int --memory 2g \
+    docker run -d --name uz3d-game --restart unless-stopped --network uz3d-int --memory 5g \
       --security-opt no-new-privileges --env-file game.env --volume "$base/aktivlar:/aktivlar:ro" \
-      --volume uz3d-saves:/saves "uz3d-app:$1" node apps/game/src/main.ts >/dev/null &&
+      --volume uz3d-saves:/saves "uz3d-app:$1" node "$heap" apps/game/src/main.ts >/dev/null &&
     docker run -d --name uz3d-api --restart unless-stopped --network uz3d-int --memory 1g \
       --security-opt no-new-privileges --env-file api.env "uz3d-app:$1" node apps/api/dist/main.js >/dev/null &&
     docker create --name uz3d-web --restart unless-stopped --network uz3d-front --memory 512m \
@@ -517,6 +521,8 @@ up)
   if ! { start "$tag" && healthy; }; then
     echo "version $tag does not answer:" >&2
     for c in uz3d-game uz3d-api uz3d-web; do echo "--- $c" >&2; docker logs --tail 20 "$c" >&2 || true; done
+    # read now: what comes next makes the containers anew
+    why=$(docker logs uz3d-game 2>&1 | grep failed | tail -n 1)
     if [ -n "$current" ]; then
       # with the script that came with that version: the new one may be what is wrong
       if sh "$base/server.sh" back "$current"; then
@@ -529,6 +535,8 @@ up)
       remove # nothing worked before, so nothing half working stays published
     fi
     tidy
+    # the last line of all, so that nobody has to look for the reason
+    echo "$tag did not go up: ${why:-the game server's log has no failure, see the logs above}" >&2
     exit 1
   fi
   [ "$current" = "$tag" ] || echo "$current" > previous
@@ -569,7 +577,9 @@ rollback)
 load) # 500 artificial players against the running version's server, both in one container with no network
   current=$(read_tag current)
   result=0
-  docker run --rm --name uz3d-load --network none --security-opt no-new-privileges --volume "$base/aktivlar:/aktivlar:ro" "uz3d-app:$current" \
+  # by NODE_OPTIONS: the game server is a process of its own that the players' process starts
+  docker run --rm --name uz3d-load --network none --memory 5g --security-opt no-new-privileges \
+    --env NODE_OPTIONS="$heap" --volume "$base/aktivlar:/aktivlar:ro" "uz3d-app:$current" \
     node tools/load/load.mjs --players 500 --seconds "${2:-600}" || result=$?
   # last, so that a report that keeps only the end of this says which code was measured
   echo "that was version $current"
