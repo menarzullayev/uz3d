@@ -24,7 +24,7 @@ const BOTH_SIDES = `#include <normal_fragment_begin>
 
 /** Plants are quieter than their pictures: beside a lamp the leaves turned a glaring green. */
 const MUTED = `#include <map_fragment>
-  diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.21, 0.72, 0.07))), diffuseColor.rgb, 0.75) * 0.8;`;
+  diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.21, 0.72, 0.07))), diffuseColor.rgb, 0.75) * 0.72;`;
 
 /** `height` is the plant's height in metres. The model must still be where it was loaded, at its own origin. */
 export function sway(model: Group, height: number) {
