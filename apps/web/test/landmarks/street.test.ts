@@ -112,6 +112,12 @@ test('a tile border changes neither the spacing nor the ground', () => {
   assert.deepEqual(new Set(cut.zebra.map((f) => f.y)), new Set([0, 0.5]));
 });
 
+test('the square round Chorsu stands on the ground of its tile', () => {
+  const square = furniture([{ x: -3840, z: -1792, tile: tile({ heights: Array.from({ length: 289 }, () => -15) }) }]);
+  assert.ok(square['prop-bench'].length > 0);
+  assert.ok(square['prop-bench'].every((s) => s.y === -15));
+});
+
 test('the crossing sign is a small thing with a face', () => {
   const sign = crossingSign();
   sign.computeBoundingBox();
