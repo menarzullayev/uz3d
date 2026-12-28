@@ -9,30 +9,48 @@
   "files": {
     "low": [
       {
-        "path": "people/people.glb",
-        "bytes": 2958628,
-        "sha256": "a4dd18cb26843cb499000acdc7699e1287c5e752393894d693515f8949ca93e4",
-        "triangles": 1552
+        "path": "people/people-2.glb",
+        "bytes": 4288964,
+        "sha256": "e559cd9ded56a49c7bf3e90d8de7d5a448ea0d8b7a4f5360cfb7d33393a4139a",
+        "triangles": 7007
+      },
+      {
+        "path": "people/people-2.ktx2",
+        "bytes": 508950,
+        "sha256": "de1129196c118d3e4d499eff44f0fe6b0ad3b381e8f3cf823643445e69fd3a8f",
+        "triangles": 0
       }
     ],
     "mid": [
       {
-        "path": "people/people.glb",
-        "bytes": 2958628,
-        "sha256": "a4dd18cb26843cb499000acdc7699e1287c5e752393894d693515f8949ca93e4",
-        "triangles": 1552
+        "path": "people/people-2.glb",
+        "bytes": 4288964,
+        "sha256": "e559cd9ded56a49c7bf3e90d8de7d5a448ea0d8b7a4f5360cfb7d33393a4139a",
+        "triangles": 7007
+      },
+      {
+        "path": "people/people-2.ktx2",
+        "bytes": 508950,
+        "sha256": "de1129196c118d3e4d499eff44f0fe6b0ad3b381e8f3cf823643445e69fd3a8f",
+        "triangles": 0
       }
     ],
     "high": [
       {
-        "path": "people/people.glb",
-        "bytes": 2958628,
-        "sha256": "a4dd18cb26843cb499000acdc7699e1287c5e752393894d693515f8949ca93e4",
-        "triangles": 1552
+        "path": "people/people-2.glb",
+        "bytes": 4288964,
+        "sha256": "e559cd9ded56a49c7bf3e90d8de7d5a448ea0d8b7a4f5360cfb7d33393a4139a",
+        "triangles": 7007
+      },
+      {
+        "path": "people/people-2.ktx2",
+        "bytes": 508950,
+        "sha256": "de1129196c118d3e4d499eff44f0fe6b0ad3b381e8f3cf823643445e69fd3a8f",
+        "triangles": 0
       }
     ]
   },
-  "size": [0.39, 0.55, 1.82],
+  "size": [0.34, 0.54, 1.72],
   "source": [
     {
       "title": "Male Basic Walk (30 frames loop)",
@@ -80,6 +98,12 @@
       "title": "Idle Talking By Phone Free Animation (180f loop)",
       "author": "Denys Almaral",
       "url": "https://sketchfab.com/3d-models/idle-talking-by-phone-free-animation-180f-loop-e6699dea686146f085fa1f737655b18e",
+      "date": "2026-12-27"
+    },
+    {
+      "title": "MakeHuman system assets",
+      "author": "MakeHuman community",
+      "url": "https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html",
       "date": "2026-12-27"
     }
   ]

@@ -2,7 +2,7 @@
 import { Flag, gestureOf } from '@uz3d/core';
 import type { Ctx } from '../engine/feature.ts';
 import type { Crowd, Person } from './crowd.ts';
-import { lookFor } from './looks.ts';
+import { guestLook } from './looks.ts';
 import { GESTURES } from './motion.ts';
 
 export function startOthers(
@@ -21,7 +21,7 @@ export function startOthers(
       if (r.look.kind !== 'player' || !(r.flags & Flag.OnFoot)) continue;
       seen.add(r.id);
       let p = shown.get(r.id);
-      if (!p) shown.set(r.id, (p = crowd.add(lookFor(r.id, undefined, winter))));
+      if (!p) shown.set(r.id, (p = crowd.add(guestLook(r.id, winter))));
       p.position.set(r.x, r.y, r.z);
       p.yaw = r.yaw;
       p.speed = Math.abs(r.speed);
