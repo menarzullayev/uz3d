@@ -17,6 +17,7 @@ export default {
   'net.closed.title': 'You cannot enter the city',
   'net.closed.text':
     'This account is closed or does not meet the age limit. If it is a sanction, its reason and the appeal are in the account window.',
+  'net.friend.confirm': 'Appear beside whoever sent you this link? They will see which player is you.',
   'net.old.title': 'The game has been updated',
   'net.old.text': 'Reload the page to carry on.',
   'net.old.action': 'Reload',
@@ -358,6 +359,7 @@ export default {
   'play.refused.no-offer': 'That request is gone.',
   'play.refused.no-job': 'You have no active job.',
   'play.photo.shoot': 'Take a photo (`F`)',
+  'play.photo.turn': 'Face the place',
   'play.photo.taken': 'Photo added to the album: {place}.',
   'play.refused.nothing-to-shoot': 'No place you have found is in front of you. Turn to face it and try again.',
   'play.album.open': 'Album (`B`)',

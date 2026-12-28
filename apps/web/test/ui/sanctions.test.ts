@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { current, type Sanction } from '../../src/ui/sanctions.ts';
+import { current, type Sanction, shut } from '../../src/ui/sanctions.ts';
 
 const NOW = Date.parse('2027-06-01T00:00:00Z');
 const one = (id: string, o: Partial<Sanction>): Sanction => ({
@@ -32,5 +32,24 @@ test('only the sanctions that still matter are shown', () => {
   assert.deepEqual(
     shown.map((s) => s.id),
     ['in-force', 'forever', 'overturned', 'waiting', 'warned', 'appeal-refused'],
+  );
+});
+
+test('only a suspension or a ban in force shuts the account', () => {
+  const now = Date.parse('2026-12-29T00:00:00Z');
+  const s = { id: 'a', reason: null, from: '2026-12-28T00:00:00Z', until: null, revokedAt: null, appeal: null };
+  assert.equal(shut([{ ...s, kind: 'permanent_ban' }], now), true);
+  assert.equal(shut([{ ...s, kind: 'suspension', until: '2026-12-30T00:00:00Z' }], now), true);
+  assert.equal(shut([{ ...s, kind: 'suspension', until: '2026-12-28T12:00:00Z' }], now), false);
+  assert.equal(shut([{ ...s, kind: 'permanent_ban', revokedAt: '2026-12-28T12:00:00Z' }], now), false);
+  assert.equal(
+    shut(
+      [
+        { ...s, kind: 'warning' },
+        { ...s, kind: 'text_mute' },
+      ],
+      now,
+    ),
+    false,
   );
 });

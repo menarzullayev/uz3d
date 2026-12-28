@@ -19,6 +19,13 @@ import {
 
 const close = (a: number, b: number, e: number, m: string) => assert.ok(Math.abs(a - b) <= e, `${m}: ${a} / ${b}`);
 
+test('the weather is told in shares, and nothing past them', () => {
+  const m = { type: 'weather', cloud: 0.9, rain: 0.6, snow: 0, fog: 0.1, dust: 0, wind: 0.5, over: 300 } as const;
+  assert.deepEqual(readSlow(slowFromServer, writeSlow(m)), m);
+  for (const bad of [{ rain: 1.1 }, { wind: -0.1 }, { over: 3601 }])
+    assert.equal(readSlow(slowFromServer, writeSlow({ ...m, ...bad })), undefined);
+});
+
 test('input survives the trip across the whole city', () => {
   for (const m of [
     { seq: 4294967295, gas: 1, steer: -1, flags: 255, x: 21000.12, y: -42.5, z: -20999.99, yaw: -3.1 },
