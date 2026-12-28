@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { Document, NodeIO } from '@gltf-transform/core';
-import { faces, model } from './model.mjs';
+import { faces, model, tailLens } from './model.mjs';
 
 /** Closed mesh from corner points and quads (each quad counter-clockwise seen from outside). */
 const mesh = (points, quads) => ({
@@ -113,4 +113,37 @@ test('a model becomes a body and four wheels at real size', async (t) => {
     corners.some((v) => S[4 * v + 2] === 255 && !C[4 * v + 3]),
     'glass surface',
   );
+});
+
+test('a rear lamp lens is cut into the stop lamp, a white strip and the indicator, on both sides', () => {
+  // Ten thin triangles up each lamp, from 0.7 to 1.0 m.
+  const P = [],
+    I = [];
+  for (const x of [-0.7, 0.6])
+    for (let i = 0; i < 10; i++) {
+      const y = 0.7 + 0.03 * i,
+        v = P.length / 3;
+      P.push(x, y, -2.1, x + 0.1, y, -2.1, x + 0.05, y + 0.03, -2.1);
+      I.push(v, v + 1, v + 2);
+    }
+  const part = {
+    P: Float32Array.from(P),
+    N: new Float32Array(P.length),
+    C: new Uint8Array(P.length),
+    type: 'taillens',
+  };
+  const out = tailLens([{ part, I, lo: [-0.7, 0.7, -2.1], hi: [0.7, 1, -2.1] }]);
+  assert.deepEqual(
+    out.map((c) => [c.part.type, c.I.length / 3]),
+    [
+      ['turn', 6],
+      ['lens', 2],
+      ['tail', 12],
+    ],
+  );
+  for (const c of out)
+    assert.ok(
+      c.part.C.some((v) => v > 0),
+      `${c.part.type} has a colour`,
+    );
 });

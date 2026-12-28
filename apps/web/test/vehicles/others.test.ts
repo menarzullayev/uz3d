@@ -6,7 +6,7 @@ import { rideOf } from '@uz3d/core/physics';
 import { plateFor } from '@uz3d/core/physics/plates';
 import * as THREE from 'three';
 import type { Ctx } from '../../src/engine/feature.ts';
-import { damageLevel, type Fleet } from '../../src/vehicles/fleet.ts';
+import { damageLevel, type Fleet, LampBit } from '../../src/vehicles/fleet.ts';
 import { drawOthers } from '../../src/vehicles/others.ts';
 import { solidCars } from '../../src/vehicles/solid.ts';
 
@@ -46,6 +46,7 @@ test('people and strangers are left out, cars stand on their wheels, lamps follo
       drawn = list;
     },
     kindOf: () => 'damas',
+    lamps: () => {},
   };
   const day = { dark: { value: 0 } };
   // One painted car of the small city, 30 m away.
@@ -146,6 +147,47 @@ test('people and strangers are left out, cars stand on their wheels, lamps follo
   assert.deepEqual(behind(), [[30, 1.8, true]]);
 });
 
+test('a model that draws its own rear lamps gets their bits and no boxes behind', () => {
+  let own = 0,
+    drawn: Parameters<Fleet['guests']>[0] = [];
+  const info = { length: 4, width: 1.8, height: 1.5, wheelRadius: 0.3, lamps: true };
+  const fleet = {
+    info: { cobalt: info },
+    own: (out: THREE.Matrix4) => {
+      out.identity();
+      return 'cobalt';
+    },
+    guests: (list: Parameters<Fleet['guests']>[0]) => {
+      drawn = list;
+    },
+    lamps: (bits: number) => {
+      own = bits;
+    },
+  };
+  const scene = new THREE.Scene(),
+    player = { onFoot: false, flags: Flag.Lights | Flag.Brake | Flag.Right, position: new THREE.Vector3() };
+  const others = [car(1, 'player', 'car-cobalt', 10, Flag.Left)];
+  const ctx = {
+    stage: {
+      scene,
+      day: { dark: { value: 0 } },
+      camera: { position: new THREE.Vector3() },
+      quality: { far: 500, tier: 'low' },
+    },
+    params: new URLSearchParams(),
+    find: (name: string) =>
+      name === 'player' ? player : name === 'link' ? { state: 'in', others: () => others } : undefined,
+    use: () => () => 0,
+    on: () => () => {},
+  };
+  const solid = solidCars({ count: 0, matrices: new Float32Array(0) }, new Float32Array(0));
+  drawOthers(ctx as unknown as Ctx, fleet as unknown as Fleet, solid)(0.016);
+  assert.equal(own, LampBit.Tail | LampBit.Stop | LampBit.Right);
+  assert.equal(drawn[0].bits, LampBit.Left);
+  // Only in front: the two head lamps and each car's indicator.
+  assert.equal((scene.children[0] as THREE.InstancedMesh).count, 4);
+});
+
 test("the own number is the welcome's when it tells one, else it follows from the id", () => {
   const plates: (string | undefined)[] = [],
     heard: ((m: { plate?: string }) => void)[] = [];
@@ -160,7 +202,13 @@ test("the own number is the welcome's when it tells one, else it follows from th
       return () => {};
     },
   };
-  const fleet = { info: {}, own: () => undefined, guests() {}, plate: (text?: string) => plates.push(text) };
+  const fleet = {
+    info: {},
+    own: () => undefined,
+    guests() {},
+    lamps() {},
+    plate: (text?: string) => plates.push(text),
+  };
   const ctx = {
     stage: {
       scene: new THREE.Scene(),
