@@ -188,6 +188,7 @@ export default {
   'menu.quality.low': 'Низкое',
   'menu.quality.mid': 'Среднее',
   'menu.quality.high': 'Высокое',
+  'menu.quality.ultra': 'Ультра',
   'menu.volume': 'Громкость',
   'menu.driving': 'Управление',
   'menu.steady': 'Устойчивый вид',

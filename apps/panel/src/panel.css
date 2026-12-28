@@ -1,9 +1,20 @@
 /* The moderator's page on the game's own signs (theme.css): one column on a phone, the queue and the case side by
    side on a wide screen. */
+/* a work tool, read all day: the same design system on light surfaces */
+:root,
+.uz {
+  --uz-surface: #f6f8fb;
+  --uz-raise: #fff;
+  --uz-on: #0b1630;
+  --uz-dim: #4a5874;
+  --uz-edge: #c9d3e3;
+  color-scheme: light;
+}
+
 body {
   margin: 0;
   min-height: 100dvh;
-  background: var(--uz-cotton);
+  background: var(--uz-surface);
 }
 
 .panel-head {
@@ -12,13 +23,13 @@ body {
   justify-content: space-between;
   gap: var(--uz-gap);
   padding: 10px 16px;
-  background: var(--uz-sign);
+  background: var(--uz-ink);
   color: var(--uz-cotton);
 }
 
 .panel-head h1 {
   margin: 0;
-  font: 600 1.6rem / 1.15 var(--uz-figures);
+  font: 800 1.5rem / 1.2 var(--uz-text);
 }
 
 .panel {
@@ -75,15 +86,15 @@ body {
 /* the priority is a stripe, and the first one is named in words as well */
 .panel-row {
   padding-inline-start: 12px;
-  border-inline-start: 6px solid var(--uz-glaze);
+  border-inline-start: 6px solid var(--uz-accent);
 }
 
 .panel-row[data-priority="2"] {
-  border-inline-start-color: var(--uz-apricot);
+  border-inline-start-color: var(--uz-gold);
 }
 
 .panel-row[data-priority="1"] {
-  border-inline-start-color: var(--uz-pomegranate);
+  border-inline-start-color: var(--uz-danger);
 }
 
 .panel-row[aria-current] {
@@ -91,7 +102,7 @@ body {
 }
 
 .panel-row small[data-late] {
-  color: var(--uz-pomegranate);
+  color: var(--uz-danger);
   font-weight: 600;
 }
 
@@ -99,27 +110,27 @@ body {
   display: grid;
   gap: 6px;
   padding: 12px 0;
-  border-bottom: 1px solid var(--uz-line);
+  border-bottom: 1px solid var(--uz-edge);
 }
 
 /* what a player wrote, kept apart from what the panel says */
 .panel blockquote {
   padding: 8px 12px;
-  border: 1px solid var(--uz-line);
+  border: 1px solid var(--uz-edge);
   border-radius: 9px;
   background: #fff;
   white-space: pre-wrap;
 }
 
 .panel-meta {
-  color: var(--uz-muted);
+  color: var(--uz-dim);
 }
 
 .panel-new {
   padding: 1px 6px;
   border-radius: 5px;
-  background: var(--uz-apricot);
-  color: var(--uz-ink);
+  background: var(--uz-gold);
+  color: var(--uz-on-gold);
   font-weight: 600;
 }
 
@@ -143,7 +154,7 @@ body {
 .panel-sure {
   margin: 0;
   padding: 12px;
-  border: 2px solid var(--uz-pomegranate);
+  border: 2px solid var(--uz-danger);
   border-radius: 9px;
 }
 
@@ -189,7 +200,7 @@ body {
 .panel-heard {
   margin: 0;
   padding-left: 12px;
-  border-left: 4px solid var(--uz-sign);
+  border-left: 4px solid var(--uz-accent);
 }
 
 .panel-heard figcaption {
@@ -208,7 +219,7 @@ body {
 
 .panel-heard time {
   margin-right: 8px;
-  color: var(--uz-muted);
+  color: var(--uz-dim);
   font-variant-numeric: tabular-nums;
 }
 
@@ -221,7 +232,7 @@ body {
 }
 
 .panel-server dt {
-  color: var(--uz-muted);
+  color: var(--uz-dim);
 }
 
 .panel-server dd {
@@ -230,7 +241,7 @@ body {
 }
 
 .panel-server dd[data-down] {
-  color: var(--uz-pomegranate);
+  color: var(--uz-danger);
 }
 
 /* one player's card */
@@ -245,7 +256,7 @@ body {
 
 .panel-players small {
   font-weight: 400;
-  color: var(--uz-muted);
+  color: var(--uz-dim);
 }
 
 .panel-players .panel-item .panel-item:last-child {
