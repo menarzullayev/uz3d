@@ -305,7 +305,8 @@ const play: Feature = {
       // An order taken is a way asked for: the map's own mark gives way to it, once.
       if (next?.state === 'accepted' && job?.state !== 'accepted') ctx.emit('way:asked', 'play');
       job = next;
-      if (live(job)) guide = wanted = undefined;
+      if (!live(job)) stoodAt = 0;
+      else guide = wanted = undefined;
       fadeAt = performance.now() + 8000;
       deadline = performance.now() + (job?.secondsLeft ?? 0) * 1000;
       if (job) {
@@ -492,8 +493,9 @@ const play: Feature = {
         return;
       }
       if (panel.dataset.stage === 'first' && job!.state !== 'offered') {
-        if (Math.abs(player.speed) >= 1 || !stoodAt) stoodAt = now;
-        const said = coach(Math.hypot(dx, dz), player.speed, (now - stoodAt) / 1000);
+        // Counted only once the car has moved: whoever is still reading is not blocked.
+        if (Math.abs(player.speed) >= 1) stoodAt = now;
+        const said = coach(Math.hypot(dx, dz), player.speed, stoodAt ? (now - stoodAt) / 1000 : 0);
         const sentence = said ? t(`play.first.${said}${said === 'gas' && touch ? '.touch' : ''}`) : describe(job!);
         if (text.textContent !== sentence) text.textContent = sentence;
       }
