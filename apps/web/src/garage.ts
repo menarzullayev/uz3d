@@ -86,4 +86,4 @@ renderer.setAnimationLoop(() => {
   renderer.render(scene, camera);
 });
 document.title = 'Garaj';
-Object.assign(window, { garage: { show, fleet, renderer } });
+Object.assign(window, { garage: { show, fleet, renderer, camera, orbit } });
