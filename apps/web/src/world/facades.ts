@@ -77,8 +77,8 @@ const BODY = `
   // Where in its window a point is: -1 to 1 across, 0 to 1 up.
   vec2 at = vec2((bay.x - 0.5) / max(shape.x, 0.01), (bay.y - shape.y) / max(shape.z - shape.y, 0.01));
   float one = wallDice(id), two = wallDice(id + 17.3), three = wallDice(id + 41.9);
-  // A third of the windows are lit; a shop's more often.
-  float lit = step(wallDice(id + 71.7), style == SHOP ? 0.6 : 0.34);
+  // A third of the windows are lit.
+  float lit = step(wallDice(id + 71.7), 0.35);
   vec3 lamp = one < 0.45 ? vec3(1.0, 0.6, 0.24) : one < 0.7 ? vec3(1.0, 0.8, 0.52) : one < 0.88 ? vec3(0.62, 0.76, 1.0) : vec3(0.3, 0.45, 1.0);
   float through = 1.0;
   if (glass > 0.001 && (style == HOUSE || style == KHRUSHCHEVKA || style == PANEL)) {
