@@ -68,7 +68,7 @@ const BODY = `
   vec3 colour = paint * drawn.r * ${(255 / PLAIN).toFixed(4)};
   vec3 pane = vec3(0.03, 0.05, 0.08);
   float frameDie = wallDice(vec2(building, 3.0));
-  vec3 frame = frameDie < 0.65 ? vec3(0.66, 0.66, 0.62) : vec3(0.13, 0.075, 0.035);
+  vec3 frame = frameDie < 0.65 ? vec3(0.66, 0.66, 0.62) : style == HOUSE ? vec3(0.13, 0.075, 0.035) : vec3(0.1, 0.11, 0.12);
   // The window frames and bars are the atlas's brightest; a shop's sign band is as bright.
   if (built && drawn.r > 0.99 && !(style == SHOP && fract(vUv.y) > 0.76)) colour = frame;
 
@@ -103,6 +103,13 @@ const BODY = `
       through *= 1.0 - 0.9 * leaves;
     }
   }
+  if (style >= TOWER && style <= PUBLIC) {
+    float stood = 0.35 + 0.55 * wallDice(vec2(floor(wall.x / 0.7), floor(vUv.y) + building));
+    float things = 1.0 - smoothstep(stood - 0.03, stood + 0.03, at.y * (shape.z - shape.y) * 3.0);
+    float blind = step(1.0 - 0.6 * three, at.y) * step(two, 0.45);
+    through = (1.0 - 0.7 * things * mid) * (1.0 - 0.55 * blind * (0.75 + 0.25 * step(0.5, fract(wall.y * 9.0)) * near));
+    pane = mix(pane, vec3(0.3, 0.29, 0.26), blind * glass * 0.8);
+  }
 #ifdef STANDARD
   // The window stands 12 cm back: the wall above and beside it throws its shadow into it.
   {
@@ -113,7 +120,7 @@ const BODY = `
 #endif
   colour = mix(colour, pane, glass);
   // What is lit is brighter near the lamp above; brighter than 1 glows.
-  glow = lamp * lit * through * (0.55 + 1.3 * two) * (0.7 + 0.45 * clamp(at.y, 0.0, 1.0)) * glass;
+  glow = lamp * lit * through * (0.3 + 0.8 * two) * (0.65 + 0.35 * clamp(at.y, 0.0, 1.0)) * glass;
 
   // The stone plinth, and its lip.
   if (built) {
