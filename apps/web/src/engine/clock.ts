@@ -21,7 +21,7 @@ export function createClock(ctx: Ctx) {
       .map((part) => part.split(':'))
       .map(([what, much]) => [what, Number(much)]),
   );
-  const held = params.has('weather') ? weather.partial().safeParse(wanted) : undefined;
+  const held = params.has('weather') ? weather.partial().strict().safeParse(wanted) : undefined;
   if (held?.success) stage.day.turn(held.data);
   return {
     /** Once the line to the server is there. A device with a wrong clock is corrected at the first answer. */

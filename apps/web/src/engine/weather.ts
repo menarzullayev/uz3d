@@ -73,7 +73,7 @@ void main() {
   ${
     lamps
       ? `vec2 uv = (at.xz - lampMiddle.xz) / lampBox.x + 0.5;
-  light += texture2D(lampLight, uv).rgb * lampBox.w * mix(0.5, 0.35, snowing) * smoothstep(12.0, 5.0, at.y - lampMiddle.y);`
+  light += texture2D(lampLight, uv).rgb * lampBox.w * mix(0.5, 0.35, snowing) * (1.0 - smoothstep(5.0, 12.0, at.y - lampMiddle.y));`
       : ''
   }
   float much = mix(falling.x, falling.y, snowing);

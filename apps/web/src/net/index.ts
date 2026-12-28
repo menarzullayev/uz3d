@@ -68,6 +68,8 @@ let frame: ((dt: number) => void) | undefined;
 
 function start(ctx: Ctx) {
   const heard = new Map<string, Set<(m: never) => void>>();
+  /** The weather as it was last told. */
+  let sky: Extract<SlowFromServer, { type: 'weather' }> | undefined;
   const looks = new Map<number, Appearance>();
   const smooth = new Smoother();
   const claims = new Claims();
@@ -101,6 +103,7 @@ function start(ctx: Ctx) {
     else if (m.type === 'error' && m.code === 'old-client') state = 'old';
     else if (m.type === 'error' && m.code === 'full') state = 'full';
     else if (m.type === 'error' && m.code === 'elsewhere') state = 'elsewhere';
+    if (m.type === 'weather') sky = m;
     for (const f of heard.get(m.type) ?? []) f(m as never);
   };
   const kept = keptSession(() => localStorage);
@@ -218,6 +221,8 @@ function start(ctx: Ctx) {
     on(type, f) {
       const set = heard.get(type) ?? new Set();
       heard.set(type, set.add(f as never));
+      // it was perhaps told before anybody listened, and is not told again until it changes
+      if (type === 'weather' && sky) f(sky as never);
       return () => void set.delete(f as never);
     },
     others: () => remotes,

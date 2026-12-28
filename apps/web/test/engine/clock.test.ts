@@ -74,5 +74,11 @@ test('the weather is of the server, unless the address holds one', () => {
   held.clock.listen();
   sayToo(rain);
   assert.deepEqual([held.day.weather.snow, held.day.weather.rain], [0.4, 0]);
-  assert.deepEqual(open('weather=rain:7').day.weather, open().day.weather, 'nonsense holds nothing');
+  for (const nonsense of ['rain:7', '', 'rian:0.5']) {
+    const { ctx, clock, day } = open(`weather=${nonsense}`);
+    const told = line(ctx, 'weather');
+    clock.listen();
+    told(rain);
+    assert.equal(day.weather.rain, 0.7, `"${nonsense}" holds nothing`);
+  }
 });
