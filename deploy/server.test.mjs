@@ -33,6 +33,8 @@ case "$*" in
   "stop "*uz3d-tunnel*) exit 1 ;;
   "run --rm -i "*) [ -f ${unix(dir)}/bad-addresses ] && exit 1 ;;
   "network connect uz3d-edge uz3d-tunnel") [ -f ${unix(dir)}/no-connect ] && exit 1 ;;
+  "create --name uz3d-weather "*) [ -f ${unix(dir)}/no-weather ] && exit 1 ;;
+  "network inspect uz3d-air") exit 1 ;; # so that how it is made is seen
   "rm -f -v uz3d-tunnel") [ -f ${unix(dir)}/no-remove ] && exit 1
     rm -f ${unix(dir)}/tunnel-up
     [ -f ${unix(dir)}/off-early ] && { rm ${unix(dir)}/off-early; touch tunnel-off; } ;;
@@ -187,6 +189,29 @@ test('an update that does not answer is taken back, and the command fails', (t) 
   assert.deepEqual([s.read('current'), s.running()], ['aaa', 'aaa']);
   // the game's last failure is the last line of all
   assert.match(r.text.trimEnd().split('\n').at(-1), /^bbb did not go up: feature traffic failed: out of memory$/);
+});
+
+test('the game gets the real weather through a fetcher of its own, and never a way out', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  const calls = s.calls();
+  assert.match(calls, /docker create --name uz3d-weather .*--network uz3d-out .* node \/deploy\/weather\.mjs/);
+  assert.match(calls, /docker network create --internal uz3d-air/);
+  assert.match(
+    calls,
+    /network connect uz3d-air uz3d-weather\n[\s\S]*start uz3d-weather\n[\s\S]*connect uz3d-air uz3d-game\n/,
+  );
+  assert.doesNotMatch(
+    calls,
+    /uz3d-(game .*--network uz3d-out|weather .*--network uz3d-int)|connect uz3d-(out|int) uz3d-(game|weather)/,
+  );
+  assert.match(s.read('game.env'), /^GAME_WEATHER_URL=http:\/\/uz3d-weather:8080\/$/m);
+  // without the fetcher the game goes by its own weather: the update is not undone
+  s.make('no-weather');
+  const r = s.run('up', 'bbb');
+  assert.equal(r.code, 0, r.text);
+  assert.match(r.text, /no real weather/);
+  assert.equal(s.read('current'), 'bbb');
 });
 
 test('the game server and the load run get the memory the whole city needs', (t) => {
