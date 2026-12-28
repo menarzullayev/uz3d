@@ -126,6 +126,7 @@ const audit = () => {
       '#album',
       '#map',
       '#speed',
+      '#limit',
       '#street',
       '#bar button',
       '#ring',
@@ -143,8 +144,7 @@ const audit = () => {
       for (let j = i + 1; j < areas.length; j++) {
         const [a, ea] = areas[i],
           [b, eb] = areas[j];
-        if (ea.contains(eb) || eb.contains(ea) || (a === '#map' && (b === '#speed' || (b === '#street' && vw > vh))))
-          continue;
+        if (ea.contains(eb) || eb.contains(ea)) continue;
         // the album is a window the player opens: it lies over the street and what stands on it
         if (a === '#album' || b === '#album') continue;
         const p = ea.getBoundingClientRect(),
@@ -288,8 +288,8 @@ try {
           .waitFor({ timeout: 30000 });
         await page.waitForTimeout(2500);
         await see('job');
-        await page.locator('#top button', { hasText: '🚶' }).tap();
-        await page.locator('#top button', { hasText: '👋' }).waitFor({ timeout: 30000 });
+        await page.locator('#bar button', { hasText: '🚶' }).tap();
+        await page.locator('#bar button', { hasText: '👋' }).waitFor({ timeout: 30000 });
         await page.waitForTimeout(4000);
         await see('foot');
         await page.locator('#menu').tap();
