@@ -115,7 +115,7 @@ export function createStage(canvas: HTMLCanvasElement, level: Level) {
   // The weak tier's simple materials know no picture of the sky: a light from above and below stands for it.
   const skylight = low ? undefined : createSkylight(renderer, scene, day);
   day.sky.visible = low;
-  const lamps = createLamps(renderer);
+  const lamps = createLamps(renderer, low);
   const falling = createFall(quality.tier, day.air.sky);
   scene.add(falling.group);
   sun.castShadow = true;
