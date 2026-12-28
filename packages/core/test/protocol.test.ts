@@ -5,10 +5,12 @@ import {
   Gesture,
   gestureOf,
   MAX_SEEN,
+  RACE_PLACES,
   readInput,
   readSlow,
   readSnapshot,
   type Seen,
+  type SlowFromServer,
   slowFromClient,
   slowFromServer,
   snapshotBytes,
@@ -99,4 +101,29 @@ test('a welcome may tell the plate and the version of the city, and need not', (
   for (const m of [plain, { ...plain, plate: '01 A 123 BC', tiles: 'tas-261225-10' }])
     assert.deepEqual(readSlow(slowFromServer, writeSlow(m)), m);
   assert.equal(readSlow(slowFromServer, writeSlow({ ...plain, tiles: 'x'.repeat(41) })), undefined);
+});
+
+test('a race: the words both ways, and no list longer than the grid', () => {
+  const join = { type: 'race', do: 'join', track: 'ring' } as const;
+  assert.deepEqual(readSlow(slowFromClient, writeSlow(join)), join);
+  assert.ok(readSlow(slowFromClient, writeSlow({ type: 'race', do: 'leave' })));
+  const ids = Array.from({ length: RACE_PLACES }, (_, i) => i);
+  const open = { type: 'race', track: 'ring', state: 'open', startAt: 1, ids } as const;
+  const grid = { type: 'race', track: 'ring', state: 'grid', startAt: 1, slot: 31, x: 1, y: 2, z: 3, yaw: 4 } as const;
+  const news: SlowFromServer[] = [
+    open,
+    grid,
+    { type: 'race', track: 'ring', state: 'run', lap: 1, gate: 0, order: ids },
+    { type: 'race', track: 'ring', state: 'done', ms: 61_000, place: 1, best: 'week' },
+    { type: 'race', track: 'ring', state: 'results', list: [{ id: 1, ms: null }] },
+    { type: 'race', track: 'ring', state: 'out', why: 'early' },
+  ];
+  for (const m of news) assert.deepEqual(readSlow(slowFromServer, writeSlow(m)), m);
+  for (const bad of [
+    { ...open, ids: [...ids, 99] },
+    { ...open, track: 'x'.repeat(41) },
+    { ...grid, slot: RACE_PLACES },
+  ])
+    assert.equal(readSlow(slowFromServer, writeSlow(bad)), undefined);
+  assert.equal(readSlow(slowFromClient, writeSlow({ ...join, track: 'x'.repeat(41) })), undefined);
 });
