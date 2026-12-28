@@ -127,8 +127,20 @@ exit 0`,
   /** The shell text of the backup container's loop, run here once: its sleep ends it. */
   const backupLoop = (folder) => {
     const loop = /daily='([^']*)'/.exec(fs.readFileSync(script, 'utf8'))[1].replaceAll('/daily', unix(folder));
-    stub('sleep', 'kill $PPID');
-    stub('psql', `cat ${unix(dir)}/live 2>/dev/null || echo 20`);
+    // only the loop's own ten minutes end it: it also sleeps while it waits for the database
+    stub('sleep', '[ "$1" != 600 ] || kill $PPID');
+    // `starting`: how many asks the database leaves unanswered before it is up, as after a restart of the computer
+    stub(
+      'pg_isready',
+      `n=$(cat ${unix(dir)}/pg-asks 2>/dev/null || echo 0); echo $((n + 1)) > ${unix(dir)}/pg-asks
+[ $n -ge $(cat ${unix(dir)}/starting 2>/dev/null || echo 0) ]`,
+    );
+    stub(
+      'psql',
+      `late=$(cat ${unix(dir)}/starting 2>/dev/null || echo 0)
+[ $late -eq 0 ] || [ $(cat ${unix(dir)}/pg-asks 2>/dev/null || echo 0) -gt $late ] || exit 2
+cat ${unix(dir)}/live 2>/dev/null || echo 20`,
+    );
     stub('pg_dump', `echo loop-dump >> ${log}; [ -f ${unix(dir)}/no-dump ] && exit 1; echo dump`);
     spawnSync('sh', ['-c', `PATH="${unix(bin)}:$PATH" sh -c "$0"`, loop], { cwd: dir });
     stub('sleep', 'exit 0');
@@ -145,7 +157,12 @@ exit 0`,
   const holds = (n) => fs.writeFileSync(path.join(dir, 'accounts'), `${n}\n`);
   /** How many accounts the running database has. */
   const has = (n) => fs.writeFileSync(path.join(dir, 'live'), `${n}\n`);
-  return { run, fed, read, bad, calls, running, version, make, holds, has, dumps, file, backupLoop, locked };
+  /** The database answers only after this many asks of the backup loop. */
+  const starting = (n) => {
+    fs.rmSync(path.join(dir, 'pg-asks'), { force: true });
+    fs.writeFileSync(path.join(dir, 'starting'), `${n}\n`);
+  };
+  return { run, fed, read, bad, calls, running, version, make, holds, has, starting, dumps, file, backupLoop, locked };
 }
 
 test('an update packs the models already there, and is not undone when that fails', (t) => {
@@ -925,6 +942,24 @@ test('the password is in no command line, and what holds it or the data is for i
   assert.equal(s.run('backup').code, 0);
   const made = [...fs.readdirSync(s.file('daily')).map((f) => `daily/${f}`), ...s.dumps().map((f) => `dumps/${f}`)];
   for (const f of ['db.env', 'dumps', 'daily', ...made]) assert.equal(fs.statSync(s.file(f)).mode & 0o077, 0, f);
+});
+
+test('after a restart of the computer the first dump waits for the database, and not for ever', (t) => {
+  const s = server(t);
+  s.run('up', 'aaa');
+  const today = () => fs.readdirSync(s.file('daily')).filter((f) => f.endsWith('.dump'));
+  const afresh = (starting) => {
+    for (const f of today()) fs.rmSync(path.join(s.file('daily'), f));
+    s.starting(starting);
+    s.backupLoop(s.file('daily'));
+  };
+  afresh(3);
+  assert.equal(today().length, 1, 'no dump of a database that came up a moment later');
+  assert.ok(!fs.existsSync(s.file('daily/refused')), 'and nothing to report');
+  // one that never comes is said so, as before
+  afresh(100_000);
+  assert.deepEqual(today(), []);
+  assert.match(s.read('daily/refused'), /does not answer/);
 });
 
 test('a count cut short never takes the place of the last one', (t) => {

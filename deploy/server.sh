@@ -187,6 +187,9 @@ database() {
 # stands on the same disk.
 daily='umask 077
 rm -f /daily/*.part
+# after a restart of the computer this container can be up before the database: ten minutes for it, then as ever
+n=0
+until pg_isready -h uz3d-db -U postgres -qt 1 || [ $n -ge 120 ]; do sleep 5; n=$((n + 1)); done
 while :; do
   psql -h uz3d-db -U postgres -d uz3d -qc "$PRUNE"
   day=$(date +%Y%m%d)
