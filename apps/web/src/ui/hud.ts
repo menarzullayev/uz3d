@@ -84,21 +84,34 @@ export function startHud(
   /** The keyboard's map: on F1 or the "?" button, gone at the next press or at Esc. */
   const list = byId('help');
   const opener = byId('keys-open');
+  let from: Element | null = null;
   const keyMap = (open: boolean) => {
+    if (open) from = document.activeElement;
+    // back to the button somebody reached with Tab; a click has given its focus up already
+    else if (list.contains(document.activeElement)) (from as HTMLElement | null)?.focus();
     list.hidden = !open;
     opener.setAttribute('aria-expanded', String(open));
     if (open) list.focus(); // so that a screen reader reads it; Space still brakes
   };
-  opener.addEventListener('click', () => {
-    opener.blur();
+  opener.addEventListener('click', (e) => {
+    if (e.detail) opener.blur(); // a finger or a mouse: the space bar goes back to braking
     keyMap(!!list.hidden);
   });
-  addEventListener('keydown', (e) => {
-    if (e.code === 'Escape') return keyMap(false);
-    if (e.code !== 'F1') return;
-    e.preventDefault(); // the browser's own help
-    if (!e.repeat && !document.querySelector('dialog[open]')) keyMap(!!list.hidden);
-  });
+  // on the way down, before the menu's own Escape hears it
+  addEventListener(
+    'keydown',
+    (e) => {
+      if (e.code === 'Escape' && !list.hidden) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return keyMap(false);
+      }
+      if (e.code !== 'F1') return;
+      e.preventDefault(); // the browser's own help
+      if (!e.repeat && !document.querySelector('dialog[open]')) keyMap(!!list.hidden);
+    },
+    true,
+  );
   const show = () => {
     const now = ctx.find('player')?.onFoot === true;
     if (now === walking) return;
@@ -283,9 +296,6 @@ export function startHud(
   const clock = byId('clock');
   const time = clock.querySelector('time')!;
   let waited = every;
-  // the keys are told for a minute of driving and a minute of walking; then the corner is the city's and the menu has them
-  const help = byId('help');
-  const toldFor = [60, 60];
   const street = createStreet();
   const plate = byId('street');
   let plateFor = 0;
@@ -310,7 +320,6 @@ export function startHud(
     chat.available(ctx.find('link')?.state === 'in');
     if (waited < every || !player) return;
     waypoint.move(waited, player.position.x, player.position.z);
-    help.hidden = (toldFor[Number(walking)] -= waited) < 0;
     const road = walking ? undefined : roadAt(roads(), player.position.x, player.position.z, player.yaw);
     const name = walking ? undefined : street(road?.name, waited);
     if (name) {

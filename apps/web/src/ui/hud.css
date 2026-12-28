@@ -802,7 +802,7 @@ body.uz-ready :is(#tip, #hint) {
   }
 
   #lamps {
-    display: flex;
+    display: contents;
   }
 
   #lamps[hidden] {
@@ -813,7 +813,7 @@ body.uz-ready :is(#tip, #hint) {
 /* a computer: the lamps in one row in the middle, each with its key */
 @media (hover: hover) and (pointer: fine) {
   #lamps {
-    display: flex;
+    display: contents;
   }
 
   #lamps[hidden] {
@@ -1044,6 +1044,8 @@ body > #play .top {
 
 /* `people` draws its signs as pictures of the font; talking is a word, and wider */
 #acts > button:not([hidden]) {
+  width: auto;
+  min-width: 44px;
   font-size: 1.3rem;
 }
 
