@@ -15,7 +15,7 @@ from these points, so that "better" means the same thing to everybody.
 python tools/gpu.py "who: pictures" -- node tools/duel/duel.mjs
 ```
 
-It builds the client, draws every view at every hour on the graphics card and writes the pictures and `report.json`
+With `python tools/gpu.py --surat` it draws beside a heavy job, without frame rates. It builds the client, draws every view at every hour on the graphics card and writes the pictures and `report.json`
 (draw calls, triangles, frames a second, megabytes loaded round the first view) to `sinovlar/duel/<time>/` of the main folder.
 `--root <other checkout>` draws another state of the code; `--views a,b` and `--hours day` draw a part. The pictures
 are taken at `?tier=ultra`; `--tier low` shows what a cheap phone is given to draw.

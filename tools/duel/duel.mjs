@@ -211,7 +211,9 @@ async function draw(root, out) {
       }).catch((e) => report.problems.push(`${hour}: ${e.message}`));
       await close();
     }
-    for (const view of views.filter((v) => v.mode === 'drive')) {
+    // Frame times are only true alone: they are not measured in the picture line, beside another job.
+    const alone = !process.env.UZ3D_LINE?.startsWith('surat');
+    for (const view of views.filter((v) => alone && v.mode === 'drive')) {
       const at = { browser, base: web.base, shot: path.join(out, 'failed.fps.png') };
       report.fps[view.id] = await rate(at, hours[0], view, report.problems);
     }
