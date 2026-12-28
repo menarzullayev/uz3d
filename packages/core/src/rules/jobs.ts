@@ -24,6 +24,8 @@ export const JOB = {
   /** A newcomer's first ride: no longer than this, at most this share of it off the wide streets. */
   firstLong: 900,
   firstNarrow: 0.2,
+  /** The ride that is there when a newcomer arrives: to the passenger, then on to where they go, both straight ahead. */
+  welcome: { near: 80, far: 150, short: 200, long: 300, bend: 25, slow: 10 / 3.6 },
   /** m/s: slower than this is standing still; faster than `fast` frightens a passenger and shakes cargo. */
   stopped: 1,
   fast: 22,
@@ -40,6 +42,53 @@ export const JOB = {
   /** m/s the time limits assume. A car that cannot move that fast is in a jam, and the limit waits for it. */
   pace: 4,
 } as const;
+/**
+ * A short ride straight ahead of the car, so that a newcomer's first pay comes within a minute: no turn to find, and
+ * rolling slowly past the mark is enough. Nothing where the street does not go on that way; then work is offered as to
+ * anybody. Quiet side streets count as much as wide ones: traffic is drawn to the wide ones.
+ */
+export function welcomeJob(
+  kind: 'taxi' | 'delivery',
+  id: string,
+  car: Car,
+  streets: Streets,
+  random: () => number,
+  now: number,
+): Job | undefined {
+  const ahead = (from: Point, near: number, far: number) => {
+    for (let attempt = 0; attempt < 200; attempt++) {
+      const to = streets.pick(from[0], from[1], near, far, random);
+      // A look that misses is not yet an empty street.
+      if (!to) continue;
+      const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
+      const straight = Math.hypot(dx, dz);
+      // Within some 25 degrees of where the car points, and not by a way round the block.
+      if (dx * Math.sin(car.yaw) + dz * Math.cos(car.yaw) < straight * 0.9) continue;
+      const way = streets.way(from, to, far * 2);
+      if (!way || way.metres > straight * 1.15 + 10) continue;
+      let off = 0;
+      for (let i = 0; i + 1 < way.line.length; i += 2)
+        off = Math.max(off, Math.abs((way.line[i] - from[0]) * dz - (way.line[i + 1] - from[1]) * dx) / straight);
+      if (off <= JOB.welcome.bend) return { to, metres: way.metres };
+    }
+  };
+  const { near, far, short, long } = JOB.welcome;
+  const pickup = ahead([car.x, car.z], near, far);
+  const dropoff = pickup && ahead(pickup.to, short, long);
+  if (!pickup || !dropoff) return;
+  return {
+    ...fresh(id, car, now),
+    kind,
+    pickup: pickup.to,
+    dropoff: dropoff.to,
+    routeM: Math.round(dropoff.metres),
+    fare: round500(fareFor(kind, dropoff.metres)),
+    fragile: false,
+    easy: true,
+    legs: [{ to: dropoff.to, metres: dropoff.metres, waiting: 0 }],
+  };
+}
+
 /** A first delivery, however it is driven, arrives at least this whole, percent: it cannot be lost. */
 const FIRST_CONDITION = 50;
 /** Soums. */
@@ -150,6 +199,8 @@ export interface Job {
   legs: Leg[];
   /** The leg being driven: `dropoff` is its end. */
   leg: number;
+  /** A newcomer's welcome ride: passing the mark slowly counts, without standing on it. */
+  easy?: boolean;
   /** Bus only: who got on, and at how many stops the bus was in time. */
   passengers: number;
   onTime: number;
@@ -204,8 +255,15 @@ export const fuelFor = (job: Pick<Job, 'kind' | 'routeM'>) =>
 
 const between = (a: { x: number; z: number }, [x, z]: [number, number]) => Math.hypot(a.x - x, a.z - z);
 /** True after standing at the point for a moment: a single odd reading of the speed does not count as a stop. */
-function arrived(at: { stillSince: number }, car: Car, point: [number, number], now: number, ms: number = JOB.standMs) {
-  if (Math.abs(car.speed) >= JOB.stopped || between(car, point) > JOB.reach) {
+function arrived(
+  at: { stillSince: number },
+  car: Car,
+  point: [number, number],
+  now: number,
+  ms: number = JOB.standMs,
+  slow: number = JOB.stopped,
+) {
+  if (Math.abs(car.speed) >= slow || between(car, point) > JOB.reach) {
     at.stillSince = 0;
     return false;
   }
@@ -520,11 +578,12 @@ export function stepJob(job: Job, car: Car, now: number): boolean {
   const from = { x: job.seen.x, z: job.seen.z };
   if (!driven(job.seen, car, now)) return fail(job, 'too-fast');
   jammed(job, car, now);
-  const stand = job.kind === 'bus' ? BUS.boardMs : JOB.standMs;
+  const stand = job.kind === 'bus' ? BUS.boardMs : job.easy ? 0 : JOB.standMs;
+  const slow = job.easy ? JOB.welcome.slow : JOB.stopped;
   if (job.state === 'accepted') {
     if (job.kind === 'race') return stepGrid(job, car, now);
     if (late(job, now)) return fail(job, 'too-late');
-    if (!served(job, car, job.pickup) || !arrived(job, car, job.pickup, now, stand)) return false;
+    if (!served(job, car, job.pickup) || !arrived(job, car, job.pickup, now, stand, slow)) return false;
     job.state = 'picked_up';
     job.pickedAt = now;
     job.deadline = now + 90_000 + (job.routeM / 4 + (job.legs.length - 1) * 60) * 1000;
@@ -542,7 +601,7 @@ export function stepJob(job: Job, car: Car, now: number): boolean {
   }
   const there =
     served(job, car, job.dropoff) &&
-    (job.kind === 'race' ? passed(from, car, job.dropoff) : arrived(job, car, job.dropoff, now, stand));
+    (job.kind === 'race' ? passed(from, car, job.dropoff) : arrived(job, car, job.dropoff, now, stand, slow));
   if (!there) return shaken;
   if (job.kind === 'bus') {
     job.passengers += job.legs[job.leg].waiting;

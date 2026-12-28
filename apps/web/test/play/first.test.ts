@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isKey, type Key, translate } from '@uz3d/i18n';
-import { DRIVE_FIRST, holdsBack, stageOf, TOUCH_STEPS, withoutKeys } from '../../src/play/first.ts';
+import { coach, DRIVE_FIRST, holdsBack, stageOf, TOUCH_STEPS, withoutKeys } from '../../src/play/first.ts';
 
 test('a newcomer drives first, then takes a passenger, and only the paid see the rest', () => {
   assert.equal(stageOf('job', false, 0), 'drive');
@@ -37,4 +37,12 @@ test('a free warning does not go under the first call to work', () => {
   assert.ok(!holdsBack(true, 'first', 'picked_up'));
   assert.ok(!holdsBack(true, 'all', undefined), 'who has been paid is told');
   assert.ok(!holdsBack(false, 'first', undefined), 'money taken is always explained');
+});
+
+test('on the first ride: go while standing far off, slow down at the mark, go round what stays in the way', () => {
+  assert.deepEqual(
+    [coach(120, 0), coach(120, 8), coach(25, 8), coach(25, -2), coach(5, 0)],
+    ['gas', undefined, 'stop', undefined, undefined],
+  );
+  assert.deepEqual([coach(120, 0, 14), coach(120, 0, 15), coach(8, 0, 60)], ['gas', 'stuck', undefined]);
 });

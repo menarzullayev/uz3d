@@ -9,7 +9,8 @@ import type { Feature } from '../engine/feature.ts';
 import { createAlbum } from './album.ts';
 import { clock, createJam } from './ask.ts';
 import { createEstateCard } from './estate.ts';
-import { DRIVE_FIRST, holdsBack, stageOf, TOUCH_STEPS, withoutKeys } from './first.ts';
+import { coach, DRIVE_FIRST, holdsBack, stageOf, TOUCH_STEPS, withoutKeys } from './first.ts';
+import { celebrate } from './pay.ts';
 import { createRemarks } from './remarks.ts';
 import { onRoad, ribbon } from './ribbon.ts';
 import { createShopCard } from './shop.ts';
@@ -145,6 +146,8 @@ const play: Feature = {
     let began: { x: number; z: number } | undefined;
     let moved = 0;
     let deadline = 0;
+    /** When the car on the first ride was last moving. */
+    let stoodAt = 0;
     const jam = createJam();
     const remarks = createRemarks();
     let toastUntil = 0;
@@ -302,7 +305,8 @@ const play: Feature = {
       // An order taken is a way asked for: the map's own mark gives way to it, once.
       if (next?.state === 'accepted' && job?.state !== 'accepted') ctx.emit('way:asked', 'play');
       job = next;
-      if (live(job)) guide = wanted = undefined;
+      if (!live(job)) stoodAt = 0;
+      else guide = wanted = undefined;
       fadeAt = performance.now() + 8000;
       deadline = performance.now() + (job?.secondsLeft ?? 0) * 1000;
       if (job) {
@@ -363,7 +367,10 @@ const play: Feature = {
         if (e.type === 'me' || e.type === 'money') money.textContent = t('play.money', { amount: e.balance });
         if (e.type === 'level') {
           level.textContent = ` · ${t('play.level', { level: e.level })}`;
-          say(t('play.level_up', { level: e.level }));
+          // Not over the one thing a newcomer is being told before their first pay.
+          if (panel.dataset.stage !== 'drive' && panel.dataset.stage !== 'first') {
+            say(t('play.level_up', { level: e.level }));
+          }
         }
         if (e.type === 'xp' && panel.dataset.stage === 'all') say(t('play.xp', { gained: e.gained }));
         if (e.type === 'fine' && !holdsBack(!!e.hint, panel.dataset.stage, job?.state)) {
@@ -372,7 +379,13 @@ const play: Feature = {
           say(t(key, { what, amount: e.amount }));
         }
         if (e.type === 'refused') say(t(`play.refused.${e.code}`));
-        if (e.type === 'job') show(e);
+        if (e.type === 'job') {
+          if (e.state === 'done' && job?.state !== 'done') {
+            const sum = `+${t('play.money', { amount: e.earned ?? 0 })}`;
+            celebrate(sum, ctx.find('sound')?.volume ?? 0.7);
+          }
+          show(e);
+        }
         // What was last pressed, or the way already shown, looked up anew.
         if (e.type === 'way' && wanted && (asked(wanted, e) || (guide && asked(again(guide), e)))) {
           const at = ctx.find('player')?.position;
@@ -478,6 +491,13 @@ const play: Feature = {
           send(again(guide!));
         }
         return;
+      }
+      if (panel.dataset.stage === 'first' && job!.state !== 'offered') {
+        // Counted only once the car has moved: whoever is still reading is not blocked.
+        if (Math.abs(player.speed) >= 1) stoodAt = now;
+        const said = coach(Math.hypot(dx, dz), player.speed, stoodAt ? (now - stoodAt) / 1000 : 0);
+        const sentence = said ? t(`play.first.${said}${said === 'gas' && touch ? '.touch' : ''}`) : describe(job!);
+        if (text.textContent !== sentence) text.textContent = sentence;
       }
       deadline += jam(player.position.x, player.position.z, now, player.onFoot ? undefined : job!.pace);
       // A first job has no limit, and no clock to look at.
