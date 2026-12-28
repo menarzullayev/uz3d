@@ -491,9 +491,7 @@ const play: Feature = {
       }
       if (panel.dataset.stage === 'first' && job!.state !== 'offered') {
         const said = coach(Math.hypot(dx, dz), player.speed);
-        const key = said && `play.first.${said}${said === 'gas' && touch ? '.touch' : ''}`;
-        const words = key ? t(key) : '';
-        const sentence = words && words !== key ? words : describe(job!); // until `ui` has the text
+        const sentence = said ? t(`play.first.${said}${said === 'gas' && touch ? '.touch' : ''}`) : describe(job!);
         if (text.textContent !== sentence) text.textContent = sentence;
       }
       deadline += jam(player.position.x, player.position.z, now, player.onFoot ? undefined : job!.pace);
