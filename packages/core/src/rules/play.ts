@@ -772,7 +772,7 @@ export function createPlay(o: PlayOptions) {
           if (!seat.job || !jobLive(seat.job)) {
             const job = welcomeJob('delivery', o.newId(), seat.car, o.streets, o.random, now);
             if (job) {
-              job.untimed = true;
+              job.untimed = !seat.done.has('delivery');
               seat.job = job;
               o.send(id, [report(seat, job, now)]);
             }

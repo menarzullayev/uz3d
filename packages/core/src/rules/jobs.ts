@@ -57,7 +57,8 @@ export function welcomeJob(
   const ahead = (from: Point, near: number, far: number) => {
     for (let attempt = 0; attempt < 200; attempt++) {
       const to = streets.pick(from[0], from[1], near, far, random, true);
-      if (!to) return;
+      // A look that misses is not yet an empty street.
+      if (!to) continue;
       const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
       const straight = Math.hypot(dx, dz);
       // Within some 25 degrees of where the car points, and not by a way round the block.

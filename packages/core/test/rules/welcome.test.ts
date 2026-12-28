@@ -26,6 +26,12 @@ test('the passenger and where they go are both near and ahead', () => {
   }
 });
 
+test('a look that finds no point is followed by another', () => {
+  let looks = 0;
+  const patchy = { ...wide, pick: (...a: Parameters<typeof wide.pick>) => (looks++ % 3 ? wide.pick(...a) : undefined) };
+  assert.ok(welcomeJob('taxi', 'w', north, patchy, dice(), START));
+});
+
 test('nothing where no wide street goes on ahead', () => {
   assert.equal(welcomeJob('taxi', 'w', north, streetsOf(roads), dice(), START), undefined);
 });
