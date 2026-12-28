@@ -34,12 +34,13 @@ try {
   });
   const loaded = performance.now();
   // Also on a computer: its card is judged by its name alone (stage.ts), and a weak one gets a smaller picture.
-  const pace = createPace();
+  // Pictures that are compared (`?still`) all have the same pixels.
+  const pace = params.has('still') ? undefined : createPace();
   const frame = createFrames();
   let last = 0;
   stage.renderer.setAnimationLoop((t: number) => {
     const dt = Math.min((t - (last || t)) / 1000, 0.1);
-    const sharpness = last ? pace.frame(t - last) : undefined;
+    const sharpness = last ? pace?.frame(t - last) : undefined;
     if (sharpness) stage.sharpen(sharpness);
     faults.frame(t - (last || t), loaded);
     last = t;
