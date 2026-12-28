@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { doorFor, notices, type Stopped, youngToday } from '../../src/ui/stopped.ts';
+import { doorFor, isYoung, notices, type Stopped, youngToday } from '../../src/ui/stopped.ts';
 
 const listen = () => {
   const told: (Stopped | 'gone')[] = [];
@@ -64,4 +64,11 @@ test('a young answer holds the door for a day, and no longer', () => {
   assert.equal(youngToday(null, day), false);
   assert.equal(youngToday('1000', 1000 + day - 1), true);
   assert.equal(youngToday('1000', 1000 + day), false);
+});
+
+test('the device keeps a declared under-18, and nobody else', () => {
+  assert.equal(isYoung({ declared: true, age: 'teen' }), true);
+  assert.equal(isYoung({ declared: false, age: 'teen' }), false);
+  assert.equal(isYoung({ declared: true, age: 'adult' }), false);
+  assert.equal(isYoung(undefined), false);
 });

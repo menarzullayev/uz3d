@@ -298,6 +298,13 @@ export async function startServer(o: Options) {
     }
     if ((c.state as Client['state']) === 'closed') return;
     if (players.size >= o.maxPlayers) return refuse(ws, 'full');
+    // Came by a friend's link: beside the friend, if they are here. The account service has checked who may; a block
+    // made since the ticket was signed counts as well.
+    const friend = who.near && [...sessions].find(([account]) => who.near?.(account));
+    const host =
+      friend && !ctx.find('moderation')?.blocked(who.account, friend[0]) ? friend[1].client.player?.body : undefined;
+    // the friend's own place is taken, so `place` gives the nearest free one; without it, a car's width or two aside
+    if (host) spawn = [o.place ? host.x : host.x + 4, host.y, host.z, host.yaw];
     // nobody appears inside another car; nothing is awaited from here to `add`, so two joins cannot take one place
     spawn = o.place?.(spawn, world.bodies.values()) ?? spawn;
     const [x, y, z, yaw] = spawn;

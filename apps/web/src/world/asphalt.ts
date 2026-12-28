@@ -176,7 +176,7 @@ const ASPHALT = `
  * lanes forward + 16 x lanes backward, 0 where nothing is painted.
  */
 export function roadMaterial(material: THREE.Material) {
-  // For engine/'s rain and snow: water may stand on it, and cars keep its snow thinner than a roof's.
+  // Rain stands on the ground in pools, and less snow stays where cars drive (engine/shared.ts).
   material.defines = { ...material.defines, USE_UV: '', PUDDLES: '', SNOW_PART: '0.7' };
   const roadMap = { value: asphaltTexture(material instanceof THREE.MeshStandardMaterial ? 4 : 2) };
   material.onBeforeCompile = (shader) => {

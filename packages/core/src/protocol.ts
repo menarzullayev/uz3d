@@ -205,6 +205,10 @@ export const appearance = z.object({
   code: z.string().max(80).optional(),
 });
 export type Appearance = z.infer<typeof appearance>;
+const share = z.number().min(0).max(1);
+/** The weather over the city, the same for everybody; each from 0, none, to 1, as much as Tashkent ever sees. */
+export const weather = z.object({ cloud: share, rain: share, snow: share, fog: share, dust: share, wind: share });
+export type Weather = z.infer<typeof weather>;
 export const slowFromServer = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('welcome'),
@@ -233,6 +237,8 @@ export const slowFromServer = z.discriminatedUnion('type', [
   /** `server` is Unix time in ms: what goes by the clock for everybody, such as traffic lights, goes by this one. */
   z.object({ type: z.literal('pong'), at: z.number(), server: z.number() }),
   z.object({ type: z.literal('play'), events: z.array(playEvent) }),
+  /** Sent on entering, with `over` 0, and at every change: the seconds in which it goes over to this. */
+  weather.extend({ type: z.literal('weather'), over: z.number().min(0).max(3600) }),
   /**
    * The answer to `ride`, and word of being let down. `bus`: the bus one is on, null on foot. `code`: why not, or
    * `next-stop` for who asked to get off a moving bus. `at`: x, y, z, yaw where one is put down.

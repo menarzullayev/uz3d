@@ -50,6 +50,7 @@ Hammasiga: bitta tarmoqdan daqiqasiga 600 sörov (IPv6 /48 dan 10x), tana 256 KB
 | `POST /faults/report`                                   | hamma, akkauntsiz                         | tarmoqdan 10 daqiqada 6, /48 dan soatiga 30, jami kuniga 200; rasm faqat 120 KB JPEG                                         |
 | `POST /auth/guest`                                      | hamma; begona `Origin` `403`              | 10 daqiqada tarmoqdan 30 (sinov serverida 300, tunnel bilan 200), /48 dan 10x, jami 3000 (IPv6 /32, IPv4 /16 dan uçdan biri) |
 | `POST /auth/login/:provider`                            | hamma; token bilan — qöşiş                | qöşiş uçun yangi seans                                                                                                       |
+| `POST /game/invite`                                     | token, 18+, jazosiz                       | 10 daqiqada akkauntdan 10; kod 128 bit, bir martalik, 1 soat, bazada xeşi                                                    |
 | `POST /auth/logout`, `GET /me`, `POST /game/ticket`     | token                                     | jazodagiga çipta yöq                                                                                                         |
 | `POST /me/age`                                          | token                                     | bir marta; 12 yoşgaça bölsa faqat çipta berilmaydi                                                                           |
 | `POST /reports`                                         | token, jazosiz                            | 10 daqiqada akkauntdan 10, tarmoqdan 60, /48 dan 200                                                                         |
@@ -104,12 +105,13 @@ serveriga `moderation` va `report` kanallari orqali xabar beradi.
 
 ## Muhit özgaruvçilari nimani oçadi
 
-| Özgaruvçi                                  | Nima böladi                                   |
-| ------------------------------------------ | --------------------------------------------- |
-| `TICKET_PUBLIC_KEY` yöq (öyin)             | **har kim çiptasiz kiradi** (faqat lokalda)   |
-| `DATABASE_URL` yöq (öyin)                  | **ban va blok qöllanmaydi** (faqat lokalda)   |
-| `GAME_HOST`, `API_HOST`                    | qaysi manzilda eşitiladi (odatda `127.0.0.1`) |
-| `GAME_HOST` `127.0.0.1` emas               | yuqoridagi ikkisisiz server işga tuşmaydi     |
-| `GAME_ADDRESS_HEADER`, `API_TRUST_PROXY`   | kimning manzili işonarli                      |
-| `API_*_LIMIT`, `GAME_ADULTS_ONLY`          | çegaralar; faqat kattalar                     |
-| `PAY_MODE`, `CLICK_TEST_SERVICE`, kalitlar | tölov yöllari (kalitsiz öçiq)                 |
+| Özgaruvçi                                  | Nima böladi                                                                       |
+| ------------------------------------------ | --------------------------------------------------------------------------------- |
+| `TICKET_PUBLIC_KEY` yöq (öyin)             | **har kim çiptasiz kiradi** (faqat lokalda)                                       |
+| `DATABASE_URL` yöq (öyin)                  | **ban va blok qöllanmaydi** (faqat lokalda)                                       |
+| `GAME_HOST`, `API_HOST`                    | qaysi manzilda eşitiladi (odatda `127.0.0.1`)                                     |
+| `GAME_HOST` `127.0.0.1` emas               | yuqoridagi ikkisisiz server işga tuşmaydi                                         |
+| `GAME_ADDRESS_HEADER`, `API_TRUST_PROXY`   | kimning manzili işonarli                                                          |
+| `API_*_LIMIT`, `GAME_ADULTS_ONLY`          | çegaralar; faqat kattalar                                                         |
+| `GAME_WEATHER_URL`                         | ob-havo manbasi; soʻrovda faqat Toshkent koordinatasi ketadi. Boʻş: öz jadvalimiz |
+| `PAY_MODE`, `CLICK_TEST_SERVICE`, kalitlar | tölov yöllari (kalitsiz öçiq)                                                     |

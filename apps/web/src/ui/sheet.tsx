@@ -19,6 +19,8 @@ export function Sheet({ title, closeLabel, onClose, children, stays }: Props) {
   // A layout effect closes the window while it is still on the page, so focus goes back where it was.
   useLayoutEffect(() => {
     const dialog = ref.current!;
+    // a door does not close for a phone's Back or a second Escape
+    if (dialog.hasAttribute('tabindex')) dialog.setAttribute('closedby', 'none');
     if (!dialog.open) dialog.showModal();
     // a door starts at its title, not on the first language button, where the ring would read as "chosen"
     if (dialog.hasAttribute('tabindex')) dialog.focus();
@@ -27,7 +29,7 @@ export function Sheet({ title, closeLabel, onClose, children, stays }: Props) {
     addEventListener('keydown', stray, true);
     return () => {
       removeEventListener('keydown', stray, true);
-      dialog.close();
+      dialog.close('done');
     };
   }, []);
   return (
@@ -38,7 +40,13 @@ export function Sheet({ title, closeLabel, onClose, children, stays }: Props) {
       onCancel={(e) => stays && e.preventDefault()}
       aria-labelledby={heading}
       // the event comes late: if the window is open again (React runs effects twice in development), ignore it
-      onClose={(e) => !e.currentTarget.open && onClose()}
+      onClose={(e) => {
+        const d = e.currentTarget;
+        if (d.open) return;
+        // an older browser ignores `closedby` and its Back shuts a door: it opens again. The game's own close says so.
+        if (stays && d.returnValue !== 'done' && d.isConnected) return d.showModal();
+        onClose();
+      }}
       // a click counts only if it also began on the backdrop: a text selection dragged out of the window does not
       onPointerDown={(e) => {
         onBackdrop.current = e.target === e.currentTarget;

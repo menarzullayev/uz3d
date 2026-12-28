@@ -1,5 +1,6 @@
 // What to say when the server will not have the player: each reason once, until the line has been open again.
 import type { Link } from '../net/index.ts';
+import { write, YOUNG_KEY } from './settings.ts';
 
 export type Stopped = 'elsewhere' | 'closed' | 'old' | 'signed-out' | 'full' | 'adults';
 
@@ -16,6 +17,15 @@ export const doorFor = (
   if (young || me?.declared) return 'teen';
   return me ? 'ask' : 'text';
 };
+
+/** A declared under-18: the device keeps it, so that a new account is not asked again the same day. */
+export const isYoung = (me: { declared: boolean; age: 'teen' | 'adult' } | undefined) =>
+  !!me?.declared && me.age === 'teen';
+
+/** Called with whoever a date was just kept for, in the door or in the account window. */
+export function noteYoung(me: Parameters<typeof isYoung>[0]): void {
+  if (isYoung(me)) write(YOUNG_KEY, String(Date.now()));
+}
 
 /** Was somebody under 18 at this door within the last day, by what the device kept. */
 export const youngToday = (kept: string | null, now: number) => kept !== null && now - Number(kept) < 86_400_000;

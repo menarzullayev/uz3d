@@ -25,3 +25,12 @@ export const current = (all: readonly Sanction[], now: number): Sanction[] =>
     if (s.kind === 'warning') return now - Date.parse(s.from) < WARNED_MS;
     return !s.until || Date.parse(s.until) > now;
   });
+
+/** Is one in force that shuts the account: a warning, a mute or a lock does not. */
+export const shut = (all: readonly Sanction[], now: number): boolean =>
+  all.some(
+    (s) =>
+      (s.kind === 'suspension' || s.kind === 'permanent_ban') &&
+      !s.revokedAt &&
+      (!s.until || Date.parse(s.until) > now),
+  );

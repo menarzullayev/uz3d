@@ -4,15 +4,16 @@
 
 `token` — seans kaliti, `Authorization: Bearer <token>` sarlavhasida yuboriladi.
 
-| Sörov                                     | Kimga              | Javob                                                                           |
-| ----------------------------------------- | ------------------ | ------------------------------------------------------------------------------- |
-| `POST /auth/guest`                        | hammaga            | `201 {token, account:{code,name,state,age}}`; juda köp bölsa `429`              |
-| `POST /auth/login/google`, `.../telegram` | hammaga yoki token | `{idToken}` → `200 {token, account}`                                            |
-| `GET /me`                                 | token              | `{code,name,state,age}`                                                         |
-| `POST /me/age`                            | token              | `{birthDate:"YYYY-MM-DD"}` bir marta; `/me` javobi qaytadi, ikkinçi marta `409` |
-| `POST /auth/logout`                       | token              | `204`, shu seans yopiladi                                                       |
-| `POST /game/ticket`                       | token              | `201 {ticket, expiresIn:60, guest}`; kalit yöq bölsa `503`                      |
-| `GET /health`                             | hammaga            | `200`, baza javob bermasa yoki migratsiya yetişmasa `503`                       |
+| Sörov                                     | Kimga              | Javob                                                                                                         |
+| ----------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `POST /auth/guest`                        | hammaga            | `201 {token, account:{code,name,state,age}}`; juda köp bölsa `429`                                            |
+| `POST /auth/login/google`, `.../telegram` | hammaga yoki token | `{idToken}` → `200 {token, account}`                                                                          |
+| `GET /me`                                 | token              | `{code,name,state,age}`                                                                                       |
+| `POST /me/age`                            | token              | `{birthDate:"YYYY-MM-DD"}` bir marta; `/me` javobi qaytadi, ikkinçi marta `409`                               |
+| `POST /auth/logout`                       | token              | `204`, shu seans yopiladi                                                                                     |
+| `POST /game/ticket`                       | token              | `201 {ticket, expiresIn:60, guest}`; kalit yöq bölsa `503`. `{friend}` bilan: javobda `friend: near/gone/age` |
+| `POST /game/invite`                       | token, 18+         | `201 {code, expiresIn:3600}`; 10 daqiqada 10                                                                  |
+| `GET /health`                             | hammaga            | `200`, baza javob bermasa yoki migratsiya yetişmasa `503`                                                     |
 
 Mijoz çiptani öyin serveriga `hello.token` da beradi. Çipta bir marta işlaydi; öyin serveri qayta işga tuşsa,
 oldin berilgan çiptalar ötmaydi (mijoz yangisini oladi). Yaroqsiz çipta — `bad-token`. Bir akkaunt ikkinçi marta
@@ -251,3 +252,13 @@ node apps/api/scripts/ticket-keys.mjs <API env fayli> <öyin env fayli>
 ```
 
 Öyin serveri `127.0.0.1` dan boşqa manzilda (`GAME_HOST`) `TICKET_PUBLIC_KEY` va `DATABASE_URL` siz işga tuşmaydi. Moderatsiya qismi işga tuşmasa (manzil xato yozilgan), server ham tuşmaydi.
+
+## Döstni havola bilan çaqiriş
+
+`POST /game/invite` kod beradi (bir martalik, 1 soat, bazada faqat xeşi; 10 daqiqada akkauntdan 10, tarmoqdan 100).
+Havola: `/#d=<kod>` (kod serverga ham, jurnalga ham tuşmaydi). Sahifa odamdan soraydi, rozi bölsa çipta sörovida
+`{friend:<kod>}` yuboradi: ikkalasi 18+ bölsa `near`, öyin serveri uni çaqiruvçining yonidagi eng yaqin böş joyga
+qöyadi. Orada blok bölsa javob baribir `near`, kod sarflanadi, odam şahar boşida paydo böladi: aks holda ikkinçi
+akkaunt kim kimni bloklaganini bilib olardi. `age`: yoş hali aytilmagan, kod sarflanmaydi. `gone`: eskirgan,
+işlatilgan yoki çaqiruvçi yöq. Çaqiruvçi biror kimni bloklasa, işlatilmagan havolalari öçadi. Çaqiruvçi öyinda
+bölmasa mehmon şahar boşida paydo böladi.

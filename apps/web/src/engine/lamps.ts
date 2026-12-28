@@ -3,6 +3,7 @@
 // Every material of the strong tiers reads them as one more lamp of its own, so that roads shine wet under them,
 // walls are lit beside them, and cars and people walk from one light into the next.
 import * as THREE from 'three';
+import { LIT, shared, type Three } from './shared.ts';
 
 export interface Lamp {
   /** Where the light itself hangs, metres in the world; not the foot of its post. */
@@ -56,7 +57,7 @@ const BODY = `
 if (lampBox.w > 0.0) {
   vec3 lampAt = (vec4(geometryPosition, 1.0) * viewMatrix).xyz + cameraPosition;
   vec2 lampUv = (lampAt.xz - lampMiddle.xz) / lampBox.x + 0.5;
-  vec2 rim = smoothstep(0.5, 0.44, abs(lampUv - 0.5)); // the maps end here, and the light with them
+  vec2 rim = 1.0 - smoothstep(0.44, 0.5, abs(lampUv - 0.5)); // the maps end here, and the light with them
   vec4 from = texture2D(lampFrom, lampUv);
   if (from.w * rim.x * rim.y > 0.002) {
     vec4 light = texture2D(lampLight, lampUv) * vec4(vec3(rim.x * rim.y), 1.0);
@@ -78,15 +79,10 @@ if (lampBox.w > 0.0) {
 #endif
 `;
 
-/** A value every material of three.js shares: its copies are the thing itself. */
-function shared<T extends object>(thing: T) {
-  return Object.assign(thing, { clone: () => thing });
-}
-
 const target = new THREE.WebGLRenderTarget(SIZE, SIZE, { count: 2, type: THREE.HalfFloatType, depthBuffer: false });
 // Told so, three.js would refuse to hand the picture to its materials (UniformsUtils).
 for (const t of target.textures) Object.assign(t, { isRenderTargetTexture: false });
-const uniforms = {
+export const lampUniforms = {
   lampLight: { value: shared(target.textures[0]) },
   lampFrom: { value: shared(target.textures[1]) },
   /** Side of the square; how strongly the lamps burn, 0 by day. */
@@ -96,12 +92,12 @@ const uniforms = {
 };
 
 /** Changes three's own shaders, before the first material is compiled. */
-export function installLamps(three: Pick<typeof THREE, 'ShaderChunk' | 'ShaderLib'>) {
-  const chunks = three.ShaderChunk as unknown as Record<string, string>;
-  chunks.lights_pars_begin += `\n${HEAD}`;
+export function installLamps({ ShaderChunk, ShaderLib }: Three) {
+  const chunks = ShaderChunk as unknown as Record<string, string>;
+  chunks.lights_pars_begin += `
+${HEAD}`;
   chunks.lights_fragment_begin += BODY;
-  for (const shader of [three.ShaderLib.physical, three.ShaderLib.lambert, three.ShaderLib.phong, three.ShaderLib.toon])
-    Object.assign(shader.uniforms, uniforms);
+  for (const name of LIT) Object.assign(ShaderLib[name].uniforms, lampUniforms);
 }
 
 export function createLamps(renderer: THREE.WebGLRenderer) {
@@ -147,13 +143,13 @@ export function createLamps(renderer: THREE.WebGLRenderer) {
     },
     /** Before each frame: draws the maps again when the player has gone on or the lamps have changed. */
     follow(x: number, ground: number, z: number, strength: number) {
-      uniforms.lampBox.value.w = strength;
+      lampUniforms.lampBox.value.w = strength;
       if (strength <= 0 && !Number.isNaN(middle.x)) return; // the first time also by day: the maps must exist
       const [mx, mz] = [Math.round(x / STEP) * STEP, Math.round(z / STEP) * STEP];
       if (!stale && mx === middle.x && mz === middle.z) return;
       stale = false;
       middle.set(mx, ground, mz);
-      uniforms.lampMiddle.value.set(mx, ground, mz, 0);
+      lampUniforms.lampMiddle.value.set(mx, ground, mz, 0);
       let n = 0;
       for (const list of sources.values())
         for (const l of list) {
