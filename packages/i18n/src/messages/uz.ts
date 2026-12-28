@@ -186,6 +186,7 @@ export default {
   'menu.quality.low': 'Past',
   'menu.quality.mid': 'Örta',
   'menu.quality.high': 'Yuqori',
+  'menu.quality.ultra': 'Eng yuqori',
   'menu.volume': 'Tovuş balandligi',
   'menu.driving': 'Boşqaruv',
   'menu.steady': 'Barqaror köriniş',

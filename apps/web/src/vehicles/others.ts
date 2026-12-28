@@ -4,7 +4,7 @@ import { isPlate, plateFor } from '@uz3d/core/physics/plates';
 import { rideOf, VEHICLES, type VehicleKey, type VehicleSpec } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
-import type { Fleet } from './fleet.ts';
+import { type Fleet, LampBit } from './fleet.ts';
 import type { Behind } from './mirror.ts';
 import { createBeams, DUSK, PATCHES } from './night.ts';
 import type { Solid, solidCars } from './solid.ts';
@@ -88,20 +88,28 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
     }
   };
 
+  // by the server's clock, so that everybody sees an indicator lit at the same moment
+  const blinks = () => Math.floor(ctx.use('now')() / 333) % 2 === 0;
+  /** The `LampBit`s of a car's `Flag` bits, for a model whose lamps are its own. */
+  const bitsOf = (flags: number) =>
+    (flags & Flag.Lights ? LampBit.Tail : 0) |
+    (flags & Flag.Brake ? LampBit.Stop : 0) |
+    (flags & Flag.Left && blinks() ? LampBit.Left : 0) |
+    (flags & Flag.Right && blinks() ? LampBit.Right : 0);
+
   /** The lit lamps of one car, by the `Flag` bits. */
   const light = (kind: string, car: THREE.Matrix4, flags: number) => {
-    const { length, width, height } = fleet.info[kind],
-      // by the server's clock, so that everybody sees an indicator lit at the same moment
-      blink = Math.floor(ctx.use('now')() / 333) % 2 === 0;
+    const { length, width, height, lamps: drawn } = fleet.info[kind],
+      blink = blinks();
     const put = (side: number, end: number, y: number, color: THREE.Color) =>
       box(car, [side * (width / 2 - 0.22), height * y, end * (length / 2 - 0.02)], [0.16, 0.06, 0.04], color);
     for (const side of [1, -1]) {
       // The car looks along +z, so its left is +x.
-      if (flags & Flag.Brake) put(side, -1, 0.5, RED);
-      else if (flags & Flag.Lights) put(side, -1, 0.5, DIM);
+      if (!drawn && flags & Flag.Brake) put(side, -1, 0.5, RED);
+      else if (!drawn && flags & Flag.Lights) put(side, -1, 0.5, DIM);
       if (flags & Flag.Lights) put(side, 1, 0.42, WARM);
       if (blink && flags & (side > 0 ? Flag.Left : Flag.Right)) {
-        put(side, -1, 0.42, AMBER);
+        if (!drawn) put(side, -1, 0.42, AMBER);
         put(side, 1, 0.5, AMBER);
       }
     }
@@ -136,6 +144,7 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
       mine = fleet.own(own);
     beams.begin(dark);
     if (player && mine && !player.onFoot) light(mine, own, player.flags);
+    fleet.lamps(player && !player.onFoot ? bitsOf(player.flags) : 0);
     const headlit = !!player && !player.onFoot && !!mine && !!(player.flags & Flag.Lights);
     beams.lamp(headlit ? own : undefined, mine ? fleet.info[mine].length : 0);
     // Where there is no real light, the player's car has a patch like the others, and it comes first.
@@ -193,7 +202,8 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
       const { paint } = r.look,
         { spin, steer: turn } = wheels;
       const { damage } = r.look;
-      list.push({ kind, at: car, paint, plate, damage, spin, steer: turn, width, height, lamps: lamped });
+      const bits = bitsOf(flags);
+      list.push({ kind, at: car, paint, plate, damage, bits, spin, steer: turn, width, height, lamps: lamped });
       if (flags) light(kind, car, flags);
       if (night && flags & Flag.Lights && r.look.kind !== 'parked') lit.push({ kind, at: car, away: away(car) });
     }

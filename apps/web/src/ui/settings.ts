@@ -5,7 +5,7 @@ export const YOUNG_KEY = 'uz3d.young';
 export const TIER_KEY = 'uz3d.tier';
 /** Steady view from the driver's seat; vehicles/drive.ts reads it. */
 export const STEADY_KEY = 'uz3d.steady';
-export const QUALITY_CHOICES = ['auto', 'low', 'mid', 'high'] as const;
+export const QUALITY_CHOICES = ['auto', 'low', 'mid', 'high', 'ultra'] as const;
 
 /** Storage is closed in some private windows: the game then forgets the choice, nothing else. */
 export function read(key: string): string | null {

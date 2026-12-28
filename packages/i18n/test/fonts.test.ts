@@ -27,13 +27,13 @@ function ranges(): Map<string, [number, number][]> {
   return out;
 }
 
-test('both fonts carry every letter of every language', () => {
+test('the font carries every letter of every language', () => {
   const source = Object.values(uz).join(' ');
   const alphabets =
     'AaBbDdEeFfGgHhIiJjKkLlMmNnOoPpQqRrSsTtUuVvXxYyZzÖöĞğŞşÇçʼʻ ЎўҚқҒғҲҳЁёЪъЬьЭэЮюЯяЩщЫы 0123456789.,:;!?«»“”—–№%+×/';
   const text = [alphabets, source, toOldLatin(source), toCyrillic(source), ...Object.values(ru), ...Object.values(en)];
   const families = ranges();
-  assert.equal(families.size, 2);
+  assert.equal(families.size, 1);
   for (const [family, list] of families) {
     const missing = [...new Set(text.join(''))].filter((c) => {
       const code = c.codePointAt(0)!;
