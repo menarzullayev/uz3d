@@ -132,13 +132,13 @@ exit 0`,
     // `starting`: how many asks the database leaves unanswered before it is up, as after a restart of the computer
     stub(
       'pg_isready',
-      `n=$(cat ${unix(dir)}/asked 2>/dev/null || echo 0); echo $((n + 1)) > ${unix(dir)}/asked
+      `n=$(cat ${unix(dir)}/pg-asks 2>/dev/null || echo 0); echo $((n + 1)) > ${unix(dir)}/pg-asks
 [ $n -ge $(cat ${unix(dir)}/starting 2>/dev/null || echo 0) ]`,
     );
     stub(
       'psql',
       `late=$(cat ${unix(dir)}/starting 2>/dev/null || echo 0)
-[ $late -eq 0 ] || [ $(cat ${unix(dir)}/asked 2>/dev/null || echo 0) -gt $late ] || exit 2
+[ $late -eq 0 ] || [ $(cat ${unix(dir)}/pg-asks 2>/dev/null || echo 0) -gt $late ] || exit 2
 cat ${unix(dir)}/live 2>/dev/null || echo 20`,
     );
     stub('pg_dump', `echo loop-dump >> ${log}; [ -f ${unix(dir)}/no-dump ] && exit 1; echo dump`);
@@ -159,7 +159,7 @@ cat ${unix(dir)}/live 2>/dev/null || echo 20`,
   const has = (n) => fs.writeFileSync(path.join(dir, 'live'), `${n}\n`);
   /** The database answers only after this many asks of the backup loop. */
   const starting = (n) => {
-    fs.rmSync(path.join(dir, 'asked'), { force: true });
+    fs.rmSync(path.join(dir, 'pg-asks'), { force: true });
     fs.writeFileSync(path.join(dir, 'starting'), `${n}\n`);
   };
   return { run, fed, read, bad, calls, running, version, make, holds, has, starting, dumps, file, backupLoop, locked };
