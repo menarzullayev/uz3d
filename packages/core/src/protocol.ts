@@ -185,6 +185,11 @@ export const slowFromClient = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ride'), bus: z.number().int().min(0).max(0xffff).nullable() }),
   /** Jobs, property, shops: the commands themselves live in rules/messages.ts. */
   z.object({ type: z.literal('play'), cmd: playCommand }),
+  /** A race on one of the tracks: `join` opens its lobby when there is none. */
+  z.discriminatedUnion('do', [
+    z.object({ type: z.literal('race'), do: z.literal('join'), track: z.string().max(40) }),
+    z.object({ type: z.literal('race'), do: z.literal('leave') }),
+  ]),
 ]);
 export type SlowFromClient = z.infer<typeof slowFromClient>;
 /** Who an id in a snapshot is: sent once when it comes into sight. */
@@ -209,6 +214,57 @@ const share = z.number().min(0).max(1);
 /** The weather over the city, the same for everybody; each from 0, none, to 1, as much as Tashkent ever sees. */
 export const weather = z.object({ cloud: share, rain: share, snow: share, fog: share, dust: share, wind: share });
 export type Weather = z.infer<typeof weather>;
+/** At most this many race at once. */
+export const RACE_PLACES = 32;
+const racing = { type: z.literal('race'), track: z.string().max(40) };
+/** By their numbers, as in `seen`. */
+const racers = z.array(z.number().int()).max(RACE_PLACES);
+const raceMs = z.number().int().nonnegative();
+/** What a racer is told. `startAt` is the server's time, ms, as in `pong`. */
+export const raceNews = z.discriminatedUnion('state', [
+  /** The lobby: who is in, and when it starts. */
+  z.object({ ...racing, state: z.literal('open'), startAt: z.number(), ids: racers }),
+  /** One's place on the grid: the car is put there and stays until `startAt`. */
+  z.object({
+    ...racing,
+    state: z.literal('grid'),
+    startAt: z.number(),
+    slot: z
+      .number()
+      .int()
+      .min(0)
+      .max(RACE_PLACES - 1),
+    x: z.number(),
+    y: z.number(),
+    z: z.number(),
+    yaw: z.number(),
+  }),
+  /** One's lap, from 1, and the next gate to pass; `order` is everybody racing, the leader first. */
+  z.object({
+    ...racing,
+    state: z.literal('run'),
+    lap: z.number().int().min(1),
+    gate: z.number().int().nonnegative(),
+    order: racers,
+  }),
+  /** `best`: this is one's best time on the track, of the week or of all time. */
+  z.object({
+    ...racing,
+    state: z.literal('done'),
+    ms: raceMs,
+    place: z.number().int().min(1).max(RACE_PLACES),
+    best: z.enum(['week', 'all']).optional(),
+  }),
+  /** `ms` is null for who did not finish. */
+  z.object({
+    ...racing,
+    state: z.literal('results'),
+    list: z.array(z.object({ id: z.number().int(), ms: raceMs.nullable() })).max(RACE_PLACES),
+  }),
+  /** Out of this race: left it, moved before the start, or did not finish in time. */
+  z.object({ ...racing, state: z.literal('out'), why: z.enum(['left', 'early', 'time']) }),
+]);
+export type RaceNews = z.infer<typeof raceNews>;
 export const slowFromServer = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('welcome'),
@@ -250,6 +306,7 @@ export const slowFromServer = z.discriminatedUnion('type', [
     at: z.tuple([z.number(), z.number(), z.number(), z.number()]).optional(),
   }),
   z.object({ type: z.literal('error'), code: z.string() }),
+  raceNews,
 ]);
 export type SlowFromServer = z.infer<typeof slowFromServer>;
 
