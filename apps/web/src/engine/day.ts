@@ -1,6 +1,10 @@
 // The time of day: one clock for the whole city, and the sun, moon, sky and haze that belong to an hour.
+import type { Weather } from '@uz3d/core';
 import * as THREE from 'three';
+import { SunLight } from 'three/addons/lights/SunLight.js';
+import { airUniforms } from './shared.ts';
 import type { Quality } from './stage.ts';
+import { createWeather } from './weather.ts';
 
 /** A day of the city lasts so many real minutes; three quarters of it are the hours from 6 to 20. */
 const DAY = 72;
@@ -142,11 +146,11 @@ void main() {
     // Stars: one cell of the sky in some hundred holds one, each with a brightness of its own.
     vec3 grid = ray * 150.0;
     float star = hash(floor(grid));
-    colour += dark * smoothstep(0.02, 0.3, up) * step(0.992, star) * (star - 0.992) * 110.0
+    colour += dark * (1.0 - smoothstep(0.4, 0.8, cover)) * smoothstep(0.02, 0.3, up) * step(0.992, star) * (star - 0.992) * 110.0
       * (1.0 - smoothstep(0.0, 0.4, length(fract(grid) - 0.5)));
     // The moon, a little larger than life, has its seas.
     float disc = smoothstep(0.99980, 0.99988, dot(ray, toMoon));
-    if (disc > 0.0) colour = mix(colour, vec3(0.85, 0.87, 0.8) * (0.72 + 0.28 * noise(ray.xy * 420.0)), disc * dark);
+    if (disc > 0.0) colour = mix(colour, vec3(0.85, 0.87, 0.8) * (0.72 + 0.28 * noise(ray.xy * 420.0)), disc * dark * (1.0 - smoothstep(0.5, 0.9, cover)));
   }
   #ifdef CLOUDS
     vec2 at = ray.xz / (up + 0.18) * 1.6 + drift;
@@ -180,7 +184,9 @@ export function createDay(scene: THREE.Scene, quality: Quality) {
   // and goes through the film with it (grade.ts).
   fog.color.getRGB = (to) => THREE.Color.prototype.getRGB.call(fog.color, to);
   const sky = new THREE.HemisphereLight();
-  const sun = new THREE.DirectionalLight();
+  // The strong tiers draw the shadows twice: sharp ones near by and others as far as the street goes. The weak ones have
+  // one square of them around the player.
+  const sun: THREE.DirectionalLight | SunLight = quality.effects ? new SunLight() : new THREE.DirectionalLight();
   const toSun = new THREE.Vector3();
   const toMoon = new THREE.Vector3();
   const uniforms = {
@@ -221,24 +227,43 @@ export function createDay(scene: THREE.Scene, quality: Quality) {
   dome.name = 'sky';
   /** The sky and the ground's light alone, as everything in the city sees them: what stage.ts lights the city with. */
   const around = new THREE.Scene().add(over(paint({ ...clouds, AROUND: '' })));
-  scene.add(sky, sun, sun.target, dome);
+  scene.add(sky, sun, dome);
+  if ('target' in sun) scene.add(sun.target);
+
+  const weather = createWeather();
+  /** Colours of an overcast sky, of snow light and of the dust from the steppe. */
+  const grey = (c: RGB, k: number, dim: number): RGB => {
+    const l = (c[0] * 0.3 + c[1] * 0.5 + c[2] * 0.2) * dim;
+    return mix(c, [l * 0.97, l, l * 1.04], k);
+  };
+  let moment = 0;
 
   const day = {
     /** The city's hour, 0 to 24. */
     hour: NOON,
     /** 0 by day, 1 at night. The same object for ever, so that a shader may hold it as its uniform. */
     dark: uniforms.dark as { value: number },
-    /** How wet the ground is and how much snow lies on it, 0 to 1. For ever the same objects too. */
-    wet: { value: 0 },
-    snow: { value: 0 },
-    /** Seconds, for what moves in a shader. */
-    time: { value: 0 },
+    /** What falls and blows now, 0 to 1 each, and how wet and how white the ground is. */
+    weather: weather.now as Readonly<Weather>,
+    ground: weather.ground as Readonly<typeof weather.ground>,
+    /** Has the weather go over to another in so many seconds; what is left out is as on a fair day. */
+    turn(next: Partial<Weather>, seconds = 0) {
+      weather.change(next, seconds);
+      day.set(day.hour, moment);
+    },
+    /** Before every frame, `seconds` on. */
+    step(dt: number, seconds: number) {
+      if (weather.step(dt)) day.set(day.hour, moment);
+      const { now, ground } = weather;
+      airUniforms.air.value.set(uniforms.dark.value, ground.wet, ground.snow, seconds % 3600);
+      airUniforms.falling.value.set(now.rain, now.snow, now.wind * 0.8, now.wind * 0.45);
+    },
     sky,
     sun,
     around,
     cover: uniforms.cover as { value: number },
     /** What the picture's haze needs: where the sun is and its light on the air. */
-    air: { toSun, warmth: uniforms.warmth.value },
+    air: { toSun, warmth: uniforms.warmth.value, sky: new THREE.Color() },
     /** How far the eye opens. */
     exposure: 1,
     /** Where the light comes from, unit vector: the sun, or the moon at night. Never lower than about nine degrees. */
@@ -248,9 +273,26 @@ export function createDay(scene: THREE.Scene, quality: Quality) {
     /** `ms` is the moment itself: the clouds go on over midnight. */
     set(hour: number, ms = 0) {
       day.hour = hour;
+      moment = ms;
       sunAt(hour, toSun);
       sunAt((hour + 12) % 24, toMoon);
-      const { horizon, zenith, above, below, glow } = lookAt(toSun.y);
+      const look = lookAt(toSun.y);
+      const { below } = look;
+      const { cloud, rain, snow, fog: mist, dust } = weather.now;
+      // Up to a third of cloud it is a fair day; from there on the sky closes.
+      const shut = THREE.MathUtils.smoothstep(Math.max(cloud, rain * 1.3, snow * 1.3, mist * 0.8), 0.4, 0.95);
+      const thick = Math.max(mist, dust * 0.8, rain * 0.32, snow * 0.45);
+      const STEPPE: RGB = [0.8, 0.55, 0.3];
+      const lum = look.horizon[1];
+      const horizon = mix(
+        grey(look.horizon, shut, 0.78 - 0.22 * rain),
+        mix([0, 0, 0], STEPPE, lum * 1.15),
+        dust * 0.85,
+      );
+      const zenith = mix(grey(look.zenith, shut, 1.35 - 0.45 * rain), horizon, Math.max(mist, dust) * 0.9);
+      const above = mix(grey(look.above, shut, 0.92), STEPPE, dust * 0.5);
+      const glow = look.glow * (1 - 0.12 * shut);
+      uniforms.cover.value = Math.max(cloud, shut);
       const { smoothstep } = THREE.MathUtils;
       const dark = 1 - smoothstep(toSun.y, -0.14, 0.1);
       uniforms.dark.value = dark;
@@ -258,6 +300,8 @@ export function createDay(scene: THREE.Scene, quality: Quality) {
       uniforms.zenith.value.setRGB(...zenith);
       uniforms.drift.value = (ms / 60_000 / 11) % 4096;
       fog.color.setRGB(...horizon);
+      fog.near = quality.far * 0.35 * (1 - thick) ** 3;
+      fog.far = quality.far * (1 - thick) ** 2 + 110 * thick;
       sky.color.setRGB(...above);
       sky.groundColor.setRGB(...below);
       sky.intensity = glow;
@@ -265,17 +309,19 @@ export function createDay(scene: THREE.Scene, quality: Quality) {
       day.toLight.copy(isSun ? toSun : toMoon);
       day.toLight.y = Math.max(day.toLight.y, LOWEST);
       day.toLight.normalize();
-      const low = smoothstep(toSun.y, 0, 0.45);
+      const low = smoothstep(toSun.y, 0, 0.58);
       const warmth = uniforms.warmth.value.setRGB(...mix([1, 0.42, 0.16], [1, 0.95, 0.85], low));
+      const veil = (1 - 0.93 * shut) * (1 - 0.7 * dust) * (1 - 0.8 * mist);
       if (isSun) {
         sun.color.copy(warmth);
-        sun.intensity = 4.4 * smoothstep(toSun.y, -0.03, 0.3);
+        sun.intensity = 4.4 * smoothstep(toSun.y, -0.03, 0.3) * veil;
       } else {
         sun.color.setRGB(0.6, 0.72, 1);
-        sun.intensity = 0.34 * smoothstep(-toSun.y, 0.03, 0.25);
+        sun.intensity = 0.34 * smoothstep(-toSun.y, 0.03, 0.25) * veil;
       }
-      warmth.multiplyScalar(smoothstep(toSun.y, -0.2, 0.02));
-      day.exposure = 0.84 + 0.18 * (1 - low) + 0.5 * dark;
+      warmth.multiplyScalar(smoothstep(toSun.y, -0.2, 0.02) * veil);
+      day.exposure = 0.84 + 0.18 * (1 - low) + 0.5 * dark + 0.34 * shut * (1 - dark);
+      day.air.sky.setRGB(...horizon).multiplyScalar(0.85);
       const back = 0.09 * sun.intensity * day.toLight.y + 0.4 * horizon[1];
       uniforms.bounce.value.setRGB(...below).multiplyScalar(back);
       for (const m of day.mirrors) m.envMapIntensity = 1 - 0.93 * dark;

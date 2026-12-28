@@ -102,9 +102,31 @@ void main() {
   light = light * exposure + texture2D(glow, vUv).rgb * 0.055;
   vec2 rim = vUv - 0.5;
   light *= 1.0 - 0.42 * dot(rim, rim);
-  gl_FragColor = vec4(film(light), 1.0);
-  #include <colorspace_fragment>
+  // Into a picture that is only shown, so already in the screen's own colours.
+  gl_FragColor = sRGBTransferOETF(vec4(film(light), 1.0));
   gl_FragColor.rgb += (grain(gl_FragCoord.xy + fract(time) * 61.0) - 0.5) / 90.0;
+}`;
+
+/**
+ * What the four samples of an edge leave jagged when a lamp stands before the night: the finished picture is smoothed
+ * along its edges (after Lottes' FXAA, its short form).
+ */
+const EDGES = `varying vec2 vUv;
+uniform sampler2D map; uniform vec2 one;
+float light(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+vec3 at(vec2 off) { return textureLod(map, vUv + off * one, 0.0).rgb; }
+void main() {
+  vec3 mid = at(vec2(0.0));
+  float nw = light(at(vec2(-1.0, -1.0))), ne = light(at(vec2(1.0, -1.0))), sw = light(at(vec2(-1.0, 1.0))), se = light(at(vec2(1.0, 1.0)));
+  float m = light(mid), low = min(m, min(min(nw, ne), min(sw, se))), high = max(m, max(max(nw, ne), max(sw, se)));
+  gl_FragColor = vec4(mid, 1.0);
+  if (high - low < max(0.04, high * 0.12)) return;
+  vec2 way = vec2(-((nw + ne) - (sw + se)), (nw + sw) - (ne + se));
+  way = clamp(way / (min(abs(way.x), abs(way.y)) + max((nw + ne + sw + se) * 0.03, 0.008)), -6.0, 6.0);
+  vec3 near = 0.5 * (at(way * (1.0 / 3.0 - 0.5)) + at(way * (2.0 / 3.0 - 0.5)));
+  vec3 far = near * 0.5 + 0.25 * (at(way * -0.5) + at(way * 0.5));
+  float l = light(far);
+  gl_FragColor.rgb = l < low || l > high ? near : far;
 }`;
 
 export interface Air {
@@ -119,6 +141,7 @@ export function createPicture(renderer: THREE.WebGLRenderer, effects: Effects) {
   const small = (type: THREE.TextureDataType = THREE.UnsignedByteType) =>
     new THREE.WebGLRenderTarget(1, 1, { type, depthBuffer: false });
   const dim = [small(), small()];
+  const done = small();
   const glow = Array.from({ length: LEVELS }, () => small(half));
 
   const back = { value: new THREE.Matrix4() };
@@ -169,6 +192,8 @@ export function createPicture(renderer: THREE.WebGLRenderer, effects: Effects) {
     world: { value: new THREE.Matrix4() },
   });
 
+  const edges = pass(EDGES, { map: { value: done.texture }, one: { value: new THREE.Vector2() } });
+
   const flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const sheet = new THREE.Mesh(
     new THREE.BufferGeometry().setAttribute(
@@ -189,6 +214,8 @@ export function createPicture(renderer: THREE.WebGLRenderer, effects: Effects) {
     /** Drawing-buffer pixels. */
     resize(width: number, height: number) {
       target.setSize(width, height);
+      done.setSize(width, height);
+      edges.uniforms.one.value.set(1 / width, 1 / height);
       const [w, h] = [width, height].map((v) => Math.max(1, Math.round(v * effects.share)));
       for (const t of dim) t.setSize(w, h);
       corner.uniforms.size.value.set(w, h);
@@ -231,7 +258,8 @@ export function createPicture(renderer: THREE.WebGLRenderer, effects: Effects) {
       last.uniforms.toSun.value.copy(air.toSun);
       last.uniforms.warmth.value.copy(air.warmth);
       last.uniforms.world.value.copy(camera.matrixWorld);
-      draw(last, null);
+      draw(last, done);
+      draw(edges, null);
       renderer.autoClear = autoClear;
     },
   };
