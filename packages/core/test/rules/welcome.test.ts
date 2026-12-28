@@ -48,10 +48,10 @@ test('rolling slowly past the mark is enough, rushing past it is not', () => {
 
 test('it is there taken, without a clock, once; the next work is offered after the pay, and only once', () => {
   const t = newcomer();
-  t.play.welcome(1, START);
+  assert.equal(t.play.welcome(1, START), true);
   assert.deepEqual([t.job().state, t.job().kind, t.job().secondsLeft], ['accepted', 'taxi', undefined]);
   const first = t.sent.filter((e) => e.type === 'job').length;
-  t.play.welcome(1, START);
+  assert.equal(t.play.welcome(1, START), false);
   assert.equal(t.sent.filter((e) => e.type === 'job').length, first);
   t.drive(t.job().target);
   t.drive(t.job().target);

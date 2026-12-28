@@ -675,14 +675,15 @@ export function createPlay(o: PlayOptions) {
      */
     welcome(id: number, now: number) {
       const seat = seats.get(id);
-      if (!seat || seat.job || goalOf(seat) !== 'job') return;
+      if (!seat || seat.job || goalOf(seat) !== 'job') return false;
       const job = welcomeJob('taxi', o.newId(), seat.car, o.streets, o.random, now);
-      if (!job) return;
+      if (!job) return false;
       job.untimed = true;
       const road = o.streets.way([seat.car.x, seat.car.z], job.pickup)?.metres;
       acceptJob(job, seat.car, now, road);
       seat.job = job;
       o.send(id, [report(seat, job, now)]);
+      return true;
     },
     /** An offence the traffic saw this player commit. */
     fine(id: number, offence: Offence, now: number) {

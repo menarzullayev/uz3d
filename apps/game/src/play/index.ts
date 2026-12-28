@@ -25,6 +25,8 @@ declare module '../feature.ts' {
   interface GameServices {
     /** Offences the traffic sees (CAR-12). */
     violations: { on(f: (v: Offence, p: Player) => void): void };
+    /** The traffic's: fewer cars round one player for a while. Absent where there is no traffic. */
+    calm: { around(id: number, radius: number, ms: number): void };
     /** By account: whether either of the two has blocked the other (the moderation feature). */
     moderation: { blocked(a: string, b: string): boolean; cut(a: string, b: string): boolean };
   }
@@ -132,7 +134,8 @@ async function seat(p: Player) {
   if (!rules.join(id, p.account, p.body, joining(p, saved))) return;
   waiting.delete(id);
   rules.command(id, { type: 'me' }, server.now());
-  rules.welcome(id, server.now());
+  // A newcomer's first ride is not to stand in a queue.
+  if (rules.welcome(id, server.now())) server.find('calm')?.around(id, 150, 120_000);
 }
 
 const report = (e: unknown) => console.error('play: the database did not answer,', (e as Error).message);
