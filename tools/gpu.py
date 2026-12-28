@@ -3,6 +3,9 @@ memory is free. A job inside a job (a script that queues itself, started through
 
   python tools/gpu.py "<who and what>" -- blender -b scene.blend ...
   python tools/gpu.py --tekshiruv "<who and what>" -- pnpm ...    whole test runs: two at a time, in a line of their own
+  python tools/gpu.py --surat "<who and what>" -- node ...        a browser for pictures or measured play, no Blender and no
+                                                                  AI: two at a time, beside the heavy job. Frame times are
+                                                                  only true alone: measure those in the heavy line
   python tools/gpu.py --kim         who is working now
   python tools/gpu.py --sinov       self-check
 """
@@ -90,6 +93,8 @@ def check():
         timed = "import sys,time;a=time.time();time.sleep(2);open(sys.argv[1],'w').write(f'{a} {time.time()}')"
         P = [subprocess.Popen([sys.executable, __file__, '--tekshiruv', f'sinov {i}', '--', sys.executable, '-c', timed, f'{t}/{i}.t'], env=env, stdout=subprocess.DEVNULL) for i in range(3)]; [p.wait() for p in P]
         T = [tuple(map(float, Path(f'{t}/{i}.t').read_text().split())) for i in range(3)]; assert max(sum(a <= b < c for a, c in T) for b, _ in T) == 2, T  # test runs: two at once, never three
+        hold = subprocess.Popen([sys.executable, __file__, 'ogir', '--', sys.executable, '-c', 'import time;time.sleep(6)'], env=env); time.sleep(1)
+        t0 = time.monotonic(); assert subprocess.run([sys.executable, __file__, '--surat', 'rasm', '--', sys.executable, '-c', ''], env=env).returncode == 0 and time.monotonic() - t0 < 4 and hold.poll() is None; hold.kill(); hold.wait()  # pictures do not wait for the heavy job
         inner = [sys.executable, __file__, 'ichki', '--', sys.executable, '-c', 'raise SystemExit(3)']; assert subprocess.run([sys.executable, __file__, 'tashqi', '--', *inner], env=env, timeout=20).returncode == 3  # no waiting for itself
         r = subprocess.run([sys.executable, __file__, 'x', '--', sys.executable, '-c', ''], env={**env, 'UZ3D_NEED_GB': '99999', 'UZ3D_PATIENCE': '3'}, capture_output=True, text=True, encoding='utf-8', timeout=30); assert r.returncode == 0 and 'xotira kutilmoqda' in r.stdout, r.stdout + r.stderr
         assert 0.05 < free_gb() < 4096
@@ -97,12 +102,13 @@ def check():
 
 
 CHECKS = ('check-1', 'check-2')
+PICTURES = ('surat-1', 'surat-2')
 
 
 if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8'); a = sys.argv[1:]
     if a == ['--sinov']: check()
-    elif a == ['--kim']: [print(f"{n}: {holder(home() / f'{n}.json')}") for n in ('gpu', *CHECKS)]
-    elif len(a) > 3 and a[0] == '--tekshiruv' and a[2] == '--': sys.exit(run(home(), f'{a[1]} ({Path.cwd().name})', a[3:], CHECKS))
+    elif a == ['--kim']: [print(f"{n}: {holder(home() / f'{n}.json')}") for n in ('gpu', *CHECKS, *PICTURES)]
+    elif len(a) > 3 and a[0] in ('--tekshiruv', '--surat') and a[2] == '--': sys.exit(run(home(), f'{a[1]} ({Path.cwd().name})', a[3:], CHECKS if a[0] == '--tekshiruv' else PICTURES))
     elif len(a) > 2 and a[1] == '--': sys.exit(run(home(), a[0], a[2:]))
     else: sys.exit(__doc__)
