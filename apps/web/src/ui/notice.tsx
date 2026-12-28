@@ -3,10 +3,10 @@ import { type Key, LANG_NAMES, type Lang, translate } from '@uz3d/i18n';
 import { useEffect, useState } from 'react';
 import type { Account, Me, Result } from '../net/account.ts';
 import { AgeQuestion } from './account.tsx';
-import { current, type Sanction } from './sanctions.ts';
-import { noteYoung, read, YOUNG_KEY } from './settings.ts';
+import { type Sanction, shut } from './sanctions.ts';
+import { read, YOUNG_KEY } from './settings.ts';
 import { Sheet, show } from './sheet.tsx';
-import { doorFor, isYoung, type Stopped, youngToday } from './stopped.ts';
+import { doorFor, isYoung, noteYoung, type Stopped, youngToday } from './stopped.ts';
 
 interface Door {
   lang: Lang;
@@ -124,9 +124,9 @@ export function openNotice(lang: Lang, why: Stopped, account?: () => void, servi
   // and must say so: the door's words are only for a declared young one with no sanction in force.
   if (why === 'closed' && account && service && read(YOUNG_KEY) !== null) {
     void Promise.all([service.me(), service.request('GET', '/me/sanctions')]).then(([me, reply]) => {
-      const banned =
-        typeof reply !== 'string' && reply.status === 200 && current(reply.data as Sanction[], Date.now()).length > 0;
-      if (isYoung(me) && !banned) door(service, account);
+      // a list that did not come says nothing about a ban: then it is the plain notice
+      const free = typeof reply !== 'string' && reply.status === 200 && !shut(reply.data as Sanction[], Date.now());
+      if (isYoung(me) && free) door(service, account);
       else plain();
     });
     return;

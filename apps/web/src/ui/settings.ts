@@ -1,6 +1,3 @@
-import type { Me } from '../net/account.ts';
-import { isYoung } from './stopped.ts';
-
 // What the player chose, kept in this browser.
 export const LANG_KEY = 'uz3d.lang';
 /** When somebody under 18 was at the adults-only door on this device, ms. */
@@ -40,9 +37,4 @@ export function chosenQuery(search: string, name: 'lang' | 'tier', value: string
   if (value === 'auto') params.delete(name);
   else params.set(name, value);
   return `?${params}`;
-}
-
-/** Called with whoever a date was just kept for, in the door or in the account window. */
-export function noteYoung(me: Me | undefined): void {
-  if (isYoung(me)) write(YOUNG_KEY, String(Date.now()));
 }
