@@ -1,6 +1,6 @@
 // How light becomes a picture: the exposure, the curve and the colours of the film. The weak tiers do it in every
 // material (three's own tone mapping), the strong ones once at the end of the picture (picture.ts), by the same words.
-import type * as THREE from 'three';
+import type { Three } from './shared.ts';
 
 /** What a scene's light is on the screen, both linear. `film` is all of it; the exposure comes before. */
 export const FILM = `
@@ -25,7 +25,7 @@ vec3 film(vec3 light) {
 const ORDER = /#include <tonemapping_fragment>\s*#include <colorspace_fragment>\s*#include <fog_fragment>/;
 
 /** Changes three's own shaders, before the first material is compiled. */
-export function installFilm(three: Pick<typeof THREE, 'ShaderChunk' | 'ShaderLib'>) {
+export function installFilm(three: Three) {
   const chunks = three.ShaderChunk as unknown as Record<string, string>;
   chunks.tonemapping_pars_fragment = chunks.tonemapping_pars_fragment.replace(
     'vec3 CustomToneMapping( vec3 color ) { return color; }',

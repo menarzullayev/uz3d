@@ -18,7 +18,8 @@ float noise(vec2 p) {
  * lanes forward + 16 x lanes backward, 0 where nothing is painted.
  */
 export function roadMaterial(material: THREE.Material) {
-  material.defines = { ...material.defines, USE_UV: '' };
+  // Rain stands on the ground in pools, and less snow stays where cars drive (engine/shared.ts).
+  material.defines = { ...material.defines, USE_UV: '', PUDDLES: '', SNOW_PART: '0.7' };
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float _code; varying float vCode;')

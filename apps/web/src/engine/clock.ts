@@ -1,4 +1,5 @@
-// The clock everybody shares, and the light that goes by it.
+// The clock and the weather everybody shares, and the light that goes by them.
+import { weather } from '@uz3d/core';
 import { hourAt, NOON } from './day.ts';
 import type { Ctx } from './feature.ts';
 
@@ -13,6 +14,15 @@ export function createClock(ctx: Ctx) {
   const hour = asked >= 0 && asked <= 24 ? asked % 24 : params.has('still') ? NOON : undefined;
   const tell = () => stage.day.set(hour ?? hourAt(now()), now());
   tell();
+  // `?weather=rain:0.8,cloud:1` holds it for a picture, whatever the server says.
+  const wanted = Object.fromEntries(
+    (params.get('weather') ?? '')
+      .split(',')
+      .map((part) => part.split(':'))
+      .map(([what, much]) => [what, Number(much)]),
+  );
+  const held = params.has('weather') ? weather.partial().safeParse(wanted) : undefined;
+  if (held?.success) stage.day.turn(held.data);
   return {
     /** Once the line to the server is there. A device with a wrong clock is corrected at the first answer. */
     listen() {
@@ -20,6 +30,7 @@ export function createClock(ctx: Ctx) {
         if (m.server > 1e12) ahead = m.server - (m.at + Date.now()) / 2;
         tell();
       });
+      if (!held?.success) ctx.find('link')?.on('weather', ({ over, ...w }) => stage.day.turn(w, over));
     },
     /** Before every frame; `t` is the time of the frame in ms. */
     frame(t: number) {

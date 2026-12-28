@@ -12,12 +12,16 @@ const open = (search = '') => {
   return { ctx, day, clock: createClock(ctx) };
 };
 const HOUR = 3_600_000;
+/** Gives the page a line to a server that says one kind of message when the test does. */
+function line(ctx: ReturnType<typeof open>['ctx'], type: string) {
+  let hear = (_: object) => {};
+  ctx.provide('link', { on: (t: string, f: typeof hear) => void (t === type && (hear = f)) } as never);
+  return (m: object) => hear(m);
+}
 
 test('the light follows the clock of the server as soon as it answers, whatever this device believes', () => {
   const { ctx, day, clock } = open();
-  let answer = (_: { at: number; server: number }) => {};
-  const link = { on: (_: string, f: typeof answer) => void (answer = f) };
-  ctx.provide('link', link as never);
+  const answer = line(ctx, 'pong');
   clock.listen();
   assert.ok(Math.abs(day.hour - hourAt(Date.now())) < 0.1);
   const server = Date.now() + 5 * HOUR + 12 * 60_000;
@@ -56,4 +60,19 @@ test('the clouds go on over midnight', () => {
   const before = drift();
   day.set(0.01, 71.1 * 60_000);
   assert.ok(drift() > before && drift() - before < 0.05);
+});
+
+test('the weather is of the server, unless the address holds one', () => {
+  const rain = { type: 'weather', cloud: 1, rain: 0.7, snow: 0, fog: 0, dust: 0, wind: 0.5, over: 0 };
+  const here = open();
+  const say = line(here.ctx, 'weather');
+  here.clock.listen();
+  say(rain);
+  assert.equal(here.day.weather.rain, 0.7);
+  const held = open('weather=snow:0.4,cloud:1');
+  const sayToo = line(held.ctx, 'weather');
+  held.clock.listen();
+  sayToo(rain);
+  assert.deepEqual([held.day.weather.snow, held.day.weather.rain], [0.4, 0]);
+  assert.deepEqual(open('weather=rain:7').day.weather, open().day.weather, 'nonsense holds nothing');
 });
