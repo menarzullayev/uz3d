@@ -206,7 +206,7 @@ export function createSocial(
       askedToday.set(key, times + 1);
       o.send(id, [{ type: 'friend', state: 'asked' }]);
       // Answered like any other, and one the request cannot reach hears nothing of it.
-      if (!silent) o.send(there, [{ type: 'friend', state: 'asked-you' }]);
+      if (!silent) o.send(there, [{ type: 'friend', state: 'asked-you', from: id }]);
       return;
     }
     asked.delete(`${other.player}>${me.player}`);
