@@ -142,41 +142,19 @@ body > #play .toast {
   pointer-events: none;
 }
 
-/* a phone held upright: the corner under the left thumb is small. The speed is one line on the map's lower edge */
+/* a phone held upright: the corner under the left thumb is small. The speed under the map, the limit on its corner */
 @media (orientation: portrait) {
   #map {
-    bottom: max(12px, env(safe-area-inset-bottom));
-    width: 88px;
-    height: 88px;
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 3.5rem);
+    width: 96px;
+    height: 96px;
   }
 
-  #info {
-    left: 14px;
-    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 2px);
+  #limit {
+    position: fixed;
     z-index: 1;
-  }
-
-  /* wider than the map only with large text: never two lines over the clock */
-  #speed {
-    min-width: 84px;
-    width: max-content;
-    flex-wrap: nowrap;
-    justify-content: center;
-    border-width: 1.5px;
-    box-shadow: none;
-  }
-
-  #speed > * {
-    padding: 0 4px;
-    border-left: 0;
-  }
-
-  #speed b {
-    font-size: 1.15rem;
-  }
-
-  #speed small {
-    font-size: 0.75rem;
+    left: 86px;
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 3.5rem + 74px);
   }
 }
 
@@ -255,7 +233,7 @@ body > #play .toast {
 }
 
 /* its name is for those who hear the page */
-#clock span {
+#clock span:not(#sky) {
   position: absolute;
   overflow: hidden;
   clip-path: inset(50%);
@@ -442,12 +420,12 @@ body > #play .toast {
 @media (orientation: portrait) {
   #clock {
     left: 16px;
-    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 88px - 1.3rem - 4px);
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 3.5rem + 96px - 1.3rem - 4px);
     font-size: 0.85rem;
   }
 
   #street {
-    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 94px);
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 3.5rem + 112px);
     width: 112px;
   }
 
@@ -720,7 +698,109 @@ body #album button {
   }
 }
 
-/* solid, not see-through: on a phone the speed lies over the small map's roads */
+/* ---- the dashboard: the speed is the biggest thing on the screen, the road's limit stands by it as on the road ---- */
+
+#info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#info[hidden],
+#limit[hidden] {
+  display: none;
+}
+
 #speed {
-  background: var(--uz-surface);
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 8px;
+  align-items: center;
+  padding: 4px 12px;
+}
+
+#speed > * {
+  justify-content: flex-start;
+  padding: 0;
+  border: 0;
+}
+
+#speed b {
+  grid-row: span 2;
+  justify-content: flex-end;
+  min-width: 2.1ch;
+  font-size: 3.25rem;
+}
+
+#speed small {
+  align-self: end;
+  font-size: 0.75rem;
+}
+
+#gear {
+  align-self: start;
+  color: var(--uz-accent);
+  font-size: 1.25rem;
+}
+
+#speed[data-over] b {
+  color: var(--uz-gold);
+}
+
+#limit {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  margin: 0;
+  border: 5px solid var(--uz-danger);
+  border-radius: 50%;
+  background: #fff;
+  color: #000;
+  font: 800 1rem / 32px var(--uz-text);
+  text-align: center;
+}
+
+#sky svg {
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 4px;
+  fill: currentColor;
+  vertical-align: -0.2em;
+}
+
+/* after the rules it replaces: a phone held upright has a narrow corner */
+@media (orientation: portrait) {
+  #speed b {
+    font-size: 2.25rem;
+  }
+
+  #gear {
+    font-size: 1rem;
+  }
+}
+
+/* a computer: the row of buttons is at the bottom, each with its key */
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+  #top {
+    top: auto;
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  #top [aria-keyshortcuts]::after {
+    min-width: 1.6em;
+    padding: 1px 5px;
+    border: 1px solid var(--uz-edge);
+    border-radius: 4px;
+    color: var(--uz-dim);
+    font-size: 0.75rem;
+  }
+
+  /* said by aria-keyshortcuts, not read out again */
+  #top #map-open::after {
+    content: "M" / "";
+  }
+
+  #top #menu::after {
+    content: "Esc" / "";
+  }
 }

@@ -24,10 +24,10 @@
     <button type="button" class="uz-btn" id="car" title="Maşinani almaştiriş" data-i18n-title="hud.car.change" data-i18n="hud.car">Maşina</button>
     <button type="button" class="uz-btn" id="paint" title="Rangni almaştiriş" data-i18n-title="hud.paint.change" data-i18n="hud.paint">Rang</button>
     <button type="button" class="uz-btn" id="reset" data-i18n="hud.reset">Boşidan</button>
-    <button type="button" class="uz-btn" id="map-open" data-i18n="map.title" aria-haspopup="dialog">Xarita</button>
+    <button type="button" class="uz-btn" id="map-open" data-i18n="map.title" aria-haspopup="dialog" aria-keyshortcuts="M">Xarita</button>
     <button type="button" class="uz-btn" id="phone" data-i18n="phone.title" aria-haspopup="dialog" hidden>Telefon</button>
     <button type="button" class="uz-btn" id="chat-open" data-i18n="chat.open" hidden>Yozişma</button>
-    <button type="button" class="uz-btn" id="menu" aria-label="Menyu" data-i18n-label="menu.title" aria-haspopup="dialog">☰</button>
+    <button type="button" class="uz-btn" id="menu" aria-label="Menyu" data-i18n-label="menu.title" aria-haspopup="dialog" aria-keyshortcuts="Escape">☰</button>
   </div>
   <div id="chat">
     <div id="chat-log" role="log" aria-label="Yaqin atrofdagi yozişma" data-i18n-label="chat.log"></div>
@@ -54,10 +54,13 @@
     <button type="button" id="horn" aria-label="Signal" data-i18n-label="hud.horn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h5l9-5v16l-9-5H3zm16 0 3-2v2l-3 1zm0 4 3 1v2l-3-2z"/></svg></button>
     <button type="button" data-camera aria-label="Kamera" data-i18n-label="hud.camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M8 5h8l2 3h4v12H2V8h4zm4 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg></button>
   </div>
-  <div id="info"><p class="uz-plate" id="speed"><b id="kmh">0</b><small data-i18n="unit.kmh">km/soat</small></p></div>
+  <div id="info">
+    <p class="uz-plate" id="speed"><b id="kmh">0</b><small data-i18n="unit.kmh">km/soat</small><span id="gear" aria-hidden="true">N</span></p>
+    <p id="limit" role="img" hidden></p>
+  </div>
   <canvas id="map" aria-hidden="true"></canvas>
   <p id="street" role="status"></p>
-  <p id="clock" hidden><span data-i18n="hud.clock">Şahar vaqti</span> <time></time></p>
+  <p id="clock" hidden><span id="sky" role="img"></span><span data-i18n="hud.clock">Şahar vaqti</span> <time></time></p>
   <p id="renewed" role="status"></p>
   <div id="wait" data-i18n-failed="load.failed" data-failed="Yuklab bölmadi. Internetni tekşirib, sahifani yangilang.">
     <img src="/favicon.svg" alt="" width="72" height="72">

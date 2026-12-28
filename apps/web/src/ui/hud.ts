@@ -2,16 +2,18 @@
 // code into #kmh; jobs and money are drawn by the play team.
 import { Flag, TILE } from '@uz3d/core';
 import { type Lang, translate } from '@uz3d/i18n';
+import { motorOf } from '../audio/engine.ts';
 import type { Ctx } from '../engine/feature.ts';
 import { followTiles } from '../vehicles/tiles.ts';
 import { createChat } from './chat.ts';
+import { gearText, SKY_ICONS, skyOf } from './dash.ts';
 import { clockText, type Picture, paint, startMap } from './minimap.ts';
 import { called, type Neighbour, nearby, spoke } from './near.ts';
 import { openOnce } from './open.ts';
 import { createRenewal } from './renew.ts';
 import { boundsOf, overview, type Street, tileStreets } from './roads.ts';
 import { bindStick } from './stick.ts';
-import { createStreet, ownNames, spelt, streetAt } from './street.ts';
+import { createStreet, ownNames, roadAt, spelt } from './street.ts';
 import { createWaypoint } from './waypoint.ts';
 
 declare module '../engine/feature.ts' {
@@ -43,9 +45,12 @@ export function startHud(
 ): (dt: number) => void {
   // the buttons wrap into two rows on a narrow phone: what hangs below them starts where they end (hud.css)
   const top = byId('top');
-  new ResizeObserver(() =>
-    document.documentElement.style.setProperty('--uz-under-top', `${top.getBoundingClientRect().bottom + 8}px`),
-  ).observe(top);
+  // on a computer the row is at the bottom (hud.css): then nothing has to start under it
+  new ResizeObserver(() => {
+    const box = top.getBoundingClientRect();
+    const under = box.top < innerHeight / 2 ? box.bottom + 8 : 12;
+    document.documentElement.style.setProperty('--uz-under-top', `${under}px`);
+  }).observe(top);
 
   const pad = byId('stick');
   const ring = byId('ring');
@@ -260,6 +265,14 @@ export function startHud(
   const street = createStreet();
   const plate = byId('street');
   let plateFor = 0;
+  const speedPlate = byId('speed');
+  const gear = byId('gear');
+  const limit = byId('limit');
+  const sky = byId('sky');
+  /** Writes a text only when it is another one: a screen reader is not told the same thing twice a second. */
+  const put = (on: HTMLElement, text: string) => {
+    if (on.textContent !== text) on.textContent = text;
+  };
   function* roads() {
     for (const list of under.values()) yield* list;
   }
@@ -274,14 +287,26 @@ export function startHud(
     if (waited < every || !player) return;
     waypoint.move(waited, player.position.x, player.position.z);
     help.hidden = (toldFor[Number(walking)] -= waited) < 0;
-    const name = walking
-      ? undefined
-      : street(streetAt(roads(), player.position.x, player.position.z, player.yaw), waited);
+    const road = walking ? undefined : roadAt(roads(), player.position.x, player.position.z, player.yaw);
+    const name = walking ? undefined : street(road?.name, waited);
     if (name) {
       plate.textContent = spelt(name, lang, own);
       plateFor = TOLD;
     } else if ((plateFor -= waited) < 0 && plate.textContent) plate.textContent = '';
     waited = 0;
+    put(gear, gearText(player.speed, motorOf(player.car)));
+    limit.hidden = !road?.speed;
+    if (road?.speed) {
+      put(limit, String(road.speed));
+      limit.setAttribute('aria-label', translate(lang, 'hud.limit', { limit: road.speed }));
+    }
+    speedPlate.toggleAttribute('data-over', !!road?.speed && Math.abs(player.speed) * 3.6 > road.speed + 1);
+    const over = skyOf(ctx.stage.day.weather, ctx.stage.day.dark.value);
+    if (sky.dataset.sky !== over) {
+      sky.dataset.sky = over;
+      sky.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SKY_ICONS[over]}</svg>`;
+      sky.setAttribute('aria-label', translate(lang, `hud.sky.${over}`));
+    }
     follow?.(player.position.x, player.position.z);
     // nothing is heard off the line, so where friends were says nothing any more
     if (ctx.find('link')?.state !== 'in') map.friends([]);
