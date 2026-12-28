@@ -74,6 +74,8 @@ export function trafficFeature(
   /** Where every player was when the traffic was last asked for a step. */
   const places = new WeakMap<Body, [x: number, z: number]>();
   let ctx: GameCtx;
+  /** The newly come who are given a quiet city around them, by body id. */
+  const calms = new Map<number, { radius: number; until: number; fresh: boolean }>();
   let rides: ReturnType<typeof createRides>;
   /** The pavement beside each bus, as the traffic last found it. */
   const kerbs = new WeakMap<Body, [x: number, z: number]>();
@@ -159,7 +161,19 @@ export function trafficFeature(
     for (const b of players)
       if (b.look.kind === 'player' && !(b.flags & Flag.OnFoot)) drivers.push([b.id, b.x, b.z, b.yaw, b.y - RIDE]);
     const halt = rides.waiting().map((bus) => shown.findIndex((s) => s?.body === bus));
-    return { dt, time: ctx.now() / 1000, players: where(), put, others, drivers, halt };
+    const calm: Ask['calm'] = [];
+    for (const [id, quiet] of calms) {
+      const b = seated.get(id)?.body;
+      if (!b || ctx.now() >= quiet.until) {
+        calms.delete(id);
+        continue;
+      }
+      // Put somewhere else since: what stands there is new to them too.
+      const fresh = quiet.fresh || put.some(([x, z]) => x === b.x && z === b.z);
+      quiet.fresh = false;
+      calm.push([b.x, b.z, b.yaw, quiet.radius, fresh]);
+    }
+    return { dt, time: ctx.now() / 1000, players: where(), put, calm, others, drivers, halt };
   }
 
   /** Starts the traffic's thread; resolves when it has read the roads. */
@@ -218,6 +232,11 @@ export function trafficFeature(
       if (!file) return;
       models = fleet();
       sizes = new Map(models.map((m) => [m.code, m]));
+      // A quiet city around a newly come player; the type is declared by who asks (play).
+      (c as unknown as Registry<{ calm: { around(id: number, radius: number, ms: number): void } }>).provide('calm', {
+        around: (id, radius, ms) =>
+          void calms.set(id, { radius: Math.min(radius, 200), until: c.now() + ms, fresh: true }),
+      });
       // The type is declared by who listens (play); said here so that this stands without it.
       (c as unknown as Registry<{ violations: { on(f: (v: Offence, p: Player) => void): void } }>).provide(
         'violations',
