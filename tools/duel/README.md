@@ -1,0 +1,44 @@
+# Duel: the same places, before and after
+
+`views.json` holds twelve fixed points within a few hundred metres of the Chorsu dome. Every team compares pictures
+from these points, so that "better" means the same thing to everybody.
+
+| field        | meaning                                                                                         |
+| ------------ | ----------------------------------------------------------------------------------------------- |
+| `size`       | window in pixels                                                                                |
+| `hours`      | the clock of the city (`?hour=`)                                                                |
+| `mode`       | `drive` behind the car, `cab` the driver's eye, `walk` behind the person, `free` a fixed camera |
+| `car`        | where the player's car stands: world metres and `yaw` (0 looks to +z, south)                    |
+| `eye`, `aim` | `free` only: `[x, metres above the ground, z]`                                                  |
+
+```sh
+python tools/gpu.py "who: pictures" -- node tools/duel/duel.mjs
+```
+
+It builds the client, draws every view at every hour on the graphics card and writes the pictures and `report.json`
+(draw calls, triangles, frames a second, megabytes loaded round the first view) to `sinovlar/duel/<time>/` of the main folder.
+`--root <other checkout>` draws another state of the code; `--views a,b` and `--hours day` draw a part. The pictures
+are taken at `?tier=ultra`; `--tier low` shows what a cheap phone is given to draw.
+
+## Before and after, for a pull request
+
+```sh
+python tools/gpu.py "who: before and after" -- node tools/duel/duel.mjs --branch <your branch>
+```
+
+Draws where the branch left `origin/main` and then the branch (committed work only), and writes `sheet.html` and
+`sheet.jpg` with both side by side, their draw calls, frame rate and megabytes.
+
+## The blind choice
+
+```sh
+node tools/duel/pairs.mjs <run folder>
+```
+
+Puts our pictures beside the closest competitor pictures, sides shuffled, and serves a page on this computer only:
+click the better one, then the page says whose it was. Choices go to `pairs/choices.json` of the run. Which picture
+answers which view, and the parts cut away or covered on both sides, are in `sinovlar/duel/rivals.json` of the main
+folder, outside the repository (the form is written at the top of `pairs.mjs`). Stop it with Ctrl+C.
+
+The city is read from the built assets (`UZ3D_ASSETS`, see the main README). The pictures are the 3D scene alone,
+without the buttons and texts over it.
