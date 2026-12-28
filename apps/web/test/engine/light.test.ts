@@ -50,6 +50,15 @@ test('all materials read the same lamps: a copy of a shader keeps the maps thems
   assert.equal(three.ShaderLib.lambert.uniforms.lampLight.value, uniforms.lampLight.value);
 });
 
+test('the weak tier looks once into one map for all the lamps', () => {
+  const three = fresh();
+  const before = three.ShaderChunk.lights_fragment_begin;
+  installLamps(three, true);
+  const added = three.ShaderChunk.lights_fragment_begin.slice(before.length);
+  assert.equal(added.match(/texture2D/g)?.length, 1);
+  assert.doesNotMatch(added, /RE_Direct|normalize/);
+});
+
 test('the tier is what is asked for, else what the machine can do', () => {
   const pointer = (coarse: boolean) => Object.assign(globalThis, { matchMedia: () => ({ matches: coarse }) });
   const choose = (query: string, card: string) => chooseTier(new URLSearchParams(query), () => card);

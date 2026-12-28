@@ -1,6 +1,6 @@
 // The lamps of the night. Where they stand comes from the city's `props` layer (team map): in a tile file, a set of
 // points per kind, named as in KINDS, each point the foot of a post and its normal the way to the road. On a weak
-// phone two draw calls light the whole street: the posts and the patches of light under them. No real lights.
+// phone one draw call stands them all along the street. Their light is core's (engine/lamps.ts).
 import { type CityIndex, drawPath, parseTileKey, TILE, tileBounds, tileKey } from '@uz3d/core';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -13,8 +13,8 @@ const RETRY = 10_000;
 type Shape = 'road' | 'park';
 /**
  * The posts of Tashkent: the grey road lamp with its arm over the street, the same with two arms in the middle of an
- * avenue, and the dark lantern of parks and squares. `arm` is how far the light hangs from the post, `pool` the width
- * of the light on the ground, `low` how the road lamp's plain shape is stretched to stand for the kind on a weak phone.
+ * avenue, and the dark lantern of parks and squares. `arm` is how far the light hangs from the post, `low` how
+ * the road lamp's plain shape is stretched to stand for the kind on a weak phone.
  * `head` is the height its light comes from, `power` how strong (a road lamp is 1), `reach` how far it goes, metres.
  */
 export const KINDS = {
@@ -23,7 +23,6 @@ export const KINDS = {
     size: 1,
     arms: [0],
     arm: 1.8,
-    pool: 13,
     low: [1, 1, 1],
     head: 8.8,
     power: 1,
@@ -34,7 +33,6 @@ export const KINDS = {
     size: 1.15,
     arms: [0, Math.PI],
     arm: 2.07,
-    pool: 14,
     low: [1, 1.15, 1],
     head: 10.1,
     power: 1,
@@ -45,7 +43,6 @@ export const KINDS = {
     size: 1,
     arms: [0],
     arm: 0,
-    pool: 8,
     low: [1.4, 0.45, 0.45],
     head: 3.6,
     power: 0.6,
@@ -167,7 +164,7 @@ export function nearest(lamps: Iterable<Lamp>, x: number, z: number, far: number
 }
 
 /** The instanced meshes and the filling of them; nothing here needs a browser. */
-export function createStreet(plain: boolean, body: THREE.Material, dark: { value: number }, cap: number) {
+export function createStreet(plain: boolean, body: THREE.Material, cap: number) {
   const group = new THREE.Group();
   group.name = 'lamps';
   const instanced = (geometry: THREE.BufferGeometry, material: THREE.Material, count: number) => {
@@ -182,31 +179,6 @@ export function createStreet(plain: boolean, body: THREE.Material, dark: { value
   // An avenue lamp is two road lamps back to back.
   const road = instanced(post('road', plain), body, cap * 2);
   const park = plain ? road : instanced(post('park', plain), body, cap);
-  const light = new THREE.ShaderMaterial({
-    uniforms: { dark },
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    polygonOffset: true,
-    polygonOffsetFactor: -4,
-    polygonOffsetUnits: -4,
-    vertexShader: `varying vec2 vAt;
-      void main() {
-        vAt = position.xz * 2.0;
-        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
-      }`,
-    fragmentShader: `uniform float dark;
-      varying vec2 vAt;
-      void main() {
-        // Bright under the head with a long soft tail, nothing left at the octagon's edge (0.85).
-        float fall = max(0.0, (1.0 / (1.0 + 4.0 * dot(vAt, vAt)) - 0.227) / 0.773);
-        gl_FragColor = vec4(vec3(1.0, 0.62, 0.28) * fall * dark * 0.8, 1.0);
-      }`,
-  });
-  // Every blended pixel is paid for by a weak phone: an octagon has no dark corners, and the patch there is smaller.
-  const pool = instanced(new THREE.CircleGeometry(0.5, 8).rotateX(-Math.PI / 2), light, cap * 2);
-  const wide = plain ? 0.7 : 1;
-
   const matrix = new THREE.Matrix4();
   const at = new THREE.Vector3();
   const size = new THREE.Vector3();
@@ -217,18 +189,13 @@ export function createStreet(plain: boolean, body: THREE.Material, dark: { value
     mesh.setMatrixAt(mesh.count++, matrix.compose(at.set(x, y, z), turn, size.set(s[0], s[1], s[2])));
   };
   function fill(lamps: Lamp[]) {
-    road.count = park.count = pool.count = 0;
+    road.count = park.count = 0;
     for (const lamp of lamps) {
       const kind = KINDS[lamp.kind];
       for (const side of kind.arms) {
         const yaw = lamp.yaw + side;
         const s = plain ? kind.low : [kind.size, kind.size, kind.size];
         add(kind.shape === 'road' ? road : park, lamp.x, lamp.y, lamp.z, yaw, s);
-        // shortcut: the patch lies flat at the foot of the post, so a slope hides part of it; tilt it when the
-        // tile says how the road falls there.
-        const reach = plain && kind.shape === 'park' ? 0 : kind.arm;
-        const [px, pz] = [lamp.x + Math.sin(yaw) * reach, lamp.z + Math.cos(yaw) * reach];
-        add(pool, px, lamp.y + 0.12, pz, yaw, [kind.pool * wide, 1, kind.pool * wide]);
       }
     }
     for (const mesh of group.children as THREE.InstancedMesh[]) {
@@ -236,11 +203,7 @@ export function createStreet(plain: boolean, body: THREE.Material, dark: { value
       mesh.instanceMatrix.needsUpdate = true;
     }
   }
-  /** By day the patches are not drawn at all. */
-  const night = () => {
-    pool.visible = plain && pool.count > 0 && dark.value > 0.01;
-  };
-  return { group, pool, fill, night };
+  return { group, fill };
 }
 
 /** The windows of the posts shine as the city grows dark. */
@@ -266,7 +229,7 @@ export function startLamps(ctx: Ctx, assets = 'assets/') {
   const low = quality.tier === 'low';
   const far = low ? 150 : 300;
   const body = glowing(ctx.stage.surface({ vertexColors: true, roughness: 0.6 }), day.dark);
-  const street = createStreet(low, body, day.dark, low ? 250 : 700);
+  const street = createStreet(low, body, low ? 250 : 700);
   scene.add(street.group);
   const loader = new GLTFLoader();
   const tiles = new Map<string, Lamp[]>();
@@ -319,7 +282,6 @@ export function startLamps(ctx: Ctx, assets = 'assets/') {
   const last = new THREE.Vector2(Infinity, Infinity);
   return (dt: number) => {
     since += dt;
-    street.night();
     if (since < 0.5) return;
     since = 0;
     const { x, z } = camera.position;
@@ -329,7 +291,6 @@ export function startLamps(ctx: Ctx, assets = 'assets/') {
     last.set(x, z);
     const near = nearest([...tiles.values()].flat(), x, z, far, low ? 250 : 700);
     street.fill(near);
-    ctx.stage.lamps?.set('street', heads(near));
-    street.night();
+    ctx.stage.lamps.set('street', heads(near));
   };
 }

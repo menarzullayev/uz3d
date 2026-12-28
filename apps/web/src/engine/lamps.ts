@@ -1,6 +1,6 @@
 // The lamps of the city as light: thousands of them for the price of one. Those around the player are drawn into two
 // small maps seen from above: how much light falls on the ground in each place, and from where it comes on the whole.
-// Every material of the strong tiers reads them as one more lamp of its own, so that roads shine wet under them,
+// Every material reads them as one more lamp of its own, so that roads shine wet under them,
 // walls are lit beside them, and cars and people walk from one light into the next.
 import * as THREE from 'three';
 import { LIT, shared, type Three } from './shared.ts';
@@ -38,7 +38,7 @@ void main() {
   gl_Position = vec4((vHead.xz + vAt.xy) / (span * 0.5), 0.0, 1.0);
 }`;
 // Light on level ground from a lamp hung \`vHeight\` above it, faded out at its reach.
-const FRAGMENT = `layout(location = 1) out highp vec4 whence;
+const FRAGMENT = (plain: boolean) => `layout(location = 1) out highp vec4 whence;
 varying vec3 vAt, vTint, vHead; varying float vHeight;
 void main() {
   float side = dot(vAt.xy, vAt.xy), edge = side / (vAt.z * vAt.z);
@@ -46,7 +46,11 @@ void main() {
   float high = max(vHeight, 1.0), far = side + high * high;
   // A street lamp throws its light along the street, not only on its own foot.
   float light = edge * edge * pow(high * high / far, 1.15);
-  gl_FragColor = vec4(vTint * light, vHeight * light);
+  ${
+    plain
+      ? '// the weak tier has this map alone: how high the light hangs, weighed by its red\n  gl_FragColor = vec4(vTint * light, vHead.y * vTint.r * light);'
+      : 'gl_FragColor = vec4(vTint * light, vHeight * light);'
+  }
   whence = vec4(vHead * light, light);
 }`;
 
@@ -91,16 +95,35 @@ export const lampUniforms = {
   lampMiddle: { value: shared(new THREE.Vector4()) },
 };
 
+/**
+ * The weak tier's: one look into one map. What faces up takes all of the light, walls three quarters of it, whichever
+ * way they look, and what stands over the lamp none; nothing shines back.
+ */
+const PLAIN = `
+if (lampBox.w > 0.0) {
+  vec3 lampAt = (vec4(geometryPosition, 1.0) * viewMatrix).xyz + cameraPosition;
+  vec2 lampUv = (lampAt.xz - lampMiddle.xz) / lampBox.x;
+  float rim = max(abs(lampUv.x), abs(lampUv.y));
+  if (rim < 0.5) {
+    vec4 light = texture2D(lampLight, lampUv + 0.5);
+    float over = lampAt.y - lampMiddle.y - light.a / max(light.r, 1e-4);
+    reflectedLight.directDiffuse += light.rgb * diffuseColor.rgb * RECIPROCAL_PI * lampBox.w
+      * (0.75 + 0.25 * (vec4(geometryNormal, 0.0) * viewMatrix).y)
+      * (1.0 - smoothstep(-3.5, 2.5, over)) * (1.0 - smoothstep(0.44, 0.5, rim));
+  }
+}
+`;
+
 /** Changes three's own shaders, before the first material is compiled. */
-export function installLamps({ ShaderChunk, ShaderLib }: Three) {
+export function installLamps({ ShaderChunk, ShaderLib }: Three, plain = false) {
   const chunks = ShaderChunk as unknown as Record<string, string>;
   chunks.lights_pars_begin += `
 ${HEAD}`;
-  chunks.lights_fragment_begin += BODY;
+  chunks.lights_fragment_begin += plain ? PLAIN : BODY;
   for (const name of LIT) Object.assign(ShaderLib[name].uniforms, lampUniforms);
 }
 
-export function createLamps(renderer: THREE.WebGLRenderer) {
+export function createLamps(renderer: THREE.WebGLRenderer, plain = false) {
   const sources = new Map<string, readonly Lamp[]>();
   const lamp = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
   const tint = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
@@ -115,7 +138,7 @@ export function createLamps(renderer: THREE.WebGLRenderer) {
     new THREE.ShaderMaterial({
       uniforms: { middle: { value: middle }, span: { value: SPAN } },
       vertexShader: VERTEX,
-      fragmentShader: FRAGMENT,
+      fragmentShader: FRAGMENT(plain),
       blending: THREE.CustomBlending,
       blendSrc: THREE.OneFactor,
       blendDst: THREE.OneFactor,
