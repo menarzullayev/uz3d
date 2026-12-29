@@ -244,6 +244,18 @@ const ASPHALT = `
     float grain = noise(vUv * vec2(40.0, 12.0)) - 0.5;
     diffuseColor.rgb *= 1.0 + 0.22 * grain * step(1e-4, vUv.x + vUv.y) * (1.0 - smoothstep(0.02, 0.07, pixel));
 #endif
+#if ROAD_TIER > 0
+    // Pavers in running bond along the path, an edging course down both sides; a footway is taken as 2 m wide.
+    if (ribbon) {
+      vec2 p = vec2(vUv.x * 8.0, vUv.y * 2.0);
+      p.y += 0.5 * mod(floor(p.x), 2.0);
+      vec2 e = abs(fract(p) - 0.5);
+      float near = 1.0 - smoothstep(0.02, 0.09, pixel);
+      float joint = max(smoothstep(0.45 - 4.0 * pixel, 0.45 + 4.0 * pixel, e.x), smoothstep(0.48 - 2.0 * pixel, 0.48 + 2.0 * pixel, e.y));
+      diffuseColor.rgb *= 1.0 + near * (0.2 * (dot1(floor(p)) - 0.5) - 0.28 * joint);
+      diffuseColor.rgb *= 1.0 + 0.16 * near * step(0.43, abs(vUv.x - 0.5));
+    }
+#endif
   }
 `;
 

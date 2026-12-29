@@ -68,8 +68,11 @@ const NEAR = 60,
   FAR = 400;
 /** A car behind a newly come player goes only if no other player is this near to see it go. */
 const WITNESS = 150;
-/** A newly come player's quiet: where they are and face, how far it reaches; `fresh` on the step they are put there. */
-export type Calm = [x: number, z: number, yaw: number, radius: number, fresh: boolean];
+/**
+ * A newly come player's quiet: where they are and face, how far it reaches; `fresh` on the step they are put there;
+ * `way` the ids of the roads they will be sent along, which nobody turns into meanwhile.
+ */
+export type Calm = [x: number, z: number, yaw: number, radius: number, fresh: boolean, way?: readonly string[]];
 const CELL = 8;
 /** Cells share this many lists (a power of two); strangers in a list are told apart by distance. */
 const LISTS = 1 << 17;
@@ -285,6 +288,8 @@ export class Traffic {
   private readonly blocks = new Map<string, Start[]>();
   private readonly others: Car[] = [];
   private calm: Calm[] = [];
+  /** The roads kept for the newly come, by id. */
+  private shut = new Set<string>();
   private seed: number;
   /** The server's clock, seconds: what the lights go by. */
   private time = 0;
@@ -643,6 +648,10 @@ export class Traffic {
       }
       const last = car.legs[car.legs.length - 1];
       let ways = this.roads.onward(last.way);
+      // Not down a road kept for a newcomer, where there is another: one who is on it already leaves at the junction.
+      // Before the rules of kind, so that a bus takes a narrow street rather than the kept one.
+      const open = ways.filter((w) => !this.shut.has(w.edge.id) && (car.model.bus || w.edge.kind !== 'busway'));
+      if (open.length) ways = open;
       const fits = ways.filter((w) => (car.model.bus ? busy(w.edge.kind) >= 2 : w.edge.kind !== 'busway'));
       if (fits.length) ways = fits;
       else if (!car.model.bus) ways = ways.filter((w) => w.edge.kind !== 'busway');
@@ -694,6 +703,7 @@ export class Traffic {
       if (!way) return;
       const model = this.pick(route ? this.buses : this.free, (m) => m.share);
       if (!route && (model.bus ? busy(way.edge.kind) < 2 : way.edge.kind === 'busway')) continue;
+      if (!route && this.shut.has(way.edge.id)) continue;
       car.model = model;
       for (const list of [car.x, car.y, car.z, car.d, car.legs, car.zones]) list.length = 0;
       if (route) Object.assign(route, { next: from + attempt, waited: 0, halts: [] });
@@ -842,6 +852,7 @@ export class Traffic {
    */
   quiet(calm: Calm[]) {
     this.calm = calm;
+    this.shut = new Set(calm.flatMap((c) => c[5] ?? []));
     if (!calm.length) return;
     const players = this.focus();
     for (const car of this.cars) {

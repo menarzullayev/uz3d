@@ -3,7 +3,7 @@
 The grown-ups are made with the MakeHuman add-on for Blender (MPFB 2, `mh.py`): faces with eyes, brows and lashes,
 hair as its own part (so each has one of two styles, and none under a scarf or a hat), hands with fingers, clothes
 with their folds, three detail levels. The skin takes each person's tone and plain shirts take their colour; jackets
-and suits keep their own. All pictures are one atlas, `aktivlar/people/people-2.ktx2` (`atlas.mjs`).
+and suits keep their own. All pictures are one atlas, `aktivlar/people/people-3.ktx2` (`atlas.mjs`).
 
 `build.py` puts them on one 21-bone skeleton with clothing layers (doppi, chapan, romol, atlas dress; winter jacket,
 fur hat, work vest and white coat for both bodies) and baked bone animations, taken from fourteen rigged source

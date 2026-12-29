@@ -209,5 +209,6 @@ export async function writeSample(dir: string) {
   }
   write('cars/vehicles.json', JSON.stringify(info));
   write('cars/fleet.glb', glb(fleet));
+  write('cars/fleet-far.glb', glb(fleet.filter((g) => g.name.endsWith('_2'))));
   for (const size of [2048, 4096]) write(`cars/plates-${size}.ktx2`, PLATES);
 }

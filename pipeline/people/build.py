@@ -1,4 +1,4 @@
-"""Builds aktivlar/people/people-2.glb (bodies, clothing layers, baked bone animations) from two rigged source models.
+"""Builds aktivlar/people/people-3.glb (bodies, clothing layers, baked bone animations) from two rigged source models.
 
   python tools/gpu.py "life: people" -- blender -b --factory-startup -P pipeline/people/build.py
 
@@ -6,7 +6,7 @@ Sources (aktivlar/source/people, fetched with pipeline/assets/sketchfab.py, see 
 skeleton and one colour palette. Output space is glTF: x left, y up, z forward, metres, feet on y = 0.
 
 The grown-ups come from mh.py (MakeHuman: faces, fingers, hair, textured clothes); these models give their
-skeleton and movements, and the children's bodies. Every vertex has a place in one picture atlas (people-2.ktx2).
+skeleton and movements, and the children's bodies. Every vertex has a place in one picture atlas (people-3.ktx2).
 
 A vertex colour is either a fixed colour (region 0) or, for skin, hair, top, bottom and shoes, the values
 (shade, stripe coordinate, pattern, region): the game multiplies the shade with the colour of each person, so one mesh
@@ -448,6 +448,33 @@ def hood(source, body_soup, lod):
     return [t[::-1] for t in out_]
 
 
+def apron(source, body_soup, lod):
+    """A trader's apron, tied at the waist: the front to above the knee, following the body and then hanging."""
+    pelvis, knee = source.head['bip Pelvis'].y, source.head['bip L Calf'].y
+    waist = source.head['bip Spine'].y
+    front = lambda y: max((c[0].z for t in body_soup for c in t if abs(c[0].y - y) < 0.05 and abs(c[0].x) < 0.12),
+                          default=0.1)
+    # (height, half width, the bone that carries it)
+    rows = [(waist, 0.15, 'bip Spine'), (pelvis - 0.04, 0.17, 'bip Pelvis'), (knee + 0.07, 0.165, 'Thigh')]
+    zs = [front(y) + 0.03 for y, *_ in rows]
+    zs[2] = max(zs[1], zs[2])  # it hangs, it does not cling to the legs
+    n = (6, 4, 2)[lod]
+
+    def point(r, i):
+        y, wide, bone = rows[r]
+        t = i / n * 2 - 1
+        left = max(0.0, min(1.0, 0.5 + t * 0.8))
+        w = {'bip L Thigh': 0.8 * left, 'bip R Thigh': 0.8 * (1 - left), 'bip Pelvis': 0.2} \
+            if bone == 'Thigh' else {bone: 1.0}
+        return (Vector((t * wide, y, zs[r] - 0.05 * t * t)), w, Vector((t * 0.5, 0, 1)).normalized())
+
+    out = []
+    for r in range(len(rows) - 1):
+        for i in range(n):
+            out += quad(point(r + 1, i), point(r + 1, i + 1), point(r, i + 1), point(r, i), fabric(1.0))
+    return out
+
+
 def jacket(source, body_soup, lod):
     """Kurtka: a padded winter jacket with its quilting."""
     return trimmed(source, body_soup, 0.028, source.head['bip Pelvis'].y - 0.04, QUILT, 0.01)
@@ -697,7 +724,8 @@ def main():
                 if body == 'm' else dict(romol=scarf(theirs_, soup_, lod), koylak=dress(theirs_, soup_, lod))
             # Worn by men and women alike.
             layers |= dict(kurtka=jacket(theirs_, soup_, lod), telpak=hat(theirs_, head_, CAP_SEGMENTS[lod]),
-                           nimcha=vest(theirs_, soup_, lod), xalat=whitecoat(theirs_, soup_, lod))
+                           nimcha=vest(theirs_, soup_, lod), xalat=whitecoat(theirs_, soup_, lod),
+                           apron=apron(theirs_, soup_, lod))
             for layer, g in layers.items():
                 meshes[f'{body}_{layer}_{lod}'] = packed(g)
         finest = person['outfits'][''][0] + person['hair'][''][0]
@@ -729,9 +757,10 @@ def main():
         line += [0.0] * (width * 4 - len(line))
         half += struct.pack(f'<{len(line)}e', *line)
     assert len(rows) <= 4096, f'{len(rows)} animation rows do not fit a texture every phone can read'
-    path = out / 'people-2.glb'  # a new format: the old game still reads people.glb
+    # A new number with every change: the game in use goes on reading the file its registry names.
+    path = out / 'people-3.glb'
     write_glb(path, meshes, half, dict(version=1, fps=FPS, bones=len(BONES), width=width, rows=len(rows), clips=clips))
-    picture = out / 'people-2.ktx2'
+    picture = out / 'people-3.ktx2'
     atlas.save(assets / 'atlas.png')
     subprocess.run(['node', str(REPO / 'pipeline' / 'people' / 'atlas.mjs'), str(assets / 'atlas.png'), str(picture)],
                    check=True)

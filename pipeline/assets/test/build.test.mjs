@@ -214,15 +214,28 @@ test('every code-made model builds within its budgets and matches its registry e
   }
 });
 
+test('a fine near level has 8 000 to 12 000 triangles, on a computer only', () => {
+  const registry = path.join(import.meta.dirname, '../../../assets/registry');
+  const fine = Object.entries(loadSpecs()).filter(([, s]) => s.fine);
+  assert.ok(fine.length > 0);
+  for (const [code] of fine) {
+    const { files } = JSON.parse(fs.readFileSync(path.join(registry, `${code}.json`), 'utf8'));
+    const near = files.high[0].triangles;
+    assert.ok(near >= 8000 && near <= 12000, `${code}: ${near} triangles`);
+    assert.ok(files.low[0].triangles < near && files.mid[0].triangles < near, `${code}: fine only on high`);
+  }
+});
+
 /** Every part of a model must touch the ground, or a part that does (bounding boxes, 2 cm of slack). */
 test('no part of a code-made prop or landmark floats in the air', async () => {
   const touches = (a, b) => ['x', 'y', 'z'].every((i) => a.min[i] <= b.max[i] + 0.02 && b.min[i] <= a.max[i] + 0.02);
+  // A spec with a fine level has its nearest one drawn twice: plain, and fine for a computer.
   for (const [code, s] of Object.entries(loadSpecs()).filter(
     ([, s]) => s.make && ['prop', 'landmark'].includes(s.kind),
   ))
-    for (let level = 0; level < s.budget.length; level++) {
+    for (const [level, fine] of [...s.budget.keys()].map((l) => [l, false]).concat(s.fine ? [[0, true]] : [])) {
       const solids = kit();
-      await (await import(`../make/${s.make}.mjs`)).default(solids, level, s);
+      await (await import(`../make/${s.make}.mjs`)).default(solids, level, { ...s, fine });
       const held = solids.parts.filter((part) => part.min.y <= 0.02);
       const loose = solids.parts.filter((part) => part.min.y > 0.02);
       // `held` grows while it is walked, so the support spreads from part to part.
@@ -231,7 +244,7 @@ test('no part of a code-made prop or landmark floats in the air', async () => {
       assert.deepEqual(
         loose.map((p) => p.min.toArray()),
         [],
-        `${code} level ${level}: parts hang in the air`,
+        `${code} level ${level}${fine ? ' fine' : ''}: parts hang in the air`,
       );
     }
 });
@@ -260,7 +273,7 @@ test('a tree on the phone is solid: opaque, one-sided, lit from outside, and wit
     const spec = loadSpecs()[code];
     const entry = await buildAsset(code, spec, out);
     for (const [level, file] of entry.files.low.entries()) {
-      assert.match(file.path, new RegExp(`solid-${level}\\.glb$`));
+      assert.match(file.path, new RegExp(`solid2-${level}\\.glb$`));
       assert.ok(file.triangles <= spec.budget[level], `${code} ${level}: ${file.triangles}`);
       const [material] = (await io.read(path.join(out.assets, file.path))).getRoot().listMaterials();
       assert.deepEqual([material.getAlphaMode(), material.getDoubleSided()], ['OPAQUE', false]);
@@ -381,4 +394,30 @@ test('every spec has a registry entry that keeps its budgets', () => {
         assert.ok(f.triangles <= limits(s, tier, level).triangles, `${code} ${tier}/${level}: ${f.triangles}`);
     }
   }
+});
+
+test("a phone's far crown is closed: no street sees into it", async () => {
+  const { phone } = await import('../make/tree.mjs');
+  const doc = await phone(null, 2, { species: 'chinar' });
+  const prim = doc.getRoot().listMeshes()[0].listPrimitives()[0];
+  const at = prim.getAttribute('POSITION');
+  const uv = prim.getAttribute('TEXCOORD_0');
+  const index = prim.getIndices().getArray();
+  const edges = new Map();
+  for (let i = 0; i < index.length; i += 3) {
+    // Bark is the right hand quarter of the picture: the trunk is not the crown.
+    if (uv.getElement(index[i], [])[0] >= 0.75) continue;
+    const p = [0, 1, 2].map((k) =>
+      at
+        .getElement(index[i + k], [])
+        .map((v) => v.toFixed(2))
+        .join(),
+    );
+    for (let k = 0; k < 3; k++) {
+      const edge = [p[k], p[(k + 1) % 3]].sort().join(' ');
+      edges.set(edge, (edges.get(edge) ?? 0) + 1);
+    }
+  }
+  assert.equal(edges.size, 27, 'eighteen faces');
+  for (const n of edges.values()) assert.equal(n, 2);
 });

@@ -30,8 +30,9 @@ const floor = new THREE.Mesh(
 );
 floor.receiveShadow = true;
 scene.add(floor);
-const fleet = await loadFleet(renderer, true, 0),
-  paint = [0xf3f3f0, 0xf3f3f0, 0x2f5a45, 0xf3f3f0, 0xf3f3f0, 0x7b1c22, 0xd8cfb8, 0x1f3f6e, 0x17191c],
+const fleet = await loadFleet(renderer, true, 0);
+await fleet.more();
+const paint = [0xf3f3f0, 0xf3f3f0, 0x2f5a45, 0xf3f3f0, 0xf3f3f0, 0x7b1c22, 0xd8cfb8, 0x1f3f6e, 0x17191c],
   places: Record<string, { x: number; L: number; car: ReturnType<typeof fleet.still> }> = {};
 let last: ReturnType<typeof fleet.still> | undefined;
 fleet.mesh.setInstanceCount(fleet.kinds.length * 7 + 220);

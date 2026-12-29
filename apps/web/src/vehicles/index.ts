@@ -1,6 +1,8 @@
+import { VEHICLES } from '@uz3d/core/physics/vehicles';
 import type * as THREE from 'three';
 import type { Feature } from '../engine/feature.ts';
-import { startDriving } from './drive.ts';
+import { read } from '../ui/settings.ts';
+import { CAR_KEY, firstCar, startDriving } from './drive.ts';
 import { type Fleet, fetchFleet, loadFleet } from './fleet.ts';
 import { drawOthers } from './others.ts';
 import { solidCars } from './solid.ts';
@@ -17,6 +19,7 @@ let drive: Awaited<ReturnType<typeof startDriving>> | undefined;
 let others: ReturnType<typeof drawOthers> | undefined;
 let solid: ReturnType<typeof solidCars> | undefined;
 let files: ReturnType<typeof fetchFleet> | undefined;
+let asked = false;
 
 export const vehicles: Feature = {
   name: 'vehicles',
@@ -24,9 +27,10 @@ export const vehicles: Feature = {
   /** The cars and the physics engine are fetched beside the city, not after it. */
   async load(ctx) {
     const { renderer, quality } = ctx.stage;
-    const hero = ctx.params.has('still') ? undefined : (ctx.params.get('car') ?? 'cobalt');
+    const hero = ctx.params.has('still') ? undefined : firstCar(VEHICLES, ctx.params.get('car'), read(CAR_KEY));
     files = fetchFleet(renderer, quality.tier !== 'low', hero);
-    await Promise.all([files.all, hero && import('@uz3d/core/physics')]);
+    // the own car is waited for; one that does not come is drawn as the street draws it
+    await Promise.all([files.all, files.first?.file.catch(() => {}), hero && import('@uz3d/core/physics')]);
   },
   async start(ctx) {
     const { renderer, scene, quality } = ctx.stage;
@@ -45,6 +49,14 @@ export const vehicles: Feature = {
     if (!ctx.params.has('still')) drive = await startDriving(ctx, world, fleet, solid, others.cars);
   },
   update(dt, ctx) {
+    // the first frame: one can drive, and the near cars may take the line
+    if (!asked) {
+      asked = true;
+      ctx
+        .use('fleet')
+        .more()
+        .catch((e) => console.error('the near cars did not come, the far ones stay:', e));
+    }
     drive?.(dt);
     others?.(dt);
     // Connected, the traffic is the server's, the same for everybody: the painted cars of the small city go.

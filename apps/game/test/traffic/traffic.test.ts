@@ -762,6 +762,30 @@ test('a newly come player is given a quiet city: no queue, nothing new, no one v
   assert.equal(born, 0, 'put inside the quiet');
 });
 
+test('nobody turns into a road kept for a newcomer, or is put on it', () => {
+  const uses = (keep: boolean) => {
+    const roads = new Roads(city()),
+      { id } = roads.ways.find((w) => w.from === '2,2' && w.to === '3,2')!.edge;
+    const t = new Traffic({ roads, models: fleet(), count: 160, seed: 5, focus: () => [] });
+    if (keep) t.quiet([[-1000, -1000, 0, 1, false, [id]]]);
+    // Those already there, or on their way there, when the road is kept may finish: only what comes later counts.
+    const known = new Set(t.cars.flatMap((c) => c.legs));
+    let newly = 0;
+    for (let i = 0; i < 1800; i++) {
+      t.step(1 / 30);
+      for (const c of t.cars)
+        for (const [n, leg] of c.legs.entries()) {
+          if (known.has(leg)) continue;
+          known.add(leg);
+          if (c.on && leg.way.edge.id === id && c.legs[n - 1]?.way.edge.id !== id) newly++;
+        }
+    }
+    return newly;
+  };
+  assert.ok(uses(false) > 0, 'the road is not used at all: the test says nothing');
+  assert.equal(uses(true), 0);
+});
+
 test('the kerb lane empties around a newly come player', () => {
   const kerb = (quiet: boolean) => {
     const t = new Traffic({ roads: new Roads(city()), models: fleet(), count: 160, seed: 5 });

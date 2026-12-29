@@ -6,6 +6,8 @@ export interface Face {
   /** The side that is seen. */
   out: Point;
   color: Color;
+  /** Given where the client draws by it; faces without have none. */
+  uv?: [number, number][];
 }
 /** Height of the ground at a place. */
 type Ground = (x: number, z: number) => number;
@@ -93,7 +95,14 @@ export function kerbs(line: Point[], width: number, ground: Ground, ditch: boole
       faces.push({ points: face, out: [line[k][0] - inner[k][0], 0, line[k][2] - inner[k][2]], color: KERB });
       const top = [inner[k], inner[k + 1], outer[k + 1], outer[k]].map((p) => raised(p, 0.15));
       faces.push({ points: top, out: up, color: KERB });
-      if (ditch) faces.push({ points: [from[k], from[k + 1], to[k + 1], to[k]], out: up, color: DITCH });
+      // uv.x from -1 to -2 is the way across the ditch: the client draws its lips by it, at no extra triangle.
+      const across: Face['uv'] = [
+        [-1, 0],
+        [-1, 0],
+        [-2, 0],
+        [-2, 0],
+      ];
+      if (ditch) faces.push({ points: [from[k], from[k + 1], to[k + 1], to[k]], out: up, color: DITCH, uv: across });
     }
   }
   return faces;
