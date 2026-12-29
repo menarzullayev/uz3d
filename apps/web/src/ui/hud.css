@@ -1395,6 +1395,11 @@ body:has(#album:not([hidden])) #bar {
   scroll-snap-align: start;
 }
 
+/* the last card stops at its far edge, or the snap holds it half out of sight */
+#front-modes button:last-child {
+  scroll-snap-align: end;
+}
+
 #front-modes button::before {
   content: "";
   width: 36px;
@@ -1454,6 +1459,12 @@ body:has(#album:not([hidden])) #bar {
   flex: 1;
 }
 
+#front-foot :is(#front-settings, summary) {
+  box-sizing: border-box;
+  height: 52px;
+  margin: 0;
+}
+
 #front-langs {
   position: relative;
   margin-left: auto;
@@ -1504,7 +1515,7 @@ body:has(#album:not([hidden])) #bar {
   }
 
   #front > * {
-    width: min(440px, 100%);
+    width: min(500px, 100%);
   }
 
   #front h1 {
@@ -1516,8 +1527,10 @@ body:has(#album:not([hidden])) #bar {
     font-size: 1.75rem;
   }
 
-  #front-modes:not([hidden]) {
-    width: min(560px, 100%);
+  /* the three side by side in the column */
+  #front-modes button {
+    flex: 1 1 0;
+    min-width: 0;
   }
 
   #front-langs {
