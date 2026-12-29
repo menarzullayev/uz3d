@@ -41,11 +41,31 @@ function postGeometry() {
 /** How far they are drawn for each tier, metres. */
 const FAR = { low: 150, mid: 220, high: 300 } as const;
 /**
- * As many of one kind as are drawn at once: poles line every side street, counters fill a bazaar's square (fewer on a
- * weak phone), the others stand here and there.
+ * The counters of a bazaar are one kind here, whatever their goods: they are drawn by the hundred, so from a few steps
+ * on they all share one model and one draw call.
+ */
+const COUNTER = 'prop-bazaar-row';
+const kindOf = (code: string) => (code.startsWith(COUNTER) ? COUNTER : code);
+/**
+ * As many of one kind as are drawn at once: poles line every side street, counters fill a bazaar's square (120 of each
+ * of the four goods, fewer on a weak phone), the others stand here and there.
  */
 const most = (code: string, weak = false) =>
-  code === POST ? 600 : code === 'prop-power-2' ? 160 : code.startsWith('prop-bazaar-row') ? (weak ? 40 : 120) : 24;
+  code === POST ? 600 : code === 'prop-power-2' ? 160 : kindOf(code) === COUNTER ? (weak ? 120 : 480) : 24;
+
+/**
+ * Which model draws a stand `d` metres off, and which of its levels (0 is the finest). A counter shows its own goods,
+ * and casts a shadow (level 0 does), within 30 m only; past 40 m it is a box under a roof. A weak phone draws no finest
+ * level.
+ */
+export function pick(code: string, d: number, far: number, weak: boolean): [code: string, level: number] {
+  if (kindOf(code) === COUNTER) {
+    if (d < 30) return weak ? [COUNTER, 1] : [code, 0];
+    return [COUNTER, d < 40 && !weak ? 1 : 2];
+  }
+  if (d < far * 0.15) return [code, weak ? 1 : 0];
+  return [code, d < far * 0.45 && !weak ? 1 : 2];
+}
 /** Milliseconds before a tile that failed is asked for again. */
 const RETRY = 10_000;
 
@@ -74,9 +94,10 @@ export function nearby(stands: Iterable<Stand>, x: number, z: number, far: numbe
   for (const stand of stands) {
     const d = Math.hypot(stand.x - x, stand.z - z);
     if (d > far) continue;
-    const list = out.get(stand.code);
+    const kind = kindOf(stand.code);
+    const list = out.get(kind);
     if (list) list.push([d, stand]);
-    else out.set(stand.code, [[d, stand]]);
+    else out.set(kind, [[d, stand]]);
   }
   for (const [code, list] of out) out.set(code, list.sort((a, b) => a[0] - b[0]).slice(0, most(code, weak)));
   return out;
@@ -133,7 +154,8 @@ export function startStands(ctx: Ctx, city: CityIndex, assets: string) {
         if (o instanceof THREE.Mesh) source ??= o;
       });
       if (!source) throw new Error(`${code} has no mesh`);
-      const mesh = new THREE.InstancedMesh(source.geometry, source.material, most(code, quality.tier === 'low'));
+      const mesh = new THREE.InstancedMesh(source.geometry, source.material, most(code));
+      mesh.name = `${code}:${i}`;
       mesh.castShadow = mesh.receiveShadow = i === 0 && quality.tier !== 'low';
       // The instances stand all around: a sphere around the model says nothing about them.
       mesh.frustumCulled = false;
@@ -155,7 +177,7 @@ export function startStands(ctx: Ctx, city: CityIndex, assets: string) {
     // A weak phone draws no posts, so it keeps none.
     const stands = standsOf(gltf.scene, x, z).filter((s) => post || s.code !== POST);
     tiles.set(key, stands);
-    for (const code of new Set(stands.map((s) => s.code))) {
+    for (const code of new Set(stands.flatMap((s) => [s.code, kindOf(s.code)]))) {
       const entry = entries.get(code);
       if (!entry || kinds.has(code)) continue;
       kinds.set(code, []);
@@ -209,19 +231,23 @@ export function startStands(ctx: Ctx, city: CityIndex, assets: string) {
     stale = false;
     last.set(x, z);
     const near = nearby([...tiles.values()].flat(), x, z, far, quality.tier === 'low');
-    for (const [code, levels] of kinds) {
-      for (const { mesh } of levels) mesh.count = 0;
-      for (const [d, stand] of near.get(code) ?? []) {
-        const level = levels[Math.min(levels.length - 1, d < far * 0.15 ? 0 : d < far * 0.45 ? 1 : 2)];
+    for (const levels of kinds.values()) for (const { mesh } of levels) mesh.count = 0;
+    for (const list of near.values())
+      for (const [d, stand] of list) {
+        const [code, fit] = pick(stand.code, d, far, quality.tier === 'low');
+        // The plain counter stands in for goods whose own model is not there.
+        const levels = kinds.get(code) ?? kinds.get(kindOf(code));
+        const level = levels?.[Math.min(levels.length - 1, fit)];
+        // Its model may still be on the way.
         if (!level) continue;
         turn.setFromAxisAngle(up, stand.yaw);
         place.compose(at.set(stand.x, stand.y, stand.z), turn, one).multiply(level.local);
         level.mesh.setMatrixAt(level.mesh.count++, place);
       }
+    for (const levels of kinds.values())
       for (const { mesh } of levels) {
         mesh.visible = mesh.count > 0;
         mesh.instanceMatrix.needsUpdate = true;
       }
-    }
   };
 }
