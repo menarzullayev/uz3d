@@ -37,6 +37,8 @@ export interface Soul {
   /** Where one faces: to a point, as ahead and side. */
   to: [number, number];
   action?: Action;
+  /** Where in the action one is when the show's clock is at its start, 0..1: not everybody claps as one. */
+  offset?: number;
 }
 
 function dressed(seed: number, winter: boolean, layers: Look['layers']): Look {
@@ -194,7 +196,14 @@ export function startGathering(
       const now = show();
       age += dt;
       const far = Math.hypot(camera.position.x - place.x, camera.position.z - place.z);
-      const seen = () => !unseen(camera, FAR)(place.x, floor(place.x, place.z), place.z);
+      // Anybody's place in view counts, not only the middle's: one at the edge must not vanish before one's eyes.
+      const seen = () => {
+        const hidden = unseen(camera, FAR);
+        return souls.some((soul) => {
+          const { x, z } = spot(soul.ahead, soul.side, place);
+          return !hidden(x, floor(x, z), z);
+        });
+      };
       // Guests do not appear before one's eyes, unless the show or the game is just beginning, or it is far off.
       if (now && !people.length && far < NEAR && (age < FRESH || now.at < 5 || far > UNNOTICED || !seen())) open();
       else if (people.length && (far > FAR || (!now && !seen()))) close();
@@ -237,7 +246,8 @@ export function startGathering(
           // The hands go by the show's clock: the stroke one hears is the stroke one sees.
           if (soul.action && p.motion?.clip === soul.action) {
             const span = crowd.clips[`${soul.look.body}_${soul.action}`];
-            p.motion.time = now ? ((now.at / crowd.seconds(soul.look.body, soul.action)) % 1) * span.frames : 0;
+            const turns = now ? now.at / crowd.seconds(soul.look.body, soul.action) + (soul.offset ?? 0) : 0;
+            p.motion.time = (turns % 1) * span.frames;
           }
         }
       }

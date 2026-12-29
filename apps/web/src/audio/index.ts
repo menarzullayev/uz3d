@@ -4,6 +4,7 @@ import type { Feature } from '../engine/feature.ts';
 import { cityMix } from './city.ts';
 import { startCity } from './city-synth.ts';
 import { motorOf } from './engine.ts';
+import { filmSound } from './film.ts';
 import { createHorn, createOthersHorns, hornVoice } from './horn.ts';
 import { startSynth } from './synth.ts';
 
@@ -33,12 +34,15 @@ let horns: [ReturnType<typeof hornVoice>, ReturnType<typeof hornVoice>] | undefi
 let synth: ReturnType<typeof startSynth> | undefined;
 let city: ReturnType<typeof startCity> | undefined;
 let gas = false;
+/** The opening film's sound while it plays, and where its camera was a frame ago. */
+let filmed: ReturnType<typeof filmSound> | undefined;
+let was: { x: number; y: number; z: number; t: number } | undefined;
 /** The code of the place one is inside of. */
 let inside: string | undefined;
 
 const audio: Feature = {
   name: 'audio',
-  late: true,
+  // not `late`: the opening film begins with `ready`, and is heard from its first second
   after: ['vehicles'], // this frame's speed, not the last one's
   start(ctx) {
     let volume = remembered();
@@ -72,6 +76,24 @@ const audio: Feature = {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) void context?.suspend();
       else void context?.resume();
+    });
+    ctx.on('film:began', ({ seconds, whole }) => {
+      // the click that asked for the film may have been before this, or a key the newcomer's page kept to itself
+      if (navigator.userActivation?.hasBeenActive) wake();
+      // muted: nothing is even made
+      if (!context || !synth || !volume) return;
+      filmed = filmSound(context, synth.out, seconds, whole);
+      synth.hush(seconds);
+      was = undefined;
+      // after the frame's drawing the camera stands where the film put it: during `update` the car's own has it
+      const follow = (t: number) => {
+        if (!filmed) return;
+        const { x, y, z } = ctx.stage.camera.position;
+        if (was && t > was.t) filmed.fly((Math.hypot(x - was.x, y - was.y, z - was.z) * 1000) / (t - was.t));
+        was = { x, y, z, t };
+        requestAnimationFrame(follow);
+      };
+      requestAnimationFrame(follow);
     });
     ctx.on('place:change', (code) => {
       inside = code;
@@ -109,6 +131,12 @@ const audio: Feature = {
     });
   },
   update(dt, ctx) {
+    // skipped or over: what has not sounded yet is not owed
+    if (filmed && !ctx.find('director')?.busy) {
+      filmed.stop();
+      synth?.hush();
+      filmed = undefined;
+    }
     const player = ctx.find('player');
     if (!player) return;
     const blowing = horn.step(dt, !player.onFoot);

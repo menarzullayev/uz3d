@@ -274,22 +274,31 @@ export function createFireworks(ctx: Ctx) {
     }
     return k;
   };
-  const tail = () =>
-    kind('tail', () => ({
-      look: 'spark',
-      life: [0.3, 0.7],
-      size: [1.4, 0.2],
-      colour: '#ffc56a',
-      alpha: 0.9,
-      shine: 6,
-      drag: 2,
-    }));
-  // A weak device flies fewer stars, each of them larger.
+  // A weak device flies fewer stars, each of them larger. The weak tier has no glow round them either:
+  // as bright as on the others they all come out white and square, so there they are round and keep their colour.
   const grown = (puff: Puff): Puff => {
+    const low = ctx.stage.quality.tier === 'low';
     const much = ctx.use('fx').much;
-    const grow = much < 0.5 ? 2 : much < 0.8 ? 1.25 : 1;
-    return { ...puff, size: [puff.size[0] * grow, puff.size[1] * grow] };
+    const grow = low ? 2.6 : much < 0.5 ? 2 : much < 0.8 ? 1.25 : 1;
+    // The night's exposure lifts 0.8 to what the screen can just hold; a second colour would only wash it out.
+    const shine = low ? Math.min(puff.shine ?? 1, 0.8) : puff.shine;
+    const end = low ? undefined : puff.end;
+    const look = low && puff.look === 'spark' ? 'glow' : puff.look;
+    return { ...puff, look, size: [puff.size[0] * grow, puff.size[1] * grow], shine, end };
   };
+  const tail = () =>
+    kind('tail', () => {
+      const trail: Puff = {
+        look: 'spark',
+        life: [0.3, 0.7],
+        size: [1.4, 0.2],
+        colour: '#ffc56a',
+        alpha: 0.9,
+        shine: 6,
+        drag: 2,
+      };
+      return ctx.stage.quality.tier === 'low' ? grown(trail) : trail;
+    });
   const stars = (burst: Burst, colour: number) => {
     // The city's particles hold few kinds for everybody: only the round bursts and the figures come in every colour.
     const own = burst === 'peony' ? `peony${colour}` : burst === 'ring' || burst === 'star' ? `star${colour}` : burst;
