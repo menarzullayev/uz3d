@@ -68,6 +68,15 @@ if (show === 'lineup' && crowd) {
   }
   camera.position.set(0, 1.62, 1.5);
   camera.lookAt(0, 1.45, 0);
+} else if (show === 'children' && crowd) {
+  // Boys and girls between grown-ups, front and `back`, in the season asked for.
+  for (let i = 0; i < 8; i++) {
+    const look = lookFor(i, i % 2 ? 'girl' : 'boy', params.get('season') === 'winter');
+    const at = new THREE.Vector3((i - 3.5) * 0.6, 0.12, 0);
+    crowd.add(look, { position: at, yaw: params.has('back') ? Math.PI : 0 });
+  }
+  camera.position.set(0, 1.2, 3.4);
+  camera.lookAt(0, 0.7, 0);
 } else if (show === 'guests' && crowd) {
   // The eight sets a new player comes in, as the player is seen (from behind) or with `front`.
   for (let id = 0; id < 8; id++) {

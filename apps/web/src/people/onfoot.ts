@@ -71,7 +71,7 @@ export function startOnFoot(
   const asked = (ctx.params.get('me') ?? read(LOOK_KEY)) as Kind | null;
   let kind: Kind | undefined = asked && WARDROBE.includes(asked) ? asked : undefined;
   let kept = Number(read(GUEST_KEY) ?? Number.NaN);
-  if (!Number.isInteger(kept)) {
+  if (!Number.isInteger(kept) || kept < 0) {
     kept = Math.floor(Math.random() * 1e6);
     write(GUEST_KEY, String(kept));
   }
