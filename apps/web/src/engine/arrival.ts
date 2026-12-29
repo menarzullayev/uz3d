@@ -39,12 +39,13 @@ export function createArrival(ctx: Ctx, wait: HTMLElement, pause = { word: WORD,
       // Whoever has to say their age or sign in first is not kept waiting for a place: it comes after the door.
       while (!place && link?.state === 'connecting' && performance.now() < late)
         await Promise.race([new Promise<void>((done) => (told = done)), after(100)]);
-      let at = place ?? ctx.find('player')?.position ?? { x: 0, z: 0 };
-      await drawn(at.x, at.z);
+      // A copy: the car's own place moves with it.
+      let { x, z } = place ?? ctx.find('player')?.position ?? { x: 0, z: 0 };
+      await drawn(x, z);
       // Told only now, while the ground of another place was coming.
-      while (place && Math.hypot(place.x - at.x, place.z - at.z) >= FAR) {
-        at = place;
-        await drawn(at.x, at.z);
+      while (place && Math.hypot(place.x - x, place.z - z) >= FAR) {
+        ({ x, z } = place);
+        await drawn(x, z);
       }
       open = true;
     },
