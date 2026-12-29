@@ -21,10 +21,6 @@ declare module '../engine/feature.ts' {
     /** The player's language, for data that is not a key: inScript(lang, street). */
     lang: Lang;
   }
-  interface Events {
-    /** The newcomer's page was left and the city is there: the opening film may take the camera. */
-    'intro:play': undefined;
-  }
 }
 
 const PLACES = [
@@ -110,7 +106,7 @@ let built = false;
 let entered = false;
 const enter = () => {
   entered = true;
-  if (built) game?.emit('intro:play', undefined);
+  if (built) game?.emit('film:open', undefined);
 };
 // At once, before the city, which loads behind it: the newcomer's page once, the menu after that.
 // (`?.`: a test imports this file with a page of a few elements.)
@@ -152,7 +148,7 @@ const ui: Feature = {
     // fetched while it still exists: after a release the server may no longer have this build's files
     ctx.on('ready', () => {
       built = true;
-      if (entered) ctx.emit('intro:play', undefined);
+      if (entered) ctx.emit('film:open', undefined);
       if (ctx.find('link')?.state !== 'off') void import('./notice.tsx');
       // the modes and the cars are there by now
       if (heard.get().level === undefined) name = undefined;

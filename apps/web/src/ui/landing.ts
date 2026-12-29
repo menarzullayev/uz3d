@@ -46,6 +46,8 @@ export function showLanding(enter: () => void): boolean {
       failure.disconnect();
       if (dialog.returnValue === 'failed') return;
       write(LANDED_KEY, '1');
+      // gone before the film's feature started: it can still tell the visitor came through here
+      dialog.dataset.entered = '';
       enter();
     },
     { once: true },
