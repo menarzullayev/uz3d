@@ -650,10 +650,9 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       await q.deleteFrom('iam.consent').where('account_id', '=', id).execute();
       await q.deleteFrom('iam.data_request').where('account_id', '=', id).execute();
       await q.deleteFrom('iam.profile').where('account_id', '=', id).execute();
-      await q
-        .deleteFrom('game.best_time')
-        .where('player_id', 'in', q.selectFrom('game.player').select('id').where('account_id', '=', id))
-        .execute();
+      const mine = q.selectFrom('game.player').select('id').where('account_id', '=', id);
+      await q.deleteFrom('game.best_time').where('player_id', 'in', mine).execute();
+      await q.deleteFrom('game.daily_task').where('player_id', 'in', mine).execute();
       await q.deleteFrom('game.player').where('account_id', '=', id).execute();
       await q.deleteFrom('iam.account').where('id', '=', id).execute();
     });

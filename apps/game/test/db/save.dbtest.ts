@@ -219,9 +219,15 @@ test('the day’s tasks come back as they stand, count nothing twice, and a reac
   put(b, 1, true);
   put(b, 1, false, '9:9'); // paid stays paid, and the day's mahalla stays the first
   put(a, 9, false, '3:4', day - 1); // yesterday's does not come back today
+  // a prize for a task of one's own closes nothing of the mahalla's
+  saves.store({
+    player: await account(),
+    rows: [],
+    daily: { day, mahalla: '7:7', tasks: [{ slot: 0, code: 'ride', done: 1, paid: true }] },
+  } as Change);
   assert.deepEqual(await daily(a), { day, mahalla: '3:4', tasks: tasks(3, false) });
   assert.deepEqual(await daily(b), { day, mahalla: '3:4', tasks: tasks(1, true) });
-  const carried = { day, totals: { '3:4': 4 }, players: { '3:4': 2 }, closed: ['3:4'] };
+  const carried = { day, totals: { '3:4': 4, '7:7': 0 }, players: { '3:4': 2, '7:7': 1 }, closed: ['3:4'] };
   assert.deepEqual(await saves.dailyTotals(), carried);
   // the one who was paid is erased: the mahalla's task does not open again
   await db.query('delete from game.daily_task where player_id = (select id from game.player where account_id = $1)', [
@@ -229,8 +235,8 @@ test('the day’s tasks come back as they stand, count nothing twice, and a reac
   ]);
   assert.deepEqual(await saves.dailyTotals(), {
     ...carried,
-    totals: { '3:4': 3 },
-    players: { '3:4': 1 },
+    totals: { '3:4': 3, '7:7': 0 },
+    players: { '3:4': 1, '7:7': 1 },
   });
   // money with the tasks is paid once, however often the change is written
   const prize = { ...paid(a, `daily:${a}`, 6_000), daily: { day, mahalla: '3:4', tasks: tasks(4, false) } } as Change;
