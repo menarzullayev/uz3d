@@ -181,3 +181,13 @@ test('counters spill over unused land beside a bazaar, not onto its lawns, and n
   assert.ok(!list.some((s) => s.x > -40 && s.x < -2 && s.z > -10 && s.z < 50)); // never on the lawn to its west
   assert.ok(list.every((s) => s.x > -31 && s.x < 91 && s.z > -31 && s.z < 71));
 });
+
+test('the spill neither crosses a street beside the bazaar nor takes another bazaar', () => {
+  const ring = [0, 0, 60, 0, 60, 40, 0, 40];
+  const next = [62, 0, 100, 0, 100, 40, 62, 40];
+  const lane = way('residential', [-100, 43, 200, 43], 4);
+  const list = stands({ ...nothing, markets: [ring, next], roads: [lane] }).filter((s) => s.row?.startsWith('0,40,')); // the first bazaar's own
+  assert.ok(list.length > 0);
+  assert.ok(list.every((s) => s.z < 41)); // the lane south of it
+  assert.ok(list.every((s) => s.x < 63 || s.z < 0)); // the bazaar east of it
+});
