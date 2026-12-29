@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { decodeGhost } from '@uz3d/core/ghost';
 import pg from 'pg';
+import { raceStore } from '../../src/race/store.ts';
 import { until } from '../client.ts';
 import { news, TRACK, world } from '../racing.ts';
 
@@ -81,5 +82,94 @@ test('a finish is kept with its ghost, a slower one changes nothing but its week
   } finally {
     car.ws.close();
     await w.server.stop();
+  }
+});
+
+test('last week’s ten fastest are paid once, whoever asks and however often', async () => {
+  const track = { ...TRACK, code: 'week-a' };
+  const [{ monday }] = await rows(
+    `select to_char(date_trunc('week', now() at time zone 'Asia/Tashkent') - interval '7 days', 'YYYY-MM-DD') as monday`,
+  );
+  const [store, other] = [raceStore(url), raceStore(url)];
+  const game = new pg.Client({ connectionString: url });
+  await game.connect();
+  game.on('error', () => {});
+  try {
+    // this week's track is put down, and nothing is paid yet
+    await store.week([track]);
+    const [{ id }] = await rows(`select id from game.race_track where code = 'week-a'`);
+    await db.query('insert into game.week_race (week, track_id) values ($1, $2)', [monday, id]);
+    const racer = async (ms: number, { born = '1990-01-01', signedIn = true, banned = false } = {}) => {
+      const who = await account();
+      await db.query('update iam.account set birth_date = $2 where id = $1', [who, born]);
+      if (signedIn)
+        await db.query(`insert into iam.identity (account_id, provider, subject) values ($1, 'google', $2)`, [
+          who,
+          randomUUID(),
+        ]);
+      if (banned)
+        await db.query(
+          `insert into social.sanction (account_id, kind, reason, active)
+           values ($1, 'suspension', '{"uz":"x"}', tstzrange(now() - interval '1 hour', now() + interval '1 day'))`,
+          [who],
+        );
+      await db.query(
+        `insert into game.best_time (track_id, player_id, period, time_ms)
+         select $1, id, $3, $4 from game.player where account_id = $2`,
+        [id, who, `w:${monday}`, ms],
+      );
+      return who;
+    };
+    const fair: string[] = [];
+    for (let i = 0; i < 11; i++) fair.push(await racer(60_000 + i));
+    // faster than all of them, and never named: a guest, a teenager, somebody banned
+    await racer(10_000, { signedIn: false });
+    await racer(10_001, { born: `${new Date().getFullYear() - 14}-01-01` });
+    await racer(10_002, { banned: true });
+    const paid = () =>
+      rows(
+        `select p.account_id as who, e.delta::int as delta from game.wallet_entry e
+         join game.wallet w on w.id = e.wallet_id join game.player p on p.id = w.player_id
+         where e.idempotency_key like $1 order by e.delta desc, e.idempotency_key`,
+        [`week-race:${monday}@%`],
+      );
+
+    // a server killed before the commit has paid nobody
+    const [{ pid }] = (await game.query('select pg_backend_pid() as pid')).rows;
+    await game.query('begin');
+    assert.equal((await game.query('select game.pay_week_race($1) as n', [monday])).rows[0].n, 10);
+    await db.query('select pg_terminate_backend($1)', [pid]);
+    assert.deepEqual(await paid(), []);
+
+    await Promise.all([store.week([track]), other.week([track])]);
+    await store.week([track]);
+    const got = await paid();
+    assert.deepEqual(
+      got.map((r) => r.delta),
+      [150_000, 100_000, 70_000, 30_000, 30_000, 30_000, 30_000, 30_000, 30_000, 30_000],
+    );
+    assert.deepEqual(
+      got.slice(0, 3).map((r) => r.who),
+      fair.slice(0, 3),
+    );
+    assert.deepEqual(new Set(got.map((r) => r.who)), new Set(fair.slice(0, 10)));
+    const badges = await rows(
+      `select p.account_id as who from game.player_achievement b join game.player p on p.id = b.player_id
+       join game.achievement a on a.id = b.achievement_id where a.code = 'week-race' and p.account_id = any($1)`,
+      [fair],
+    );
+    assert.equal(badges.length, 10);
+
+    // the running week is not paid, and the game's role cannot take a payment back
+    const [{ n }] = await rows(
+      `select game.pay_week_race(date_trunc('week', now() at time zone 'Asia/Tashkent')::date) as n`,
+    );
+    assert.equal(n, 0);
+    const again = new pg.Client({ connectionString: url });
+    await again.connect();
+    await assert.rejects(again.query('update game.week_race set paid_at = null'), /permission denied/);
+    await again.end();
+  } finally {
+    await Promise.all([store.end(), other.end(), game.end().catch(() => {})]);
   }
 });

@@ -1,6 +1,6 @@
 // The ranking of the race tracks and the ghosts of the best runs. The game server writes them; here they are read.
 import { Controller, Get, Header, HttpException, NotFoundException, Param, Query, UseGuards } from '@nestjs/common';
-import { sql } from 'kysely';
+import { type RawBuilder, sql } from 'kysely';
 import { z } from 'zod';
 import { Current, type Session, SessionGuard, today } from './auth.ts';
 import { Db } from './db.ts';
@@ -34,7 +34,7 @@ export class RaceController {
   private readonly asked = new Limit(Number(process.env.API_RACE_LIMIT ?? 120), 600_000);
   constructor(private readonly db: Db) {}
 
-  private times(track: string, period: 'week' | 'all') {
+  private times(track: string, period: RawBuilder<string> | string) {
     return this.db.q
       .selectFrom('game.best_time as b')
       .innerJoin('game.race_track as t', 't.id', 'b.track_id')
@@ -42,7 +42,7 @@ export class RaceController {
       .innerJoin('iam.account as a', 'a.id', 'g.account_id')
       .leftJoin('iam.profile as pr', 'pr.account_id', 'a.id')
       .where('t.code', '=', track)
-      .where('b.period', '=', period === 'all' ? sql<string>`'all'` : WEEK)
+      .where('b.period', '=', period)
       .where(unbanned);
   }
 
@@ -53,11 +53,51 @@ export class RaceController {
     return read.data;
   }
 
+  /**
+   * The race of the week: its track, when it ends and what the ten fastest get, and who was fastest the week before.
+   * This week's ranking is the track's own, `:track/top?period=week`.
+   */
+  @Get('week')
+  @Header('Cache-Control', 'no-store')
+  async week(@Current() s: Session) {
+    this.read(z.object({}), {}, s.account);
+    const monday = sql`date_trunc('week', now() at time zone 'Asia/Tashkent')::date`;
+    const { rows } = await sql<{ track: string; monday: string; ago: number; prizes: number[] }>`
+      select t.code as track, to_char(w.week, 'YYYY-MM-DD') as monday, (${monday} - w.week) / 7 as ago,
+        game.week_race_prizes() as prizes
+      from game.week_race w join game.race_track t on t.id = w.track_id
+      where w.week >= ${monday} - 7`.execute(this.db.q);
+    const now = rows.find((r) => r.ago === 0);
+    const before = rows.find((r) => r.ago === 1);
+    return {
+      // Tashkent is UTC+5 all year
+      ...(now && {
+        track: now.track,
+        ends: Date.parse(`${now.monday}T00:00:00+05:00`) + 7 * 86_400_000,
+        prizes: now.prizes,
+      }),
+      ...(before && {
+        last: {
+          track: before.track,
+          list: await this.times(before.track, `w:${before.monday}`)
+            .where(shown)
+            .where(apart(s.account))
+            .select(['pr.display_name as name', 'b.time_ms as ms'])
+            .orderBy('b.time_ms')
+            .orderBy('b.updated_at')
+            .limit(before.prizes.length)
+            .execute(),
+        },
+      }),
+    };
+  }
+
   @Get(':track/top')
   @Header('Cache-Control', 'no-store')
   async top(@Current() s: Session, @Param('track') track: string, @Query('period') period?: string) {
     const q = this.read(z.object({ track: TRACK, period: PERIOD }), { track, period }, s.account);
-    const list = await this.times(q.track, q.period)
+    const of = q.period === 'all' ? 'all' : WEEK;
+    const list = await this.times(q.track, of)
       .where(shown)
       .where(apart(s.account))
       .select(['pr.display_name as name', 'b.time_ms as ms'])
@@ -65,12 +105,12 @@ export class RaceController {
       .orderBy('b.updated_at')
       .limit(20)
       .execute();
-    const mine = await this.times(q.track, q.period)
+    const mine = await this.times(q.track, of)
       .select('b.time_ms as ms')
       .where('a.id', '=', s.account)
       .executeTakeFirst();
     if (!mine) return { list };
-    const ahead = await this.times(q.track, q.period)
+    const ahead = await this.times(q.track, of)
       .where(shown)
       // as in the list: a place with nobody to be seen ahead would tell that somebody has blocked one
       .where(apart(s.account))

@@ -47,6 +47,26 @@ export function raceStore(url: string) {
       if (rows.some((r) => r.period === 'all')) return 'all';
       return rows.length ? 'week' : undefined;
     },
+    /**
+     * Puts down this week's track, one of `tracks` in turn, once: the first server of the week decides. Then pays the
+     * weeks that are over (db/logic.sql, `pay_week_race`: once each, however often it is asked).
+     */
+    async week(tracks: Track[]): Promise<void> {
+      const ids: string[] = [];
+      for (const t of tracks) ids.push(await trackId(t));
+      await pool.query(
+        `insert into game.week_race (week, track_id)
+         select w, ($1::uuid[])[1 + (w - date '1970-01-05') / 7 % cardinality($1::uuid[])]
+         from (select date_trunc('week', now() at time zone 'Asia/Tashkent')::date as w) x
+         on conflict (week) do nothing`,
+        [ids],
+      );
+      // shortcut: a winner who is in the game sees the money on the next entry; tell the rules when players ask.
+      await pool.query(
+        `select game.pay_week_race(week) from game.week_race
+         where paid_at is null and week + 7 <= (now() at time zone 'Asia/Tashkent')::date`,
+      );
+    },
     end: () => pool.end(),
   };
 }

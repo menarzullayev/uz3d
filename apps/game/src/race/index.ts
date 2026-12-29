@@ -171,6 +171,7 @@ export function raceFeature(rules: Partial<typeof RULES> = {}, url = process.env
   /** By account: nobody is in two. */
   const racing = new Map<string, Race>();
   let ctx: GameCtx;
+  let weekAt = 0;
 
   const racerOf = (r: Race | undefined, account: string) => r?.racers.find((c) => c.account === account && !c.out);
   const tell = (c: Racer, news: RaceNews) => void (c.player && ctx.say(c.id, news));
@@ -502,6 +503,15 @@ export function raceFeature(rules: Partial<typeof RULES> = {}, url = process.env
     },
     tick() {
       const now = ctx.now();
+      // the week's track and the prizes of weeks that are over: at the start, then every ten minutes
+      if (store && tracks.size && now >= weekAt) {
+        weekAt = now + 600_000;
+        const done: Promise<void> = store
+          .week([...tracks.values()])
+          .catch((e: Error) => console.error('race: the week was not written,', e.message))
+          .finally(() => writing.delete(done));
+        writing.add(done);
+      }
       for (const r of races.values()) step(r, now);
     },
   };

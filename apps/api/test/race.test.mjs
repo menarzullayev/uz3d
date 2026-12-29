@@ -150,3 +150,44 @@ test('names of grown-ups who signed in alone, nobody under a ban, ghosts, export
   assert.equal(await count(guest.account), 0);
   assert.equal((await rows('select 1 from iam.account where id = $1', [guest.account])).length, 0);
 });
+
+test('the race of the week: its track and end, last week’s fastest, and the badge in the data and gone with it', async () => {
+  const grown = await player('1990-01-01', { signedIn: true });
+  const teen = await player(`${new Date().getFullYear() - 14}-01-01`, { signedIn: true });
+  assert.deepEqual((await get('/race/week', teen)).body, {});
+  const monday = (ago) => `(date_trunc('week', now() at time zone 'Asia/Tashkent')::date - ${7 * ago})`;
+  await db.query(`insert into game.week_race (week, track_id) values (${monday(0)}, $1), (${monday(1)}, $1)`, [track]);
+  const [{ w }] = await rows(`select 'w:' || to_char(${monday(1)}, 'YYYY-MM-DD') w`);
+  await grown.keep(w, 70_000);
+  await teen.keep(w, 60_000);
+  const [{ name }] = await rows('select display_name name from iam.profile where account_id = $1', [grown.account]);
+
+  const { body } = await get('/race/week', teen);
+  assert.deepEqual(body.last, { track: 'loop', list: [{ name, ms: 70_000 }] });
+  assert.equal(body.track, 'loop');
+  assert.equal(body.prizes.length, 10);
+  // Monday 00:00 in Tashkent, the next one
+  const ends = new Date(body.ends + 5 * 3_600_000);
+  assert.deepEqual([ends.getUTCDay(), ends.getUTCHours(), ends.getUTCMinutes()], [1, 0, 0]);
+  assert.ok(body.ends > Date.now() && body.ends <= Date.now() + 7 * 86_400_000);
+  assert.equal((await get('/race/week')).status, 401);
+
+  await db.query(`select game.pay_week_race(${monday(1)})`);
+  const badges = async () => (await get('/me/export', grown)).body.achievements.map((a) => a.code);
+  assert.deepEqual(await badges(), ['week-race']);
+  // last week is still shown: the clean-up leaves it
+  await app.get(Privacy).sweep();
+  assert.equal(await count(grown.account), 1);
+
+  const confirm = (await get('/me', grown)).body.code;
+  assert.equal((await call('POST', '/me/delete', grown.token, { confirm })).status, 200);
+  await db.query("update iam.data_request set due_at = now() where account_id = $1 and kind = 'delete'", [
+    grown.account,
+  ]);
+  await app.get(Privacy).sweep();
+  const [{ n }] = await rows(
+    'select count(*)::int n from game.player_achievement b join game.player p on p.id = b.player_id where p.account_id = $1',
+    [grown.account],
+  );
+  assert.equal(n, 0);
+});
