@@ -3,7 +3,7 @@
 //   node tools/duel/pairs.mjs <run folder of duel.mjs>
 // Which competitor picture answers which view, and what of it is cut away, is written outside the repository, in
 // sinovlar/duel/rivals.json of the main folder:
-//   [{ "theme": "S06", "view": "cab", "hour": "day", "file": "<from the main folder>",
+//   [{ "section": "3D scene", "theme": "S06", "view": "cab", "hour": "day", "file": "<from the main folder>",
 //      "crop": [x, y, w, h], "ours": [x, y, w, h], "masks": [[x, y, w, h]], "oursMasks": [[x, y, w, h]] }]
 // `crop` and `masks` are theirs, `ours` and `oursMasks` ours (`ours` is `crop` when not given), all in fractions of the
 // picture they are cut from. A mask covers a logo, a plate or a text. Both sides come out at one size through one
@@ -26,10 +26,13 @@ const url = (file) => `data:image/jpeg;base64,${fs.readFileSync(file, 'base64')}
 async function cut() {
   const { chromium } = createRequire(path.join(import.meta.dirname, '../../tests/package.json'))('playwright');
   const list = JSON.parse(fs.readFileSync(path.join(home(), 'sinovlar/duel/rivals.json'), 'utf8'));
+  const sections = [...new Set(list.map((p) => p.section))];
   for (let i = list.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [list[i], list[j]] = [list[j], list[i]];
   }
+  // the sections stay apart, in the order the file first names them
+  list.sort((a, b) => sections.indexOf(a.section) - sections.indexOf(b.section));
   fs.mkdirSync(out, { recursive: true });
   const pairs = [];
   const browser = await chromium.launch();
@@ -103,7 +106,7 @@ async function cut() {
       const oursIs = Math.random() < 0.5 ? 'a' : 'b';
       for (const [i, side] of [oursIs, oursIs === 'a' ? 'b' : 'a'].entries())
         fs.writeFileSync(path.join(out, `${pairs.length}${side}.jpg`), Buffer.from(both[i].split(',')[1], 'base64'));
-      pairs.push({ theme: p.theme, view: p.view, hour: p.hour, rival: p.file, ours: oursIs });
+      pairs.push({ section: p.section, theme: p.theme, view: p.view, hour: p.hour, rival: p.file, ours: oursIs });
     }
   } finally {
     await browser.close();
