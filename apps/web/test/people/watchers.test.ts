@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import * as THREE from 'three';
+import { SPOTS, startWatchers, WATCHERS, watchers } from '../../src/people/watchers.ts';
+
+test('they look up, film and clap, stand apart, and a child is beside a grown-up on every tier', () => {
+  const all = watchers(301, false, 40);
+  for (const many of Object.values(WATCHERS)) {
+    const souls = all.slice(0, many);
+    const young = souls.filter((s) => s.look.child);
+    assert.ok(young.length >= 1);
+    for (const child of young)
+      assert.ok(souls.some((s) => !young.includes(s) && Math.hypot(s.ahead - child.ahead, s.side - child.side) < 1));
+    for (const [i, a] of souls.entries())
+      for (const b of souls.slice(i + 1)) assert.ok(Math.hypot(a.ahead - b.ahead, a.side - b.side) >= 0.5, `${i}`);
+  }
+  assert.deepEqual(new Set(all.map((s) => s.action)), new Set(['lookup', 'film', 'clap']));
+  for (const s of all.filter((s) => s.action === 'film')) assert.ok(s.look.layers.some((l) => l.name === 'telefon'));
+});
+
+test('a crowd comes out to the show where one is near, faces it, and goes home after', () => {
+  const people: { yaw: number; position: THREE.Vector3 }[] = [];
+  const crowd = {
+    add: (_: object, at: { position: THREE.Vector3; yaw: number }) => {
+      people.push(at);
+      return { ...at, speed: 0, motion: { clip: '', time: 0 } };
+    },
+    remove() {},
+    clips: new Proxy({}, { get: () => ({ start: 0, frames: 36, speed: 0 }) }),
+    seconds: () => 2,
+  };
+  const { at, sees } = SPOTS[0];
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(at.x + 30, 2, at.z);
+  const now = { show: { at: 1 } as { at: number } | undefined };
+  const out = startWatchers(new THREE.Scene(), crowd as never, camera, {
+    tier: 'mid',
+    winter: false,
+    show: () => now.show as never,
+    floor: () => 0,
+  });
+  out.update(0.1);
+  assert.equal(out.count(), WATCHERS.mid);
+  assert.equal(out.crowds[1].people.length, 0);
+  for (const p of people) {
+    const [dx, dz] = [sees.x - p.position.x, sees.z - p.position.z];
+    assert.ok((Math.sin(p.yaw) * dx + Math.cos(p.yaw) * dz) / Math.hypot(dx, dz) > 0.95);
+  }
+  now.show = undefined;
+  camera.rotation.y = Math.PI;
+  camera.position.z += 100;
+  out.update(0.1);
+  assert.equal(out.count(), 0);
+});

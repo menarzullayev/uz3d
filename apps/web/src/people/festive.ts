@@ -37,6 +37,8 @@ export interface Soul {
   /** Where one faces: to a point, as ahead and side. */
   to: [number, number];
   action?: Action;
+  /** Where in the action one is when the show's clock is at its start, 0..1: not everybody claps as one. */
+  offset?: number;
 }
 
 function dressed(seed: number, winter: boolean, layers: Look['layers']): Look {
@@ -237,7 +239,8 @@ export function startGathering(
           // The hands go by the show's clock: the stroke one hears is the stroke one sees.
           if (soul.action && p.motion?.clip === soul.action) {
             const span = crowd.clips[`${soul.look.body}_${soul.action}`];
-            p.motion.time = now ? ((now.at / crowd.seconds(soul.look.body, soul.action)) % 1) * span.frames : 0;
+            const turns = now ? now.at / crowd.seconds(soul.look.body, soul.action) + (soul.offset ?? 0) : 0;
+            p.motion.time = (turns % 1) * span.frames;
           }
         }
       }
