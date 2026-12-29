@@ -5,7 +5,7 @@ import type { Account } from '../net/account.ts';
 import { isMine } from '../vehicles/cars.ts';
 import { createDaily } from './daily.ts';
 import { opensAtStart, PAID_KEY, PLAYED_KEY, showFront, showroom } from './front.ts';
-import { startHud } from './hud.ts';
+import { startHud, streetsNear } from './hud.ts';
 import { isNewcomer, LANDED_KEY, showLanding } from './landing.ts';
 import { memory, type Neighbour, nearby } from './near.ts';
 import { openOnce } from './open.ts';
@@ -133,8 +133,6 @@ let racing: (() => void) | undefined;
 let showNote: ReturnType<typeof createShowNote> | undefined;
 // The clip: the drive is kept as it goes; once asked for it waits until the driver is not busy driving.
 const reel = createReel();
-/** Milliseconds driven, by the game's clock: a hidden page adds nothing. */
-let driven = 0;
 let wanted:
   | { moments: Moment[]; hurt: number; finished: boolean; until: number; openClip: typeof import('./clip.ts').openClip }
   | undefined;
@@ -167,7 +165,7 @@ function clipFrame(ctx: Ctx, dt: number): void {
   }
   // on foot the car only stands there
   if (player.onFoot) reel.cut();
-  else reel.roll((driven += dt * 1000), cars.states);
+  else reel.roll(dt, player.speed, cars.states);
   if (!wanted) return;
   if (performance.now() > wanted.until || player.onFoot) wanted = undefined;
   else if (!document.querySelector('dialog[open]')) {
@@ -175,7 +173,7 @@ function clipFrame(ctx: Ctx, dt: number): void {
     const { moments, openClip } = wanted;
     wanted = undefined;
     clipLine(undefined);
-    openClip(ctx, lang, moments);
+    openClip(ctx, lang, moments, streetsNear);
   }
 }
 const met = memory();
