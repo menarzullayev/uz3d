@@ -28,7 +28,26 @@ test('the goal needs enough jobs by enough neighbours, and is shared out once', 
   assert.deepEqual(h.add('m', 'p2', START), ['p1', 'p2']);
   assert.deepEqual(h.add('m', 'p3', START), []);
   assert.deepEqual(h.add('other', 'p1', START), []);
-  assert.equal(h.goal('m', START + WEEK).done, 0, 'a new week');
+  assert.equal(h.goal('m', 'p1', START + WEEK).done, 0, 'a new week');
+});
+
+test('two are asked for half as many jobs as a full street, and the target never falls', () => {
+  const h = createHashar();
+  assert.equal(h.goal('m', 'p1', START).jobs, HASHAR.each * HASHAR.helpers, 'alone, as for two');
+  assert.equal(h.goal('m', 'p2', START).jobs, 10);
+  assert.equal(h.goal('m', 'p3', START).jobs, 15);
+  for (const p of ['p4', 'p5', 'p6']) assert.equal(h.goal('m', p, START).jobs, HASHAR.jobs, 'never more');
+  const two = createHashar();
+  two.goal('m', 'p1', START);
+  two.goal('m', 'p2', START);
+  for (let i = 0; i < 9; i++) assert.deepEqual(two.add('m', i % 2 ? 'p1' : 'p2', START), []);
+  assert.deepEqual(two.add('m', 'p1', START), ['p2', 'p1'], 'the tenth job between two');
+  assert.deepEqual(two.goal('m', 'p3', START), { done: 10, jobs: 10, paid: true }, 'reached stays reached');
+  const alone = createHashar();
+  for (let i = 0; i < 30; i++) alone.add('m', 'p1', START);
+  assert.deepEqual(alone.goal('m', 'p1', START), { done: 10, jobs: 10, paid: false });
+  alone.add('m', 'p2', START);
+  assert.deepEqual(alone.goal('m', 'p2', START), { done: 10, jobs: 10, paid: true });
 });
 
 test('neighbours who work together are each paid, and see how far it has got', () => {
@@ -47,8 +66,9 @@ test('neighbours who work together are each paid, and see how far it has got', (
     assert.equal(job().state, 'done');
   };
   ride(other.id, other.car, other.sent);
-  assert.deepEqual(heard(t.sent).at(-1), { type: 'mahalla', done: 1, jobs: HASHAR.jobs, paid: false });
-  for (let i = 1; i < HASHAR.jobs; i++) ride(1);
+  const jobs = HASHAR.each * 2;
+  assert.deepEqual(heard(t.sent).at(-1), { type: 'mahalla', done: 1, jobs, paid: false });
+  for (let i = 1; i < jobs; i++) ride(1);
   assert.equal(heard(t.sent).at(-1)?.paid, true);
   assert.equal(heard(other.sent).at(-1)?.paid, true);
   // Told apart by the key: a level's prize may be the same sum.
