@@ -56,11 +56,14 @@ export const CITY = 'city';
 
 /**
  * A shared task asks two thirds of those who played that day to do their part, ten parts at the most. From `from`
- * players on, one of them counts for no more than `most` of it.
+ * players on, one of them counts for one `from`th of it at most (a fifth), so the goal is rounded up to make that a
+ * whole number that `from` of them can fill.
  */
-export const SHARE = { from: 5, most: 0.2, full: 10 } as const;
-export const sharedGoal = (code: DailyCode, players: number) =>
-  DAILY[code].of * Math.min(SHARE.full, Math.max(1, Math.ceil((players * 2) / 3)));
+export const SHARE = { from: 5, full: 10 } as const;
+export const sharedGoal = (code: DailyCode, players: number) => {
+  const goal = DAILY[code].of * Math.min(SHARE.full, Math.max(1, Math.ceil((players * 2) / 3)));
+  return players < SHARE.from ? goal : SHARE.from * Math.ceil(goal / SHARE.from);
+};
 
 /** FNV-1a: the same words give the same tasks on every server, after every restart. */
 const hash = (text: string) => {
@@ -77,11 +80,26 @@ export interface Who {
   mahalla: string;
   newcomer: boolean;
   placesLeft: boolean;
+  /** The city has places that make food: without them no task asks for any. */
+  kitchens: boolean;
 }
 
+const sharedCode = (day: number, who: Who) =>
+  turn(
+    SHARED.filter((c) => who.kitchens || c !== 'mahalla-food'),
+    day,
+    who.mahalla,
+  );
+
 export function dailyCodes(day: number, who: Who): [DailyCode, DailyCode, DailyCode] {
-  const middle = who.newcomer ? FIRST_LEVEL : MIDDLE.filter((c) => who.placesLeft || c !== 'new-place');
-  return [turn(EASY, day, who.player), turn(middle, day, who.player), turn(SHARED, day, who.mahalla)];
+  const list = who.newcomer ? FIRST_LEVEL : MIDDLE.filter((c) => who.kitchens || c !== 'hot-food');
+  const middle = turn(list, day, who.player);
+  // Swapped on its day, not taken off the list: a shorter list could bring yesterday's task again.
+  return [
+    turn(EASY, day, who.player),
+    middle === 'new-place' && !who.placesLeft ? 'two-buses' : middle,
+    sharedCode(day, who),
+  ];
 }
 
 /** One player's day, as it is stored. `done` is the player's own count, of the shared task too. */
@@ -159,7 +177,7 @@ export function createDaily(carried?: Carried) {
     }
     if (record.tasks.every((t) => !t.done)) {
       record.mahalla = who.mahalla;
-      record.tasks[2].code = turn(SHARED, today, who.mahalla);
+      record.tasks[2].code = sharedCode(today, who);
     }
     return record;
   };
@@ -184,12 +202,14 @@ export function createDaily(carried?: Carried) {
       }
       let [counted, shared, reached] = [false, false, false];
       for (const task of record.tasks) {
-        if (!DAILY[task.code].counts(act)) continue;
+        // Food is not offered at the first level, so there any delivery is a newcomer's share of it.
+        const stands = task.code === 'mahalla-food' && who.newcomer && act.kind === 'delivery';
+        if (!stands && !DAILY[task.code].counts(act)) continue;
         if (task.slot < 2) {
           if (task.done >= DAILY[task.code].of) continue;
         } else {
           const n = players(mahalla);
-          if (n >= SHARE.from && task.done >= Math.ceil(sharedGoal(task.code, n) * SHARE.most)) continue;
+          if (n >= SHARE.from && task.done >= sharedGoal(task.code, n) / SHARE.from) continue;
           totals.set(mahalla, (totals.get(mahalla) ?? 0) + 1);
           // Once reached the others see no change: they are not told of every job after.
           shared = !closed.has(mahalla);

@@ -692,6 +692,7 @@ export function createPlay(o: PlayOptions) {
     mahalla: home(seat) ?? CITY,
     newcomer: levelOf(seat.progress.xp) < FOOD.level,
     placesLeft: PLACES.some((p) => !seat.album.found.has(p.code)),
+    kitchens: !!o.food,
   });
   /** Pays what the day's tasks have earned, stores them and tells them; `changed` when a count of theirs has moved. */
   const tasksOf = (id: number, seat: Seat, now: number, changed = false) => {

@@ -30,6 +30,7 @@ const who = (player: string, mahalla = HERE, newcomer = false, placesLeft = true
   mahalla,
   newcomer,
   placesLeft,
+  kitchens: true,
 });
 /** Something that counts for a task. */
 const ACTS: Record<DailyCode, Act> = {
@@ -112,7 +113,8 @@ test('a newcomer can do both of their own tasks, and each is paid once', () => {
 });
 
 /** A day when the shared task of HERE is `code`, and a helper's act for it. */
-const shared = (code: DailyCode, mahalla = HERE) => when((d) => dailyCodes(d, who('', mahalla))[2] === code);
+const shared = (code: DailyCode, mahalla = HERE, kitchens = true) =>
+  when((d) => dailyCodes(d, { ...who('', mahalla), kitchens })[2] === code);
 const sharedPay = (daily: ReturnType<typeof createDaily>, player: string, at: number) =>
   money(daily.due(who(player), at).filter((r) => r.key.endsWith(':2')));
 
@@ -144,7 +146,7 @@ test('from five players one counts for a fifth at most, and once reached it stay
   // Five have played today, but not yet at the shared task: a delivery each.
   for (const p of ['a', 'b', 'c', 'd', 'e', 'f', 'g']) daily.count(who(p), { kind: 'delivery' }, at);
   const goal = sharedGoal('mahalla-rides', 7);
-  const most = Math.ceil(goal * SHARE.most);
+  const most = goal / SHARE.from;
   for (let i = 0; i < goal + 3; i++) daily.count(who('a'), ride, at);
   assert.equal(daily.state('a')!.tasks[2].done, most, 'one may not do it all');
   assert.equal(sharedPay(daily, 'a', at), 0);
@@ -157,6 +159,42 @@ test('from five players one counts for a fifth at most, and once reached it stay
   const after = daily.count(who('g'), ride, at);
   assert.deepEqual([after.shared, after.reached], [false, false], 'nothing more to tell the neighbours');
   assert.equal(sharedPay(daily, 'g', at), DAILY_PRIZE[2]);
+});
+
+test('one never counts for more than a fifth from five players, and five can always fill the goal', () => {
+  for (const code of DAILY_CODES)
+    for (let n = SHARE.from; n < 40; n++) {
+      const goal = sharedGoal(code, n);
+      assert.equal(goal % SHARE.from, 0, `${code} ${n}`);
+      assert.ok(goal / SHARE.from >= 1);
+    }
+  for (const code of DAILY_CODES) assert.equal(sharedGoal(code, 1), DAILY[code].of, 'one alone can');
+});
+
+test('the last place found does not bring yesterday’s task again', () => {
+  for (let i = 0; i < 40; i++)
+    for (const kitchens of [true, false]) {
+      const w = { ...who(`p${i}`), kitchens };
+      for (let d = day; d < day + 12; d++) {
+        const yesterday = dailyCodes(d - 1, w)[1];
+        const today = dailyCodes(d, { ...w, placesLeft: false })[1];
+        assert.notEqual(today, yesterday, `${w.player} ${d}`);
+        assert.notEqual(today, 'new-place');
+      }
+    }
+});
+
+test('without kitchens nothing asks for food, and a newcomer’s delivery is their share of the mahalla’s food', () => {
+  for (let d = day; d < day + 40; d++) {
+    const codes = dailyCodes(d, { ...who('a'), kitchens: false });
+    assert.ok(!codes.includes('hot-food') && !codes.includes('mahalla-food'));
+  }
+  const at = shared('mahalla-food');
+  const daily = createDaily();
+  daily.count(who('old'), { kind: 'delivery', condition: 100 }, at);
+  assert.equal(daily.state('old')!.tasks[2].done, 0, 'a parcel is not food');
+  daily.count(who('new', HERE, true), { kind: 'delivery', condition: 100 }, at);
+  assert.equal(daily.state('new')!.tasks[2].done, 1);
 });
 
 test('what is done in a day stays in its mahalla, and the next day starts from nothing', () => {
@@ -256,7 +294,7 @@ test('in the game: told on arrival, paid once with its money stored, and not aga
 
 test('in the game: the mahalla’s task pays who reaches it and each helper, here or back later, once', () => {
   const mahalla = mahallaOf(5, 25);
-  const start = shared('mahalla-jobs', mahalla);
+  const start = shared('mahalla-jobs', mahalla, false);
   const today = tashkentDay(start);
   const goal = sharedGoal('mahalla-jobs', 3);
   const deed = { building: 'a', owner: 'p', price: 500_000, boughtAt: START, collectedAt: start };
@@ -289,7 +327,7 @@ test('in the game: the mahalla’s task pays who reaches it and each helper, her
 });
 
 test('in the game: a street race counts, and midnight brings the next day’s tasks', () => {
-  const start = shared('mahalla-jobs', CITY);
+  const start = shared('mahalla-jobs', CITY, false);
   const t = town(undefined, start, { keepsDaily: true });
   t.wait(1);
   t.play.finished({ player: 'p', race: 'x', place: 1, entrants: 1 }, t.at());
