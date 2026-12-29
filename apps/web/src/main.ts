@@ -29,7 +29,8 @@ try {
   const effects = startEffects(ctx);
   const started = await startAll(features, ctx);
   await arrival.first();
-  await stage.compile();
+  // Where pictures are compared (`?still`) the clock is stopped, and a wait would never end.
+  if (!params.has('still')) await stage.compile();
   clock.listen();
   ctx.emit('ready', undefined);
   wait.hidden = true;
