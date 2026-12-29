@@ -9,7 +9,7 @@ import { type Car, cuts, fall, flight, round, type Take } from './path.ts';
 
 declare module '../engine/feature.ts' {
   interface Events {
-    /** The visitor goes in: said by a page before the game that has no menu of its own to close. */
+    /** The visitor goes in: said by the newcomer's page (ui/landing.ts), which has no menu after it to close. */
     'film:open': undefined;
     /** The film has begun and lasts so many seconds; `whole` is the one for who is here for the first time. */
     'film:began': { seconds: number; whole: boolean };
@@ -71,8 +71,8 @@ const film: Feature = {
     const fx = ctx.use('fx');
     // `?film=3`: without a menu, three seconds after the city is there, for looking at it.
     const asked = ctx.params.get('film');
-    const front = document.getElementById('front') as HTMLDialogElement | null;
-    if (!fx.on('opening') || fx.calm || (asked === null && !front?.open)) return;
+    const [front, page] = ['front', 'landing'].map((id) => document.getElementById(id) as HTMLDialogElement | null);
+    if (!fx.on('opening') || fx.calm || (asked === null && !front?.open && !page?.open)) return;
     // The whole one flies over parts of the city that then have to be fetched: not for who asked to save on that.
     const thrifty = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true;
     const whole = asked !== null || (read(SEEN_KEY) !== '1' && !thrifty);
@@ -98,58 +98,57 @@ const film: Feature = {
         return;
       }
       played = true;
+      let stop = () => {};
+      const heard = new AbortController();
+      let over = () => heard.abort();
+      // Any key or touch is a wish to play.
+      for (const kind of ['keydown', 'pointerdown'] as const)
+        addEventListener(kind, () => stop(), { signal: heard.signal });
+
       if (!whole) {
-        const { from } = showroom(
-          ctx.use('player').position,
-          ctx.use('player').yaw,
-          innerWidth / innerHeight,
-          performance.now(),
-        );
-        const takes = round(car(), from);
+        const { position, yaw } = ctx.use('player');
+        const takes = round(car(), showroom(position, yaw, innerWidth / innerHeight, performance.now()).from);
         ctx.emit('film:began', { seconds: takes[0].seconds, whole });
-        const stop = run(ctx, takes, () => {}, leave);
-        skips(stop);
+        stop = run(ctx, takes, () => {}, over);
         return;
       }
-      let stop = () => {};
+      prepare(); // a job chosen in the menu may have moved the car
       const { box, draw } = overlay(ctx, () => stop());
-      const since = performance.now();
-      const close = () => {
+      let held: ReturnType<typeof setTimeout>;
+      over = () => {
+        clearTimeout(held);
+        heard.abort();
         box.style.opacity = '0';
         setTimeout(() => box.remove(), 300);
         ctx.find('world')?.ahead?.();
         write(SEEN_KEY, '1');
-        leave();
       };
-      // Held behind the curtain, so that nobody sees the city being put together.
-      const wait = () => {
-        if (left() && performance.now() - since < PATIENCE) return void setTimeout(wait, 50);
+      stop = over;
+      const begin = () => {
         const takes = way();
         const seconds = takes.reduce((sum, take) => sum + take.seconds, 0);
         ctx.emit('film:began', { seconds, whole });
         let open = false;
-        stop = run(
-          ctx,
-          takes,
-          (t) => {
-            if (!open) draw(t);
-            open = t > OPENING;
-            box.classList.toggle('said', t > OPENING * 0.6 && t < seconds * 0.55);
-          },
-          close,
-        );
-        skips(stop);
+        const each = (t: number) => {
+          if (!open) draw(t);
+          open = t > OPENING;
+          box.classList.toggle('said', t > OPENING * 0.6 && t < seconds * 0.55);
+        };
+        stop = run(ctx, takes, each, over);
+      };
+      const since = performance.now();
+      // Held behind the curtain, so that nobody sees the city being put together.
+      const wait = () => {
+        try {
+          if (left() && performance.now() - since < PATIENCE) held = setTimeout(wait, 50);
+          else begin();
+        } catch (e) {
+          console.error('no opening film, the game goes on:', e); // nobody may stay behind the curtain
+          over();
+        }
       };
       wait();
     }
-    /** Any key or touch is a wish to play. */
-    let unhear = () => {};
-    function skips(stop: () => void) {
-      const heard = new AbortController();
-      unhear = () => heard.abort();
-      for (const kind of ['keydown', 'pointerdown'] as const) addEventListener(kind, stop, { signal: heard.signal });
-    }
-    const leave = () => unhear();
 
     front?.addEventListener('close', play, { once: true });
     ctx.on('film:open', play);
