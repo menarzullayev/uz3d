@@ -213,7 +213,10 @@ test('the game gets the real weather through a fetcher of its own, and never a w
   keep(s, 'src/aaa/deploy/weather.mjs', 'x');
   s.run('up', 'aaa');
   const calls = s.calls();
-  assert.match(calls, /docker create --name uz3d-weather .*--network uz3d-out .* node \/deploy\/weather\.mjs/);
+  assert.match(
+    calls,
+    /docker create --name uz3d-weather .*--network uz3d-out --dns 1\.1\.1\.1 .* node \/deploy\/weather\.mjs/,
+  );
   assert.match(calls, /docker network create --internal uz3d-air/);
   assert.match(
     calls,
@@ -613,6 +616,7 @@ test('the tunnel reaches the site from inside only, the account server learns th
   const r = s.run('tunnel', 'on');
   assert.equal(r.code, 0, r.text);
   const [run] = s.calls().match(/docker create --name uz3d-tunnel .*/);
+  assert.match(run, /--dns 1\.1\.1\.1 --dns 8\.8\.8\.8/, 'it does not hang on whom this computer asks for names');
   assert.doesNotMatch(run, /--publish|s3cret/, 'no port is opened, and the key is not on the command line');
   assert.match(
     run,

@@ -23,6 +23,9 @@ port=${UZ3D_PUBLISH_PORT:-8480}
 # The address of this computer on its own network: the page is published there and nowhere else.
 ip=$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')
 url="http://$ip:$port"
+# Whom the containers that go out ask for names. Left to themselves they ask what this computer asks, and when that program
+# got no answer for some minutes no name was found, though the line was up.
+names="--dns 1.1.1.1 --dns 8.8.8.8"
 # An empty address would publish on every interface there is.
 case "${1:-}" in
 up | back | rollback | restore | adults | traffic) [ -n "$ip" ] || { echo "this computer has no network address" >&2; exit 1; } ;;
@@ -135,7 +138,7 @@ weather() {
   [ -f "$base/src/$1/deploy/weather.mjs" ] || return 0
   { docker network inspect uz3d-air >/dev/null 2>&1 || docker network create --internal uz3d-air >/dev/null; } &&
     { docker network inspect uz3d-out >/dev/null 2>&1 || docker network create uz3d-out >/dev/null; } &&
-    docker create --name uz3d-weather --restart unless-stopped --network uz3d-out --memory 128m \
+    docker create --name uz3d-weather --restart unless-stopped --network uz3d-out $names --memory 128m \
       --security-opt no-new-privileges --user "$(id -u):$(id -g)" --volume "$base/src/$1/deploy:/deploy:ro" \
       "uz3d-app:$1" node /deploy/weather.mjs >/dev/null &&
     docker network connect uz3d-air uz3d-weather &&
@@ -453,7 +456,7 @@ tunnel_on() {
   # started only once it can reach the web server, so that a failure on the way leaves nothing running. It comes back
   # by itself after a restart of the computer, to a web server that lets nothing of it in before the gate has looked
   # as the one who runs this: the key is readable by nobody else
-  docker create --name uz3d-tunnel --restart unless-stopped --network uz3d-out --memory 256m \
+  docker create --name uz3d-tunnel --restart unless-stopped --network uz3d-out $names --memory 256m \
     --security-opt no-new-privileges --user "$(id -u):$(id -g)" \
     --volume "$base/tunnel-config.yml:/etc/cloudflared/config.yml:ro" \
     --volume "$base/tunnel.json:/etc/cloudflared/tunnel.json:ro" \
