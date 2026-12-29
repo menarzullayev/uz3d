@@ -156,7 +156,7 @@ function piece(shape: THREE.BufferGeometry, colour: number, x = 0, y = 0, z = 0)
       az = Math.abs(n.getZ(i));
     const [u, v] =
       ax > ay && ax > az ? [p.getZ(i), p.getY(i)] : ay > az ? [p.getX(i), p.getZ(i)] : [p.getX(i), p.getY(i)];
-    uv.set([u * 14, v * 14], i * 2);
+    uv.set([u * 6, v * 6], i * 2);
   }
   g.setAttribute('color', new THREE.BufferAttribute(colours, 3));
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
@@ -447,7 +447,7 @@ function hands() {
       y,
       0,
     );
-  add(new THREE.CapsuleGeometry(0.0105, 0.032, 4, 8).rotateZ(0.35), RIM - 0.004, 0.036, -0.022);
+  add(new THREE.CapsuleGeometry(0.0105, 0.03, 4, 8).rotateZ(-0.22), RIM - 0.017, 0.026, -0.018);
   add(new THREE.CapsuleGeometry(0.022, 0.03, 4, 10).rotateZ(0.55), RIM + 0.028, -0.042, -0.018);
   const one = mergeGeometries(left).rotateZ(GRIP);
   return mergeGeometries([one, one.clone().scale(-1, 1, 1)]);
@@ -468,7 +468,7 @@ function grain() {
     data = new Uint8Array(side * side * 4);
   for (let i = 0; i < side * side; i++) {
     const n = Math.sin(i * 12.9898 + 4.1) * 43758.5453,
-      v = 208 + Math.floor((n - Math.floor(n)) * 48);
+      v = 188 + Math.floor((n - Math.floor(n)) * 68);
     data.set([v, v, v, 255], i * 4);
   }
   const t = new THREE.DataTexture(data, side, side);
@@ -532,7 +532,7 @@ export function createSalon(group: THREE.Group) {
     place = (x: number) => (x / CANVAS.width - 0.5) * FACE.width;
   const pointer = new THREE.BufferGeometry().setAttribute(
     'position',
-    new THREE.Float32BufferAttribute([-0.008, -0.0022, 0, long * 0.95, 0, 0, -0.008, 0.0022, 0], 3),
+    new THREE.Float32BufferAttribute([-0.008, -0.0031, 0, long * 0.95, 0, 0, -0.008, 0.0031, 0], 3),
   );
   const [turns, speed] = ['turns', 'speed'].map((name) => {
     const needle = mesh(pointer, red, dial, name);
@@ -598,6 +598,9 @@ export function createSalon(group: THREE.Group) {
       speed.rotation.z = angle(reading.kmh / TOP.kmh);
       // a little light of its own by night, as from the instruments
       cloth.emissive.setRGB(night ? 0.006 : 0, night ? 0.008 : 0, night ? 0.013 : 0);
+      // the scales and needles burn brighter in the dark
+      lit.color.setScalar(night ? 1.5 : 1);
+      red.color.set(0xff3a20).multiplyScalar(night ? 1.6 : 1);
       const now = `${reading.kmh} ${reading.gear} ${clock(reading.hour)}`;
       // the canvas is drawn and sent to the card a few times a second at most: a weak phone feels each time
       if (!context || !picture || wait-- > 0 || now === shown) return;
