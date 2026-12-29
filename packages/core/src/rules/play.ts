@@ -268,7 +268,7 @@ export function createPlay(o: PlayOptions) {
     const newcomer = !returned && !done.size && !social.has(player) && levelOf(progress.xp) < NEWCOMER_LEVEL;
     if (newcomer) return 'job';
     // A metro station is underground and cannot be photographed: finding one is not yet the first find.
-    if (!PLACES.some((p) => p.kind !== 'metro' && album.found.has(p.code))) return 'find';
+    if (!album.found.size || !PLACES.some((p) => p.kind !== 'metro' && album.found.has(p.code))) return 'find';
     if (!album.photos.size) return 'photo';
   };
 

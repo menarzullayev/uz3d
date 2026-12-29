@@ -179,9 +179,28 @@ export const TRAVEL = {
 } as const;
 export const travelFare = (metres: number) => Math.round((TRAVEL.base + (TRAVEL.perKm * metres) / 1000) / 500) * 500;
 
+/**
+ * Every player is looked at in every tick, so only what is near is: by square, the places that can be reached or
+ * felt from somewhere in it, in the order of `PLACES`.
+ */
+const SQUARE = 500;
+const squares = new Map<string, Place[]>();
+for (const p of PLACES) {
+  const r = Math.max(p.reach, EXPLORE.warm[0]);
+  for (let i = Math.floor((p.x - r) / SQUARE); i <= Math.floor((p.x + r) / SQUARE); i++)
+    for (let k = Math.floor((p.z - r) / SQUARE); k <= Math.floor((p.z + r) / SQUARE); k++) {
+      const key = `${i},${k}`;
+      const there = squares.get(key);
+      if (there) there.push(p);
+      else squares.set(key, [p]);
+    }
+}
+const nearby = (at: { x: number; z: number }): readonly Place[] =>
+  squares.get(`${Math.floor(at.x / SQUARE)},${Math.floor(at.z / SQUARE)}`) ?? [];
+
 /** Places reached for the first time; they are marked as found. */
 export function discover(album: Album, car: { x: number; z: number }): Place[] {
-  const reached = PLACES.filter((p) => !album.found.has(p.code) && away(car, p) <= p.reach);
+  const reached = nearby(car).filter((p) => !album.found.has(p.code) && away(car, p) <= p.reach);
   for (const p of reached) album.found.add(p.code);
   return reached;
 }
@@ -189,7 +208,7 @@ export function discover(album: Album, car: { x: number; z: number }): Place[] {
 /** 0 cold, 1 warm, 2 hot: how near the closest gate still hidden is. */
 export function warmth(album: Album, car: { x: number; z: number }): 0 | 1 | 2 {
   let best: 0 | 1 | 2 = 0;
-  for (const p of PLACES) {
+  for (const p of nearby(car)) {
     if (p.kind !== 'gate' || album.found.has(p.code)) continue;
     const d = away(car, p);
     if (d <= EXPLORE.warm[1]) return 2;
