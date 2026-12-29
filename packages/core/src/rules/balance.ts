@@ -14,6 +14,7 @@ import {
   type Traded,
   takeTill,
 } from './business.ts';
+import { DAILY_PRIZE } from './daily.ts';
 import { foundReward, gatesReward, newAlbum, PLACES, photoReward } from './explore.ts';
 import { FOOD } from './food.ts';
 import {
@@ -141,6 +142,8 @@ export interface SimOptions {
   seed: number;
   /** Real building shapes; used again under new names when there are not enough, as in a bigger city. */
   buildings: Building[];
+  /** False: without the day's tasks, to see what they add. */
+  daily?: boolean;
 }
 
 export function simulate(o: SimOptions): Report {
@@ -213,6 +216,11 @@ export function simulate(o: SimOptions): Report {
           xp: { code: kind, amount: sum.xp, dailyCap: sum.cap },
         });
       }
+
+      // All three of the day's tasks, every day played: the most they can add.
+      const prize = DAILY_PRIZE[0] + DAILY_PRIZE[1] + DAILY_PRIZE[2];
+      if (o.daily !== false)
+        pay({ key: `daily:${sim.player}:${day}`, player: sim.player, reason: 'mission', money: prize });
 
       // As for the pay: one row a day.
       const spent = Math.min(fuel, book.balances.get(sim.player)!);

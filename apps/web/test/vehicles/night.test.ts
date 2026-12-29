@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { createBeams, DUSK, PATCHES } from '../../src/vehicles/night.ts';
+import { createBeams, cutOff, DUSK, PATCHES } from '../../src/vehicles/night.ts';
 
 const meshOf = (scene: THREE.Scene) =>
   scene.children.find((c) => c instanceof THREE.InstancedMesh) as THREE.InstancedMesh;
@@ -44,4 +44,14 @@ test('the real light is there from the start and only its strength changes', () 
   beams.lamp(undefined, 4);
   assert.equal(spot.intensity, 0);
   assert.ok(scene.children.includes(spot));
+});
+
+test('the low beam is cut off above a line, in three as it is', () => {
+  const chunks = { lights_pars_begin: THREE.ShaderChunk.lights_pars_begin };
+  cutOff(chunks);
+  assert.match(chunks.lights_pars_begin, /spotAttenuation \*= 1\.0 - 0\.92/);
+  const once = chunks.lights_pars_begin;
+  cutOff(chunks);
+  assert.equal(chunks.lights_pars_begin, once, 'written twice');
+  assert.throws(() => cutOff({ lights_pars_begin: 'another three' }));
 });
