@@ -26,6 +26,8 @@ export function createRibbons(scene: THREE.Scene, load: (entry: AssetEntry) => P
         model.traverse((o) => {
           if (!(o instanceof THREE.Mesh)) return;
           const mesh = new THREE.InstancedMesh(o.geometry, o.material, MOST);
+          // shaded as the car under them is
+          mesh.receiveShadow = true;
           mesh.count = 0;
           mesh.visible = false;
           scene.add(mesh);
