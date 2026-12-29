@@ -1,0 +1,61 @@
+{
+  "code": "prop-wedding-car",
+  "kind": "prop",
+  "name": {
+    "uz": "Töy maşinasi bezagi (Cobalt)",
+    "ru": "Свадебное украшение машины (Cobalt)",
+    "en": "Wedding car decor (Cobalt)"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-wedding-car/low-0.glb",
+        "bytes": 21400,
+        "sha256": "9c556f5a8459fff4a2d168f4ea146ec7fb40880820783c42144c7a7cad345bb9",
+        "triangles": 1400
+      },
+      {
+        "path": "props/prop-wedding-car/low-1.glb",
+        "bytes": 11212,
+        "sha256": "9cc082d9c072f44069c5faf46dc3fbca9e7c63dfccb355be2d09de6da7413354",
+        "triangles": 432
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-wedding-car/mid-0.glb",
+        "bytes": 21384,
+        "sha256": "82cafae676e03b9b9e0f1be6fd33cd02fc48d3b5f1ce2c7bd25f3c64d34dc2b9",
+        "triangles": 1400
+      },
+      {
+        "path": "props/prop-wedding-car/mid-1.glb",
+        "bytes": 11192,
+        "sha256": "db173aaae2d4adf1ea911807ebd30c2c096289dcdbfb164ad735e44aa1706a29",
+        "triangles": 432
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-wedding-car/mid-0.glb",
+        "bytes": 21384,
+        "sha256": "82cafae676e03b9b9e0f1be6fd33cd02fc48d3b5f1ce2c7bd25f3c64d34dc2b9",
+        "triangles": 1400
+      },
+      {
+        "path": "props/prop-wedding-car/mid-1.glb",
+        "bytes": 11192,
+        "sha256": "db173aaae2d4adf1ea911807ebd30c2c096289dcdbfb164ad735e44aa1706a29",
+        "triangles": 432
+      }
+    ]
+  },
+  "size": [4.424, 1.69, 0.974],
+  "source": [
+    {
+      "title": "Wedding car decor (own model, pipeline/assets/make/wedding-car.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-29"
+    }
+  ]
+}

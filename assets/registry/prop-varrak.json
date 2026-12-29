@@ -1,0 +1,61 @@
+{
+  "code": "prop-varrak",
+  "kind": "prop",
+  "name": {
+    "uz": "Varrak",
+    "ru": "Бумажный змей",
+    "en": "Paper kite"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-varrak/low-0.glb",
+        "bytes": 4440,
+        "sha256": "22afa1fbcf3922943792be9749a2375d28bdf5c5cd3a95672f497da4f19d4883",
+        "triangles": 178
+      },
+      {
+        "path": "props/prop-varrak/low-1.glb",
+        "bytes": 2484,
+        "sha256": "6434fe8b89e9ce17b16a1d92863444ff90f8ebb699856676176bda2710802663",
+        "triangles": 30
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-varrak/low-0.glb",
+        "bytes": 4440,
+        "sha256": "22afa1fbcf3922943792be9749a2375d28bdf5c5cd3a95672f497da4f19d4883",
+        "triangles": 178
+      },
+      {
+        "path": "props/prop-varrak/low-1.glb",
+        "bytes": 2484,
+        "sha256": "6434fe8b89e9ce17b16a1d92863444ff90f8ebb699856676176bda2710802663",
+        "triangles": 30
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-varrak/low-0.glb",
+        "bytes": 4440,
+        "sha256": "22afa1fbcf3922943792be9749a2375d28bdf5c5cd3a95672f497da4f19d4883",
+        "triangles": 178
+      },
+      {
+        "path": "props/prop-varrak/low-1.glb",
+        "bytes": 2484,
+        "sha256": "6434fe8b89e9ce17b16a1d92863444ff90f8ebb699856676176bda2710802663",
+        "triangles": 30
+      }
+    ]
+  },
+  "size": [0.022, 1.16, 2.485],
+  "source": [
+    {
+      "title": "Paper kite (own model, pipeline/assets/make/varrak.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-29"
+    }
+  ]
+}
