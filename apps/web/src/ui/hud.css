@@ -1766,3 +1766,8 @@ body:has(> #race:not([hidden])) > #play > :not(.top, .toast) {
   grid-row: 1 / 3;
   min-height: 44px;
 }
+
+/* A film runs (engine/director.ts): only the picture, what the film itself says and an open window. */
+body.is-film > :not(#view, #wait, dialog, .film) {
+  visibility: hidden;
+}

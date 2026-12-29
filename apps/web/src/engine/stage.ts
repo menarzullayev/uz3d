@@ -147,6 +147,8 @@ export function createStage(canvas: HTMLCanvasElement, level: Level) {
     lamps,
     /** Height of the ground the player is on: the shadow square lies there, also on the hills. */
     floor: 0,
+    /** How fast it feels, 0 to 1: the sides of the picture stream past. Only on the strong tiers, and by `fx.on('blur')`. */
+    rush: 0,
     /**
      * The material for walls, ground, trees and everything else that covers much of the screen. On a cheap phone it uses
      * the simple light formula without gloss: measured on a Redmi A5 that is 23 against 28 frames a second.
@@ -207,7 +209,7 @@ export function createStage(canvas: HTMLCanvasElement, level: Level) {
         3 * THREE.MathUtils.smoothstep(day.dark.value, 0.3, 0.8) * (1 - 0.6 * airUniforms.air.value.z),
       );
       // A page that draws into parts of the screen (the sheet of models) draws straight there.
-      if (picture && !renderer.getScissorTest()) picture.render(scene, camera, day.air, seconds);
+      if (picture && !renderer.getScissorTest()) picture.render(scene, camera, day.air, seconds, stage.rush);
       else renderer.render(scene, camera);
     },
     /** Waits until the graphics card has finished, for measuring. */
