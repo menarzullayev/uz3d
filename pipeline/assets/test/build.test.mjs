@@ -273,13 +273,13 @@ test('a tree on the phone is solid: opaque, one-sided, lit from outside, and wit
     const spec = loadSpecs()[code];
     const entry = await buildAsset(code, spec, out);
     for (const [level, file] of entry.files.low.entries()) {
-      assert.match(file.path, new RegExp(`solid2-${level}\\.glb$`));
+      assert.match(file.path, new RegExp(`solid2(v2)?-${level}\\.glb$`));
       assert.ok(file.triangles <= spec.budget[level], `${code} ${level}: ${file.triangles}`);
       const [material] = (await io.read(path.join(out.assets, file.path))).getRoot().listMaterials();
       assert.deepEqual([material.getAlphaMode(), material.getDoubleSided()], ['OPAQUE', false]);
     }
     // The better tiers keep their cut-out leaves, in files of their own.
-    assert.match(entry.files.mid[0].path, /low-0\.glb$/);
+    assert.match(entry.files.mid[0].path, /low(v2)?-0\.glb$/);
     const [leaves] = (await io.read(path.join(out.assets, entry.files.mid[0].path))).getRoot().listMaterials();
     assert.equal(leaves.getAlphaMode(), 'MASK');
   }
@@ -420,4 +420,30 @@ test("a phone's far crown is closed: no street sees into it", async () => {
   }
   assert.equal(edges.size, 27, 'eighteen faces');
   for (const n of edges.values()) assert.equal(n, 2);
+});
+
+test('a broadleaf near: within budget, on a root collar, its bark with relief and its leaves flat', async () => {
+  const make = (await import('../make/tree.mjs')).default;
+  const doc = await make(null, 0, { species: 'chinar', budget: [2600] });
+  const prim = doc.getRoot().listMeshes()[0].listPrimitives()[0];
+  assert.ok(prim.getIndices().getCount() / 3 <= 2600);
+  const at = prim.getAttribute('POSITION');
+  const uv = prim.getAttribute('TEXCOORD_0');
+  // Bark is the right hand quarter of the picture. At the foot it flares well past the girth of the trunk (0.36 m).
+  const foot = Array.from({ length: at.getCount() }, (_, i) => i)
+    .filter((i) => uv.getElement(i, [])[0] >= 0.75)
+    .map((i) => at.getElement(i, []))
+    .filter(([, y]) => y < 0.1)
+    .map(([x, , z]) => Math.hypot(x, z));
+  assert.ok(Math.max(...foot) > 1.5 * 0.36, 'no root collar');
+
+  const normal = doc.getRoot().listMaterials()[0].getNormalTexture();
+  const { data, info } = await sharp(Buffer.from(normal.getImage())).raw().toBuffer({ resolveWithObject: true });
+  const pixel = (x, y) => [
+    ...data.subarray((y * info.width + x) * info.channels, (y * info.width + x) * info.channels + 3),
+  ];
+  assert.deepEqual(pixel(100, 500), [128, 128, 255], 'leaves stay flat');
+  let bumps = 0;
+  for (let y = 0; y < info.height; y += 4) if (pixel(900, y)[0] !== 128 || pixel(900, y)[1] !== 128) bumps++;
+  assert.ok(bumps > 20, 'no relief on the bark');
 });

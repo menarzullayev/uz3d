@@ -85,5 +85,5 @@ export default async function make(_, level, { shrub }) {
     at.y = Math.max(at.y, half * (Math.abs(right.y) + Math.abs(up.y)));
     mesh.card(at, right.multiplyScalar(half), up.multiplyScalar(half), out.addScaledVector(UP, 0.5).normalize());
   }
-  return mesh.document(await atlas({ shape: 'oval', ...kind.leaf }, '#5b4a3c', random(shrub)));
+  return mesh.document((await atlas({ shape: 'oval', ...kind.leaf }, '#5b4a3c', random(shrub))).picture);
 }

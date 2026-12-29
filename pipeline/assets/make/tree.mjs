@@ -16,6 +16,8 @@ export const SPECIES = {
     centre: 9.1,
     bark: '#b3a78c',
     leaf: { shape: 'palm', colours: ['#5f8f33', '#76a23c', '#4d7d2b'], leaves: 150, size: 62 },
+    style: 'flakes',
+    near: { leaves: 46, size: 82 },
     card: 1.05,
   },
   elm: {
@@ -26,6 +28,8 @@ export const SPECIES = {
     centre: 6.3,
     bark: '#6f5d49',
     leaf: { shape: 'oval', colours: ['#456d29', '#56802f', '#3b6124'], leaves: 260, size: 40 },
+    style: 'furrows',
+    near: { leaves: 70, size: 66 },
     card: 0.85,
   },
   poplar: {
@@ -36,6 +40,8 @@ export const SPECIES = {
     centre: 9,
     bark: '#a7a493',
     leaf: { shape: 'oval', colours: ['#5d8f3b', '#6fa043', '#4c7b30'], leaves: 230, size: 44 },
+    style: 'dashes',
+    near: { leaves: 42, size: 80 },
     card: 0.7,
   },
   mulberry: {
@@ -46,6 +52,8 @@ export const SPECIES = {
     centre: 4,
     bark: '#7d6a52',
     leaf: { shape: 'oval', colours: ['#4f7f2c', '#66963a'], leaves: 170, size: 56 },
+    style: 'furrows',
+    near: { leaves: 40, size: 90 },
     card: 0.7,
   },
   chestnut: {
@@ -62,6 +70,8 @@ export const SPECIES = {
       size: 70,
       flowers: [['#f3ecd8', 14, 26]],
     },
+    style: 'furrows',
+    near: { leaves: 30, size: 100 },
     card: 0.85,
   },
   spruce: {
@@ -77,16 +87,95 @@ export const SPECIES = {
   },
 };
 
+/** A broadleaf near and at middle distance: `size` of its cards is a part of the species' `card`. */
 const DETAIL = [
+  { sides: 9, limbs: 6, branches: 4, twigs: 1, twigSides: 3, cards: 1100, size: 0.68 },
+  { sides: 5, limbs: 4, branches: 2, twigs: 0, twigSides: 3, cards: 240, size: 1.15 },
+];
+/** The same for a conifer, whose flat needle layers are few and wide. */
+const CONE = [
   { sides: 8, branches: 9, twigs: 2, twigSides: 3, cards: 520, size: 1 },
   { sides: 4, branches: 5, twigs: 0, twigSides: 3, cards: 115, size: 1.85 },
 ];
 const UP = new Vector3(0, 1, 0);
 
+/** A conifer's wood: a straight trunk and branches all the way up. Each limb is [from, to, r0, r1, sides]. */
+function conifer(tree, detail, rnd, widthAt, inCrown) {
+  const [, tall] = tree.crown;
+  const lean = new Vector3(rnd(-0.15, 0.15), tree.fork, rnd(-0.15, 0.15));
+  const top = new Vector3(lean.x * 1.4, tree.centre + tall * 0.85, lean.z * 1.4);
+  const limbs = [
+    [new Vector3(0, -0.05, 0), lean, tree.girth, tree.girth * 0.7, detail.sides],
+    [lean, top, tree.girth * 0.7, tree.girth * 0.12, detail.sides],
+  ];
+  const tips = [];
+  for (let i = 0; i < detail.branches; i++) {
+    const from = lean.clone().lerp(top, (i / detail.branches) * 0.8);
+    const angle = i * 2.39996 + rnd(-0.3, 0.3);
+    const y = Math.min(tree.centre + tall * 0.8, from.y + rnd(0.15, 0.5) * tall * 0.2);
+    const r = Math.max(0.5, widthAt(y) * rnd(0.6, 0.85));
+    const to = new Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r);
+    limbs.push([from, to, tree.girth * 0.32, tree.girth * 0.07, detail.twigSides]);
+    tips.push(to);
+    for (let j = 0; j < detail.twigs; j++) {
+      const start = from.clone().lerp(to, rnd(0.45, 0.75));
+      const end = start.clone().lerp(inCrown(0.95), 0.55);
+      limbs.push([start, end, tree.girth * 0.12, tree.girth * 0.03, detail.twigSides]);
+      tips.push(end);
+    }
+  }
+  return { limbs, tips };
+}
+
+/** A broadleaf's wood: a root collar, a bent trunk, three main limbs and a leader, their branches and twigs. */
+function broadleaf(tree, detail, rnd, widthAt, inCrown) {
+  const [, tall] = tree.crown;
+  const g = tree.girth;
+  const limbs = [];
+  const tips = [];
+  const add = (a, b, r0, r1, sides) => limbs.push([a, b, r0, r1, sides]);
+  const collar = new Vector3(0, 0.35, 0);
+  const bend = new Vector3(rnd(-0.22, 0.22), tree.fork * 0.55, rnd(-0.22, 0.22));
+  const fork = new Vector3(rnd(-0.18, 0.18), tree.fork, rnd(-0.18, 0.18));
+  add(new Vector3(0, -0.05, 0), collar, g * 1.7, g * 1.08, detail.sides);
+  add(collar, bend, g * 1.08, g * 0.86, detail.sides);
+  add(bend, fork, g * 0.86, g * 0.68, detail.sides);
+  const top = new Vector3(fork.x * 1.5, tree.centre + tall * 0.6, fork.z * 1.5);
+  add(fork, top, g * 0.55, g * 0.1, detail.limbs);
+  tips.push(top);
+  const turn = rnd(0, Math.PI * 2);
+  for (let i = 0; i < 3; i++) {
+    const angle = turn + (i * Math.PI * 2) / 3 + rnd(-0.35, 0.35);
+    const out = (y, reach) => {
+      const r = widthAt(y) * reach;
+      return new Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r);
+    };
+    const high = top.y - fork.y;
+    const mid = out(fork.y + high * rnd(0.35, 0.5), 0.38);
+    const end = out(fork.y + high * rnd(0.65, 0.85), 0.72);
+    add(fork, mid, g * 0.55, g * 0.36, detail.limbs);
+    add(mid, end, g * 0.36, g * 0.1, detail.limbs);
+    tips.push(end);
+    for (let j = 0; j < detail.branches; j++) {
+      const from = j ? mid.clone().lerp(end, (j - 1) / detail.branches) : fork.clone().lerp(mid, 0.7);
+      const to = from.clone().lerp(inCrown(0.95, angle + rnd(-1.1, 1.1)), 0.75);
+      add(from, to, g * 0.2, g * 0.05, detail.twigSides);
+      tips.push(to);
+      for (let k = 0; k < detail.twigs; k++) {
+        const start = from.clone().lerp(to, rnd(0.4, 0.7));
+        const tip = start.clone().lerp(inCrown(1, angle + rnd(-1.3, 1.3)), 0.5);
+        add(start, tip, g * 0.08, g * 0.02, detail.twigSides);
+        tips.push(tip);
+      }
+    }
+  }
+  return { limbs, tips };
+}
+
 /** Trunk, branch segments and leaf card places of one tree. */
 function grow(name, level, seed, budget = Infinity) {
   const tree = SPECIES[name];
-  const detail = DETAIL[level];
+  const detail = (tree.cone ? CONE : DETAIL)[level];
   const rnd = random(`${name}${seed}${level}`);
   const [wide, tall] = tree.crown;
   const centre = new Vector3(0, tree.centre, 0);
@@ -96,44 +185,31 @@ function grow(name, level, seed, budget = Infinity) {
     if (Math.abs(t) > 1) return 0;
     return wide * (tree.cone ? (1 - t) / 2 : Math.sqrt(1 - t * t));
   };
-  const inCrown = (reach) => {
+  const inCrown = (reach, towards) => {
     const y = tree.centre + rnd(-0.92, 0.92) * tall;
-    const angle = rnd(0, Math.PI * 2);
+    // Drawn after the height, as it always was: a conifer's tree stays the one already built.
+    const angle = towards ?? rnd(0, Math.PI * 2);
     const r = widthAt(y) * reach;
     return new Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r);
   };
-  const lean = new Vector3(rnd(-0.15, 0.15), tree.fork, rnd(-0.15, 0.15));
-  const top = new Vector3(lean.x * 1.4, tree.centre + tall * (tree.cone ? 0.85 : 0.45), lean.z * 1.4);
-  const limbs = [
-    [new Vector3(0, -0.05, 0), lean, tree.girth, tree.girth * 0.7],
-    [lean, top, tree.girth * 0.7, tree.girth * 0.12],
-  ];
-  const tips = [];
-  for (let i = 0; i < detail.branches; i++) {
-    const from = lean.clone().lerp(top, (i / detail.branches) * 0.8);
-    const angle = i * 2.39996 + rnd(-0.3, 0.3);
-    const y = Math.min(tree.centre + tall * 0.8, from.y + rnd(0.15, 0.5) * tall * (tree.cone ? 0.2 : 1));
-    const r = Math.max(0.5, widthAt(y) * rnd(0.6, 0.85));
-    const to = new Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r);
-    limbs.push([from, to, tree.girth * 0.32, tree.girth * 0.07]);
-    tips.push(to);
-    for (let j = 0; j < detail.twigs; j++) {
-      const start = from.clone().lerp(to, rnd(0.45, 0.75));
-      const end = start.clone().lerp(inCrown(0.95), 0.55);
-      limbs.push([start, end, tree.girth * 0.12, tree.girth * 0.03]);
-      tips.push(end);
-    }
-  }
+  const { limbs, tips } = tree.cone
+    ? conifer(tree, detail, rnd, widthAt, inCrown)
+    : broadleaf(tree, detail, rnd, widthAt, inCrown);
   const leaves = [];
   const half = tree.card * detail.size * 0.5;
   // A card is two triangles, a branch two per side: the cards take what the budget leaves.
-  const wood = limbs.reduce((sum, _, i) => sum + 2 * (i < 2 ? detail.sides : detail.twigSides), 0);
+  const wood = limbs.reduce((sum, [, , , , sides]) => sum + 2 * sides, 0);
+  // Broad leaves gather in clumps round the branch ends, with sky between them; a narrow crown keeps its clumps close.
+  const spread = Math.max(0.35, wide * 0.16);
   const cards = Math.min(detail.cards, Math.floor((budget - wood) / 2));
   for (let i = 0; i < cards; i++) {
-    // Half of the cards gather around branch ends, the rest fill the crown near its surface.
+    // Half of a conifer's cards (four in five of a broadleaf's) gather round branch ends, the rest fill the crown near
+    // its surface.
     let at;
-    if (i % 2) at = tips[i % tips.length].clone().add(new Vector3(rnd(-1, 1), rnd(-0.7, 0.7), rnd(-1, 1)));
-    else at = inCrown(0.55 + 0.4 * Math.sqrt(rnd()));
+    if (tree.cone ? i % 2 : i % 5) {
+      const scatter = new Vector3(rnd(-1, 1), rnd(-0.7, 0.7), rnd(-1, 1));
+      at = tips[i % tips.length].clone().add(tree.cone ? scatter : scatter.multiplyScalar(spread));
+    } else at = inCrown(0.55 + 0.4 * Math.sqrt(rnd()));
     at.y = Math.max(at.y, tree.fork * 0.85);
     const outward = at.clone().sub(centre);
     outward.y *= wide / tall;
@@ -211,10 +287,14 @@ export default async function make(_, level, { species, seed = '', budget }) {
     return mesh.document(await picture(species, wide, high, seed));
   }
   const { limbs, leaves } = grow(species, level, seed, budget[level]);
-  const detail = DETAIL[level];
-  limbs.forEach(([a, b, r0, r1], i) => mesh.tube(a, b, r0, r1, i < 2 ? detail.sides : detail.twigSides));
+  // Bark runs on up the tree: the picture's height is twelve metres of wood.
+  const v = (p) => 0.98 - Math.min(1, Math.max(0, p.y / 12)) * 0.96;
+  for (const [a, b, r0, r1, sides] of limbs) mesh.tube(a, b, r0, r1, sides, [v(a), v(b)]);
   for (const leaf of leaves) mesh.card(leaf.at, leaf.right, leaf.up, leaf.normal);
-  return mesh.document(await atlas(tree.leaf, tree.bark, random(species)));
+  // The conifer keeps its dense layers; broad leaves get fewer, larger ones a card, so that each card is a sprig.
+  const near = tree.cone ? tree.leaf : { ...tree.leaf, ...tree.near, open: true };
+  const { picture: image, relief } = await atlas(near, tree.bark, random(species), false, tree.style);
+  return mesh.document(image, false, relief);
 }
 
 /**
@@ -333,5 +413,5 @@ export async function phone(_, level, { species, seed = '' }) {
       if (i && i <= (detail.branches ?? 0)) mesh.tube(lean, at, tree.girth * 0.3, tree.girth * 0.08, 3);
     }
   }
-  return mesh.document(await atlas(tree.leaf, tree.bark, random(species), true), true);
+  return mesh.document((await atlas(tree.leaf, tree.bark, random(species), true)).picture, true);
 }

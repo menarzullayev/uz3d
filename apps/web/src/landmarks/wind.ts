@@ -20,14 +20,30 @@ const BEND = `#include <begin_vertex>
 const BOTH_SIDES = `#include <normal_fragment_begin>
   #ifdef DOUBLE_SIDED
     normal *= faceDirection;
+    #ifdef USE_NORMALMAP_TANGENTSPACE
+      tbn[2] *= faceDirection; // the bark's relief is laid on this one
+    #endif
+  #endif`;
+
+/**
+ * The sun through a leaf: looked at against the light, the thin edge of a crown glows. Bark, the right quarter of the
+ * picture, does not.
+ */
+const THROUGH = `#include <lights_fragment_end>
+  #if NUM_DIR_LIGHTS > 0 && defined( USE_MAP )
+    float through = pow(saturate(dot(-geometryViewDir, directionalLights[0].direction)), 3.0) * step(vMapUv.x, 0.75);
+    reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * through * 0.3;
   #endif`;
 
 /** Plants are quieter than their pictures: beside a lamp the leaves turned a glaring green. */
 const MUTED = `#include <map_fragment>
   diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.21, 0.72, 0.07))), diffuseColor.rgb, 0.75) * 0.72;`;
 
-/** `height` is the plant's height in metres. The model must still be where it was loaded, at its own origin. */
-export function sway(model: Group, height: number) {
+/**
+ * `height` is the plant's height in metres. The model must still be where it was loaded, at its own origin. `through`
+ * lets the sun shine through the leaves, which a phone is spared.
+ */
+export function sway(model: Group, height: number, through = false) {
   model.updateMatrixWorld(true);
   model.traverse((node) => {
     const mesh = node as Mesh;
@@ -52,6 +68,7 @@ export function sway(model: Group, height: number) {
         shader.fragmentShader = shader.fragmentShader
           .replace('#include <map_fragment>', MUTED)
           .replace('#include <normal_fragment_begin>', BOTH_SIDES);
+        if (through) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', THROUGH);
       };
     // The shadow moves with the plant. three itself copies the leaf picture and its cut-off onto this material.
     const depth = new MeshDepthMaterial();

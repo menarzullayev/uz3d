@@ -18,7 +18,7 @@ test('wind and two-sided light find their places in three, and shadows move with
 
   const seen = compile(mesh.material, ShaderLib.standard);
   assert.match(seen.vertexShader, /float windUp/);
-  assert.match(seen.fragmentShader, /normal \*= faceDirection;\s*#endif/);
+  assert.match(seen.fragmentShader, /normal \*= faceDirection;/);
   assert.match(seen.fragmentShader, /diffuseColor\.rgb = mix\(/);
   // The weak tier draws plants with the simpler light: the colours are quietened there too.
   assert.match(compile(mesh.material, ShaderLib.lambert).fragmentShader, /diffuseColor\.rgb = mix\(/);
