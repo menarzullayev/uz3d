@@ -1,9 +1,22 @@
 // The day's three tasks: the same for a mahalla, each paid once, the shared one to every helper and nobody else.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CITY, createDaily, DAILY, DAILY_CODES, dailyCodes, dailyGoal, type Finished } from '../../src/rules/daily.ts';
-import { tashkentDay } from '../../src/rules/level.ts';
-import { DAY, START } from './market.ts';
+import {
+  CITY,
+  createDaily,
+  DAILY,
+  DAILY_CODES,
+  type DailyState,
+  dailyCodes,
+  dailyGoal,
+  type Finished,
+} from '../../src/rules/daily.ts';
+import { newProgress, tashkentDay } from '../../src/rules/level.ts';
+import { mahallaOf } from '../../src/rules/mahalla.ts';
+import type { PlayEvent } from '../../src/rules/messages.ts';
+import type { Change } from '../../src/rules/play.ts';
+import { DAY, house, START } from './market.ts';
+import { town } from './town.ts';
 
 const day = tashkentDay(START);
 const HERE = '3:-4';
@@ -94,4 +107,82 @@ test('after a restart nothing is counted or paid again, and the mahalla keeps it
   // Coming back without a restart: what is counted here is newer than what was stored.
   after.join('b', { ...b, tasks: b.tasks.map((t) => ({ ...t, paid: false })) });
   assert.equal(after.due('b', HERE, START).length, 0);
+});
+
+/** The first day from the start whose tasks in this mahalla include `code` at `slot`. */
+const dayWith = (mahalla: string, slot: number, code: (typeof DAILY_CODES)[number]) =>
+  Array.from({ length: 90 }, (_, k) => START + k * DAY).find(
+    (at) => dailyCodes(tashkentDay(at), mahalla)[slot] === code,
+  )!;
+/** One taxi ride of player 1, start to end. */
+const ride = (t: ReturnType<typeof town>) => {
+  t.wait(6);
+  t.play.command(1, { type: 'job', kind: 'taxi', do: 'ask' }, t.at());
+  t.play.command(1, { type: 'job', kind: 'taxi', do: 'accept' }, t.at());
+  const job = () => t.sent.findLast((e) => e.type === 'job') as Extract<PlayEvent, { type: 'job' }>;
+  t.drive(job().target, 20);
+  t.drive(job().target, 20);
+  assert.equal(job().state, 'done');
+};
+const paidFor = (stored: Change[], player: string, slot: number) =>
+  stored
+    .flatMap((c) => c.rows)
+    .filter((r) => r.key.startsWith('daily:') && r.key.endsWith(`:${player}:${slot}@${player}`));
+const saved = (daily?: DailyState) => ({
+  balance: 0,
+  progress: newProgress(),
+  done: ['taxi' as const],
+  daily,
+});
+
+test('in the game: a task done is paid once and stored with its money, and not again after a restart', () => {
+  const start = dayWith(CITY, 0, 'rides');
+  const t = town(undefined, start, { keepsDaily: true });
+  for (let i = 0; i < DAILY.rides.of; i++) ride(t);
+  const paid = t.stored.filter((c) => c.rows.some((r) => r.key.startsWith('daily:') && r.key.endsWith(':p:0@p')));
+  assert.equal(paid.length, 1);
+  assert.deepEqual(paid[0].daily!.tasks[0], { slot: 0, done: DAILY.rides.of, paid: true });
+  ride(t);
+  assert.equal(paidFor(t.stored, 'p', 0).length, 1, 'paid twice');
+
+  const after = town(undefined, start, { keepsDaily: true });
+  after.play.leave(1);
+  assert.equal(after.play.join(1, 'q', after.car, saved(paid[0].daily)), true);
+  after.wait(1);
+  ride(after);
+  assert.equal(paidFor(after.stored, 'q', 0).length, 0, 'paid again after a restart');
+
+  const without = town(undefined, start);
+  for (let i = 0; i < DAILY.rides.of; i++) ride(without);
+  assert.ok(without.stored.every((c) => !c.daily && c.rows.every((r) => !r.key.startsWith('daily:'))));
+});
+
+test('in the game: the mahalla’s task pays who reaches it and each helper, here or back later, once', () => {
+  const mahalla = mahallaOf(5, 25);
+  const start = dayWith(mahalla, 2, 'mahalla-jobs');
+  const day = tashkentDay(start);
+  const goal = dailyGoal('mahalla-jobs', mahalla);
+  const deed = { building: 'a', owner: 'p', price: 500_000, boughtAt: START, collectedAt: start };
+  const t = town(undefined, start, {
+    buildings: [house('a', 0)],
+    deeds: [deed],
+    keepsDaily: true,
+    dailyTotals: { day, totals: { [mahalla]: goal - 1 } },
+  });
+  const helped: DailyState = {
+    day,
+    mahalla,
+    tasks: [0, 1, 2].map((slot) => ({ slot: slot as 0 | 1 | 2, done: slot === 2 ? 4 : 0, paid: false })),
+  };
+  t.play.join(2, 'q', { ...t.car }, saved(helped));
+  t.wait(1);
+  assert.equal(paidFor(t.stored, 'q', 2).length, 0, 'one job short');
+  ride(t);
+  t.play.join(3, 'r', { ...t.car }, saved(helped));
+  t.wait(1);
+  for (const p of ['p', 'q', 'r']) assert.equal(paidFor(t.stored, p, 2).length, 1, p);
+  t.play.leave(3);
+  t.play.join(3, 'r', { ...t.car }, saved(helped));
+  t.wait(1);
+  assert.equal(paidFor(t.stored, 'r', 2).length, 1, 'paid again on coming back');
 });

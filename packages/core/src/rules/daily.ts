@@ -88,6 +88,8 @@ export function createDaily(carried?: { day: number; totals: Record<string, numb
     if (today !== day) {
       day = today;
       totals.clear();
+      // Yesterday's records go: guests are new every time and would only pile up.
+      for (const [name, held] of players) if (held.day !== today) players.delete(name);
       if (carried?.day === today) for (const [m, n] of Object.entries(carried.totals)) totals.set(m, n);
     }
     let record = players.get(player);

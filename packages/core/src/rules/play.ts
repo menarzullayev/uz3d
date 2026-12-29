@@ -4,6 +4,7 @@
  */
 
 import { hire, openBusiness, orderSupplies, type Traded, takeTill, worked } from './business.ts';
+import { CITY, createDaily, type DailyState } from './daily.ts';
 import { boosted, eventsAt } from './events.ts';
 import {
   type Album,
@@ -97,6 +98,8 @@ export interface Saved {
   friends?: string[];
   /** game.wallet_entry: soums fines had taken on the Tashkent day of `at`, the time they were summed (ms). */
   fined?: { amount: number; at: number };
+  /** Today's tasks as they were stored. */
+  daily?: DailyState;
   /** game.inventory: colours owned, and game.loot_opening: this month's boxes. */
   items?: string[];
   openings?: Opening[];
@@ -123,6 +126,8 @@ export interface Change {
   /** game.inventory: a colour got, bought or from a box. */
   item?: PaintCode;
   opening?: Opening;
+  /** The player's day tasks as they now stand, in absolute numbers: written with the money they paid. */
+  daily?: DailyState;
 }
 export interface PlayOptions {
   streets: Streets;
@@ -148,6 +153,10 @@ export interface PlayOptions {
   deeds?: Deed[];
   /** The store keeps colours and box openings; without that accounts cannot buy, and no box opens. */
   keepsItems?: boolean;
+  /** The store keeps the day's tasks; without that none are counted, or a restart would pay them again. */
+  keepsDaily?: boolean;
+  /** What the store had counted for each mahalla today, for a restarted server. */
+  dailyTotals?: { day: number; totals: Record<string, number> };
 }
 /** A newcomer is shown the way to a first job until this level, or until one is done. */
 const NEWCOMER_LEVEL = 5;
@@ -179,12 +188,15 @@ interface Seat {
   goal?: Goal;
   /** When the work that follows a newcomer's first pay comes to them, ms. */
   next?: number;
+  /** Just arrived: a mahalla's task may have been reached while they were away. */
+  arrived?: boolean;
 }
 
 export function createPlay(o: PlayOptions) {
   const book: Book = newBook();
   const buildings = Array.isArray(o.buildings) || !o.buildings ? buildingIndex(o.buildings ?? []) : o.buildings;
   const estate = createEstate(book, o.deeds);
+  const daily = o.keepsDaily ? createDaily(o.dailyTotals) : undefined;
   const seats = new Map<number, Seat>();
   const social = createSocial(book, seats, o);
   const hashar = createHashar();
@@ -628,7 +640,10 @@ export function createPlay(o: PlayOptions) {
       (r): PlayEvent => ({ type: 'money', delta: r.delta, balance: r.balance, reason: r.reason }),
     );
     o.send(id, [report(seat, job, now), ...(paid?.events ?? []), ...spent]);
-    if (job.state === 'done') together(seat, now);
+    if (job.state === 'done') {
+      together(seat, now);
+      counted(id, seat, job, now);
+    }
     // A gold medal: the money is small, the colour is not sold anywhere.
     if (job.kind === 'race' && job.state === 'done' && job.rating === 3) shop.award(id, 'chempion', now);
   };
@@ -669,6 +684,24 @@ export function createPlay(o: PlayOptions) {
     }
   };
 
+  /** Pays what the day's tasks have earned and stores them; `changed` when a count itself has moved. */
+  const tasksOf = (id: number, seat: Seat, now: number, changed = false) => {
+    if (!daily) return;
+    const due = daily.due(seat.player, home(seat) ?? CITY, now).map((r) => reward(book, seat.progress, r, now));
+    const rows = due.flatMap((p) => p.rows);
+    if (changed || rows.length) o.store?.({ player: seat.player, rows, daily: daily.state(seat.player) });
+    const events = due.flatMap((p) => p.events);
+    if (events.length) o.send(id, events);
+  };
+
+  /** A finished job counts for the day's tasks; when the mahalla's is reached, its helpers who are here are paid. */
+  const counted = (id: number, seat: Seat, job: Job, now: number) => {
+    if (!daily) return;
+    const { reached } = daily.count(seat.player, home(seat) ?? CITY, job, now);
+    tasksOf(id, seat, now, true);
+    if (reached) for (const [other, neighbour] of seats) if (other !== id) tasksOf(other, neighbour, now);
+  };
+
   return {
     /** A street race's finish, as the race feature judged it; `race` is never the same for two races. */
     finished(f: { player: string; race: string; place: number; entrants: number }, now: number) {
@@ -702,7 +735,22 @@ export function createPlay(o: PlayOptions) {
       const before = levelOf(progress.xp) < NEWCOMER_LEVEL ? [] : (Object.keys(TARIFF) as JobKind[]);
       const done = new Set(saved?.done ?? before);
       const returned = progress.xp > 0;
-      seats.set(id, { player, car, progress, album, warm: 0, guest, visitor, adult, undeclared, done, returned });
+      daily?.join(player, saved?.daily);
+      const arrived = !!daily;
+      seats.set(id, {
+        player,
+        car,
+        progress,
+        album,
+        warm: 0,
+        guest,
+        visitor,
+        adult,
+        undeclared,
+        done,
+        returned,
+        arrived,
+      });
       social.join(player, saved?.friends);
       shop.join(player, saved ?? {});
       return true;
@@ -833,6 +881,10 @@ export function createPlay(o: PlayOptions) {
       }
       for (const [id, seat] of seats) {
         explore(id, seat, now);
+        if (seat.arrived) {
+          seat.arrived = false;
+          tasksOf(id, seat, now);
+        }
         if (goalOf(seat) !== seat.goal) o.send(id, [goalEvent(seat)]);
         if (seat.next && now >= seat.next) {
           seat.next = undefined;
