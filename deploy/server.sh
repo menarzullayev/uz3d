@@ -109,7 +109,7 @@ environment() {
   umask 077
   adults=0
   [ ! -e adults-only ] || adults=1
-  printf '%s\n' "DATABASE_URL=postgres://uz3d_game:$game_password$at" "GAME_ADULTS_ONLY=$adults" GAME_HOST=0.0.0.0 GAME_PORT=4500 GAME_ADDRESS_HEADER=x-forwarded-for "TICKET_PUBLIC_KEY=$public" > game.env
+  printf '%s\n' "DATABASE_URL=postgres://uz3d_game:$game_password$at" "GAME_ADULTS_ONLY=$adults" GAME_HOST=0.0.0.0 GAME_PORT=4500 GAME_ADDRESS_HEADER=x-forwarded-for GAME_WEATHER_URL=http://uz3d-weather:8080/ "TICKET_PUBLIC_KEY=$public" > game.env
   # the game's own number of cars unless one was set (`traffic`)
   [ ! -s traffic ] || echo "GAME_TRAFFIC=$(cat traffic)" >> game.env
   # A browser names the page it posts from, and the account service refuses one it does not know. On the house network
@@ -125,6 +125,22 @@ networks() {
   docker network inspect uz3d-int >/dev/null 2>&1 || docker network create --internal uz3d-int >/dev/null
   docker network inspect uz3d-front >/dev/null 2>&1 ||
     docker network create --opt com.docker.network.bridge.enable_ip_masquerade=false uz3d-front >/dev/null
+}
+
+# The game server has no way out, so the real weather is fetched for it: a container that asks one fixed address on a
+# timer and shares a network of their own with the game alone, no way to the database (weather.mjs). The game goes by
+# its own table without it, so an update never fails on its account.
+weather() {
+  # a version from before it, run again by a rollback, has no fetcher to start
+  [ -f "$base/src/$1/deploy/weather.mjs" ] || return 0
+  { docker network inspect uz3d-air >/dev/null 2>&1 || docker network create --internal uz3d-air >/dev/null; } &&
+    { docker network inspect uz3d-out >/dev/null 2>&1 || docker network create uz3d-out >/dev/null; } &&
+    docker create --name uz3d-weather --restart unless-stopped --network uz3d-out --memory 128m \
+      --security-opt no-new-privileges --user "$(id -u):$(id -g)" --volume "$base/src/$1/deploy:/deploy:ro" \
+      "uz3d-app:$1" node /deploy/weather.mjs >/dev/null &&
+    docker network connect uz3d-air uz3d-weather &&
+    docker start uz3d-weather >/dev/null &&
+    docker network connect uz3d-air uz3d-game
 }
 
 # The accounts a dump must not lose: somebody who signed in, or a guest who has played. Guests who never played are
@@ -187,6 +203,9 @@ database() {
 # stands on the same disk.
 daily='umask 077
 rm -f /daily/*.part
+# after a restart of the computer this container can be up before the database: ten minutes for it, then as ever
+n=0
+until pg_isready -h uz3d-db -U postgres -qt 1 || [ $n -ge 120 ]; do sleep 5; n=$((n + 1)); done
 while :; do
   psql -h uz3d-db -U postgres -d uz3d -qc "$PRUNE"
   day=$(date +%Y%m%d)
@@ -279,7 +298,7 @@ replace() {
 # been checked, `tunnel on` checks it and lets the public in again.
 remove() {
   docker rm -f -v uz3d-tunnel >/dev/null &&
-    { docker rm -f uz3d-web uz3d-api uz3d-game >/dev/null 2>&1 || true; }
+    { docker rm -f uz3d-web uz3d-api uz3d-game uz3d-weather >/dev/null 2>&1 || true; }
 }
 
 # The whole city's road graph is read by the game server and again by the traffic's thread. In a container of 2 GB V8
@@ -295,6 +314,7 @@ start() {
     docker run -d --name uz3d-game --restart unless-stopped --network uz3d-int --memory 5g \
       --security-opt no-new-privileges --env-file game.env --volume "$base/aktivlar:/aktivlar:ro" \
       --volume uz3d-saves:/saves "uz3d-app:$1" node "$heap" apps/game/src/main.ts >/dev/null &&
+    { weather "$1" || echo "no real weather: the game goes by its own" >&2; } &&
     docker run -d --name uz3d-api --restart unless-stopped --network uz3d-int --memory 1g \
       --security-opt no-new-privileges --env-file api.env "uz3d-app:$1" node apps/api/dist/main.js >/dev/null &&
     docker create --name uz3d-web --restart unless-stopped --network uz3d-front --memory 512m \
@@ -724,6 +744,7 @@ down)
   docker rm -f -v uz3d-tunnel >/dev/null
   docker rm -f -v uz3d-gate >/dev/null
   docker stop uz3d-web uz3d-api uz3d-game uz3d-backup uz3d-db >/dev/null
+  docker stop uz3d-weather >/dev/null 2>&1 || true
   echo "stopped; the database and the saves are kept"
   ;;
 *)

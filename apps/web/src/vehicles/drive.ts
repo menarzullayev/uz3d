@@ -39,9 +39,20 @@ declare module '../engine/feature.ts' {
   }
 }
 
+/** The lamps after a switch is flicked: one indicator at a time; both together are the hazard lights. */
+export function flickLamps(lamps: number, lamp: string | undefined): number {
+  const turns = Flag.Left | Flag.Right;
+  if (lamp === 'lights') return lamps ^ Flag.Lights;
+  if (lamp === 'both') return (lamps & turns) === turns ? lamps & ~turns : lamps | turns;
+  if (lamp !== 'left' && lamp !== 'right') return lamps;
+  const own = lamp === 'left' ? Flag.Left : Flag.Right;
+  // a signalled turn also puts the hazard lights out
+  return (lamps & ~turns) | ((lamps & turns) === own ? 0 : own);
+}
+
 const STEP = 1 / 120;
 const PAINT = [0xf3f3f0, 0xb9bec3, 0x17191c, 0x1f3f6e, 0x7b1c22, 0x2f5a45];
-const LAMP_KEYS: Record<string, string> = { KeyL: 'lights', KeyQ: 'left', KeyE: 'right' };
+const LAMP_KEYS: Record<string, string> = { KeyL: 'lights', KeyQ: 'left', KeyE: 'right', Digit0: 'both' };
 const KEYS: Record<string, string> = {
   ArrowUp: 'w',
   ArrowDown: 's',
@@ -222,11 +233,7 @@ export async function startDriving(
     /** The head lamps go on by themselves the first time it gets dark; after that they are the driver's. */
     switched = false;
   const flick = (lamp: string | undefined) => {
-    if (player.onFoot) return;
-    if (lamp === 'lights') lamps ^= Flag.Lights;
-    // One indicator at a time.
-    if (lamp === 'left') lamps = (lamps & ~Flag.Right) ^ Flag.Left;
-    if (lamp === 'right') lamps = (lamps & ~Flag.Left) ^ Flag.Right;
+    if (!player.onFoot) lamps = flickLamps(lamps, lamp);
   };
   const nextView = () => {
     view = (view + 1) % (offered ? 3 : 2);

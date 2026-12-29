@@ -192,8 +192,9 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
       const plate = r.look.plate && isPlate(r.look.plate) ? r.look.plate : plateFor(r.id);
       const { width, height, length } = fleet.info[kind];
       hard.push({ id: r.id, at: car.elements, half: [width / 2, height, length / 2], speed: r.speed });
-      // A bus at a stop says "doors open" with both indicators at once, which no player can set.
-      const stopped = !!(VEHICLES[kind as VehicleKey] as VehicleSpec).doors && (r.flags & BOTH) === BOTH;
+      // A traffic bus at a stop says "doors open" with both indicators at once; a player's are hazard lights.
+      const stopped =
+        r.look.kind === 'traffic' && !!(VEHICLES[kind as VehicleKey] as VehicleSpec).doors && (r.flags & BOTH) === BOTH;
       wheels.open = Math.max(0, Math.min(1, wheels.open + (stopped ? dt : -dt) / SLIDE));
       if (wheels.open) doors(kind as VehicleKey, car, wheels.open, night);
       // The server's traffic has no hand to switch its lamps: they are on by night.

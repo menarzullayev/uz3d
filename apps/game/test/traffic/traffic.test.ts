@@ -167,7 +167,11 @@ test('the server shows the traffic around its players as bodies', async (t) => {
   fs.writeFileSync(process.env.GAME_TRANSIT, '{"bus": [{}]}');
   const world = new World();
   const feature = trafficFeature(file, 80);
-  const ctx = { world, now: () => 0, provide: () => {} } as unknown as GameCtx;
+  let calm: { around(id: number, radius: number, ms: number): void } | undefined;
+  const provide = (name: string, value: typeof calm) => {
+    if (name === 'calm') calm ??= value; // the broken one below says it too
+  };
+  const ctx = { world, now: () => 0, provide } as unknown as GameCtx;
   t.after(async () => {
     await feature.stop!(); // also when an assertion fails: a live thread would keep the test from ending
     fs.rmSync(file);
@@ -194,6 +198,25 @@ test('the server shows the traffic around its players as bodies', async (t) => {
     assert.match(c.look.model, /^(car|bus)-[a-z0-9]+$/);
     assert.ok(Math.hypot(c.x - 300, c.z - 300) < 460, 'near the player');
   }
+  // The player is newly come (PLAY asks): who stands around them goes, through to the traffic's thread.
+  let queue = [] as typeof cars;
+  for (let i = 0; i < 1500 && !queue.length; i++) {
+    feature.tick!(1 / 15);
+    await new Promise((done) => setTimeout(done, 5));
+    queue = [...world.bodies.values()].filter(
+      // (Buses run on: people ride them.)
+      (b) => b !== body && b.look.model.startsWith('car-') && b.speed < 0.3 && Math.hypot(b.x - 300, b.z - 300) < 150,
+    );
+  }
+  assert.ok(queue.length, 'somebody stands near');
+  calm!.around(body.id, 200, 60_000);
+  // (One that has just driven off is no queue.)
+  const still = () => queue.filter((c) => world.bodies.get(c.id) === c && c.speed < 0.3);
+  for (let i = 0; i < 100 && still().length; i++) {
+    feature.tick!(1 / 15);
+    await new Promise((done) => setTimeout(done, 20));
+  }
+  assert.equal(still().length, 0, 'the queue is gone');
 });
 
 test('a lane keeps its place in the road through a bend', () => {
@@ -700,4 +723,67 @@ test('of two cars side by side, each about to touch the other, the one farther a
     assert.ok(gone[0] < 0.3 && gone[1] > 1.5, `${ahead}: ${gone}`);
     assert.equal(t.stuck, 0);
   }
+});
+
+test('a newly come player is given a quiet city: no queue, nothing new, no one vanishing before their eyes', () => {
+  let focus: [number, number][] = [];
+  const t = new Traffic({ roads: new Roads(city()), models: fleet(), count: 160, seed: 5, focus: () => focus });
+  for (let i = 0; i < 600; i++) t.step(1 / 30);
+  const radius = 150,
+    far = (c: (typeof t.cars)[number], x: number, z: number) => Math.hypot(t.pose(c).x - x, t.pose(c).z - z);
+  // Where most cars stand, looking along +z.
+  const standing = t.cars.filter((c) => c.on && c.speed < 0.5);
+  const { x, z } = t.pose(
+    standing.sort(
+      (a, b) =>
+        standing.filter((c) => far(c, t.pose(b).x, t.pose(b).z) < radius).length -
+        standing.filter((c) => far(c, t.pose(a).x, t.pose(a).z) < radius).length,
+    )[0],
+  );
+  focus = [[x, z]];
+  assert.ok(standing.filter((c) => far(c, x, z) < radius).length > 3, 'no queue to clear');
+  t.quiet([[x, z, 0, radius, true]]);
+  assert.equal(t.cars.filter((c) => c.on && c.speed < 0.5 && far(c, x, z) < radius).length, 0, 'the queue is gone');
+  // Half a minute: nothing is put inside, and nothing seen ahead or near is taken away.
+  let vanished = 0,
+    born = 0;
+  for (let i = 0; i < 900; i++) {
+    const before = t.cars.map((c) => ({ life: c.life, on: c.on, at: c.on ? t.pose(c) : undefined, stuck: t.stuck }));
+    t.quiet([[x, z, 0, radius, false]]);
+    for (const [n, c] of t.cars.entries()) {
+      const was = before[n].at;
+      if (before[n].on && !c.on && was && (Math.hypot(was.x - x, was.z - z) <= 60 || was.z > z)) vanished++;
+    }
+    const lives = t.cars.map((c) => c.life);
+    t.step(1 / 30);
+    for (const [n, c] of t.cars.entries()) if (c.on && c.life !== lives[n] && far(c, x, z) < radius) born++;
+  }
+  assert.equal(vanished, 0, 'taken from before their eyes');
+  assert.equal(born, 0, 'put inside the quiet');
+});
+
+test('the kerb lane empties around a newly come player', () => {
+  const kerb = (quiet: boolean) => {
+    const t = new Traffic({ roads: new Roads(city()), models: fleet(), count: 160, seed: 5 });
+    let seen = 0;
+    for (let i = 0; i < 1800; i++) {
+      // Far off the side, so that nobody is near enough to be taken away: only the lane rule is at work.
+      if (quiet) t.quiet([[300, 300, 0, 200, false]]);
+      t.step(1 / 30);
+      if (i < 900) continue;
+      for (const c of t.cars) {
+        const leg = c.on ? c.legs.findLast((l) => l.from <= c.odo) : undefined;
+        if (
+          leg &&
+          leg.way.lanes > 1 &&
+          leg.lane === leg.way.lanes - 1 &&
+          Math.hypot(t.pose(c).x - 300, t.pose(c).z - 300) < 200
+        )
+          seen++;
+      }
+    }
+    return seen;
+  };
+  const [busy, calm] = [kerb(false), kerb(true)];
+  assert.ok(calm < busy * 0.6, `kerb lane ${calm} against ${busy}`);
 });

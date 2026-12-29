@@ -6,7 +6,7 @@ import { mainLines } from './buses.ts';
 import { graphOf } from './graph.ts';
 import { Roads } from './roads.ts';
 import { realLines, type Transit } from './routes.ts';
-import { type Model, type Obstacle, Traffic, WIDTH } from './traffic.ts';
+import { type Calm, type Model, type Obstacle, Traffic, WIDTH } from './traffic.ts';
 import { createWatch, type Driver, type Near } from './watch.ts';
 
 /** What the server's thread asks for: one step of the traffic with what else is in the city. */
@@ -16,6 +16,7 @@ export interface Ask {
   players: [x: number, z: number][];
   /** Where players have been put down since the last step, and how long their car is. */
   put: [x: number, z: number, length: number][];
+  calm: Calm[];
   others: Obstacle[];
   /** Who drives by hand, to be watched for offences. */
   drivers: Driver[];
@@ -63,6 +64,7 @@ parentPort!.on('message', (ask: Ask) => {
   players = ask.players;
   traffic.obstacles(ask.others);
   for (const [x, z, length] of ask.put) traffic.vacate(x, z, length);
+  traffic.quiet(ask.calm);
   for (const i of ask.halt) traffic.pullIn(i);
   traffic.step(ask.dt, ask.time);
   const cars = traffic.snapshot();

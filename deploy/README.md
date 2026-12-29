@@ -22,6 +22,10 @@ The page is at `http://<the computer's address>:8480`, on the home network only.
   `uz3d-front`, which publishes the port and masquerades nothing: replies from other devices cannot come back to it, but
   its packets can still leave, and it can reach the computer itself. A hard block needs a firewall rule of the computer.
   The image build has the network, as any build does.
+- `uz3d-weather` asks one fixed address (the Open-Meteo forecast for the centre of Tashkent) every ten minutes and gives
+  the answer to the game server over `uz3d-air`, a network of the two alone; a copy older than half an hour is not given.
+  It is on `uz3d-out`, which has a way out as the tunnel's does, and on no network with the database. Without it the game
+  goes by its own weather. The request says nothing about anybody.
 - The port is bound to the address the computer has at the time of the update: give it a fixed address in the router.
 - Old versions are removed after each update; Docker's build cache is not (`docker builder prune`, for the whole host).
 - A restore is first tried in a throw-away database with no network, then what is there now is dumped, so it can be
