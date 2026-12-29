@@ -180,6 +180,7 @@ export default {
   'feedback.sent': 'Rahmat, yetib keldi.',
   'feedback.failed': 'Yuborilmadi. Internetni tekşirib, yana urinib köring.',
   'front.play': 'Öynaş',
+  'front.hello': 'Salom, {name}!',
   'front.modes': 'Rejimlar',
   'front.car': 'Maşina',
   'front.settings': 'Sozlamalar',
