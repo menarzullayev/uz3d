@@ -35,11 +35,11 @@ const garments = (body: Body) => {
     ...outfits.flatMap((o) => hides.map((h) => `body${o}${h}`)),
     ...['', '_b', '_c', '_d'].flatMap((h) => [`hair${h}`, `hair${h}_cut`]),
     ...(man ? ['doppi', 'chapan', 'hood'] : ['romol', 'koylak', 'kamzul']),
-    ...['apron', 'kurtka', 'palto', 'telpak', 'shapka', 'nimcha', 'xalat'],
+    ...['apron', 'sumka', 'kurtka', 'palto', 'telpak', 'shapka', 'nimcha', 'xalat'],
   ];
 };
-/** A body, its hair and three things over its clothes: a seller's do'ppi, jacket and apron in winter. */
-export const PARTS = 5;
+/** A body, its hair, three things over its clothes and a bag in the hand. */
+export const PARTS = 6;
 
 export interface Person {
   look: Look;

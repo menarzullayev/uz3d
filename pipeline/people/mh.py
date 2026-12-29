@@ -12,6 +12,7 @@ import bpy
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.geometry import intersect_ray_tri
 
 # The atlas, its width and height; skin and clothes take a BIG square of it, small things a SMALL one.
 WIDE, HIGH, BIG, SMALL = 2048, 3072, 512, 256
@@ -366,6 +367,37 @@ def soup(obj, atlas, cell, colour):
     return out
 
 
+def furthest(points, centre):
+    """The furthest of the points in every direction from the centre, in steps of a few degrees."""
+    far = {}
+    for p in points:
+        key = tuple(round(a * 18) for a in (p - centre).normalized())
+        if key not in far or (p - centre).length > (far[key] - centre).length:
+            far[key] = p
+    return list(far.values())
+
+
+def lifted(soup_, scalp, centre, margin=0.004):
+    """Hair and cloth are fitted to one head, and the faces differ: where another head comes through them, lifts them
+    over it. `scalp`: the skin they have to clear."""
+    key = lambda p: (round(p.x, 4), round(p.y, 4), round(p.z, 4))
+    for _ in range(2):  # what one pass moves may leave a neighbour short
+        rise = {}
+        for p in scalp:
+            far, way = (p - centre).length, (p - centre).normalized()
+            for t in soup_:
+                hit = intersect_ray_tri(t[0][0], t[1][0], t[2][0], way, centre, True)
+                if hit is None:
+                    continue
+                short = far + margin - (hit - centre).length
+                # What lies further under belongs inside the head.
+                if 0 < short < 0.03:
+                    for c in t:
+                        rise[key(c[0])] = max(rise.get(key(c[0]), 0), short)
+        soup_ = [[(c[0] + (c[0] - centre).normalized() * rise.get(key(c[0]), 0), *c[1:]) for c in t] for t in soup_]
+    return soup_
+
+
 def build(data, source_head, regions):
     """source_head: by body, the bind joints of the source skeleton. -> {body: {'head', 'outfits', 'hair',
     'bare', 'base'}}, atlas. outfits[name][lod], hair[name][lod], bare[lod] (the body without clothes) and base[lod]
@@ -378,6 +410,7 @@ def build(data, source_head, regions):
         out[body] = {'outfits': {}, 'hair': {}}
         # Each outfit brings one of the hairstyles, the last one over again if there are fewer.
         styles = list(HAIR[body].items())
+        skin_of_heads = []  # of every face there is
         for k, (name, (skin, (clothes, treatment), shoes, face)) in enumerate(outfits.items()):
             style, hair = styles[min(k, len(styles) - 1)]
             bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -423,8 +456,17 @@ def build(data, source_head, regions):
                             colour = lambda v, upper=upper: top if upper[v] else bottom
                         levels[part] = soup(cut, atlas, cell, colour)
                         bpy.data.objects.remove(cut)
+                if lod == 0:
+                    low = head['bip Head'].y + 0.05
+                    skin_of_heads += [c[0] for t in levels['skin'] for c in t
+                                      if c[0].y > low and max(c[3], key=c[3].get) == 'bip Head']
                 hairs.append(levels.pop('hair'))
                 lods.append([t for part in levels.values() for t in part])
             out[body]['outfits'][name] = lods
             out[body]['hair'].setdefault(style, hairs)
+        skull = out[body]['head']['bip Head'] + Vector((0, 0.07, 0))
+        scalp = furthest(skin_of_heads, skull)
+        out[body]['skull'] = (scalp, skull)
+        out[body]['hair'] = {style: [lifted(h, scalp, skull) for h in hairs]
+                             for style, hairs in out[body]['hair'].items()}
     return out, atlas

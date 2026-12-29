@@ -223,7 +223,7 @@ test('detail falls with distance and the finest level goes to the nearest', () =
 /** A model with one triangle per mesh is enough to see what the crowd does with its instances. */
 function model(): Model {
   const geometries = new Map<string, THREE.BufferGeometry>();
-  const garments = ['kurtka', 'palto', 'telpak', 'shapka', 'nimcha', 'xalat'].flatMap((layer) => [
+  const garments = ['sumka', 'kurtka', 'palto', 'telpak', 'shapka', 'nimcha', 'xalat'].flatMap((layer) => [
     `m_${layer}`,
     `f_${layer}`,
   ]);

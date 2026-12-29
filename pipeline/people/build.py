@@ -1,4 +1,4 @@
-"""Builds aktivlar/people/people-4.glb (bodies, clothing layers, baked bone animations) from two rigged source models.
+"""Builds aktivlar/people/people-5.glb (bodies, clothing layers, baked bone animations) from two rigged source models.
 
   python tools/gpu.py "life: people" -- blender -b --factory-startup -P pipeline/people/build.py
 
@@ -6,7 +6,7 @@ Sources (aktivlar/source/people, fetched with pipeline/assets/sketchfab.py, see 
 skeleton and one colour palette. Output space is glTF: x left, y up, z forward, metres, feet on y = 0.
 
 The grown-ups come from mh.py (MakeHuman: faces, fingers, hair, textured clothes); these models give their
-skeleton and movements, and the children's bodies. Every vertex has a place in one picture atlas (people-4.ktx2).
+skeleton and movements, and the children's bodies. Every vertex has a place in one picture atlas (people-5.ktx2).
 
 A vertex colour is either a fixed colour (region 0) or, for skin, hair, top, bottom and shoes, the values
 (shade, stripe coordinate, pattern, region): the game multiplies the shade with the colour of each person, so one mesh
@@ -367,15 +367,31 @@ def cap(source, body_soup, segments, detail, crown=None):
     return out
 
 
+def clipped(soup_, inside):
+    """The part of the triangles where `inside` is positive, cut clean along its zero line."""
+    out = []
+    for tri in soup_:
+        kept = []
+        for a, b in zip(tri, tri[1:] + tri[:1]):
+            va, vb = inside(a[0]), inside(b[0])
+            if va >= 0:
+                kept.append(a)
+            if (va >= 0) != (vb >= 0):
+                t = va / (va - vb)
+                near = a if t < 0.5 else b
+                kept.append((a[0].lerp(b[0], t), a[1].lerp(b[1], t).normalized(), *near[2:]))
+        out += [[kept[0], kept[i], kept[i + 1]] for i in range(1, len(kept) - 1)]
+    return out
+
+
 def scarf(source, body_soup, lod):
     """Romol: covers hair, ears and neck, leaves the face free and falls on the back."""
     head = source.head['bip Head']
     neck = source.head['bip Neck']
     top = max(c[0].y for t in body_soup for c in t)
-    # All hair goes under the scarf; of the skin only what is not the face.
-    face = lambda p: p.z > head.z + 0.045 and p.y < top - 0.06
-    covered = lambda p, tri: not face(p)  # the hair itself is not drawn under a scarf
-    out = shell(source, body_soup, {'bip Head', 'bip Neck'}, 0.016, keep=covered)
+    # All hair goes under the scarf; of the skin only what is not the face, an oval in front.
+    covered = lambda p: max(head.z + 0.045 - p.z, 0.04 * ((p.x / 0.072) ** 2 + ((p.y - top + 0.15) / 0.095) ** 2 - 1))
+    out = clipped(shell(source, body_soup, {'bip Head', 'bip Neck'}, 0.016), covered)
     back = head.z - 0.11
     rows = [(top - 0.10, 0.085, back, {'bip Head': 1.0}),
             (neck.y - 0.02, 0.13, back - 0.045, {'bip Neck': 0.5, 'bip Spine1': 0.5}),
@@ -590,6 +606,43 @@ def hat(source, body_soup, segments, knit=False):
     return result
 
 
+def sumka(source, lod):
+    """A shopping bag in the right hand. Modelled in the T pose, where what will hang down lies further out along the
+    arm, and what will be outward lies up."""
+    hand = source.head['bip R Hand']
+    w = {'bip R Hand': 1.0}
+
+    def point(down, out, ahead):
+        return (Vector((hand.x - down, hand.y + out, hand.z + ahead)), w)
+
+    def face(corners, outward, shade):
+        """Four corners in order, turned so that the face is seen from `outward`."""
+        a, b, c = (p[0] for p in corners[:3])
+        if (b - a).cross(c - a).dot(Vector(outward)) < 0:
+            corners = corners[::-1]
+        return quad(*((p[0], p[1], Vector(outward)) for p in corners), fabric(shade))
+
+    # Below the wrist: the mouth and the bottom; a hand's width out from the leg.
+    top, bottom, near, away, wide = 0.2, 0.48, -0.03, 0.09, 0.15
+    c = {(d, o, s): point(d, o, s * (wide if d == bottom else wide - 0.015))
+         for d in (top, bottom) for o in (near, away) for s in (-1, 1)}
+    out = []
+    for o, n in ((away, (0, 1, 0)), (near, (0, -1, 0))):
+        out += face([c[top, o, -1], c[top, o, 1], c[bottom, o, 1], c[bottom, o, -1]], n, 1.0)
+    for s in (-1, 1):
+        out += face([c[top, near, s], c[top, away, s], c[bottom, away, s], c[bottom, near, s]], (0, 0, s), 0.85)
+    out += face([c[bottom, near, -1], c[bottom, near, 1], c[bottom, away, 1], c[bottom, away, -1]], (-1, 0, 0), 0.7)
+    # The mouth, dark: one looks into it from above.
+    out += face([c[top, near, -1], c[top, near, 1], c[top, away, 1], c[top, away, -1]], (1, 0, 0), 0.35)
+    if lod < 2:
+        for o, n in ((away, (0, 1, 0)), (near, (0, -1, 0))):
+            for s in (-1, 1):
+                strap = [point(0.05, 0.03, s * 0.012), point(0.05, 0.03, s * 0.028),
+                         point(top, o, s * 0.075), point(top, o, s * 0.059)]
+                out += face(strap, n, 0.6)
+    return out
+
+
 def knee_skirt(source, lod):
     """A girl's plain skirt, to the knee; a child has no waist to draw it in at."""
     return skirt(source, SKIRT_SEGMENTS[lod], source.head['bip Spine'].y + 0.05, source.head['bip L Calf'].y - 0.02,
@@ -793,18 +846,21 @@ def main():
                     soup_, h['bip Spine'].y + 0.05, h['bip Neck'].y - 0.07, h['bip L UpperArm'].x - 0.02))
                 if body == 'f':
                     meshes[f'f_body{name}_long_{lod}'] = packed(soup_, keep=under(soup_, 0.36))
-            # Under a hat only the hair below its brim is drawn: sideburns, the nape, long hair down the back.
+            # Under a hat only the hair below its brim and behind the face is drawn: sideburns, the nape, long hair
+            # down the back; not a fringe, which would hang out over an eye.
             brim = max(c[0].y for t in person['bare'][lod] for c in t if max(c[3], key=c[3].get) == 'bip Head') - 0.085
             for name, hair in person['hair'].items():
                 meshes[f'{body}_hair{name}_{lod}'] = packed(hair[lod])
                 meshes[f'{body}_hair{name}_cut_{lod}'] = packed(
-                    hair[lod], keep=[t for t in hair[lod] if all(c[0].y < brim for c in t)])
+                    hair[lod], keep=[t for t in hair[lod]
+                                     if all(c[0].y < brim and c[0].z < person['head']['bip Head'].z + 0.035 for c in t)])
             soup_ = person['base'][lod]
             head_ = person['bare'][lod] + person['hair']['_b'][lod]  # hats sit on the short hair
             doppi = cap(theirs_, person['bare'][lod], CAP_SEGMENTS[lod], lod < 2, crown=head_)
-            layers = dict(doppi=doppi, chapan=coat(theirs_, soup_, lod),
+            layers = dict(doppi=mh.lifted(doppi, *person['skull']), chapan=coat(theirs_, soup_, lod),
                           hood=hood(theirs_, soup_, lod)) \
-                if body == 'm' else dict(romol=scarf(theirs_, soup_, lod), koylak=dress(theirs_, soup_, lod),
+                if body == 'm' else dict(romol=mh.lifted(scarf(theirs_, soup_, lod), *person['skull']),
+                                         koylak=dress(theirs_, soup_, lod),
                                          kamzul=kamzul(theirs_, soup_, lod))
             # Worn by men and women alike.
             # Under a hat no hair is drawn: it is fitted to the bare head, or it floats.
@@ -812,7 +868,7 @@ def main():
                            telpak=hat(theirs_, person['bare'][lod], CAP_SEGMENTS[lod]),
                            shapka=hat(theirs_, person['bare'][lod], CAP_SEGMENTS[lod], knit=True),
                            nimcha=vest(theirs_, soup_, lod), xalat=whitecoat(theirs_, soup_, lod),
-                           apron=apron(theirs_, soup_, lod))
+                           apron=apron(theirs_, soup_, lod), sumka=sumka(theirs_, lod))
             for layer, g in layers.items():
                 meshes[f'{body}_{layer}_{lod}'] = packed(g)
         finest = person['outfits'][''][0] + person['hair'][''][0]
@@ -845,9 +901,9 @@ def main():
         half += struct.pack(f'<{len(line)}e', *line)
     assert len(rows) <= 4096, f'{len(rows)} animation rows do not fit a texture every phone can read'
     # A new number with every change: the game in use goes on reading the file its registry names.
-    path = out / 'people-4.glb'
+    path = out / 'people-5.glb'
     write_glb(path, meshes, half, dict(version=1, fps=FPS, bones=len(BONES), width=width, rows=len(rows), clips=clips))
-    picture = out / 'people-4.ktx2'
+    picture = out / 'people-5.ktx2'
     atlas.save(assets / 'atlas.png')
     subprocess.run(['node', str(REPO / 'pipeline' / 'people' / 'atlas.mjs'), str(assets / 'atlas.png'), str(picture)],
                    check=True)
