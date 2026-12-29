@@ -23,13 +23,20 @@ import {
 
 /** Instances per row of the per-person textures. */
 const ROW = 64;
-/** Meshes that a body must have, whoever puts them on. */
+/** Meshes that a body must have, whoever puts them on: a grown-up's body also with what a garment hides left out, and
+ * the hair also cut off under a hat. */
 const garments = (body: Body) => {
   if (body !== 'm' && body !== 'f')
     return ['kurtka', 'telpak', ...(body.startsWith('boy') ? ['doppi'] : ['skirt', 'bib'])];
-  const own = ['body', 'body_b', 'hair', 'hair_b', 'apron'];
-  if (body === 'm') own.push('body_c', 'body_d', 'body_e', 'hood');
-  return [...own, 'kurtka', 'telpak', 'nimcha', 'xalat'];
+  const man = body === 'm';
+  const outfits = man ? ['', '_b', '_c', '_d', '_e'] : ['', '_b', '_c', '_d'];
+  const hides = ['', '_coat', '_jacket', '_vest', ...(man ? [] : ['_long'])];
+  return [
+    ...outfits.flatMap((o) => hides.map((h) => `body${o}${h}`)),
+    ...['', '_b', '_c', '_d'].flatMap((h) => [`hair${h}`, `hair${h}_cut`]),
+    ...(man ? ['doppi', 'chapan', 'hood'] : ['romol', 'koylak', 'kamzul']),
+    ...['apron', 'kurtka', 'palto', 'telpak', 'shapka', 'nimcha', 'xalat'],
+  ];
 };
 /** A body, its hair and three things over its clothes: a seller's do'ppi, jacket and apron in winter. */
 export const PARTS = 5;
@@ -52,6 +59,8 @@ export interface Person {
   /** The player's own body: the finest mesh whatever the crowd round it. Not on a weak phone, where its 7000
    * triangles are a fifth of a frame. */
   hero?: boolean;
+  /** How it waits: one of STANDS, so that passers-by side by side do not stand alike. */
+  stand?: Clip;
 }
 interface Slot extends Person {
   motion: Motion;
@@ -314,10 +323,16 @@ export function createCrowd(
       };
       // Under a long garment the body is left out, so it cannot come through the cloth.
       const worn = new Set(look.layers.map((l) => l.name));
-      const under = worn.has('chapan') || worn.has('xalat') ? '_coat' : worn.has('koylak') ? '_long' : '';
-      // Under a scarf or a hat no hair is drawn.
-      const bare = look.hair !== undefined && !worn.has('romol') && !worn.has('telpak');
+      const long = worn.has('chapan') || worn.has('xalat') || worn.has('palto');
+      // Under a dress the legs are hidden lower than under a coat over it. A jacket or a waistcoat hides less, and
+      // a child wears its own body whole.
+      const short = worn.has('kurtka') ? '_jacket' : worn.has('nimcha') || worn.has('kamzul') ? '_vest' : '';
+      const under = worn.has('koylak') ? '_long' : long ? '_coat' : look.child ? '' : short;
+      // Under a scarf no hair is drawn; under a hat only what hangs below it.
+      const bare = look.hair !== undefined && !worn.has('romol');
+      const cut = worn.has('telpak') || worn.has('shapka') ? '_cut' : '';
       const own = REGIONS.map((r) => look.colours[r] ?? 0);
+      const stand = at.stand ?? 'idle';
       const slot: Slot = {
         look,
         position: at.position?.clone() ?? new THREE.Vector3(),
@@ -327,12 +342,12 @@ export function createCrowd(
         action: at.action,
         hero: at.hero,
         // Whoever starts with an action is already in it. The offset keeps neighbours from breathing in step.
-        motion: motion((at.action && ACTIONS[at.action].hold) || 'idle', (people.size * 37) % 120),
+        motion: motion((at.action && ACTIONS[at.action].hold) || stand, (people.size * 37) % 120, stand),
         lod: -1,
         distance: 0,
         parts: [
           part(`${look.body}_body${look.outfit ?? ''}${under}`, own),
-          ...(bare ? [part(`${look.body}_hair${look.hair}`, own)] : []),
+          ...(bare ? [part(`${look.body}_hair${look.hair}${cut}`, own)] : []),
           ...look.layers.map((l) =>
             part(
               `${look.body}_${l.name}`,

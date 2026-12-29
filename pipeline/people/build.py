@@ -1,4 +1,4 @@
-"""Builds aktivlar/people/people-3.glb (bodies, clothing layers, baked bone animations) from two rigged source models.
+"""Builds aktivlar/people/people-4.glb (bodies, clothing layers, baked bone animations) from two rigged source models.
 
   python tools/gpu.py "life: people" -- blender -b --factory-startup -P pipeline/people/build.py
 
@@ -6,7 +6,7 @@ Sources (aktivlar/source/people, fetched with pipeline/assets/sketchfab.py, see 
 skeleton and one colour palette. Output space is glTF: x left, y up, z forward, metres, feet on y = 0.
 
 The grown-ups come from mh.py (MakeHuman: faces, fingers, hair, textured clothes); these models give their
-skeleton and movements, and the children's bodies. Every vertex has a place in one picture atlas (people-3.ktx2).
+skeleton and movements, and the children's bodies. Every vertex has a place in one picture atlas (people-4.ktx2).
 
 A vertex colour is either a fixed colour (region 0) or, for skin, hair, top, bottom and shoes, the values
 (shade, stripe coordinate, pattern, region): the game multiplies the shade with the colour of each person, so one mesh
@@ -32,7 +32,7 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import children  # noqa: E402
 import mh  # noqa: E402
-from poses import Rig, actions, in_step, retarget  # noqa: E402
+from poses import Rig, actions, in_step, retarget, stands  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 # Per body: the mesh comes from the first file, every file gives one clip.
@@ -424,6 +424,68 @@ def dress(source, body_soup, lod):
         + skirt(source, SKIRT_SEGMENTS[lod], waist, 0.30, (0.22, 0.175), ATLAS)
 
 
+def drape(source, soup_):
+    """A coat hangs from where the chest stands out farthest: it does not follow each breast."""
+    spine = source.head['bip Spine']
+    low, high = source.head['bip Spine1'].y - 0.06, source.head['bip Neck'].y - 0.08
+    far = max((c[0] for t in soup_ for c in t if low < c[0].y < high and abs(c[0].x) < 0.15), key=lambda p: p.z)
+
+    def hang(c):
+        p = c[0]
+        if p.z <= spine.z or abs(p.x) > 0.17 or not spine.y - 0.08 < p.y < high + 0.02:
+            return c
+        fall = (far.y - p.y) * 0.15 if p.y < far.y else (p.y - far.y) * 0.75
+        z = max(p.z, far.z - fall - max(0.0, abs(p.x) - 0.11) * 1.1)
+        # One smooth front for the light too, or each breast is still drawn by its shading.
+        return (Vector((p.x, p.y, z)), Vector((p.x * 2.5, 0.2, 1)).normalized(), *c[2:])
+
+    return [[hang(c) for c in t] for t in soup_]
+
+
+def opening(source, body_, waist, hem, hem_front, waist_front, lod):
+    """A dark line where a coat or a waistcoat opens and buttons: without it either reads as a shirt. `body_`: its
+    upper part, the skirt below the waist reaching `waist_front` to `hem_front` forward of the pelvis."""
+    pelvis = source.head['bip Pelvis']
+    top = source.head['bip Neck'].y - 0.05
+
+    def point(x, y):
+        """On the front of the garment at this height, carried as it is there."""
+        if y > waist:
+            z = max((c[0].z for t in body_ for c in t if abs(c[0].y - y) < 0.08 and abs(c[0].x) < 0.1),
+                    default=pelvis.z + waist_front)  # a coarse coat has few corners near its middle
+            w = {'bip Spine1' if y > source.head['bip Spine1'].y else 'bip Spine': 1.0}
+        else:
+            down = (waist - y) / (waist - hem)
+            z = pelvis.z + waist_front + (hem_front - waist_front) * down
+            w = {'bip Pelvis': 1 - 0.8 * down, 'bip L Thigh': 0.4 * down, 'bip R Thigh': 0.4 * down}
+        return Vector((x, y, z + 0.006)), w, Vector((0, 0, 1))
+
+    out = []
+    n = (7, 4, 3)[lod]
+    for k in range(n):
+        a, b = (top + (hem + 0.02 - top) * i / n for i in (k, k + 1))
+        out += quad(point(-0.006, b), point(0.006, b), point(0.006, a), point(-0.006, a), fabric(0.45))
+    return out
+
+
+def palto(source, body_soup, lod):
+    """A winter coat to above the knee."""
+    waist = source.head['bip Spine'].y + 0.02
+    hem, girth = 0.6, (0.215, 0.165)
+    body_ = drape(source, trimmed(source, body_soup, 0.032, waist - 0.04))
+    coat_ = body_ + skirt(source, SKIRT_SEGMENTS[lod], waist, hem, girth, PLAIN, waist=(0.18, 0.13))
+    return coat_ + opening(source, body_, waist, hem, girth[1], 0.13, lod)
+
+
+def kamzul(source, body_soup, lod):
+    """A woman's long waistcoat, over a dress or a blouse."""
+    waist = source.head['bip Spine'].y + 0.02
+    armhole = source.head['bip L UpperArm'].x + 0.02
+    body_ = trimmed(source, body_soup, 0.03, waist - 0.04, PLAIN, -0.03, armhole)
+    return body_ + skirt(source, SKIRT_SEGMENTS[lod], waist, 0.66, (0.2, 0.155), PLAIN, waist=(0.178, 0.128)) \
+        + opening(source, body_, waist, 0.66, 0.155, 0.128, lod)
+
+
 def hood(source, body_soup, lod):
     """A hood lying on the back of a sweatshirt, what one sees of it from behind."""
     neck = source.head['bip Neck']
@@ -449,15 +511,18 @@ def hood(source, body_soup, lod):
 
 
 def apron(source, body_soup, lod):
-    """A trader's apron, tied at the waist: the front to above the knee, following the body and then hanging."""
+    """A trader's apron, tied at the waist: narrow, over the jacket at the top and along the thighs below."""
     pelvis, knee = source.head['bip Pelvis'].y, source.head['bip L Calf'].y
     waist = source.head['bip Spine'].y
-    front = lambda y: max((c[0].z for t in body_soup for c in t if abs(c[0].y - y) < 0.05 and abs(c[0].x) < 0.12),
+    front = lambda y: max((c[0].z for t in body_soup for c in t if abs(c[0].y - y) < 0.05 and abs(c[0].x) < 0.1),
                           default=0.1)
     # (height, half width, the bone that carries it)
-    rows = [(waist, 0.15, 'bip Spine'), (pelvis - 0.04, 0.17, 'bip Pelvis'), (knee + 0.07, 0.165, 'Thigh')]
-    zs = [front(y) + 0.03 for y, *_ in rows]
-    zs[2] = max(zs[1], zs[2])  # it hangs, it does not cling to the legs
+    rows = [(waist, 0.125, 'bip Spine'), (pelvis - 0.04, 0.14, 'bip Pelvis'),
+            ((pelvis + knee) / 2, 0.128, 'Thigh'), (knee + 0.06, 0.115, 'Thigh')]
+    # A jacket ends below the pelvis and stands 28 mm off the body; further down only the trousers are under it.
+    zs = [front(y) + gap for (y, *_), gap in zip(rows, (0.034, 0.034, 0.014, 0.014))]
+    for r in (2, 3):
+        zs[r] = max(zs[r], zs[r - 1] - 0.035)  # it falls, it does not wrap round under the belly
     n = (6, 4, 2)[lod]
 
     def point(r, i):
@@ -466,7 +531,7 @@ def apron(source, body_soup, lod):
         left = max(0.0, min(1.0, 0.5 + t * 0.8))
         w = {'bip L Thigh': 0.8 * left, 'bip R Thigh': 0.8 * (1 - left), 'bip Pelvis': 0.2} \
             if bone == 'Thigh' else {bone: 1.0}
-        return (Vector((t * wide, y, zs[r] - 0.05 * t * t)), w, Vector((t * 0.5, 0, 1)).normalized())
+        return (Vector((t * wide, y, zs[r] - 0.055 * t * t)), w, Vector((t * 0.7, 0, 1)).normalized())
 
     out = []
     for r in range(len(rows) - 1):
@@ -477,7 +542,7 @@ def apron(source, body_soup, lod):
 
 def jacket(source, body_soup, lod):
     """Kurtka: a padded winter jacket with its quilting."""
-    return trimmed(source, body_soup, 0.028, source.head['bip Pelvis'].y - 0.04, QUILT, 0.01)
+    return drape(source, trimmed(source, body_soup, 0.028, source.head['bip Pelvis'].y - 0.04, QUILT, 0.01))
 
 
 def vest(source, body_soup, lod):
@@ -493,22 +558,24 @@ def whitecoat(source, body_soup, lod):
         + skirt(source, SKIRT_SEGMENTS[lod], waist, 0.6, (0.205, 0.155), PLAIN)
 
 
-def hat(source, body_soup, segments):
-    """Telpak: a round fur or knitted hat in the colour of the person."""
+def hat(source, body_soup, segments, knit=False):
+    """Telpak, a round fur hat, or a knitted cap that lies close; in the colour of the person."""
     head = [c[0] for t in body_soup for c in t if max(c[3], key=c[3].get) == 'bip Head']
     top = max(p.y for p in head)
-    low = top - 0.085
+    low = top - (0.095 if knit else 0.08)
     band = [p for p in head if abs(p.y - low) < 0.035] or head
     hx = max(abs(p.x) for p in band)
     front, back = max(p.z for p in band), min(p.z for p in band)
     cz, hz = (front + back) / 2, (front - back) / 2
-    levels = [(low, 0.012), (low + 0.05, 0.03), (top + 0.02, 0.014), (top + 0.055, -0.04)]
+    # (height, how much of the head's girth): close over the crown when knitted, standing out when of fur
+    levels = [(low, 1.04), (low + 0.035, 1.05), (top - 0.018, 0.9), (top + 0.006, 0.58)] if knit \
+        else [(low, 1.08), (low + 0.04, 1.14), (top + 0.008, 1.02), (top + 0.028, 0.68)]
     w = {'bip Head': 1.0}
 
     def point(r, i):
-        y, out = levels[r]
+        y, k = levels[r]
         a = 2 * math.pi * i / segments
-        return (Vector((math.sin(a) * (hx + out), y, cz + math.cos(a) * (hz + out))), w,
+        return (Vector((math.sin(a) * (hx * k + 0.004), y, cz + math.cos(a) * (hz * k + 0.004))), w,
                 Vector((math.sin(a), 0.3 * r, math.cos(a))).normalized())
 
     result = []
@@ -517,7 +584,7 @@ def hat(source, body_soup, segments):
             result += quad(point(r, i), point(r, i + 1), point(r + 1, i + 1), point(r + 1, i),
                            fabric(1.15 if r == 0 else 0.95))
     up = Vector((0, 1, 0))
-    centre = (Vector((0, top + 0.065, cz)), w, up)
+    centre = (Vector((0, top + (0.018 if knit else 0.038), cz)), w, up)
     for i in range(segments):
         result.append([(p[0], up, fabric(0.95), p[1]) for p in (point(3, i), point(3, i + 1), centre)])
     return result
@@ -534,13 +601,14 @@ def bib(source, body_soup, lod):
     return shell(source, body_soup, {'bip Spine', 'bip Spine1', 'bip Pelvis'}, 0.014, keep=lambda p, tri: p.z > 0)
 
 
-def under(body_soup, hem):
-    """The body below a long garment: what the cloth hides is left out, so no knee comes through it."""
+def under(body_soup, hem, top=math.inf, side=math.inf):
+    """The body under a garment: what the cloth hides, from `hem` up to `top` and `side` from the middle, is left out,
+    so that no knee or sleeve comes through it."""
     hidden = TRUNK | {f'bip {s} {b}' for s in 'LR' for b in ('Thigh', 'Calf')}
     out = []
     for tri in body_soup:
         centre = sum((c[0] for c in tri), Vector()) / 3
-        covered = all(max(c[3], key=c[3].get) in hidden and c[0].y > hem for c in tri)
+        covered = all(max(c[3], key=c[3].get) in hidden and hem < c[0].y < top and abs(c[0].x) < side for c in tri)
         if not covered:
             out.append(tri)
     return out
@@ -694,6 +762,8 @@ def main():
             done |= {name: (retarget(man[1][name][0], man[0], rig), 0) for name in BORROWED}
         else:
             man = (rig, done)
+        # Only the names: the children stand their own way, whatever the grown-ups' ways of waiting are called.
+        done |= dict.fromkeys(('idle_back', 'idle_hip'), done['idle'])
         standing = done['idle'][0][0]
         done |= {name: (frames, 0) for name, frames in actions(rig, standing, FPS).items()}
         kept[body] = (base, rig, done, soups)
@@ -704,7 +774,10 @@ def main():
         scale = person['head']['bip Pelvis'].y / base.head['bip Pelvis'].y
         done = {name: (retarget(frames, rig, new), v * scale) for name, (frames, v) in done.items()
                 if name in files or name in BORROWED}
+        # Actions start from the source's pose, hands in front: from arms hanging straight some reach too far.
         standing = done['idle'][0][0]
+        # Waiting is ours: the source has one way of it, hands held in front.
+        done |= {name: (frames, 0) for name, frames in stands(new, FPS).items()}
         done |= {name: (frames, 0) for name, frames in actions(new, standing, FPS).items()}
         for lod in range(3):
             for name, lods in person['outfits'].items():
@@ -712,18 +785,32 @@ def main():
                 meshes[f'{body}_body{name}_{lod}'] = packed(soup_)
                 # Under the chapan and the white coat; women also have the one under the long dress.
                 meshes[f'{body}_body{name}_coat_{lod}'] = packed(soup_, keep=under(soup_, 0.62))
+                # Under a jacket the chest and the sleeves; under a waistcoat the chest only.
+                h = theirs_.head
+                meshes[f'{body}_body{name}_jacket_{lod}'] = packed(soup_, keep=under(
+                    soup_, h['bip Pelvis'].y - 0.02, side=h['bip L Hand'].x - 0.03))
+                meshes[f'{body}_body{name}_vest_{lod}'] = packed(soup_, keep=under(
+                    soup_, h['bip Spine'].y + 0.05, h['bip Neck'].y - 0.07, h['bip L UpperArm'].x - 0.02))
                 if body == 'f':
                     meshes[f'f_body{name}_long_{lod}'] = packed(soup_, keep=under(soup_, 0.36))
+            # Under a hat only the hair below its brim is drawn: sideburns, the nape, long hair down the back.
+            brim = max(c[0].y for t in person['bare'][lod] for c in t if max(c[3], key=c[3].get) == 'bip Head') - 0.085
             for name, hair in person['hair'].items():
                 meshes[f'{body}_hair{name}_{lod}'] = packed(hair[lod])
+                meshes[f'{body}_hair{name}_cut_{lod}'] = packed(
+                    hair[lod], keep=[t for t in hair[lod] if all(c[0].y < brim for c in t)])
             soup_ = person['base'][lod]
             head_ = person['bare'][lod] + person['hair']['_b'][lod]  # hats sit on the short hair
             doppi = cap(theirs_, person['bare'][lod], CAP_SEGMENTS[lod], lod < 2, crown=head_)
             layers = dict(doppi=doppi, chapan=coat(theirs_, soup_, lod),
                           hood=hood(theirs_, soup_, lod)) \
-                if body == 'm' else dict(romol=scarf(theirs_, soup_, lod), koylak=dress(theirs_, soup_, lod))
+                if body == 'm' else dict(romol=scarf(theirs_, soup_, lod), koylak=dress(theirs_, soup_, lod),
+                                         kamzul=kamzul(theirs_, soup_, lod))
             # Worn by men and women alike.
-            layers |= dict(kurtka=jacket(theirs_, soup_, lod), telpak=hat(theirs_, head_, CAP_SEGMENTS[lod]),
+            # Under a hat no hair is drawn: it is fitted to the bare head, or it floats.
+            layers |= dict(kurtka=jacket(theirs_, soup_, lod), palto=palto(theirs_, soup_, lod),
+                           telpak=hat(theirs_, person['bare'][lod], CAP_SEGMENTS[lod]),
+                           shapka=hat(theirs_, person['bare'][lod], CAP_SEGMENTS[lod], knit=True),
                            nimcha=vest(theirs_, soup_, lod), xalat=whitecoat(theirs_, soup_, lod),
                            apron=apron(theirs_, soup_, lod))
             for layer, g in layers.items():
@@ -758,9 +845,9 @@ def main():
         half += struct.pack(f'<{len(line)}e', *line)
     assert len(rows) <= 4096, f'{len(rows)} animation rows do not fit a texture every phone can read'
     # A new number with every change: the game in use goes on reading the file its registry names.
-    path = out / 'people-3.glb'
+    path = out / 'people-4.glb'
     write_glb(path, meshes, half, dict(version=1, fps=FPS, bones=len(BONES), width=width, rows=len(rows), clips=clips))
-    picture = out / 'people-3.ktx2'
+    picture = out / 'people-4.ktx2'
     atlas.save(assets / 'atlas.png')
     subprocess.run(['node', str(REPO / 'pipeline' / 'people' / 'atlas.mjs'), str(assets / 'atlas.png'), str(picture)],
                    check=True)

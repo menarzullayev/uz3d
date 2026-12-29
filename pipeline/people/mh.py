@@ -3,6 +3,8 @@
 Each is posed into the bind pose of the source skeleton, so that the animations and the clothing layers of build.py
 fit it unchanged. Their pictures go into one atlas.
 """
+import math
+import sys
 from pathlib import Path
 
 import addon_utils
@@ -11,35 +13,53 @@ import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
-SIDE, BIG, SMALL = 2048, 512, 256  # the atlas; skin and clothes take a BIG square of it, small things a SMALL one
+# The atlas, its width and height; skin and clothes take a BIG square of it, small things a SMALL one.
+WIDE, HIGH, BIG, SMALL = 2048, 3072, 512, 256
 MEAN = 204  # what the typical pixel of a picture to be dyed becomes; `SHADE` makes up for it
 SHADE = 255 / MEAN
 # (age, weight, muscle, asian share): one shape for every outfit of a body, so that they share its joints.
 SHAPE = {'m': (1.0, 0.5, 0.52, 0.55, 0.45), 'f': (0.0, 0.48, 0.45, 0.42, 0.45)}  # gender first
 PROXY = {'m': 'male1591', 'f': 'female1605'}
-# Outfit -> (skin, clothes with what becomes of their colour, shoes). 'dye': the person's own top and bottom colour.
+# Outfit -> (skin, clothes with what becomes of their colour, shoes, the shape of the face). Each is a face of its own.
+# 'dye': the person's own top and bottom colour.
 OUTFITS = {
     'm': {
-        '': ('young_asian_male', ('male_casualsuit05', 'keep'), 'shoes01'),  # a jacket and jeans
-        '_b': ('young_asian_male', ('male_casualsuit01', 'dye'), 'shoes04'),  # a shirt
-        '_c': ('old_asian_male', ('male_elegantsuit01', 'keep'), 'shoes04'),  # an old man's suit
-        '_d': ('young_asian_male', ('male_casualsuit06', 'dye'), 'shoes05'),  # a T-shirt
-        '_e': ('young_asian_male', ('male_casualsuit02', 'dye'), 'shoes06'),  # long sleeves: hoodie, sportswear
+        '': ('young_asian_male', ('male_casualsuit05', 'dye'), 'shoes01', {}),  # a jacket and jeans
+        '_b': ('young_caucasian_male', ('male_casualsuit01', 'dye'), 'shoes04',  # a shirt
+               {'head/head-square': 0.5, 'nose/nose-scale-horiz-incr': 0.6}),
+        '_c': ('old_asian_male', ('male_elegantsuit01', 'keep'), 'shoes04',  # an old man's suit
+               {'chin/chin-width-incr': 0.4}),
+        '_d': ('young_asian_male', ('male_casualsuit06', 'dye'), 'shoes05',  # a T-shirt
+               {'head/head-round': 0.6, 'cheek/l-cheek-bones-incr': 0.6, 'cheek/r-cheek-bones-incr': 0.6}),
+        '_e': ('middleage_asian_male', ('male_casualsuit02', 'dye'), 'shoes06',  # long sleeves: hoodie, sportswear
+               {'head/head-oval': 0.6, 'mouth/mouth-scale-horiz-incr': 0.5}),
     },
     'f': {
-        '': ('young_asian_female', ('female_elegantsuit01', 'dye'), 'shoes04'),  # a blouse and a skirt
-        '_b': ('young_caucasian_female', ('female_casualsuit01', 'dye'), 'shoes05'),  # a T-shirt and jeans
+        '': ('young_asian_female', ('female_elegantsuit01', 'dye'), 'shoes04',  # a blouse and a skirt
+             {'head/head-oval': 0.4}),
+        '_b': ('young_caucasian_female', ('female_casualsuit01', 'dye'), 'shoes05',  # a T-shirt and jeans
+               {'head/head-round': 0.6, 'nose/nose-scale-horiz-decr': 0.5}),
+        '_c': ('middleage_asian_female', ('male_casualsuit02', 'dye'), 'shoes04',  # in their middle years, in a sweater
+               {'cheek/l-cheek-bones-incr': 0.6, 'cheek/r-cheek-bones-incr': 0.6, 'mouth/mouth-scale-horiz-incr': 0.4}),
+        '_d': ('old_asian_female', ('female_sportsuit01', 'dye'), 'shoes05',  # an old woman, seen in a long dress
+               {'head/head-square': 0.3, 'chin/chin-width-decr': 0.5}),
     },
 }
+# Calm and a little friendly: as they come, the lips' corners and the brows hang and everybody looks cross.
+MOOD = {'mouth/mouth-angles-up': 0.7, 'expression/units/asian/mouth-corner-puller': 0.25,
+        'eyebrows/eyebrows-trans-up': 0.4}
 # The add-on's own mark on its T-shirts, painted out: (left, top, right, bottom) of the picture, 0..1.
 MARKS = {
     'male_casualsuit02': [(0.49, 0.10, 0.63, 0.235)],
     'male_casualsuit06': [(0.19, 0.11, 0.30, 0.175), (0.44, 0.115, 0.63, 0.205), (0.72, 0.145, 0.77, 0.185)],
     'female_casualsuit01': [(0.695, 0.15, 0.875, 0.32)],
 }
-HAIR = {'m': {'': 'short02', '_b': 'short04'}, 'f': {'': 'ponytail01', '_b': 'braid01'}}
+HAIR = {'m': {'': 'short02', '_b': 'short04', '_c': 'short01', '_d': 'short03'},
+        'f': {'': 'ponytail01', '_b': 'braid01', '_c': 'bob01', '_d': 'long01'}}
 # How far from the bare skin the clothing layers of build.py are laid, over whatever is worn under them.
 THICKNESS = 0.012
+# A collar lies no farther from the neck than this.
+COLLAR = 0.012
 # Triangles of a part at each level of detail, about. 0 = left out.
 MOST = {
     'skin': (3000, 480, 70),
@@ -89,29 +109,29 @@ def from_gltf(v):
 
 class Atlas:
     def __init__(self):
-        self.pixels = np.ones((SIDE, SIDE, 4), np.float32)  # bottom row first, as Blender has it
+        self.pixels = np.ones((HIGH, WIDE, 4), np.float32)  # bottom row first, as Blender has it
         self.cells = {}  # (file, treatment) -> (x, y from the top, size)
         self.big = self.small = 0
         self.white = self.uv(self.take(SMALL), 0.5, 0.5)
 
     def take(self, size):
         """BIG squares are filled from the top left, SMALL ones four to a BIG square from the bottom right."""
-        across = SIDE // BIG
+        across, down = WIDE // BIG, HIGH // BIG
         if size == BIG:
             at, self.big = self.big, self.big + 1
             cell = (at % across * BIG, at // across * BIG, BIG)
         else:
             at, self.small = self.small, self.small + 1
-            host = across * across - 1 - at // 4
+            host = across * down - 1 - at // 4
             cell = (host % across * BIG + at % 2 * SMALL, host // across * BIG + at % 4 // 2 * SMALL, SMALL)
-        assert self.big + (self.small + 3) // 4 <= across * across, 'the atlas is full'
+        assert self.big + (self.small + 3) // 4 <= across * down, 'the atlas is full'
         return cell
 
     def uv(self, cell, u, v):
         """From a picture's own coordinates (v up) to the atlas's, as glTF writes them (v down)."""
         x, y, size = cell
         inner = lambda t: 1 + min(1.0, max(0.0, t)) * (size - 2)
-        return ((x + inner(u)) / SIDE, (y + inner(1 - v)) / SIDE)
+        return ((x + inner(u)) / WIDE, (y + inner(1 - v)) / HIGH)
 
     def add(self, path, treatment, size=BIG, bold=1.0, erase=()):
         """'keep': as painted; 'skin': its typical tone becomes MEAN, to take any tone; 'dye': its light and dark
@@ -140,12 +160,12 @@ class Atlas:
             px[..., 3] = np.clip(px[..., 3] * bold, 0, 1)
             if not solid.all():  # the colour under the see-through parts shows at a distance: the middle one
                 px[~solid, :3] = np.median(px[solid][:, :3], axis=0)
-            self.pixels[SIDE - y - size:SIDE - y, x:x + size] = px
+            self.pixels[HIGH - y - size:HIGH - y, x:x + size] = px
             self.cells[key] = cell
         return self.cells[key]
 
     def save(self, path):
-        img = bpy.data.images.new('atlas', SIDE, SIDE, alpha=True)
+        img = bpy.data.images.new('atlas', WIDE, HIGH, alpha=True)
         img.pixels.foreach_set(self.pixels.ravel())
         img.filepath_raw, img.file_format = str(path), 'PNG'
         img.save()
@@ -164,7 +184,7 @@ def asset(data, *folder):
     return str(next(f for f in data.joinpath(*folder).iterdir() if f.suffix in ('.mhclo', '.proxy')))
 
 
-def create(data, body, skin, clothes, shoes, hair):
+def create(data, body, skin, clothes, shoes, hair, face):
     """One person in Blender: {part: object} and the skeleton. The add-on's helper mesh is left behind."""
     from bl_ext.user_default.mpfb.services.humanservice import HumanService
     from bl_ext.user_default.mpfb.services.targetservice import TargetService
@@ -174,6 +194,9 @@ def create(data, body, skin, clothes, shoes, hair):
     macro.update(gender=gender, age=age, weight=weight, muscle=muscle)
     macro['race'].update(asian=asian, caucasian=1 - asian, african=0.0)
     base = HumanService.create_human(macro_detail_dict=macro, feet_on_ground=True)
+    targets = Path(sys.modules[TargetService.__module__].__file__).parents[1] / 'data' / 'targets'
+    for name, weight_ in (face | MOOD).items():  # before anything is fitted to the face
+        TargetService.load_target(base, str(targets / f'{name}.target.gz'), weight=weight_)
     rig = HumanService.add_builtin_rig(base, 'game_engine')
     HumanService.set_character_skin(str(next((data / 'skins' / skin).glob('*.mhmat'))), base, skin_type='GAMEENGINE',
                                     material_instances=False)
@@ -202,6 +225,35 @@ def conform(rig, source_head):
         turn = (local.inverted() @ turn.to_3x3() @ local).to_4x4()
         pose.matrix = type(turn).Translation(head) @ turn @ type(turn).Translation(-head) @ pose.matrix
     bpy.context.view_layer.update()
+
+
+def aim(rig, bone, want):
+    """Turns a bone about its head until it points along `want` (world)."""
+    bpy.context.view_layer.update()
+    pose = rig.pose.bones[bone]
+    local = rig.matrix_world.to_3x3()
+    have = (local @ (pose.tail - pose.head)).normalized()
+    turn = (local.inverted() @ have.rotation_difference(want.normalized()).to_matrix() @ local).to_4x4()
+    head = pose.head.copy()
+    pose.matrix = type(turn).Translation(head) @ turn @ type(turn).Translation(-head) @ pose.matrix
+    bpy.context.view_layer.update()
+
+
+def relax(rig):
+    """A hand at rest: the fingers side by side and a little curled. As the add-on makes it, they are spread."""
+    at = lambda name: rig.matrix_world @ rig.pose.bones[name].head
+    for s in ('l', 'r'):
+        hand = at(f'hand_{s}')
+        along = (at(f'middle_01_{s}') - hand).normalized()
+        across = at(f'index_01_{s}') - at(f'pinky_01_{s}')  # towards the thumb's side
+        palm = along.cross(across).normalized()
+        if (at(f'thumb_02_{s}') - hand).dot(palm) < 0:  # the thumb lies on the palm's side of the hand
+            palm = -palm
+        for finger in FINGERS[1:]:
+            for k, curl in enumerate((0.25, 0.65, 0.95), start=1):  # radians from the line of the hand
+                aim(rig, f'{finger}_0{k}_{s}', along * math.cos(curl) + palm * math.sin(curl))
+        for k in (1, 2, 3):
+            aim(rig, f'thumb_0{k}_{s}', along * 0.85 + across.normalized() * 0.3 + palm * 0.35)
 
 
 def posed(obj):
@@ -254,6 +306,17 @@ def uncover(skin, over):
     bmesh.ops.delete(bm, geom=gone, context='FACES')
     bm.to_mesh(skin.data)
     bm.free()
+
+
+def tuck(clothes, skin, neck):
+    """Lays the collar close to the skin: standing out, it comes through a jacket worn over it in pieces."""
+    skin.data.calc_loop_triangles()
+    tree = BVHTree.FromPolygons([v.co for v in skin.data.vertices], [t.vertices for t in skin.data.loop_triangles])
+    for v in clothes.data.vertices:
+        if v.co.z > neck.z - 0.08 and (v.co.xy - neck.xy).length < 0.16:
+            at, normal, _, far = tree.find_nearest(v.co)
+            if far > COLLAR and (v.co - at).dot(normal) > 0:
+                v.co = at + (v.co - at).normalized() * COLLAR
 
 
 def halves(obj, waist):
@@ -315,12 +378,13 @@ def build(data, source_head, regions):
         out[body] = {'outfits': {}, 'hair': {}}
         # Each outfit brings one of the hairstyles, the last one over again if there are fewer.
         styles = list(HAIR[body].items())
-        for k, (name, (skin, (clothes, treatment), shoes)) in enumerate(outfits.items()):
+        for k, (name, (skin, (clothes, treatment), shoes, face)) in enumerate(outfits.items()):
             style, hair = styles[min(k, len(styles) - 1)]
             bpy.ops.wm.read_factory_settings(use_empty=True)
             addon_utils.enable('bl_ext.user_default.mpfb', default_set=True)
-            parts, rig = create(data, body, skin, clothes, shoes, hair)
+            parts, rig = create(data, body, skin, clothes, shoes, hair, face)
             conform(rig, source_head[body])
+            relax(rig)
             parts = {part: posed(o) for part, o in parts.items()}
             head = {our: to_gltf(rig.matrix_world @ rig.pose.bones[theirs].head) for our, theirs in JOINTS.items()}
             head['bip'] = head['_rootJoint'] = Vector()
@@ -333,6 +397,7 @@ def build(data, source_head, regions):
                     bpy.data.objects.remove(cut)
                     out[body]['bare'].append(bare)
                     out[body]['base'].append([[(p + n * THICKNESS, n, c, w, at) for p, n, c, w, at in t] for t in bare])
+            tuck(parts['clothes'], parts['skin'], from_gltf(head['bip Neck']))
             uncover(parts['skin'], [parts['clothes'], parts['shoes']])
             cells = dict(
                 skin=(atlas.add(picture(data, f'skins/{skin}'), 'skin'), lambda v: dyed('skin')),
