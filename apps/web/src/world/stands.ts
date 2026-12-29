@@ -235,7 +235,8 @@ export function startStands(ctx: Ctx, city: CityIndex, assets: string) {
     for (const list of near.values())
       for (const [d, stand] of list) {
         const [code, fit] = pick(stand.code, d, far, quality.tier === 'low');
-        const levels = kinds.get(code);
+        // The plain counter stands in for goods whose own model is not there.
+        const levels = kinds.get(code) ?? kinds.get(kindOf(code));
         const level = levels?.[Math.min(levels.length - 1, fit)];
         // Its model may still be on the way.
         if (!level) continue;
