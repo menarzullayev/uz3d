@@ -13,4 +13,5 @@ export * from './reward.ts';
 export * from './roads.ts';
 export * from './shop.ts';
 export * from './social.ts';
+export * from './street-race.ts';
 export * from './taxi.ts';
