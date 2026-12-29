@@ -34,10 +34,11 @@ test('the props of a tile are read beside its lamps, and the nearest of each kin
   assert.equal(kept.length, 24);
   assert.equal(kept[0][0], 1);
   const rows = many.map((s) => ({ ...s, code: 'prop-bazaar-row-3', x: s.x % 30 }));
-  // Counters of every goods are one kind, and 120 of them at most are drawn.
+  // Counters of every goods are one kind, and a weak phone draws 120 of them at most.
   const two = [...rows, ...rows, ...rows].map((r, i) => (i % 2 ? r : { ...r, code: 'prop-bazaar-row-2' }));
   assert.equal(two.length, 120);
-  assert.equal(nearby([...two, ...two], 0, 0, 100).get('prop-bazaar-row')!.length, 120);
+  assert.equal(nearby([...two, ...two], 0, 0, 100).get('prop-bazaar-row')!.length, 240);
+  assert.equal(nearby([...two, ...two], 0, 0, 100, true).get('prop-bazaar-row')!.length, 120);
   // Own goods near by, one plain model from there on; a weak phone only the plain one.
   assert.deepEqual(pick('prop-bazaar-row-2', 10, 300, false), ['prop-bazaar-row-2', 0]);
   assert.deepEqual(pick('prop-bazaar-row-2', 35, 300, false), ['prop-bazaar-row', 1]);

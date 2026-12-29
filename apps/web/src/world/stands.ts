@@ -47,10 +47,11 @@ const FAR = { low: 150, mid: 220, high: 300 } as const;
 const COUNTER = 'prop-bazaar-row';
 const kindOf = (code: string) => (code.startsWith(COUNTER) ? COUNTER : code);
 /**
- * As many of one kind as are drawn at once: poles line every side street, counters fill a bazaar's square, the others
- * stand here and there.
+ * As many of one kind as are drawn at once: poles line every side street, counters fill a bazaar's square (120 of each
+ * of the four goods, fewer on a weak phone), the others stand here and there.
  */
-const most = (code: string) => (code === POST ? 600 : code === 'prop-power-2' ? 160 : code === COUNTER ? 120 : 24);
+const most = (code: string, weak = false) =>
+  code === POST ? 600 : code === 'prop-power-2' ? 160 : kindOf(code) === COUNTER ? (weak ? 120 : 480) : 24;
 
 /**
  * Which model draws a stand `d` metres off, and which of its levels (0 is the finest). A counter shows its own goods,
@@ -88,7 +89,7 @@ export function standsOf(root: THREE.Object3D, x0: number, z0: number) {
 }
 
 /** For every kind the nearest within `far` of a point, each with its distance, as many as are drawn at once. */
-export function nearby(stands: Iterable<Stand>, x: number, z: number, far: number) {
+export function nearby(stands: Iterable<Stand>, x: number, z: number, far: number, weak = false) {
   const out = new Map<string, [number, Stand][]>();
   for (const stand of stands) {
     const d = Math.hypot(stand.x - x, stand.z - z);
@@ -98,7 +99,7 @@ export function nearby(stands: Iterable<Stand>, x: number, z: number, far: numbe
     if (list) list.push([d, stand]);
     else out.set(kind, [[d, stand]]);
   }
-  for (const [code, list] of out) out.set(code, list.sort((a, b) => a[0] - b[0]).slice(0, most(code)));
+  for (const [code, list] of out) out.set(code, list.sort((a, b) => a[0] - b[0]).slice(0, most(code, weak)));
   return out;
 }
 
@@ -138,7 +139,10 @@ export function startStands(ctx: Ctx, city: CityIndex, assets: string) {
   let stale = false;
   // For who puts something beside them (people: a seller at a stall).
   ctx.provide('stands', {
-    near: (x, z, r) => [...nearby([...tiles.values()].flat(), x, z, r).values()].flat().map(([, stand]) => stand),
+    near: (x, z, r) =>
+      [...nearby([...tiles.values()].flat(), x, z, r, quality.tier === 'low').values()]
+        .flat()
+        .map(([, stand]) => stand),
   });
 
   async function model(code: string, entry: AssetEntry) {
@@ -226,7 +230,7 @@ export function startStands(ctx: Ctx, city: CityIndex, assets: string) {
     if (!stale && Math.hypot(x - last.x, z - last.y) < 4) return;
     stale = false;
     last.set(x, z);
-    const near = nearby([...tiles.values()].flat(), x, z, far);
+    const near = nearby([...tiles.values()].flat(), x, z, far, quality.tier === 'low');
     for (const levels of kinds.values()) for (const { mesh } of levels) mesh.count = 0;
     for (const list of near.values())
       for (const [d, stand] of list) {
