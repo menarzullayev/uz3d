@@ -499,8 +499,11 @@ export function floating(landmarks: Set<string>, buildings: Building[]): string[
       const [x, z] = centroid(b.rings[0]);
       return outlines.has(b.rings[0].join()) || under.some((u) => contains(u.rings, x, z));
     })
-    .map((b) => b.id.split('.')[0]);
+    .map((b) => b.id);
 }
+
+/** Whether a landmark stands in for this building: for all of it (`r12`), or for one of its pieces (`r12.1`). */
+const standsFor = (landmarks: Set<string>, b: Building) => landmarks.has(b.id) || landmarks.has(b.id.split('.')[0]);
 
 /** Metres from a landmark's edge within which no playground is put. */
 const APART = 60;
@@ -675,7 +678,7 @@ async function main() {
     buildings: walledIn,
     walls: yardPieces,
     // What is stood against a wall needs the wall drawn: a landmark draws its own.
-    faces: buildings.filter((b) => !landmarks.has(b.id.split('.')[0])),
+    faces: buildings.filter((b) => !standsFor(landmarks, b)),
     areas: [...keeping.areas, ...flat.areas.filter((a) => a.kind === 'pitch').map((a) => a.rings)],
     roofs: canopies.map((b) => b.rings),
     spots: [...keeping.spots, ...[...feet.values()].flat().map(([x, z]): [number, number, number] => [x, z, 0.4])],
@@ -708,7 +711,7 @@ async function main() {
     for (const b of buildings) {
       const size = Math.abs(area(b.rings[0]));
       // `r5.1` is one part of relation r5: the entry names the relation.
-      if (landmarks.has(b.id.split('.')[0]) || !shown(level, size, b.height)) continue;
+      if (standsFor(landmarks, b) || !shown(level, size, b.height)) continue;
       const key = tileKey(tileAt(...centroid(b.rings[0]), level));
       const bucket = byTile.get(key);
       if (bucket) bucket.push(b);
@@ -875,7 +878,7 @@ async function main() {
   // One file for the whole city, outside the index: a client that does not know it, or an older city, has no signs.
   const signs = hang(
     flat.shops ?? [],
-    buildings.filter((b) => !landmarks.has(b.id.split('.')[0]) && b.kind !== 'canopy'),
+    buildings.filter((b) => !standsFor(landmarks, b) && b.kind !== 'canopy'),
     roads.filter((r) => !r.bridge && !r.tunnel).map((r) => r.line),
     (x, z) => meshHeight(grid, 0, x, z),
   );

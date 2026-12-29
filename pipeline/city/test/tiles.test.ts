@@ -167,8 +167,11 @@ test('a part floating over a replaced building goes with it, one on the ground o
     { id: 'w2', from: 12, rings: at(0) },
     { id: 'w3', from: 0, rings: at(0) },
     { id: 'w4', from: 12, rings: at(100) },
+    // Of a building in pieces only the piece that is over the replaced one goes.
+    { id: 'r5.0', from: 0, rings: at(100) },
+    { id: 'r5.1', from: 12, rings: at(0) },
   ] as Parameters<typeof floating>[1];
-  assert.deepEqual(floating(new Set(['w1']), buildings), ['w2']);
+  assert.deepEqual(floating(new Set(['w1']), buildings), ['w2', 'r5.1']);
 });
 
 test('an id that no building of the city has is named', () => {
