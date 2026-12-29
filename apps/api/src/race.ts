@@ -6,17 +6,27 @@ import { Current, type Session, SessionGuard, today } from './auth.ts';
 import { Db } from './db.ts';
 import { Limit } from './limit.ts';
 
-const TRACK = z.string().min(1).max(40);
+const TRACK = z
+  .string()
+  .min(1)
+  .max(40)
+  .refine((s) => !s.includes('\0'));
 const PERIOD = z.enum(['week', 'all']).default('all');
 const WHO = z.enum(['record', 'me']).default('record');
 /** The `period` of this week's best times: the Monday of the week in Tashkent. */
 export const WEEK = sql<string>`'w:' || to_char(date_trunc('week', now() at time zone 'Asia/Tashkent'), 'YYYY-MM-DD')`;
-/** Who is under a ban or a suspension is not in the ranking while it lasts. */
+/** Who is banned or suspended is not in the ranking while it lasts. */
 const unbanned = sql<boolean>`a.state in ('guest', 'active') and not exists (select from social.sanction s
-  where s.account_id = a.id and s.revoked_at is null and s.kind <> 'warning' and s.active @> now())`;
-/** A name is shown of a grown-up who has signed in, and of nobody else. */
-const shownName = sql<string | null>`case when exists (select from iam.identity i where i.account_id = a.id)
-  and (a.age_mode = 'adult' or extract(year from age(${today}, a.birth_date)) >= 18) then pr.display_name end`;
+  where s.account_id = a.id and s.revoked_at is null and s.kind in ('suspension', 'permanent_ban') and s.active @> now())`;
+/**
+ * Who others may see: a grown-up who has signed in, and nobody else. A guest or a teenager with no name but an exact
+ * time would be known again by it on every visit; a free account could fill the ranking.
+ */
+const shown = sql<boolean>`exists (select from iam.identity i where i.account_id = a.id)
+  and (a.age_mode = 'adult' or extract(year from age(${today}, a.birth_date)) >= 18)`;
+/** Neither of the two has blocked the other: the game hides their names from each other, so the ranking does too. */
+const apart = (me: string) => sql<boolean>`not exists (select from iam.block k
+  where (k.account_id = a.id and k.blocked_id = ${me}) or (k.account_id = ${me} and k.blocked_id = a.id))`;
 
 @Controller('race')
 @UseGuards(SessionGuard)
@@ -48,7 +58,9 @@ export class RaceController {
   async top(@Current() s: Session, @Param('track') track: string, @Query('period') period?: string) {
     const q = this.read(z.object({ track: TRACK, period: PERIOD }), { track, period }, s.account);
     const list = await this.times(q.track, q.period)
-      .select([shownName.as('name'), 'b.time_ms as ms'])
+      .where(shown)
+      .where(apart(s.account))
+      .select(['pr.display_name as name', 'b.time_ms as ms'])
       .orderBy('b.time_ms')
       .orderBy('b.updated_at')
       .limit(20)
@@ -59,6 +71,7 @@ export class RaceController {
       .executeTakeFirst();
     if (!mine) return { list };
     const ahead = await this.times(q.track, q.period)
+      .where(shown)
       .select(sql<string>`count(*)`.as('n'))
       .where('b.time_ms', '<', mine.ms)
       .executeTakeFirstOrThrow();
@@ -75,7 +88,7 @@ export class RaceController {
       .orderBy('b.time_ms')
       .orderBy('b.updated_at')
       .limit(1);
-    if (q.who === 'me') found = found.where('a.id', '=', s.account);
+    found = q.who === 'me' ? found.where('a.id', '=', s.account) : found.where(shown).where(apart(s.account));
     const ghost = await found.executeTakeFirst();
     if (!ghost) throw new NotFoundException('no ghost yet');
     return { ms: ghost.ms, hz: 5, data: ghost.data };

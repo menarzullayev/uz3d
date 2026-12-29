@@ -15,7 +15,9 @@ export function raceStore(url: string) {
     const known = ids.get(t.code);
     if (known) return known;
     const path = { type: 'LineString', coordinates: t.gates.map((g) => [...Object.values(toLonLat(g.x, g.z)), g.y]) };
-    const length = t.gates.slice(1).reduce((m, g, i) => m + Math.hypot(g.x - t.gates[i]!.x, g.z - t.gates[i]!.z), 0);
+    // of one lap: a circuit comes back to its start
+    const way = t.kind === 'circuit' ? [...t.gates, t.gates[0]!] : t.gates;
+    const length = way.slice(1).reduce((m, g, i) => m + Math.hypot(g.x - way[i]!.x, g.z - way[i]!.z), 0);
     const { rows } = await pool.query(
       `insert into game.race_track (code, name, kind, path, length_m)
        values ($1, jsonb_build_object('uz', $1::text), $2, st_geomfromgeojson($3), $4)

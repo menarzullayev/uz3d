@@ -9428,6 +9428,7 @@ create index on game.replay (race_entry_id);
 create index on game.replay (file_id);
 create index on game.best_time (player_id);
 create index on game.best_time (replay_id);
+create index on game.best_time (track_id, period, time_ms);
 create index on game.job_order (player_id);
 create index on game.job_order (service_id);
 create index on game.job_order (passenger_id);

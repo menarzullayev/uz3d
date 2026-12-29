@@ -379,6 +379,7 @@ table best_time | Eng yaxshi vaqtlar
   replay_id >? game.replay
   ghost text | Shu o'tishda bosib o'tilgan yo'l, arvoh uchun siqilgan (packages/core ghost.ts)
   uk(track_id,player_id,period)
+  ix(track_id,period,time_ms)
   ck(octet_length(ghost) <= 65536)
 table taxi_service | Taksi xizmati va klassi
   code text! uk

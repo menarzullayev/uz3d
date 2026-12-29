@@ -92,20 +92,32 @@ test('names of grown-ups who signed in alone, nobody under a ban, ghosts, export
   const [{ name }] = await rows('select display_name name from iam.profile where account_id = $1', [grown.account]);
 
   const top = await get('/race/loop/top', guest);
-  assert.deepEqual(top.body, {
-    list: [
-      { name: null, ms: 61_000 },
-      { name, ms: 62_000 },
-      { name: null, ms: 64_000 },
-    ],
-    me: { place: 3, ms: 64_000 },
+  // a teenager or a guest is in nobody's list: an exact time would be enough to know them again
+  assert.deepEqual(top.body, { list: [{ name, ms: 62_000 }], me: { place: 2, ms: 64_000 } });
+  assert.deepEqual((await get('/race/loop/top', teen)).body, {
+    list: [{ name, ms: 62_000 }],
+    me: { place: 1, ms: 61_000 },
   });
   assert.deepEqual((await get('/race/loop/top?period=week', guest)).body, { list: [{ name, ms: 63_000 }] });
   assert.deepEqual((await get('/race/none/top', guest)).body, { list: [] });
 
-  assert.deepEqual((await get('/race/loop/ghost', guest)).body, { ms: 61_000, hz: 5, data: 'ghost of 61000' });
+  assert.deepEqual((await get('/race/loop/ghost', guest)).body, { ms: 62_000, hz: 5, data: 'ghost of 62000' });
+  assert.deepEqual((await get('/race/loop/ghost?who=me', guest)).body, { ms: 64_000, hz: 5, data: 'ghost of 64000' });
   assert.deepEqual((await get('/race/loop/ghost?who=me', grown)).body, { ms: 62_000, hz: 5, data: 'ghost of 62000' });
   assert.equal((await get('/race/none/ghost', guest)).status, 404);
+  assert.equal((await get('/race/%00/top', guest)).status, 400);
+  // a mute is no ban: the ranking stays; a block hides each from the other
+  const sanction = (kind) =>
+    db.query(
+      `insert into social.sanction (account_id, kind, reason, active)
+       values ($1, $2, '{"uz":"x"}', tstzrange(now() - interval '1 hour', null))`,
+      [grown.account, kind],
+    );
+  await sanction('text_mute');
+  assert.equal((await get('/race/loop/top', guest)).body.list.length, 1);
+  await db.query('insert into iam.block (account_id, blocked_id) values ($1, $2)', [grown.account, guest.account]);
+  assert.deepEqual((await get('/race/loop/top', guest)).body.list, []);
+  assert.equal((await get('/race/loop/ghost', guest)).status, 404);
   assert.equal((await get('/race/loop/top?period=year', guest)).status, 400);
   assert.equal((await get(`/race/${'x'.repeat(41)}/top`, guest)).status, 400);
   assert.equal((await get('/race/loop/top')).status, 401);
