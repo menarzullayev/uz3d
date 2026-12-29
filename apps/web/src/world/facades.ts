@@ -139,6 +139,17 @@ const BODY = `
     colour *= 1.0 + 0.35 * slab(wall, vec2(wall.x, 0.57), vec2(1.0, 0.025), px) * mid;
   }
 #ifdef STANDARD
+  // A greenhouse, told by the colour pipeline/city gives its walls: clouded panes in a thin frame, lit a little inside.
+  if (style < 0.5 && all(lessThan(abs(paint - vec3(0.631, 0.812, 0.753)), vec3(0.004)))) {
+    vec2 cell = wall / vec2(0.9, 1.5), e = abs(fract(cell) - 0.5);
+    float bar = max(smoothstep(0.47 - px, 0.47 + px, e.x), smoothstep(0.48 - px, 0.48 + px, e.y)) * mid;
+    float milk = wallDice(floor(cell) + building);
+    colour = mix(paint * (0.4 + 0.25 * milk + 0.15 * (1.0 - fract(cell.y))), vec3(0.5, 0.53, 0.52), bar);
+    glass = 0.45 * (1.0 - bar);
+    glow = vec3(1.0, 0.82, 0.55) * 0.14 * (0.6 + 0.8 * milk) * (1.0 - bar);
+  }
+#endif
+#ifdef STANDARD
   if (built && style != TOWER && style != OFFICE && style != INDUSTRIAL && style != WORSHIP && vUv.y >= 0.0) {
     vec2 spot = vec2((bay.x - 0.5) * 3.0, bay.y * 3.0); // metres from the middle of the bay's floor
     // A sill under each window, and the shadow under the sill.
