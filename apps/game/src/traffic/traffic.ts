@@ -777,7 +777,13 @@ export class Traffic {
       crossed = false;
     for (let d = car.odo + radius; d < upTo + 1; d += STEP) {
       const [x, y, z] = this.point(car, d);
-      if (this.bodies.hit(x, y, z, radius, car)) blocked = true;
+      // One driving through another way is crossing traffic like any other: the road ahead is full where somebody
+      // stands there or drives the same way. Held back by that, a car waiting to turn off would never say it waits.
+      const there = this.bodies.hit(x, y, z, radius, car);
+      if (there) {
+        if (there.speed < 1 || Math.cos(there.yaw - car.yaw) > 0.7) blocked = true;
+        else crossed = true;
+      }
       const other = this.claims.hit(x, y, z, radius, car);
       // Somebody who has waited longer goes first.
       const first = this.wants.hit(x, y, z, radius, car);
