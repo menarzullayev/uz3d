@@ -1861,3 +1861,23 @@ dialog.photo .uz-btn {
   justify-content: center;
   min-height: 44px;
 }
+
+/* the clip (clip.ts): the photographer's window; while the cameras run only its foot, then the video over black */
+dialog.clip > video {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  object-fit: contain;
+  background: #000;
+}
+
+dialog.clip p {
+  margin: 0;
+  align-self: center;
+}
+
+dialog.clip progress {
+  align-self: center;
+  width: 100%;
+  accent-color: var(--uz-accent);
+}
