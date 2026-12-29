@@ -3,6 +3,7 @@
 import { type AssetEntry, type CityIndex, drawPath, parseTileKey, tileBounds, tileKey } from '@uz3d/core';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Ctx } from '../engine/feature.ts';
 import { createLibrary } from '../landmarks/library.ts';
 import { wind } from '../landmarks/wind.ts';
@@ -25,6 +26,23 @@ const MARGIN = (25 * Math.PI) / 180;
 /** The camera has turned enough for a new choice: the cosine of 10 degrees. */
 const TURNED = Math.cos((10 * Math.PI) / 180);
 
+/** The plants that stand in a ring of soil of their own. */
+const RINGED = /^plant-(chestnut|chinar|elm|mulberry|poplar|spruce)/;
+
+/** A disc of bare earth with a rim of stone, lying flat. */
+function ringGeometry() {
+  const painted = (geometry: THREE.BufferGeometry, hex: number) => {
+    const colour = new THREE.Color(hex);
+    const all = Array.from({ length: geometry.getAttribute('position').count }, () => [colour.r, colour.g, colour.b]);
+    return geometry.setAttribute('color', new THREE.Float32BufferAttribute(all.flat(), 3));
+  };
+  const parts = [
+    painted(new THREE.CircleGeometry(0.62, 10), 0x5b4a39),
+    painted(new THREE.RingGeometry(0.62, 0.74, 10), 0x9a968c),
+  ];
+  return mergeGeometries(parts).rotateX(-Math.PI / 2);
+}
+
 interface Part {
   mesh: THREE.InstancedMesh;
   /** Where the model's geometry sits inside the model. */
@@ -45,6 +63,18 @@ export function startTrees(ctx: Ctx, city: CityIndex, assets: string) {
   /** For each kind, one part a detail level; empty while its model is on the way. */
   const kinds = new Map<string, Part[]>();
   let stale = true;
+  // The near trees of every tier but the weakest stand in rings, all in one draw call.
+  let rings: THREE.InstancedMesh | undefined;
+  if (quality.tier !== 'low') {
+    const earth = ctx.stage.surface({ vertexColors: true, roughness: 1 });
+    Object.assign(earth, { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    rings = new THREE.InstancedMesh(ringGeometry(), earth, 2 * caps[1]);
+    rings.receiveShadow = true;
+    rings.frustumCulled = false;
+    rings.matrixAutoUpdate = false;
+    rings.count = 0;
+    scene.add(rings);
+  }
 
   const load = (kind: string) =>
     model(kind).catch((e) => {
@@ -153,6 +183,7 @@ export function startTrees(ctx: Ctx, city: CityIndex, assets: string) {
     const sorted = [...groves]
       .sort((a, b) => distance(parseTileKey(a[0]), px, pz) - distance(parseTileKey(b[0]), px, pz))
       .map(([, grove]) => grove);
+    let ringed = 0;
     const put = (kind: string, level: number, index: number, x: number, y: number, z: number) => {
       const part = kinds.get(kind)?.[level];
       // Its model is still on the way.
@@ -162,6 +193,8 @@ export function startTrees(ctx: Ctx, city: CityIndex, assets: string) {
       size.setScalar(0.8 + 0.35 * ((chance * 61) % 1));
       place.compose(at.set(x, y, z), turn, size).multiply(part.local);
       part.mesh.setMatrixAt(index, place);
+      if (rings && level < 2 && ringed < 2 * caps[1] && RINGED.test(kind))
+        rings.setMatrixAt(ringed++, place.makeTranslation(x, y + 0.04, z));
     };
     const inView = cone(px, pz, fx, fz, half);
     const behind = cone(px, pz, -fx, -fz, half);
@@ -171,6 +204,10 @@ export function startTrees(ctx: Ctx, city: CityIndex, assets: string) {
         ? inView
         : (x: number, z: number, d: number) => d < ranges[0] || inView(x, z, d) || (d < back && behind(x, z, d));
     const counts = arrange(sorted, px, pz, ranges, caps, put, seen);
+    if (rings) {
+      rings.count = ringed;
+      rings.instanceMatrix.needsUpdate = true;
+    }
     for (const [kind, parts] of kinds)
       for (const [level, { mesh }] of parts.entries()) {
         mesh.count = counts.get(kind)?.[level] ?? 0;
