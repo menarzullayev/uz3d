@@ -79,7 +79,7 @@ interface Client {
   over(): void | Promise<void>;
   /** Finished when every feature has seen the player come in. */
   joined: Promise<unknown>;
-  /** Who is near, as last asked: it is asked every `NEAR_EVERY` ticks, their places are sent every tick. */
+  /** Who is near, as last asked: every `NEAR_EVERY` ticks (`NEAR_EVERY_CROWDED` in a crowd), their places every tick. */
   near?: Body[];
   /** Whom this client already knows by name, and in which look. */
   known: Map<number, { body: Body; look: number; hidden: boolean }>;
