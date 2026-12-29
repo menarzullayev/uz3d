@@ -20,6 +20,11 @@ def pack(folder):
     for file in folder.rglob('*.glb'):
         packed = file.with_name(file.name + '.gz')
         made = file.stat()
+        # a .br comes from the sender (precompress.mjs) with its model's time: of another time it is of another model,
+        # and the web server would hand it out before anything else. Whole seconds: the upload may drop the rest
+        sent = file.with_name(file.name + '.br')
+        if sent.exists() and int(sent.stat().st_mtime) != int(made.st_mtime):
+            sent.unlink()
         try:
             if packed.stat().st_mtime_ns == made.st_mtime_ns:
                 continue
@@ -62,12 +67,13 @@ if not (live / 'city' / name).exists():
     folder.rename(live / 'city' / name)
 shutil.rmtree(folder, ignore_errors=True)
 
-# every other file: each one swapped in whole. Sorted: a model goes before its .gz, and takes the old one with it
+# every other file: each one swapped in whole. Sorted: a model goes before its .br and .gz, and takes the old ones with it
 for file in sorted(p for p in new.rglob('*') if p.is_file() and p != new / 'city/manifest.json'):
     target = live / file.relative_to(new)
     target.parent.mkdir(parents=True, exist_ok=True)
     if file.suffix == '.glb':
-        target.with_name(target.name + '.gz').unlink(missing_ok=True)
+        for packing in ('.br', '.gz'):
+            target.with_name(target.name + packing).unlink(missing_ok=True)
     os.replace(file, target)
 # stamped before the switch: a run cut off right after it must not leave the replaced city looking a day old
 if before and before != name and (live / 'city' / before).is_dir():

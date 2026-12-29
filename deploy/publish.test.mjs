@@ -23,10 +23,15 @@ function site(t) {
     fs.writeFileSync(path.join(base, file), content);
   };
   /** Uploads a city as the pipeline left it, then publishes it. */
-  const publish = (version, tile, car = 'car') => {
+  const publish = (version, tile, car = 'car', br) => {
     write('incoming/city/manifest.json', JSON.stringify({ format: 1, version }));
     write(`incoming/city/${version}/logic/1_2.json`, tile);
     write('incoming/cars/a.glb', car);
+    if (br) {
+      write('incoming/cars/a.glb.br', br);
+      const { atime, mtime } = fs.statSync(path.join(base, 'incoming/cars/a.glb'));
+      fs.utimesSync(path.join(base, 'incoming/cars/a.glb.br'), atime, mtime);
+    }
     const r = spawnSync(python, [script, base, path.join(base, 'incoming')], { encoding: 'utf8' });
     return { code: r.status, text: r.stdout + r.stderr };
   };
@@ -144,13 +149,17 @@ test('the cache check names a rule that is broken', async (t) => {
   const version = 'tas-260101-1-0123abcd';
   let widened = false;
   let packed = true;
+  let br = true;
   const server = http.createServer((req, res) => {
     if (/nothing\.js/.test(req.url)) return res.writeHead(404).end();
     const kept = [`/assets/city/${version}/`, '/code/', ...(widened ? ['/assets/city/prototype/'] : [])];
     const year = 'public, max-age=31536000, immutable';
     res.writeHead(200, {
       'Cache-Control': kept.some((k) => req.url.startsWith(k)) ? year : 'no-cache',
-      ...(packed && req.url.endsWith('.glb') ? { 'Content-Encoding': 'gzip' } : {}),
+      ...(packed && req.url.endsWith('.glb') && { 'Content-Encoding': req.headers['accept-encoding'] }),
+      ...(br &&
+        req.url.startsWith('/code/') &&
+        req.headers['accept-encoding'] === 'br' && { 'Content-Encoding': 'br' }),
     });
     res.end(req.url === '/' ? '<script src="./code/index-a.js"></script>' : JSON.stringify({ version }));
   });
@@ -163,6 +172,9 @@ test('the cache check names a rule that is broken', async (t) => {
   widened = false;
   packed = false;
   assert.match((await check(url)).join(), /fleet\.glb: answered 200, not packed/);
+  packed = true;
+  br = false;
+  assert.match((await check(url)).join(), /code\/index-a\.js: not packed with brotli/);
 });
 
 test('a model is published with a packed one beside it, and an old packed one never stays', (t) => {
@@ -171,19 +183,26 @@ test('a model is published with a packed one beside it, and an old packed one ne
   const unpacked = () => zlib.gunzipSync(bytes('cars/a.glb.gz')).toString();
   s.publish('tas-260101-1', 'one', 'first car');
   assert.equal(unpacked(), 'first car');
-  s.publish('tas-260101-2', 'two', 'second car');
+  // a .br comes with the upload (staging.mjs); one of an older model never stays
+  s.publish('tas-260101-2', 'two', 'second car', 'second car, brotli');
   assert.equal(unpacked(), 'second car');
+  assert.equal(bytes('cars/a.glb.br').toString(), 'second car, brotli');
   // what was there before packing began, or was changed by hand, is packed by `--pack`
   s.write('aktivlar/cars/a.glb', 'third car');
   s.write('aktivlar/cars/old.glb', 'old car');
+  s.write('aktivlar/cars/old.glb.br', 'a car of long ago');
+  fs.utimesSync(path.join(s.base, 'aktivlar/cars/old.glb.br'), 0, 0);
   const pack = () => spawnSync(python, [script, '--pack', path.join(s.base, 'aktivlar')], { encoding: 'utf8' });
   assert.equal(pack().status, 0, pack().stderr);
   assert.equal(unpacked(), 'third car');
   assert.equal(zlib.gunzipSync(bytes('cars/old.glb.gz')).toString(), 'old car');
+  assert.ok(!fs.existsSync(path.join(s.base, 'aktivlar/cars/old.glb.br')), 'the .br of another model is gone');
   // and nothing is packed twice
   const then = fs.statSync(path.join(s.base, 'aktivlar/cars/a.glb.gz'));
   pack();
   assert.equal(fs.statSync(path.join(s.base, 'aktivlar/cars/a.glb.gz')).ino, then.ino);
+  s.publish('tas-260101-3', 'three', 'fourth car');
+  assert.ok(!fs.existsSync(path.join(s.base, 'aktivlar/cars/a.glb.br')));
 });
 
 test('the road graph goes when either file is not the same over there, both together, and is published', (t) => {
