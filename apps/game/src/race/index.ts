@@ -2,8 +2,10 @@
 // client says counts. The tracks, and what a win is worth, are team play's: it hands both over through the `race` service.
 import { randomUUID } from 'node:crypto';
 import { RACE_PLACES, type RaceNews } from '@uz3d/core';
+import { encodeGhost, GHOST, type GhostAt } from '@uz3d/core/ghost';
 import { VEHICLES } from '@uz3d/core/physics/vehicles';
 import type { GameCtx, GameFeature, Player } from '../feature.ts';
+import { raceStore } from './store.ts';
 
 export interface Gate {
   x: number;
@@ -104,6 +106,8 @@ interface Racer {
   ms?: number;
   out?: 'left' | 'early' | 'time';
   counts: boolean;
+  /** Where the car was, for the ghost. */
+  path: GhostAt[];
 }
 interface Race {
   id: string;
@@ -147,8 +151,11 @@ function slotPlace(track: Track, slot: number) {
   return { x: g.x - fx * back + fz * side, y: g.y, z: g.z - fz * back - fx * side, yaw: g.heading };
 }
 
-export function raceFeature(rules: Partial<typeof RULES> = {}): GameFeature {
+export function raceFeature(rules: Partial<typeof RULES> = {}, url = process.env.DATABASE_URL): GameFeature {
   const o = { ...RULES, ...rules };
+  // without a database races are run, and no time is kept
+  let store: ReturnType<typeof raceStore> | undefined;
+  const writing = new Set<Promise<void>>();
   const tracks = new Map<string, Track>();
   const listeners: ((f: Finish) => void)[] = [];
   /** By track: one race at a time on each. */
@@ -253,6 +260,7 @@ export function raceFeature(rules: Partial<typeof RULES> = {}): GameFeature {
       z: b.z,
       t: now,
       counts: true,
+      path: [],
     });
     racing.set(p.account, r);
     lobby(r);
@@ -326,11 +334,23 @@ export function raceFeature(rules: Partial<typeof RULES> = {}): GameFeature {
         console.error('race: a listener failed,', e);
       }
     }
+    if (!store) return;
+    const kept = encodeGhost(r.track.gates[0]!, c.path)
+      .then((ghost) => store!.keep(r.track, word, ghost))
+      // told again, with what it beat
+      .then((best) => {
+        if (best) tell(c, { type: 'race', track: r.track.code, state: 'done', ms: c.ms, place, best });
+      })
+      .catch((e: Error) => console.error('race: a time was not kept,', e.message))
+      .finally(() => writing.delete(kept));
+    writing.add(kept);
   }
 
   function drive(r: Race, c: Racer, p: Player, now: number) {
     const b = p.body;
     if (Math.hypot(b.x - c.x, b.z - c.z) > o.jump) c.counts = false;
+    const sample = Math.min(GHOST.most, Math.floor(((now - r.startAt) * GHOST.hz) / 1000) + 1);
+    while (c.path.length < sample) c.path.push({ x: b.x, z: b.z, yaw: b.yaw });
     // on foot or riding nothing is passed; one step may go through two gates
     for (let passed = 0; !b.car && !b.held && !c.out && c.ms === undefined && passed < r.track.gates.length; passed++) {
       const g = r.track.gates[c.gate]!;
@@ -388,6 +408,7 @@ export function raceFeature(rules: Partial<typeof RULES> = {}): GameFeature {
     after: ['save'],
     start(c) {
       ctx = c;
+      if (url) store = raceStore(url);
       c.provide('race', {
         add(list) {
           for (const t of list) {
@@ -442,6 +463,10 @@ export function raceFeature(rules: Partial<typeof RULES> = {}): GameFeature {
       if (m.do === 'join') join(p, m.track);
       else if (r && c) quit(r, c);
       return true;
+    },
+    async stop() {
+      await Promise.all(writing);
+      await store?.end();
     },
     tick() {
       const now = ctx.now();
