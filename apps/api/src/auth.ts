@@ -497,8 +497,9 @@ export function ownPage(req: FastifyRequest): void {
 export class AuthController {
   /** Per network, generous because mobile operators put many phones behind one address. */
   private readonly invites = new Limit(10, TEN_MINUTES);
-  /** Accounts cost nothing, so the links of one network are counted too. */
+  /** Accounts cost nothing, so the links of one network are counted too, and of the /48 one subscriber can hold. */
   private readonly invitesByNet = new Limit(100, TEN_MINUTES);
+  private readonly invitesByWide = new Limit(300, TEN_MINUTES);
   private readonly guests = new Limit(Number(process.env.API_GUEST_LIMIT ?? 30), TEN_MINUTES);
   /** One subscriber can hold a whole IPv6 /48 of 65536 networks, so that is limited too. IPv4 never reaches it. */
   private readonly wide = new Limit(10 * Number(process.env.API_GUEST_LIMIT ?? 30), TEN_MINUTES);
@@ -572,8 +573,11 @@ export class AuthController {
   @Header('Cache-Control', 'no-store')
   @UseGuards(SessionGuard)
   invite(@Current() session: Session, @Req() req: FastifyRequest) {
-    if (!(this.invites.take(session.account) && this.invitesByNet.take(network(req.ip))))
-      throw new HttpException('too many links', 429);
+    const may =
+      this.invites.take(session.account) &&
+      this.invitesByNet.take(network(req.ip)) &&
+      this.invitesByWide.take(network(req.ip, 48));
+    if (!may) throw new HttpException('too many links', 429);
     return this.auth.invite(session);
   }
 }

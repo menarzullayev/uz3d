@@ -1,4 +1,4 @@
-// From opening the page to driving: the seconds, and every file fetched on the way (S02). The client is built from
+// From opening the page to driving, through the main menu's "Play": the seconds, and every file fetched on the way (S02). The client is built from
 // this checkout and served through a stand-in for the web server, which packs what Caddy packs and can be as slow as a
 // phone's network. The phone is this computer with a phone's window and a processor four times slower: not a phone.
 //   python tools/gpu.py "who: first drive" -- node tools/load/first-drive.mjs [--runs phone-4g,phone,pc-4g,pc]
@@ -11,6 +11,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { gzipSync, zstdCompressSync } from 'node:zlib';
+import { brotli, MODELS } from '../../deploy/precompress.mjs';
 import { assetsDir, home } from '../home.mjs';
 
 const here = path.join(import.meta.dirname, '../..');
@@ -18,8 +19,18 @@ const PC = { viewport: { width: 1920, height: 1080 } };
 /** A slow 4G: 10 Mbit/s for everything at once, and 100 ms before an answer starts. */
 const SLOW = { bytesPerMs: 1250, latency: 100 };
 
-/** Caddy: text and the list of tiles by `encode` (zstd first), models gzipped beforehand. Pictures and sounds as they are. */
+/**
+ * Caddy: large built scripts, wasm and models lie packed with brotli (deploy/precompress.mjs), text and the list of
+ * tiles go by `encode` (zstd first), the city's models are gzipped beforehand. Pictures and sounds as they are.
+ */
 const PACKED = /javascript|json|html|css|svg|wasm|gltf-binary/;
+const BROTLI = new RegExp(`^/(code/.*\\.(js|css|wasm)|assets/(${MODELS.join('|')})/.*\\.glb)$`);
+/** By address, packed once as the build and the upload do: brotli at its hardest takes seconds for the large ones. */
+const beforehand = new Map();
+function withBrotli(address, body) {
+  if (!beforehand.has(address)) beforehand.set(address, brotli(body));
+  return beforehand.get(address);
+}
 
 /** The stand-in: one line shared by all requests, as a phone has. */
 export function front(upstream, net, log) {
@@ -38,9 +49,15 @@ export function front(upstream, net, log) {
         !out['content-encoding'] &&
         (PACKED.test(out['content-type'] ?? '') || /\.(bin|glb)$/.test(name))
       ) {
-        const zstd = !name.endsWith('.glb') && /zstd/.test(req.headers['accept-encoding'] ?? '');
-        body = zstd ? zstdCompressSync(body) : gzipSync(body, { level: 6 });
-        out['content-encoding'] = zstd ? 'zstd' : 'gzip';
+        const accepts = req.headers['accept-encoding'] ?? '';
+        if (BROTLI.test(name) && body.length > 20_000 && /\bbr\b/.test(accepts)) {
+          body = withBrotli(name, body);
+          out['content-encoding'] = 'br';
+        } else {
+          const zstd = !name.endsWith('.glb') && /zstd/.test(accepts);
+          body = zstd ? zstdCompressSync(body) : gzipSync(body, { level: 6 });
+          out['content-encoding'] = zstd ? 'zstd' : 'gzip';
+        }
       }
       out['content-length'] = body.length;
       if (net) await sleep(net.latency);
@@ -86,6 +103,17 @@ async function measure() {
   process.env.UZ3D_ASSETS = assetsDir();
   const built = fs.mkdtempSync(path.join(os.tmpdir(), 'uz3d-first-'));
   const web = await serve(0, built, path.join(here, 'apps/web'));
+  // packed before anything is timed: the server's files are not packed while somebody waits for them
+  for (const [address, folder] of [
+    ['/code', path.join(built, 'code')],
+    ...MODELS.map((m) => [`/assets/${m}`, path.join(assetsDir(), m)]),
+  ])
+    for (const file of fs.existsSync(folder) ? fs.readdirSync(folder, { recursive: true }) : []) {
+      const name = `${address}/${file.replaceAll('\\', '/')}`;
+      if (!BROTLI.test(name)) continue;
+      const body = fs.readFileSync(path.join(folder, file));
+      if (body.length > 20_000) withBrotli(name, body);
+    }
   const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=d3d11'] });
   const report = {};
   const names = args.runs.split(',');
@@ -104,17 +132,26 @@ async function measure() {
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: run.cpu });
       const started = performance.now();
       await page.goto(`http://127.0.0.1:${server.address().port}/?tier=${run.tier}`, { waitUntil: 'commit' });
-      // Ready, or the page's own words that it failed. Before the page is parsed there is no #wait at all.
-      const state = await page.waitForFunction(
-        () => {
-          const wait = document.getElementById('wait');
-          return wait?.hidden ? 'ready' : wait?.textContent && wait.textContent === wait.dataset.failed && 'failed';
-        },
-        undefined,
-        { timeout: 600_000 },
-      );
-      if ((await state.jsonValue()) !== 'ready')
-        throw new Error(`${name}: the game did not start: ${errors.join('; ')}`);
+      // The main menu, ready, or the page's own words that it failed. Before the page is parsed there is no #wait at all.
+      const state = async () => {
+        const seen = await page.waitForFunction(
+          () => {
+            if (document.querySelector('#front[open]')) return 'menu';
+            const wait = document.getElementById('wait');
+            return wait?.hidden ? 'ready' : wait?.textContent && wait.textContent === wait.dataset.failed && 'failed';
+          },
+          undefined,
+          { timeout: 600_000 },
+        );
+        return seen.jsonValue();
+      };
+      let now = await state();
+      // the menu lies over the game while it loads: "Play" is pressed as soon as it is there
+      if (now === 'menu') {
+        await page.click('#front-play', { timeout: 600_000 });
+        now = await state();
+      }
+      if (now !== 'ready') throw new Error(`${name}: the game did not start (${now}): ${errors.join('; ')}`);
       // two frames: the first one after the wait screen goes may still be building its shaders
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
       const ready = performance.now();

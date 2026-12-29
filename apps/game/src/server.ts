@@ -22,6 +22,7 @@ import { createChat, fit } from './chat.ts';
 import type { GameCtx, GameFeature, GameServices, Identity, Player } from './feature.ts';
 import type { Ground } from './ground.ts';
 import { network } from './network.ts';
+import { createPace } from './pace.ts';
 import { type Body, World } from './world.ts';
 
 export interface Options {
@@ -66,6 +67,8 @@ export interface Options {
   chatAfter?: number;
   /** Milliseconds a feature may take for one join, leave or stop before the server goes on without it. */
   hookWithin?: number;
+  /** A tick slower than this on average, in ms, halves how often the state is told, 45 unless said (`pace.ts`). */
+  slowTickMs?: number;
 }
 interface Client {
   address: string;
@@ -79,7 +82,7 @@ interface Client {
   over(): void | Promise<void>;
   /** Finished when every feature has seen the player come in. */
   joined: Promise<unknown>;
-  /** Who is near, as last asked: it is asked every `NEAR_EVERY` ticks, their places are sent every tick. */
+  /** Who is near, as last asked: every `NEAR_EVERY` ticks (`NEAR_EVERY_CROWDED` in a crowd), their places every tick. */
   near?: Body[];
   /** Whom this client already knows by name, and in which look. */
   known: Map<number, { body: Body; look: number; hidden: boolean }>;
@@ -95,6 +98,9 @@ type Socket = uWS.WebSocket<Client>;
 
 /** Who is near somebody is looked up every this many ticks: the search is most of a tick in a crowd. */
 const NEAR_EVERY = 3;
+const NEAR_EVERY_CROWDED = 5;
+/** Players on the server from which it counts as a crowd. */
+const CROWD = 500;
 const SLOW_PER_SECOND = 10;
 const CHAT_AFTER = 2000;
 /** A chat line goes to everybody near, so it costs more than other messages. */
@@ -135,6 +141,8 @@ export async function startServer(o: Options) {
   const clock = () => performance.now() - started;
   const out = new DataView(new ArrayBuffer(snapshotBytes(MAX_SEEN)));
   let tickMs = 0;
+  const pace = createPace(o.slowTickMs);
+  let half = false;
   let listening: uWS.us_listen_socket | false = false;
 
   /** One team's mistake must not stop the city. The same mistake is printed once, then counted. */
@@ -341,6 +349,7 @@ export async function startServer(o: Options) {
         players: players.size,
         bodies: world.bodies.size,
         tickMs: +tickMs.toFixed(3),
+        snapshotsPerSecond: half ? TICK / 2 : TICK,
         failures,
       }),
     );
@@ -554,6 +563,9 @@ export async function startServer(o: Options) {
         c.known.delete(b.id);
         c.gone.push(b.id);
       }
+    // a crowd is asked about its neighbours less often: the search, and what has to be told of them, grows with it
+    const every = players.size > CROWD ? NEAR_EVERY_CROWDED : NEAR_EVERY;
+    half = pace(tickMs, t);
     for (const ws of [...sockets]) {
       const c = ws.getUserData();
       if (fresh) {
@@ -564,36 +576,41 @@ export async function startServer(o: Options) {
           continue;
         }
       }
-      if (!c.player) continue;
-      const me = c.player.body;
-      // What a slow reader did not get is not marked as told, so it is sent again.
-      const told = saidGone(ws);
-      // the neighbours of a third of the players are looked up each tick
-      if (!c.near || (me.id + ticks) % NEAR_EVERY === 0) {
-        c.near = world.near(me).slice();
-        const news: [Body, boolean][] = [];
-        c.hushed.clear();
-        for (const b of c.near) {
-          const hide = hidden(b, c.player);
-          if (hide) c.hushed.add(b.id);
-          const k = c.known.get(b.id);
-          if (!k || k.body !== b || k.look !== b.lookVersion || k.hidden !== hide) news.push([b, hide]);
+      const { player } = c;
+      // in a slow server every other tick is theirs; their neighbours are then looked up half as often too
+      if (!player || (half && (player.body.id + ticks) % 2)) continue;
+      // one system call for all this tick has for them
+      ws.cork(() => {
+        const me = player.body;
+        // What a slow reader did not get is not marked as told, so it is sent again.
+        const told = saidGone(ws);
+        // the neighbours of a part of the players are looked up each tick
+        if (!c.near || (me.id + ticks) % every === 0) {
+          c.near = world.near(me).slice();
+          const news: [Body, boolean][] = [];
+          c.hushed.clear();
+          for (const b of c.near) {
+            const hide = hidden(b, player);
+            if (hide) c.hushed.add(b.id);
+            const k = c.known.get(b.id);
+            if (!k || k.body !== b || k.look !== b.lookVersion || k.hidden !== hide) news.push([b, hide]);
+          }
+          const list = news.map(([b, hide]) => shown(b, hide, c));
+          if (told && news.length && send(ws, { type: 'seen', list }))
+            for (const [b, hide] of news) c.known.set(b.id, { body: b, look: b.lookVersion, hidden: hide });
         }
-        const list = news.map(([b, hide]) => shown(b, hide, c));
-        if (told && news.length && send(ws, { type: 'seen', list }))
-          for (const [b, hide] of news) c.known.set(b.id, { body: b, look: b.lookVersion, hidden: hide });
-      }
-      // on foot the same bit is a gesture, which is seen like everything else about them
-      const others = c.hushed.size
-        ? c.near.map((b) =>
-            c.hushed.has(b.id) && (b.flags & (Flag.Horn | Flag.OnFoot)) === Flag.Horn
-              ? { ...b, flags: b.flags & ~Flag.Horn }
-              : b,
-          )
-        : c.near;
-      const n = writeSnapshot(out, { time, ack: me.ack, me, others });
-      // a view, not a copy: what cannot be written at once is copied by the library
-      ws.send(new Uint8Array(out.buffer, 0, n), true);
+        // on foot the same bit is a gesture, which is seen like everything else about them
+        const others = c.hushed.size
+          ? c.near.map((b) =>
+              c.hushed.has(b.id) && (b.flags & (Flag.Horn | Flag.OnFoot)) === Flag.Horn
+                ? { ...b, flags: b.flags & ~Flag.Horn }
+                : b,
+            )
+          : c.near;
+        const n = writeSnapshot(out, { time, ack: me.ack, me, others });
+        // a view, not a copy: what cannot be written at once is copied by the library
+        ws.send(new Uint8Array(out.buffer, 0, n), true);
+      });
     }
     tickMs += (performance.now() - t - tickMs) * 0.05;
   };

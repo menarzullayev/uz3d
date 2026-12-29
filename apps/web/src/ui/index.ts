@@ -1,7 +1,8 @@
 // The page in the player's language. Elements name their keys: data-i18n (text), data-i18n-title, -label, -alt, -placeholder.
 import { detectLang, HTML_LANG, isKey, isLang, type Key, type Lang, type Params, translate } from '@uz3d/i18n';
-import type { Feature } from '../engine/feature.ts';
+import type { Ctx, Feature } from '../engine/feature.ts';
 import type { Account } from '../net/account.ts';
+import { opensAtStart, PAID_KEY, PLAYED_KEY, showFront } from './front.ts';
 import { startHud } from './hud.ts';
 import { memory, type Neighbour, nearby } from './near.ts';
 import { openOnce } from './open.ts';
@@ -57,6 +58,24 @@ globalThis.addEventListener?.(
   true,
 );
 
+/** Set once the game has started: what the menu offers comes from it. */
+let game: Ctx | undefined;
+const settings = () =>
+  void import('./menu.tsx').then((m) => m.openMenu(lang, game?.find('sound'), game?.find('player')?.onFoot === true));
+function front(): void {
+  showFront(
+    lang,
+    () => ({ paid: read(PAID_KEY) === '1', modes: game?.find('modes'), garage: game?.find('garage') }),
+    settings,
+  );
+}
+// At once, before the city, which loads behind it.
+// (`?.`: a test imports this file with a page of a few elements.)
+if (document.getElementById?.('front') && opensAtStart(location.search, read(PLAYED_KEY), Date.now())) front();
+const menuOpen = () => document.querySelector<HTMLDialogElement>('#front')?.open === true;
+/** Seconds to the next note of when the player was last here. */
+let stamp = 0;
+
 let openSignIn: (() => void) | undefined;
 let signedIn: (() => Account | undefined) | undefined;
 const stopped = notices(
@@ -82,7 +101,26 @@ const ui: Feature = {
     // fetched while it still exists: after a release the server may no longer have this build's files
     ctx.on('ready', () => {
       if (ctx.find('link')?.state !== 'off') void import('./notice.tsx');
+      // the modes and the cars are there by now
+      if (menuOpen()) front();
     });
+    game = ctx;
+    // Behind the menu the view goes slowly round the car; a weak phone, and whoever asks for less motion, keeps it still.
+    // Set at the drawing, after whoever moves the camera in the frame.
+    if (ctx.stage.quality.tier !== 'low' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const before = ctx.stage.scene.onBeforeRender;
+      ctx.stage.scene.onBeforeRender = function (...drawn) {
+        const at = ctx.find('player')?.position;
+        const camera = drawn[2];
+        if (at && camera === ctx.stage.camera && menuOpen()) {
+          const turn = performance.now() / 12_000;
+          camera.position.set(at.x + Math.sin(turn) * 9, at.y + 3, at.z + Math.cos(turn) * 9);
+          camera.lookAt(at.x, at.y + 1, at.z);
+          camera.updateMatrixWorld();
+        }
+        before.apply(this, drawn);
+      };
+    }
     const account = () => {
       const service = ctx.find('account');
       if (service)
@@ -146,6 +184,7 @@ const ui: Feature = {
     let had: number | undefined;
     heard.listen(() => {
       const { ask, friends, newcomer, balance } = heard.get();
+      if (newcomer === false && balance !== undefined) write(PAID_KEY, '1');
       // money that came in makes its pill jump once
       if (
         had !== undefined &&
@@ -179,6 +218,7 @@ const ui: Feature = {
             ctx.find('player')?.onFoot === true,
             ctx.find('account') && account,
             ctx.find('account') && ctx.find('link')?.state === 'in' ? () => near() : undefined,
+            front,
           ),
       );
     const button = document.getElementById('menu')!;
@@ -195,6 +235,10 @@ const ui: Feature = {
     });
   },
   update(dt, ctx) {
+    if ((stamp -= dt) <= 0 && !menuOpen()) {
+      stamp = 10;
+      write(PLAYED_KEY, String(Date.now()));
+    }
     hud?.(dt);
     watch?.(dt);
     const link = ctx.find('link');

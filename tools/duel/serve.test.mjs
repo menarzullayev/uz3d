@@ -9,8 +9,8 @@ import { serve } from './serve.mjs';
 test('names come out only after the last choice, and a restart keeps the choices', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uz3d-blind-'));
   const pairs = [
-    { theme: 'S03', ours: 'a', rival: 'secret-1.jpg' },
-    { theme: 'S04', ours: 'b', rival: 'secret-2.jpg' },
+    { section: 'City', theme: 'S03', ours: 'a', rival: 'secret-1.jpg' },
+    { section: 'Screen', theme: 'S04', ours: 'b', rival: 'secret-2.jpg' },
   ];
   const open = async () => {
     const server = serve(dir, pairs);
@@ -36,6 +36,8 @@ test('names come out only after the last choice, and a restart keeps the choices
 
   const first = await page.get('pick', '{"i":0,"side":"a"}');
   assert.deepEqual(JSON.parse(first.text), { picks: ['a', null] });
+  // the sections' headings are on the page from the start
+  assert.match((await page.get('')).text, /\["City","Screen"\]/);
   for (const url of ['', 'state']) assert.doesNotMatch((await page.get(url)).text, /secret|"ours":"[ab]"/);
   // nor does the file of choices say it before the end
   assert.doesNotMatch(fs.readFileSync(path.join(dir, 'choices.json'), 'utf8'), /secret|ours/);

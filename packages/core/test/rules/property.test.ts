@@ -217,3 +217,23 @@ test('in a park, where no building is in reach, the nearest free one is offered 
   m.pass(2000);
   assert.deepEqual(look(), { type: 'refused', code: 'no-building' });
 });
+
+test('an owner is told again what has gathered and how long the rent has to wait', () => {
+  const m = market(100_000_000, [
+    { building: 'a', owner: 'p1', price: 100_000_000, boughtAt: 0, collectedAt: START - 60_000 },
+  ]);
+  const tick = (after: number) =>
+    m.hear(1, () => {
+      m.pass(after);
+      m.play.tick(START + after);
+    });
+  const first = m.of(tick(0), 'estate').owned[0];
+  assert.equal(first.wait, PROPERTY.collectEvery / 1000 - 60);
+  assert.equal(m.of(tick(5000), 'estate'), undefined, 'not at every tick');
+  assert.equal(m.of(tick(20_000), 'estate').owned[0].wait, first.wait - 20);
+  assert.equal(
+    m.hear(2, () => m.play.tick(START + 40_000)).some((e) => e.type === 'estate'),
+    false,
+    'nothing for who owns nothing',
+  );
+});

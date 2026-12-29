@@ -9,22 +9,22 @@
   "files": {
     "low": [
       {
-        "path": "plants/plant-elm/solid-0.glb",
-        "bytes": 110384,
-        "sha256": "a77aeb987d95b053befe1e4ce7250ac7bb2e1f01329bcae8ce11ffc8adc63ace",
+        "path": "plants/plant-elm/solid2-0.glb",
+        "bytes": 110404,
+        "sha256": "0b565a5896e5e29a96747b4e4ca862bde093d410ce4c8b9d55c08d31542d3022",
         "triangles": 776
       },
       {
-        "path": "plants/plant-elm/solid-1.glb",
-        "bytes": 39332,
-        "sha256": "4032f924e3050658d31f5abb33de94a1216666809665644f33fcb99c3ffac3cf",
+        "path": "plants/plant-elm/solid2-1.glb",
+        "bytes": 39344,
+        "sha256": "4b218a9a8bfde1cb19a28df2b2aeab6a673e891caec7887000343313f37942b5",
         "triangles": 116
       },
       {
-        "path": "plants/plant-elm/solid-2.glb",
-        "bytes": 16736,
-        "sha256": "bc9c4e229b3a733366506a3a220125aab46d0e2786f5495ecf2d866697479ba4",
-        "triangles": 22
+        "path": "plants/plant-elm/solid2-2.glb",
+        "bytes": 16796,
+        "sha256": "d4c8362f6799066f1401cefdd3f749b786f2aa34718edf63d431a4019e5666c8",
+        "triangles": 21
       }
     ],
     "mid": [

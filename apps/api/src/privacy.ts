@@ -222,10 +222,11 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
         .execute(),
     ]);
     const orders = await ordersOf(q, me);
-    // the code itself is not kept, only its hash, and gone a day after
+    // the code itself is not kept, only its hash, and gone a day after. Whether somebody came by it is about that
+    // somebody too, and is not given
     const links = await q
       .selectFrom('social.invite')
-      .select(['created_at as createdAt', 'uses'])
+      .select('created_at as createdAt')
       .where('account_id', '=', me)
       .execute();
     await q

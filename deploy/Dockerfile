@@ -11,7 +11,7 @@ RUN pnpm install --frozen-lockfile
 ARG UZ3D_RELEASE
 # the public address, when there is one: a link to the game shows its picture from there
 ARG UZ3D_SITE
-RUN VITE_GAME_URL=/ws VITE_API_URL=/api VITE_SITE=$UZ3D_SITE pnpm --filter @uz3d/web build && pnpm --filter @uz3d/api build && pnpm --filter @uz3d/panel build && node deploy/alone.ts apps/web/dist
+RUN VITE_GAME_URL=/ws VITE_API_URL=/api VITE_SITE=$UZ3D_SITE pnpm --filter @uz3d/web build && pnpm --filter @uz3d/api build && pnpm --filter @uz3d/panel build && node deploy/alone.ts apps/web/dist && node deploy/precompress.mjs apps/web/dist/code
 
 FROM build AS app
 ENV NODE_ENV=production UZ3D_ASSETS=/aktivlar GAME_SAVE_DIR=/saves

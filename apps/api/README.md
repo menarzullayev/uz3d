@@ -258,7 +258,7 @@ node apps/api/scripts/ticket-keys.mjs <API env fayli> <öyin env fayli>
 
 ## Döstni havola bilan çaqiriş
 
-`POST /game/invite` kod beradi (bir martalik, 1 soat, bazada faqat xeşi; 10 daqiqada akkauntdan 10, tarmoqdan 100).
+`POST /game/invite` kod beradi (bir martalik, 1 soat, bazada faqat xeşi; 10 daqiqada akkauntdan 10, tarmoqdan 100, /48 dan 300).
 Havola: `/#d=<kod>` (kod serverga ham, jurnalga ham tuşmaydi). Sahifa odamdan soraydi, rozi bölsa çipta sörovida
 `{friend:<kod>}` yuboradi: ikkalasi 18+ bölsa `near`, öyin serveri uni çaqiruvçining yonidagi eng yaqin böş joyga
 qöyadi. Orada blok bölsa javob baribir `near`, kod sarflanadi, odam şahar boşida paydo böladi: aks holda ikkinçi

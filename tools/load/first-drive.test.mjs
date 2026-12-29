@@ -4,10 +4,10 @@ import test from 'node:test';
 import { front } from './first-drive.mjs';
 
 const listen = (server) => new Promise((done) => server.listen(0, '127.0.0.1', () => done(server.address().port)));
-const got = (url) =>
+const got = (url, accept = 'gzip') =>
   new Promise((done, fail) =>
     http
-      .get(url, async (res) => {
+      .get(url, { headers: { 'accept-encoding': accept } }, async (res) => {
         const chunks = [];
         for await (const c of res) chunks.push(c);
         done({ encoding: res.headers['content-encoding'], bytes: Buffer.concat(chunks).length });
@@ -17,7 +17,7 @@ const got = (url) =>
 
 test('the stand-in packs what the web server packs, and is as slow as it says', async (t) => {
   const upstream = http.createServer((req, res) => {
-    res.writeHead(200, { 'content-type': req.url === '/a.js' ? 'text/javascript' : 'image/webp' });
+    res.writeHead(200, { 'content-type': req.url.endsWith('.js') ? 'text/javascript' : 'image/webp' });
     res.end('a'.repeat(100_000));
   });
   const log = [];
@@ -35,4 +35,7 @@ test('the stand-in packs what the web server packs, and is as slow as it says', 
     log.map((f) => f.bytes),
     [script.bytes, 100_000],
   );
+  // a built script lies packed with brotli beside itself: who can read that gets it
+  assert.equal((await got(`${base}/code/a.js`, 'br, gzip')).encoding, 'br');
+  assert.equal((await got(`${base}/code/a.js`, 'gzip')).encoding, 'gzip');
 });

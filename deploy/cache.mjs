@@ -5,8 +5,8 @@ const forever = (header) => /max-age=31536000/.test(header) && /immutable/.test(
 
 export async function check(url) {
   const wrong = [];
-  const get = async (path, method = 'HEAD') => {
-    const r = await fetch(url + path, { method });
+  const get = async (path, method = 'HEAD', accept = 'gzip') => {
+    const r = await fetch(url + path, { method, headers: { 'accept-encoding': accept } });
     return { r, cache: r.headers.get('cache-control') ?? '' };
   };
   const expect = async (path, kept, status = 200) => {
@@ -24,18 +24,28 @@ export async function check(url) {
   await expect('/assets/city/manifest.json', false);
   // a fixed name outside the versioned folder
   await expect('/assets/city/prototype/scene.json', false);
-  // a model comes packed (publish.py): without it a phone loads almost twice as much
-  const model = await get('/assets/cars/fleet.glb');
-  if (model.r.headers.get('content-encoding') !== 'gzip')
-    wrong.push(`/assets/cars/fleet.glb: answered ${model.r.status}, not packed (no Content-Encoding: gzip)`);
+  // a model comes packed (publish.py, and with brotli from `staging.mjs assets`): without it a phone loads almost twice
+  // as much
+  const packed = async (path) => {
+    for (const encoding of ['gzip', 'br']) {
+      const { r } = await get(path, 'HEAD', encoding);
+      if (r.headers.get('content-encoding') !== encoding)
+        wrong.push(`${path}: answered ${r.status}, not packed (no Content-Encoding: ${encoding})`);
+    }
+  };
+  await packed('/assets/cars/fleet.glb');
   // the small map of the whole city's roads: the page asks for it by name, so an upload must bring it
   await expect('/assets/city/overview.json', false);
   await expect(`/assets/city/${version}/start.json`, true);
   // the list of tiles, beside them since format 2
   if (format === 2) await expect(`/assets/city/${version}/index.bin`, true);
   await expect(`/assets/city/${version}/nothing.json`, false, 404);
-  if (script) await expect(`/${script}`, true);
-  else wrong.push('the page names no script under code/');
+  if (script) {
+    await expect(`/${script}`, true);
+    // and the large ones come packed with brotli (precompress.mjs)
+    const { r } = await get(`/${script}`, 'HEAD', 'br');
+    if (r.headers.get('content-encoding') !== 'br') wrong.push(`/${script}: not packed with brotli`);
+  } else wrong.push('the page names no script under code/');
   await expect('/code/nothing.js', false, 404);
   return wrong;
 }

@@ -26,7 +26,7 @@ export const START = Date.UTC(2027, 4, 3, 6);
 export function town(
   album = { found: PLACES.map((p) => p.code), photos: [] as string[] },
   start = START,
-  city: Partial<Pick<PlayOptions, 'buildings' | 'deeds' | 'streets'>> = {},
+  city: Partial<Pick<PlayOptions, 'buildings' | 'deeds' | 'food' | 'streets'>> = {},
   // Most tests are about the ordinary rules: somebody who has done every kind of work before.
   done: JobKind[] = ['taxi', 'delivery', 'bus', 'race'],
 ) {

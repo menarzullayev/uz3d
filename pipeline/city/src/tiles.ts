@@ -55,13 +55,13 @@ import { written } from './names.ts';
 import { writeOverview } from './overview.ts';
 import { type Pavilion, pavilions } from './pavilions.ts';
 import { covered, plant, SPECIES, type Tree, treeless } from './plant.ts';
-import { area, centroid } from './shapes.ts';
+import { area, centroid, contains } from './shapes.ts';
 import { hang } from './signs.ts';
 import type { Source } from './sources.ts';
 import { counterWalls, misplaced, STANDS, solids, stands } from './stands.ts';
 import { deck, type Face, type Free, junctions, kerbs, pillars, trim, type Zebra, zebra } from './street.ts';
 import { streetName } from './streets.ts';
-import { atGate, trespass, type Wall, yardWalls } from './walls.ts';
+import { atGate, posts, trespass, type Wall, yardWalls } from './walls.ts';
 import { waterOutlines } from './water.ts';
 import { clearWay, entranceRings, hull, type Ring } from './ways.ts';
 
@@ -427,6 +427,27 @@ export function startArea(tiles: Iterable<[TileId, TileLogic]>): StartArea {
   return out;
 }
 
+/** The straightest wide street near the centre, where a drive starts: `startPlace` of the client, ahead of time. */
+export function startPoint(streets: StartArea['streets']) {
+  let best: { x: number; z: number; yaw: number } | undefined;
+  let top = Number.NEGATIVE_INFINITY;
+  for (const { p, width } of streets) {
+    const far = Math.hypot(p[0], p[1]);
+    if (width < 10 || far > 900) continue;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const [dx, dz] = [p[i + 2] - p[i], p[i + 3] - p[i + 1]];
+      const length = Math.hypot(dx, dz);
+      const score = Math.min(length, 260) - far * 0.12;
+      if (length && score > top) {
+        top = score;
+        const two = (v: number) => Math.round(v * 100) / 100;
+        best = { x: two(p[i] + (dx / length) * 6), z: two(p[i + 1] + (dz / length) * 6), yaw: two(Math.atan2(dx, dz)) };
+      }
+    }
+  }
+  return best;
+}
+
 /** The ground each door with walls of its own takes on the street (`assets/places`): a station entrance. */
 export function outlines(places: string): Ring[] {
   return fs.readdirSync(places).flatMap((name) => {
@@ -464,6 +485,25 @@ export function replaced(registry: string): Set<string> {
       .flatMap((name) => JSON.parse(fs.readFileSync(path.join(registry, name), 'utf8')).place?.replaces ?? []),
   );
 }
+
+/**
+ * Parts that float over a building a landmark stands in for (an upper floor or a roof that OSM maps by itself): they go
+ * with it, or they would hang over the model.
+ */
+export function floating(landmarks: Set<string>, buildings: Building[]): string[] {
+  const under = buildings.filter((b) => landmarks.has(b.id.split('.')[0]));
+  const outlines = new Set(under.map((b) => b.rings[0].join()));
+  return buildings
+    .filter((b) => {
+      if (!b.from || landmarks.has(b.id.split('.')[0])) return false;
+      const [x, z] = centroid(b.rings[0]);
+      return outlines.has(b.rings[0].join()) || under.some((u) => contains(u.rings, x, z));
+    })
+    .map((b) => b.id);
+}
+
+/** Whether a landmark stands in for this building: for all of it (`r12`), or for one of its pieces (`r12.1`). */
+const standsFor = (landmarks: Set<string>, b: Building) => landmarks.has(b.id) || landmarks.has(b.id.split('.')[0]);
 
 /** Metres from a landmark's edge within which no playground is put. */
 const APART = 60;
@@ -613,9 +653,10 @@ async function main() {
   const spans = drawn.map((r) => extent(r.line));
   const flatSpans = areas.map((a) => extent(a.rings[0]));
   const landmarks = replaced(fileURLToPath(new URL('../../../assets/registry/', import.meta.url)));
-  console.log(`landmarks stand in for ${landmarks.size} buildings`);
   const lost = unknown(landmarks, buildings);
   if (lost.length) throw new Error(`assets/registry replaces buildings the city does not have: ${lost.join(', ')}`);
+  for (const id of floating(landmarks, buildings)) landmarks.add(id);
+  console.log(`landmarks stand in for ${landmarks.size} buildings`);
   const yardPieces = yards(city, places, flat, roads, buildings, metro);
   // No tree, lamp or pole stands before a gate.
   const gated = atGate(yardPieces);
@@ -637,7 +678,7 @@ async function main() {
     buildings: walledIn,
     walls: yardPieces,
     // What is stood against a wall needs the wall drawn: a landmark draws its own.
-    faces: buildings.filter((b) => !landmarks.has(b.id.split('.')[0])),
+    faces: buildings.filter((b) => !standsFor(landmarks, b)),
     areas: [...keeping.areas, ...flat.areas.filter((a) => a.kind === 'pitch').map((a) => a.rings)],
     roofs: canopies.map((b) => b.rings),
     spots: [...keeping.spots, ...[...feet.values()].flat().map(([x, z]): [number, number, number] => [x, z, 0.4])],
@@ -670,7 +711,7 @@ async function main() {
     for (const b of buildings) {
       const size = Math.abs(area(b.rings[0]));
       // `r5.1` is one part of relation r5: the entry names the relation.
-      if (landmarks.has(b.id.split('.')[0]) || !shown(level, size, b.height)) continue;
+      if (standsFor(landmarks, b) || !shown(level, size, b.height)) continue;
       const key = tileKey(tileAt(...centroid(b.rings[0]), level));
       const bucket = byTile.get(key);
       if (bucket) bucket.push(b);
@@ -775,7 +816,7 @@ async function main() {
   console.log(`${[...lit.values()].reduce((sum, list) => sum + list.length, 0)} lamps`);
 
   /** A layer of places where the client puts team art's models: one set of points for each. */
-  async function points<T extends { x: number; z: number }>(
+  async function points<T extends { x: number; z: number; up?: number }>(
     layer: 'trees' | 'props',
     tiles: Map<string, T[]>,
     names: readonly string[],
@@ -795,7 +836,7 @@ async function main() {
       const { x, z } = tileBounds(t);
       const sets = names.flatMap((name, i): [string, number[], number[]?][] => {
         const own = list.filter((p) => which(p) === i);
-        const places = own.flatMap((p) => [p.x - x, meshHeight(grid, 0, p.x, p.z), p.z - z]);
+        const places = own.flatMap((p) => [p.x - x, meshHeight(grid, 0, p.x, p.z) + (p.up ?? 0), p.z - z]);
         const turned = facing && own.flatMap((p) => [facing(p)[0], 0, facing(p)[1]]);
         return own.length ? [[name, places, turned]] : [];
       });
@@ -817,10 +858,19 @@ async function main() {
     if (list) list.push(placed);
     else lit.set(key, [placed]);
   }
+  // The posts of the yard walls, each at the top of its wall: the client builds them downwards.
+  for (const [x, z, nx, nz, up] of posts(yardPieces)) {
+    const key = tileKey(tileAt(x, z));
+    if (!ground.has(key)) continue;
+    const placed = { x, z, nx, nz, up, kind: LAMPS.length + STANDS.length };
+    const list = lit.get(key);
+    if (list) list.push(placed);
+    else lit.set(key, [placed]);
+  }
   await points(
     'props',
     lit,
-    [...LAMPS, ...STANDS.map(([code]) => code)],
+    [...LAMPS, ...STANDS.map(([code]) => code), 'prop-wall-post'],
     (p) => p.kind,
     (p) => [p.nx, p.nz],
   );
@@ -828,7 +878,7 @@ async function main() {
   // One file for the whole city, outside the index: a client that does not know it, or an older city, has no signs.
   const signs = hang(
     flat.shops ?? [],
-    buildings.filter((b) => !landmarks.has(b.id.split('.')[0]) && b.kind !== 'canopy'),
+    buildings.filter((b) => !standsFor(landmarks, b) && b.kind !== 'canopy'),
     roads.filter((r) => !r.bridge && !r.tunnel).map((r) => r.line),
     (x, z) => meshHeight(grid, 0, x, z),
   );
@@ -893,7 +943,8 @@ async function main() {
     write(logicPath(t, aside), JSON.stringify(tile));
     all.push([t, tile]);
   }
-  write(`city/${aside}/start.json`, JSON.stringify(startArea(all)));
+  const near = startArea(all);
+  write(`city/${aside}/start.json`, JSON.stringify(near));
   // Which tiles there are and how heavy: the triangles of each, in steps, instead of a list of names.
   const counts = Object.fromEntries(
     Object.entries(layers).map(([layer, rows]) => [
@@ -909,6 +960,7 @@ async function main() {
     version,
     created: new Date().toISOString(),
     sources: list.map(({ name, date, url }) => ({ name, date, url })),
+    start: startPoint(near.streets),
     grid: span,
     layers: levels,
   });

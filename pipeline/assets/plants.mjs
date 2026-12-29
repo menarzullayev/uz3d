@@ -102,8 +102,11 @@ export function builder() {
           return vertex(at.clone().addScaledVector(n, r), n, 0.76 + (0.23 * i) / sides, end ? 0.02 : 0.98);
         }),
       );
-      for (let i = 0; i < sides; i++)
-        I.push(rings[0][i], rings[0][i + 1], rings[1][i], rings[0][i + 1], rings[1][i + 1], rings[1][i]);
+      for (let i = 0; i < sides; i++) {
+        I.push(rings[0][i], rings[0][i + 1], rings[1][i]);
+        // A branch that ends in a point has one triangle a side.
+        if (r1) I.push(rings[0][i + 1], rings[1][i + 1], rings[1][i]);
+      }
     },
     /**
      * A flat card centred on `at`, spanned by `right` and `up` (half sizes), lit as if its normal were `normal`.

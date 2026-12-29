@@ -38,7 +38,15 @@ test('twenty race: places by the server, one jumps the start, one cuts the cours
       for (const c of cars.slice(1)) c.send();
       await sleep(50);
     }
-    const run = async (c: (typeof cars)[number], speed: number) => c.drive(c.at.x, 85, speed);
+    const run = async (c: (typeof cars)[number], speed: number, x = c.at.x) => {
+      await c.drive(x, 85, speed);
+      // A page goes on saying where it stands. On a loaded machine the server drops what is over its rate of inputs,
+      // and that may be the very last of a fast car's few.
+      for (let i = 0; i < 40 && !news(c.slow, 'done').length; i++) {
+        await sleep(100);
+        c.send();
+      }
+    };
     // past the first gate on the grass, back onto the road before the last
     const cut = (async () => {
       await cutter!.drive(30, 0, 60);
@@ -58,7 +66,7 @@ test('twenty race: places by the server, one jumps the start, one cuts the cours
       assert.equal((await back.grid()).startAt, startAt);
       back.at.z = 40;
       await sleep(100);
-      await back.drive(0, 85, 30);
+      await run(back, 30, 0);
     })();
     await Promise.all([...honest.map((c, i) => run(c, 20 + 2 * i)), cut, drop]);
 

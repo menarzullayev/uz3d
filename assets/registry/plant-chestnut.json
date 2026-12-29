@@ -9,22 +9,22 @@
   "files": {
     "low": [
       {
-        "path": "plants/plant-chestnut/solid-0.glb",
-        "bytes": 96412,
-        "sha256": "16719730277e36098a0b7d24636b1014bb28f8d17a98234a08b48fbf6c5d5773",
+        "path": "plants/plant-chestnut/solid2-0.glb",
+        "bytes": 96476,
+        "sha256": "6f2fa79b30d5b2908a6f7da634d141d363bc40de24a8ae10321667a194b931c6",
         "triangles": 776
       },
       {
-        "path": "plants/plant-chestnut/solid-1.glb",
-        "bytes": 34356,
-        "sha256": "74f6d8dc9c91446ba4be57fd23dc1cb045ab0420cd63ab88174f72ab7362f74b",
+        "path": "plants/plant-chestnut/solid2-1.glb",
+        "bytes": 34372,
+        "sha256": "67e1ee661857074a18834bf3ec987af0251f0acd38743fe6a171ae34a61ff836",
         "triangles": 116
       },
       {
-        "path": "plants/plant-chestnut/solid-2.glb",
-        "bytes": 15236,
-        "sha256": "b0d91ac19e61acde8bcb99f23b247108efaf0dfc1c095b83beb05c0a2e26c00d",
-        "triangles": 22
+        "path": "plants/plant-chestnut/solid2-2.glb",
+        "bytes": 15296,
+        "sha256": "0df08e7a34ca327b5765a2814d0310aae7a22b782d184e34978191e85be7ddf5",
+        "triangles": 21
       }
     ],
     "mid": [
