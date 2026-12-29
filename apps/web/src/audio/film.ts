@@ -11,11 +11,12 @@ export interface Note {
 }
 
 const KARNAY: Note[] = [
-  { at: 0.3, long: 1.3, hz: 116.5, from: 98 },
-  { at: 1.8, long: 1.5, hz: 174.6, from: 116.5 },
+  // the first call as the curtain opens, at the film's second second
+  { at: 1, long: 1.3, hz: 116.5, from: 98 },
+  { at: 2.5, long: 1.5, hz: 174.6, from: 116.5 },
 ];
 // D E F G A: up to the A, lingering, and down home
-let next = 3.2;
+let next = 4.1;
 const SURNAY: Note[] = (
   [
     [880, 0.55],
@@ -40,8 +41,15 @@ export function score(seconds: number): { karnay: Note[]; surnay: Note[] } {
   return { karnay: KARNAY.filter(fits), surnay: SURNAY.filter(fits) };
 }
 
-/** Plays into `out`; the fanfare is for who sees the whole film. Returns what silences it, for a skipped one. */
-export function filmSound(audio: BaseAudioContext, out: AudioNode, seconds: number, whole: boolean): () => void {
+/** How loud and how high the wind is when the camera flies `speed` metres a second; a jump between takes is no wind. */
+export function windAt(speed: number): { level: number; hz: number } {
+  // the flights reach some 450 m/s; a cut moves thousands in one frame
+  const part = speed > 1500 ? 0 : Math.min(speed / 160, 1);
+  return { level: 0.025 + part * 0.13, hz: 300 + part * 600 };
+}
+
+/** Plays into `out`; the fanfare is for who sees the whole film. */
+export function filmSound(audio: BaseAudioContext, out: AudioNode, seconds: number, whole: boolean) {
   const bus = audio.createGain();
   bus.connect(out);
   const t0 = audio.currentTime + 0.05;
@@ -91,16 +99,26 @@ export function filmSound(audio: BaseAudioContext, out: AudioNode, seconds: numb
 
   const wind = audio.createGain();
   wind.gain.setValueAtTime(0, t0);
-  wind.gain.linearRampToValueAtTime(0.12, t0 + seconds * 0.3);
-  wind.gain.setValueAtTime(0.12, t0 + seconds * 0.7);
-  wind.gain.linearRampToValueAtTime(0, t0 + seconds);
   wind.connect(bus);
   const hiss = noise(audio);
-  hiss.connect(through('bandpass', 450, 0.8, wind));
-  hiss.stop(t0 + seconds + 0.2);
+  const band = through('bandpass', 450, 0.8, wind);
+  hiss.connect(band);
+  hiss.stop(t0 + seconds + 1);
 
-  return () => {
-    bus.gain.setTargetAtTime(0, audio.currentTime, 0.15);
-    setTimeout(() => bus.disconnect(), 1000);
+  return {
+    /** Each frame of the flight: the wind goes with the camera, and dies down over the last second. */
+    fly(speed: number) {
+      const { level, hz } = windAt(speed);
+      const left = t0 + seconds - audio.currentTime;
+      wind.gain.setTargetAtTime(level * Math.max(0, Math.min(left, 1)), audio.currentTime, 0.2);
+      band.frequency.setTargetAtTime(hz, audio.currentTime, 0.2);
+    },
+    /** For a skipped film, and at its end. */
+    stop() {
+      // a context that never started (no tap yet) would play it all later: cut it off instead
+      if (audio.state !== 'running') return bus.disconnect();
+      bus.gain.setTargetAtTime(0, audio.currentTime, 0.15);
+      setTimeout(() => bus.disconnect(), 1000);
+    },
   };
 }

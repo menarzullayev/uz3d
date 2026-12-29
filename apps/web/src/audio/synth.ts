@@ -34,7 +34,11 @@ export function startSynth(audio: AudioContext) {
     return f;
   };
 
-  const motorGain = gain(out);
+  // the car's own sounds together: the opening film holds them back until it lands
+  const car = audio.createGain();
+  car.connect(out);
+
+  const motorGain = gain(car);
   const tone = filter('lowpass', 500, motorGain);
   const [main, under] = (['sawtooth', 'square'] as const).map((type) => {
     const o = audio.createOscillator();
@@ -44,11 +48,11 @@ export function startSynth(audio: AudioContext) {
     return o;
   });
   const hiss = noise(audio);
-  const tyres = gain(out);
+  const tyres = gain(car);
   hiss.connect(filter('bandpass', 700, tyres));
-  const wind = gain(out);
+  const wind = gain(car);
   hiss.connect(filter('highpass', 1800, wind));
-  const crash = gain(out);
+  const crash = gain(car);
   hiss.connect(filter('lowpass', 600, crash));
 
   const set = (param: AudioParam, value: number) => param.setTargetAtTime(value, audio.currentTime, SMOOTH);
@@ -57,6 +61,14 @@ export function startSynth(audio: AudioContext) {
     out,
     volume(v: number) {
       set(out.gain, v);
+    },
+    /** Silent now, and back over the last two of so many seconds; without them, back at once. */
+    hush(seconds?: number) {
+      const t = audio.currentTime;
+      car.gain.cancelScheduledValues(t);
+      if (seconds === undefined) return void car.gain.setTargetAtTime(1, t, 0.2);
+      car.gain.setTargetAtTime(0, t, 0.05);
+      car.gain.setTargetAtTime(1, t + Math.max(0, seconds - 2), 0.7);
     },
     /** The car was put back on its wheels: the speed it lost was not a crash. */
     still() {

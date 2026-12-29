@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { score } from '../../src/audio/film.ts';
+import { score, windAt } from '../../src/audio/film.ts';
 
 test('the karnay calls, then the surnay answers, and both are done before the car', () => {
   const { karnay, surnay } = score(9);
@@ -16,4 +16,10 @@ test('a shorter film plays what fits into it', () => {
   const { karnay, surnay } = score(5);
   assert.equal(karnay.length, 2);
   assert.ok(surnay.length < 9 && surnay.every((n) => n.at + n.long <= 4.5));
+});
+
+test('the wind goes with the flight, and a cut between takes is not a gust', () => {
+  assert.ok(windAt(150).level > windAt(60).level && windAt(60).level > windAt(0).level);
+  assert.equal(windAt(450).level, windAt(160).level);
+  assert.equal(windAt(5000).level, windAt(0).level);
 });
