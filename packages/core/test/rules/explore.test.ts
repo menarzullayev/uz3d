@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { EXPLORE, JOB, PLACES, type PlayEvent, playEvent } from '../../src/rules/index.ts';
+import { discover, EXPLORE, JOB, PLACES, type PlayEvent, playEvent, warmth } from '../../src/rules/index.ts';
 import { town } from './town.ts';
 
 const place = (code: string) => PLACES.find((p) => p.code === code)!;
@@ -192,4 +192,19 @@ test('the album lists every sight, and a gate only after it is found', () => {
   t.go(gate.x, gate.z);
   assert.equal(album().places.length, sights.length + 1);
   assert.equal(album().gates, 1);
+});
+
+test('a place is reached and a gate felt from every side, to the last metre', () => {
+  const round = (p: { x: number; z: number }, r: number) =>
+    Array.from({ length: 16 }, (_, i) => ({
+      x: p.x + Math.sin((i * Math.PI) / 8) * r,
+      z: p.z + Math.cos((i * Math.PI) / 8) * r,
+    }));
+  for (const p of PLACES) {
+    for (const at of round(p, p.reach - 0.001))
+      assert.ok(discover({ found: new Set(), photos: new Set() }, at).includes(p), p.code);
+    if (p.kind === 'gate')
+      for (const at of round(p, EXPLORE.warm[0] - 0.001))
+        assert.ok(warmth({ found: new Set(), photos: new Set() }, at) >= 1, p.code);
+  }
 });
