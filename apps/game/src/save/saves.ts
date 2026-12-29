@@ -11,6 +11,21 @@ import pg from 'pg';
 import { openJournal } from './journal.ts';
 
 export type Place = [x: number, y: number, z: number, yaw: number];
+/** The day's tasks as the play rules keep them (core/rules/daily.ts `DailyState` and `Carried`). */
+export interface Daily {
+  day: number;
+  mahalla: string;
+  tasks: { slot: number; code: string; done: number; paid: boolean }[];
+}
+export interface DailyTotals {
+  day: number;
+  totals: Record<string, number>;
+  players: Record<string, number>;
+  closed: string[];
+}
+/** A Tashkent day number (`tashkentDay`) as the database's date. */
+const DAY = (n: string) => `(date '1970-01-01' + ${n}::int)`;
+
 /** `at` is when it happened: daily limits are counted by it, also when it is written later. */
 type Entry = { at: number; change: Change };
 
@@ -312,6 +327,22 @@ export async function openSaves(url: string, file: string) {
         if (!written.rowCount) throw Object.assign(new Error(`no drop of ${drawn.code}`), { code: '23000' });
       }
     }
+    // in absolute numbers, so a repeat or an older one changes nothing; code and mahalla are the day's first
+    const daily = (c as Change & { daily?: Daily }).daily;
+    for (const t of daily?.tasks ?? []) {
+      await db.query(
+        `insert into game.daily_task (player_id, day, slot, code, mahalla, done, paid)
+         values ($1, ${DAY('$2')}, $3, $4, $5, $6, $7)
+         on conflict (player_id, day, slot)
+           do update set done = greatest(daily_task.done, excluded.done), paid = daily_task.paid or excluded.paid`,
+        [player, daily!.day, t.slot, t.code, daily!.mahalla, t.done, t.paid],
+      );
+      if (t.slot === 2 && t.paid)
+        await db.query(
+          `insert into game.daily_closed (day, mahalla) values (${DAY('$1')}, $2) on conflict do nothing`,
+          [daily!.day, daily!.mahalla],
+        );
+    }
     if (c.unfriend && isAccount(c.unfriend))
       await db.query(
         'delete from social.friendship where (requester_id, addressee_id) in (($1::uuid, $2::uuid), ($2::uuid, $1::uuid))',
@@ -460,7 +491,21 @@ export async function openSaves(url: string, file: string) {
          and e.created_at >= date_trunc('day', now() at time zone 'Asia/Tashkent') at time zone 'Asia/Tashkent'`,
       [p.id],
     );
+    const day = tashkentDay(Date.now());
+    const tasks = await pool.query(
+      `select slot, code, mahalla, done, paid from game.daily_task where player_id = $1 and day = ${DAY('$2')}
+       order by slot`,
+      [p.id, day],
+    );
     return {
+      // spread so that it compiles before `Saved.daily` is in the contract too (play)
+      ...(tasks.rows[0] && {
+        daily: {
+          day,
+          mahalla: tasks.rows[0].mahalla,
+          tasks: tasks.rows.map((t) => ({ slot: t.slot, code: t.code, done: t.done, paid: t.paid })),
+        } satisfies Daily,
+      }),
       // spread so that it compiles before `Saved.fined` is in the contract too (play, #754)
       ...(fined!.amount > 0 && { fined: { amount: Number(fined!.amount), at: Number(fined!.at) } }),
       // spread so that it compiles before `Saved.done` is in the contract too (play, #459)
@@ -516,6 +561,25 @@ export async function openSaves(url: string, file: string) {
     /** A box opening is written down with what it was drawn from. */
     get keepsOpenings() {
       return checked && sound;
+    },
+    /** The day's tasks and counts are written down, so the rules may give and pay them. */
+    keepsDaily: true,
+    /** What the store has of one day, by mahalla, for a restarted server's rules. */
+    async dailyTotals(day = tashkentDay(Date.now())): Promise<DailyTotals> {
+      await journal.settled(3000);
+      const by = await pool.query(
+        `select mahalla, coalesce(sum(done) filter (where slot = 2), 0)::int as total,
+           count(distinct player_id) filter (where done > 0)::int as players
+         from game.daily_task where day = ${DAY('$1')} group by mahalla`,
+        [day],
+      );
+      const closed = await pool.query(`select mahalla from game.daily_closed where day = ${DAY('$1')}`, [day]);
+      return {
+        day,
+        totals: Object.fromEntries(by.rows.map((r) => [r.mahalla, r.total])),
+        players: Object.fromEntries(by.rows.map((r) => [r.mahalla, r.players])),
+        closed: closed.rows.map((r) => r.mahalla),
+      };
     },
     /** The `store` of the play rules. Never throws. */
     store(c: Change) {

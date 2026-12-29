@@ -598,3 +598,8 @@ grant select, insert (week, track_id) on game.week_race to uz3d_game;
 grant select on game.week_race to uz3d_api;
 grant select on game.achievement to uz3d_api;
 grant select, delete on game.player_achievement to uz3d_api;
+
+-- the day's tasks (migrations/0020_daily_tasks.sql)
+grant select, insert, update (done, paid) on game.daily_task to uz3d_game;
+grant select, insert on game.daily_closed to uz3d_game;
+grant select, delete on game.daily_task, game.daily_closed to uz3d_api;
