@@ -1,0 +1,61 @@
+{
+  "code": "prop-wedding-car-malibu",
+  "kind": "prop",
+  "name": {
+    "uz": "Töy maşinasi bezagi (Malibu)",
+    "ru": "Свадебное украшение машины (Malibu)",
+    "en": "Wedding car decor (Malibu)"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-wedding-car-malibu/low-0.glb",
+        "bytes": 21348,
+        "sha256": "e7cb54fe707a1022cbe03b5f9c9992db6240bff0f964b312e8611058cd6f7e7c",
+        "triangles": 1400
+      },
+      {
+        "path": "props/prop-wedding-car-malibu/low-1.glb",
+        "bytes": 11224,
+        "sha256": "5da29c2f0dd7e8449fcfec4005393f37750b0280cb6fe5d22702a23248aaf2a4",
+        "triangles": 432
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-wedding-car-malibu/mid-0.glb",
+        "bytes": 21328,
+        "sha256": "8923c6613d1470a624deb8b039570e7e169f990fca051adbbcde09b67f92cd09",
+        "triangles": 1400
+      },
+      {
+        "path": "props/prop-wedding-car-malibu/mid-1.glb",
+        "bytes": 11208,
+        "sha256": "4b661e9a924e8c075a6b3debb716ae923c7b725a71ba3c534bb73ccd40bf9b17",
+        "triangles": 432
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-wedding-car-malibu/mid-0.glb",
+        "bytes": 21328,
+        "sha256": "8923c6613d1470a624deb8b039570e7e169f990fca051adbbcde09b67f92cd09",
+        "triangles": 1400
+      },
+      {
+        "path": "props/prop-wedding-car-malibu/mid-1.glb",
+        "bytes": 11208,
+        "sha256": "4b661e9a924e8c075a6b3debb716ae923c7b725a71ba3c534bb73ccd40bf9b17",
+        "triangles": 432
+      }
+    ]
+  },
+  "size": [4.73, 1.89, 1.022],
+  "source": [
+    {
+      "title": "Wedding car decor (own model, pipeline/assets/make/wedding-car.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-29"
+    }
+  ]
+}

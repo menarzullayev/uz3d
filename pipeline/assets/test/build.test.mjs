@@ -16,6 +16,7 @@ import { buildAsset, limits, loadSpecs } from '../lib.mjs';
 import instrument from '../make/instrument.mjs';
 import kazan from '../make/kazan.mjs';
 import varrak from '../make/varrak.mjs';
+import weddingCar, { CARS } from '../make/wedding-car.mjs';
 import weddingGate from '../make/wedding-gate.mjs';
 import { builder } from '../plants.mjs';
 
@@ -510,5 +511,22 @@ test("the wedding's gate leaves the couple's way open, and the kazan's sumalak i
     );
     const kite = boxes(varrak, level).reduce((all, b) => all.union(b), new Box3());
     assert.ok(kite.max.y > 0.5 && kite.min.y < -1.5 && kite.max.z < 0.05, 'a flat sail over a long tail');
+  }
+});
+
+test("a wedding car's decor lies on its own car: rings above the roof, bows outside the doors", () => {
+  for (const [code, spec] of Object.entries(loadSpecs()).filter(([, s]) => s.make === 'wedding-car')) {
+    const { roof, side, bonnet } = CARS[spec.car];
+    for (const level of [0, 1]) {
+      const k = kit();
+      weddingCar(k, level, spec);
+      const top = Math.max(...k.parts.map((b) => b.max.y));
+      assert.ok(top > roof[1] + 0.3 && top < roof[1] + 0.45, `${code}: rings at ${top}`);
+      for (const b of k.parts) {
+        assert.ok(b.min.y > 0.65, `${code} ${level}: something ${b.min.y} m over the road`);
+        assert.ok(Math.max(b.max.x, -b.min.x) <= side + 0.03, `${code} ${level}: something beside the car`);
+        assert.ok(b.max.z <= bonnet[0][0] + 0.1, `${code} ${level}: something before the car`);
+      }
+    }
   }
 });
