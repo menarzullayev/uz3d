@@ -10,6 +10,7 @@ import { createAlbum } from './album.ts';
 import { clock, createJam } from './ask.ts';
 import { createEstateCard } from './estate.ts';
 import { coach, DRIVE_FIRST, holdsBack, stageOf, TOUCH_STEPS, withoutKeys } from './first.ts';
+import { createModes } from './modes.ts';
 import { celebrate } from './pay.ts';
 import { createPassenger, createRemarks } from './remarks.ts';
 import { ARROW_CORNERS, chevrons, onRoad } from './ribbon.ts';
@@ -37,7 +38,12 @@ border-radius:10px;padding:10px 14px}#play p{margin:6px 0 0}#play p:empty{displa
 const GUIDED = 40;
 
 declare module '../engine/feature.ts' {
+  interface Services {
+    modes: Pick<ReturnType<typeof createModes>, 'list' | 'start'>;
+  }
   interface Events {
+    /** The main menu asked for the street tracks: whoever draws races lists them. */
+    'race:tracks': undefined;
     /** Somebody asked to be shown a way: the other of the two takes its own off the map. */
     'way:asked': 'play' | 'map';
   }
@@ -363,6 +369,13 @@ const play: Feature = {
       lead();
     };
 
+    const modes = createModes({
+      ready: () => known && link.state === 'in',
+      busy: () => live(job),
+      ask: (kind) => send({ type: 'job', kind, do: 'ask' }),
+      tracks: () => ctx.emit('race:tracks', undefined),
+    });
+    ctx.provide('modes', modes);
     link.on('play', ({ events }) => {
       for (const e of events) {
         if (e.type === 'me') known = true;
@@ -462,6 +475,7 @@ const play: Feature = {
         send({ type: 'me' });
       }
       panel.hidden = !known || link.state !== 'in';
+      modes.tick();
       const parcel = live(job) && job!.kind === 'delivery' && job!.state === 'picked_up' ? job : undefined;
       album.tick(now, !panel.hidden, !!parcel);
       estate.tick();
