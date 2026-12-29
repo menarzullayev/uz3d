@@ -22,6 +22,7 @@ import { startPhoto } from './photo.ts';
 import { type Place, porchesOf } from './places.ts';
 import { startPlov } from './plov-window.ts';
 import { type Game, startTalk } from './talk.ts';
+import { startWatchers } from './watchers.ts';
 
 declare module '../engine/feature.ts' {
   interface Services {
@@ -38,6 +39,7 @@ let mahalla: ReturnType<typeof startMahalla> | undefined;
 let bazaar: ReturnType<typeof startBazaar> | undefined;
 let festive: ReturnType<typeof startFestive> | undefined;
 let navruz: ReturnType<typeof startNavruz> | undefined;
+let watching: ReturnType<typeof startWatchers> | undefined;
 let guides: ReturnType<typeof startGuides> | undefined;
 let talk: ((dt: number) => void) | undefined;
 let follow: ((dt: number) => void) | undefined;
@@ -140,6 +142,14 @@ export const people: Feature = {
         material: ctx.stage.surface({ vertexColors: true, roughness: 0.8 }),
         lamps: ctx.stage.lamps,
       });
+    if (ground)
+      watching = startWatchers(scene, crowd, ctx.stage.camera, {
+        tier: quality.tier,
+        winter,
+        show: () => ctx.find('fx')?.show('fireworks'),
+        floor: ground.floor,
+        movers: movers(ctx, () => onFoot?.parked()),
+      });
     // ?animals=0 leaves them out, to see what the city costs without.
     if (ground && ctx.params.get('animals') !== '0')
       animals = startAnimals(scene, ground, ctx.stage.camera, {
@@ -170,7 +180,11 @@ export const people: Feature = {
       pedestrians = startPedestrians(scene, crowd, ground ?? world.streets, ctx.stage.camera, {
         radius,
         most: Math.min(asked, CAPACITY - 160),
-        taken: () => (bazaar?.people.length ?? 0) + (festive?.people.length ?? 0) + (navruz?.people.length ?? 0),
+        taken: () =>
+          (bazaar?.people.length ?? 0) +
+          (festive?.people.length ?? 0) +
+          (navruz?.people.length ?? 0) +
+          (watching?.count() ?? 0),
         hour,
         lit: places.flatMap((place) => place.doors.map((door) => door.street)),
         day: (ctx.params.get('day') as Day | null) ?? undefined,
@@ -186,6 +200,7 @@ export const people: Feature = {
     bazaar?.update(dt);
     festive?.update(dt);
     navruz?.update(dt);
+    watching?.update(dt);
     guides?.update();
     talk?.(dt);
     animals?.update(dt);
