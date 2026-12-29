@@ -1,0 +1,61 @@
+{
+  "code": "prop-doira",
+  "kind": "prop",
+  "name": {
+    "uz": "Doira",
+    "ru": "Дойра",
+    "en": "Doira, frame drum"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-doira/low-0.glb",
+        "bytes": 13768,
+        "sha256": "cb975fd19592af02dde28aab70830d301da015f4549fa086a9ccdef80904b64d",
+        "triangles": 1584
+      },
+      {
+        "path": "props/prop-doira/low-1.glb",
+        "bytes": 3332,
+        "sha256": "8c03ed53f14ffda3c6d4ee73712b75c782eb2142aa4b4b7d7763475ef8252f36",
+        "triangles": 140
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-doira/low-0.glb",
+        "bytes": 13768,
+        "sha256": "cb975fd19592af02dde28aab70830d301da015f4549fa086a9ccdef80904b64d",
+        "triangles": 1584
+      },
+      {
+        "path": "props/prop-doira/low-1.glb",
+        "bytes": 3332,
+        "sha256": "8c03ed53f14ffda3c6d4ee73712b75c782eb2142aa4b4b7d7763475ef8252f36",
+        "triangles": 140
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-doira/low-0.glb",
+        "bytes": 13768,
+        "sha256": "cb975fd19592af02dde28aab70830d301da015f4549fa086a9ccdef80904b64d",
+        "triangles": 1584
+      },
+      {
+        "path": "props/prop-doira/low-1.glb",
+        "bytes": 3332,
+        "sha256": "8c03ed53f14ffda3c6d4ee73712b75c782eb2142aa4b4b7d7763475ef8252f36",
+        "triangles": 140
+      }
+    ]
+  },
+  "size": [0.07, 0.465, 0.465],
+  "source": [
+    {
+      "title": "Doira (own model, pipeline/assets/make/instrument.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-29"
+    }
+  ]
+}
