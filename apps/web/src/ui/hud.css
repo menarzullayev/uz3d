@@ -103,7 +103,7 @@ body:has(#renewed:not(:empty)) > :is(#play, #album) {
 body > #play .toast {
   position: sticky;
   bottom: 0;
-  background: rgb(10 30 36);
+  background: rgb(8 12 24);
 }
 
 @media (orientation: portrait) and (pointer: coarse) {
@@ -366,7 +366,6 @@ body #album button {
 #clock,
 #map,
 body > #play .top,
-body > #play > p:not(:empty),
 body > #album {
   border: 1px solid var(--uz-rim);
   background: var(--uz-panel);
@@ -378,7 +377,7 @@ body > #album {
   --uz-face: var(--uz-panel);
 }
 
-/* ---- the money: a pill; what the job says stands under it on its own glass (`src/play` draws them) ---- */
+/* ---- the money: a pill; under it one card with what the job says (`src/play` draws both) ---- */
 
 body > #play {
   left: 12px;
@@ -405,10 +404,122 @@ body > #play .top b {
   color: var(--uz-gold);
 }
 
+/* no blur on the card: a blurred box would hold the money pill, fixed to the screen, inside itself */
+body > #play:has(> p:not(:empty, .way, .later, [hidden])),
+body > #play:has(> .way:not([hidden])),
+body > #play:not([data-stage="drive"]):has(> .menu) {
+  padding: 10px 12px;
+  border: 1px solid var(--uz-rim);
+  border-radius: var(--uz-r);
+  background: rgb(8 12 24 / 84%);
+  color: var(--uz-on);
+}
+
 body > #play > p:not(:empty) {
-  margin: 8px 0 0;
-  padding: 8px 12px;
-  border-radius: var(--uz-r-s);
+  margin: 6px 0 0;
+}
+
+body > #play > p:first-of-type:not(:empty) {
+  margin-top: 0;
+}
+
+/* the way there: the arrow, the distance big, the time left at the end */
+body > #play > .way:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+}
+
+body > #play > .way > span {
+  margin: 0;
+}
+
+body > #play > .way > span:first-child {
+  color: var(--uz-accent);
+  font-size: 1.5rem;
+}
+
+body > #play > .way > span:nth-child(2) {
+  font-size: 2rem;
+  font-style: italic;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+body > #play > .way > span:nth-child(3) {
+  margin-left: auto;
+  color: var(--uz-gold);
+}
+
+/* what somebody says, set apart from what is to be done */
+body > #play > .toast:not(:empty) {
+  padding-left: 8px;
+  border-left: 3px solid var(--uz-accent);
+}
+
+/* the album hides what the card says: no empty box stays behind */
+body:has(#album:not([hidden])) > #play {
+  border-color: transparent;
+  background: none;
+}
+
+/* giving up is there to be found, not to catch the eye: the last of the job's buttons (`src/play`) */
+body > #play .menu > div:not(.extra) > button:last-child {
+  padding: 4px 12px;
+  background: none;
+  font-size: 0.8rem;
+}
+
+/* a running job: giving up stands beside the distance, the card a row shorter */
+body
+  > #play:not([hidden]):has(> .way:not([hidden])):has(> .menu.on > div:not(.extra) > button:first-child[hidden]):has(
+    > .menu > .extra[hidden]
+  ) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  column-gap: 8px;
+}
+
+body
+  > #play:not([hidden]):has(> .way:not([hidden])):has(> .menu.on > div:not(.extra) > button:first-child[hidden]):has(
+    > .menu > .extra[hidden]
+  )
+  > * {
+  grid-column: 1 / -1;
+}
+
+body
+  > #play:not([hidden]):has(> .way:not([hidden])):has(> .menu.on > div:not(.extra) > button:first-child[hidden]):has(
+    > .menu > .extra[hidden]
+  )
+  > .way {
+  grid-column: 1;
+}
+
+body
+  > #play:not([hidden]):has(> .way:not([hidden])):has(> .menu.on > div:not(.extra) > button:first-child[hidden]):has(
+    > .menu > .extra[hidden]
+  )
+  > .menu {
+  grid-column: 2;
+  align-self: center;
+}
+
+body
+  > #play:not([hidden]):has(> .way:not([hidden])):has(> .menu.on > div:not(.extra) > button:first-child[hidden]):has(
+    > .menu > .extra[hidden]
+  )
+  > .menu
+  button {
+  margin: 0;
+}
+
+@media (pointer: fine) {
+  body > #play .menu > div:not(.extra) > button:last-child {
+    min-height: 32px;
+  }
 }
 
 /* two corners and no more on a narrow phone: the level is said in the album */
