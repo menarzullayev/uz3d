@@ -34,3 +34,28 @@ test('the page as written: the button goes in once, and its keys do not drive', 
   assert.equal(dialog.open, false);
   assert.equal(entered, 1);
 });
+
+test('keys stray from the page do not drive, Enter goes in; a failed load is not covered', async () => {
+  const page = new Window();
+  page.document.body.innerHTML =
+    '<div id="wait" data-failed="no"></div><dialog id="landing"><nav></nav><button id="landing-play"></button></dialog>';
+  Object.assign(globalThis, { document: page.document });
+  let entered = 0;
+  const dialog = page.document.getElementById('landing') as unknown as HTMLDialogElement;
+  let heard = 0;
+  page.addEventListener('keydown', () => heard++);
+  const press = (code: string) =>
+    page.document.body.dispatchEvent(new page.KeyboardEvent('keydown', { code, bubbles: true }));
+  showLanding(() => entered++);
+  press('KeyW');
+  assert.equal(heard, 0);
+  press('Enter');
+  assert.deepEqual([dialog.open, entered], [false, 1]);
+  press('KeyW');
+  assert.equal(heard, 1);
+  dialog.returnValue = '';
+  showLanding(() => entered++);
+  page.document.getElementById('wait')!.textContent = 'no';
+  await new Promise((done) => setTimeout(done, 20));
+  assert.deepEqual([dialog.open, entered], [false, 1]);
+});

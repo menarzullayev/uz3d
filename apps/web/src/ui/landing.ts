@@ -25,9 +25,26 @@ export function showLanding(enter: () => void): boolean {
     link.lang = HTML_LANG[l];
     link.textContent = LANG_NAMES[l];
   }
+  const view = dialog.ownerDocument.defaultView!;
+  // a tap on the words drops the focus on the page: its keys must not drive the car either, and Enter still goes in
+  const stray = (e: KeyboardEvent) => {
+    if ((e.target as Element).closest?.('dialog')) return;
+    e.stopPropagation();
+    if (e.code === 'Enter') dialog.close();
+  };
+  view.addEventListener('keydown', stray, true);
+  // the game could not load: main.ts says so on the loading screen, which the page must not cover
+  const wait = dialog.ownerDocument.getElementById('wait');
+  const failure = new view.MutationObserver(() => {
+    if (wait!.textContent === wait!.dataset.failed) dialog.close('failed');
+  });
+  if (wait) failure.observe(wait, { childList: true });
   dialog.addEventListener(
     'close',
     () => {
+      view.removeEventListener('keydown', stray, true);
+      failure.disconnect();
+      if (dialog.returnValue === 'failed') return;
       write(LANDED_KEY, '1');
       enter();
     },
