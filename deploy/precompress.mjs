@@ -41,7 +41,9 @@ export function packModels(root, into) {
       const packed = path.join(into, folder, `${name}.br`);
       fs.mkdirSync(path.dirname(packed), { recursive: true });
       fs.writeFileSync(packed, brotli(data));
-      fs.utimesSync(packed, made.atime, made.mtime);
+      // whole seconds, rounded down as publish.py reads both: a Date may round up into the next one
+      const stamp = Math.floor(made.mtimeMs / 1000);
+      fs.utimesSync(packed, stamp, stamp);
     }
   return MODELS.filter((m) => fs.existsSync(path.join(into, m)));
 }
