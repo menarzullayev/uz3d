@@ -200,7 +200,12 @@ export function createEstateCard(
         // Without `near` an earlier offer is no longer true either.
         elsewhere = e.near && { near: e.near };
         if (e.near) view = undefined;
-      } else if (e.type === 'estate') [estate, told] = [e, performance.now()];
+      } else if (e.type === 'estate') {
+        const same = estate?.owned.length === e.owned.length && estate?.limit === e.limit;
+        [estate, told] = [e, performance.now()];
+        // Told again every few seconds: nothing but the button changes then, and nothing is read out twice.
+        if (same) return label();
+      }
       // A new level may make room for one more building: `estate` itself is not sent again for it.
       else if (e.type === 'level' && estate) estate = { ...estate, limit: deedLimit(e.level) };
       else if (e.type === 'business') shops.set(e.building, e);
