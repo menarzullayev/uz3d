@@ -158,10 +158,20 @@ export function fetchFleet(renderer: THREE.WebGLRenderer, big: boolean, hero?: s
   first?.file.catch(() => {}); // told when the car is put in place
   const all = Promise.all([
     fetch(`${base}vehicles.json`).then((r) => r.json()) as Promise<Record<string, CarInfo>>,
-    loader.loadAsync(`${base}fleet.glb`),
+    // every car's far level, so that driving waits for little more than the player's own car; `rest` has the others
+    loader.loadAsync(`${base}fleet-far.glb`),
     manager.loadAsync(`${base}plates-${big ? 4096 : 2048}.ktx2`),
   ]).finally(() => manager.dispose());
-  return { big, all, fine, first };
+  return { big, all, fine, first, rest: () => loader.loadAsync(`${base}fleet.glb`) };
+}
+
+/** The meshes of a car file by their names. */
+function named(file: { scene: THREE.Object3D }) {
+  const meshes = new Map<string, THREE.BufferGeometry>();
+  file.scene.traverse((o) => {
+    if (o instanceof THREE.Mesh) meshes.set(o.name, o.geometry);
+  });
+  return meshes;
 }
 
 /** The worst of the four sides as the level others are told: 0 whole, 1 scratched, 2 dented, 3 wrecked. */
@@ -180,13 +190,12 @@ export async function loadFleet(
 ) {
   const [info, gltf, map] = await files.all;
   map.anisotropy = 4;
-  const meshes = new Map<string, THREE.BufferGeometry>();
-  gltf.scene.traverse((o) => {
-    if (o instanceof THREE.Mesh) meshes.set(o.name, o.geometry);
-  });
+  const meshes = named(gltf);
+  // Until `more` brings them, every level of a car is its far one and its separate wheels are a triangle of nothing.
+  const none = meshes.values().next().value!.clone().setIndex([0, 0, 0]);
   let V = 0,
     I = 0;
-  for (const g of meshes.values()) {
+  for (const g of [...meshes.values(), none]) {
     V += g.attributes.position.count;
     I += g.index!.count;
   }
@@ -312,7 +321,12 @@ export async function loadFleet(
   mesh.name = 'park';
   const id = new Map([...meshes].map(([n, g]) => [n, mesh.addGeometry(g)])),
     kinds = Object.keys(info),
-    total = kinds.reduce((a, k) => a + info[k].share, 0);
+    total = kinds.reduce((a, k) => a + info[k].share, 0),
+    empty = mesh.addGeometry(none);
+  for (const k of kinds) {
+    for (const n of ['0', '1']) id.set(`${k}_${n}`, id.get(`${k}_2`)!);
+    for (const c of CORNERS) id.set(`${k}_${c}`, empty);
+  }
   // Deterministic choice, so every run and every device shows the same street.
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
@@ -378,7 +392,8 @@ export async function loadFleet(
   spot.count = count;
   mesh.add(spot);
   // Each near car's own number. Models without findable plates keep the painted one.
-  const spots = new Map(kinds.map((k) => [k, plateSpot(meshes.get(`${k}_0`)!, info[k].height)])),
+  // found on the near bodies, so only `more` fills it
+  const spots = new Map<string, ReturnType<typeof plateSpot>>(),
     plates = createPlates(POOL + 1 + MAX_SEEN);
   mesh.add(plates.mesh);
   const numbers = cars.map((_, n) => plateFor(1_000_000 + n));
@@ -445,7 +460,26 @@ export async function loadFleet(
     (k) => new THREE.Vector4(...(HEADS[k] ?? [info[k].width / 2 - 0.22, 0.42 * info[k].height, 0.12, 0.08])),
   );
   hurt.uHalves.value = kinds.map((k) => new THREE.Vector3(info[k].width / 2, info[k].height, info[k].length / 2));
-  hurt.uPlates.value = kinds.map((k) => new THREE.Vector4(...platesOf(k)));
+  const platesKnown = () => {
+    hurt.uPlates.value = kinds.map((k) => new THREE.Vector4(...platesOf(k)));
+  };
+  platesKnown();
+  let whole: Promise<void> | undefined;
+  const bringRest = async () => {
+    const near = named(await files.rest()),
+      list = [...near].filter(([n]) => !n.endsWith('_2'));
+    for (const [, g] of list) {
+      V += g.attributes.position.count;
+      I += g.index!.count;
+    }
+    mesh.setGeometrySize(V + ROOM[0], I + ROOM[1]);
+    for (const [n, g] of list) id.set(n, mesh.addGeometry(g));
+    for (const k of kinds) spots.set(k, plateSpot(near.get(`${k}_0`)!, info[k].height));
+    platesKnown();
+    // each car takes its own level the next time it is drawn
+    for (const c of cars) c.lod = -1;
+    if (mine >= 0 && !mineFine) mesh.setGeometryIdAt(mine, id.get(`${mineKind}_0`)!);
+  };
   return {
     mesh,
     info,
@@ -499,6 +533,8 @@ export async function loadFleet(
       for (let k = used; k < before; k++) for (let i = 0; i < 4; i++) mesh.setVisibleAt(pool[k * 4 + i], false);
       spot.instanceMatrix.needsUpdate = true;
     },
+    /** Brings the near levels and the wheels of every car: for when the game runs, and only once. */
+    more: () => (whole ??= bringRest()),
     /** Weak tier: renders the surroundings once and uses them as the reflection on paint and glass. */
     reflect(scene: THREE.Scene, x: number, z: number) {
       if (!material.envMap) return;

@@ -7,7 +7,8 @@ bash pipeline/cars/build.sh          # everything; ONLY=yutong,man recomputes ju
 node pipeline/cars/model.mjs cobalt  # report for one model, writes nothing
 ```
 
-Originals: `<assets>/source/cars/<key>/<key>.glb`. Result: `<assets>/cars/` (`fleet.glb`, `vehicles.json`,
+Originals: `<assets>/source/cars/<key>/<key>.glb`. Result: `<assets>/cars/` (`fleet-far.glb`: every car's
+far level, all the game waits for; `fleet.glb`: the whole fleet, fetched once one drives; `vehicles.json`,
 `plates-*.ktx2`, `hero-<high|low>-<key>.glb`). `<assets>` is `aktivlar/` of the main folder or `UZ3D_ASSETS`.
 
 ## cars.json
