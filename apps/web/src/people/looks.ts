@@ -285,7 +285,7 @@ export function lookFor(seed: number, kind?: Kind | Child, winter = false, dress
   // Face and top colour go round by the number instead of falling by chance: people of neighbouring numbers are
   // neighbours in the street, and by chance three of twenty are often one and the same.
   const turn = (step: number) => (seed * step) % 1;
-  const next = <T>(list: T[]) => list[Math.floor(turn(Math.SQRT2 - 1) * list.length)];
+  const next = (list: number[]) => list[Math.floor(turn(Math.SQRT2 - 1) * list.length)];
   const k = kind ?? kindFor(rnd(), winter, dress);
   const elder = k === 'elder-man' || k === 'elder-woman';
   const doctorF = k === 'doctor' && rnd() < 0.6;
