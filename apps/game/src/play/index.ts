@@ -3,6 +3,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { FOOD_PLACES } from '@uz3d/core/rules/food-places';
 import {
   type Building,
   cityRoads,
@@ -181,6 +182,8 @@ const play: GameFeature = {
         keepsItems: !!saves?.keepsOpenings,
         deeds,
         streets,
+        // The kitchens are of the whole city: the prototype's few streets have none.
+        food: whole ? FOOD_PLACES : undefined,
         buildings,
         send: (id, events) => {
           if (!ctx.say(id, { type: 'play', events })) behind.add(id);

@@ -19,6 +19,7 @@ import {
   warmth,
 } from './explore.ts';
 import { createFines, type Offence } from './fines.ts';
+import { FOOD, type FoodPlaces, foodOrder, hotSeconds } from './food.ts';
 import {
   acceptJob,
   type Car,
@@ -122,6 +123,8 @@ export interface Change {
 }
 export interface PlayOptions {
   streets: Streets;
+  /** Where food is made; without it every delivery is a parcel. */
+  food?: FoodPlaces;
   send(id: number, events: PlayEvent[]): void;
   /** Must not throw: keep what could not be written and try again. */
   store?(change: Change): void;
@@ -237,6 +240,11 @@ export function createPlay(o: PlayOptions) {
       ...limit(job, now),
       ...(job.kind === 'delivery' ? { fragile: job.fragile, condition: Math.round(job.condition) } : {}),
       ...(job.ride ? { ride: job.ride } : {}),
+      ...(job.food ? { food: job.food } : {}),
+      // Seconds until the meal starts to cool.
+      ...(job.food && job.state === 'picked_up'
+        ? { hot: Math.max(0, Math.ceil(hotSeconds(job.routeM) - (now - job.pickedAt - job.stood) / 1000)) }
+        : {}),
       ...(job.who ? { who: job.who, jolts: job.harshMoments, rushed: Math.floor(job.fastSeconds / 5) } : {}),
       // The second parcel is told of once the first is loaded.
       ...(job.side && job.state === 'picked_up'
@@ -744,9 +752,13 @@ export function createPlay(o: PlayOptions) {
             ? standingOrder(orders.get(seat.player), levelOf(seat.progress.xp), now, o.random)
             : undefined;
         if (order) orders.set(seat.player, order);
+        const meal =
+          cmd.kind === 'delivery' && o.food && levelOf(seat.progress.xp) >= FOOD.level
+            ? foodOrder(o.food, seat.car, JOB.pickupNear, JOB.pickupFar, o.random)
+            : undefined;
         seat.job = open
           ? joinRace(open, o.newId(), seat.car, now)
-          : offerJob(cmd.kind, o.newId(), seat.car, o.streets, o.random, now, first(seat, cmd.kind), order);
+          : offerJob(cmd.kind, o.newId(), seat.car, o.streets, o.random, now, first(seat, cmd.kind), order, meal);
         if (seat.job) seat.job.untimed = !seat.done.has(cmd.kind);
         return seat.job ? o.send(id, [report(seat, seat.job, now)]) : refuse('no-ride-here');
       }

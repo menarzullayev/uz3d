@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { BUSINESS_KINDS } from './business.ts';
 import { EVENT_CODES } from './events.ts';
 import { FINE_KINDS } from './fines.ts';
+import { FOOD_CODES } from './food.ts';
 import { REASONS } from './ledger.ts';
 import { PAINT_CODES, PRIZE_CODES } from './shop.ts';
 import { SOCIAL } from './social.ts';
@@ -135,6 +136,9 @@ export const playEvent = z.discriminatedUnion('type', [
     /** The road's height at each point of the route, m: over a bridge it is not the ground's. */
     heights: z.array(z.number()).optional(),
     fare: whole,
+    /** What a food delivery carries, and the seconds until it starts to cool. */
+    food: z.enum(FOOD_CODES).optional(),
+    hot: whole.optional(),
     /** A taxi order's kind and passenger; `jolts` and `rushed` count what the passenger remarks on. */
     ride: z.enum(RIDE_CODES).optional(),
     who: z.enum(PASSENGER_CODES).optional(),
