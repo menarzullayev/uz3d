@@ -38,7 +38,10 @@ test('a newcomer gets only the way in; the rest is offered after the first pay, 
   assert.deepEqual(offered(true, undefined, undefined), { hello: undefined, modes: [], cars: [], settings: true });
   assert.deepEqual(offered(true, modes, garage), {
     hello: undefined,
-    modes: [{ id: 'taxi', open: true }],
+    modes: [
+      { id: 'taxi', open: true },
+      { id: 'race', open: true },
+    ],
     cars: [{ key: 'cobalt', name: 'Cobalt' }],
     settings: true,
   });
