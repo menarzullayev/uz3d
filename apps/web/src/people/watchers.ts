@@ -5,13 +5,15 @@ import { type Festive, type Soul, startGathering } from './festive.ts';
 import { holding, lookFor } from './looks.ts';
 
 /**
- * Where they stand (`at`) and what they look at (`sees`, one of art's launch sites in landmarks/fireworks.ts): on
- * Mustaqillik square between the pool and the avenue, and on the paving beside Tashkent City's tower.
+ * Which show they have come for, where they stand (`at`) and what they look at (`sees`). Fireworks: art's launch sites
+ * (landmarks/fireworks.ts), from Mustaqillik square between the pool and the avenue, and from the paving beside Tashkent
+ * City's tower. The dancing fountain in the lake of Tashkent City's park: from the amphitheatre north of it.
  */
 export const SPOTS = [
-  { at: { x: -843, z: -423 }, sees: { x: -884, z: -440 } },
-  { at: { x: -2488, z: -298 }, sees: { x: -2440, z: -230 } },
-];
+  { show: 'fireworks', at: { x: -843, z: -423 }, sees: { x: -884, z: -440 } },
+  { show: 'fireworks', at: { x: -2488, z: -298 }, sees: { x: -2440, z: -230 } },
+  { show: 'fountain', at: { x: -2602, z: -597 }, sees: { x: -2589, z: -533 } },
+] as const;
 /** How many of a crowd are drawn. */
 export const WATCHERS = { low: 8, mid: 16, high: 24 };
 
@@ -39,13 +41,21 @@ export function startWatchers(
   scene: THREE.Scene,
   crowd: Pick<Crowd, 'add' | 'remove' | 'clips' | 'seconds'>,
   camera: THREE.Camera,
-  { tier, winter, show, floor, movers }: Pick<Festive, 'tier' | 'winter' | 'show' | 'floor' | 'movers'>,
+  {
+    tier,
+    winter,
+    show,
+    floor,
+    movers,
+  }: Pick<Festive, 'tier' | 'winter' | 'floor' | 'movers'> & {
+    show(kind: (typeof SPOTS)[number]['show']): ReturnType<Festive['show']>;
+  },
 ) {
-  const crowds = SPOTS.map(({ at, sees }, n) => {
+  const crowds = SPOTS.map(({ show: kind, at, sees }, n) => {
     const place = { ...at, yaw: Math.atan2(sees.x - at.x, sees.z - at.z) };
     const far = Math.hypot(sees.x - at.x, sees.z - at.z);
     const souls = watchers(301 + 50 * n, winter, far).slice(0, WATCHERS[tier]);
-    return startGathering(scene, crowd, camera, { place, souls, show, floor, movers });
+    return startGathering(scene, crowd, camera, { place, souls, show: () => show(kind), floor, movers });
   });
 
   return {
