@@ -286,8 +286,9 @@ const ui: Feature = {
       menu();
     };
     addEventListener('keydown', (e) => {
-      // keys typed inside a window never get here, so Escape in the menu only closes it
-      if (e.code === 'Escape' && !e.repeat && !document.querySelector('dialog[open]')) {
+      // keys typed inside a window never get here, so Escape in the menu only closes it; in the opening film it only
+      // goes past the film
+      if (e.code === 'Escape' && !e.repeat && !document.querySelector('dialog[open], .film')) {
         e.preventDefault(); // or the same press closes the window it opens
         menu();
       }
