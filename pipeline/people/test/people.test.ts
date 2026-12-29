@@ -4,7 +4,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createCrowd, type Model, readModel } from '../../../apps/web/src/people/crowd.ts';
-import { type Kind, lookFor, PALETTE, REGIONS } from '../../../apps/web/src/people/looks.ts';
+import { guestLook, type Kind, lookFor, PALETTE, REGIONS } from '../../../apps/web/src/people/looks.ts';
 import {
   type Action,
   advance,
@@ -18,7 +18,7 @@ import {
   RANGES,
   rows,
 } from '../../../apps/web/src/people/motion.ts';
-import { peopleSample } from '../sample.ts';
+import { OWN, peopleSample } from '../sample.ts';
 
 const span = (start: number, frames: number, speed: number) => ({ start, frames, speed });
 const CLIPS = {
@@ -51,7 +51,7 @@ test('a look is repeatable and dressed for its body', () => {
     const look = lookFor(i);
     assert.deepEqual(look, lookFor(i));
     for (const l of look.layers) {
-      const own = look.body === 'm' ? ['doppi', 'chapan'] : ['romol', 'koylak'];
+      const own = look.body === 'm' ? ['doppi', 'chapan', 'hood'] : ['romol', 'koylak'];
       assert.ok([...own, 'nimcha', 'xalat', 'telpak'].includes(l.name), l.name);
       seen.set(l.name, (seen.get(l.name) ?? 0) + 1);
     }
@@ -59,7 +59,7 @@ test('a look is repeatable and dressed for its body', () => {
     assert.ok((look.body === 'm' ? PALETTE.shirt : PALETTE.blouse).includes(look.colours.top));
   }
   // In the warm months: no winter jacket, and a fur hat for nobody.
-  assert.deepEqual([...seen.keys()].sort(), ['chapan', 'doppi', 'koylak', 'nimcha', 'romol', 'xalat']);
+  assert.deepEqual([...seen.keys()].sort(), ['chapan', 'doppi', 'hood', 'koylak', 'nimcha', 'romol', 'xalat']);
   const elder = lookFor(3, 'elder-man' as Kind);
   assert.deepEqual(
     elder.layers.map((l) => l.name),
@@ -184,7 +184,9 @@ test('rows never leave their clip and the pace is limited', () => {
 });
 
 test('detail falls with distance and the finest level goes to the nearest', () => {
-  const r = RANGES.low;
+  const r = RANGES.mid;
+  // A weak phone gives the finest mesh to nobody but the player's own body.
+  assert.equal(lodFor(1, RANGES.low, nearRadius([1, 2], RANGES.low)), 1);
   assert.equal(lodFor(1, r), 0);
   assert.equal(lodFor(r.near, r), 1);
   assert.equal(lodFor(r.mid + 1, r), 2);
@@ -204,13 +206,12 @@ function model(): Model {
   const geometries = new Map<string, THREE.BufferGeometry>();
   const garments = ['kurtka', 'telpak', 'nimcha', 'xalat'].flatMap((layer) => [`m_${layer}`, `f_${layer}`]);
   for (const name of [
-    'm_body',
-    'm_body_coat',
+    ...OWN,
     'm_doppi',
     'm_chapan',
-    'f_body',
-    'f_body_long',
-    'f_body_coat',
+    'm_hood',
+    'm_apron',
+    'f_apron',
     'f_romol',
     'f_koylak',
     ...garments,
@@ -240,7 +241,10 @@ test('three hundred people are one mesh, each with its own place and level', () 
   const people = Array.from({ length: 300 }, (_, i) =>
     crowd.add(lookFor(i), { position: new THREE.Vector3(i, 0, 0), speed: 1.2 }),
   );
-  const parts = people.reduce((n, p) => n + 1 + p.look.layers.length, 0);
+  // The body, the clothing, and the hair where no scarf or hat covers it.
+  const covered = (p: (typeof people)[number]) => p.look.layers.some((l) => l.name === 'romol' || l.name === 'telpak');
+  const hair = (p: (typeof people)[number]) => (p.look.hair !== undefined && !covered(p) ? 1 : 0);
+  const parts = people.reduce((n, p) => n + 1 + p.look.layers.length + hair(p), 0);
   assert.equal(crowd.mesh.instanceCount, parts);
   crowd.update(1 / 60, new THREE.Vector3(0, 1.7, 0));
   assert.equal(crowd.stats.drawn, RANGES.low.far); // one person per metre, so those past the range are hidden
@@ -275,14 +279,15 @@ test('each person gets its place, meshes, pose and colours', () => {
   const crowd = createCrowd(m, 10, 'high');
   const elder = lookFor(0, 'elder-man');
   const near = crowd.add(elder, { position: new THREE.Vector3(3, 0, -4), yaw: Math.PI / 2, speed: 1.4 });
-  crowd.add(lookFor(1, 'woman'), { position: new THREE.Vector3(100, 0, 0) });
+  const woman = lookFor(1, 'woman');
+  crowd.add(woman, { position: new THREE.Vector3(100, 0, 0) });
   crowd.update(1 / 60, new THREE.Vector3(0, 0, 0));
 
   const mesh = crowd.mesh;
   const meshOf = (id: number) => names[mesh.getGeometryIdAt(id)];
-  assert.deepEqual([0, 1, 2].map(meshOf), ['m_body_coat_0', 'm_doppi_0', 'm_chapan_0']);
-  assert.equal(meshOf(3), 'f_body_2');
-  assert.ok([0, 1, 2, 3].every((id) => mesh.getVisibleAt(id)));
+  assert.deepEqual([0, 1, 2, 3].map(meshOf), ['m_body_c_coat_0', 'm_hair_b_0', 'm_doppi_0', 'm_chapan_0']);
+  assert.deepEqual([4, 5].map(meshOf), [`f_body${woman.outfit}_2`, `f_hair${woman.hair}_2`]);
+  assert.ok([0, 1, 2, 3, 4, 5].every((id) => mesh.getVisibleAt(id)));
   const at = new THREE.Vector3().setFromMatrixPosition(mesh.getMatrixAt(2, new THREE.Matrix4()));
   assert.deepEqual(at.toArray(), [3, 0, -4]);
   const ahead = new THREE.Vector3(0, 0, 1).applyMatrix4(mesh.getMatrixAt(0, new THREE.Matrix4())).sub(at);
@@ -293,12 +298,12 @@ test('each person gets its place, meshes, pose and colours', () => {
   (mesh.material as THREE.Material).onBeforeCompile(shader as never, undefined as never);
   const pose = shader.uniforms.uPose.value.image.data as Float32Array;
   assert.ok(pose[0] >= CLIPS.m_walk.start && pose[0] < CLIPS.m_walk.start + CLIPS.m_walk.frames, `${pose[0]}`);
-  assert.deepEqual([pose[4], pose[8]], [pose[0], pose[0]], 'every layer moves with the body');
+  assert.deepEqual([pose[4], pose[8], pose[12]], [pose[0], pose[0], pose[0]], 'hair and layers move with the body');
   const colours = shader.uniforms.uColours.value.image.data as Float32Array;
   const coat = new THREE.Color().setHex(elder.layers[1].colour);
-  assert.ok(Math.abs(colours[2 * REGIONS.length * 4] - coat.r) < 1e-6, 'the chapan has its own colour');
+  assert.ok(Math.abs(colours[3 * REGIONS.length * 4] - coat.r) < 1e-6, 'the chapan has its own colour');
   crowd.remove(near);
-  assert.equal(mesh.instanceCount, 1);
+  assert.equal(mesh.instanceCount, 2);
 });
 
 test('the shader patches find their places in three.js', () => {
@@ -317,8 +322,9 @@ test('the shader patches find their places in three.js', () => {
 
 test('under a long garment the trimmed body is used', () => {
   const m = model();
-  m.geometries.delete('f_body_long_2');
-  assert.throws(() => createCrowd(m, 5, 'high').add(lookFor(0, 'woman-atlas')), /f_body_long_2/);
+  const long = `f_body${lookFor(0, 'woman-atlas').outfit}_long_2`;
+  m.geometries.delete(long);
+  assert.throws(() => createCrowd(m, 5, 'high').add(lookFor(0, 'woman-atlas')), new RegExp(long));
   createCrowd(m, 5, 'high').add(lookFor(0, 'woman'));
 });
 
@@ -353,4 +359,31 @@ test('the stand-in file is read and worn like the real one', async () => {
   for (let i = 0; i < 40; i++) crowd.add(lookFor(i), { speed: i % 3 });
   crowd.update(1 / 60, new THREE.Vector3());
   assert.equal(crowd.stats.drawn, 40);
+});
+
+test('a new player is well dressed by their number: eight sets, with long sleeves in winter', () => {
+  const sets = new Set<string>();
+  for (let id = 0; id < 64; id++) {
+    const look = guestLook(id);
+    assert.equal(look.body, 'm');
+    assert.ok(look.hair !== undefined && look.layers.length <= 1);
+    sets.add(`${look.outfit} ${look.colours.top} ${look.layers[0]?.name}`);
+    assert.deepEqual(guestLook(id), look); // others see the same
+    assert.notEqual(guestLook(id, true).outfit, '_d');
+  }
+  assert.equal(sets.size, 8);
+  const crowd = createCrowd(model(), 8, 'high');
+  for (let id = 0; id < 8; id++) crowd.add(guestLook(id));
+});
+
+test('the player is in the finest mesh in any crowd, but not on a weak phone', () => {
+  for (const [tier, near] of [
+    ['high', 1],
+    ['low', 0],
+  ] as const) {
+    const crowd = createCrowd(model(), 4, tier);
+    crowd.add(lookFor(2), { position: new THREE.Vector3(30, 0, 0), hero: true });
+    crowd.update(1 / 60, new THREE.Vector3());
+    assert.equal(crowd.stats.near, near, tier);
+  }
 });

@@ -177,9 +177,10 @@ export interface Ranges {
 }
 export const RANGES: Record<'low' | 'mid' | 'high', Ranges> = {
   // Redmi A5 draws 23 frames a second without people: they are seen only close by there.
-  low: { near: 8, mid: 15, far: 90, nearCap: 4 },
-  mid: { near: 16, mid: 45, far: 350, nearCap: 24 },
-  high: { near: 22, mid: 60, far: 500, nearCap: 40 },
+  // The finest body has faces and fingers, some 7000 triangles: such a phone draws none.
+  low: { near: 5, mid: 12, far: 90, nearCap: 0 },
+  mid: { near: 16, mid: 45, far: 350, nearCap: 12 },
+  high: { near: 22, mid: 60, far: 500, nearCap: 30 },
 };
 
 /** The radius of the finest mesh: `near`, or less when more than `nearCap` people stand inside it. */

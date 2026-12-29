@@ -14,6 +14,7 @@ import {
   type Saved,
   streetsOf,
 } from '@uz3d/core/rules/index';
+import { TRACKS } from '@uz3d/core/rules/tracks';
 // @ts-expect-error plain JavaScript helper shared with the command line tools
 import { assetsDir } from '../../../../tools/home.mjs';
 import type { GameCtx, GameFeature, Player } from '../feature.ts';
@@ -69,6 +70,9 @@ const waiting = new Map<number, Player>();
 let tried = 0;
 /** Whether the traffic's offences are listened to already. */
 let watching = false;
+/** Whether the race feature has been given its tracks, and which. */
+let wired = false;
+let tracks: typeof TRACKS = [];
 /** Players a message did not reach (a slow reader): a little later they are told everything again. */
 const behind = new Set<number>();
 
@@ -199,6 +203,7 @@ const play: GameFeature = {
   async start(ctx) {
     server = ctx;
     watching = false;
+    wired = false;
     saves = ctx.find('saves');
     const read = (...file: string[]) => readFileSync(path.join(assetsDir() as string, ...file), 'utf8');
     // Jobs must lie on what the client shows: the small prototype, unless the server is started for the whole city.
@@ -210,6 +215,8 @@ const play: GameFeature = {
       : undefined;
     const graph = network?.roads;
     firstSpot = graph && spotOn(graph, FIRST_SPOT);
+    // The tracks are streets of the whole city: there are none to race on in the prototype.
+    tracks = graph ? TRACKS : [];
     const streets = streetsOf(
       graph ? cityRoads(graph) : prototypeRoads(city),
       // Some seconds at the start, so that a way costs a millisecond afterwards and fits in a tick.
@@ -276,7 +283,16 @@ const play: GameFeature = {
       const violations = server.find('violations');
       // Marked first: a service that throws here must not stop every later tick at this line.
       watching = !!violations;
-      violations?.on((v, p) => rules?.fine(p.body.id, v, server.now()));
+      // What the street forbids is what a race is.
+      violations?.on((v, p) => {
+        if (!server.find('race')?.racing(p.account)) rules?.fine(p.body.id, v, server.now());
+      });
+    }
+    if (!wired && tracks.length) {
+      const race = server.find('race');
+      wired = !!race;
+      race?.add(tracks);
+      race?.onFinish((f) => rules?.finished(f, server.now()));
     }
     if (now - tried < 5000) return;
     tried = now;

@@ -13,7 +13,7 @@ import { vehicles } from '../vehicles/index.ts';
 import { world } from '../world/index.ts';
 import type { Person } from './crowd.ts';
 import { people } from './index.ts';
-import { type Kind, lookFor, random, WARDROBE } from './looks.ts';
+import { guestLook, type Kind, lookFor, random, trader, WARDROBE } from './looks.ts';
 import { ACTIONS, type Action } from './motion.ts';
 
 const params = new URLSearchParams(location.search);
@@ -59,6 +59,40 @@ if (show === 'lineup' && crowd) {
   const side = params.get('view') === 'side';
   camera.position.set(side ? 5.5 : 0.8, 1.6, side ? 2.2 : 4.6);
   camera.lookAt(0, 0.8, 0);
+} else if (show === 'face' && crowd) {
+  // Faces and clothes from 1.5 m, as someone one stands before; `back` turns them round, as the player is seen.
+  const kinds: Kind[] = ['man-doppi', 'woman-atlas', 'elder-man', 'worker'];
+  for (const [i, kind] of kinds.entries()) {
+    const at = new THREE.Vector3((i - 1.5) * 0.62, 0.12, 0);
+    const seed = i + Number(params.get('n') ?? 0);
+    const look = lookFor(seed, kind); // `trader`: in their aprons
+    crowd.add(params.has('trader') ? trader(look, seed) : look, {
+      position: at,
+      yaw: params.has('back') ? Math.PI : 0,
+    });
+  }
+  camera.position.set(0, 1.62, 1.5);
+  camera.lookAt(0, 1.45, 0);
+} else if (show === 'children' && crowd) {
+  // Boys and girls between grown-ups, front and `back`, in the season asked for.
+  for (let i = 0; i < 8; i++) {
+    const look = lookFor(i, i % 2 ? 'girl' : 'boy', params.get('season') === 'winter');
+    const at = new THREE.Vector3((i - 3.5) * 0.6, 0.12, 0);
+    crowd.add(look, { position: at, yaw: params.has('back') ? Math.PI : 0 });
+  }
+  camera.position.set(0, 1.2, 3.4);
+  camera.lookAt(0, 0.7, 0);
+} else if (show === 'guests' && crowd) {
+  // The eight sets a new player comes in, as the player is seen (from behind) or with `front`.
+  for (let id = 0; id < 8; id++) {
+    const at = new THREE.Vector3((id - 3.5) * 0.75, 0.12, 0);
+    const look = guestLook(id, params.get('season') === 'winter');
+    crowd.add(look, { position: at, yaw: params.has('front') ? 0 : Math.PI });
+  }
+  const one = Number(params.get('one') ?? -1); // `one=2`: that set at arm's length
+  const x = one < 0 ? 0 : (one - 3.5) * 0.75;
+  camera.position.set(x, 1.5, one < 0 ? 4.4 : 1.6);
+  camera.lookAt(x, one < 0 ? 0.9 : 1.35, 0);
 } else if (show === 'crowd' && crowd) {
   const n = Number(params.get('n') ?? 300);
   const side = Math.ceil(Math.sqrt(n));
