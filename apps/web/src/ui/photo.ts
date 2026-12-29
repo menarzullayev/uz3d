@@ -86,7 +86,8 @@ export function openPhoto(ctx: Ctx, lang: Lang): void {
   };
 
   const dialog = document.body.appendChild(document.createElement('dialog'));
-  dialog.className = 'photo film';
+  // not `.film`: the opening film's styles would pin the buttons over each other; a dialog is never hidden anyway
+  dialog.className = 'photo';
   dialog.setAttribute('aria-label', t('photo.title'));
   const shown = dialog.appendChild(document.createElement('canvas'));
   shown.setAttribute('aria-hidden', 'true');
