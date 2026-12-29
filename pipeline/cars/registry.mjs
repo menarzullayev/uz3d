@@ -32,7 +32,7 @@ for (const [key, spec] of Object.entries(SPEC)) {
     source: [SPEC[spec.from ?? key].source],
   });
 }
-const street = (plates) => [file('fleet.glb'), file('vehicles.json'), file(plates)];
+const street = (plates) => [file('fleet.glb'), file('fleet-far.glb'), file('vehicles.json'), file(plates)];
 const fine = street('plates-4096.ktx2');
 write('car-fleet', {
   name: { uz: 'Köçadagi maşinalar parki' },

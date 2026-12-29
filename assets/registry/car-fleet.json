@@ -13,6 +13,12 @@
         "triangles": 262360
       },
       {
+        "path": "cars/fleet-far.glb",
+        "bytes": 333248,
+        "sha256": "bc85afe36d96c70cdab87a47f03c0b0a2a1c7b61ecb4917a953fb55753c63f83",
+        "triangles": 7870
+      },
+      {
         "path": "cars/vehicles.json",
         "bytes": 11228,
         "sha256": "df6ad8bf441b35bfc048a8b4498628fff0a8b6ab8bde789f9858c74e246d484e"
@@ -31,6 +37,12 @@
         "triangles": 262360
       },
       {
+        "path": "cars/fleet-far.glb",
+        "bytes": 333248,
+        "sha256": "bc85afe36d96c70cdab87a47f03c0b0a2a1c7b61ecb4917a953fb55753c63f83",
+        "triangles": 7870
+      },
+      {
         "path": "cars/vehicles.json",
         "bytes": 11228,
         "sha256": "df6ad8bf441b35bfc048a8b4498628fff0a8b6ab8bde789f9858c74e246d484e"
@@ -47,6 +59,12 @@
         "bytes": 4509564,
         "sha256": "66fb8c6bc11d43fafae23af1326dae0d451fdd832f433e23c70154ed10df4ed7",
         "triangles": 262360
+      },
+      {
+        "path": "cars/fleet-far.glb",
+        "bytes": 333248,
+        "sha256": "bc85afe36d96c70cdab87a47f03c0b0a2a1c7b61ecb4917a953fb55753c63f83",
+        "triangles": 7870
       },
       {
         "path": "cars/vehicles.json",
