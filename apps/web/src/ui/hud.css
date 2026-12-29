@@ -458,40 +458,66 @@ body > #play > .toast:not(:empty) {
   border-left: 3px solid var(--uz-accent);
 }
 
+/* the album hides what the card says: no empty box stays behind */
+body:has(#album:not([hidden])) > #play {
+  border-color: transparent;
+  background: none;
+}
+
 /* giving up is there to be found, not to catch the eye: the last of the job's buttons (`src/play`) */
-body > #play .menu > div > button:last-child {
+body > #play .menu > div:not(.extra) > button:last-child {
   padding: 4px 12px;
   background: none;
   font-size: 0.8rem;
 }
 
 /* a running job: giving up stands beside the distance, the card a row shorter */
-body > #play:not([hidden]):has(> .way:not([hidden])):has(> .menu.on > div > button:first-child[hidden]) {
+body
+  > #play:not([hidden]):has(> .way:not([hidden])):has(> .menu.on > div:not(.extra) > button:first-child[hidden]):has(
+    > .menu > .extra[hidden]
+  ) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-content: start;
   column-gap: 8px;
 }
 
-body > #play:not([hidden]):has(> .way:not([hidden])):has(> .menu.on > div > button:first-child[hidden]) > * {
+body
+  > #play:not([hidden]):has(> .way:not([hidden])):has(> .menu.on > div:not(.extra) > button:first-child[hidden]):has(
+    > .menu > .extra[hidden]
+  )
+  > * {
   grid-column: 1 / -1;
 }
 
-body > #play:not([hidden]):has(> .way:not([hidden])):has(> .menu.on > div > button:first-child[hidden]) > .way {
+body
+  > #play:not([hidden]):has(> .way:not([hidden])):has(> .menu.on > div:not(.extra) > button:first-child[hidden]):has(
+    > .menu > .extra[hidden]
+  )
+  > .way {
   grid-column: 1;
 }
 
-body > #play:not([hidden]):has(> .way:not([hidden])):has(> .menu.on > div > button:first-child[hidden]) > .menu {
+body
+  > #play:not([hidden]):has(> .way:not([hidden])):has(> .menu.on > div:not(.extra) > button:first-child[hidden]):has(
+    > .menu > .extra[hidden]
+  )
+  > .menu {
   grid-column: 2;
   align-self: center;
 }
 
-body > #play:not([hidden]):has(> .way:not([hidden])):has(> .menu.on > div > button:first-child[hidden]) > .menu button {
+body
+  > #play:not([hidden]):has(> .way:not([hidden])):has(> .menu.on > div:not(.extra) > button:first-child[hidden]):has(
+    > .menu > .extra[hidden]
+  )
+  > .menu
+  button {
   margin: 0;
 }
 
 @media (pointer: fine) {
-  body > #play .menu > div > button:last-child {
+  body > #play .menu > div:not(.extra) > button:last-child {
     min-height: 32px;
   }
 }
