@@ -76,7 +76,8 @@ export function serve(dir, pairs) {
         // Once the names are out nothing changes.
         if (!done()) {
           picks[i] = side;
-          const answers = pairs.map((p, k) => ({ ...p, picked: chose(p, k) }));
+          // the file says whose was whose only when the page does
+          const answers = done() ? pairs.map((p, k) => ({ ...p, picked: chose(p, k) })) : undefined;
           fs.writeFileSync(file, `${JSON.stringify({ picks, answers }, null, 2)}\n`);
         }
         json(res);

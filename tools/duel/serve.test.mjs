@@ -37,6 +37,8 @@ test('names come out only after the last choice, and a restart keeps the choices
   const first = await page.get('pick', '{"i":0,"side":"a"}');
   assert.deepEqual(JSON.parse(first.text), { picks: ['a', null] });
   for (const url of ['', 'state']) assert.doesNotMatch((await page.get(url)).text, /secret|"ours":"[ab]"/);
+  // nor does the file of choices say it before the end
+  assert.doesNotMatch(fs.readFileSync(path.join(dir, 'choices.json'), 'utf8'), /secret|ours/);
   page.close();
 
   page = await open();
