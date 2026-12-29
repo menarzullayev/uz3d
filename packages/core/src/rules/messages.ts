@@ -209,7 +209,10 @@ export const playEvent = z.discriminatedUnion('type', [
   /** Everything owned, and how much more may be. */
   z.object({
     type: z.literal('estate'),
-    owned: z.array(z.object({ id: z.string(), x: z.number(), z: z.number(), rentPerDay: whole, due: whole })),
+    /** `wait`: seconds until its rent may be collected. */
+    owned: z.array(
+      z.object({ id: z.string(), x: z.number(), z: z.number(), rentPerDay: whole, due: whole, wait: whole }),
+    ),
     limit: whole,
     /** How many of them have a business: there is a most of those too. */
     businesses: whole,

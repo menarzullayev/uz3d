@@ -210,6 +210,9 @@ export function createPlay(o: PlayOptions) {
   const shop = createShop(book, seats, o);
   /** By player, so that leaving and coming back does not skip the wait. */
   const nextOffer = new Map<string, number>();
+  /** How often an owner hears what waits to be collected, ms. */
+  const RETELL = 10_000;
+  let retell = 0;
   // By account, so that neither cancelling nor coming back rolls a better passenger.
   // shortcut: forgotten when the server restarts.
   const orders = new Map<string, TaxiOrder>();
@@ -425,6 +428,11 @@ export function createPlay(o: PlayOptions) {
         z: at.z,
         rentPerDay: rentPerDay(d.price, d.level),
         due: rentDue(d, now) + (d.business ? worked(d.business, now).till : 0),
+        // A till is taken at any time; rent alone waits out its hour.
+        wait:
+          d.business && worked(d.business, now).till
+            ? 0
+            : Math.max(0, Math.ceil((d.collectedAt + PROPERTY.collectEvery - now) / 1000)),
       };
     }),
     limit: deedLimit(levelOf(seat.progress.xp)),
@@ -782,6 +790,11 @@ export function createPlay(o: PlayOptions) {
     /** Call every server tick with the wall time in ms. */
     tick(now: number) {
       social.tick(now);
+      // What has gathered is for the server to say: owners are told again while they play.
+      if (now >= retell) {
+        retell = now + RETELL;
+        for (const [id, seat] of seats) if (estate.owned(seat.player).length) o.send(id, [estateOf(seat, now)]);
+      }
       let ran = 0;
       for (const [id, run] of waiting) {
         if (ran++ === WAYS_PER_TICK) break;

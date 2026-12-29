@@ -508,6 +508,7 @@ export default {
   'play.property.buy': 'Sotib oliş',
   'play.property.sell': 'Sotiş',
   'play.property.collect': 'Daromadni yiğiş: {due} söm (`H`)',
+  'play.property.collect.wait': 'Daromad: {due} söm, {time} dan keyin yiğiladi',
   'play.refused.no-building': 'Yaqinda bino yöq: binoning oldiga kelib töxtang.',
   'play.refused.taken': 'Bu binoning egasi bor.',
   'play.refused.too-many': 'Çegara töldi: yana qöşib bölmaydi.',

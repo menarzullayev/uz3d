@@ -511,6 +511,7 @@ export default {
   'play.property.buy': 'Купить',
   'play.property.sell': 'Продать',
   'play.property.collect': 'Собрать доход: {due} сум (`H`)',
+  'play.property.collect.wait': 'Доход: {due} сум, забрать можно через {time}',
   'play.refused.no-building': 'Рядом нет здания: подъезжайте к нему и остановитесь.',
   'play.refused.taken': 'У этого здания есть владелец.',
   'play.refused.too-many': 'Достигнут предел: больше добавить нельзя.',
