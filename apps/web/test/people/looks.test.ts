@@ -113,7 +113,7 @@ test('the street wears every set a man has, and a trader an apron unless in a lo
 
 test('nobody is more parts than the crowd has room for', () => {
   for (let seed = 0; seed < 4000; seed++) {
-    const kind = (['man', 'woman', 'elder', 'boy', 'girl'] as const)[seed % 5];
+    const kind = (['man', 'woman', 'elder-man', 'boy', 'girl'] as const)[seed % 5];
     const { layers } = trader(lookFor(seed, kind, seed % 2 === 0), seed);
     assert.ok(layers.length + 1 <= PARTS, `${kind} ${seed}: ${layers.map((l) => l.name)}`);
   }
