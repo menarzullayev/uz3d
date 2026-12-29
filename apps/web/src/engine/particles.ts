@@ -45,7 +45,7 @@ declare module './feature.ts' {
 
 /** How many of the lit ones and of the shining ones may fly at once; then the oldest go. */
 const MANY: Record<Tier, number> = { low: 500, mid: 1500, high: 5000 };
-const KINDS = 32;
+const KINDS = 48;
 
 const VERTEX = `attribute vec4 from, way; attribute vec2 which;
 uniform float now; uniform vec4 falling, shape[${KINDS}], colour[${KINDS}], ending[${KINDS}]; uniform vec3 sky, warmth;
