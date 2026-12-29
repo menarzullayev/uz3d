@@ -468,3 +468,51 @@ test('what the game still holds about a removed account is not written back', as
   assert.equal((await one('select last_position from game.player where id = $1', [p])).last_position, null);
   assert.equal((await friendships()).length, 0);
 });
+
+test('the day’s tasks are in the export, go with the account, and are thrown away after 60 days', async () => {
+  const a = await player();
+  const p = await playerId(a.id);
+  const put = (ago, mahalla) =>
+    db.query(
+      `insert into game.daily_task (player_id, day, slot, code, mahalla, done, paid)
+       values ($1, (now() at time zone 'Asia/Tashkent')::date - $2::int, 2, 'mahalla-jobs', $3, 1, true)`,
+      [p, ago, mahalla],
+    );
+  const closed = (ago) =>
+    db.query(
+      `insert into game.daily_closed (day, mahalla) values ((now() at time zone 'Asia/Tashkent')::date - $1::int, '1:1')`,
+      [ago],
+    );
+  await put(0, '1:1');
+  await put(59, '1:1');
+  await put(61, '1:1');
+  // somebody else's rows are not theirs; a guest who is nothing but a task goes, task and all
+  const idle = await guest();
+  const theirs = await playerId(idle.id);
+  await db.query(
+    `insert into game.daily_task (player_id, day, slot, code, mahalla, done)
+     values ($1, (now() at time zone 'Asia/Tashkent')::date - 1, 0, 'ride', '2:2', 1)`,
+    [theirs],
+  );
+  await closed(59);
+  await closed(61);
+  await privacy.sweep();
+  const { dailyTasks } = (await call('/me/export', a.token)).body;
+  assert.equal(dailyTasks.length, 2);
+  assert.deepEqual(
+    { ...dailyTasks[1], day: undefined },
+    { day: undefined, slot: 2, code: 'mahalla-jobs', mahalla: '1:1', done: 1, paid: true },
+  );
+  assert.equal((await rows('select 1 from game.daily_closed where mahalla = $1', ['1:1'])).length, 1);
+  await db.query(`update iam.account set created_at = now() - interval '31 days', last_seen_at = null where id = $1`, [
+    idle.id,
+  ]);
+  await privacy.sweep();
+  assert.equal((await rows('select 1 from iam.account where id = $1', [idle.id])).length, 0);
+  assert.equal((await rows('select 1 from game.daily_task where player_id = $1', [theirs])).length, 0);
+
+  assert.equal((await post('/me/delete', a.token, { confirm: a.code })).status, 200);
+  await due(a.id);
+  await privacy.sweep();
+  assert.equal((await rows('select 1 from game.daily_task where player_id = $1', [p])).length, 0);
+});

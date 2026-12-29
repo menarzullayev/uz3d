@@ -381,6 +381,24 @@ table best_time | Eng yaxshi vaqtlar
   uk(track_id,player_id,period)
   ix(track_id,period,time_ms)
   ck(octet_length(ghost) <= 65536)
+table daily_task | Bir o'yinchining bir kunlik vazifasi: o'z hissasi va mukofot berilgani (60 kun turadi)
+  player_id > game.player
+  day date!
+  slot small!
+  code text!
+  mahalla text!
+  done int!
+  paid bool! =false
+  pk(player_id,day,slot)
+  ix(day,slot,mahalla)
+  ck(slot between 0 and 2)
+  ck(done >= 0)
+  -time
+table daily_closed | Mahallaning umumiy vazifasi shu kuni bajarildi: hisob o'chirilsa ham qayta ochilmaydi
+  day date!
+  mahalla text!
+  pk(day,mahalla)
+  -time
 table week_race | Haftaning poygasi: hafta boshi (dushanba, Toshkent), trassasi va mukofot berilgan vaqt
   week date!
   track_id > game.race_track

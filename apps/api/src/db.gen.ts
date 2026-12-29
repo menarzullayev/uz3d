@@ -409,6 +409,11 @@ export interface GameDailyClaim {
   streak: number;
 }
 
+export interface GameDailyClosed {
+  day: Timestamp;
+  mahalla: string;
+}
+
 export interface GameDailyReward {
   coin_amount: Generated<Int8>;
   created_at: Generated<Timestamp>;
@@ -416,6 +421,16 @@ export interface GameDailyReward {
   id: Generated<string>;
   item_id: string | null;
   updated_at: Generated<Timestamp>;
+}
+
+export interface GameDailyTask {
+  code: string;
+  day: Timestamp;
+  done: number;
+  mahalla: string;
+  paid: Generated<boolean>;
+  player_id: string;
+  slot: number;
 }
 
 export interface GameDeed {
@@ -2994,7 +3009,9 @@ export interface DB {
   'game.crime_type': GameCrimeType;
   'game.crowd_profile': GameCrowdProfile;
   'game.daily_claim': GameDailyClaim;
+  'game.daily_closed': GameDailyClosed;
   'game.daily_reward': GameDailyReward;
+  'game.daily_task': GameDailyTask;
   'game.deed': GameDeed;
   'game.dialogue_choice': GameDialogueChoice;
   'game.dialogue_node': GameDialogueNode;
@@ -3205,4 +3222,4 @@ export interface DB {
 }
 
 /** The migration these types were made from. */
-export const SCHEMA = '0019_week_race';
+export const SCHEMA = '0020_daily_tasks';
