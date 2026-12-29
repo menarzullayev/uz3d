@@ -30,6 +30,8 @@ try {
   clock.listen();
   ctx.emit('ready', undefined);
   wait.hidden = true;
+  // Their files are more than half of all: asked for sooner, they kept the ground under the car waiting.
+  started.late();
   faults.step('ready');
   pictureFrom(() => {
     stage.render();

@@ -73,6 +73,7 @@ test('the first picture does not wait for the late ones, and a broken one does n
   await end('city');
   const started = await all;
   assert.deepEqual(names(started.running), ['city']);
+  started.late();
   await end('people');
   assert.deepEqual(names(started.running), ['city', 'people']);
   assert.equal(said.mock.callCount(), 1);
@@ -85,7 +86,10 @@ test('the files of the late ones do not share the line with what one needs to dr
   await settle();
   assert.deepEqual(log, ['city']);
   await end('city');
-  await all;
+  const started = await all;
+  await settle();
+  assert.deepEqual(log, ['city'], 'nor with the ground under the car, which comes after the start');
+  started.late();
   await settle();
   assert.deepEqual(log, ['city', 'load people']);
   await end('load people');
