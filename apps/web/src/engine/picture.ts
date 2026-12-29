@@ -222,6 +222,15 @@ export function createPicture(renderer: THREE.WebGLRenderer, effects: Effects) {
   return {
     /** What the city is drawn into. */
     target,
+    /** Builds the shaders of the passes, each for what it draws into. */
+    prepare() {
+      const build = (to: THREE.WebGLRenderTarget | null, ...passes: THREE.ShaderMaterial[]) => {
+        renderer.setRenderTarget(to);
+        const sheets = new THREE.Group().add(...passes.map((p) => new THREE.Mesh(sheet.geometry, p)));
+        return renderer.compileAsync(sheets, flat);
+      };
+      return Promise.all([build(done, corner, smooth, down, up, last), build(null, edges)]);
+    },
     /** Drawing-buffer pixels. */
     resize(width: number, height: number) {
       target.setSize(width, height);
