@@ -352,7 +352,7 @@ export function createFireworks(ctx: Ctx) {
     const once = 1.001 / much;
     const k = stars(s.burst, s.colour);
     const long = s.burst === 'willow' || s.burst === 'palm';
-    for (const [vx, vy, vz] of speeds(s.burst, dice(next), [dz / flat, 0, -dx / flat], [0, 1, 0], much)) {
+    for (const [vx, vy, vz] of speeds(s.burst, dice(shots.indexOf(s)), [dz / flat, 0, -dx / flat], [0, 1, 0], much)) {
       const [ax, ay, az] = [vx * s.scale, vy * s.scale, vz * s.scale];
       k.emit(x, y, z, ax, ay, az, 0.6, once);
       if (long)
