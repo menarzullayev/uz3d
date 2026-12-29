@@ -17,6 +17,7 @@ const nothing: Ground = {
   choyxonas: [],
   playgrounds: [],
   markets: [],
+  roofs: [],
   parks: [],
   stops: [],
   faces: [],
@@ -161,4 +162,12 @@ test('two lines a row of counters stop who comes at them, and leave the aisle op
     ],
   );
   assert.ok(walls.every((w) => w.height === 1 && !w.kind && !w.gate));
+});
+
+test('the counters of a bazaar go under a canopy, a playground does not', () => {
+  const ring = [0, 20, 120, 20, 120, 80, 0, 80];
+  const roofs = [[ring]];
+  const under = stands({ ...nothing, markets: [ring], roofs, playgrounds: [60, 50] });
+  assert.ok(codes(under).some((c) => c.startsWith('prop-bazaar-row')));
+  assert.ok(!codes(under).some((c) => c.startsWith('prop-playground')));
 });
