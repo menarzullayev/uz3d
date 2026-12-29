@@ -725,7 +725,7 @@ test('of two cars side by side, each about to touch the other, the one farther a
   }
 });
 
-test('a car in the junction going another way does not keep the one waiting from saying that it waits', () => {
+test('a car driving through the junction does not keep the one waiting from saying that it waits', () => {
   const t = new Traffic({ roads: new Roads(city()), models: fleet(), count: 2, seed: 2, focus: () => [] });
   t.step(1 / 30);
   const [a, b] = t.cars;
@@ -750,8 +750,57 @@ test('a car in the junction going another way does not keep the one waiting from
   };
   assert.ok(says(Math.PI, 6), 'one coming the other way');
   assert.ok(says(Math.PI / 2, 6), 'one crossing');
-  assert.ok(!says(0, 6), 'one driving ahead the same way: the road is full');
+  assert.ok(says(0, 6), 'one driving ahead the same way');
   assert.ok(!says(Math.PI, 0), 'one standing there');
+});
+
+test('a car that has waited long at its junction takes another way from there, on one unbroken path', () => {
+  const t = new Traffic({ roads: new Roads(city()), models: fleet(), count: 1, seed: 3, focus: () => [] });
+  const [car] = t.cars;
+  const after = () => car.legs[car.legs.findLastIndex((l) => l.from <= car.odo) + 1];
+  for (let i = 0; i < 3000 && !(car.zones[0] && !car.zones[0].held && after()); i++) t.step(1 / 30);
+  const planned = after().way.edge;
+  (t as unknown as { giveUp(c: typeof car): void }).giveUp(car);
+  assert.notEqual(after().way.edge, planned);
+  for (let i = 1; i < car.d.length; i++) {
+    const step = Math.hypot(car.x[i] - car.x[i - 1], car.z[i] - car.z[i - 1]);
+    assert.ok(Math.abs(car.d[i] - car.d[i - 1] - step) < 0.5, `the path breaks at ${i}: ${step} m`);
+  }
+});
+
+test('where there are no lights no car stands for half a minute', () => {
+  const t = new Traffic({ roads: new Roads(city()), models: fleet(), count: 160, seed: 5, focus: () => [] });
+  let longest = 0;
+  for (let i = 0; i < 30 * 180; i++) {
+    t.step(1 / 30);
+    for (const c of t.cars) if (c.on) longest = Math.max(longest, c.still);
+  }
+  assert.ok(longest < 30, `${longest.toFixed(0)} s`);
+});
+
+test('one already on a road kept for a newcomer does not stand in it to turn left', () => {
+  const roads = new Roads(city());
+  const kept = roads.ways.filter((w) => w.from.endsWith(',2') && w.to.endsWith(',2')).map((w) => w.edge.id);
+  const t = new Traffic({ roads, models: fleet(), count: 160, seed: 5, focus: () => [] });
+  t.quiet([[-1000, -1000, 0, 1, false, kept]]);
+  const turn = (t as unknown as { turn(a: unknown, b: unknown): number }).turn.bind(t);
+  const seen = new Set(t.cars.flatMap((c) => c.legs));
+  let off = 0,
+    left = 0;
+  for (let i = 0; i < 1800; i++) {
+    t.step(1 / 30);
+    for (const c of t.cars)
+      for (const [n, leg] of c.legs.entries()) {
+        const before = c.legs[n - 1];
+        if (seen.has(leg) || !before) continue;
+        seen.add(leg);
+        if (!kept.includes(before.way.edge.id) || kept.includes(leg.way.edge.id)) continue;
+        off++;
+        if (turn(before.way, leg.way) < -0.5) left++;
+      }
+  }
+  assert.ok(off > 0, 'nobody left the road: the test says nothing');
+  assert.equal(left, 0);
 });
 
 test('a newly come player is given a quiet city: no queue, nothing new, no one vanishing before their eyes', () => {

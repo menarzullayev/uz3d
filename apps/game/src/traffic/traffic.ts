@@ -63,6 +63,10 @@ const PATIENCE = 60,
   DEADLOCK = 8;
 /** After waiting this long at a junction, a car's way through is kept free of newcomers, s. */
 const TURN_DUE = 8;
+/** After waiting this long at a junction without lights, a car gives up that way and takes another, s. */
+const GIVE_UP = 12;
+/** And one still standing in a queue for such a junction after this long is taken off the road, s. */
+const HOPELESS = 28;
 /** Cars live between these distances from the nearest player, m. */
 const NEAR = 60,
   FAR = 400;
@@ -138,6 +142,8 @@ export interface Car {
   by: Car | undefined;
   /** Seconds spent waiting at a junction. */
   waiting: number;
+  /** What `waiting` was when it last tried to give its way up, s. */
+  asked: number;
   changed: number;
   x: number[];
   y: number[];
@@ -648,10 +654,21 @@ export class Traffic {
       }
       const last = car.legs[car.legs.length - 1];
       let ways = this.roads.onward(last.way);
-      // Not down a road kept for a newcomer, where there is another: one who is on it already leaves at the junction.
+      // Not down a road kept for a newcomer, where there is another: one who is on it already leaves at the junction,
+      // but only to the right, for waiting to turn left it would stand in the newcomer's way.
       // Before the rules of kind, so that a bus takes a narrow street rather than the kept one.
-      const open = ways.filter((w) => !this.shut.has(w.edge.id) && (car.model.bus || w.edge.kind !== 'busway'));
+      const kept = this.shut.has(last.way.edge.id);
+      const open = ways.filter(
+        (w) =>
+          !this.shut.has(w.edge.id) &&
+          (!kept || this.turn(last.way, w) > 0.5) &&
+          (car.model.bus || w.edge.kind !== 'busway'),
+      );
       if (open.length) ways = open;
+      else if (kept) {
+        const on = ways.filter((w) => this.turn(last.way, w) > -0.5);
+        if (on.length) ways = on;
+      }
       const fits = ways.filter((w) => (car.model.bus ? busy(w.edge.kind) >= 2 : w.edge.kind !== 'busway'));
       if (fits.length) ways = fits;
       else if (!car.model.bus) ways = ways.filter((w) => w.edge.kind !== 'busway');
@@ -675,6 +692,61 @@ export class Traffic {
     car.claim.at = car.zones.flatMap((z) => (z.held ? z.at : []));
     car.claim.radius = car.model.width / 2 + 0.25;
     this.claims.add(car);
+  }
+
+  /** How `to` leaves the end of `from`, radians: to the right positive. */
+  private turn(from: Way, to: Way) {
+    const [p, q] = this.roads.lane(from, 0).slice(-2),
+      [r, s] = this.roads.lane(to, 0);
+    if (!q || !s) return 0;
+    // x east, z south: the angle grows clockwise on the map, which is to the driver's right.
+    const d = Math.atan2(s[2] - r[2], s[0] - r[0]) - Math.atan2(q[2] - p[2], q[0] - p[0]);
+    return Math.atan2(Math.sin(d), Math.cos(d));
+  }
+
+  /**
+   * A car that has waited long at its junction gives up that way and takes another from there: straight on if it can,
+   * else to the right, else to the left.
+   */
+  private giveUp(car: Car) {
+    const k = car.legs.findLastIndex((l) => l.from <= car.odo),
+      leg = car.legs[k],
+      planned = car.legs[k + 1];
+    if (!planned) return;
+    const kept = this.shut.has(leg.way.edge.id);
+    const cost = (w: Way) => {
+      const a = this.turn(leg.way, w);
+      return Math.abs(a) + (a < -0.5 ? 10 : 0);
+    };
+    const [way] = this.roads
+      .onward(leg.way)
+      .filter((w) => w.edge !== planned.way.edge && w.edge !== leg.way.edge)
+      // on a newcomer's road it goes on or turns right: turning left it would wait in that road again
+      .filter(
+        (w) =>
+          (car.model.bus || w.edge.kind !== 'busway') &&
+          (kept ? this.turn(leg.way, w) > -0.5 : !this.shut.has(w.edge.id)),
+      )
+      .sort((a, b) => cost(a) - cost(b));
+    if (!way) return;
+    // Back to where the turn begins, and on the other way from there.
+    let n = car.d.length;
+    while (n > 1 && car.d[n - 1] > leg.to) n--;
+    for (const list of [car.x, car.y, car.z, car.d]) list.length = n;
+    car.legs.length = k + 1;
+    car.zones.length = 0;
+    car.lit = undefined;
+    car.ends = false;
+    if (this.follow(car, way, Math.min(leg.lane, way.lanes - 1))) this.extend(car);
+  }
+
+  /** Whether the queue `car` stands in starts in or before a junction without lights. */
+  private jammed(car: Car) {
+    let head = car;
+    for (let n = 0; head.by && n < 40; n++) head = head.by;
+    // What stands in the way may be no car of ours: a player, another's car.
+    const zone = head.zones?.[0];
+    return !!zone && !zone.light && zone.from - head.odo < 20 && !head.route?.waited;
   }
 
   /** Takes a car off the road; the next step puts it somewhere else. */
@@ -729,7 +801,7 @@ export class Traffic {
       car.temper = 0.85 + this.random() * 0.25;
       car.speed = 0;
       car.braking = false;
-      car.still = car.waiting = car.changed = 0;
+      car.still = car.waiting = car.asked = car.changed = 0;
       car.ends = false;
       car.by = undefined;
       car.on = true;
@@ -777,11 +849,11 @@ export class Traffic {
       crossed = false;
     for (let d = car.odo + radius; d < upTo + 1; d += STEP) {
       const [x, y, z] = this.point(car, d);
-      // One driving through another way is crossing traffic like any other: the road ahead is full where somebody
-      // stands there or drives the same way. Held back by that, a car waiting to turn off would never say it waits.
+      // The road ahead is full where somebody stands. Who drives through is traffic like any other, which a long-waiting
+      // car goes before: held back by it, in a stream it would never say it waits.
       const there = this.bodies.hit(x, y, z, radius, car);
       if (there) {
-        if (there.speed < 1 || Math.cos(there.yaw - car.yaw) > 0.7) blocked = true;
+        if (there.speed < 1) blocked = true;
         else crossed = true;
       }
       const other = this.claims.hit(x, y, z, radius, car);
@@ -1008,7 +1080,19 @@ export class Traffic {
 
       car.still = car.speed < 0.3 ? car.still + dt : 0;
       car.waiting = car.zones[0] && !car.zones[0].held && car.speed < 1 ? car.waiting + dt : 0;
+      if (!car.waiting) car.asked = 0;
       car.changed = Math.max(0, car.changed - dt);
+      // At the head of a queue for a junction without lights a car gives its way up after a while, at once if it waits
+      // to turn on a newcomer's road.
+      const next = car.zones[0];
+      if (!route && !car.by && next && !next.held && !next.light && next.from - car.odo < 20) {
+        const road = car.legs.findLast((l) => l.from <= car.odo)?.way.edge.id;
+        // Its wait goes on counting, and with it its turn before those who have waited less.
+        if (car.waiting > car.asked + (next.side && road && this.shut.has(road) ? 1 : GIVE_UP)) {
+          car.asked = car.waiting;
+          this.giveUp(car);
+        }
+      }
       if (route && halt && car.speed < 0.3 && halt.at - car.odo < GAP + 1.5) {
         route.waited += dt;
         car.still = 0;
@@ -1035,7 +1119,11 @@ export class Traffic {
       this.extend(car);
 
       if (car.ends && this.end(car) - car.odo < GAP + 1) this.spawn(car);
-      else if (car.still > PATIENCE || (car.still > DEADLOCK && car.by?.by === car)) {
+      else if (
+        car.still > PATIENCE ||
+        (car.still > HOPELESS && !route && this.jammed(car)) ||
+        (car.still > DEADLOCK && car.by?.by === car)
+      ) {
         this.stuck++;
         this.spawn(car);
       } else if (players.length && !route) {
