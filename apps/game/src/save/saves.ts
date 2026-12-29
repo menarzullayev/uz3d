@@ -451,7 +451,18 @@ export async function openSaves(url: string, file: string) {
        order by e.created_at`,
       [p.id],
     );
+    // what fines have taken today, so that a restart does not open the day's cap again (PLAY-41)
+    const fined = await one(
+      pool,
+      `select coalesce(-sum(e.delta), 0)::int as amount, (extract(epoch from now()) * 1000)::bigint as at
+       from game.wallet_entry e join game.wallet w on w.id = e.wallet_id
+       where w.player_id = $1 and e.reason = 'fine' and e.delta < 0
+         and e.created_at >= date_trunc('day', now() at time zone 'Asia/Tashkent') at time zone 'Asia/Tashkent'`,
+      [p.id],
+    );
     return {
+      // spread so that it compiles before `Saved.fined` is in the contract too (play, #754)
+      ...(fined!.amount > 0 && { fined: { amount: Number(fined!.amount), at: Number(fined!.at) } }),
       // spread so that it compiles before `Saved.done` is in the contract too (play, #459)
       ...{ done: worked.rows.map((r) => r.code as JobKind) },
       items: items.rows.map((r) => r.code),

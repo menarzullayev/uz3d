@@ -681,9 +681,10 @@ test('a guest is reported and muted like anybody, and may log out', async () => 
   await report(reporter, bad, 'threat', 'worse');
   assert.equal(await count(), 6);
 
-  // a removal holds the account's row: the decision waits for it and does not slip past
+  // a report or a removal holds the account's row: the decision waits for it and does not slip past. Held here only as
+  // strongly as the decision itself asks: a `for update` would stop the sanction's foreign key, lock or no lock
   await db.query('begin');
-  await db.query('select 1 from iam.account where id = $1 for update', [bad.id]);
+  await db.query('select 1 from iam.account where id = $1 for no key update', [bad.id]);
   let decided = false;
   const muted = decide(mod, id, { sanction: { kind: 'text_mute', hours: 24, reason: 'x' } });
   void muted.then(() => (decided = true));
