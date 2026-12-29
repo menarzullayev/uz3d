@@ -371,29 +371,38 @@ export function createPlay(o: PlayOptions) {
     return [buildingEvent(seat, b, now), ...(deed?.owner === seat.player ? [businessEvent(deed, now)] : [])];
   };
 
+  /**
+   * A free building round about other than the one in `front`: the nearest within the player's means, else the
+   * cheapest. The search reads the city, some milliseconds: pressing again soon gets the same answer.
+   */
+  const another = (seat: Seat, front: string, now: number, help: (b: Building) => boolean) => {
+    let last = seat.offered;
+    if (!last || last.front !== front || now - last.at >= BETWEEN_WAYS) {
+      const { x, z } = seat.car;
+      const money = book.balances.get(seat.player) ?? 0;
+      const free = (b: Building) => b.id !== front && !estate.get(b.id);
+      const found = buildings.least(x, z, withinMeans(x, z, money, free));
+      const near =
+        found && help(found)
+          ? { id: found.id, price: priceOf(found), metres: Math.round(distanceTo(found.outline, x, z)) }
+          : undefined;
+      last = seat.offered = { front, at: now, near };
+    }
+    return last.near;
+  };
+
   /** Too dear, or somebody's: say which other one round about is within their means, or nearest to it. */
   const affordable = (seat: Seat, events: PlayEvent[], now: number): PlayEvent[] => {
     const front = events[0] as Extract<PlayEvent, { type: 'building' }>;
     const money = book.balances.get(seat.player) ?? 0;
     if (front.owner === 'mine' || (front.owner === 'free' && front.price <= money)) return events;
-    // The search reads the city round about, some milliseconds: pressing again soon gets the same answer.
-    let last = seat.offered;
-    if (!last || last.front !== front.id || now - last.at >= BETWEEN_WAYS) {
-      const { x, z } = seat.car;
-      const free = (b: Building) => b.id !== front.id && !estate.get(b.id);
-      const other = buildings.least(x, z, withinMeans(x, z, money, free));
-      // A dearer one is no help.
-      const help = other && (front.owner === 'taken' || priceOf(other) < front.price);
-      const near = help
-        ? { id: other.id, price: priceOf(other), metres: Math.round(distanceTo(other.outline, x, z)) }
-        : undefined;
-      last = seat.offered = { front: front.id, at: now, near };
-    }
-    if (!last.near) return events;
+    // A dearer one is no help.
+    const near = another(seat, front.id, now, (b) => front.owner === 'taken' || priceOf(b) < front.price);
+    if (!near) return events;
     // One that can be bought from where the car stands takes the card itself: there is no way to be shown to it.
-    const other = last.near.price <= money ? buildings.get(last.near.id) : undefined;
+    const other = near.price <= money ? buildings.get(near.id) : undefined;
     if (other && distanceTo(other.outline, seat.car.x, seat.car.z) <= PROPERTY.reach) return shown(seat, other, now);
-    return [{ ...front, near: last.near }, ...events.slice(1)];
+    return [{ ...front, near }, ...events.slice(1)];
   };
 
   const estateOf = (seat: Seat, now: number): PlayEvent => ({
@@ -508,9 +517,9 @@ export function createPlay(o: PlayOptions) {
     const { car, player } = seat;
     if (cmd.do === 'look') {
       const b = buildings.nearest(car.x, car.z);
-      return b
-        ? o.send(id, [...affordable(seat, shown(seat, b, now), now), estateOf(seat, now)])
-        : refuse('no-building');
+      if (b) return o.send(id, [...affordable(seat, shown(seat, b, now), now), estateOf(seat, now)]);
+      const near = another(seat, '', now, () => true);
+      return o.send(id, [{ type: 'refused', code: 'no-building', ...(near ? { near } : {}) }]);
     }
     if (cmd.do === 'collect') {
       const events: PlayEvent[] = [];
