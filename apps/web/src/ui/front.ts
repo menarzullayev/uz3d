@@ -144,6 +144,8 @@ export function showFront(lang: Lang, parts: () => FrontParts, settings: () => v
     });
     b.disabled = !mode.open;
     b.dataset.mode = mode.id; // its picture (hud.css)
+    // a browser leaves a half-seen card where it is: the keyboard brings it whole into the row
+    b.onfocus = () => b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     b.appendChild(document.createElement('b')).textContent = t(`mode.${mode.id}`);
     b.appendChild(document.createElement('span')).textContent =
       mode.open || !mode.level ? t(`mode.${mode.id}.about`) : t('front.locked', { level: mode.level });
