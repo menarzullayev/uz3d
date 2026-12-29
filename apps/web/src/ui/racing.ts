@@ -22,7 +22,7 @@ export function startRacing(ctx: Ctx, lang: Lang): () => void {
   const say = (part: string, text: string) => {
     const e = get(part);
     if (e.textContent !== text) e.textContent = text;
-    e.hidden = !text;
+    e.hidden = !text && part !== 'line';
   };
   let state: RaceState | undefined;
   /** The server's clock less this one's, ms. */
@@ -32,13 +32,18 @@ export function startRacing(ctx: Ctx, lang: Lang): () => void {
   let drawnResults: RaceState['results'];
 
   const trackOf = (code: string): RaceTrack | undefined => TRACKS.find((x) => x.code === code);
-  /** The next gate is shown on the maps as a mark is: the way to it along the streets. */
+  /**
+   * The next gate is shown on the maps as a mark is: the way to it along the streets. Not in the lobby, where a driver
+   * who follows it past the line is put out; nor before, where the player's own mark stays.
+   */
   const mark = () => {
     const track = state && trackOf(state.track);
-    const next = !track ? '' : state!.phase === 'done' || state!.phase === 'out' ? '' : `${track.code} ${state!.gate}`;
+    const racing = state?.phase === 'grid' || state?.phase === 'run';
+    const next = track && racing ? `${track.code} ${state!.gate}` : '';
     if (next === gate) return;
     gate = next;
-    ctx.emit('race:gate', next ? track!.gates[state!.gate % track!.gates.length] : undefined);
+    const to = next ? track!.gates[state!.gate % track!.gates.length]! : undefined;
+    ctx.emit('race:gate', to && { x: to.x, z: to.z, keep: true });
   };
   const driver = (id: number) =>
     id === ctx.find('link')?.id ? t('race.you') : (names.get(id) ?? t('race.driver', { n: id }));
@@ -85,7 +90,8 @@ export function startRacing(ctx: Ctx, lang: Lang): () => void {
         mark();
       });
     }
-    panel.hidden = !state;
+    // without a line nothing of this is true any more, and a press on leave would go nowhere
+    panel.hidden = !state || link?.id === undefined;
     if (!state) return mark();
 
     const s = state;
