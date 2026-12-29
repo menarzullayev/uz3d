@@ -84,10 +84,47 @@ test('nothing on a side street, on a bridge or in a tunnel', () => {
   assert.equal(none['prop-fence'].length + none['prop-flagpole'].length, 0);
 });
 
+test('a tile border changes neither the spacing nor the ground', () => {
+  const flat = (y: number) => Array.from({ length: 289 }, () => y);
+  // One road from x = 100 to 300, cut at the border x = 256; the next tile's ground lies half a metre higher.
+  const cut = furniture([
+    { x: 0, z: 0, tile: tile({ roads: [road('a', [100, 100, 256, 100], { nodes: ['s', 'c1'] })] }) },
+    {
+      x: 256,
+      z: 0,
+      tile: tile({
+        heights: flat(0.5),
+        roads: [road('b', [0, 100, 44, 100], { nodes: ['c1', 'e'], y: [0.5, 0.5] })],
+        zebras: [[1, 40, 1, 0, 10]],
+      }),
+    },
+  ]);
+  const steps = (xs: number[]) =>
+    new Set(
+      xs
+        .sort((a, b) => a - b)
+        .slice(1)
+        .map((x, i) => Math.round(x - xs[i])),
+    );
+  assert.deepEqual(steps(cut['prop-fence'].filter((f) => f.z > 100).map((f) => f.x)), new Set([2]));
+  assert.deepEqual(steps(cut['prop-flagpole'].map((f) => f.x)), new Set([36]));
+  // The sign 2.4 m before that zebra stands across the border, on the first tile's ground.
+  assert.deepEqual(new Set(cut.zebra.map((f) => f.y)), new Set([0, 0.5]));
+});
+
 test('the crossing sign is a small thing with a face', () => {
   const sign = crossingSign();
   sign.computeBoundingBox();
   assert.ok(sign.getAttribute('color'));
   assert.ok(sign.getAttribute('position').count / 3 < 80, 'too many triangles');
   assert.ok((sign.boundingBox?.max.y ?? 0) < 3);
+  // Seen from behind it is bare metal, not blue.
+  const [normal, colour] = [sign.getAttribute('normal'), sign.getAttribute('color')];
+  let behind = 0;
+  for (let i = 0; i < normal.count; i++)
+    if (normal.getZ(i) < -0.9 && Math.abs(sign.getAttribute('position').getX(i)) > 0.3) {
+      assert.ok(colour.getZ(i) - colour.getX(i) < 0.1, 'blue on the back');
+      behind++;
+    }
+  assert.ok(behind > 0);
 });
