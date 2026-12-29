@@ -13,6 +13,7 @@ import type { Crowd, Person } from './crowd.ts';
 import { giveWay, inCar, type Mover } from './dodge.ts';
 import { type Box, within } from './foot.ts';
 import { type Child, type Kind, lookFor, random, trader } from './looks.ts';
+import { STANDS } from './motion.ts';
 import { unseen } from './pedestrians.ts';
 import type { Role, Speaker } from './talk.ts';
 
@@ -571,6 +572,7 @@ export function startMahalla(
           return crowd.add(s.kind === 'stall' || s.kind === 'row' ? trader(look, id + i) : look, {
             position: new THREE.Vector3(c.x, land.floor(c.x, c.z) + c.up, c.z),
             yaw: c.yaw,
+            stand: STANDS[(id + i) % STANDS.length],
             // Reaching into the oven is done once, again and again; the others last.
             action: c.action === 'door' ? undefined : c.action,
           });

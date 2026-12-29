@@ -16,7 +16,8 @@ import {
 import { BAZAARS } from '../audio/city.ts';
 import type { Crowd, Person } from './crowd.ts';
 import { giveWay, type Mover } from './dodge.ts';
-import { type Dress, isWinter, lookFor } from './looks.ts';
+import { type Dress, isWinter, lookBeside, lookFor } from './looks.ts';
+import { STANDS } from './motion.ts';
 
 /** Metres round the camera and most people drawn, by graphics tier. */
 export const AROUND = { low: [90, 24], mid: [150, 100], high: [230, 320] } as const;
@@ -209,10 +210,12 @@ export function startPedestrians(
       else {
         const at = walkerAt(w, time);
         const position = new THREE.Vector3(at.x, height(at.x, at.z), at.z);
-        shown.set(id, [
-          w,
-          crowd.add(lookFor(w.id, undefined, winter, dress), { position, yaw: at.yaw, speed: at.speed }),
-        ]);
+        // Who walks beside another is its twin by number (walkers.ts): not by look.
+        const look = w.beside
+          ? lookBeside(lookFor(w.id - 1, undefined, winter, dress), w.id, winter, dress)
+          : lookFor(w.id, undefined, winter, dress);
+        const stand = STANDS[w.id % STANDS.length]; // by number, so every computer sees the same
+        shown.set(id, [w, crowd.add(look, { position, yaw: at.yaw, speed: at.speed, stand })]);
       }
     }
   }

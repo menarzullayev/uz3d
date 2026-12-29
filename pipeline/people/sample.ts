@@ -2,21 +2,23 @@
 // per mesh, bones that stand still.
 /** The meshes of the grown-ups' own clothes and hair, as build.py names them. */
 export const OWN = [
-  ...['', '_b', '_c', '_d', '_e'].flatMap((o) => [`m_body${o}`, `m_body${o}_coat`]),
-  ...['', '_b'].flatMap((o) => [`f_body${o}`, `f_body${o}_long`, `f_body${o}_coat`]),
-  ...['m', 'f'].flatMap((body) => [`${body}_hair`, `${body}_hair_b`]),
+  ...['', '_b', '_c', '_d', '_e'].flatMap((o) => ['', '_coat', '_jacket', '_vest'].map((u) => `m_body${o}${u}`)),
+  ...['', '_b', '_c', '_d'].flatMap((o) => ['', '_long', '_coat', '_jacket', '_vest'].map((u) => `f_body${o}${u}`)),
+  ...['m', 'f'].flatMap((body) => ['', '_b', '_c', '_d'].flatMap((h) => [`${body}_hair${h}`, `${body}_hair${h}_cut`])),
 ];
 const MESHES = [
   ...OWN,
-  ...['m_doppi', 'm_chapan', 'm_hood', 'f_romol', 'f_koylak', 'm_apron', 'f_apron'],
-  ...['m', 'f'].flatMap((body) => ['kurtka', 'telpak', 'nimcha', 'xalat'].map((layer) => `${body}_${layer}`)),
+  ...['m_doppi', 'm_chapan', 'm_hood', 'f_romol', 'f_koylak', 'f_kamzul', 'm_apron', 'f_apron'],
+  ...['m', 'f'].flatMap((body) =>
+    ['kurtka', 'palto', 'telpak', 'shapka', 'nimcha', 'xalat'].map((layer) => `${body}_${layer}`),
+  ),
   ...['boy7', 'boy11'].flatMap((body) => ['body', 'kurtka', 'telpak', 'doppi'].map((part) => `${body}_${part}`)),
   ...['girl7', 'girl11'].flatMap((body) =>
     ['body', 'kurtka', 'telpak', 'skirt', 'bib'].map((part) => `${body}_${part}`),
   ),
 ];
 const CLIPS =
-  'idle walk stroll phone jog run phonestand wave talk bow door sitdown sit standup getin drive getout jump dance sitground onground riseground'.split(
+  'idle idle_back idle_hip walk stroll phone jog run phonestand wave talk bow door sitdown sit standup getin drive getout jump dance sitground onground riseground'.split(
     ' ',
   );
 const WIDTH = 64;

@@ -9,48 +9,48 @@
   "files": {
     "low": [
       {
-        "path": "people/people-3.glb",
-        "bytes": 4298016,
-        "sha256": "0fdec312014776fdeef1c61c71176de9c85382db65292813f07f9d4cb7ed5636",
-        "triangles": 7167
+        "path": "people/people-4.glb",
+        "bytes": 6036916,
+        "sha256": "90fd369e74c58fa90d4118c530ca1a9baae48041ccd0d0751d656a5f258d7c08",
+        "triangles": 7168
       },
       {
-        "path": "people/people-3.ktx2",
-        "bytes": 508950,
-        "sha256": "de1129196c118d3e4d499eff44f0fe6b0ad3b381e8f3cf823643445e69fd3a8f",
+        "path": "people/people-4.ktx2",
+        "bytes": 737557,
+        "sha256": "3dbb22282e45648b3f990e35825c4b9fdc7239b0486758bae22a3d462e3c08c3",
         "triangles": 0
       }
     ],
     "mid": [
       {
-        "path": "people/people-3.glb",
-        "bytes": 4298016,
-        "sha256": "0fdec312014776fdeef1c61c71176de9c85382db65292813f07f9d4cb7ed5636",
-        "triangles": 7167
+        "path": "people/people-4.glb",
+        "bytes": 6036916,
+        "sha256": "90fd369e74c58fa90d4118c530ca1a9baae48041ccd0d0751d656a5f258d7c08",
+        "triangles": 7168
       },
       {
-        "path": "people/people-3.ktx2",
-        "bytes": 508950,
-        "sha256": "de1129196c118d3e4d499eff44f0fe6b0ad3b381e8f3cf823643445e69fd3a8f",
+        "path": "people/people-4.ktx2",
+        "bytes": 737557,
+        "sha256": "3dbb22282e45648b3f990e35825c4b9fdc7239b0486758bae22a3d462e3c08c3",
         "triangles": 0
       }
     ],
     "high": [
       {
-        "path": "people/people-3.glb",
-        "bytes": 4298016,
-        "sha256": "0fdec312014776fdeef1c61c71176de9c85382db65292813f07f9d4cb7ed5636",
-        "triangles": 7167
+        "path": "people/people-4.glb",
+        "bytes": 6036916,
+        "sha256": "90fd369e74c58fa90d4118c530ca1a9baae48041ccd0d0751d656a5f258d7c08",
+        "triangles": 7168
       },
       {
-        "path": "people/people-3.ktx2",
-        "bytes": 508950,
-        "sha256": "de1129196c118d3e4d499eff44f0fe6b0ad3b381e8f3cf823643445e69fd3a8f",
+        "path": "people/people-4.ktx2",
+        "bytes": 737557,
+        "sha256": "3dbb22282e45648b3f990e35825c4b9fdc7239b0486758bae22a3d462e3c08c3",
         "triangles": 0
       }
     ]
   },
-  "size": [0.37, 0.39, 1.56],
+  "size": [0.37, 0.38, 1.57],
   "source": [
     {
       "title": "Basic Walk Free Animation (30 frames loop)",
