@@ -146,7 +146,7 @@ export const people: Feature = {
       watching = startWatchers(scene, crowd, ctx.stage.camera, {
         tier: quality.tier,
         winter,
-        show: () => ctx.find('fx')?.show('fireworks'),
+        show: (kind) => ctx.find('fx')?.show(kind),
         floor: ground.floor,
         movers: movers(ctx, () => onFoot?.parked()),
       });
