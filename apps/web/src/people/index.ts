@@ -47,10 +47,10 @@ export const people: Feature = {
     let crowd: Crowd;
     try {
       const material = ctx.stage.surface({ roughness: 0.85 });
-      crowd = createCrowd(await loadModel(), CAPACITY, quality.tier, material);
+      crowd = createCrowd(await loadModel(ctx.stage.renderer), CAPACITY, quality.tier, material);
     } catch (e) {
       // A crowd must never be the reason that nobody can drive.
-      console.error(`people: assets/people/people.glb did not load, the city runs without people: ${e}`);
+      console.error(`people: assets/people/people-2.glb did not load, the city runs without people: ${e}`);
       return;
     }
     scene.add(crowd.mesh);

@@ -6,7 +6,7 @@ import { groundMaterial } from '../../src/world/asphalt.ts';
 import { groundDetail, linear } from '../../src/world/ground.ts';
 
 test('the ground goes into the ground material after the road material', () => {
-  const material = groundMaterial(new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const material = groundMaterial(new THREE.MeshLambertMaterial({ vertexColors: true }), 'low');
   groundDetail(material);
   const shader = {
     uniforms: {},
