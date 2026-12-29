@@ -220,6 +220,8 @@ export function createPicture(renderer: THREE.WebGLRenderer, effects: Effects) {
   }
 
   return {
+    /** What the city is drawn into. */
+    target,
     /** Drawing-buffer pixels. */
     resize(width: number, height: number) {
       target.setSize(width, height);

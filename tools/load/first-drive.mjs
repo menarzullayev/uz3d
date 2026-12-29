@@ -144,12 +144,20 @@ async function measure() {
       const context = await browser.newContext(run.window);
       const page = await context.newPage();
       const errors = [];
+      // Noted by the page itself: asked from outside, a first frame that takes seconds would be counted as well.
+      await page.addInitScript(() => {
+        new MutationObserver(() => {
+          if (document.getElementById('wait')?.hidden) globalThis.opened ??= performance.now();
+        }).observe(document, { subtree: true, childList: true, attributeFilter: ['hidden'] });
+      });
       page.on('pageerror', (e) => errors.push(e.message));
       const cdp = await context.newCDPSession(page);
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: run.cpu });
       const asked = args.why ? await asking(cdp, built) : undefined;
       const started = performance.now();
-      await page.goto(`http://127.0.0.1:${server.address().port}/?tier=${run.tier}${args.query}`, { waitUntil: 'commit' });
+      await page.goto(`http://127.0.0.1:${server.address().port}/?tier=${run.tier}${args.query}`, {
+        waitUntil: 'commit',
+      });
       // The newcomer's page or the main menu, ready, or the page's own words that it failed. Before the page is parsed there is no #wait at all.
       const state = async () => {
         const seen = await page.waitForFunction(
@@ -182,6 +190,7 @@ async function measure() {
       const before = log.filter((f) => f.sent <= ready);
       report[name] = {
         seconds: Number(((ready - started) / 1000).toFixed(1)),
+        opened: Number(((await page.evaluate(() => globalThis.opened)) / 1000).toFixed(1)),
         megabytesBefore: sum(before),
         filesBefore: before.length,
         megabytesStanding: sum(log),
@@ -196,7 +205,7 @@ async function measure() {
       fs.writeFileSync(path.join(out, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
       const r = report[name];
       console.log(
-        `${i + 1}/${names.length} ${name}: ${r.seconds} s, ${r.megabytesBefore} MB before driving (${r.filesBefore} files), ${r.megabytesStanding} MB standing`,
+        `${i + 1}/${names.length} ${name}: open after ${r.opened} s, two frames drawn after ${r.seconds} s, ${r.megabytesBefore} MB before driving (${r.filesBefore} files), ${r.megabytesStanding} MB standing`,
       );
     }
   } finally {
