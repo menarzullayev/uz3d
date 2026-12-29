@@ -126,7 +126,7 @@ export function createDaily(carried?: { day: number; totals: Record<string, numb
       }
       return { reached };
     },
-    /** What is earned and not yet paid; asked once it is marked paid. A helper who was away is paid when next seen. */
+    /** What is earned and not yet paid; asked once it is marked paid. A helper who was away is paid if seen again that day. */
     due(player: string, mahalla: string, now: number): Reward[] {
       const record = of(player, mahalla, now);
       const codes = dailyCodes(record.day, record.mahalla);
