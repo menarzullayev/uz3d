@@ -367,15 +367,31 @@ def cap(source, body_soup, segments, detail, crown=None):
     return out
 
 
+def clipped(soup_, inside):
+    """The part of the triangles where `inside` is positive, cut clean along its zero line."""
+    out = []
+    for tri in soup_:
+        kept = []
+        for a, b in zip(tri, tri[1:] + tri[:1]):
+            va, vb = inside(a[0]), inside(b[0])
+            if va >= 0:
+                kept.append(a)
+            if (va >= 0) != (vb >= 0):
+                t = va / (va - vb)
+                near = a if t < 0.5 else b
+                kept.append((a[0].lerp(b[0], t), a[1].lerp(b[1], t).normalized(), *near[2:]))
+        out += [[kept[0], kept[i], kept[i + 1]] for i in range(1, len(kept) - 1)]
+    return out
+
+
 def scarf(source, body_soup, lod):
     """Romol: covers hair, ears and neck, leaves the face free and falls on the back."""
     head = source.head['bip Head']
     neck = source.head['bip Neck']
     top = max(c[0].y for t in body_soup for c in t)
-    # All hair goes under the scarf; of the skin only what is not the face.
-    face = lambda p: p.z > head.z + 0.045 and p.y < top - 0.06
-    covered = lambda p, tri: not face(p)  # the hair itself is not drawn under a scarf
-    out = shell(source, body_soup, {'bip Head', 'bip Neck'}, 0.016, keep=covered)
+    # All hair goes under the scarf; of the skin only what is not the face, an oval in front.
+    covered = lambda p: max(head.z + 0.045 - p.z, 0.04 * ((p.x / 0.072) ** 2 + ((p.y - top + 0.15) / 0.095) ** 2 - 1))
+    out = clipped(shell(source, body_soup, {'bip Head', 'bip Neck'}, 0.016), covered)
     back = head.z - 0.11
     rows = [(top - 0.10, 0.085, back, {'bip Head': 1.0}),
             (neck.y - 0.02, 0.13, back - 0.045, {'bip Neck': 0.5, 'bip Spine1': 0.5}),
@@ -830,18 +846,21 @@ def main():
                     soup_, h['bip Spine'].y + 0.05, h['bip Neck'].y - 0.07, h['bip L UpperArm'].x - 0.02))
                 if body == 'f':
                     meshes[f'f_body{name}_long_{lod}'] = packed(soup_, keep=under(soup_, 0.36))
-            # Under a hat only the hair below its brim is drawn: sideburns, the nape, long hair down the back.
+            # Under a hat only the hair below its brim and behind the face is drawn: sideburns, the nape, long hair
+            # down the back; not a fringe, which would hang out over an eye.
             brim = max(c[0].y for t in person['bare'][lod] for c in t if max(c[3], key=c[3].get) == 'bip Head') - 0.085
             for name, hair in person['hair'].items():
                 meshes[f'{body}_hair{name}_{lod}'] = packed(hair[lod])
                 meshes[f'{body}_hair{name}_cut_{lod}'] = packed(
-                    hair[lod], keep=[t for t in hair[lod] if all(c[0].y < brim for c in t)])
+                    hair[lod], keep=[t for t in hair[lod]
+                                     if all(c[0].y < brim and c[0].z < person['head']['bip Head'].z + 0.035 for c in t)])
             soup_ = person['base'][lod]
             head_ = person['bare'][lod] + person['hair']['_b'][lod]  # hats sit on the short hair
             doppi = cap(theirs_, person['bare'][lod], CAP_SEGMENTS[lod], lod < 2, crown=head_)
-            layers = dict(doppi=doppi, chapan=coat(theirs_, soup_, lod),
+            layers = dict(doppi=mh.lifted(doppi, *person['skull']), chapan=coat(theirs_, soup_, lod),
                           hood=hood(theirs_, soup_, lod)) \
-                if body == 'm' else dict(romol=scarf(theirs_, soup_, lod), koylak=dress(theirs_, soup_, lod),
+                if body == 'm' else dict(romol=mh.lifted(scarf(theirs_, soup_, lod), *person['skull']),
+                                         koylak=dress(theirs_, soup_, lod),
                                          kamzul=kamzul(theirs_, soup_, lod))
             # Worn by men and women alike.
             # Under a hat no hair is drawn: it is fitted to the bare head, or it floats.
