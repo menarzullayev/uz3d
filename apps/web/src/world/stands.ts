@@ -213,8 +213,9 @@ export function startStands(ctx: Ctx, city: CityIndex, assets: string) {
     for (const [code, levels] of kinds) {
       for (const { mesh } of levels) mesh.count = 0;
       for (const [d, stand] of near.get(code) ?? []) {
-        // A weak phone draws the middle level at every distance, for one draw call a model.
-        const fit = quality.tier === 'low' ? 1 : d < far * 0.15 ? 0 : d < far * 0.45 ? 1 : 2;
+        // A weak phone draws no finest level: the middle one near by, the coarsest from there on.
+        const fit =
+          d < far * 0.15 ? (quality.tier === 'low' ? 1 : 0) : d < far * 0.45 && quality.tier !== 'low' ? 1 : 2;
         const level = levels[Math.min(levels.length - 1, fit)];
         if (!level) continue;
         turn.setFromAxisAngle(up, stand.yaw);
