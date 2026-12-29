@@ -62,6 +62,8 @@ export interface Ground {
   markets: number[][];
   /** Of the map: parks and gardens as outer rings. */
   parks: number[][];
+  /** Lawns and woods, each a list of rings: no counter spills onto them. */
+  green: number[][][];
   /** Bus stops, x, z pairs: a gate beside one is worth a model, like one beside a choyxona. */
   stops: number[];
   /** The buildings whose walls the city draws: a cash machine stands against one. */
@@ -163,7 +165,9 @@ const COUNTERS = ['prop-bazaar-row', 'prop-bazaar-row-2', 'prop-bazaar-row-3', '
 /** Metres a counter module takes along its row, and between the middles of two rows. */
 const [ALONG, ACROSS] = [6, 6];
 /** As many modules as one bazaar has: the city's largest are half a kilometre across. */
-const STALLS = 200;
+const STALLS = 600;
+/** How far past a bazaar's outline its counters take land that nothing else uses, metres. */
+const SPILL = 30;
 const SIDE_STREET = /^(residential|living_street)$/;
 const BIG_ROAD = /^(trunk|primary)$/;
 /** Metres between the poles of a street, and how many of them go to a transformer. */
@@ -187,6 +191,7 @@ export function stands(g: Ground): Stand[] {
   const gated = atGate(g.walls);
   const inside = covered([...g.buildings.map((b) => b.rings), ...g.areas], 0.2);
   const roofed = covered(g.roofs, 0.2);
+  const green = covered([...g.parks.map((ring) => [ring]), ...g.green], 0.2);
   const spotted = lineIndex(g.spots.map(([x, z, r]): Piece => [x, z, x, z, r + 5]));
 
   const out: Stand[] = [];
@@ -364,7 +369,7 @@ export function stands(g: Ground): Stand[] {
   };
   /**
    * Rows of covered counters over the square of a bazaar, along its longer side, from the middle out, with a way across
-   * after every four modules.
+   * after every four modules; then on over the unused land beside it, as far as the rows go unbroken from its outline.
    */
   const counters = (ring: number[]) => {
     const box = minRect(ring);
@@ -375,19 +380,45 @@ export function stands(g: Ground): Stand[] {
     [ux, uz, vx, vz] = [ux / long, uz / long, vx / short, vz / short];
     const [cx, cz] = [(box[0] + box[4]) / 2, (box[1] + box[5]) / 2];
     const [m, n] = [Math.floor(long / ALONG), Math.floor(short / ACROSS)];
-    const cells: { s: number; t: number; row: number }[] = [];
-    for (let i = 0; i < m; i++)
-      if (i % 5 !== 4)
-        for (let j = 0; j < n; j++) cells.push({ s: (i - (m - 1) / 2) * ALONG, t: (j - (n - 1) / 2) * ACROSS, row: j });
-    cells.sort((a, b) => Math.hypot(a.s, a.t) - Math.hypot(b.s, b.t));
-    let stood = 0;
-    for (const { s, t, row } of cells) {
-      if (stood === STALLS) break;
-      const code = COUNTERS[row % COUNTERS.length];
-      const stand = { kind: kind(code), x: cx + ux * s + vx * t, z: cz + uz * s + vz * t, nx: vx, nz: vz };
-      if (!footing(stand).every(([x, z]) => contains([ring], x, z)) || !room(stand)) continue;
-      add({ ...stand, row: `${box[0]},${box[1]},${row}` });
-      stood++;
+    const [more, wider] = [Math.floor(SPILL / ALONG), Math.floor(SPILL / ACROSS)];
+    const aisle = (i: number) => ((i % 5) + 5) % 5 === 4;
+    const off = (x: number, z: number) => {
+      let least = Number.POSITIVE_INFINITY;
+      for (let a = 0, b = ring.length - 2; a < ring.length; b = a, a += 2)
+        least = Math.min(least, toPiece(x, z, [ring[b], ring[b + 1], ring[a], ring[a + 1], 0]));
+      return least;
+    };
+    const cells: { i: number; j: number; stand: Omit<Stand, 'row'>; own: boolean; order: number }[] = [];
+    for (let i = -more; i < m + more; i++)
+      if (!aisle(i))
+        for (let j = -wider; j < n + wider; j++) {
+          const [s, t] = [(i - (m - 1) / 2) * ALONG, (j - (n - 1) / 2) * ACROSS];
+          const code = COUNTERS[((j % COUNTERS.length) + COUNTERS.length) % COUNTERS.length];
+          const stand = { kind: kind(code), x: cx + ux * s + vx * t, z: cz + uz * s + vz * t, nx: vx, nz: vz };
+          const own = footing(stand).every(([x, z]) => contains([ring], x, z));
+          const away = own ? 0 : off(stand.x, stand.z);
+          if (away <= SPILL) cells.push({ i, j, stand, own, order: own ? Math.hypot(s, t) : away });
+        }
+    cells.sort((a, b) => Number(b.own) - Number(a.own) || a.order - b.order);
+    const stood = new Set<string>();
+    for (const { i, j, stand, own, order } of cells) {
+      if (stood.size === STALLS) break;
+      // Outside: on unused land only, at the outline or next to a counter already there (across a way through, too).
+      if (!own) {
+        const beside = [
+          [i - 1, j],
+          [i + 1, j],
+          [i, j - 1],
+          [i, j + 1],
+        ];
+        if (aisle(i - 1)) beside.push([i - 2, j]);
+        if (aisle(i + 1)) beside.push([i + 2, j]);
+        if (order > ACROSS && !beside.some(([a, b]) => stood.has(`${a},${b}`))) continue;
+        if (footing(stand).some(([x, z]) => green(x, z))) continue;
+      }
+      if (!room(stand)) continue;
+      add({ ...stand, row: `${box[0]},${box[1]},${j}` });
+      stood.add(`${i},${j}`);
     }
   };
 

@@ -34,5 +34,7 @@ test('the props of a tile are read beside its lamps, and the nearest of each kin
   assert.equal(kept.length, 24);
   assert.equal(kept[0][0], 1);
   const rows = many.map((s) => ({ ...s, code: 'prop-bazaar-row-3', x: s.x % 30 }));
-  assert.equal(nearby([...rows, ...rows], 0, 0, 100).get('prop-bazaar-row-3')!.length, 40);
+  // A computer draws a bazaar fuller than a weak phone does.
+  assert.equal(nearby([...rows, ...rows], 0, 0, 100).get('prop-bazaar-row-3')!.length, 80);
+  assert.equal(nearby([...rows, ...rows], 0, 0, 100, true).get('prop-bazaar-row-3')!.length, 40);
 });
