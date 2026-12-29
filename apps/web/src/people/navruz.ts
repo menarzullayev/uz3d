@@ -2,12 +2,14 @@
 // round it with a doira, kite flyers beside them, and little flags over Chorsu's rows.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Lamp } from '../engine/lamps.ts';
 import type { Particles } from '../engine/particles.ts';
 import { AISLES, ARC, CENTRE } from './bazaar.ts';
 import type { Crowd } from './crowd.ts';
-import { type Festive, type Soul, startGathering } from './festive.ts';
+import { type Festive, FRESH, type Soul, startGathering, UNNOTICED } from './festive.ts';
 import { type Child, holding, type Kind, lookFor } from './looks.ts';
 import { startMusic } from './music.ts';
+import { unseen } from './pedestrians.ts';
 
 /** Where the cauldron stands, on the paving south of the pool, in sight of where a new player starts. `yaw`: the way those who come to look see it. */
 export const NAVRUZ = { x: 92, z: -134, yaw: 0 };
@@ -177,6 +179,12 @@ function bunting(floor: (x: number, z: number) => number) {
 
 const DOWN = new THREE.Vector3(0, -1, 0);
 
+/** Points along the rows where the ground is asked and the flags are looked for. */
+const ROWS = [ARC.from, ARC.from / 2, 0, ARC.to / 2, ARC.to].map((degrees) => {
+  const a = (degrees * Math.PI) / 180;
+  return [CENTRE.x + AISLES[0] * Math.sin(a), CENTRE.z + AISLES[0] * Math.cos(a)] as const;
+});
+
 export function startNavruz(
   scene: THREE.Scene,
   crowd: Pick<Crowd, 'add' | 'remove' | 'clips' | 'seconds'>,
@@ -190,6 +198,7 @@ export function startNavruz(
     volume,
     movers,
     material,
+    lamps,
   }: Omit<Festive, 'tier'> & { tier: keyof typeof SUMALAK },
 ) {
   const music = startMusic(['low', 'rim']);
@@ -234,7 +243,13 @@ export function startNavruz(
     return [pot, ...(stick ? [stick] : []), kites, strings];
   }
 
-  const all = startGathering(scene, crowd, camera, { place: NAVRUZ, souls, show, floor, movers, things });
+  /** The fire under the pot, for those who stir on into the dusk. */
+  const lit = (on: boolean) => {
+    const y = floor(NAVRUZ.x, NAVRUZ.z) + 2.5;
+    const fire: Lamp = { x: NAVRUZ.x, y, z: NAVRUZ.z, height: 2.5, colour: [1, 0.55, 0.2], power: 0.6, reach: 12 };
+    lamps?.set('navruz', on ? [fire] : []);
+  };
+  const all = startGathering(scene, crowd, camera, { place: NAVRUZ, souls, show, floor, movers, things, lit });
   const hand = new THREE.Vector3();
   const kite = new THREE.Vector3();
   const [from, to] = [new THREE.Vector3(), new THREE.Vector3()];
@@ -242,8 +257,10 @@ export function startNavruz(
   const owed = [0, 0];
   let puffs: ReturnType<Particles['kind']>[] | undefined;
   let flags: THREE.Mesh | undefined;
-  /** The ground at the rows' middle when the flags were hung. */
+  let cloth: THREE.Material | undefined;
+  /** The ground under the rows when the flags were hung: the sum of it at a few points. */
   let hung = 0;
+  let age = 0;
 
   /** The paddle, the kites and their strings, `t` seconds into the show. */
   function move() {
@@ -313,24 +330,28 @@ export function startNavruz(
     for (owed[1] += dt * 6; owed[1] >= 1; owed[1]--) puffs[1].emit(NAVRUZ.x, y + 0.2, NAVRUZ.z, 0, 0.3, 0, 0.7, 1);
   }
 
-  /** Chorsu's flags: hung and taken down far enough off that neither is seen happen at a step. */
-  function hang(on: boolean) {
+  /** Chorsu's flags: hung and taken down unseen or far off, as the people come and go. */
+  function hang(now: { at: number } | undefined) {
     const far = Math.hypot(camera.position.x - CENTRE.x, camera.position.z - CENTRE.z);
-    // Hung before the ground there had come: hung again (see startGathering).
-    const ground = floor(CENTRE.x, CENTRE.z + AISLES[0]);
-    if (flags && Math.abs(ground - hung) > 0.1) {
-      scene.remove(flags);
-      flags.geometry.dispose();
-      flags = undefined;
-    }
-    if (on && tier !== 'low' && far < FLAGS && !flags?.parent) {
-      hung = ground;
-      flags ??= new THREE.Mesh(
-        bunting(floor),
-        new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }),
-      );
+    const ground = ROWS.reduce((sum, [x, z]) => sum + floor(x, z), 0);
+    const seen = () => ROWS.some(([x, z]) => !unseen(camera, FLAGS + 40)(x, floor(x, z) + 3, z));
+    if (!flags?.parent) {
+      if (!now || tier === 'low' || far >= FLAGS) return;
+      if (age >= FRESH && now.at >= 5 && far <= UNNOTICED && seen()) return;
+      cloth ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
+      flags ??= new THREE.Mesh(undefined, cloth);
       scene.add(flags);
-    } else if (flags?.parent && (!on || far > FLAGS + 40)) scene.remove(flags);
+      hung = Number.NaN;
+    } else if (far > FLAGS + 40 || (!now && !seen())) {
+      scene.remove(flags);
+      return;
+    }
+    // Hung before the ground there had come (see startGathering): hung again, on the spot.
+    if (!(Math.abs(ground - hung) <= 0.5)) {
+      hung = ground;
+      flags.geometry.dispose();
+      flags.geometry = bunting(floor);
+    }
   }
 
   return {
@@ -338,7 +359,8 @@ export function startNavruz(
     update(dt: number) {
       const { now, far } = all.update(dt);
       music.update(now?.at, far, volume?.() ?? 1);
-      hang(!!now);
+      age += dt;
+      hang(now);
       if (!all.people.length) return;
       // After the show the paddle rests where it is; the kites stay up.
       t = now ? now.at : t;

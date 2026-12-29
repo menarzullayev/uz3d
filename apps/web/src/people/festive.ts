@@ -4,6 +4,7 @@
 import type { Show } from '@uz3d/core/rules/shows';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Lamp } from '../engine/lamps.ts';
 import type { Particles } from '../engine/particles.ts';
 import type { Crowd, Person } from './crowd.ts';
 import { giveWay, inCar, type Mover } from './dodge.ts';
@@ -20,9 +21,11 @@ export const GUESTS = { low: 14, mid: 24, high: 34 };
 /** Metres within which it is made, and beyond which it is put away. */
 const [NEAR, FAR] = [180, 220];
 /** Metres from which a crowd appearing is not noticed: a person is a dozen pixels tall. */
-const UNNOTICED = 120;
+export const UNNOTICED = 120;
 /** Seconds after the start in which the city is still coming into sight anyway. */
-const FRESH = 10;
+export const FRESH = 10;
+/** Metres: a car nearer than this to somebody may be on them within the second and a half that is looked ahead. */
+const HEED = 20;
 /** Who holds something that stays in the hand: still, not put down, when the show is over. */
 const PLAYS = new Set<Action | undefined>(['karnay', 'surnay', 'doira', 'stir', 'kite']);
 
@@ -80,18 +83,21 @@ export function wedding(winter = false): Soul[] {
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * 2 * Math.PI + Math.PI / 4;
     const kind = i % 2 ? 'woman-atlas' : 'man-doppi';
-    add(lookFor(31 + i, kind, winter, 'feast'), ring[0] + 1.3 * Math.cos(a), 1.3 * Math.sin(a), ring, 'dance');
+    add(lookFor(31 + i, kind, winter, 'feast'), ring[0] + 1.5 * Math.cos(a), 1.5 * Math.sin(a), ring, 'dance');
   }
-  // Guests in an arc round the dancers' far side; some film, most clap.
+  // Guests in an arc round the dancers' far side, some filming, most clapping. An aisle is left open down the middle,
+  // so that the couple is seen from afar.
   for (let i = 0; i < 20; i++) {
-    const a = -1.45 + (2.9 * (i % 12)) / 11;
+    const half = i % 2 ? 1 : -1;
+    const n = Math.floor((i < 12 ? i : i - 12) / 2);
+    const a = half * (i < 12 ? 0.5 + n * 0.17 : 0.55 + n * 0.24);
     const r = i < 12 ? 3.4 : 4.6;
     const filming = i % 5 === 2;
     const look = lookFor(101 + i, undefined, winter, 'feast');
     const at: [number, number] = [ring[0] + r * Math.cos(a), r * Math.sin(a)];
     add(filming ? holding(look, 'telefon') : look, at[0], at[1], ring, filming ? 'film' : 'clap');
     // Children stand beside a grown-up, never alone.
-    if (i < 3) add(lookFor(201 + i, i % 2 ? 'girl' : 'boy', winter), at[0] + 0.1, at[1] + 0.55, ring, 'clap');
+    if (i < 3) add(lookFor(201 + i, i % 2 ? 'girl' : 'boy', winter), at[0] + 0.5, at[1] + half * 0.2, ring, 'clap');
   }
   return out;
 }
@@ -132,6 +138,8 @@ export interface Festive {
   volume?(): number;
   movers?(dt: number): Mover[];
   material?: THREE.Material;
+  /** The city's lamps (stage.lamps): a gathering hangs its own among them, for the night. */
+  lamps?: { set(source: string, lamps: readonly Lamp[]): void };
 }
 
 export interface Gathering extends Pick<Festive, 'show' | 'floor' | 'movers'> {
@@ -140,6 +148,8 @@ export interface Gathering extends Pick<Festive, 'show' | 'floor' | 'movers'> {
   souls: Soul[];
   /** What stands there with them; asked once, put in and taken out with the people. */
   things?(): THREE.Object3D[];
+  /** Its lamps are to be hung (again, when the ground under it has changed) or taken down. */
+  lit?(on: boolean): void;
 }
 
 type Crowding = Pick<Crowd, 'add' | 'remove' | 'clips' | 'seconds'>;
@@ -148,14 +158,17 @@ export function startGathering(
   scene: THREE.Scene,
   crowd: Crowding,
   camera: THREE.Camera,
-  { place, souls, show, floor, movers, things }: Gathering,
+  { place, souls, show, floor, movers, things, lit }: Gathering,
 ) {
   const people: Person[] = [];
   let stuff: THREE.Object3D[] = [];
   let age = 0;
   let settle = 0;
+  /** The ground its lamps were hung over. */
+  let under: number | undefined;
 
   function open() {
+    settle = 0;
     if (!stuff.length) stuff = things?.() ?? [];
     if (stuff.length) scene.add(...stuff);
     for (const soul of souls) {
@@ -170,6 +183,8 @@ export function startGathering(
   function close() {
     for (const p of people.splice(0)) crowd.remove(p);
     if (stuff.length) scene.remove(...stuff);
+    under = undefined;
+    lit?.(false);
   }
 
   return {
@@ -193,6 +208,11 @@ export function startGathering(
           const at = thing.position;
           at.y = floor(at.x, at.z);
         }
+        const ground = floor(place.x, place.z);
+        if (ground !== under) {
+          under = ground;
+          lit?.(true);
+        }
       }
       const about = movers?.(dt) ?? [];
       for (const [i, p] of people.entries()) {
@@ -202,12 +222,18 @@ export function startGathering(
         const home = spot(soul.ahead, soul.side, place);
         const { x: px, z: pz } = p.position;
         const away = Math.hypot(px - home.x, pz - home.z) > 0.01;
-        if (away || inCar(home.x, home.z, about)) {
+        const to = spot(...soul.to, place);
+        const facing = Math.atan2(to.x - home.x, to.z - home.z);
+        // A coming car is heeded ahead of time, as the passers-by heed it; somebody on foot only when upon one.
+        const coming = about.some((m) => Math.abs(m.speed) > 0.5 && Math.hypot(m.x - home.x, m.z - home.z) < HEED);
+        if (away || coming || inCar(home.x, home.z, about)) {
           const [x, z] = giveWay(p.position, home, about, dt);
           p.speed = dt > 0 ? Math.hypot(x - px, z - pz) / dt : 0;
           p.position.set(x, floor(x, z), z);
+          p.yaw = p.speed > 0.05 ? Math.atan2(x - px, z - pz) : facing;
         } else {
           p.speed = 0;
+          p.yaw = facing;
           // The hands go by the show's clock: the stroke one hears is the stroke one sees.
           if (soul.action && p.motion?.clip === soul.action) {
             const span = crowd.clips[`${soul.look.body}_${soul.action}`];
@@ -224,7 +250,7 @@ export function startFestive(
   scene: THREE.Scene,
   crowd: Crowding,
   camera: THREE.Camera,
-  { tier, winter, show, floor, particles, volume, movers, material }: Festive,
+  { tier, winter, show, floor, particles, volume, movers, material, lamps }: Festive,
 ) {
   const music = startMusic();
   let petals: ReturnType<Particles['kind']> | undefined;
@@ -241,7 +267,26 @@ export function startFestive(
     return [mesh];
   };
   const souls = wedding(winter).slice(0, GUESTS[tier]);
-  const all = startGathering(scene, crowd, camera, { place: TOYXONA, souls, show, floor, movers, things: arch });
+  /** A lantern on each post of the gate and one over the dancers: their light is the city's lamps', seen by night. */
+  const lit = (on: boolean) => {
+    const lantern = (ahead: number, side: number, height: number, power: number, reach: number): Lamp => {
+      const { x, z } = spot(ahead, side);
+      return { x, y: floor(x, z) + height, z, height, colour: [1, 0.72, 0.42], power, reach };
+    };
+    lamps?.set(
+      'wedding',
+      on ? [lantern(0, -2.6, 4.3, 0.6, 14), lantern(0, 2.6, 4.3, 0.6, 14), lantern(5, 0, 5, 0.7, 16)] : [],
+    );
+  };
+  const all = startGathering(scene, crowd, camera, {
+    place: TOYXONA,
+    souls,
+    show,
+    floor,
+    movers,
+    things: arch,
+    lit,
+  });
 
   return {
     people: all.people,

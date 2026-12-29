@@ -126,6 +126,7 @@ export const people: Feature = {
         volume: () => ctx.find('sound')?.volume ?? 0.7,
         movers: movers(ctx, () => onFoot?.parked()),
         material: ctx.stage.surface({ vertexColors: true, roughness: 0.8 }),
+        lamps: ctx.stage.lamps,
       });
     if (ground)
       navruz = startNavruz(scene, crowd, ctx.stage.camera, {
@@ -137,6 +138,7 @@ export const people: Feature = {
         volume: () => ctx.find('sound')?.volume ?? 0.7,
         movers: movers(ctx, () => onFoot?.parked()),
         material: ctx.stage.surface({ vertexColors: true, roughness: 0.8 }),
+        lamps: ctx.stage.lamps,
       });
     // ?animals=0 leaves them out, to see what the city costs without.
     if (ground && ctx.params.get('animals') !== '0')

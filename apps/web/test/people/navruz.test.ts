@@ -78,6 +78,31 @@ test('the things come and go with the people, and flags hang over Chorsu only ne
     assert.equal(scene.children.length, tier === 'low' ? 0 : 1);
     now.show = undefined;
     party.update(0.1);
+    // Over Chorsu the flags stay while somebody looks at them.
+    assert.equal(scene.children.length, tier === 'low' ? 0 : 1);
+    camera.rotation.y = Math.PI;
+    party.update(0.1);
     assert.equal(scene.children.length, 0);
   }
+});
+
+test("flags are not hung before one's eyes", () => {
+  const crowd = { add: () => ({}), remove() {}, clips: {}, seconds: () => 2 };
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(-3733, 2, -1600);
+  const now = { show: undefined as { at: number } | undefined };
+  const party = startNavruz(scene, crowd as never, camera, {
+    tier: 'high',
+    winter: false,
+    show: () => now.show as never,
+    floor: () => 0,
+  });
+  party.update(20);
+  now.show = { at: 600 };
+  party.update(0.1);
+  assert.equal(scene.children.length, 0);
+  camera.rotation.y = Math.PI;
+  party.update(0.1);
+  assert.equal(scene.children.length, 1);
 });
