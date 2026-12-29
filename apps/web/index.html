@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="/src/ui/theme.css">
   <link rel="stylesheet" href="/src/ui/hud.css">
   <link rel="stylesheet" href="/src/film/film.css">
+  <link rel="stylesheet" href="/src/ui/landing.css">
 </head>
 <body>
   <canvas id="view"></canvas>
@@ -72,6 +73,48 @@
   <p id="clock" hidden><span id="sky" role="img"></span><span data-i18n="hud.clock">Şahar vaqti</span> <time></time></p>
   <p id="renewed" role="status"></p>
   <p id="soon" role="status"></p>
+  <dialog id="landing" aria-labelledby="landing-name">
+    <header>
+      <img src="/landing/dusk.webp" alt="" width="1280" height="720" fetchpriority="low">
+      <nav aria-label="Til" data-i18n-label="menu.language"></nav>
+      <h1 id="landing-name" data-i18n="app.name">UzLife</h1>
+      <h2 data-i18n="app.tagline">Brauzerdagi jonli Toşkent</h2>
+      <p data-i18n="landing.lead">Haqiqiy köçalar va mahallalar. Örnatiş şart emas: öyin şu yerning özida oçiladi.</p>
+    </header>
+    <article>
+      <img src="/landing/morning.webp" alt="Tongda daraxtlar orasidagi keng Toşkent köçasi va oq maşina" data-i18n-alt="landing.morning.alt" width="1280" height="720" loading="lazy" decoding="async">
+      <time datetime="07:00">07:00</time>
+      <h2 data-i18n="landing.morning.title">Ertalab avtobus reysi</h2>
+      <p data-i18n="landing.morning.text">Bekatma-bekat haydab, yöloviçilarni manziliga yetkazing.</p>
+    </article>
+    <article>
+      <img src="/landing/noon.webp" alt="Quyoşli kunda Toşkent köçasi, uzoqda baland binolar" data-i18n-alt="landing.noon.alt" width="1280" height="720" loading="lazy" decoding="async">
+      <time datetime="12:00">12:00</time>
+      <h2 data-i18n="landing.noon.title">Tuşlikda issiq taom</h2>
+      <p data-i18n="landing.noon.text">Buyurtmani oşxonadan oling va sovimasdan eşikkaça eltib bering.</p>
+    </article>
+    <article>
+      <img src="/landing/dusk.webp" alt="Puşti osmon ostida köça va yölka böylab ketayotgan odamlar" data-i18n-alt="landing.dusk.alt" width="1280" height="720" loading="lazy" decoding="async">
+      <time datetime="18:00">18:00</time>
+      <h2 data-i18n="landing.dusk.title">Kün botarida taksi</h2>
+      <p data-i18n="landing.dusk.text">Yöl çetidan yöloviçini oling. Ehtiyot haydasangiz, yaxşi baho va söm olasiz.</p>
+    </article>
+    <article>
+      <img src="/landing/evening.webp" alt="Keçki köça: derazalar va çiroqlar yongan" data-i18n-alt="landing.evening.alt" width="1280" height="720" loading="lazy" decoding="async">
+      <time datetime="20:00">20:00</time>
+      <h2 data-i18n="landing.evening.title">Keçqurun poyga</h2>
+      <p data-i18n="landing.evening.text">Trassani vaqtga qarşi yoki döstlaringiz bilan bosib öting.</p>
+    </article>
+    <article>
+      <img src="/landing/night.webp" alt="Tungi köça, maşina faralari yölni yoritgan" data-i18n-alt="landing.night.alt" width="1280" height="720" loading="lazy" decoding="async">
+      <time datetime="21:00">21:00</time>
+      <h2 data-i18n="landing.night.title">Tunda mahalla</h2>
+      <p data-i18n="landing.night.text">Qöşnilar bilan birga kunlik vazifalarni bajaring va haşarga qöşiling.</p>
+    </article>
+    <footer>
+      <button type="button" id="landing-play" class="uz-btn uz-btn--primary" autofocus data-i18n="front.play">Öynaş</button>
+    </footer>
+  </dialog>
   <dialog id="front" aria-labelledby="front-name">
     <h1 id="front-name" data-i18n="app.name">UzLife</h1>
     <p data-i18n="app.tagline">Brauzerdagi jonli Toşkent</p>

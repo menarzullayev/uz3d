@@ -1,0 +1,178 @@
+/* The newcomer's page (landing.ts): a day in Tashkent, scrolled. Colours and type are the game's (theme.css). */
+#landing {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--uz-surface);
+  color: var(--uz-on);
+  font: 400 1rem / 1.5 var(--uz-text);
+}
+
+#landing article,
+#landing header {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  min-height: 82svh;
+  padding: 24px max(20px, 6vw) 40px;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+#landing header {
+  min-height: calc(100svh - 80px);
+}
+
+#landing img {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* the words stand on the road, which is dark enough for them; the sky stays as it was */
+#landing article::after,
+#landing header::after {
+  content: "";
+  position: absolute;
+  inset: 45% 0 0;
+  z-index: -1;
+  background: linear-gradient(transparent, rgb(8 12 24 / 84%) 80%);
+}
+
+#landing h1 {
+  margin: 0;
+  font-size: clamp(4.5rem, 17vw, 12rem);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+}
+
+#landing h1::after {
+  content: "";
+  display: block;
+  width: 3.2em;
+  height: 8px;
+  margin-top: 0.12em;
+  background: var(--uz-ikat) repeat-x;
+  font-size: 1rem;
+}
+
+#landing h2 {
+  margin: 0;
+  font-size: clamp(1.6rem, 4.5vw, 2.8rem);
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+#landing p {
+  max-width: 34ch;
+  margin: 8px 0 0;
+  font-size: clamp(1.05rem, 2vw, 1.3rem);
+  text-shadow: 0 1px 4px var(--uz-halo);
+}
+
+/* the hour is the order of the page: it leads each picture */
+#landing time {
+  color: var(--uz-gold);
+  font-size: clamp(3rem, 10vw, 7rem);
+  font-style: italic;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+#landing nav {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: 12px;
+  display: flex;
+  gap: 4px;
+}
+
+#landing nav a {
+  min-width: 44px;
+  padding: 10px 12px;
+  border-radius: var(--uz-r-s);
+  background: var(--uz-panel);
+  color: var(--uz-on);
+  text-align: center;
+  text-decoration: none;
+}
+
+#landing :focus-visible {
+  outline: 3px solid var(--uz-accent);
+  outline-offset: 2px;
+}
+
+#landing footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: center;
+  padding: 12px max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom));
+  background: rgb(8 12 24 / 92%);
+}
+
+#landing-play {
+  width: min(360px, 100%);
+  min-height: 56px;
+  font-size: 1.25rem;
+}
+
+/* a picture comes up to the eye as it is scrolled into view; the browser moves it, no script does */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    #landing article img {
+      animation: uz-near linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 55%;
+    }
+  }
+}
+
+@keyframes uz-near {
+  from {
+    scale: 1.18;
+  }
+  to {
+    scale: 1;
+  }
+}
+
+@media (max-height: 480px) {
+  #landing article,
+  #landing header {
+    min-height: calc(100svh - 64px);
+    padding-bottom: 16px;
+  }
+
+  #landing h1 {
+    font-size: 24vh;
+  }
+
+  #landing time {
+    font-size: 2.5rem;
+  }
+
+  #landing footer {
+    padding-block: 8px;
+  }
+
+  #landing-play {
+    min-height: 48px;
+  }
+}
