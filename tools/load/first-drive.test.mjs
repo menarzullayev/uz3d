@@ -39,3 +39,26 @@ test('the stand-in packs what the web server packs, and is as slow as it says', 
   assert.equal((await got(`${base}/code/a.js`, 'br, gzip')).encoding, 'br');
   assert.equal((await got(`${base}/code/a.js`, 'gzip')).encoding, 'gzip');
 });
+
+test('a held file is answered only once it is let go, the others at once', async (t) => {
+  const upstream = http.createServer((_req, res) => res.writeHead(200, { 'content-type': 'image/webp' }).end('a'));
+  let release;
+  const held = { pattern: /people[/]/, released: new Promise((done) => (release = done)) };
+  const log = [];
+  const server = front(`http://127.0.0.1:${await listen(upstream)}`, undefined, log, held);
+  const base = `http://127.0.0.1:${await listen(server)}`;
+  t.after(() => [upstream, server].forEach((s) => void s.close().closeAllConnections()));
+  const late = got(`${base}/people/p.webp`);
+  await got(`${base}/b.webp`);
+  await new Promise((done) => setTimeout(done, 100));
+  assert.deepEqual(
+    log.map((f) => f.path),
+    ['/b.webp'],
+  );
+  release();
+  await late;
+  assert.deepEqual(
+    log.map((f) => f.path),
+    ['/b.webp', '/people/p.webp'],
+  );
+});

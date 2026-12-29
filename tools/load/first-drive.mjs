@@ -2,6 +2,10 @@
 // this checkout and served through a stand-in for the web server, which packs what Caddy packs and can be as slow as a
 // phone's network. The phone is this computer with a phone's window and a processor four times slower: not a phone.
 //   python tools/gpu.py "who: first drive" -- node tools/load/first-drive.mjs [--runs phone-4g,phone,pc-4g,pc]
+// `--why` notes which source file asked for each file (the run is slower then: its seconds are not to be compared);
+// `--root <checkout>` builds and measures another checkout, served the same way. `--hold <pattern>` answers for the
+// files whose address matches only once the game is ready: the game must start without them, and what is left is what
+// driving waits for, whatever the computer's speed.
 import fs from 'node:fs';
 import http from 'node:http';
 import { createRequire } from 'node:module';
@@ -13,6 +17,7 @@ import { parseArgs } from 'node:util';
 import { gzipSync, zstdCompressSync } from 'node:zlib';
 import { brotli, MODELS } from '../../deploy/precompress.mjs';
 import { assetsDir, home } from '../home.mjs';
+import { asking } from './asked.mjs';
 
 const here = path.join(import.meta.dirname, '../..');
 const PC = { viewport: { width: 1920, height: 1080 } };
@@ -33,7 +38,7 @@ function withBrotli(address, body) {
 }
 
 /** The stand-in: one line shared by all requests, as a phone has. */
-export function front(upstream, net, log) {
+export function front(upstream, net, log, held) {
   let free = 0;
   return http.createServer((req, res) => {
     const headers = { ...req.headers, 'accept-encoding': 'identity', host: new URL(upstream).host };
@@ -60,6 +65,7 @@ export function front(upstream, net, log) {
         }
       }
       out['content-length'] = body.length;
+      if (held?.pattern.test(name)) await held.released;
       if (net) await sleep(net.latency);
       res.writeHead(from.statusCode, out);
       let bytes = 0;
@@ -95,14 +101,20 @@ async function measure() {
     pc: { tier: 'ultra', window: PC, cpu: 1 },
   };
   const { values: args } = parseArgs({
-    options: { runs: { type: 'string', default: Object.keys(RUNS).join(',') }, out: { type: 'string' } },
+    options: {
+      runs: { type: 'string', default: Object.keys(RUNS).join(',') },
+      out: { type: 'string' },
+      why: { type: 'boolean', default: false },
+      root: { type: 'string', default: here },
+      hold: { type: 'string' },
+    },
   });
   const stamp = new Date().toISOString().slice(0, 19).replaceAll(':', '').replace('T', '-');
   const out = path.resolve(args.out ?? path.join(home(), 'sinovlar/load', stamp));
   fs.mkdirSync(out, { recursive: true });
   process.env.UZ3D_ASSETS = assetsDir();
   const built = fs.mkdtempSync(path.join(os.tmpdir(), 'uz3d-first-'));
-  const web = await serve(0, built, path.join(here, 'apps/web'));
+  const web = await serve(0, built, path.join(path.resolve(args.root), 'apps/web'));
   // packed before anything is timed: the server's files are not packed while somebody waits for them
   for (const [address, folder] of [
     ['/code', path.join(built, 'code')],
@@ -110,7 +122,8 @@ async function measure() {
   ])
     for (const file of fs.existsSync(folder) ? fs.readdirSync(folder, { recursive: true }) : []) {
       const name = `${address}/${file.replaceAll('\\', '/')}`;
-      if (!BROTLI.test(name)) continue;
+      // the shared folder is being written by others: a file listed a moment ago may be gone
+      if (!BROTLI.test(name) || !fs.existsSync(path.join(folder, file))) continue;
       const body = fs.readFileSync(path.join(folder, file));
       if (body.length > 20_000) withBrotli(name, body);
     }
@@ -122,7 +135,9 @@ async function measure() {
       const run = RUNS[name];
       if (!run) throw new Error(`unknown run ${name}. There are: ${Object.keys(RUNS).join(', ')}`);
       const log = [];
-      const server = front(web.base, run.net, log);
+      let release;
+      const held = args.hold && { pattern: new RegExp(args.hold), released: new Promise((r) => (release = r)) };
+      const server = front(web.base, run.net, log, held);
       await new Promise((done) => server.listen(0, '127.0.0.1', done));
       const context = await browser.newContext(run.window);
       const page = await context.newPage();
@@ -130,6 +145,7 @@ async function measure() {
       page.on('pageerror', (e) => errors.push(e.message));
       const cdp = await context.newCDPSession(page);
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: run.cpu });
+      const asked = args.why ? await asking(cdp, built) : undefined;
       const started = performance.now();
       await page.goto(`http://127.0.0.1:${server.address().port}/?tier=${run.tier}`, { waitUntil: 'commit' });
       // The main menu, ready, or the page's own words that it failed. Before the page is parsed there is no #wait at all.
@@ -141,7 +157,8 @@ async function measure() {
             return wait?.hidden ? 'ready' : wait?.textContent && wait.textContent === wait.dataset.failed && 'failed';
           },
           undefined,
-          { timeout: 600_000 },
+          // a game that waits for a held file never gets ready: that is told sooner
+          { timeout: args.hold ? 120_000 : 600_000 },
         );
         return seen.jsonValue();
       };
@@ -155,6 +172,7 @@ async function measure() {
       // two frames: the first one after the wait screen goes may still be building its shaders
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
       const ready = performance.now();
+      release?.();
       await page.screenshot({ path: path.join(out, `${name}.jpg`), quality: 70, timeout: 120_000 });
       await sleep(run.net ? 40_000 : 15_000);
       const sum = (list) => Number((list.reduce((n, f) => n + f.bytes, 0) / 1e6).toFixed(2));
@@ -165,7 +183,9 @@ async function measure() {
         filesBefore: before.length,
         megabytesStanding: sum(log),
         errors,
-        before: before.map((f) => ({ path: f.path, bytes: f.bytes })).sort((a, b) => b.bytes - a.bytes),
+        before: before
+          .map((f) => ({ path: f.path, bytes: f.bytes, by: asked?.get(f.path) }))
+          .sort((a, b) => b.bytes - a.bytes),
         after: log.filter((f) => f.sent > ready).map((f) => ({ path: f.path, bytes: f.bytes })),
       };
       await context.close();
