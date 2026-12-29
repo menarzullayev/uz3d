@@ -1286,3 +1286,146 @@ body:has(#album:not([hidden])) > #play > :not(.top),
 body:has(#album:not([hidden])) #bar {
   visibility: hidden;
 }
+
+/* ---- the main menu: the city behind it, the way in where a thumb reaches ---- */
+
+#front {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  overflow-y: auto;
+  border: 0;
+  background: linear-gradient(to right, rgb(8 12 24 / 92%), rgb(8 12 24 / 70%) 40%, transparent 70%);
+  color: var(--uz-on);
+}
+
+#front::backdrop {
+  background: transparent;
+}
+
+#front [hidden] {
+  display: none;
+}
+
+#front fieldset {
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+}
+
+#front[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+/* at the bottom when it fits, scrolled from the top when it does not */
+#front > :first-child {
+  margin-top: auto;
+}
+
+#front > * {
+  flex: none;
+  box-sizing: border-box;
+  width: min(360px, 100%);
+  margin: 0;
+}
+
+#front h1 {
+  font: 800 3rem / 1 var(--uz-text);
+}
+
+/* the atlas stripe under the name */
+#front h1::after {
+  content: "";
+  display: block;
+  width: 96px;
+  height: 8px;
+  margin-top: 12px;
+  background: var(--uz-ikat);
+}
+
+#front-play {
+  min-height: 64px;
+  font-size: 1.4rem;
+}
+
+#front-modes:not([hidden]) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+#front-modes button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 64px;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+#front-modes span {
+  color: var(--uz-dim);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+#front select {
+  min-height: 44px;
+}
+
+#front-lang {
+  display: flex;
+  gap: 4px;
+}
+
+@media (orientation: portrait) {
+  #front {
+    background: linear-gradient(to top, rgb(8 12 24 / 92%), rgb(8 12 24 / 70%) 55%, transparent 80%);
+  }
+}
+
+/* sideways there is little height: two columns, the way in first */
+@media (orientation: landscape) and (max-height: 520px) {
+  #front[open] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 320px));
+    align-content: end;
+    gap: 8px 16px;
+  }
+
+  #front > :first-child {
+    margin-top: 0;
+  }
+
+  #front > * {
+    width: 100%;
+  }
+
+  #front h1 {
+    font-size: 2rem;
+  }
+}
+
+/* while it is open the screen is the city's and the menu's */
+body:has(#front[open]) > :not(#front, #view, #wait, dialog) {
+  visibility: hidden;
+}
+
+body:has(#front[open]) #wait > :is(img, .uz-brand, [data-i18n="app.tagline"]) {
+  visibility: hidden;
+}
+
+body:has(#front[open]) :is(#tip, #hint) {
+  animation: none;
+}

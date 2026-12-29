@@ -40,10 +40,12 @@ interface MenuProps {
   /** The players around; not there without the account service or the line. */
   near: (() => void) | undefined;
   onFoot: boolean;
+  /** Back to the main menu; not there when the menu is opened from it. */
+  home: (() => void) | undefined;
   onClose(): void;
 }
 
-function Menu({ lang, sound, account, near, onFoot, onClose }: MenuProps) {
+function Menu({ lang, sound, account, near, onFoot, home, onClose }: MenuProps) {
   const t = (key: Key) => translate(lang, key);
   // the city, the car and every text are built at start: a new choice is a new start
   const restart = (name: 'lang' | 'tier', value: string) => {
@@ -64,6 +66,18 @@ function Menu({ lang, sound, account, near, onFoot, onClose }: MenuProps) {
   return (
     <Sheet title={t('menu.title')} closeLabel={t('ui.close')} onClose={onClose}>
       <div className="uz-actions">
+        {home && (
+          <button
+            type="button"
+            className="uz-btn"
+            onClick={(e) => {
+              e.currentTarget.closest('dialog')!.close();
+              home();
+            }}
+          >
+            {t('front.home')}
+          </button>
+        )}
         {away.map((b) => (
           <button
             key={b.id}
@@ -171,6 +185,15 @@ function Menu({ lang, sound, account, near, onFoot, onClose }: MenuProps) {
   );
 }
 
-export function openMenu(lang: Lang, sound: Sound, onFoot: boolean, account?: () => void, near?: () => void): void {
-  show((close) => <Menu lang={lang} sound={sound} account={account} near={near} onFoot={onFoot} onClose={close} />);
+export function openMenu(
+  lang: Lang,
+  sound: Sound,
+  onFoot: boolean,
+  account?: () => void,
+  near?: () => void,
+  home?: () => void,
+): void {
+  show((close) => (
+    <Menu lang={lang} sound={sound} account={account} near={near} onFoot={onFoot} home={home} onClose={close} />
+  ));
 }
