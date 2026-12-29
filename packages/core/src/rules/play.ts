@@ -65,6 +65,7 @@ import type { Streets, Way } from './roads.ts';
 import { createShop, type Opening, type PaintCode } from './shop.ts';
 import { createSocial, SOCIAL } from './social.ts';
 import { STREET_RACE, streetPrize } from './street-race.ts';
+import { standingOrder, type TaxiOrder } from './taxi.ts';
 
 /** A new offer comes no sooner than this, so asking cannot be used to shop for the best fare. */
 const BETWEEN_OFFERS = 5000;
@@ -212,6 +213,9 @@ export function createPlay(o: PlayOptions) {
   /** How often an owner hears what waits to be collected, ms. */
   const RETELL = 10_000;
   let retell = 0;
+  // By account, so that neither cancelling nor coming back rolls a better passenger.
+  // shortcut: forgotten when the server restarts.
+  const orders = new Map<string, TaxiOrder>();
 
   /** The holidays the players were last told of. */
   let holidays = '';
@@ -238,6 +242,8 @@ export function createPlay(o: PlayOptions) {
       fuel: job.fuel,
       ...limit(job, now),
       ...(job.kind === 'delivery' ? { fragile: job.fragile, condition: Math.round(job.condition) } : {}),
+      ...(job.ride ? { ride: job.ride } : {}),
+      ...(job.who ? { who: job.who, jolts: job.harshMoments, rushed: Math.floor(job.fastSeconds / 5) } : {}),
       // The second parcel is told of once the first is loaded.
       ...(job.side && job.state === 'picked_up'
         ? { side: { at: job.side.at, fare: job.side.fare, taken: job.side.taken } }
@@ -761,9 +767,14 @@ export function createPlay(o: PlayOptions) {
         if (now < (nextOffer.get(seat.player) ?? 0)) return refuse('wait');
         nextOffer.set(seat.player, now + BETWEEN_OFFERS);
         const open = cmd.kind === 'race' ? openRace(seat.car, now) : undefined;
+        const order =
+          cmd.kind === 'taxi'
+            ? standingOrder(orders.get(seat.player), levelOf(seat.progress.xp), now, o.random)
+            : undefined;
+        if (order) orders.set(seat.player, order);
         seat.job = open
           ? joinRace(open, o.newId(), seat.car, now)
-          : offerJob(cmd.kind, o.newId(), seat.car, o.streets, o.random, now, first(seat, cmd.kind));
+          : offerJob(cmd.kind, o.newId(), seat.car, o.streets, o.random, now, first(seat, cmd.kind), order);
         if (seat.job) seat.job.untimed = !seat.done.has(cmd.kind);
         return seat.job ? o.send(id, [report(seat, seat.job, now)]) : refuse('no-ride-here');
       }
@@ -822,6 +833,8 @@ export function createPlay(o: PlayOptions) {
         }
         const { job } = seat;
         if (!job || !jobLive(job) || !stepJob(job, seat.car, now)) continue;
+        // Whoever got in was ridden with: the next order is a new one.
+        if (job.kind === 'taxi' && job.state === 'picked_up') orders.delete(seat.player);
         if (jobLive(job)) o.send(id, [report(seat, job, now)]);
         else ended(id, seat, job, now);
       }

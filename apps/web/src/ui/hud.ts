@@ -2,16 +2,18 @@
 // code into #kmh; jobs and money are drawn by the play team.
 import { Flag, TILE } from '@uz3d/core';
 import { type Lang, translate } from '@uz3d/i18n';
+import { motorOf, revShare } from '../audio/engine.ts';
 import type { Ctx } from '../engine/feature.ts';
 import { followTiles } from '../vehicles/tiles.ts';
 import { createChat } from './chat.ts';
+import { gearText, SKY_ICONS, skyOf } from './dash.ts';
 import { clockText, type Picture, paint, startMap } from './minimap.ts';
 import { called, type Neighbour, nearby, spoke } from './near.ts';
 import { openOnce } from './open.ts';
 import { createRenewal } from './renew.ts';
 import { boundsOf, overview, type Street, tileStreets } from './roads.ts';
 import { bindStick } from './stick.ts';
-import { createStreet, ownNames, spelt, streetAt } from './street.ts';
+import { createStreet, ownNames, roadAt, spelt } from './street.ts';
 import { createWaypoint } from './waypoint.ts';
 
 declare module '../engine/feature.ts' {
@@ -47,6 +49,11 @@ export function startHud(
     document.documentElement.style.setProperty('--uz-under-top', `${top.getBoundingClientRect().bottom + 8}px`),
   ).observe(top);
 
+  // an upright phone stacks the dashboard on the bar (hud.css): the card ends above the two
+  new ResizeObserver(([box]) =>
+    document.documentElement.style.setProperty('--uz-deck', `${box.contentRect.height}px`),
+  ).observe(byId('deck'));
+
   const pad = byId('stick');
   const ring = byId('ring');
   bindStick(pad, ring, byId('knob'));
@@ -57,7 +64,12 @@ export function startHud(
     ring.dataset.key = 'w';
   });
   // the car's own code listens to these; here they only show what is on
-  const bits: Record<string, number> = { lights: Flag.Lights, left: Flag.Left, right: Flag.Right };
+  const bits: Record<string, number> = {
+    lights: Flag.Lights,
+    left: Flag.Left,
+    right: Flag.Right,
+    both: Flag.Left | Flag.Right,
+  };
   const lamps = [...byId('lamps').querySelectorAll('button')];
   for (const b of lamps) {
     b.addEventListener('click', (e) => {
@@ -70,6 +82,41 @@ export function startHud(
   }
   // out of the car: no speed plate, and the pad says it walks
   let walking = false;
+  // what one does on foot (and getting out of the car) belongs at the bottom: `people` puts its buttons in the row above
+  const acts = () => byId('acts').append(...top.querySelectorAll(':scope > button:not([id])'));
+  new MutationObserver(acts).observe(top, { childList: true });
+  acts();
+  /** The keyboard's map: on F1 or the "?" button, gone at the next press or at Esc. */
+  const list = byId('help');
+  const opener = byId('keys-open');
+  let from: Element | null = null;
+  const keyMap = (open: boolean) => {
+    if (open) from = document.activeElement;
+    // back to the button somebody reached with Tab; a click has given its focus up already
+    else if (list.contains(document.activeElement)) (from as HTMLElement | null)?.focus();
+    list.hidden = !open;
+    opener.setAttribute('aria-expanded', String(open));
+    if (open) list.focus(); // so that a screen reader reads it; Space still brakes
+  };
+  opener.addEventListener('click', (e) => {
+    if (e.detail) opener.blur(); // a finger or a mouse: the space bar goes back to braking
+    keyMap(!!list.hidden);
+  });
+  // on the way down, before the menu's own Escape hears it
+  addEventListener(
+    'keydown',
+    (e) => {
+      if (e.code === 'Escape' && !list.hidden) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return keyMap(false);
+      }
+      if (e.code !== 'F1') return;
+      e.preventDefault(); // the browser's own help
+      if (!e.repeat && !document.querySelector('dialog[open]')) keyMap(!!list.hidden);
+    },
+    true,
+  );
   const show = () => {
     const now = ctx.find('player')?.onFoot === true;
     if (now === walking) return;
@@ -254,12 +301,17 @@ export function startHud(
   const clock = byId('clock');
   const time = clock.querySelector('time')!;
   let waited = every;
-  // the keys are told for a minute of driving and a minute of walking; then the corner is the city's and the menu has them
-  const help = byId('help');
-  const toldFor = [60, 60];
   const street = createStreet();
   const plate = byId('street');
   let plateFor = 0;
+  const speedPlate = byId('speed');
+  const gear = byId('gear');
+  const limit = byId('limit');
+  const sky = byId('sky');
+  /** Writes a text only when it is another one: a screen reader is not told the same thing twice a second. */
+  const put = (on: HTMLElement, text: string) => {
+    if (on.textContent !== text) on.textContent = text;
+  };
   function* roads() {
     for (const list of under.values()) yield* list;
   }
@@ -273,15 +325,27 @@ export function startHud(
     chat.available(ctx.find('link')?.state === 'in');
     if (waited < every || !player) return;
     waypoint.move(waited, player.position.x, player.position.z);
-    help.hidden = (toldFor[Number(walking)] -= waited) < 0;
-    const name = walking
-      ? undefined
-      : street(streetAt(roads(), player.position.x, player.position.z, player.yaw), waited);
+    const road = walking ? undefined : roadAt(roads(), player.position.x, player.position.z, player.yaw);
+    const name = walking ? undefined : street(road?.name, waited);
     if (name) {
       plate.textContent = spelt(name, lang, own);
       plateFor = TOLD;
     } else if ((plateFor -= waited) < 0 && plate.textContent) plate.textContent = '';
     waited = 0;
+    put(gear, gearText(player.speed, motorOf(player.car)));
+    speedPlate.style.setProperty('--rev', `${Math.round(revShare(player.speed, motorOf(player.car)) * 100)}%`);
+    limit.hidden = !road?.speed;
+    if (road?.speed) {
+      put(limit, String(road.speed));
+      limit.setAttribute('aria-label', translate(lang, 'hud.limit', { limit: road.speed }));
+    }
+    speedPlate.toggleAttribute('data-over', !!road?.speed && Math.abs(player.speed) * 3.6 > road.speed + 1);
+    const over = skyOf(ctx.stage.day.weather, ctx.stage.day.dark.value);
+    if (sky.dataset.sky !== over) {
+      sky.dataset.sky = over;
+      sky.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SKY_ICONS[over]}</svg>`;
+      sky.setAttribute('aria-label', translate(lang, `hud.sky.${over}`));
+    }
     follow?.(player.position.x, player.position.z);
     // nothing is heard off the line, so where friends were says nothing any more
     if (ctx.find('link')?.state !== 'in') map.friends([]);
@@ -290,7 +354,9 @@ export function startHud(
     if (time.textContent !== now) time.textContent = now;
     clock.hidden = false;
     // the driving code also lights the head lamps by itself at dusk
-    for (const b of lamps)
-      if (b.dataset.lamp) b.setAttribute('aria-pressed', String((player.flags & bits[b.dataset.lamp!]) !== 0));
+    for (const b of lamps) {
+      const bit = bits[b.dataset.lamp ?? ''];
+      if (bit) b.setAttribute('aria-pressed', String((player.flags & bit) === bit));
+    }
   };
 }

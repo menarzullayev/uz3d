@@ -203,14 +203,14 @@ function bake(doc, spec) {
 }
 
 /** The source document, either downloaded or made by code for one detail level, baked into its final shape. */
-async function prepare(spec, assets, level, phone = false) {
+async function prepare(spec, assets, level, phone = false, fine = false) {
   let doc;
   if (spec.make) {
     const maker = await import(`./make/${spec.make}.mjs`);
     const make = phone ? maker.phone : maker.default;
     const solids = kit();
     // A maker either draws with the kit or returns a finished document of its own (textured plants).
-    doc = (await make(solids, level, spec, assets)) ?? solids.document();
+    doc = (await make(solids, level, { ...spec, fine }, assets)) ?? solids.document();
   } else doc = await io.read(path.join(assets, spec.model));
   doc.setLogger(new Logger(Logger.Verbosity.ERROR));
   await doc.transform(metalRough());
@@ -353,7 +353,10 @@ async function variant(base, spec, tier, level) {
     texture.setImage(encoded.get(key)).setMimeType('image/ktx2').setURI('');
   }
   if (doc.getRoot().listTextures().length) doc.createExtension(KHRTextureBasisu).setRequired(true);
-  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' }), unpartition());
+  // Positions are snapped to a grid of the model's own size: 14 bits over 200 m are 1.2 cm, too coarse for the small
+  // letters of a fine level.
+  const fit = { encoder: MeshoptEncoder, level: 'medium', quantizePosition: spec.bits ?? 14 };
+  await doc.transform(meshopt(fit), unpartition());
 
   const triangles = count(doc);
   const draws = primitives(doc).length;
@@ -377,6 +380,8 @@ export async function buildAsset(code, spec, { assets, registry }) {
   const own = spec.make && (await import(`./make/${spec.make}.mjs`)).phone;
   const phones = [];
   for (let level = 0; own && level < spec.budget.length; level++) phones.push(await prepare(spec, assets, level, true));
+  // `fine` in a spec asks for a richer nearest level on a computer: the maker draws it when it is told `fine`.
+  const fine = spec.fine && (await prepare(spec, assets, 0, false, true));
   const folder = `${FOLDERS[spec.kind]}/${code}`;
   const written = new Map(); // sha256 -> [name, bytes]: identical results share one file
   const files = {};
@@ -384,8 +389,8 @@ export async function buildAsset(code, spec, { assets, registry }) {
     files[tier] = [];
     for (let level = 0; level < spec.budget.length; level++) {
       const phone = own && tier === 'low';
-      const base = phone ? phones[level] : bases[spec.make ? level : 0];
-      const { bytes, triangles } = await variant(base.doc, spec, tier, level);
+      const base = phone ? phones[level] : fine && tier === 'high' && !level ? fine : bases[spec.make ? level : 0];
+      const { bytes, triangles } = await variant(base.doc, base === fine ? { ...spec, bits: 16 } : spec, tier, level);
       const hash = sha(bytes);
       // Beside a phone shape the others keep the file name they had, so that no entry built earlier loses its file.
       const name = phone ? 'solid' : own && tier === 'mid' ? 'low' : tier;

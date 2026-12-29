@@ -2,7 +2,7 @@
 // logic tiles near the player (the small map) and one overview file of its main roads (the big one).
 import type { TileLogic } from '@uz3d/core';
 
-export type Street = { p: number[]; width: number; name?: string };
+export type Street = { p: number[]; width: number; name?: string; speed?: number };
 export interface Bounds {
   minX: number;
   minZ: number;
@@ -31,6 +31,7 @@ export const tileStreets = (x: number, z: number, tile: TileLogic): Street[] =>
       width: r.width,
       p: r.line.map((v, i) => v + (i % 2 ? z : x)),
       ...(r.name && { name: r.name }),
+      ...(r.speed && { speed: r.speed }),
     }));
 
 /**

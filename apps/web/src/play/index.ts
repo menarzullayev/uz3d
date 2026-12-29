@@ -11,7 +11,7 @@ import { clock, createJam } from './ask.ts';
 import { createEstateCard } from './estate.ts';
 import { coach, DRIVE_FIRST, holdsBack, stageOf, TOUCH_STEPS, withoutKeys } from './first.ts';
 import { celebrate } from './pay.ts';
-import { createRemarks } from './remarks.ts';
+import { createPassenger, createRemarks } from './remarks.ts';
 import { ARROW_CORNERS, chevrons, onRoad } from './ribbon.ts';
 import { createShopCard } from './shop.ts';
 import { passengerSign } from './sign.ts';
@@ -151,6 +151,7 @@ const play: Feature = {
     let stoodAt = 0;
     const jam = createJam();
     const remarks = createRemarks();
+    const passenger = createPassenger();
     let toastUntil = 0;
     const say = (message: string) => {
       toast.textContent = message;
@@ -204,7 +205,8 @@ const play: Feature = {
       panel.dataset.stage = stageOf(goal?.step, on, moved, newcomer);
       marker.visible = line.visible = on || !!guide;
       // Somebody waiting is shown by their own sign; other places by the column of light.
-      sign.visible = on && job!.kind === 'taxi' && job!.state !== 'picked_up';
+      // A parcel sent by taxi has nobody standing there.
+      sign.visible = on && job!.kind === 'taxi' && job!.ride !== 'parcel' && job!.state !== 'picked_up';
       post.visible = !sign.visible;
       way.hidden = !on && !guide;
       second.visible = on && !!job!.side && !job!.side.taken;
@@ -225,18 +227,24 @@ const play: Feature = {
       text.textContent = job ? describe(job) : '';
     };
     const describe = (j: Job) => {
-      if (j.state === 'failed' || j.state === 'cancelled') return t(`play.${j.kind}.${j.why ?? 'cancelled'}`);
+      if (j.state === 'failed' || j.state === 'cancelled') {
+        // A parcel that was not taken in time is nobody's passenger leaving.
+        return t(`play.${j.ride === 'parcel' ? 'delivery' : j.kind}.${j.why ?? 'cancelled'}`);
+      }
       let note = j.fragile ? ` ${t('play.condition', { condition: j.condition ?? 100 })}` : '';
       if (j.stops && j.state !== 'done') note += ` ${t('play.stop', { stop: j.stop ?? 1, stops: j.stops })}`;
       if (j.passengers) note += ` ${t('play.passengers', { passengers: j.passengers })}`;
       if (j.fuel) note += ` ${t('play.fuel', { fuel: j.fuel })}`;
       if (j.side && j.state === 'picked_up')
         note += ` ${t(j.side.taken ? 'play.parcel.taken' : 'play.parcel.side', { fare: j.side.fare })}`;
-      if (j.state !== 'done') return t(`play.${j.kind}.${j.state}`, { fare: j.fare }) + note;
+      // A parcel sent by taxi has nobody to pick up or set down.
+      const things = j.ride === 'parcel' && j.state !== 'offered' ? '.parcel' : '';
+      const kind = j.ride ? `${t(`play.ride.${j.ride}`)} · ` : '';
+      if (j.state !== 'done') return kind + t(`play.${j.kind}.${j.state}${things}`, { fare: j.fare }) + note;
       // Every number is passed: a translation takes the ones its sentence uses.
       const paid = { fare: j.fare, earned: j.earned ?? 0, tip: j.tip ?? 0 };
       const values = { ...paid, rating: j.rating ?? 0, condition: j.condition ?? 100, place: j.place ?? 0 };
-      return t(`play.${j.kind}.done`, values) + note;
+      return kind + t(`play.${j.kind}.done${things}`, values) + note;
     };
 
     const primary = () => {
@@ -479,6 +487,9 @@ const play: Feature = {
           : 0;
         const remark = remarks(parcel, door, now);
         if (remark) say(t(`play.remark.${remark}`));
+        const rider = job?.who ? Math.hypot(job.target[0] - player.position.x, job.target[1] - player.position.z) : 0;
+        const moment = passenger(job, rider, now);
+        if (moment) say(t(`play.pax.${job!.who}.${moment}`));
       }
       const to = live(job) ? job : guide;
       if (!to || !player) return;

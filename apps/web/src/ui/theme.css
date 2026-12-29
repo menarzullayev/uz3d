@@ -11,7 +11,9 @@
 :root {
   --uz-surface: #101c3a;
   /* lies over the game: the city shows through, the words stay readable over a white wall at noon */
-  --uz-panel: rgb(11 22 48 / 84%);
+  --uz-panel: rgb(8 12 24 / 62%);
+  --uz-rim: rgb(255 255 255 / 10%);
+  --uz-blur: blur(14px) brightness(0.7);
   --uz-raise: #22335f;
   --uz-on: #f2f6fc;
   --uz-dim: #a9b8d8;
@@ -30,7 +32,7 @@
   --uz-text: "Onest Variable", system-ui, sans-serif;
   --uz-figures: var(--uz-text);
   --uz-ikat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='8'%3E%3Cpath fill='%2334d3c2' d='M2 0h10l-2 2 3 2-3 2 2 2H2l2-2-3-2 3-2z'/%3E%3Cpath fill='%23f2b63d' d='M15 0h7l-2 2 3 2-3 2 2 2h-7l2-2-3-2 3-2z'/%3E%3Cpath fill='%23c62b47' d='M26 0h12l-2 2 3 2-3 2 2 2H26l2-2-3-2 3-2z'/%3E%3Cpath fill='%233d6be0' d='M41 0h5l-2 2 3 2-3 2 2 2h-5l2-2-3-2 3-2z'/%3E%3C/svg%3E");
-  --uz-r: 12px;
+  --uz-r: 18px;
   --uz-r-s: 8px;
   --uz-gap: 12px;
   /* the thumb needs this much */
@@ -549,6 +551,12 @@ button.uz-row:hover {
 .uz-map li button[aria-pressed="true"] {
   background: var(--uz-accent);
   color: var(--uz-on-accent);
+}
+
+/* a weak phone: no blur, a darker ground */
+:root[data-tier="low"] {
+  --uz-panel: rgb(8 12 24 / 84%);
+  --uz-blur: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

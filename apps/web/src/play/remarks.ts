@@ -38,3 +38,55 @@ export function createRemarks() {
     }
   };
 }
+
+export type Moment = 'greet' | 'harsh' | 'fast' | 'half' | 'near' | 'happy' | 'sad';
+interface Riding {
+  who?: string;
+  state: string;
+  jolts?: number;
+  rushed?: number;
+  rating?: number;
+}
+
+/**
+ * What a taxi passenger says: on getting in, at a jolt or at speed, halfway, near the door and on getting out.
+ * Call with the job and the metres to the door. Complaints keep 12 s apart, so that nobody is nagged.
+ */
+export function createPassenger() {
+  /** Metres to the door when they got in; -1 with nobody aboard. */
+  let first = -1;
+  let jolts = 0;
+  let rushed = 0;
+  let quietUntil = 0;
+  const said = new Set<'half' | 'near'>();
+  return (job: Riding | undefined, metres: number, now: number): Moment | undefined => {
+    const aboard = first >= 0;
+    if (!job?.who || job.state !== 'picked_up') {
+      first = -1;
+      if (!aboard || job?.state !== 'done') return;
+      return (job.rating ?? 0) >= 4 ? 'happy' : 'sad';
+    }
+    const jolted = (job.jolts ?? 0) > jolts;
+    const hurried = (job.rushed ?? 0) > rushed;
+    [jolts, rushed] = [job.jolts ?? 0, job.rushed ?? 0];
+    if (!aboard) {
+      first = metres;
+      quietUntil = now + 5000;
+      said.clear();
+      return 'greet';
+    }
+    if ((jolted || hurried) && now >= quietUntil) {
+      quietUntil = now + 12_000;
+      return jolted ? 'harsh' : 'fast';
+    }
+    if (metres < NEAR) {
+      if (said.has('near')) return;
+      said.add('near').add('half');
+      return 'near';
+    }
+    if (metres < first / 2 && !said.has('half')) {
+      said.add('half');
+      return 'half';
+    }
+  };
+}

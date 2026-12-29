@@ -212,9 +212,9 @@ export function roadMeshes(grid: Grid, roads: Road[], level: number, zebras: Zeb
     return { mesh, move: ([cx, cy, cz]: Point): Point => [cx - x, cy, cz - z] };
   };
   const put = (layer: Layer, faces: Face[]) => {
-    for (const { points, out, color } of faces) {
+    for (const { points, out, color, uv } of faces) {
       const { mesh, move } = tile(layer, (points[0][0] + points[1][0]) / 2, (points[0][2] + points[1][2]) / 2);
-      mesh.face(points.map(move), out, color);
+      mesh.face(points.map(move), out, color, uv);
     }
   };
   const stops = level === 0 ? junctions(roads) : new Map<string, number>();
@@ -647,6 +647,7 @@ async function main() {
     playgrounds: flat.playgrounds ?? [],
     markets: flat.markets ?? [],
     parks: flat.parks ?? [],
+    green: flat.areas.filter((a) => a.kind === 'grass' || a.kind === 'wood').map((a) => a.rings),
     centres: flat.centres ?? [],
     landmarks: landmarkRounds(fileURLToPath(new URL('../../../assets/registry/', import.meta.url))),
   });

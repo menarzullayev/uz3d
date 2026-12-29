@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Point } from '../src/mesh.ts';
-import { deck, junctions, stripes, trim, zebra } from '../src/street.ts';
+import { deck, junctions, kerbs, stripes, trim, zebra } from '../src/street.ts';
 
 test('kerbs stop before a junction and not where a road merely goes on', () => {
   const road = (a: string, b: string, width: number, drive = true) => ({ a, b, width, drive });
@@ -54,4 +54,21 @@ test('zebra bars lie on the straight cross section of the road, and no pillar st
     pillars((x) => x > 30),
     12,
   );
+});
+
+test('a ditch carries the way across it in uv, and the kerb carries none', () => {
+  const line: Point[] = [
+    [0, 0, 0],
+    [10, 0, 0],
+  ];
+  const faces = kerbs(line, 7, () => 0, true);
+  const across = faces.filter((f) => f.uv);
+  assert.equal(across.length, 2); // one ditch on either side
+  assert.deepEqual(
+    across[0].uv?.map(([u]) => u),
+    [-1, -1, -2, -2],
+  );
+  // The first two corners are the edge nearer the road.
+  assert.ok(Math.abs(across[0].points[0][2]) < Math.abs(across[0].points[3][2]));
+  assert.equal(kerbs(line, 7, () => 0, false).filter((f) => f.uv).length, 0);
 });
