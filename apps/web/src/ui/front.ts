@@ -41,8 +41,7 @@ export interface Greeted {
 export function offered(paid: boolean, modes?: Services['modes'], garage?: Services['garage'], me?: Greeted) {
   return {
     hello: paid && me?.level !== undefined ? me : undefined,
-    // shortcut: no race row until there is a race screen to open (R3)
-    modes: paid ? (modes?.list().filter((m) => m.id !== 'race') ?? []) : [],
+    modes: paid ? (modes?.list() ?? []) : [],
     cars: paid ? (garage?.list() ?? []) : [],
     settings: paid,
   };

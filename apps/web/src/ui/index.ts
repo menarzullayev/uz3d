@@ -7,6 +7,7 @@ import { startHud } from './hud.ts';
 import { memory, type Neighbour, nearby } from './near.ts';
 import { openOnce } from './open.ts';
 import { phoneStore } from './phone.ts';
+import { startRacing } from './racing.ts';
 import { LANG_KEY, read, TIER_KEY, withTier, write } from './settings.ts';
 import { notices } from './stopped.ts';
 
@@ -104,6 +105,7 @@ const stopped = notices(
 let hearing = false;
 let hud: ((dt: number) => void) | undefined;
 let watch: ((dt: number) => void) | undefined;
+let racing: (() => void) | undefined;
 const met = memory();
 
 const ui: Feature = {
@@ -115,6 +117,7 @@ const ui: Feature = {
     // the style sheets leave the soft shadows out on a weak phone
     document.documentElement.dataset.tier = ctx.stage.quality.tier;
     hud = startHud(ctx, lang, { report: (who) => near(who), age: () => account(), recall: met.find });
+    racing = startRacing(ctx, lang);
     // fetched while it still exists: after a release the server may no longer have this build's files
     ctx.on('ready', () => {
       if (ctx.find('link')?.state !== 'off') void import('./notice.tsx');
@@ -260,6 +263,7 @@ const ui: Feature = {
     }
     hud?.(dt);
     watch?.(dt);
+    racing?.();
     const link = ctx.find('link');
     if (link) {
       if (!hearing) {
