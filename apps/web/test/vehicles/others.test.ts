@@ -87,7 +87,8 @@ test('people and strangers are left out, cars stand on their wheels, lamps follo
   player.flags = Flag.Lights;
   update(0.016);
   assert.equal(drawn.length, 0);
-  assert.equal(lamps.count, 4, 'own headlights and tail lamps');
+  // the head lamps are the car's own, lit by its shader
+  assert.equal(lamps.count, 2, 'own tail lamps');
   // A bus with both indicators on stands at a stop: its two doors open (four boxes each) and nothing blinks.
   player.flags = 0;
   others = [car(9, 'traffic', 'bus-man', 10, Flag.Left | Flag.Right)];
@@ -128,7 +129,7 @@ test('people and strangers are left out, cars stand on their wheels, lamps follo
   const dusk = drawOthers(ctx as unknown as Ctx, fleet as unknown as Fleet, solid);
   dusk(0.016);
   const [lit, patches] = night.children as THREE.InstancedMesh[];
-  assert.equal(lit.count, 4);
+  assert.equal(lit.count, 2, 'tail lamps only: the head lamps are lit by the shader');
   assert.equal(patches.count, 1);
   // What the mirror is told of: both cars, the traffic with its lamps on.
   const behind = () => dusk.cars().map((c) => [c.at.elements[12], c.width, c.lamps]);
@@ -139,14 +140,14 @@ test('people and strangers are left out, cars stand on their wheels, lamps follo
   // The player's own lamps: without a real light, a patch too.
   player.flags = Flag.Lights;
   dusk(0.016);
-  assert.equal(lit.count, 8);
+  assert.equal(lit.count, 4);
   assert.equal(patches.count, 2);
   // Alone, the painted cars are the traffic.
   state = 'out';
   others = [];
   player.flags = 0;
   dusk(0.016);
-  assert.equal(lit.count, 4);
+  assert.equal(lit.count, 2);
   assert.equal(patches.count, 1);
   assert.deepEqual(behind(), [[30, 1.8, true]]);
 });
@@ -188,8 +189,8 @@ test('a model that draws its own rear lamps gets their bits and no boxes behind'
   drawOthers(ctx as unknown as Ctx, fleet as unknown as Fleet, solid)(0.016);
   assert.equal(own, LampBit.Tail | LampBit.Stop | LampBit.Right);
   assert.equal(drawn[0].bits, LampBit.Left);
-  // Only in front: the two head lamps and each car's indicator.
-  assert.equal((scene.children[0] as THREE.InstancedMesh).count, 4);
+  // Only each car's indicator in front: the lamps themselves are the model's, lit by its shader.
+  assert.equal((scene.children[0] as THREE.InstancedMesh).count, 2);
 });
 
 test("the own number is the welcome's when it tells one, else it follows from the id", () => {
