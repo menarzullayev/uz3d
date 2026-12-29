@@ -88,3 +88,50 @@ test('a disagreement about being on foot counts only when it lasts', () => {
   assert.ok(d.lasted(false, true, 7001));
   assert.ok(!d.lasted(false, true, 7100), 'told once, then counted anew');
 });
+
+/** The jumps (changes of the step from one frame to the next, m) of a weaving, braking car seen over a real network. */
+function jumps(every: (t: number) => number, late: number) {
+  const car: Seen[] = [];
+  for (let ms = 0, x = 0, z = 0; ms <= 121_000; ms++) {
+    const yaw = 0.5 * Math.sin((ms / 5000) * 2 * Math.PI);
+    const speed = 18 + 6 * Math.sin((ms / 8000) * 2 * Math.PI);
+    car.push(seen(x, { z, yaw, speed }));
+    x += (Math.sin(yaw) * speed) / 1000;
+    z += (Math.cos(yaw) * speed) / 1000;
+  }
+  let r = 7;
+  const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  const arrive: [number, number][] = [];
+  // 80 ms away, up to 20 ms uneven; a late message is sent again by TCP, and what follows waits behind it
+  for (let tick = 0, last = 0; tick < 120 * 15; tick++) {
+    const t = Math.round((tick * 1000) / 15);
+    if (tick % every(t)) continue;
+    last = Math.max(last, t + 80 + rnd() * 20 + (rnd() < late ? 200 : 0));
+    arrive.push([last, t]);
+  }
+  const s = new Smoother();
+  const out: number[] = [];
+  const drawn: Seen[] = [];
+  for (let at = 100, n = 0; at < 120_000; at += 1000 / 60) {
+    for (; n < arrive.length && arrive[n][0] <= at; n++) s.push(snap(arrive[n][1], car[arrive[n][1]]), arrive[n][0]);
+    const p = s.sample(at)[0];
+    if (!p) continue;
+    drawn.push(p);
+    const [c, b, a] = drawn.slice(-3).reverse();
+    if (a && at > 3000) out.push(Math.hypot(c.x - 2 * b.x + a.x, c.z - 2 * b.z + a.z));
+  }
+  out.sort((a, b) => a - b);
+  return { p95: out[Math.floor(out.length * 0.95)], most: out.at(-1)! };
+}
+
+test('half as many snapshots, 80 ms away and 2 % of them late: a car alongside jumps no more', () => {
+  const full = jumps(() => 1, 0.02);
+  const half = jumps(() => 2, 0.02);
+  assert.ok(full.p95 < 0.015 && full.most < 0.2, JSON.stringify(full));
+  assert.ok(half.p95 < 0.02 && half.most < 0.1, JSON.stringify(half));
+});
+
+test('a server changing its rate is not seen as a jump', () => {
+  const swing = jumps((t) => (Math.floor(t / 10_000) % 2 ? 2 : 1), 0);
+  assert.ok(swing.most < 0.06, JSON.stringify(swing));
+});

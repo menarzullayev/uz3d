@@ -22,6 +22,7 @@ import { createChat, fit } from './chat.ts';
 import type { GameCtx, GameFeature, GameServices, Identity, Player } from './feature.ts';
 import type { Ground } from './ground.ts';
 import { network } from './network.ts';
+import { createPace } from './pace.ts';
 import { type Body, World } from './world.ts';
 
 export interface Options {
@@ -66,6 +67,8 @@ export interface Options {
   chatAfter?: number;
   /** Milliseconds a feature may take for one join, leave or stop before the server goes on without it. */
   hookWithin?: number;
+  /** A tick slower than this on average, in ms, halves how often the state is told, 45 unless said (`pace.ts`). */
+  slowTickMs?: number;
 }
 interface Client {
   address: string;
@@ -138,6 +141,8 @@ export async function startServer(o: Options) {
   const clock = () => performance.now() - started;
   const out = new DataView(new ArrayBuffer(snapshotBytes(MAX_SEEN)));
   let tickMs = 0;
+  const pace = createPace(o.slowTickMs);
+  let half = false;
   let listening: uWS.us_listen_socket | false = false;
 
   /** One team's mistake must not stop the city. The same mistake is printed once, then counted. */
@@ -344,6 +349,7 @@ export async function startServer(o: Options) {
         players: players.size,
         bodies: world.bodies.size,
         tickMs: +tickMs.toFixed(3),
+        snapshotsPerSecond: half ? TICK / 2 : TICK,
         failures,
       }),
     );
@@ -559,6 +565,7 @@ export async function startServer(o: Options) {
       }
     // a crowd is asked about its neighbours less often: the search, and what has to be told of them, grows with it
     const every = players.size > CROWD ? NEAR_EVERY_CROWDED : NEAR_EVERY;
+    half = pace(tickMs, t);
     for (const ws of [...sockets]) {
       const c = ws.getUserData();
       if (fresh) {
@@ -570,7 +577,8 @@ export async function startServer(o: Options) {
         }
       }
       const { player } = c;
-      if (!player) continue;
+      // in a slow server every other tick is theirs; their neighbours are then looked up half as often too
+      if (!player || (half && (player.body.id + ticks) % 2)) continue;
       // one system call for all this tick has for them
       ws.cork(() => {
         const me = player.body;
