@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { readCity } from '../engine/city.ts';
+// `director` is declared there
+import type {} from '../engine/director.ts';
 import type { Ctx } from '../engine/feature.ts';
 import { groundMaterial, roadMaterial } from './asphalt.ts';
 import { facadeMaterial } from './facades.ts';
