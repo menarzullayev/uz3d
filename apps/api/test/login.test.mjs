@@ -303,6 +303,7 @@ test("the menus' account service: sign in keeps the guest, sign out, the other a
     },
   };
   let changes = 0;
+  let forgotten = 0;
   let taken = 0;
   const locks = {
     request(_, f) {
@@ -315,6 +316,7 @@ test("the menus' account service: sign in keeps the guest, sign out, the other a
     kept,
     ids: { google: 'our-site', telegram: '4242' },
     changed: () => changes++,
+    forget: () => forgotten++,
     load: async (p) => libraries[p],
     locks,
   });
@@ -336,7 +338,7 @@ test("the menus' account service: sign in keeps the guest, sign out, the other a
   assert.ok(signed.ok, JSON.stringify(signed));
   assert.deepEqual([signed.me.code, signed.me.state], [guest.code, 'active']);
   assert.notEqual(kept.get(), before);
-  assert.deepEqual([kept.signed(), changes], [true, 1]);
+  assert.deepEqual([kept.signed(), changes, forgotten], [true, 1, 1]);
 
   const press = await menu.telegram((r) => (answer.result = r));
   answer = async () => ({
@@ -366,7 +368,9 @@ test("the menus' account service: sign in keeps the guest, sign out, the other a
   assert.equal(taken, held);
 
   const own = kept.get();
+  const before_out = forgotten;
   assert.equal(await menu.logout(), 'out');
+  assert.equal(forgotten, before_out + 1, 'signing out forgets too');
   assert.deepEqual([kept.get(), kept.signed(), await menu.me()], [undefined, false, undefined]);
   assert.equal((await call('/me', { method: 'GET', token: own })).status, 401, 'the session is ended for all');
 

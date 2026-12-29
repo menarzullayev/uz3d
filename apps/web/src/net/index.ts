@@ -183,6 +183,8 @@ function start(ctx: Ctx) {
   addEventListener('storage', (e) => {
     if (e.key !== KEY || e.oldValue === null || !ADDRESS || state === 'old') return;
     hangUp();
+    // a friend's link agreed to here was agreed to by who was playing then
+    link.done();
     state = 'elsewhere';
   });
   if (API) {
@@ -196,6 +198,7 @@ function start(ctx: Ctx) {
           telegram: import.meta.env.VITE_TELEGRAM_CLIENT_ID,
         },
         changed: restart,
+        forget: link.done,
       }),
     );
   }

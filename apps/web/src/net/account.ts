@@ -114,6 +114,8 @@ export function account(o: {
   ids: { google?: string; telegram?: string };
   /** The account is another one, or says something else of itself: the game line starts again. */
   changed(): void;
+  /** The window has signed in or out: what it kept for whoever used it before is forgotten. */
+  forget?(): void;
   load?: Load;
   ask?: typeof fetch;
   locks?: LockManager;
@@ -179,6 +181,7 @@ export function account(o: {
         // the session left behind is ended, not only forgotten
         if (old && !token) await call('/auth/logout', old).catch(() => {});
         shown = made.token;
+        o.forget?.();
         changed();
         return { ok: true, me: made.account, ...(made.restored && { restored: true }) };
       } catch {
@@ -241,6 +244,7 @@ export function account(o: {
         }
         kept.mark(false);
         shown = undefined;
+        o.forget?.();
         changed();
         return told ? 'out' : 'unreached';
       }),

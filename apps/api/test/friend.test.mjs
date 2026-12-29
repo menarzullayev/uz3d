@@ -45,10 +45,11 @@ after(async () => {
   await db.end();
 });
 
-const post = async (route, token, body) => {
+const post = async (route, token, body, from) => {
   const r = await fetch(url + route, {
     method: 'POST',
     headers: {
+      ...(from && { 'x-forwarded-for': from }),
       ...(token && { authorization: `Bearer ${token}` }),
       ...(body && { 'content-type': 'application/json' }),
     },
@@ -172,6 +173,25 @@ test('only adults make a link, and not many at once', async () => {
   const host = await guest();
   for (let i = 0; i < 10; i++) assert.equal((await post('/game/invite', host.token)).status, 201);
   assert.equal((await post('/game/invite', host.token)).status, 429);
+});
+
+test('one subscriber with many networks makes only so many links, and the export does not say who came', async () => {
+  // 30 accounts with 10 links each, every one from a /64 of its own inside one /48
+  let first;
+  for (let n = 0; n < 30; n++) {
+    const who = await guest();
+    first ??= who;
+    for (let i = 0; i < 10; i++)
+      assert.equal((await post('/game/invite', who.token, undefined, `2001:db8:5:${n}::1`)).status, 201);
+  }
+  const more = await guest();
+  assert.equal((await post('/game/invite', more.token, undefined, '2001:db8:5:ff::1')).status, 429);
+  assert.equal((await post('/game/invite', more.token, undefined, '2001:db8:6::1')).status, 201);
+
+  const data = await fetch(`${url}/me/export`, { headers: { authorization: `Bearer ${first.token}` } });
+  const links = JSON.stringify(await data.json()).match(/\{"createdAt":[^}]*\}/g);
+  assert.ok(links?.length, 'the links are in the export');
+  assert.ok(!links.some((l) => l.includes('uses')), links[0]);
 });
 
 test('the page takes the code from the address, tidies it, and drops it once answered', async () => {
