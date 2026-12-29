@@ -23,6 +23,9 @@ vec3 windowOf(float kind) {
   if (kind == TOWER) return vec3(0.46, 0.06, 0.96);
   if (kind == OFFICE) return vec3(0.47, 0.35, 0.82);
   if (kind == SHOP) return vec3(0.42, 0.05, 0.72);
+  if (kind == INDUSTRIAL) return vec3(0.25, 0.62, 0.85);
+  if (kind == PUBLIC) return vec3(0.36, 0.22, 0.8); // two windows a bay
+  if (kind == WORSHIP) return vec3(0.1, 0.2, 0.7);
   return vec3(0.0);
 }`;
 
