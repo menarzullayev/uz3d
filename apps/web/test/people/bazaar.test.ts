@@ -115,7 +115,7 @@ function market(
 
 test('there by day when one is near, gone by night, a handful on a weak phone', () => {
   assert.ok(open(7) && open(18.5) && !open(19) && !open(2));
-  assert.equal(market('low').people.length, 7);
+  assert.equal(market('low').people.length, 0); // its square has no stalls
   assert.equal(market('mid').people.length, 40);
   assert.ok(market('high').people.length >= 60);
   assert.equal(market('high', { hour: 22 }).people.length, 0);
@@ -126,7 +126,7 @@ test('there by day when one is near, gone by night, a handful on a weak phone', 
 });
 
 test('at closing nobody vanishes in sight', () => {
-  const bazaar = market('high');
+  const bazaar = market('high', { z: CENTRE.z + 100 }); // south of the stalls, looking at them
   const before = bazaar.people.length;
   bazaar.clock.hour = 22;
   bazaar.update(1);

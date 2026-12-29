@@ -13,8 +13,9 @@ import { unseen } from './pedestrians.ts';
 
 /** The dome's middle. */
 export const CENTRE = { x: -3733, z: -1720 };
-/** The two clear ways between the stalls: metres from the middle, and the arc in degrees, from south towards east. */
-export const AISLES = [48, 61];
+/** The clear way between the stalls: metres from the middle, and the arc in degrees, from south towards east. (One
+ * more runs at 48 m, but a counter of the city stands on it.) */
+export const AISLES = [61];
 export const ARC = { from: -46, to: 40 };
 
 export interface Soul {
@@ -89,7 +90,11 @@ export function strollers(winter = false): Soul[] {
     yaw: 0,
     kind: kinds[i % kinds.length],
     bag: i % 2 === 0,
-    aisle: { radius: AISLES[i % 2] + (i % 4 < 2 ? -0.5 : 0.5), speed: 0.55 + (i % 5) * 0.08, start: (i * 0.29) % 2 },
+    aisle: {
+      radius: AISLES[i % AISLES.length] + (i % 4 < 2 ? -0.5 : 0.5),
+      speed: 0.55 + (i % 5) * 0.08,
+      start: (i * 0.29) % 2,
+    },
   }));
 }
 
@@ -143,10 +148,11 @@ export function counters(stands: readonly Stand[], winter = false): (Soul & { ke
 export const open = (hour: number) => hour >= 7 && hour < 19;
 
 /**
- * How near the dome's middle one must be for the square's people, and how many are drawn at most, the nearest first.
+ * How near the dome's middle one must be for the square's people (a weak phone draws none of the square's stalls, so it
+ * has none of their people: landmarks/street.ts), and how many are drawn at most, the nearest first.
  * The passers-by are fewer by as many, so that the crowd as a whole does not grow.
  */
-export const SHOWN = { low: { within: 130, most: 7 }, mid: { within: 150, most: 40 }, high: { within: 220, most: 90 } };
+export const SHOWN = { low: { square: 0, most: 7 }, mid: { square: 150, most: 40 }, high: { square: 220, most: 90 } };
 
 export function startBazaar(
   crowd: Pick<Crowd, 'add' | 'remove'>,
@@ -161,7 +167,7 @@ export function startBazaar(
   },
 ) {
   const { tier, hour, winter = false, movers, stands } = options;
-  const { within, most } = SHOWN[tier];
+  const { square: within, most } = SHOWN[tier];
   type Candidate = Soul & { key: string; seed: number };
   const square: Candidate[] = [...standing(winter), ...strollers(winter)].map((soul, i) => ({
     ...soul,
@@ -212,7 +218,7 @@ export function startBazaar(
   function choose() {
     const list = wanted();
     const keys = new Set(list.map((soul) => soul.key));
-    const hidden = unseen(camera, within);
+    const hidden = unseen(camera, Math.max(within, 2 * COUNTERS));
     for (const [key, { person }] of there) {
       const { x, z } = person.position;
       // The ground of a tile may have come since they did.
