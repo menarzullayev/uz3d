@@ -5,9 +5,11 @@
  */
 import { colour, type Junction } from '@uz3d/core/physics/signals';
 import { VEHICLES, type VehicleKey, type VehicleSpec } from '@uz3d/core/physics/vehicles';
+import { showAt } from '@uz3d/core/rules/shows';
 import type { Line } from './buses.ts';
 import { createKerbs } from './kerb.ts';
 import { busy, type Point, type Roads, type Way } from './roads.ts';
+import { type Approach, approach, CARS, GATE, LEAVES, SEDANS, SETS_OFF } from './wedding.ts';
 
 export interface Model {
   /** Asset code, e.g. car-cobalt. */
@@ -40,7 +42,7 @@ export interface Options {
 }
 
 /** Numbers per car in `snapshot`. */
-export const WIDTH = 13;
+export const WIDTH = 14;
 /** A bus for about this much of a line, m, and never more than this share of all cars. */
 const BUS_EVERY = 1500,
   BUS_SHARE = 0.2;
@@ -173,6 +175,11 @@ export interface Car {
    * for how long it has stood there with its doors open.
    */
   route?: { line: Line; next: number; halts: { at: number; first: boolean }[]; waited: number };
+  /**
+   * A car of the wedding motorcade: its place in line, the ways still ahead of it, and where on its path it stands
+   * before the gate, as `odo` counts; not known until the last way is on the path.
+   */
+  convoy?: { n: number; ways: Way[]; next: number; stop: number; halt: number };
 }
 
 interface Entry {
@@ -310,6 +317,10 @@ export class Traffic {
   private time = 0;
   /** Cars taken off the road because they stopped moving. */
   stuck = 0;
+  /** The motorcade's way, once looked for; null where the city has none. */
+  private wayToGate?: Approach | null;
+  /** When the wedding began that the motorcade last set off for, s. */
+  private wed?: number;
 
   constructor(o: Options) {
     this.roads = o.roads;
@@ -491,8 +502,8 @@ export class Traffic {
 
   /**
    * Every car on the road as numbers, `WIDTH` of them each: index, life, model, x, y, z, yaw, speed, braking (0 or 1),
-   * indicator, doors open (0 or 1), and for a bus of a line x, z of the pavement beside its front door (else NaN).
-   * In the order of the cars.
+   * indicator, doors open (0 or 1), for a bus of a line x, z of the pavement beside its front door (else NaN), and 1
+   * for a car of the wedding motorcade, 2 while it honks. In the order of the cars.
    */
   snapshot(): Float64Array<ArrayBuffer> {
     const out: number[] = [];
@@ -515,6 +526,7 @@ export class Traffic {
         this.signal(car),
         doors,
         ...(kerb ?? [Number.NaN, Number.NaN]),
+        car.convoy ? (this.honks(car) ? 2 : 1) : 0,
       );
     }
     return Float64Array.from(out);
@@ -661,6 +673,14 @@ export class Traffic {
         if (!this.onto(car)) return;
         continue;
       }
+      const { convoy } = car;
+      if (convoy && convoy.next < convoy.ways.length) {
+        const way = convoy.ways[convoy.next++];
+        if (!this.follow(car, way, way.lanes - 1)) return;
+        if (convoy.next === convoy.ways.length)
+          convoy.halt = car.legs[car.legs.length - 1].from + convoy.stop - convoy.n * (car.model.length + GAP + 1.5);
+        continue;
+      }
       const last = car.legs[car.legs.length - 1];
       let ways = this.roads.onward(last.way);
       // Not down a road kept for a newcomer, where there is another: one who is on it already leaves at the junction,
@@ -790,6 +810,7 @@ export class Traffic {
   private spawn(car: Car) {
     this.lift(car);
     car.life++;
+    car.convoy = undefined;
     const players = this.focus(),
       home = players[Math.floor(this.random() * players.length)],
       route = car.route;
@@ -1073,11 +1094,10 @@ export class Traffic {
     const [hx, , hz] = this.point(car, car.odo),
       ramp = Math.max(3, Math.min(RAMP, free - 0.5)),
       aside = side * (car.model.width / 2 + by.body.radius + 0.6);
-    // Back in its place once the whole car is past the far end of what stands.
+    // Back in its place once the whole car is past the far end of what stands: of the motorcade, past its leader.
+    const stands = this.parked(by) ? this.cars.filter((c) => this.parked(c)).flatMap((c) => c.body.at) : by.body.at;
     const ends = Math.max(
-        ...Array.from({ length: by.body.at.length / 3 }, (_, i) =>
-          Math.hypot(by.body.at[3 * i] - hx, by.body.at[3 * i + 2] - hz),
-        ),
+        ...Array.from({ length: stands.length / 3 }, (_, i) => Math.hypot(stands[3 * i] - hx, stands[3 * i + 2] - hz)),
       ),
       from = car.odo,
       to = from + ends + by.body.radius + car.model.length + 1 + ramp;
@@ -1125,6 +1145,79 @@ export class Traffic {
     this.claim(car);
   }
 
+  /** Standing before the wedding gate: a car of the line may stop a few metres short, behind the one before it. */
+  private parked(car: Car | undefined) {
+    return !!car?.convoy && car.speed < 0.3 && car.convoy.halt - car.odo < 8;
+  }
+
+  /** The motorcade sounds its horns as it comes up to the gate, one over another. */
+  private honks(car: Car) {
+    const { n, halt } = car.convoy!;
+    return car.speed > 0.5 && halt - car.odo < 150 && (this.time * 2 + n) % 3 < 1.7;
+  }
+
+  /**
+   * Sets the motorcade on its way: cars nobody is looking at, put in line a few hundred metres from the gate. False
+   * while that cannot be done: nobody near to see it, or somebody in the way.
+   */
+  private motorcade() {
+    if (this.wayToGate === undefined) this.wayToGate = approach(this.roads) ?? null;
+    const plan = this.wayToGate,
+      players = this.focus(),
+      wanted = this.free.filter((m) => SEDANS.test(m.code)),
+      sedans = wanted.length ? wanted : this.free;
+    if (!plan || !players.some(([x, z]) => Math.hypot(x - GATE.x, z - GATE.z) < FAR)) return false;
+    const off = (car: Car) => {
+      if (!car.on) return Number.POSITIVE_INFINITY;
+      const [x, , z] = this.point(car, car.odo);
+      return Math.min(...players.map(([px, pz]) => Math.hypot(px - x, pz - z)));
+    };
+    const cars = this.cars
+      .filter((c) => !c.route)
+      .map((car) => ({ car, off: off(car) }))
+      .filter((c) => c.off > WITNESS)
+      .sort((a, b) => b.off - a.off)
+      .slice(0, CARS);
+    if (cars.length < CARS) return false;
+    const [way] = plan.ways;
+    for (const [n, { car }] of cars.entries()) {
+      this.lift(car);
+      car.life++;
+      // the grandest leads
+      car.model = sedans.find((m) => n === 0 && m.code === 'car-malibu') ?? this.pick(sedans, (m) => m.share);
+      for (const list of [car.x, car.y, car.z, car.d, car.legs, car.zones]) list.length = 0;
+      car.convoy = { n, ways: plan.ways, next: 1, stop: plan.stop, halt: Number.POSITIVE_INFINITY };
+      car.odo = (CARS - n) * (car.model.length + GAP + 1.5);
+      car.temper = 0.9;
+      car.speed = 0;
+      car.braking = car.ends = false;
+      car.still = car.waiting = car.asked = car.changed = car.bent = 0;
+      car.by = car.lit = undefined;
+      let free = this.follow(car, way, way.lanes - 1);
+      if (free) this.extend(car);
+      free &&= this.end(car) > car.odo;
+      if (free) {
+        car.body.radius = this.cover(car, car.odo, car.body.at);
+        const [x, , z] = this.point(car, car.odo);
+        free =
+          this.clear(car, car.body.at, car.body.radius) &&
+          players.every(([px, pz]) => Math.hypot(px - x, pz - z) > NEAR);
+      }
+      if (!free) {
+        // The whole line or none: who was placed goes back to the traffic.
+        for (const c of cars.slice(0, n + 1)) {
+          this.lift(c.car);
+          c.car.convoy = undefined;
+        }
+        return false;
+      }
+      car.on = true;
+      car.yaw = this.pose(car).yaw;
+      this.bodies.add(car);
+    }
+    return true;
+  }
+
   step(dt: number, time = this.time + dt) {
     // The clock, not `dt`: a late step must not jump over the moment a bus leaves its first stop.
     const before = this.time;
@@ -1132,6 +1225,10 @@ export class Traffic {
     // Who has waited longest, then who comes on the bigger road, gets the junction first.
     const rank = (c: Car) => c.waiting * 2 + (c.zones[0]?.major ?? 0);
     const players = this.focus();
+    // The wedding's motorcade, once for each show; it leaves before the guests do.
+    const show = showAt('wedding', time * 1000),
+      began = show && Math.round(time - show.at);
+    if (show && show.at < SETS_OFF && began !== this.wed && this.motorcade()) this.wed = began;
     // Putting many cars at once, as when the first player arrives, is spread over several steps.
     let spawns = SPAWNS,
       passes = PASSES;
@@ -1140,7 +1237,8 @@ export class Traffic {
         if (spawns-- > 0) this.spawn(car);
         continue;
       }
-      const { model } = car,
+      if (car.convoy && !(show && show.at < LEAVES)) car.convoy = undefined;
+      const { model, convoy } = car,
         leg = car.legs.findLast((l) => l.from <= car.odo) ?? car.legs[0],
         most = model.bus ? 1.2 : 2.5;
       let want = (leg.way.edge.speed / 3.6) * car.temper;
@@ -1150,13 +1248,21 @@ export class Traffic {
       const route = car.route,
         halt = route?.halts[0],
         // Once its doors are open it stands where it is.
-        toHalt = halt ? (route.waited ? 0 : Math.max(0, halt.at - car.odo)) : Number.POSITIVE_INFINITY;
+        toHalt = halt
+          ? route.waited
+            ? 0
+            : Math.max(0, halt.at - car.odo)
+          : convoy
+            ? Math.max(0, convoy.halt - car.odo)
+            : Number.POSITIVE_INFINITY;
       // No farther than its next stop: a junction taken beyond it would stand empty while the bus waits.
       const reach = Math.min((car.speed * car.speed) / (2 * BRAKE) + car.speed * HEADWAY + GAP + 6 + PULL_OUT, toHalt);
       let { free, lead } = this.look(car, reach);
       if (toHalt < free) [free, lead] = [toHalt, 0];
-      // A player's car or a player standing in the lane: it is gone round, from far enough back to get out.
-      const blocked = !!car.by && car.by.speed < 0.3 && this.others.includes(car.by),
+      // A player's car or a player standing in the lane, or the motorcade before the gate: it is gone round, from far
+      // enough back to get out.
+      const blocked =
+          !!car.by && car.by.speed < 0.3 && (this.others.includes(car.by) || (!convoy && this.parked(car.by))),
         short = free;
       if (blocked) free = Math.max(0, free - PULL_OUT);
       // The "intelligent driver" rule: pull towards the wished speed, push away from what is ahead.
@@ -1199,7 +1305,7 @@ export class Traffic {
       // At the head of a queue for a junction without lights a car gives its way up after a while, at once if it waits
       // to turn on a newcomer's road.
       const next = car.zones[0];
-      if (!route && !car.by && next && !next.held && !next.light && next.from - car.odo < 20) {
+      if (!route && !convoy && !car.by && next && !next.held && !next.light && next.from - car.odo < 20) {
         const road = car.legs.findLast((l) => l.from <= car.odo)?.way.edge.id;
         // Its wait goes on counting, and with it its turn before those who have waited less.
         if (car.waiting > car.asked + (next.side && road && this.shut.has(road) ? 1 : GIVE_UP)) {
@@ -1219,7 +1325,11 @@ export class Traffic {
         }
       }
       const slower = !route && lead < want * 0.6 && free < reach && car.speed > 1;
-      if (!car.changed && (slower || blocked) && passes-- > 0) {
+      if (convoy) {
+        // It keeps its lane and goes round only what stands in it, and it is never taken off the road for standing.
+        car.still = 0;
+        if (!car.changed && blocked && passes-- > 0) this.around(car, short);
+      } else if (!car.changed && (slower || blocked) && passes-- > 0) {
         this.overtake(car);
         // No lane to change into from here: round it on the path it has, junction or no junction.
         if (blocked && car.changed <= 1) this.around(car, short);
@@ -1244,7 +1354,7 @@ export class Traffic {
       ) {
         this.stuck++;
         this.spawn(car);
-      } else if (players.length && !route) {
+      } else if (players.length && !route && !convoy) {
         const [x, , z] = this.point(car, car.odo);
         if (players.every(([px, pz]) => Math.hypot(px - x, pz - z) > FAR + 50) && spawns-- > 0) this.spawn(car);
       }
