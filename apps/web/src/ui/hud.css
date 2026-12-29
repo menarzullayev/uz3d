@@ -1770,4 +1770,32 @@ body:has(> #race:not([hidden])) > #play > :not(.top, .toast) {
 /* A film runs (engine/director.ts): only the picture, what the film itself says and an open window. */
 body.is-film > :not(#view, #wait, dialog, .film) {
   visibility: hidden;
+
+/* the day's tasks in the card: one line until opened (`daily.ts`) */
+body > #play #daily summary {
+  cursor: pointer;
+  padding: 6px 0;
+  font-size: 0.85rem;
+}
+
+body > #play #daily ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+body > #play #daily li + li {
+  margin-top: 4px;
+}
+
+body > #play #daily p:not(:empty) {
+  margin: 4px 0 0;
+  color: var(--uz-gold);
+}
+
+@media (pointer: coarse) {
+  body > #play #daily summary {
+    padding: 12px 0;
+  }
 }

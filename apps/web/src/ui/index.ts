@@ -2,6 +2,7 @@
 import { detectLang, HTML_LANG, isKey, isLang, type Key, type Lang, type Params, translate } from '@uz3d/i18n';
 import type { Ctx, Feature } from '../engine/feature.ts';
 import type { Account } from '../net/account.ts';
+import { createDaily } from './daily.ts';
 import { opensAtStart, PAID_KEY, PLAYED_KEY, showFront, showroom } from './front.ts';
 import { startHud } from './hud.ts';
 import { memory, type Neighbour, nearby } from './near.ts';
@@ -158,7 +159,11 @@ const ui: Feature = {
       if (subscribed) return;
       subscribed = true;
       ctx.find('link')?.on('welcome', heard.reset); // this first one too: it has not been told yet
-      ctx.find('link')?.on('play', ({ events }) => heard.hear(events));
+      const daily = createDaily(lang);
+      ctx.find('link')?.on('play', ({ events }) => {
+        heard.hear(events);
+        daily(events);
+      });
     });
     // everybody met is remembered from the start: one who drove off can still be reported
     let due = 0;
