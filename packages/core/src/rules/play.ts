@@ -260,7 +260,7 @@ export function createPlay(o: PlayOptions) {
       ...limit(job, now),
       ...(job.kind === 'delivery' ? { fragile: job.fragile, condition: Math.round(job.condition) } : {}),
       ...(job.ride ? { ride: job.ride } : {}),
-      ...(job.food ? { food: job.food } : {}),
+      ...(job.food ? { food: job.food, heat: Math.round(job.heat!) } : {}),
       // Seconds until the meal starts to cool.
       ...(job.food && job.state === 'picked_up'
         ? { hot: Math.max(0, Math.ceil(hotSeconds(job.routeM) - (now - job.pickedAt - job.stood) / 1000)) }
@@ -644,7 +644,12 @@ export function createPlay(o: PlayOptions) {
     o.send(id, [report(seat, job, now), ...(paid?.events ?? []), ...spent]);
     if (job.state === 'done') {
       together(seat, now);
-      did(id, seat, { kind: job.kind, rating: job.rating, food: job.food, condition: job.condition }, now);
+      did(
+        id,
+        seat,
+        { kind: job.kind, rating: job.rating, food: job.food, condition: job.condition, heat: job.heat },
+        now,
+      );
     }
     // A gold medal: the money is small, the colour is not sold anywhere.
     if (job.kind === 'race' && job.state === 'done' && job.rating === 3) shop.award(id, 'chempion', now);

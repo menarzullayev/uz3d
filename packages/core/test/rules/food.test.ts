@@ -85,14 +85,15 @@ test('a late meal cools and pays less, though never below the coldest', () => {
   const { food, hot, fare } = t.job();
   assert.equal(t.job().state, 'picked_up');
   t.loiter(hot! + 20);
-  const cooled = 100 - t.job().condition!;
+  const cooled = 100 - t.job().heat!;
   assert.ok(Math.abs(cooled - 20 * FOODS[food!].cool) < 3, `${food}: ${cooled}`);
+  assert.equal(t.job().condition, 100, 'cold does not break it');
   // Standing in a jam does not count, however often the server looks.
   t.wait(30);
-  assert.ok(100 - t.job().condition! - cooled <= 2, `${t.job().condition} after ${cooled}`);
+  assert.ok(100 - t.job().heat! - cooled <= 2, `${t.job().heat} after ${cooled}`);
   while (t.job().state === 'picked_up') t.drive(t.job().target);
   assert.equal(t.job().state, 'done');
   assert.ok(t.job().earned! < fare, `${t.job().earned} of ${fare}`);
-  assert.ok(t.job().condition! >= FOOD.coldest);
+  assert.ok(t.job().heat! >= FOOD.coldest);
   assert.ok(hotSeconds(800) === 130);
 });

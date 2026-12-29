@@ -239,7 +239,8 @@ const play: Feature = {
         return t(`play.${j.ride === 'parcel' ? 'delivery' : j.kind}.${j.why ?? 'cancelled'}`);
       }
       let note = j.fragile ? ` ${t('play.condition', { condition: j.condition ?? 100 })}` : '';
-      if (j.food && j.state === 'picked_up') note = ` ${t('play.food.warmth', { condition: j.condition ?? 100 })}`;
+      if (j.food && j.state === 'picked_up')
+        note = ` ${t('play.food.warmth', { heat: j.heat ?? 100, condition: j.condition ?? 100 })}`;
       if (j.stops && j.state !== 'done') note += ` ${t('play.stop', { stop: j.stop ?? 1, stops: j.stops })}`;
       if (j.passengers) note += ` ${t('play.passengers', { passengers: j.passengers })}`;
       if (j.fuel) note += ` ${t('play.fuel', { fuel: j.fuel })}`;
@@ -252,7 +253,13 @@ const play: Feature = {
       if (j.state !== 'done') return kind + t(`play.${j.kind}.${j.state}${things}`, { fare: j.fare }) + note;
       // Every number is passed: a translation takes the ones its sentence uses.
       const paid = { fare: j.fare, earned: j.earned ?? 0, tip: j.tip ?? 0 };
-      const values = { ...paid, rating: j.rating ?? 0, condition: j.condition ?? 100, place: j.place ?? 0 };
+      const values = {
+        ...paid,
+        rating: j.rating ?? 0,
+        condition: j.condition ?? 100,
+        heat: j.heat ?? 100,
+        place: j.place ?? 0,
+      };
       return kind + t(`play.${j.kind}.done${things}`, values) + note;
     };
 

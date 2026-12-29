@@ -170,6 +170,8 @@ export const playEvent = z.discriminatedUnion('type', [
     /** Parcels only: fragile ones pay more and break sooner. `condition` is percent. */
     fragile: z.boolean().optional(),
     condition: whole.optional(),
+    /** A meal: how warm it is, percent. `condition` is then how whole it is. */
+    heat: whole.optional(),
     /** Bus stops and race gates: which is next, of how many. */
     stop: whole.optional(),
     stops: whole.optional(),

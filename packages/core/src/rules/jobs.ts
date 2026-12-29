@@ -209,6 +209,8 @@ export interface Job {
   /** Food only: what is carried, and the warmth lateness has taken so far, percent. */
   food?: FoodCode;
   cooled?: number;
+  /** A meal: how warm it is, percent. What knocks do to it is in `condition`. */
+  heat?: number;
   /** Bus only: who got on, and at how many stops the bus was in time. */
   passengers: number;
   onTime: number;
@@ -414,7 +416,7 @@ export function offerJob(
       fare,
       ...(side ? { side } : {}),
       ...order,
-      ...(meal ? { food: meal.food, cooled: 0 } : {}),
+      ...(meal ? { food: meal.food, cooled: 0, heat: 100 } : {}),
       fragile,
       legs,
       ...(kind === 'race' ? { grid: { startAt: 0, entrants: 0, finished: 0 } } : {}),
@@ -502,13 +504,22 @@ function watch(job: Job, car: Car) {
 function cool(job: Job, now: number) {
   const late = Math.max(0, (now - job.pickedAt - job.stood) / 1000 - hotSeconds(job.routeM));
   const total = late * FOODS[job.food!].cool;
-  const lost = Math.min(total - job.cooled!, Math.max(0, job.condition - FOOD.coldest));
+  const lost = Math.min(total - job.cooled!, Math.max(0, job.heat! - FOOD.coldest));
   // What did not count moves in whole steps: the same warmth is not taken twice.
   job.cooled = Math.max(job.cooled!, total);
   if (lost <= 0) return false;
-  const before = job.condition;
-  job.condition -= lost;
-  return Math.round(job.condition) !== Math.round(before);
+  const before = job.heat!;
+  job.heat = before - lost;
+  return Math.round(job.heat) !== Math.round(before);
+}
+
+/**
+ * What of a delivery is paid for, percent: what is whole, less the warmth a meal has lost. The cold alone never takes
+ * it below `coldest`, and a first delivery keeps its least.
+ */
+function paidPart(job: Job) {
+  const part = Math.max(job.condition + (job.heat ?? 100) - 100, Math.min(job.condition, FOOD.coldest));
+  return Math.round(job.untimed ? Math.max(FIRST_CONDITION, part) : part);
 }
 
 const fail = (job: Job, why: JobFailure) => {
@@ -547,9 +558,10 @@ function finish(job: Job, now: number) {
   }
   // A parcel pays for the state it arrives in; on time and nearly whole earns a bonus.
   const onTime = now - job.pickedAt - job.stood <= (job.routeM / 7 + 45) * 1000;
-  const whole = Math.round(job.condition) === 100 ? round500(job.fare * PARCEL.whole) : 0;
-  job.tip = (onTime && job.condition >= 80 ? round500(job.fare * 0.15) : 0) + whole;
-  job.earned = round500((job.fare * Math.round(job.condition)) / 100) + job.tip + (job.side?.taken ? job.side.fare : 0);
+  const part = paidPart(job);
+  const whole = part === 100 ? round500(job.fare * PARCEL.whole) : 0;
+  job.tip = (onTime && part >= 80 ? round500(job.fare * 0.15) : 0) + whole;
+  job.earned = round500((job.fare * part) / 100) + job.tip + (job.side?.taken ? job.side.fare : 0);
 }
 
 /** On the way to a race: the countdown begins with the first car on the line, and whoever is on it at zero races. */
