@@ -9,7 +9,7 @@ import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { Flag, type Registry } from '@uz3d/core';
 import { rideOf } from '@uz3d/core/physics';
-import { paintFor } from '@uz3d/core/physics/paints';
+import { paintFor, STREET_PAINTS } from '@uz3d/core/physics/paints';
 import { LIFT } from '@uz3d/core/physics/terrain';
 import type { VehicleKey } from '@uz3d/core/physics/vehicles';
 import type { GameCtx, GameFeature, Player } from '../feature.ts';
@@ -104,7 +104,10 @@ export function trafficFeature(
   function show(cars: Float64Array) {
     for (let i = 0, k = 0; i < count; i++) {
       const on = k < cars.length && cars[k] === i;
-      const [, life, m, x, road, z, yaw, speed, braking, turn, doors, kx, kz] = cars.subarray(k, on ? k + WIDTH : k);
+      const [, life, m, x, road, z, yaw, speed, braking, turn, doors, kx, kz, wedding] = cars.subarray(
+        k,
+        on ? k + WIDTH : k,
+      );
       let s = shown[i];
       // A car that started somewhere else is another car for whoever sees it.
       if (s && (!on || s.life !== life)) {
@@ -116,11 +119,12 @@ export function trafficFeature(
       const model = models[m].code,
         y = road + rideHeight(model);
       if (!s) {
+        // A car of the wedding motorcade is white, and named for whoever draws its ribbons.
         const body = ctx.world.add(x, y, z, ctx.now(), {
-          name: '',
+          name: wedding ? 'toy' : '',
           kind: 'traffic',
           model,
-          paint: paintFor(i * 1009 + life),
+          paint: wedding ? STREET_PAINTS[0] : paintFor(i * 1009 + life),
         });
         s = shown[i] = { body, life };
       }
@@ -128,7 +132,7 @@ export function trafficFeature(
       if (!Number.isNaN(kx)) kerbs.set(s.body, [kx, kz]);
       // Both indicators: a bus standing at a stop with its doors open.
       const lamps = doors ? Flag.Left | Flag.Right : turn < 0 ? Flag.Left : turn > 0 ? Flag.Right : 0;
-      s.body.flags = (braking ? Flag.Brake : 0) | lamps;
+      s.body.flags = (braking ? Flag.Brake : 0) | (wedding === 2 ? Flag.Horn : 0) | lamps;
     }
   }
 

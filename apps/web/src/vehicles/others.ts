@@ -4,11 +4,13 @@ import { isPlate, plateFor } from '@uz3d/core/physics/plates';
 import { rideOf, VEHICLES, type VehicleKey, type VehicleSpec } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
+import { createLibrary } from '../landmarks/library.ts';
 import type { Remote } from '../net/index.ts';
 import type { Cars } from './cars.ts';
 import { type Fleet, LampBit } from './fleet.ts';
 import type { Behind } from './mirror.ts';
 import { createBeams, DUSK, PATCHES } from './night.ts';
+import { createRibbons } from './ribbons.ts';
 import type { Solid, solidCars } from './solid.ts';
 
 const RED = new THREE.Color(0xff1a12),
@@ -66,6 +68,11 @@ export function drawOthers(
     });
   });
   const beams = createBeams(ctx.stage.scene, ctx.stage.quality.tier !== 'low', (x, z) => ctx.find('ground')?.(x, z));
+  let library: ReturnType<typeof createLibrary> | undefined;
+  const ribbons = createRibbons(ctx.stage.scene, async (entry) => {
+    library ??= createLibrary(ctx.stage.renderer);
+    return (await library.load(entry, ctx.stage.quality.tier))[0];
+  });
   /** Cars of the traffic with their head lamps on, this frame. */
   const lit: { kind: string; at: THREE.Matrix4; away: number }[] = [];
   const away = (car: THREE.Matrix4) => {
@@ -227,6 +234,7 @@ export function drawOthers(
       const { damage } = r.look;
       const bits = bitsOf(flags);
       list.push({ kind, at: car, paint, plate, damage, bits, spin, steer: turn, width, height, lamps: lamped });
+      if (r.look.name === 'toy') ribbons.add(kind, car, away(car));
       if (flags) light(kind, car, flags);
       if (night && flags & Flag.Lights && r.look.kind !== 'parked') lit.push({ kind, at: car, away: away(car) });
     }
@@ -255,6 +263,7 @@ export function drawOthers(
     for (const c of lit.sort((a, b) => a.away - b.away).slice(0, PATCHES - 1))
       beams.patch(c.at, fleet.info[c.kind].length, fleet.info[c.kind].width);
     fleet.guests(list, ctx.stage.camera.position, ctx.stage.quality.far);
+    ribbons.flush();
     lamps.instanceMatrix.needsUpdate = true;
     if (lamps.instanceColor) lamps.instanceColor.needsUpdate = true;
   };

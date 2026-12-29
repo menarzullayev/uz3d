@@ -121,12 +121,13 @@ export function drivingEffects(ctx: Ctx, fleet: Fleet, cars: Pick<Cars, 'shown'>
   const thick = fx.look('smoke') === 'b';
   const smoke = particles.kind({
     look: 'smoke',
-    life: [1.2, 2.4],
-    size: thick ? [0.3, 2] : [0.25, 1.5],
-    colour: thick ? 0xaeb4bc : 0xd8d8d8,
-    alpha: thick ? 0.26 : 0.2,
+    life: [2, 3.5],
+    // thin puffs that pile up into a curtain behind the car
+    size: thick ? [0.9, 2.8] : [0.8, 2.6],
+    colour: thick ? 0xaeb4bc : 0xe4e4e4,
+    alpha: thick ? 0.24 : 0.2,
     drag: 2.5,
-    weight: -0.7,
+    weight: -0.6,
   });
   const dust = particles.kind({
     look: 'smoke',
@@ -164,12 +165,13 @@ export function drivingEffects(ctx: Ctx, fleet: Fleet, cars: Pick<Cars, 'shown'>
   });
   const mist = particles.kind({
     look: 'smoke',
-    life: [0.5, 1.2],
-    size: [0.3, fx.look('spray') === 'b' ? 2 : 1.3],
-    colour: 0xc8d2da,
+    life: [0.7, 1.4],
+    size: [0.5, fx.look('spray') === 'b' ? 3 : 2.3],
+    // paler than the wet road it hangs over
+    colour: 0xdfe6ec,
     alpha: 0.18,
-    drag: 2,
-    weight: 0,
+    drag: 1.8,
+    weight: 0.4,
   });
 
   const tiles = new Map<string, { x: number; z: number; roads: TileLogic['roads'] }>();
@@ -283,7 +285,7 @@ export function drivingEffects(ctx: Ctx, fleet: Fleet, cars: Pick<Cars, 'shown'>
       const { x, y, z } = wheel;
       // Rubber leaves neither marks nor smoke on bare ground or through water.
       if (rubber && !s.bare && !water) {
-        if (fx.on('smoke')) smoke.emit(x, y + 0.1, z, vx * 0.2, 0.6, vz * 0.2, 0.7, 18 * dt);
+        if (fx.on('smoke')) smoke.emit(x, y + 0.1, z, vx * 0.2, 0.6, vz * 0.2, 0.9, 60 * dt);
         const from = s.mark[side];
         if (!from || from.distanceTo(wheel) > 3) s.mark[side] = wheel.clone().setY(e[13] + 0.02);
         else if (from.distanceTo(wheel) > 0.35) {
@@ -305,9 +307,15 @@ export function drivingEffects(ctx: Ctx, fleet: Fleet, cars: Pick<Cars, 'shown'>
           Math.min(12, Math.abs(speed)) * dt * 3.5,
         );
       if (spraying) {
-        const hard = Math.min(1, (Math.abs(speed) - 7) / 15);
-        drop.emit(x, y, z, vx * 0.55, 1.5 + 2 * hard, vz * 0.55, 1.2, 40 * hard * dt);
-        mist.emit(x - e[8] * 0.6, y + 0.3, z - e[10] * 0.6, vx * 0.35, 0.7, vz * 0.35, 0.8, 9 * hard * dt);
+        const hard = Math.min(1, (Math.abs(speed) - 7) / 15),
+          // the traffic's cars, many of them, throw up less
+          much = hard * (tame ? 0.5 : 1),
+          out = (side ? -1 : 1) * (2 + 3 * hard);
+        drop.emit(x, y, z, vx * 0.55, 1.5 + 2 * hard, vz * 0.55, 1.2, 40 * much * dt);
+        // the sheet thrown off to the side
+        drop.emit(x, y, z, vx * 0.6 + e[0] * out, 1 + 1.5 * hard, vz * 0.6 + e[2] * out, 1, 60 * much * dt);
+        // the tail of mist behind, the taller the faster
+        mist.emit(x - e[8] * 0.6, y + 0.3, z - e[10] * 0.6, vx * 0.3, 1 + 2.2 * hard, vz * 0.3, 0.9, 30 * much * dt);
       }
     }
   };
