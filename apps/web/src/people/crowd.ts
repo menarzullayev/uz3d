@@ -190,8 +190,10 @@ export interface Model {
 }
 
 /** The model the registry names, without its ending: build.py numbers the file, so that a new one is never written
- * over one the game in use still reads. */
-export const PEOPLE = `assets/${registry.files.high[0].path.replace(/\.glb$/, '')}`;
+ * over one the game in use still reads. A weak phone has a lighter one. */
+export const peopleFile = (tier: keyof typeof registry.files) =>
+  `assets/${registry.files[tier][0].path.replace(/\.glb$/, '')}`;
+export const PEOPLE = peopleFile('high');
 /** Reads that file and its atlas as pipeline/people/build.py writes them. */
 export async function loadModel(renderer: THREE.WebGLRenderer, url = PEOPLE): Promise<Model> {
   const ktx2 = new KTX2Loader().setTranscoderPath('basis/').detectSupport(renderer);
