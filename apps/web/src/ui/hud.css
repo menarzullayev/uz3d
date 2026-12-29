@@ -382,16 +382,17 @@ body > #album {
 
 body > #play {
   left: 12px;
-  top: max(12px, env(safe-area-inset-top));
   padding: 0;
   border: 0;
   background: none;
   box-shadow: none;
-  max-height: calc(100dvh - var(--uz-map) - 96px - var(--uz-step, 0px));
+  max-height: calc(100dvh - var(--uz-under-top, 64px) - var(--uz-map) - 96px - var(--uz-step, 0px));
 }
 
 body > #play .top {
-  position: static;
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: 12px;
   display: inline-flex;
   align-items: baseline;
   gap: 4px;
@@ -778,7 +779,7 @@ body.uz-ready :is(#tip, #hint) {
   }
 
   body > #play {
-    max-height: calc(100dvh - var(--uz-map) - 44px - var(--uz-step, 0px));
+    max-height: calc(100dvh - var(--uz-under-top, 64px) - var(--uz-map) - 52px - var(--uz-step, 0px));
   }
 }
 
@@ -1101,6 +1102,25 @@ body > #play .top {
 
   /* the card ends above the two */
   body > #play {
-    max-height: calc(100dvh - var(--uz-map) - 260px - var(--uz-step, 0px));
+    max-height: calc(
+      100dvh -
+      var(--uz-under-top, 64px) -
+      var(--uz-step, 0px) -
+      var(--uz-map) -
+      var(--uz-deck, 160px) -
+      80px
+    );
+  }
+}
+
+/* held sideways the line about a renewed city goes up between the money and the buttons: the speed stands below */
+@media (orientation: landscape) and (pointer: coarse) {
+  #renewed {
+    top: max(12px, env(safe-area-inset-top));
+    max-width: calc(100vw - 390px);
+  }
+
+  body:has(#renewed:not(:empty)) > :is(#play, #album) {
+    --uz-step: 1rem;
   }
 }

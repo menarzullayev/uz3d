@@ -49,6 +49,11 @@ export function startHud(
     document.documentElement.style.setProperty('--uz-under-top', `${top.getBoundingClientRect().bottom + 8}px`),
   ).observe(top);
 
+  // an upright phone stacks the dashboard on the bar (hud.css): the card ends above the two
+  new ResizeObserver(([box]) =>
+    document.documentElement.style.setProperty('--uz-deck', `${box.contentRect.height}px`),
+  ).observe(byId('deck'));
+
   const pad = byId('stick');
   const ring = byId('ring');
   bindStick(pad, ring, byId('knob'));
