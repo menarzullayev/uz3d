@@ -330,7 +330,7 @@ export function startStreet(ctx: Ctx, assets = 'assets/') {
     if (!placed) {
       placed = furniture([...tiles.values()]);
       ctx.stage.lamps?.set('square', lampsAt(placed['prop-parklamp'], 3.6, 3.6, 0.6, 16));
-      ctx.stage.lamps?.set('market', lampsAt(placed.bulb, 0, 2.3, 0.35, 6));
+      ctx.stage.lamps?.set('market', lampsAt(placed.bulb, 0, 2.3, 0.8, 7));
     }
     for (const [code, levels] of kinds) {
       for (const { mesh } of levels) mesh.count = 0;
