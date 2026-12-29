@@ -37,6 +37,9 @@ export function createEstateCard(
   const info = add('p', card);
   info.setAttribute('aria-live', 'polite');
   let view: View | undefined;
+  /** Offered where there is no building to look at, and where the car stood then. */
+  let elsewhere: { near: NonNullable<View['near']>; from?: { x: number; z: number } } | undefined;
+  const offer = () => (view ? view.near : elsewhere?.near);
   let estate: Estate | undefined;
   /** By building: collecting reports them all, not only the one being looked at. */
   const shops = new Map<string, Shop>();
@@ -57,7 +60,10 @@ export function createEstateCard(
   };
   const mahalla = add('p', card);
   const nearer = add('p', card);
-  const leading = button(card, () => view?.near && send({ type: 'way', building: view.near.id }));
+  const leading = button(card, () => {
+    const near = offer();
+    if (near) send({ type: 'way', building: near.id });
+  });
   const looking = button(more, look);
   looking.dataset.folds = '';
   const dealing = button(card, deal);
@@ -136,8 +142,9 @@ export function createEstateCard(
             prize: HASHAR.prize,
           })
         : '';
-    nearer.textContent = view?.near ? t('play.property.near', view.near) : '';
-    leading.hidden = !view?.near;
+    const near = offer();
+    nearer.textContent = near ? t('play.property.near', near) : '';
+    leading.hidden = !near;
     leading.textContent = t('play.way.show');
     looking.textContent = t('play.property.look');
     // No room for one more building: the count above says why there is nothing to press.
@@ -169,9 +176,15 @@ export function createEstateCard(
 
   return {
     hear(e: PlayEvent) {
-      if (e.type === 'me') view = undefined;
-      else if (e.type === 'building') view = e;
-      else if (e.type === 'estate') estate = e;
+      if (e.type === 'me') view = elsewhere = undefined;
+      else if (e.type === 'building') {
+        view = e;
+        elsewhere = undefined;
+      } else if (e.type === 'refused' && e.code === 'no-building') {
+        // Without `near` an earlier offer is no longer true either.
+        elsewhere = e.near && { near: e.near };
+        if (e.near) view = undefined;
+      } else if (e.type === 'estate') estate = e;
       // A new level may make room for one more building: `estate` itself is not sent again for it.
       else if (e.type === 'level' && estate) estate = { ...estate, limit: deedLimit(e.level) };
       else if (e.type === 'business') shops.set(e.building, e);
@@ -182,7 +195,17 @@ export function createEstateCard(
     /** Every frame: the card closes once the car has driven away. */
     tick() {
       const player = ctx.find('player');
-      if (!view || !player) return;
+      if (!player) return;
+      if (elsewhere) {
+        const { x, z } = player.position;
+        elsewhere.from ??= { x, z };
+        // Driven well away: the figures are no longer true.
+        if (Math.hypot(x - elsewhere.from.x, z - elsewhere.from.z) > 100) {
+          elsewhere = undefined;
+          draw();
+        }
+      }
+      if (!view) return;
       // Measured to the walls, as the server does: large buildings reach far from any one corner.
       if (distanceTo(view.outline, player.position.x, player.position.z) < PROPERTY.reach + 20) return;
       view = undefined;
