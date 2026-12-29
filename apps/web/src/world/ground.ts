@@ -1,6 +1,6 @@
 // The ground between the roads: patches of soil, dry grass and gravel, and the grain of art's ground atlas, over the
-// one colour pipeline/city paints each kind of ground with; paved squares and paths are laid in slabs, drawn here. A
-// weak phone gets the patches and the slabs without the pictures.
+// one colour pipeline/city paints each kind of ground with; paved squares and paths are laid in slabs, and kerbs and
+// ditches are built of stone, drawn here. A weak phone gets the patches and the slabs without the pictures.
 import type { AssetEntry } from '@uz3d/core';
 import * as THREE from 'three';
 import registry from '../../../../assets/registry/mat-atlas-ground.json' with { type: 'json' };
@@ -10,12 +10,21 @@ import { createLibrary } from '../landmarks/library.ts';
 /** A colour of pipeline/city as its vertices carry it: linear, in bytes. */
 export const linear = (hex: string) =>
   [0, 2, 4].map((i) => Math.round(255 * (Number.parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2) / 255);
-/** As pipeline/city paints them (mesh.ts and drape.ts); water, parking and asphalt stay as they are. */
-const KINDS = { EARTH: '8f8a74', GRASS: '6f8a4a', WOOD: '4f6b38', PAVED: 'b0ab9e', PATH: 'a59c8f' };
+/** As pipeline/city paints them (mesh.ts, drape.ts and street.ts); water, parking and asphalt stay as they are. */
+const KINDS = {
+  EARTH: '8f8a74',
+  GRASS: '6f8a4a',
+  WOOD: '4f6b38',
+  PAVED: 'b0ab9e',
+  PATH: 'a59c8f',
+  KERB: 'aba9a1',
+  DITCH: '35473c',
+};
 /** The cells of the atlas, in the order the shader asks for them. */
 const CELLS = ['mat-ground-2', 'mat-ground-3', 'mat-ground-4'];
 
-const HEAD = `uniform sampler2D soilMap; uniform float soilReady; uniform vec4 soilCells[3]; uniform vec3 soilGrid;
+const HEAD = `varying float vAlong;
+uniform sampler2D soilMap; uniform float soilReady; uniform vec4 soilCells[3]; uniform vec3 soilGrid;
 uniform sampler2D soilDice;
 ${Object.entries(KINDS)
   .map(([name, hex]) => `const vec3 ${name} = vec3(${linear(hex).map((v) => v.toFixed(5))});`)
@@ -63,8 +72,41 @@ const BODY = `if (vUv.x + vUv.y < 1e-4) {
   } else if (paintedAs(GRASS) || paintedAs(WOOD)) {
     diffuseColor.rgb *= mix(vec3(0.82, 0.88, 0.8), vec3(1.22, 1.12, 0.9), patches * 0.6 + wide * 0.4) * (1.0 + 0.3 * grain);
     diffuseColor.rgb *= weave(soilCells[0], dx, dy);
+#ifdef STANDARD
+    // Worn through to the soil in places.
+    float bare = smoothstep(0.62, 0.76, broad.a * 0.5 + fine.a * 0.5);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * EARTH / vColor.rgb, 0.85 * bare);
+#endif
   } else if (paintedAs(PAVED) || paintedAs(PATH)) {
     diffuseColor.rgb *= (0.94 + 0.07 * patches + 0.05 * wide) * slabs(dx, dy);
+#ifdef STANDARD
+    // Squares are framed in reddish stone every four metres; both are stained here and there.
+    float pixel = max(length(dx), length(dy));
+    if (paintedAs(PAVED)) {
+      vec2 band = 1.0 - smoothstep(vec2(0.25), vec2(0.25 + pixel), abs(mod(vPlace, 4.0) - 0.25));
+      diffuseColor.rgb *= mix(vec3(1.0), vec3(0.88, 0.72, 0.65), max(band.x, band.y) * (1.0 - smoothstep(0.1, 0.5, pixel)));
+    }
+    diffuseColor.rgb *= 1.0 - 0.2 * smoothstep(0.6, 0.85, fine.g);
+  } else if (paintedAs(KERB)) {
+    // Kerb stones a metre long, a shade each; the narrow top has no joints (vAlong stands still there).
+    float pixel = max(length(dx), length(dy));
+    float stone = textureGrad(soilDice, (vec2(floor(vAlong), 0.0) + 0.5) / 64.0, vec2(0.0), vec2(0.0)).a;
+    float joint = (1.0 - smoothstep(0.015, 0.015 + pixel, abs(vAlong - floor(vAlong + 0.5)))) * (1.0 - smoothstep(0.03, 0.15, pixel));
+    // Far off the stones are one grey, or their shades would flicker.
+    stone = mix(stone, 0.5, smoothstep(0.1, 0.5, pixel));
+    diffuseColor.rgb *= (0.8 + 0.3 * stone + 0.14 * (fine.b - 0.5)) * (1.0 - 0.55 * joint);
+  } else if (paintedAs(DITCH)) {
+    // The ariq: silt and water, and concrete lips where the city gives a way across it (uv.x from -1 to -2).
+    float across = -vUv.x - 1.0, soft = fwidth(vUv.x);
+    float wet = smoothstep(0.35, 0.62, broad.r * 0.4 + fine.b * 0.6);
+    vec3 bed = mix(vec3(0.15, 0.13, 0.1) * (0.6 + 0.8 * dice(0.4, vec2(3.0), dx, dy).a), vec3(0.028, 0.05, 0.045), wet);
+    if (across > -0.5) {
+      float inside = 1.0 - smoothstep(0.32 - soft, 0.32 + soft, abs(across - 0.5));
+      // The near wall of the trough lies in shade.
+      bed = mix(vec3(0.36, 0.34, 0.3) * (0.85 + 0.3 * fine.a), bed * (0.45 + 0.55 * smoothstep(0.18, 0.5, across)), inside);
+    }
+    diffuseColor.rgb = bed;
+#endif
   }
 }`;
 
@@ -94,6 +136,15 @@ export function groundDetail(material: THREE.Material) {
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer);
     Object.assign(shader.uniforms, uniforms);
+    // Metres along a wall-like face (a kerb's side), from the way it looks; stands still on flat ground.
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vAlong;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vAlong = abs(normal.y) < 0.5 && length(normal.xz) > 0.5
+          ? dot((modelMatrix * vec4(position, 1.0)).xz, normalize(vec2(-normal.z, normal.x))) : 0.5;`,
+      );
     // Before main: `vColor` is declared by then.
     shader.fragmentShader = shader.fragmentShader
       .replace('void main() {', () => `${HEAD}\nvoid main() {`)
