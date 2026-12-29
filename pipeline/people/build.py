@@ -611,7 +611,7 @@ def hood(source, body_soup, lod):
     return [t[::-1] for t in out_]
 
 
-def apron(source, body_soup, lod, over=()):
+def apron(source, body_soup, lod):
     """A trader's apron, tied at the waist: narrow, over the jacket at the top and along the thighs below."""
     pelvis, knee = source.head['bip Pelvis'].y, source.head['bip L Calf'].y
     waist = source.head['bip Spine'].y
@@ -624,15 +624,6 @@ def apron(source, body_soup, lod, over=()):
     zs = [front(y) + gap for (y, *_), gap in zip(rows, (0.034, 0.034, 0.014, 0.014))]
     for r in (2, 3):
         zs[r] = max(zs[r], zs[r - 1] - 0.035)  # it falls, it does not wrap round under the belly
-    if over:
-        # A jacket fitted round its wearer's clothes may stand farther out than that. The whole upper face is looked
-        # at, not only its corners, and it goes over the jacket.
-        at, lift, top, low = front_of(over), 0.0, rows[0][0], rows[1][0]
-        for k, t in ((k / 8, t) for k in range(9) for t in (-1, -0.5, 0, 0.5, 1)):
-            hit = at(t * (rows[0][1] + (rows[1][1] - rows[0][1]) * k), top + (low - top) * k)
-            if hit is not None:
-                lift = max(lift, hit + 0.006 + 0.055 * abs(t) - (zs[0] + (zs[1] - zs[0]) * k))
-        zs = [z + lift if r < 2 else max(z, zs[1] + lift - 0.035 * (r - 1)) for r, z in enumerate(zs)]
     n = (6, 4, 2)[lod]
 
     def point(r, i):
@@ -1076,12 +1067,11 @@ def main():
                                          kamzul=kamzul(theirs_, soup_, lod))
             # Worn by men and women alike.
             # Under a hat no hair is drawn: it is fitted to the bare head, or it floats.
-            kurtka = jacket(theirs_, soup_, lod)
-            layers |= dict(kurtka=kurtka, palto=palto(theirs_, soup_, lod),
+            layers |= dict(kurtka=jacket(theirs_, soup_, lod), palto=palto(theirs_, soup_, lod),
                            telpak=hat(theirs_, person['bare'][lod], CAP_SEGMENTS[lod]),
                            shapka=hat(theirs_, person['bare'][lod], CAP_SEGMENTS[lod], knit=True),
                            nimcha=vest(theirs_, soup_, lod), xalat=whitecoat(theirs_, soup_, lod),
-                           apron=apron(theirs_, soup_, lod, kurtka), sumka=sumka(theirs_, lod))
+                           apron=apron(theirs_, soup_, lod), sumka=sumka(theirs_, lod))
             things = carried(theirs_, lod, arts)
             layers |= things if body == 'm' else dict(telefon=things['telefon'])
             for layer, g in layers.items():
