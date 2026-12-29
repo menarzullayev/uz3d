@@ -91,10 +91,10 @@ export const joining = (p: Pick<Player, 'guest' | 'adult' | 'undeclared'>, saved
 });
 
 /**
- * A wide quiet side street 1.1 km from the Chorsu dome, straight for half a kilometre with no big road and no traffic
- * light: the newcomer's ride is found straight on and nothing on it makes them wait.
+ * A quiet straight side street 400 m from the Chorsu dome, away from its crossings: few cars come there, and a
+ * newcomer's ride is found straight on.
  */
-const FIRST_SPOT = { x: -3065, z: -838, yaw: 1.479 };
+const FIRST_SPOT = { x: -4061, z: -1952, yaw: -0.658 };
 /** Where a newcomer is put, once the streets are read; none on the prototype. */
 let firstSpot: [number, number, number, number] | undefined;
 let network: ReturnType<typeof roadGraph> | undefined;
