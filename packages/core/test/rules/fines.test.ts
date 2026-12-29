@@ -95,3 +95,17 @@ test('in the game the fine is told, written down, and not forgotten by joining a
   assert.deepEqual(m.hear(1, offend), [{ type: 'fine', kind: 'wrong-way', amount: 0 }]);
   m.play.fine(9, { kind: 'red-light' }, at); // nobody there
 });
+
+test('what was taken before a restart still counts against the day, and not against the next', () => {
+  const book = newBook();
+  openWallet(book, 'p', 1_000_000);
+  const fines = createFines(book);
+  fines.carry('p', FINES.perDay - 5000);
+  assert.equal(fines('p', { kind: 'red-light' }, START, OLD)?.amount, 5000);
+  assert.equal(fines('p', { kind: 'wrong-way' }, START + 1, OLD)?.amount, 0, 'the cap is full');
+  // Coming back without a restart: what is counted here stands, whatever is carried in again.
+  fines.carry('p', 0);
+  fines.carry('p', 1000);
+  assert.equal(fines('p', { kind: 'red-light' }, START + AGAIN, OLD)?.amount, 0);
+  assert.equal(fines('p', { kind: 'red-light' }, START + DAY, OLD)?.amount, FINES['red-light']);
+});
