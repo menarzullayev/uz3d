@@ -2,6 +2,7 @@
 
 import { inOrder } from '@uz3d/core';
 import * as THREE from 'three';
+import { startEffects } from './engine/effects.ts';
 import { createCtx, type Feature, startAll } from './engine/feature.ts';
 import { chooseTier, createStage } from './engine/stage.ts';
 
@@ -46,6 +47,7 @@ const out = document.getElementById('out')!;
 const begun = performance.now();
 const stage = createStage(document.getElementById('view') as HTMLCanvasElement, chooseTier(params));
 const ctx = createCtx(stage, params);
+const effects = startEffects(ctx);
 // Everything counts here, so nothing is late.
 await startAll(
   drawn.map((f) => ({ ...f, late: false })),
@@ -54,6 +56,7 @@ await startAll(
 const frame = (t: number, dt: number) => {
   fly(stage.camera, t);
   for (const f of drawn) f.update?.(dt, ctx);
+  effects.frame(dt);
   stage.render();
   stage.finish();
 };
