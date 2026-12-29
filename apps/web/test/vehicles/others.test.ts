@@ -108,6 +108,10 @@ test('people and strangers are left out, cars stand on their wheels, lamps follo
   assert.equal(lamps.count, 8, 'still closing');
   update(0.5);
   assert.equal(lamps.count, 0);
+  // A player's bus with both on has its hazard lights on: no door opens, and the indicators are drawn.
+  others = [car(9, 'player', 'bus-man', 10, Flag.Left | Flag.Right)];
+  update(2);
+  assert.equal(lamps.count, 4, 'no door leaves, an indicator at each corner');
   player.flags = Flag.Lights;
   // In the small flat city a car stands on the ground, whatever height the server has for it.
   ctx.params.set('world', 'prototype');

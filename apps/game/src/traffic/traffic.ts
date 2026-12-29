@@ -66,6 +66,10 @@ const TURN_DUE = 8;
 /** Cars live between these distances from the nearest player, m. */
 const NEAR = 60,
   FAR = 400;
+/** A car behind a newly come player goes only if no other player is this near to see it go. */
+const WITNESS = 150;
+/** A newly come player's quiet: where they are and face, how far it reaches; `fresh` on the step they are put there. */
+export type Calm = [x: number, z: number, yaw: number, radius: number, fresh: boolean];
 const CELL = 8;
 /** Cells share this many lists (a power of two); strangers in a list are told apart by distance. */
 const LISTS = 1 << 17;
@@ -280,6 +284,7 @@ export class Traffic {
   /** The same by the square of side FAR they touch. */
   private readonly blocks = new Map<string, Start[]>();
   private readonly others: Car[] = [];
+  private calm: Calm[] = [];
   private seed: number;
   /** The server's clock, seconds: what the lights go by. */
   private time = 0;
@@ -663,15 +668,21 @@ export class Traffic {
     this.claims.add(car);
   }
 
-  /** Puts a car on a free piece of road. */
-  private spawn(car: Car) {
+  /** Takes a car off the road; the next step puts it somewhere else. */
+  private lift(car: Car) {
     this.bodies.remove(car);
     this.claims.remove(car);
     this.wants.remove(car);
     car.want.at = [];
     car.claim.at.length = 0;
+    car.body.at.length = 0;
     car.lit = undefined;
     car.on = false;
+  }
+
+  /** Puts a car on a free piece of road. */
+  private spawn(car: Car) {
+    this.lift(car);
     car.life++;
     const players = this.focus(),
       home = players[Math.floor(this.random() * players.length)],
@@ -695,6 +706,7 @@ export class Traffic {
         const near = Math.min(...players.map(([px, pz]) => Math.hypot(px - x, pz - z)));
         // Far enough not to appear before somebody's eyes, near enough to be seen at all: a bus is wherever its line is.
         if (near < NEAR || (!route && near > FAR)) continue;
+        if (!route && this.calm.some(([px, pz, , r]) => Math.hypot(px - x, pz - z) < r + model.length)) continue;
       }
       car.body.radius = this.cover(car, car.odo, car.body.at);
       let free = this.clear(car, car.body.at, car.body.radius);
@@ -824,6 +836,35 @@ export class Traffic {
     }
   }
 
+  /**
+   * Makes the city quiet around newly come players, until the next call: no new car appears there, those there go where
+   * nobody sees them leave (at the start, whoever stands), and the kerb lane is left free. Buses run on: people ride them.
+   */
+  quiet(calm: Calm[]) {
+    this.calm = calm;
+    if (!calm.length) return;
+    const players = this.focus();
+    for (const car of this.cars) {
+      if (!car.on || car.route) continue;
+      const { x, z } = this.pose(car);
+      const goes = calm.some(([px, pz, yaw, radius, fresh]) => {
+        const far = Math.hypot(x - px, z - pz),
+          unmet = fresh && car.speed < 0.5,
+          behind = (x - px) * Math.sin(yaw) + (z - pz) * Math.cos(yaw) < 0;
+        if (far > radius || !(unmet || (behind && far > NEAR))) return false;
+        const seen = unmet ? NEAR : WITNESS;
+        return !players.some(([ox, oz]) => (ox !== px || oz !== pz) && Math.hypot(ox - x, oz - z) < seen);
+      });
+      if (goes) this.lift(car);
+    }
+  }
+
+  private hushed(car: Car) {
+    if (!this.calm.length || car.route) return false;
+    const [x, , z] = this.point(car, car.odo);
+    return this.calm.some(([px, pz, , radius]) => Math.hypot(px - x, pz - z) < radius);
+  }
+
   /** Passes a slower car if the lane beside is free; `to` names the lane for a bus that goes back to the kerb. */
   private overtake(car: Car, to?: number) {
     car.changed = 1; // not again at once, whether it works out or not
@@ -834,6 +875,7 @@ export class Traffic {
     const along = leg.along + car.odo - leg.from;
     for (const lane of to === undefined ? [leg.lane - 1, leg.lane + 1] : [to]) {
       if (lane < 0 || lane >= leg.way.lanes) continue;
+      if (to === undefined && lane === leg.way.lanes - 1 && this.hushed(car)) continue;
       const start = this.roads.cut(leg.way.from, leg.way.length) + along,
         old = this.roads.lane(leg.way, leg.lane, start),
         next = this.roads.lane(leg.way, lane, start);
@@ -967,6 +1009,8 @@ export class Traffic {
       // shortcut: if the kerb lane stays taken as far as the stop, it opens its doors from the lane it is in.
       else if (route && !car.changed && leg.lane < leg.way.lanes - 1 && car.speed > 1 && passes-- > 0)
         this.overtake(car, leg.way.lanes - 1);
+      else if (!car.changed && leg.lane && leg.lane === leg.way.lanes - 1 && car.speed > 1 && this.hushed(car))
+        if (passes-- > 0) this.overtake(car, leg.lane - 1);
 
       while (car.zones[0] && car.odo - model.length > car.zones[0].to) {
         if (car.zones.shift()!.held) this.claim(car);
