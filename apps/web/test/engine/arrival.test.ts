@@ -57,6 +57,23 @@ test('without a place it is where the car stands: no server, or a door before th
   assert.deepEqual(silent.asked, [[90, -90]]);
 });
 
+test('a place told while the ground of another one is coming is waited for too', async () => {
+  const p = page('signed-out');
+  let done = false;
+  const first = p.arrival.first().then(() => (done = true));
+  await soon();
+  p.go(-3700, -1800);
+  p.draw(); // the ground of where the car stood
+  await soon();
+  assert.deepEqual(p.asked, [
+    [90, -90],
+    [-3700, -1800],
+  ]);
+  assert.equal(done, false);
+  p.draw();
+  await first;
+});
+
 test('a player put across the city later sees the loading screen until the ground is there, a corrected one does not', async () => {
   const p = page('off');
   const first = p.arrival.first();

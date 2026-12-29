@@ -3,7 +3,7 @@
 import type { Ctx } from './feature.ts';
 
 /** How long the server may take to say the place, and the ground to come, ms. Then the game goes on as it is. */
-const [WORD, GROUND] = [6000, 12_000];
+const [WORD, GROUND] = [4000, 12_000];
 /** A step this long is an arrival, not a correction, metres. */
 const FAR = 200;
 
@@ -39,8 +39,13 @@ export function createArrival(ctx: Ctx, wait: HTMLElement, pause = { word: WORD,
       // Whoever has to say their age or sign in first is not kept waiting for a place: it comes after the door.
       while (!place && link?.state === 'connecting' && performance.now() < late)
         await Promise.race([new Promise<void>((done) => (told = done)), after(100)]);
-      const { x, z } = place ?? ctx.find('player')?.position ?? { x: 0, z: 0 };
-      await drawn(x, z);
+      let at = place ?? ctx.find('player')?.position ?? { x: 0, z: 0 };
+      await drawn(at.x, at.z);
+      // Told only now, while the ground of another place was coming.
+      while (place && Math.hypot(place.x - at.x, place.z - at.z) >= FAR) {
+        at = place;
+        await drawn(at.x, at.z);
+      }
       open = true;
     },
   };

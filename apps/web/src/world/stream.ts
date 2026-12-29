@@ -223,7 +223,8 @@ export async function startStreaming(ctx: Ctx) {
           const t = { level: 0, ix: ix + i, iz: iz + j };
           if (distance(t, x, z) < NEAR && exists(t)) near.push(t);
         }
-      while (near.some((t) => !loaded.has(tileKey(t)) && !resting(tileKey(t))))
+      const late = clock + RETRY; // the player may go on elsewhere meanwhile, and these never come
+      while (clock < late && near.some((t) => !loaded.has(tileKey(t)) && !resting(tileKey(t))))
         await new Promise((next) => setTimeout(next, 100));
       return;
     }
