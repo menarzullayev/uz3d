@@ -1,10 +1,19 @@
 # People
 
-`build.py` turns fourteen rigged source models into `aktivlar/people/people.glb`: a man and a woman on one 21-bone
-skeleton, three detail levels, clothing layers (doppi, chapan, romol, atlas dress; winter jacket, fur hat, work
-vest and white coat for both bodies) and the baked bone animations. Who wears what is in `apps/web/src/people/looks.ts`.
+The grown-ups are made with the MakeHuman add-on for Blender (MPFB 2, `mh.py`): faces with eyes, brows and lashes,
+hair as its own part (so each has one of two styles, and none under a scarf or a hat), hands with fingers, clothes
+with their folds, three detail levels. The skin takes each person's tone and plain shirts take their colour; jackets
+and suits keep their own. All pictures are one atlas, `aktivlar/people/people-2.ktx2` (`atlas.mjs`).
 
-`children.py` makes boys and girls of about seven and eleven from them: a child's proportions (5.7 and 6.2 heads),
+`build.py` puts them on one 21-bone skeleton with clothing layers (doppi, chapan, romol, atlas dress; winter jacket,
+fur hat, work vest and white coat for both bodies) and baked bone animations, taken from fourteen rigged source
+models. Who wears what is in `apps/web/src/people/looks.ts`.
+
+MPFB is installed in Blender 4.5 as the extension `user_default/mpfb`; its system assets
+(https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip) are
+unpacked into `aktivlar/source/people/mpfb-system-assets/data`.
+
+`children.py` makes boys and girls of about seven and eleven from the source models: a child's proportions (5.7 and 6.2 heads),
 a short round face with eyes, one plain T-shirt, legs in shorts, trousers or bare under a knee-long skirt, a school
 pinafore, trainers, a plain standing pose, and the man's gaits on the short legs.
 

@@ -12,8 +12,9 @@ import { createEstateCard } from './estate.ts';
 import { coach, DRIVE_FIRST, holdsBack, stageOf, TOUCH_STEPS, withoutKeys } from './first.ts';
 import { celebrate } from './pay.ts';
 import { createPassenger, createRemarks } from './remarks.ts';
-import { onRoad, ribbon } from './ribbon.ts';
+import { ARROW_CORNERS, chevrons, onRoad } from './ribbon.ts';
 import { createShopCard } from './shop.ts';
+import { passengerSign } from './sign.ts';
 import { createFriendsCard } from './social.ts';
 import { again, asked, strayed } from './way.ts';
 
@@ -158,14 +159,23 @@ const play: Feature = {
     };
 
     const beam = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false, fog: false });
-    const road = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.7, depthWrite: false });
+    // The way's arrows are not lit, so at night they glow a little by themselves.
+    const road = new THREE.MeshBasicMaterial({
+      transparent: true,
+      opacity: 0.8,
+      depthWrite: false,
+      vertexColors: true,
+      side: THREE.DoubleSide,
+    });
     const marker = new THREE.Group();
     const ring = new THREE.Mesh(new THREE.RingGeometry(JOB.reach - 1.5, JOB.reach, 48), beam);
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.35;
     const post = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 60, 12, 1, true), beam);
     post.position.y = 30;
-    marker.add(ring, post);
+    const sign = passengerSign();
+    sign.position.y = 3;
+    marker.add(ring, post, sign);
     /** Where the second parcel of a delivery waits. */
     const gift = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false, fog: false });
     gift.color.set(0xffc53d);
@@ -174,7 +184,12 @@ const play: Feature = {
     second.children[0].rotation.x = -Math.PI / 2;
     second.children[0].position.y = 0.35;
     second.children[1].position.y = 30;
+    const corners = new THREE.BufferAttribute(new Float32Array(ARROW_CORNERS * 3), 3);
+    const fading = new THREE.BufferAttribute(new Float32Array(ARROW_CORNERS * 4), 4);
     const line = new THREE.Mesh(new THREE.BufferGeometry(), road);
+    line.geometry.setAttribute('position', corners.setUsage(THREE.DynamicDrawUsage));
+    line.geometry.setAttribute('color', fading.setUsage(THREE.DynamicDrawUsage));
+    line.geometry.setDrawRange(0, 0);
     line.frustumCulled = false;
     marker.visible = line.visible = second.visible = false;
     ctx.stage.scene.add(marker, line, second);
@@ -189,6 +204,10 @@ const play: Feature = {
       newcomer ||= goal?.step === 'job';
       panel.dataset.stage = stageOf(goal?.step, on, moved, newcomer);
       marker.visible = line.visible = on || !!guide;
+      // Somebody waiting is shown by their own sign; other places by the column of light.
+      // A parcel sent by taxi has nobody standing there.
+      sign.visible = on && job!.kind === 'taxi' && job!.ride !== 'parcel' && job!.state !== 'picked_up';
+      post.visible = !sign.visible;
       way.hidden = !on && !guide;
       second.visible = on && !!job!.side && !job!.side.taken;
       stop.hidden = on;
@@ -303,8 +322,6 @@ const play: Feature = {
           if (k < 0 || Math.hypot(r[i] - x, r[i + 1] - z) < Math.hypot(r[2 * k] - x, r[2 * k + 1] - z)) k = i / 2;
         second.position.set(x, onRoad(height(x, z), job!.heights?.[k]) ?? here, z);
       }
-      line.geometry.dispose();
-      line.geometry = ribbon(to?.route ?? [], 1.8, height, here, to?.heights);
       layAt = performance.now() + 3000;
     };
 
@@ -477,6 +494,15 @@ const play: Feature = {
       const to = live(job) ? job : guide;
       if (!to || !player) return;
       if (now > layAt) lay();
+      const ground = ctx.find('ground') ?? (() => undefined);
+      const under = ground(player.position.x, player.position.z) ?? player.position.y - 0.6;
+      const [at, rgba] = [corners.array as Float32Array, fading.array as Float32Array];
+      line.geometry.setDrawRange(
+        0,
+        chevrons(to.route ?? [], player.position, now / 1000, ground, under, to.heights, at, rgba),
+      );
+      corners.needsUpdate = fading.needsUpdate = true;
+      sign.position.y = 3 + Math.sin(now / 300) * 0.3;
       const dx = to.target[0] - player.position.x;
       const dz = to.target[1] - player.position.z;
       // Positive yaw turns left on screen, positive CSS rotation turns right.

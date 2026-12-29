@@ -35,7 +35,10 @@ export interface Feature {
    */
   load?(ctx: Ctx): Promise<void>;
   start(ctx: Ctx): Promise<void> | void;
-  /** The first picture does not wait for it, and the game goes on without it when it fails. Nobody may name it in `after`. */
+  /**
+   * The first picture does not wait for it: not even its files are asked for before, for they would share the line with
+   * what one needs to drive. The game goes on without it when it fails. Nobody may name it in `after`.
+   */
   late?: boolean;
   /** Before every frame, once started. dt in seconds, at most 0.1. */
   update?(dt: number, ctx: Ctx): void;
@@ -49,10 +52,7 @@ export async function startAll(features: Feature[], ctx: Ctx): Promise<{ running
   const up = new Set<Feature>();
   const out = { running: [] as Feature[] };
   const started = new Map<string, Promise<void>>();
-  const first: Promise<void>[] = [];
-  for (const f of features) {
-    for (const n of f.after ?? [])
-      if (features.find((g) => g.name === n)?.late) throw new Error(`feature "${f.name}" waits for the late "${n}"`);
+  const begin = (f: Feature) => {
     const own = f.load?.(ctx);
     own?.catch(() => {}); // told below, when its turn comes
     const run = Promise.all((f.after ?? []).map((n) => started.get(n)))
@@ -63,10 +63,14 @@ export async function startAll(features: Feature[], ctx: Ctx): Promise<{ running
         out.running = features.filter((g) => up.has(g));
       });
     started.set(f.name, run);
-    if (f.late) run.catch((e) => console.error(`${f.name} did not start, the game goes on without it:`, e));
-    else first.push(run);
-  }
-  await Promise.all(first);
+    return run;
+  };
+  for (const f of features)
+    for (const n of f.after ?? [])
+      if (features.find((g) => g.name === n)?.late) throw new Error(`feature "${f.name}" waits for the late "${n}"`);
+  await Promise.all(features.filter((f) => !f.late).map(begin));
+  for (const f of features)
+    if (f.late) begin(f).catch((e) => console.error(`${f.name} did not start, the game goes on without it:`, e));
   return out;
 }
 

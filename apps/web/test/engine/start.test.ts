@@ -79,6 +79,19 @@ test('the first picture does not wait for the late ones, and a broken one does n
   assert.match(String(said.mock.calls[0].arguments[0]), /broken/);
 });
 
+test('the files of the late ones do not share the line with what one needs to drive', HANG, async () => {
+  const { log, step, feature, end, settle } = stage();
+  const all = startAll([feature('people', { late: true, load: step('load people') }), feature('city')], ctx);
+  await settle();
+  assert.deepEqual(log, ['city']);
+  await end('city');
+  await all;
+  await settle();
+  assert.deepEqual(log, ['city', 'load people']);
+  await end('load people');
+  await end('people');
+});
+
 test('a needed one that fails is an error, and so is waiting for a late one', HANG, async () => {
   const broken = stage().feature('cars', { load: () => Promise.reject(new Error('no cars')) });
   await assert.rejects(startAll([broken, stage().feature('net', { after: ['cars'] })], ctx), /no cars/);

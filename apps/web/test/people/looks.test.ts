@@ -83,3 +83,15 @@ test('in summer a girl wears a dress, a school pinafore or trousers', () => {
   );
   assert.deepEqual([...worn].sort(), ['', 'skirt', 'skirt+bib']);
 });
+
+test('a grown-up has one of the built outfits and hairstyles; an old man the suit; a child has its own body', () => {
+  for (let seed = 0; seed < 500; seed++) {
+    const look = lookFor(seed, undefined, seed % 2 === 0);
+    assert.ok((look.body === 'm' ? ['', '_b', '_c'] : ['', '_b']).includes(look.outfit!), `seed ${seed}`);
+    assert.ok(['', '_b'].includes(look.hair!), `seed ${seed}`);
+    assert.equal(lookFor(seed, 'elder-man').outfit, '_c');
+    const child = lookFor(seed, seed % 2 === 0 ? 'boy' : 'girl');
+    assert.equal(child.outfit, undefined);
+    assert.equal(child.hair, undefined);
+  }
+});
