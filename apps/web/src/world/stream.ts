@@ -1,5 +1,5 @@
 // Streams the tiles of the city around the camera and provides what driving needs from the logic files.
-import { drawPath, type Layer, type TileId, tileBounds, tileKey } from '@uz3d/core';
+import { drawPath, type Layer, TILE, type TileId, tileBounds, tileKey } from '@uz3d/core';
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -30,7 +30,7 @@ const RETRY = 15;
 /** A request that hangs would hold one of the few places for ever, milliseconds. */
 const TIMEOUT = 20_000;
 /**
- * The first picture waits only for the full-detail tiles this near the start, metres. No other tile is fetched until it
+ * The first picture waits only for the full-detail tiles this near where it is, metres. No other tile is fetched until it
  * is on screen, the coarse stand-ins neither: they are large and would be hidden at once.
  */
 const NEAR = 300;
@@ -94,8 +94,9 @@ export async function startStreaming(ctx: Ctx) {
   let clock = 0;
   let starting = true;
 
-  /** Part of the first picture. */
-  const first = (t: TileId) => t.level === 0 && distance(t, 0, 0) < NEAR;
+  /** Where the first picture is, and whether a tile is part of it. */
+  let focus = { x: 0, z: 0 };
+  const first = (t: TileId) => t.level === 0 && distance(t, focus.x, focus.z) < NEAR;
 
   async function load(t: TileId) {
     const key = tileKey(t);
@@ -190,24 +191,46 @@ export async function startStreaming(ctx: Ctx) {
   }
 
   const start = get(`city/${listed.version}/start.json`).then((r) => r.json() as Promise<Start>);
-  // The first picture waits for the ground around the middle of the city.
-  // shortcut: driving may place the car a few hundred metres away, where detail arrives a moment later.
-  camera.position.set(0, 30, 0);
-  refresh();
-  // The loading screen shows how many of those tiles have come (#wait progress, index.html). A tile that failed counts
-  // too, or the bar would stand still for good. The last tenth is for the models, cars and people that come after.
-  const bar = globalThis.document?.querySelector<HTMLProgressElement>('#wait progress');
-  const left = () => wanted.filter((t) => first(t) && !resting(tileKey(t))).length;
-  const all = left();
-  let share = 0;
-  while (wanted.some((t) => first(t) && !resting(tileKey(t)))) {
-    await Promise.race(coming.values());
+  // The loading screen shows how many of the first tiles have come (#wait progress, index.html). A tile that failed
+  // counts too, or the bar would stand still for good. The last tenth is for the models, cars and people that come after.
+  async function settle(x: number, z: number) {
+    focus = { x, z };
+    camera.position.set(x, 30, z);
     refresh();
-    share = Math.max(share, (0.9 * (all - left())) / all);
-    // nothing has come yet: the bar keeps moving by itself, without a "0%"
-    if (bar && share) bar.value = share;
+    const bar = globalThis.document?.querySelector<HTMLProgressElement>('#wait progress');
+    const left = () => wanted.filter((t) => first(t) && !resting(tileKey(t))).length;
+    const all = left();
+    let share = 0;
+    while (left()) {
+      await Promise.race(coming.values());
+      refresh();
+      share = Math.max(share, (0.9 * (all - left())) / all);
+      // nothing has come yet: the bar keeps moving by itself, without a "0%"
+      if (bar && share) bar.value = share;
+    }
   }
+  // shortcut: without `settleLater` driving may place the car a few hundred metres away, where detail arrives a moment
+  // later.
+  if (!ctx.find('settleLater')) await settle(0, 0);
   const city = startWorld(await start);
+  city.settled = async (x, z) => {
+    if (!starting) {
+      // Once frames are drawn the camera is the player's and the tiles round it come by themselves: only a wait.
+      const [n, ix, iz] = [Math.ceil(NEAR / TILE), Math.floor(x / TILE), Math.floor(z / TILE)];
+      const near: TileId[] = [];
+      for (let i = -n; i <= n; i++)
+        for (let j = -n; j <= n; j++) {
+          const t = { level: 0, ix: ix + i, iz: iz + j };
+          if (distance(t, x, z) < NEAR && exists(t)) near.push(t);
+        }
+      const late = clock + RETRY; // the player may go on elsewhere meanwhile, and these never come
+      while (clock < late && near.some((t) => !loaded.has(tileKey(t)) && !resting(tileKey(t))))
+        await new Promise((next) => setTimeout(next, 100));
+      return;
+    }
+    await settle(x, z);
+    city.stats.tiles = loaded.size;
+  };
   ctx.provide('world', city);
   city.stats.tiles = loaded.size;
   // The cars, people and landmarks of the first picture are still to come: the far tiles and the trees leave them the line.

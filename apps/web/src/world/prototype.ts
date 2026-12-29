@@ -30,6 +30,11 @@ export interface World {
   /** Writes the matrices of all moving objects for time t (seconds). */
   animate(t: number): void;
   stats: Record<string, number>;
+  /**
+   * The ground round (x, z) first: resolves once its full-detail tiles are there. For before the first frame, while the
+   * loading screen is up; nothing else of the city is fetched until `ready`. Only the streamed city has it.
+   */
+  settled?(x: number, z: number): Promise<void>;
   /** For driving: closed outlines, tree trunks and wide streets, all in metres. */
   outlines: number[][];
   trunks: number[];
