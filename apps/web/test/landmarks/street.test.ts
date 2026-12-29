@@ -118,6 +118,19 @@ test('the square round Chorsu stands on the ground of its tile', () => {
   assert.ok(square['prop-bench'].every((s) => s.y === -15));
 });
 
+test('a bulb hangs under every umbrella and roof of the market', () => {
+  const square = furniture([{ x: -3840, z: -1792, tile: tile({ heights: Array.from({ length: 289 }, () => -15) }) }]);
+  const stalls = Object.entries(square)
+    .filter(([code]) => /^(stall-|prop-bazaar-row)/.test(code))
+    .flatMap(([, spots]) => spots);
+  assert.equal(square.bulb.length, stalls.length);
+  assert.equal(stalls.length, 36, 'the mesh holds forty');
+  for (const { x, y, z } of square.bulb) {
+    assert.ok(y > -13 && y < -12.4, 'over the head and under the roof');
+    assert.ok(stalls.some((s) => Math.hypot(s.x - x, s.z - z) < 0.3));
+  }
+});
+
 test('the crossing sign is a small thing with a face', () => {
   const sign = crossingSign();
   sign.computeBoundingBox();

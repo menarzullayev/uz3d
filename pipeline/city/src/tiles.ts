@@ -55,7 +55,7 @@ import { written } from './names.ts';
 import { writeOverview } from './overview.ts';
 import { type Pavilion, pavilions } from './pavilions.ts';
 import { covered, plant, SPECIES, type Tree, treeless } from './plant.ts';
-import { area, centroid } from './shapes.ts';
+import { area, centroid, contains } from './shapes.ts';
 import { hang } from './signs.ts';
 import type { Source } from './sources.ts';
 import { counterWalls, misplaced, STANDS, solids, stands } from './stands.ts';
@@ -405,6 +405,12 @@ export interface StartArea {
   streets: { p: number[]; width: number }[];
 }
 
+/** Whether the packed file of the start takes this tile. */
+const atStart = (t: TileId) => {
+  const { x, z, size } = tileBounds(t);
+  return Math.hypot(Math.max(x, 0, -x - size), Math.max(z, 0, -z - size)) < START;
+};
+
 /**
  * The walls, trunks and streets around the start, in city metres: the client takes this one file instead of over a
  * hundred logic files. Whatever stands in several tiles is taken once.
@@ -414,8 +420,8 @@ export function startArea(tiles: Iterable<[TileId, TileLogic]>): StartArea {
   const seen = new Set<string>();
   const fresh = (id: string) => !seen.has(id) && !!seen.add(id);
   for (const [t, logic] of tiles) {
-    const { x, z, size } = tileBounds(t);
-    if (Math.hypot(Math.max(x, 0, -x - size), Math.max(z, 0, -z - size)) >= START) continue;
+    if (!atStart(t)) continue;
+    const { x, z } = tileBounds(t);
     const moved = (line: number[]) => line.map((v, i) => round(v + (i % 2 ? z : x)));
     for (const b of logic.buildings) if (fresh(b.id)) out.outlines.push(moved(b.outline));
     for (let i = 0; i < logic.posts.length; i += 3) {
@@ -485,6 +491,25 @@ export function replaced(registry: string): Set<string> {
       .flatMap((name) => JSON.parse(fs.readFileSync(path.join(registry, name), 'utf8')).place?.replaces ?? []),
   );
 }
+
+/**
+ * Parts that float over a building a landmark stands in for (an upper floor or a roof that OSM maps by itself): they go
+ * with it, or they would hang over the model.
+ */
+export function floating(landmarks: Set<string>, buildings: Building[]): string[] {
+  const under = buildings.filter((b) => landmarks.has(b.id.split('.')[0]));
+  const outlines = new Set(under.map((b) => b.rings[0].join()));
+  return buildings
+    .filter((b) => {
+      if (!b.from || landmarks.has(b.id.split('.')[0])) return false;
+      const [x, z] = centroid(b.rings[0]);
+      return outlines.has(b.rings[0].join()) || under.some((u) => contains(u.rings, x, z));
+    })
+    .map((b) => b.id);
+}
+
+/** Whether a landmark stands in for this building: for all of it (`r12`), or for one of its pieces (`r12.1`). */
+const standsFor = (landmarks: Set<string>, b: Building) => landmarks.has(b.id) || landmarks.has(b.id.split('.')[0]);
 
 /** Metres from a landmark's edge within which no playground is put. */
 const APART = 60;
@@ -634,9 +659,10 @@ async function main() {
   const spans = drawn.map((r) => extent(r.line));
   const flatSpans = areas.map((a) => extent(a.rings[0]));
   const landmarks = replaced(fileURLToPath(new URL('../../../assets/registry/', import.meta.url)));
-  console.log(`landmarks stand in for ${landmarks.size} buildings`);
   const lost = unknown(landmarks, buildings);
   if (lost.length) throw new Error(`assets/registry replaces buildings the city does not have: ${lost.join(', ')}`);
+  for (const id of floating(landmarks, buildings)) landmarks.add(id);
+  console.log(`landmarks stand in for ${landmarks.size} buildings`);
   const yardPieces = yards(city, places, flat, roads, buildings, metro);
   // No tree, lamp or pole stands before a gate.
   const gated = atGate(yardPieces);
@@ -658,7 +684,7 @@ async function main() {
     buildings: walledIn,
     walls: yardPieces,
     // What is stood against a wall needs the wall drawn: a landmark draws its own.
-    faces: buildings.filter((b) => !landmarks.has(b.id.split('.')[0])),
+    faces: buildings.filter((b) => !standsFor(landmarks, b)),
     areas: [...keeping.areas, ...flat.areas.filter((a) => a.kind === 'pitch').map((a) => a.rings)],
     roofs: canopies.map((b) => b.rings),
     spots: [...keeping.spots, ...[...feet.values()].flat().map(([x, z]): [number, number, number] => [x, z, 0.4])],
@@ -691,7 +717,7 @@ async function main() {
     for (const b of buildings) {
       const size = Math.abs(area(b.rings[0]));
       // `r5.1` is one part of relation r5: the entry names the relation.
-      if (landmarks.has(b.id.split('.')[0]) || !shown(level, size, b.height)) continue;
+      if (standsFor(landmarks, b) || !shown(level, size, b.height)) continue;
       const key = tileKey(tileAt(...centroid(b.rings[0]), level));
       const bucket = byTile.get(key);
       if (bucket) bucket.push(b);
@@ -858,7 +884,7 @@ async function main() {
   // One file for the whole city, outside the index: a client that does not know it, or an older city, has no signs.
   const signs = hang(
     flat.shops ?? [],
-    buildings.filter((b) => !landmarks.has(b.id.split('.')[0]) && b.kind !== 'canopy'),
+    buildings.filter((b) => !standsFor(landmarks, b) && b.kind !== 'canopy'),
     roads.filter((r) => !r.bridge && !r.tunnel).map((r) => r.line),
     (x, z) => meshHeight(grid, 0, x, z),
   );
@@ -921,7 +947,8 @@ async function main() {
       heights: tileHeights(grid, t).map(round),
     });
     write(logicPath(t, aside), JSON.stringify(tile));
-    all.push([t, tile]);
+    // Only those of the start are kept: the logic of the whole city does not fit in memory.
+    if (atStart(t)) all.push([t, tile]);
   }
   const near = startArea(all);
   write(`city/${aside}/start.json`, JSON.stringify(near));

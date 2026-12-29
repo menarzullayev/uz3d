@@ -1,7 +1,8 @@
 // The page in the player's language. Elements name their keys: data-i18n (text), data-i18n-title, -label, -alt, -placeholder.
 import { detectLang, HTML_LANG, isKey, isLang, type Key, type Lang, type Params, translate } from '@uz3d/i18n';
-import type { Feature } from '../engine/feature.ts';
+import type { Ctx, Feature } from '../engine/feature.ts';
 import type { Account } from '../net/account.ts';
+import { opensAtStart, PAID_KEY, PLAYED_KEY, showFront, showroom } from './front.ts';
 import { startHud } from './hud.ts';
 import { memory, type Neighbour, nearby } from './near.ts';
 import { openOnce } from './open.ts';
@@ -57,6 +58,42 @@ globalThis.addEventListener?.(
   true,
 );
 
+/** Set once the game has started: what the menu offers comes from it. */
+let game: Ctx | undefined;
+const settings = () =>
+  void import('./menu.tsx').then((m) => m.openMenu(lang, game?.find('sound'), game?.find('player')?.onFoot === true));
+const heard = phoneStore();
+/** The account's name for the greeting; '' while it is asked for, or when there is none. */
+let name: string | undefined;
+function front(): void {
+  const { level, balance } = heard.get();
+  // a level means the server knows the player: only then is there an account to ask
+  const account = level === undefined ? undefined : game?.find('account');
+  if (account && name === undefined) {
+    name = '';
+    void account.me().then((me) => {
+      name = me?.name ?? '';
+      if (name && menuOpen()) front();
+    });
+  }
+  showFront(
+    lang,
+    () => ({
+      paid: read(PAID_KEY) === '1',
+      modes: game?.find('modes'),
+      garage: game?.find('garage'),
+      me: { name, level, balance },
+    }),
+    settings,
+  );
+}
+// At once, before the city, which loads behind it.
+// (`?.`: a test imports this file with a page of a few elements.)
+if (document.getElementById?.('front') && opensAtStart(location.search, read(PLAYED_KEY), Date.now())) front();
+const menuOpen = () => document.querySelector<HTMLDialogElement>('#front')?.open === true;
+/** Seconds to the next note of when the player was last here. */
+let stamp = 0;
+
 let openSignIn: (() => void) | undefined;
 let signedIn: (() => Account | undefined) | undefined;
 const stopped = notices(
@@ -68,7 +105,6 @@ let hearing = false;
 let hud: ((dt: number) => void) | undefined;
 let watch: ((dt: number) => void) | undefined;
 const met = memory();
-const heard = phoneStore();
 
 const ui: Feature = {
   name: 'ui',
@@ -82,7 +118,27 @@ const ui: Feature = {
     // fetched while it still exists: after a release the server may no longer have this build's files
     ctx.on('ready', () => {
       if (ctx.find('link')?.state !== 'off') void import('./notice.tsx');
+      // the modes and the cars are there by now
+      if (heard.get().level === undefined) name = undefined;
+      if (menuOpen()) front();
     });
+    game = ctx;
+    // Behind the menu the car is the picture, in the hour and the weather there are. A weak phone, and whoever asks
+    // for less motion, gets it still. Set at the drawing, after whoever moves the camera in the frame.
+    const still = ctx.stage.quality.tier === 'low' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const before = ctx.stage.scene.onBeforeRender;
+    ctx.stage.scene.onBeforeRender = function (...drawn) {
+      const player = ctx.find('player');
+      const camera = drawn[2];
+      if (player && camera === ctx.stage.camera && menuOpen()) {
+        const time = still ? 0 : performance.now();
+        const { from, at } = showroom(player.position, player.yaw, ctx.stage.camera.aspect, time);
+        camera.position.set(from.x, from.y, from.z);
+        camera.lookAt(at.x, at.y, at.z);
+        camera.updateMatrixWorld();
+      }
+      before.apply(this, drawn);
+    };
     const account = () => {
       const service = ctx.find('account');
       if (service)
@@ -146,6 +202,8 @@ const ui: Feature = {
     let had: number | undefined;
     heard.listen(() => {
       const { ask, friends, newcomer, balance } = heard.get();
+      if (newcomer === false && balance !== undefined) write(PAID_KEY, '1');
+      if (menuOpen()) front();
       // money that came in makes its pill jump once
       if (
         had !== undefined &&
@@ -179,6 +237,7 @@ const ui: Feature = {
             ctx.find('player')?.onFoot === true,
             ctx.find('account') && account,
             ctx.find('account') && ctx.find('link')?.state === 'in' ? () => near() : undefined,
+            front,
           ),
       );
     const button = document.getElementById('menu')!;
@@ -195,6 +254,10 @@ const ui: Feature = {
     });
   },
   update(dt, ctx) {
+    if ((stamp -= dt) <= 0 && !menuOpen()) {
+      stamp = 10;
+      write(PLAYED_KEY, String(Date.now()));
+    }
     hud?.(dt);
     watch?.(dt);
     const link = ctx.find('link');

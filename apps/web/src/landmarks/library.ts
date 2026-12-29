@@ -6,7 +6,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { sway } from './wind.ts';
 
-/** A phone pays for every leaf it shades: there plants get the cheap material, as `stage.surface` gives. */
+/**
+ * Leaves do not shine. With a highlight, a crown between the eye and a lamp turned grey-white: at that grazing angle
+ * the reflection outshines the dark leaf many times over. The plain material has none, and costs less.
+ */
 export function cheapen(model: Group) {
   model.traverse((node) => {
     const mesh = node as Mesh;
@@ -30,7 +33,7 @@ export function createLibrary(renderer: WebGLRenderer, assets = 'assets/', basis
             o.castShadow = o.receiveShadow = true;
           });
           if (entry.kind === 'plant') {
-            if (tier === 'low') cheapen(scene);
+            cheapen(scene);
             sway(scene, entry.size?.[2] ?? 1);
           }
           return scene;

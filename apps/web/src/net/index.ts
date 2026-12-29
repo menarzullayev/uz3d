@@ -181,7 +181,10 @@ function start(ctx: Ctx) {
   // Another window signed in or out: this one stops, rather than play on as who the player no longer is. A first
   // visit is no change (there was nothing before).
   addEventListener('storage', (e) => {
-    if (e.key !== KEY || e.oldValue === null || !ADDRESS || state === 'old') return;
+    if (e.key !== KEY || e.oldValue === null) return;
+    // a friend's link agreed to here was agreed to by who was playing then
+    link.done();
+    if (!ADDRESS || state === 'old') return;
     hangUp();
     state = 'elsewhere';
   });
@@ -196,6 +199,7 @@ function start(ctx: Ctx) {
           telegram: import.meta.env.VITE_TELEGRAM_CLIENT_ID,
         },
         changed: restart,
+        forget: link.done,
       }),
     );
   }

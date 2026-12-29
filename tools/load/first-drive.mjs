@@ -1,4 +1,4 @@
-// From opening the page to driving: the seconds, and every file fetched on the way (S02). The client is built from
+// From opening the page to driving, through the main menu's "Play": the seconds, and every file fetched on the way (S02). The client is built from
 // this checkout and served through a stand-in for the web server, which packs what Caddy packs and can be as slow as a
 // phone's network. The phone is this computer with a phone's window and a processor four times slower: not a phone.
 //   python tools/gpu.py "who: first drive" -- node tools/load/first-drive.mjs [--runs phone-4g,phone,pc-4g,pc]
@@ -132,17 +132,26 @@ async function measure() {
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: run.cpu });
       const started = performance.now();
       await page.goto(`http://127.0.0.1:${server.address().port}/?tier=${run.tier}`, { waitUntil: 'commit' });
-      // Ready, or the page's own words that it failed. Before the page is parsed there is no #wait at all.
-      const state = await page.waitForFunction(
-        () => {
-          const wait = document.getElementById('wait');
-          return wait?.hidden ? 'ready' : wait?.textContent && wait.textContent === wait.dataset.failed && 'failed';
-        },
-        undefined,
-        { timeout: 600_000 },
-      );
-      if ((await state.jsonValue()) !== 'ready')
-        throw new Error(`${name}: the game did not start: ${errors.join('; ')}`);
+      // The main menu, ready, or the page's own words that it failed. Before the page is parsed there is no #wait at all.
+      const state = async () => {
+        const seen = await page.waitForFunction(
+          () => {
+            if (document.querySelector('#front[open]')) return 'menu';
+            const wait = document.getElementById('wait');
+            return wait?.hidden ? 'ready' : wait?.textContent && wait.textContent === wait.dataset.failed && 'failed';
+          },
+          undefined,
+          { timeout: 600_000 },
+        );
+        return seen.jsonValue();
+      };
+      let now = await state();
+      // the menu lies over the game while it loads: "Play" is pressed as soon as it is there
+      if (now === 'menu') {
+        await page.click('#front-play', { timeout: 600_000 });
+        now = await state();
+      }
+      if (now !== 'ready') throw new Error(`${name}: the game did not start (${now}): ${errors.join('; ')}`);
       // two frames: the first one after the wait screen goes may still be building its shaders
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
       const ready = performance.now();

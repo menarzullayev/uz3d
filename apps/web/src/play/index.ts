@@ -153,6 +153,7 @@ const play: Feature = {
     let began: { x: number; z: number } | undefined;
     let moved = 0;
     let deadline = 0;
+    let hotUntil = 0;
     /** When the car on the first ride was last moving. */
     let stoodAt = 0;
     const jam = createJam();
@@ -238,14 +239,16 @@ const play: Feature = {
         return t(`play.${j.ride === 'parcel' ? 'delivery' : j.kind}.${j.why ?? 'cancelled'}`);
       }
       let note = j.fragile ? ` ${t('play.condition', { condition: j.condition ?? 100 })}` : '';
+      if (j.food && j.state === 'picked_up') note = ` ${t('play.food.warmth', { condition: j.condition ?? 100 })}`;
       if (j.stops && j.state !== 'done') note += ` ${t('play.stop', { stop: j.stop ?? 1, stops: j.stops })}`;
       if (j.passengers) note += ` ${t('play.passengers', { passengers: j.passengers })}`;
       if (j.fuel) note += ` ${t('play.fuel', { fuel: j.fuel })}`;
       if (j.side && j.state === 'picked_up')
         note += ` ${t(j.side.taken ? 'play.parcel.taken' : 'play.parcel.side', { fare: j.side.fare })}`;
       // A parcel sent by taxi has nobody to pick up or set down.
-      const things = j.ride === 'parcel' && j.state !== 'offered' ? '.parcel' : '';
-      const kind = j.ride ? `${t(`play.ride.${j.ride}`)} · ` : '';
+      const things = j.food ? '.food' : j.ride === 'parcel' && j.state !== 'offered' ? '.parcel' : '';
+      const named = j.food ? `play.food.${j.food}` : j.ride ? `play.ride.${j.ride}` : '';
+      const kind = named ? `${t(named)} · ` : '';
       if (j.state !== 'done') return kind + t(`play.${j.kind}.${j.state}${things}`, { fare: j.fare }) + note;
       // Every number is passed: a translation takes the ones its sentence uses.
       const paid = { fare: j.fare, earned: j.earned ?? 0, tip: j.tip ?? 0 };
@@ -339,6 +342,7 @@ const play: Feature = {
       else guide = wanted = undefined;
       fadeAt = performance.now() + 8000;
       deadline = performance.now() + (job?.secondsLeft ?? 0) * 1000;
+      hotUntil = performance.now() + (job?.hot ?? 0) * 1000;
       if (job) {
         beam.color.set(job.state === 'picked_up' ? 0x3fd07a : 0xffc53d);
         road.color.copy(beam.color);
@@ -549,10 +553,15 @@ const play: Feature = {
         const sentence = said ? t(`play.first.${said}${said === 'gas' && touch ? '.touch' : ''}`) : describe(job!);
         if (text.textContent !== sentence) text.textContent = sentence;
       }
-      deadline += jam(player.position.x, player.position.z, now, player.onFoot ? undefined : job!.pace);
+      const held = jam(player.position.x, player.position.z, now, player.onFoot ? undefined : job!.pace);
+      deadline += held;
+      // The meal does not cool in a jam either.
+      if (hotUntil > now) hotUntil += held;
       // A first job has no limit, and no clock to look at.
+      // How long the meal stays hot stands beside the time left.
+      const hot = hotUntil > now ? ` ♨ ${clock(Math.ceil((hotUntil - now) / 1000))}` : '';
       left.textContent =
-        job!.secondsLeft === undefined ? '' : `⏳ ${clock(Math.max(0, Math.ceil((deadline - now) / 1000)))}`;
+        job!.secondsLeft === undefined ? hot : `⏳ ${clock(Math.max(0, Math.ceil((deadline - now) / 1000)))}${hot}`;
     };
   },
   update(dt) {

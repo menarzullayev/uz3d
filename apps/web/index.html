@@ -70,6 +70,21 @@
   <p id="street" role="status"></p>
   <p id="clock" hidden><span id="sky" role="img"></span><span data-i18n="hud.clock">Şahar vaqti</span> <time></time></p>
   <p id="renewed" role="status"></p>
+  <dialog id="front" aria-labelledby="front-name">
+    <h1 id="front-name" data-i18n="app.name">UzLife</h1>
+    <p data-i18n="app.tagline">Brauzerdagi jonli Toşkent</p>
+    <p id="front-hello" hidden></p>
+    <button type="button" id="front-play" class="uz-btn uz-btn--primary" autofocus data-i18n="front.play">Öynaş</button>
+    <fieldset id="front-modes" data-i18n-label="front.modes" aria-label="Rejimlar" hidden></fieldset>
+    <label id="front-garage" class="uz-field" hidden><span data-i18n="front.car">Maşina</span><select></select></label>
+    <div id="front-foot">
+      <button type="button" id="front-settings" class="uz-btn" data-i18n="front.settings" hidden>Sozlamalar</button>
+      <details id="front-langs">
+        <summary class="uz-btn"></summary>
+        <div id="front-lang"></div>
+      </details>
+    </div>
+  </dialog>
   <div id="wait" data-i18n-failed="load.failed" data-failed="Yuklab bölmadi. Internetni tekşirib, sahifani yangilang.">
     <img src="/favicon.svg" alt="" width="72" height="72">
     <p class="uz-brand" data-i18n="app.name">UzLife</p>

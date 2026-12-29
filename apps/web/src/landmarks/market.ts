@@ -214,3 +214,20 @@ const LAYOUT: [string, number, number, number][] = [
 ];
 
 export const MARKET = LAYOUT.map(([code, x, z, yaw]) => ({ code, x: CENTRE.x + x, z: CENTRE.z + z, yaw }));
+
+/** One bulb under every umbrella and roof, `up` metres over the ground: a row's on its ridge's cord, a stall's before its pole. */
+export const bulbs = (things: { code: string; x: number; z: number; yaw: number }[]) =>
+  things.flatMap(({ code, x, z, yaw }) => {
+    const row = code.startsWith('prop-bazaar-row');
+    if (!row && !code.startsWith('stall-')) return [];
+    const ahead = row ? 0 : 0.25;
+    return [{ code: 'bulb', x: x + Math.sin(yaw) * ahead, z: z + Math.cos(yaw) * ahead, yaw, up: row ? 2.45 : 2.1 }];
+  });
+
+/** A glass bulb with half a metre of cord above it. Its middle is the origin. */
+export function bulb() {
+  return merged([
+    paint(new THREE.IcosahedronGeometry(0.07, 1), '#ffd9a0'),
+    paint(new THREE.CylinderGeometry(0.006, 0.006, 0.44, 3).translate(0, 0.28, 0), '#222222'),
+  ]);
+}

@@ -33,13 +33,12 @@ export const FINES = {
 } as const;
 
 export function createFines(book: Book) {
-  // shortcut: counted in memory, so a restart opens the day's cap again; count the stored rows if that ever matters.
   const records = new Map<string, { day: number; paid: number; last: Partial<Record<FineKind, number>> }>();
   /**
    * Nothing when there is nothing to say: not the driver's doing, a trifle, or the same offence as a moment ago.
    * `amount` 0 when nothing is taken, with `hint` when that is because the player is new.
    */
-  return (player: string, { kind, speed = 0, limit, pushed }: Offence, now: number, xp: number) => {
+  const fine = (player: string, { kind, speed = 0, limit, pushed }: Offence, now: number, xp: number) => {
     if (pushed || (kind === 'speed' && !(limit && speed > limit * (1 + FINES.over)))) return;
     const day = tashkentDay(now);
     let record = records.get(player);
@@ -54,4 +53,14 @@ export function createFines(book: Book) {
     record.paid += amount;
     return { amount, rows: posted.rows.filter((r) => !isWorld(r.account)) };
   };
+  return Object.assign(fine, {
+    /**
+     * What the store says fines had taken on the day of `at`, so that a restarted server does not open the day's cap
+     * again. What is already counted here stands.
+     */
+    carry(player: string, { amount, at }: { amount: number; at: number }) {
+      const day = tashkentDay(at);
+      if (amount > 0 && records.get(player)?.day !== day) records.set(player, { day, paid: amount, last: {} });
+    },
+  });
 }

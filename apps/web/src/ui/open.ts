@@ -2,7 +2,7 @@
 let fetching = false;
 
 export async function openOnce<T>(fetch: () => Promise<T>, open: (loaded: T) => void): Promise<void> {
-  if (fetching || document.querySelector('dialog[open]')) return;
+  if (fetching || document.querySelector('dialog[open]:not(#front)')) return;
   fetching = true;
   try {
     open(await fetch());
