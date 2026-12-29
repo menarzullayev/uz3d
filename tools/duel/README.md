@@ -30,8 +30,9 @@ Draws where the branch left `origin/main` and then the branch (committed work on
 `sheet.jpg` with both side by side, their draw calls, frame rate and megabytes.
 
 `--traffic 200` runs the checkout's game server too, so that the streets have cars and people: real time, a new page for
-each picture, the first frame taken. It needs the built city (`GAME_ROADS` comes from the assets). `--hud` adds the screen
-as a player sees it, controls and all, on a computer and on a phone held both ways. A `section` in `rivals.json` keeps
+each picture, the first frame taken. It needs the built city (`GAME_ROADS` comes from the assets). Those pictures have no job,
+so no marker or arrows. `--hud` takes instead the screen as a player sees it, controls and all, on a computer and on a
+phone held both ways. With `--out` of an earlier run they stand beside its pictures. A `section` in `rivals.json` keeps
 such pairs apart on the page and counts them by themselves.
 
 ## The blind choice

@@ -6,7 +6,8 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { assetsDir } from '../home.mjs';
 
-export async function startGame(root, traffic) {
+/** Without `play` there is no job: no marker and no arrows in the streets, which would tell whose picture it is. */
+export async function startGame(root, traffic, play) {
   const saves = fs.mkdtempSync(path.join(os.tmpdir(), 'uz3d-duel-game-'));
   // no database, no tickets, no weather from outside: the sky of the pictures is the page's own
   delete process.env.DATABASE_URL;
@@ -33,7 +34,10 @@ export async function startGame(root, traffic) {
     tiles: cityVersion(assets, console.error),
     spawn: [0, 0, 0, 0],
     ground,
-    features: [...(await findFeatures()), { name: 'duel', spawn: async () => start }],
+    features: [
+      ...(await findFeatures()).filter((f) => play || f.name !== 'play'),
+      { name: 'duel', spawn: async () => start },
+    ],
   });
   return {
     url: `ws://127.0.0.1:${server.port}/ws`,

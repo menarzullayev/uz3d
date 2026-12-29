@@ -2,8 +2,8 @@
 // frame rate and megabytes. See README.md.
 //   python tools/gpu.py "duel" -- node tools/duel/duel.mjs [--branch <name> | --root <checkout>]
 //     [--tier ultra] [--views a,b] [--hours day] [--traffic 200]
-// With --traffic the checkout's game server runs too: cars and people, real time, one new page a picture. `--hud` adds
-// the screen as a player sees it, controls and all (hud-pc.day, hud-pc.night, hud-wide.day, hud-tall.day).
+// With --traffic the checkout's game server runs too: cars and people, real time, one new page a picture. `--hud` takes
+// instead the screen as a player sees it, controls and all (hud-pc.day, hud-pc.night, hud-wide.day, hud-tall.day).
 import { execFileSync, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -37,10 +37,12 @@ const pick = (asked, all) => {
   if (unknown.length) throw new Error(`unknown: ${unknown.join(', ')}. There are: ${all.join(', ')}`);
   return names;
 };
-const views = pick(
-  args.views,
-  spec.views.map((v) => v.id),
-).map((id) => spec.views.find((v) => v.id === id));
+const views = args.hud
+  ? []
+  : pick(
+      args.views,
+      spec.views.map((v) => v.id),
+    ).map((id) => spec.views.find((v) => v.id === id));
 const hours = pick(args.hours, Object.keys(spec.hours));
 const stamp = new Date().toISOString().slice(0, 19).replaceAll(':', '').replace('T', '-');
 const out = path.resolve(args.out ?? path.join(home(), 'sinovlar/duel', stamp));
@@ -49,7 +51,9 @@ fs.mkdirSync(out, { recursive: true });
 // The real city, also for a checkout that does not stand inside the main folder.
 process.env.UZ3D_ASSETS = assetsDir();
 const [width, height] = spec.size;
-const address = (hour) => `?debug&world=tiles&tier=${args.tier}&hour=${spec.hours[hour]}`;
+// a server has its own weather: one field named holds the sky fair, as it is without a server
+const address = (hour) =>
+  `?debug&world=tiles&tier=${args.tier}&hour=${spec.hours[hour]}${args.traffic ? '&weather=rain:0' : ''}`;
 /** A game server is not part of the pictures: the client says so in the console and goes on alone. */
 const EXPECTED = /WebSocket|\/ws\b|ERR_CONNECTION/;
 
@@ -184,15 +188,16 @@ async function screens(at, game, out, problems) {
   // The windows have the shape of the pictures they stand beside: controls cut off a side would not be the screen.
   const computer = (width, height) => ({ viewport: { width, height } });
   const phone = (name, width, height) => ({ ...devices[name], viewport: { width, height } });
-  for (const [name, hour, tier, window] of [
-    ['hud-pc.day', 'day', args.tier, computer(1038, 961)],
-    ['hud-pc.night', 'night', args.tier, computer(1280, 720)],
-    ['hud-wide.day', 'day', 'low', phone('Pixel 7 landscape', 852, 393)],
-    ['hud-tall.day', 'day', 'low', phone('Pixel 7', 393, 852)],
+  // The language is that of the picture each one stands beside, or the words alone would say whose is whose.
+  for (const [name, hour, lang, tier, window] of [
+    ['hud-pc.day', 'day', 'ru', args.tier, computer(1038, 961)],
+    ['hud-pc.night', 'night', 'uz', args.tier, computer(1280, 720)],
+    ['hud-wide.day', 'day', 'ru', 'low', phone('Pixel 7 landscape', 852, 393)],
+    ['hud-tall.day', 'day', 'uz', 'low', phone('Pixel 7', 393, 852)],
   ]) {
     const { car } = spec.views[0];
     game.at(car);
-    const url = address(hour).replace(`tier=${args.tier}`, `tier=${tier}`);
+    const url = `${address(hour).replace(`tier=${args.tier}`, `tier=${tier}`)}&lang=${lang}`;
     const { page, check, settle, close } = await open(at, url, window, EXPECTED);
     try {
       await check(async () => {
@@ -220,7 +225,7 @@ async function draw(root, out) {
   const started = performance.now();
   try {
     if (args.traffic) {
-      game = await startGame(root, Number(args.traffic));
+      game = await startGame(root, Number(args.traffic), args.hud);
       // the address is fixed when the client is built
       process.env.VITE_GAME_URL = game.url;
     }
@@ -314,12 +319,16 @@ async function draw(root, out) {
     await web?.close();
     await game?.stop();
     fs.rmSync(built, { recursive: true, force: true });
-    fs.writeFileSync(path.join(out, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
+    fs.writeFileSync(
+      path.join(out, args.hud ? 'report-hud.json' : 'report.json'),
+      `${JSON.stringify(report, null, 2)}\n`,
+    );
   }
   console.log(out);
   console.log(JSON.stringify({ card: report.card, megabytes: report.megabytes, fps: report.fps }));
   for (const p of report.problems) console.log(`PROBLEM ${p.slice(0, 600)}`);
-  if (Object.keys(report.views).length < views.length * hours.length) process.exitCode = 1;
+  if (Object.keys(report.views).length < views.length * hours.length || (args.hud && report.problems.length))
+    process.exitCode = 1;
   return report;
 }
 
