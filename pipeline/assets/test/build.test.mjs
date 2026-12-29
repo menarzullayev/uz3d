@@ -273,7 +273,7 @@ test('a tree on the phone is solid: opaque, one-sided, lit from outside, and wit
     const spec = loadSpecs()[code];
     const entry = await buildAsset(code, spec, out);
     for (const [level, file] of entry.files.low.entries()) {
-      assert.match(file.path, new RegExp(`solid-${level}\\.glb$`));
+      assert.match(file.path, new RegExp(`solid2-${level}\\.glb$`));
       assert.ok(file.triangles <= spec.budget[level], `${code} ${level}: ${file.triangles}`);
       const [material] = (await io.read(path.join(out.assets, file.path))).getRoot().listMaterials();
       assert.deepEqual([material.getAlphaMode(), material.getDoubleSided()], ['OPAQUE', false]);
@@ -394,4 +394,30 @@ test('every spec has a registry entry that keeps its budgets', () => {
         assert.ok(f.triangles <= limits(s, tier, level).triangles, `${code} ${tier}/${level}: ${f.triangles}`);
     }
   }
+});
+
+test("a phone's far crown is closed: no street sees into it", async () => {
+  const { phone } = await import('../make/tree.mjs');
+  const doc = await phone(null, 2, { species: 'chinar' });
+  const prim = doc.getRoot().listMeshes()[0].listPrimitives()[0];
+  const at = prim.getAttribute('POSITION');
+  const uv = prim.getAttribute('TEXCOORD_0');
+  const index = prim.getIndices().getArray();
+  const edges = new Map();
+  for (let i = 0; i < index.length; i += 3) {
+    // Bark is the right hand quarter of the picture: the trunk is not the crown.
+    if (uv.getElement(index[i], [])[0] >= 0.75) continue;
+    const p = [0, 1, 2].map((k) =>
+      at
+        .getElement(index[i + k], [])
+        .map((v) => v.toFixed(2))
+        .join(),
+    );
+    for (let k = 0; k < 3; k++) {
+      const edge = [p[k], p[(k + 1) % 3]].sort().join(' ');
+      edges.set(edge, (edges.get(edge) ?? 0) + 1);
+    }
+  }
+  assert.equal(edges.size, 27, 'eighteen faces');
+  for (const n of edges.values()) assert.equal(n, 2);
 });

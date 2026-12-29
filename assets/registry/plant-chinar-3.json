@@ -9,22 +9,22 @@
   "files": {
     "low": [
       {
-        "path": "plants/plant-chinar-3/solid-0.glb",
-        "bytes": 112868,
-        "sha256": "104e282c6ca543a1dfc5fc3c2f2bfe18f2293e8302df72df22cc4efdea4bf2de",
+        "path": "plants/plant-chinar-3/solid2-0.glb",
+        "bytes": 112940,
+        "sha256": "9519147513ab0caf9a3e57fdcedd2d000454ebcdc384431222b934d90a3fc6e0",
         "triangles": 776
       },
       {
-        "path": "plants/plant-chinar-3/solid-1.glb",
-        "bytes": 41228,
-        "sha256": "0adae4bb819e52e7826f7a0ee8d161bb1f0a111d7f08c45dfc21a38be1c71221",
+        "path": "plants/plant-chinar-3/solid2-1.glb",
+        "bytes": 41244,
+        "sha256": "080a78cbd064ab344338cde8fab498062001c05ae96811474da00bb891a46737",
         "triangles": 116
       },
       {
-        "path": "plants/plant-chinar-3/solid-2.glb",
-        "bytes": 17372,
-        "sha256": "a5f1e7f753530ebefdf1f2a7dfd937afc23936805a076a39e468393ef0c8b3fc",
-        "triangles": 22
+        "path": "plants/plant-chinar-3/solid2-2.glb",
+        "bytes": 17440,
+        "sha256": "1ab16ac95dd51883d28d3f463d83371766bc2139980afd29afe1a37ef26eceb6",
+        "triangles": 21
       }
     ],
     "mid": [
