@@ -44,6 +44,8 @@ export interface Body extends Seen {
   ack: number;
   /** Time of the last accepted movement, ms. */
   moved: number;
+  /** The server has stood it somewhere: no metres have been saved up for the time before what it says next. */
+  still?: boolean;
   refused: number;
   /** Store of metres that may still be moved, along the ground and up or down; `filled` is when it was last topped up. */
   metres: number;
@@ -120,6 +122,11 @@ export class World {
       b.held = b.car = undefined;
     }
     this.drop(id);
+  }
+
+  /** Puts a body where the server wants it. What the client claims from where it was is then too far to be taken. */
+  put(b: Body, at: Place) {
+    Object.assign(b, { x: at.x, y: at.y, z: at.z, yaw: at.yaw, speed: 0, metres: 0, climb: 0, still: true });
   }
 
   /** Lets a carried body down where it was to be let down. */
@@ -200,8 +207,9 @@ export class World {
     this.useDoor(b, (m.flags & Flag.OnFoot) !== 0, now);
     b.flags = b.car ? m.flags | Flag.OnFoot : m.flags & ~Flag.OnFoot;
     const top = b.car ? TOP_WALK : TOP_SPEED;
-    const seconds = Math.max(0, (now - b.filled) / 1000);
+    const seconds = b.still ? 0 : Math.max(0, (now - b.filled) / 1000);
     b.filled = now;
+    b.still = false;
     b.metres = Math.min(top * BANK, b.metres + top * seconds);
     b.climb = Math.min(TOP_CLIMB * BANK, b.climb + TOP_CLIMB * seconds);
     const step = Math.hypot(m.x - b.x, m.z - b.z);

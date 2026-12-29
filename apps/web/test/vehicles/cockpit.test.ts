@@ -5,10 +5,13 @@ import { VEHICLES } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
 import { cowlOf, createCockpit, eyeOf, headerOf, type Ride } from '../../src/vehicles/cockpit.ts';
 import type { Behind } from '../../src/vehicles/mirror.ts';
+import { clock, drawGauges } from '../../src/vehicles/salon.ts';
 
 const sizeOf = ([length, width, height]: readonly number[]) => ({ length, width, height });
 const cobalt = sizeOf(VEHICLES.cobalt.size);
 const ride = (changes: Partial<Ride> = {}): Ride => ({
+  kind: 'cobalt',
+  hour: 12,
   steer: 0,
   speed: 0,
   dt: 1 / 60,
@@ -20,7 +23,7 @@ const ride = (changes: Partial<Ride> = {}): Ride => ({
 
 /** A renderer that only notes what it is asked. */
 function renderer() {
-  const pictures: { from: number | undefined; shadows: boolean; cabin: boolean }[] = [],
+  const pictures: { wide: number | undefined; from: number | undefined; shadows: boolean; cabin: boolean }[] = [],
     compiled: { what: THREE.Object3D; offScreen: boolean }[] = [];
   let target: THREE.WebGLRenderTarget | null = null;
   const fake = {
@@ -30,6 +33,7 @@ function renderer() {
     },
     render(scene: THREE.Scene) {
       pictures.push({
+        wide: target?.width,
         from: target?.viewport.x,
         shadows: fake.shadowMap.autoUpdate,
         cabin: scene.getObjectByName('cockpit')?.visible ?? true,
@@ -91,14 +95,14 @@ test('the head takes a third of the pitch, smoothly, and no roll; a steady view 
     return { climb: to.y / Math.hypot(to.x, to.z), lean: right.y };
   };
   cockpit.drive(tilted, cobalt, camera, ride());
-  assert.ok(Math.abs(seen().climb - (Math.tan(0.1) - 0.13)) < 1e-6, `${seen().climb}`);
+  assert.ok(Math.abs(seen().climb - (Math.tan(0.1) - 0.17)) < 1e-6, `${seen().climb}`);
   assert.ok(Math.abs(seen().lean) < 1e-9);
   // the road levels out: the head follows in a while, not at once
   cockpit.drive(flat, cobalt, camera, ride({ dt: 0.1 }));
   const climb = seen().climb;
-  assert.ok(climb < Math.tan(0.1) - 0.13 - 0.02 && climb > -0.13 + 0.02, `${climb}`);
+  assert.ok(climb < Math.tan(0.1) - 0.17 - 0.02 && climb > -0.17 + 0.02, `${climb}`);
   cockpit.drive(tilted, cobalt, camera, ride({ steady: true }));
-  assert.ok(Math.abs(seen().climb + 0.13) < 1e-6, `${seen().climb}`);
+  assert.ok(Math.abs(seen().climb + 0.17) < 1e-6, `${seen().climb}`);
 });
 
 test('getting out leaves the cabin and the wide view behind', () => {
@@ -129,7 +133,7 @@ test('a weak phone draws nothing twice: dark glass with the cars behind and thei
   assert.equal(pictures.length, 0);
   const shapes = cockpit.group.getObjectByName('mirror')?.children.find((o) => o instanceof THREE.InstancedMesh);
   assert.ok(shapes instanceof THREE.InstancedMesh);
-  assert.equal(shapes.count, 1 + 2 * 3, 'the road, then a body and two lamps a car');
+  assert.equal(shapes.count, 2 + 2 * 3, 'the sky and the road, then a body and two lamps a car');
   const M = new THREE.Matrix4(),
     colour = new THREE.Color();
   const shape = (i: number) => {
@@ -138,23 +142,32 @@ test('a weak phone draws nothing twice: dark glass with the cars behind and thei
     return { x: M.elements[12], width: M.elements[0], colour: colour.getHex() };
   };
   // the farther first, the nearer over it; the driver's left is the mirror's +x
-  assert.ok(shape(1).x < 0 && shape(4).x > 0, `${shape(1).x} ${shape(4).x}`);
-  assert.ok(shape(4).width > shape(1).width, 'near looks large');
+  assert.ok(shape(2).x < 0 && shape(5).x > 0, `${shape(2).x} ${shape(5).x}`);
+  assert.ok(shape(5).width > shape(2).width, 'near looks large');
   assert.equal(camera.userData.lookBack, undefined, 'no trees are asked for behind');
-  assert.equal(shape(5).colour, 0xfff4cc);
-  assert.equal(shape(2).colour, 0xd5dae2);
+  assert.equal(shape(6).colour, 0xfff4cc);
+  assert.equal(shape(3).colour, 0xd5dae2);
   for (let i = 0; i < shapes.count; i++) assert.ok(Math.abs(shape(i).x) + shape(i).width / 2 <= 0.125 + 1e-9);
 });
 
-test('elsewhere the real picture is drawn a strip a frame, without the cabin and without new shadows', () => {
+test('elsewhere the real pictures are drawn a piece a frame, without the cabin and without new shadows', () => {
   const scene = new THREE.Scene(),
     { fake, webgl, pictures } = renderer(),
     cockpit = createCockpit(scene, webgl, false),
     camera = new THREE.PerspectiveCamera();
-  for (let i = 0; i < 5; i++) cockpit.drive(new THREE.Matrix4(), cobalt, camera, ride());
+  for (let i = 0; i < 7; i++) cockpit.drive(new THREE.Matrix4(), cobalt, camera, ride());
+  // the middle mirror a strip at a time, each side mirror whole in between
   assert.deepEqual(
-    pictures.map((p) => p.from),
-    [0, 64, 128, 192, 0],
+    pictures.map((p) => [p.wide, p.from]),
+    [
+      [256, 0],
+      [256, 64],
+      [144, 0],
+      [256, 128],
+      [256, 192],
+      [144, 0],
+      [256, 0],
+    ],
   );
   assert.ok(pictures.every((p) => !p.shadows && !p.cabin));
   assert.equal(fake.shadowMap.autoUpdate, true);
@@ -194,4 +207,39 @@ test('the mirror and the dial are on the screen of every vehicle, held upright o
         assert.ok(Math.abs(seen.x) < 1 && Math.abs(seen.y) < 1, `${kind} ${name} ${aspect}: ${seen.x} ${seen.y}`);
       }
     }
+});
+
+test('the instruments tell the speed, the gear and the city hour, and the needles move with them', () => {
+  const words: string[] = [];
+  const context = new Proxy({} as Record<string, unknown>, {
+    get: (held, key) => (key === 'fillText' ? (word: string) => words.push(word) : (held[key as string] ?? (() => {}))),
+  }) as unknown as CanvasRenderingContext2D;
+  drawGauges(context, { kmh: 63, gear: 3, hour: 18 + 40 / 60 + 1e-9 });
+  for (const word of ['63', '3', '18:40', '200', '8']) assert.ok(words.includes(word), word);
+  assert.equal(clock(0), '00:00');
+  assert.equal(clock(24), '00:00');
+
+  const cockpit = createCockpit(new THREE.Scene(), renderer().webgl, true),
+    camera = new THREE.PerspectiveCamera();
+  const needle = (name: string) => cockpit.group.getObjectByName(name)?.rotation.z ?? Number.NaN;
+  cockpit.drive(new THREE.Matrix4(), cobalt, camera, ride());
+  const still = [needle('speed'), needle('turns')];
+  cockpit.drive(new THREE.Matrix4(), cobalt, camera, ride({ speed: 100 / 3.6 }));
+  // clockwise: half the scale is straight up
+  assert.ok(Math.abs(needle('speed') - Math.PI / 2) < 1e-6, `${needle('speed')}`);
+  assert.ok(needle('speed') < still[0] && needle('turns') < still[1]);
+});
+
+test('the Cobalt has its side mirrors in view of a wide screen; a car whose mirrors are not measured has none', () => {
+  const scene = new THREE.Scene(),
+    cockpit = createCockpit(scene, renderer().webgl, false),
+    camera = new THREE.PerspectiveCamera(68, 812 / 375);
+  cockpit.drive(new THREE.Matrix4(), cobalt, camera, ride());
+  camera.updateMatrixWorld();
+  scene.updateMatrixWorld(true);
+  const left = cockpit.group.getObjectByName('mirror-left') as THREE.Object3D;
+  const seen = left.getWorldPosition(new THREE.Vector3()).project(camera);
+  assert.ok(Math.abs(seen.x) < 1 && Math.abs(seen.y) < 1, `${seen.x} ${seen.y}`);
+  cockpit.drive(new THREE.Matrix4(), sizeOf(VEHICLES.damas.size), camera, ride({ kind: 'damas' }));
+  assert.equal(left.visible, false);
 });

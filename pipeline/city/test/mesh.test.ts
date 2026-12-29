@@ -7,7 +7,18 @@ import { FACADES as CLIENT } from '../../../apps/web/src/world/atlas.ts';
 import { glb } from '../src/glb.ts';
 import type { Grid } from '../src/grid.ts';
 import type { Building } from '../src/merge.ts';
-import { addBuilding, addWall, FACADES, Mesh, meshHeight, type Point, sides, terrainMesh } from '../src/mesh.ts';
+import {
+  addBuilding,
+  addWall,
+  blankSpots,
+  columns,
+  FACADES,
+  Mesh,
+  meshHeight,
+  type Point,
+  sides,
+  terrainMesh,
+} from '../src/mesh.ts';
 import { area, minRect, simplify } from '../src/shapes.ts';
 
 /** Every triangle of the mesh: its corners and which way its front faces. */
@@ -237,4 +248,32 @@ test('a yard wall is two faces and no top, with a picture that packs well', () =
   );
   assert.ok(mesh.position.every((v, i) => i % 3 !== 2 || Math.abs(v) === 0.02));
   assert.deepEqual([...new Set(mesh.uv)].sort(), [-0.125, 0, 1, 2.25]);
+});
+
+test('a canopy is a roof on posts, open underneath, and nothing hangs on its walls', () => {
+  const shed: Building = {
+    id: 'w1',
+    kind: 'canopy',
+    levels: 1,
+    height: 4,
+    base: 10,
+    from: 0,
+    roof: 'flat',
+    source: 'default',
+    rings: [[0, 0, 20, 0, 20, 8, 0, 8]],
+  };
+  const posts = columns(shed);
+  assert.equal(posts.length, 4 + 2 + 4 + 2);
+  assert.deepEqual(blankSpots(shed, 0.5), []);
+  const mesh = new Mesh(true);
+  addBuilding(mesh, shed, 0, 0, 0, 0);
+  const heights = new Set(mesh.position.filter((_, i) => i % 3 === 1));
+  // The foot of the posts, the underside of the roof and its top: no wall in between.
+  assert.deepEqual(
+    [...heights].sort((a, b) => a - b),
+    [9, 13.55, 14],
+  );
+  const far = new Mesh(true);
+  addBuilding(far, shed, 2, 0, 0, 0);
+  assert.ok(far.triangles < 20, `${far.triangles}`);
 });
