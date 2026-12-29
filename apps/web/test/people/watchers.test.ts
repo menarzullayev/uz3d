@@ -53,7 +53,13 @@ test('a crowd comes out to the show where one is near, faces it, and goes home a
     assert.ok((Math.sin(p.yaw) * dx + Math.cos(p.yaw) * dz) / Math.hypot(dx, dz) > 0.95);
   }
   now.show = undefined;
-  camera.rotation.y = Math.PI;
+  // The middle just out of the picture, the crowd's edge still in it: they stay.
+  camera.position.set(at.x + 30, 1, at.z);
+  camera.lookAt(at.x, 1, at.z);
+  camera.rotateY((29 * Math.PI) / 180);
+  out.update(0.1);
+  assert.equal(out.count(), WATCHERS.mid);
+  camera.rotation.set(0, Math.PI, 0);
   camera.position.z += 100;
   out.update(0.1);
   assert.equal(out.count(), 0);

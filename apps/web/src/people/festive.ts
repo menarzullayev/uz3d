@@ -196,7 +196,14 @@ export function startGathering(
       const now = show();
       age += dt;
       const far = Math.hypot(camera.position.x - place.x, camera.position.z - place.z);
-      const seen = () => !unseen(camera, FAR)(place.x, floor(place.x, place.z), place.z);
+      // Anybody's place in view counts, not only the middle's: one at the edge must not vanish before one's eyes.
+      const seen = () => {
+        const hidden = unseen(camera, FAR);
+        return souls.some((soul) => {
+          const { x, z } = spot(soul.ahead, soul.side, place);
+          return !hidden(x, floor(x, z), z);
+        });
+      };
       // Guests do not appear before one's eyes, unless the show or the game is just beginning, or it is far off.
       if (now && !people.length && far < NEAR && (age < FRESH || now.at < 5 || far > UNNOTICED || !seen())) open();
       else if (people.length && (far > FAR || (!now && !seen()))) close();
