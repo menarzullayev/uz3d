@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
 import { isMine } from '../vehicles/cars.ts';
 import { keep, sign } from './photo.ts';
-import { at, type Moment, span, view } from './reel.ts';
+import { at, createStreetCamera, type Moment, span, view } from './reel.ts';
+import type { Street } from './roads.ts';
 
 /** The kinds of video this browser may write, the most widely read first. */
 const KINDS = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
@@ -21,7 +22,7 @@ export function size(width: number, height: number, phone: boolean): [number, nu
   return [Math.round((width * scale) / 2) * 2, Math.round((height * scale) / 2) * 2];
 }
 
-export function openClip(ctx: Ctx, lang: Lang, moments: Moment[]): void {
+export function openClip(ctx: Ctx, lang: Lang, moments: Moment[], roads: () => Iterable<Street>): void {
   const director = ctx.find('director');
   const cars = ctx.find('cars');
   if (!director || !cars || !canRecord() || document.querySelector('.photo')) return;
@@ -65,6 +66,7 @@ export function openClip(ctx: Ctx, lang: Lang, moments: Moment[]): void {
   scene.traverse((o) => void (o instanceof THREE.Sprite && o.visible && marks.push(o)));
 
   const total = span(moments);
+  const street = createStreetCamera(moments, roads);
   let ms = 0;
   let drawn = at(moments, 0);
   cars.show(drawn);
@@ -86,7 +88,7 @@ export function openClip(ctx: Ctx, lang: Lang, moments: Moment[]): void {
       // the camera goes by what stands drawn in this frame; what is asked for now is drawn in the next
       const own = drawn.find(isMine);
       if (ms >= total || !own) return false;
-      const { eye, aim } = view(ms / total, own.pose, camera.aspect);
+      const { eye, aim } = view(ms / total, own.pose, camera.aspect, () => street(ms, own.pose, dt));
       camera.position.set(...eye);
       camera.lookAt(...aim);
       for (const mark of marks) mark.visible = false;

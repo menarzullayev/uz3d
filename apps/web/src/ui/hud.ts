@@ -38,6 +38,9 @@ const TOLD = 8;
 
 const byId = (id: string) => document.getElementById(id)!;
 
+/** The streets of the tiles around the player, for whoever looks for the road at a place (the clip). */
+export let streetsNear: () => Iterable<Street> = () => [];
+
 /** Returns what to call before every frame. */
 export function startHud(
   ctx: Ctx,
@@ -323,6 +326,7 @@ export function startHud(
   function* roads() {
     for (const list of under.values()) yield* list;
   }
+  streetsNear = roads;
   return (dt) => {
     show();
     waited += dt;
