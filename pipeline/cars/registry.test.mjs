@@ -25,5 +25,9 @@ test('every vehicle is in the asset registry', () => {
     assert.equal(e.files.high[0].path, `cars/hero-high-${key}.glb`);
     assert.ok(e.files.low[0].triangles < e.files.high[0].triangles, `${key}: the phone model is not lighter`);
   }
-  assert.ok(entry('car-fleet').files.high.some((f) => f.path === 'cars/vehicles.json'));
+  for (const name of ['cars/vehicles.json', 'cars/fleet-far.glb', 'cars/fleet.glb'])
+    assert.ok(
+      entry('car-fleet').files.high.some((f) => f.path === name),
+      name,
+    );
 });

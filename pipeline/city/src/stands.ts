@@ -62,6 +62,8 @@ export interface Ground {
   markets: number[][];
   /** Of the map: parks and gardens as outer rings. */
   parks: number[][];
+  /** Lawns and woods, each a list of rings: no counter spills onto them. */
+  green: number[][][];
   /** Bus stops, x, z pairs: a gate beside one is worth a model, like one beside a choyxona. */
   stops: number[];
   /** The buildings whose walls the city draws: a cash machine stands against one. */
@@ -163,7 +165,9 @@ const COUNTERS = ['prop-bazaar-row', 'prop-bazaar-row-2', 'prop-bazaar-row-3', '
 /** Metres a counter module takes along its row, and between the middles of two rows. */
 const [ALONG, ACROSS] = [6, 6];
 /** As many modules as one bazaar has: the city's largest are half a kilometre across. */
-const STALLS = 200;
+const STALLS = 600;
+/** How far past a bazaar's outline its counters take land that nothing else uses, metres. */
+const SPILL = 30;
 const SIDE_STREET = /^(residential|living_street)$/;
 const BIG_ROAD = /^(trunk|primary)$/;
 /** Metres between the poles of a street, and how many of them go to a transformer. */
@@ -187,6 +191,7 @@ export function stands(g: Ground): Stand[] {
   const gated = atGate(g.walls);
   const inside = covered([...g.buildings.map((b) => b.rings), ...g.areas], 0.2);
   const roofed = covered(g.roofs, 0.2);
+  const green = covered([...g.parks.map((ring) => [ring]), ...g.green], 0.2);
   const spotted = lineIndex(g.spots.map(([x, z, r]): Piece => [x, z, x, z, r + 5]));
 
   const out: Stand[] = [];
@@ -362,9 +367,19 @@ export function stands(g: Ground): Stand[] {
         !wallsNear(px, pz).some((p) => toPiece(px, pz, p) < 0.5),
     );
   };
+  /** Whether one can walk straight from a place to another: no way, wall, house or water between. */
+  const passable = (x1: number, z1: number, x2: number, z2: number) => {
+    const n = Math.ceil(Math.hypot(x2 - x1, z2 - z1));
+    for (let k = 1; k < n; k++) {
+      const [x, z] = [x1 + ((x2 - x1) * k) / n, z1 + ((z2 - z1) * k) / n];
+      if (inside(x, z) || ways0(x, z).some((p) => toPiece(x, z, p) < p[4])) return false;
+      if (wallsNear(x, z).some((p) => toPiece(x, z, p) < 0.5)) return false;
+    }
+    return true;
+  };
   /**
    * Rows of covered counters over the square of a bazaar, along its longer side, from the middle out, with a way across
-   * after every four modules.
+   * after every four modules; then on over the unused land beside it, as far as the rows go unbroken from its outline.
    */
   const counters = (ring: number[]) => {
     const box = minRect(ring);
@@ -375,19 +390,60 @@ export function stands(g: Ground): Stand[] {
     [ux, uz, vx, vz] = [ux / long, uz / long, vx / short, vz / short];
     const [cx, cz] = [(box[0] + box[4]) / 2, (box[1] + box[5]) / 2];
     const [m, n] = [Math.floor(long / ALONG), Math.floor(short / ACROSS)];
-    const cells: { s: number; t: number; row: number }[] = [];
-    for (let i = 0; i < m; i++)
-      if (i % 5 !== 4)
-        for (let j = 0; j < n; j++) cells.push({ s: (i - (m - 1) / 2) * ALONG, t: (j - (n - 1) / 2) * ACROSS, row: j });
-    cells.sort((a, b) => Math.hypot(a.s, a.t) - Math.hypot(b.s, b.t));
-    let stood = 0;
-    for (const { s, t, row } of cells) {
-      if (stood === STALLS) break;
-      const code = COUNTERS[row % COUNTERS.length];
-      const stand = { kind: kind(code), x: cx + ux * s + vx * t, z: cz + uz * s + vz * t, nx: vx, nz: vz };
-      if (!footing(stand).every(([x, z]) => contains([ring], x, z)) || !room(stand)) continue;
-      add({ ...stand, row: `${box[0]},${box[1]},${row}` });
-      stood++;
+    const [more, wider] = [Math.floor(SPILL / ALONG), Math.floor(SPILL / ACROSS)];
+    const aisle = (i: number) => ((i % 5) + 5) % 5 === 4;
+    /** The nearest point of the outline, and how far it is. */
+    const edge = (x: number, z: number) => {
+      let best = [0, 0, Number.POSITIVE_INFINITY];
+      for (let a = 0, b = ring.length - 2; a < ring.length; b = a, a += 2) {
+        const [ax, az, dx, dz] = [ring[b], ring[b + 1], ring[a] - ring[b], ring[a + 1] - ring[b + 1]];
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+        const far = Math.hypot(x - ax - t * dx, z - az - t * dz);
+        if (far < best[2]) best = [ax + t * dx, az + t * dz, far];
+      }
+      return best;
+    };
+    // Another bazaar's land is its own.
+    const others = g.markets.filter((other) => other !== ring);
+    const cells: { i: number; j: number; stand: Omit<Stand, 'row'>; own: boolean; order: number }[] = [];
+    for (let i = -more; i < m + more; i++)
+      if (!aisle(i))
+        for (let j = -wider; j < n + wider; j++) {
+          const [s, t] = [(i - (m - 1) / 2) * ALONG, (j - (n - 1) / 2) * ACROSS];
+          const code = COUNTERS[((j % COUNTERS.length) + COUNTERS.length) % COUNTERS.length];
+          const stand = { kind: kind(code), x: cx + ux * s + vx * t, z: cz + uz * s + vz * t, nx: vx, nz: vz };
+          const own = footing(stand).every(([x, z]) => contains([ring], x, z));
+          const away = own ? 0 : edge(stand.x, stand.z)[2];
+          if (away <= SPILL) cells.push({ i, j, stand, own, order: own ? Math.hypot(s, t) : away });
+        }
+    cells.sort((a, b) => Number(b.own) - Number(a.own) || a.order - b.order);
+    const stood = new Map<string, Omit<Stand, 'row'>>();
+    for (const { i, j, stand, own, order } of cells) {
+      if (stood.size === STALLS) break;
+      // Outside: on unused land only, at the outline or next to a counter already there (across a way through, too).
+      if (!own) {
+        const beside = [
+          [i - 1, j],
+          [i + 1, j],
+          [i, j - 1],
+          [i, j + 1],
+        ];
+        if (aisle(i - 1)) beside.push([i - 2, j]);
+        if (aisle(i + 1)) beside.push([i + 2, j]);
+        if (footing(stand).some(([x, z]) => green(x, z) || others.some((o) => contains([o], x, z)))) continue;
+        // Never from across a street or a wall.
+        const [ex, ez] = edge(stand.x, stand.z);
+        const joined =
+          (order <= ACROSS && passable(stand.x, stand.z, ex, ez)) ||
+          beside.some(([a, b]) => {
+            const next = stood.get(`${a},${b}`);
+            return next !== undefined && passable(stand.x, stand.z, next.x, next.z);
+          });
+        if (!joined) continue;
+      }
+      if (!room(stand)) continue;
+      add({ ...stand, row: `${box[0]},${box[1]},${j}` });
+      stood.set(`${i},${j}`, stand);
     }
   };
 

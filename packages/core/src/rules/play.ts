@@ -40,7 +40,7 @@ import {
   welcomeJob,
 } from './jobs.ts';
 import { type Book, isWorld, newBook, openWallet, type Row, transfer, worldAccount } from './ledger.ts';
-import { levelOf, newProgress, type Progress } from './level.ts';
+import { levelOf, newProgress, type Progress, tashkentDay } from './level.ts';
 import { createHashar, HASHAR, mahallaOf, weekOf } from './mahalla.ts';
 import type { PlayCommand, PlayEvent } from './messages.ts';
 import {
@@ -64,6 +64,8 @@ import { me, type Reward, reward, type XpEntry } from './reward.ts';
 import type { Streets, Way } from './roads.ts';
 import { createShop, type Opening, type PaintCode } from './shop.ts';
 import { createSocial, SOCIAL } from './social.ts';
+import { STREET_RACE, streetPrize } from './street-race.ts';
+import { standingOrder, type TaxiOrder } from './taxi.ts';
 
 /** A new offer comes no sooner than this, so asking cannot be used to shop for the best fare. */
 const BETWEEN_OFFERS = 5000;
@@ -183,6 +185,8 @@ export function createPlay(o: PlayOptions) {
   const hashar = createHashar();
   const fines = createFines(book);
   const cells = new Map<string, string>();
+  // shortcut: kept in memory, so a restart starts the day's count anew.
+  const prizes = new Map<string, { day: number; paid: number }>();
   /** Where this player lives: the mahalla of the first building owned. */
   const home = (seat: Seat) => {
     const deed = estate.owned(seat.player)[0];
@@ -206,6 +210,12 @@ export function createPlay(o: PlayOptions) {
   const shop = createShop(book, seats, o);
   /** By player, so that leaving and coming back does not skip the wait. */
   const nextOffer = new Map<string, number>();
+  /** How often an owner hears what waits to be collected, ms. */
+  const RETELL = 10_000;
+  let retell = 0;
+  // By account, so that neither cancelling nor coming back rolls a better passenger.
+  // shortcut: forgotten when the server restarts.
+  const orders = new Map<string, TaxiOrder>();
 
   /** The holidays the players were last told of. */
   let holidays = '';
@@ -232,6 +242,8 @@ export function createPlay(o: PlayOptions) {
       fuel: job.fuel,
       ...limit(job, now),
       ...(job.kind === 'delivery' ? { fragile: job.fragile, condition: Math.round(job.condition) } : {}),
+      ...(job.ride ? { ride: job.ride } : {}),
+      ...(job.who ? { who: job.who, jolts: job.harshMoments, rushed: Math.floor(job.fastSeconds / 5) } : {}),
       // The second parcel is told of once the first is loaded.
       ...(job.side && job.state === 'picked_up'
         ? { side: { at: job.side.at, fare: job.side.fare, taken: job.side.taken } }
@@ -259,7 +271,7 @@ export function createPlay(o: PlayOptions) {
     const newcomer = !returned && !done.size && !social.has(player) && levelOf(progress.xp) < NEWCOMER_LEVEL;
     if (newcomer) return 'job';
     // A metro station is underground and cannot be photographed: finding one is not yet the first find.
-    if (!PLACES.some((p) => p.kind !== 'metro' && album.found.has(p.code))) return 'find';
+    if (!album.found.size || !PLACES.some((p) => p.kind !== 'metro' && album.found.has(p.code))) return 'find';
     if (!album.photos.size) return 'photo';
   };
 
@@ -416,6 +428,11 @@ export function createPlay(o: PlayOptions) {
         z: at.z,
         rentPerDay: rentPerDay(d.price, d.level),
         due: rentDue(d, now) + (d.business ? worked(d.business, now).till : 0),
+        // A till is taken at any time; rent alone waits out its hour.
+        wait:
+          d.business && worked(d.business, now).till
+            ? 0
+            : Math.max(0, Math.ceil((d.collectedAt + PROPERTY.collectEvery - now) / 1000)),
       };
     }),
     limit: deedLimit(levelOf(seat.progress.xp)),
@@ -643,6 +660,23 @@ export function createPlay(o: PlayOptions) {
   };
 
   return {
+    /** A street race's finish, as the race feature judged it; `race` is never the same for two races. */
+    finished(f: { player: string; race: string; place: number; entrants: number }, now: number) {
+      const money = streetPrize(f.place, f.entrants);
+      const found = money ? [...seats].find(([, seat]) => seat.player === f.player) : undefined;
+      if (!found) return;
+      const [id, seat] = found;
+      const day = tashkentDay(now);
+      const before = prizes.get(f.player);
+      const paid = before?.day === day ? before.paid : 0;
+      if (paid >= STREET_RACE.daily) return;
+      const r = { key: `race:${f.race}:${f.player}`, player: f.player, reason: 'reward', money } as const;
+      const out = reward(book, seat.progress, r, now);
+      if (!out.rows.length) return;
+      prizes.set(f.player, { day, paid: paid + 1 });
+      o.store?.({ player: f.player, rows: out.rows });
+      o.send(id, out.events);
+    },
     /** False when this player is already in: one wallet, one seat. */
     join(id: number, player: string, car: Car, saved?: Saved): boolean {
       if (seats.has(id) || book.balances.has(player)) return false;
@@ -733,9 +767,14 @@ export function createPlay(o: PlayOptions) {
         if (now < (nextOffer.get(seat.player) ?? 0)) return refuse('wait');
         nextOffer.set(seat.player, now + BETWEEN_OFFERS);
         const open = cmd.kind === 'race' ? openRace(seat.car, now) : undefined;
+        const order =
+          cmd.kind === 'taxi'
+            ? standingOrder(orders.get(seat.player), levelOf(seat.progress.xp), now, o.random)
+            : undefined;
+        if (order) orders.set(seat.player, order);
         seat.job = open
           ? joinRace(open, o.newId(), seat.car, now)
-          : offerJob(cmd.kind, o.newId(), seat.car, o.streets, o.random, now, first(seat, cmd.kind));
+          : offerJob(cmd.kind, o.newId(), seat.car, o.streets, o.random, now, first(seat, cmd.kind), order);
         if (seat.job) seat.job.untimed = !seat.done.has(cmd.kind);
         return seat.job ? o.send(id, [report(seat, seat.job, now)]) : refuse('no-ride-here');
       }
@@ -751,6 +790,11 @@ export function createPlay(o: PlayOptions) {
     /** Call every server tick with the wall time in ms. */
     tick(now: number) {
       social.tick(now);
+      // What has gathered is for the server to say: owners are told again while they play.
+      if (now >= retell) {
+        retell = now + RETELL;
+        for (const [id, seat] of seats) if (estate.owned(seat.player).length) o.send(id, [estateOf(seat, now)]);
+      }
       let ran = 0;
       for (const [id, run] of waiting) {
         if (ran++ === WAYS_PER_TICK) break;
@@ -789,6 +833,8 @@ export function createPlay(o: PlayOptions) {
         }
         const { job } = seat;
         if (!job || !jobLive(job) || !stepJob(job, seat.car, now)) continue;
+        // Whoever got in was ridden with: the next order is a new one.
+        if (job.kind === 'taxi' && job.state === 'picked_up') orders.delete(seat.player);
         if (jobLive(job)) o.send(id, [report(seat, job, now)]);
         else ended(id, seat, job, now);
       }

@@ -7,9 +7,9 @@ export const DUSK = 0.25;
 export const PATCHES = 21;
 const WARM = 0xfff2c8;
 /** How far a patch reaches ahead of the bumper, m. */
-const REACH = 17;
+const REACH = 25;
 
-/** Light in the alpha channel: a fan that opens from the bumper and dies away. Row 0 is the far end. */
+/** Light in the alpha channel: a soft fan, brightest 6 to 18 m ahead and not under the lamps. Row 0 is the far end. */
 function glow() {
   const W = 32,
     H = 64,
@@ -18,8 +18,10 @@ function glow() {
     for (let column = 0; column < W; column++) {
       const along = 1 - row / (H - 1),
         across = ((column + 0.5) / W) * 2 - 1,
-        side = Math.max(0, 1 - (across / (0.35 + 0.65 * along)) ** 2);
-      data[(row * W + column) * 4 + 3] = 255 * side * (1 - along) ** 0.8 * Math.min(1, along * 8);
+        side = Math.max(0, 1 - (across / (0.35 + 0.65 * along)) ** 2),
+        { smoothstep } = THREE.MathUtils,
+        far = along * REACH;
+      data[(row * W + column) * 4 + 3] = 255 * side ** 2 * smoothstep(far, 1, 6) * (1 - smoothstep(far, 18, REACH));
     }
   const texture = new THREE.DataTexture(data, W, H);
   texture.magFilter = texture.minFilter = THREE.LinearFilter;
@@ -62,7 +64,8 @@ export function createBeams(scene: THREE.Scene, real: boolean, ground: (x: numbe
     /** Before the patches of a frame; `dark` is `day.dark`. */
     begin(dark: number) {
       patches.count = 0;
-      material.opacity = 0.75 * THREE.MathUtils.smoothstep(dark, DUSK, 0.7);
+      // where the street's own light is drawn (mid and up) a third is enough, and the asphalt shows through it
+      material.opacity = (real ? 0.25 : 0.75) * THREE.MathUtils.smoothstep(dark, DUSK, 0.7);
     },
     /** The patch before a car that stands at `car`, wheels on the road at y = 0, looking along +z. */
     patch(car: THREE.Matrix4, length: number, width: number) {

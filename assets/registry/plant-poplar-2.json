@@ -9,22 +9,22 @@
   "files": {
     "low": [
       {
-        "path": "plants/plant-poplar-2/solid-0.glb",
-        "bytes": 110012,
-        "sha256": "fc41c4b6fca4920fcd260a4bef75a82d10eea129eb2b21b578e756b3fb2380b0",
+        "path": "plants/plant-poplar-2/solid2-0.glb",
+        "bytes": 111292,
+        "sha256": "d7b4365e92021e2af3dc13df2119aa342de6de5d55e0c59b94bd587e0223fc9e",
         "triangles": 776
       },
       {
-        "path": "plants/plant-poplar-2/solid-1.glb",
-        "bytes": 40612,
-        "sha256": "c3d48871bd69efee194756fdd4f5062d71ef2fa8e2e0118e4dc0555e198d6e91",
+        "path": "plants/plant-poplar-2/solid2-1.glb",
+        "bytes": 40632,
+        "sha256": "886d3ace79ecda77d62fa83aab9cbd1ee00beda9a4f697bc3b8438de6de67740",
         "triangles": 116
       },
       {
-        "path": "plants/plant-poplar-2/solid-2.glb",
-        "bytes": 17444,
-        "sha256": "1c5d0e0ece1c4616a55ee2fe8bf3e0fe950d18bc8c67a6adaf5676e0df889a56",
-        "triangles": 22
+        "path": "plants/plant-poplar-2/solid2-2.glb",
+        "bytes": 17500,
+        "sha256": "831a934330cd3ce44ec03751eb545f7079b78d13741aa1791ea8c46776624db2",
+        "triangles": 21
       }
     ],
     "mid": [

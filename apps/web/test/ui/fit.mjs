@@ -1,4 +1,4 @@
-// Every screen and window of the game on a small phone, upright (360x640) and sideways (640x360), in three languages:
+// Every screen and window of the game on a small phone, upright (320x568, 360x640) and sideways (640x360), in three languages:
 // no button under 44 px, nothing over another, nothing cut off. A browser, the servers and a throwaway database, so it
 // is run by hand, about ten minutes:
 //   pnpm --filter @uz3d/api build
@@ -126,8 +126,9 @@ const audit = () => {
       '#album',
       '#map',
       '#speed',
+      '#limit',
       '#street',
-      '#lamps button',
+      '#bar button',
       '#ring',
       '#chat-log p',
       '#chat-form',
@@ -137,16 +138,17 @@ const audit = () => {
     ].flatMap((s) =>
       [...document.querySelectorAll(s)]
         .filter((e) => shown(e) && e.textContent !== undefined)
-        .map((e) => [s === '#top button' || s === '#lamps button' ? name(e) : s, e]),
+        .map((e) => [s === '#top button' || s === '#bar button' ? name(e) : s, e]),
     );
     for (let i = 0; i < areas.length; i++)
       for (let j = i + 1; j < areas.length; j++) {
         const [a, ea] = areas[i],
           [b, eb] = areas[j];
-        if (ea.contains(eb) || eb.contains(ea) || (a === '#map' && (b === '#speed' || (b === '#street' && vw > vh))))
-          continue;
+        if (ea.contains(eb) || eb.contains(ea)) continue;
         // the album is a window the player opens: it lies over the street and what stands on it
         if (a === '#album' || b === '#album') continue;
+        // on touch the street's name lies on the map's lower edge, by design
+        if (a === '#map' && b === '#street' && matchMedia('(pointer: coarse)').matches) continue;
         const p = ea.getBoundingClientRect(),
           q = eb.getBoundingClientRect();
         const w = Math.min(p.right, q.right) - Math.max(p.left, q.left),
@@ -178,10 +180,11 @@ try {
   browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
   const errors = [];
   for (const [w, h] of [
+    [320, 568],
     [360, 640],
     [640, 360],
-  ]) {
-    for (const lang of ['ru', 'uz', 'en']) {
+  ].filter(([w]) => !process.env.FIT_WIDTH || process.env.FIT_WIDTH.split(',').includes(String(w)))) {
+    for (const lang of (process.env.FIT_LANG ?? 'ru,uz,en').split(',')) {
       const context = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
       const page = await context.newPage();
       page.on('pageerror', (e) => errors.push(e.message));
@@ -265,6 +268,12 @@ try {
           );
           await page.waitForTimeout(400);
         }
+        // the city may have begun the first job by itself: seen as it is, and given up, so that an offer can be asked for
+        const running = page.locator('#play button', { hasText: t('play.taxi.cancel') }).filter({ visible: true });
+        if (await running.count()) {
+          await see('tour');
+          await running.first().tap();
+        }
         await page
           .locator('#play button', { hasText: t('play.taxi.ask') })
           .filter({ visible: true })
@@ -288,8 +297,8 @@ try {
           .waitFor({ timeout: 30000 });
         await page.waitForTimeout(2500);
         await see('job');
-        await page.locator('#top button', { hasText: '🚶' }).tap();
-        await page.locator('#top button', { hasText: '👋' }).waitFor({ timeout: 30000 });
+        await page.locator('#bar button', { hasText: '🚶' }).tap();
+        await page.locator('#bar button', { hasText: '👋' }).waitFor({ timeout: 30000 });
         await page.waitForTimeout(4000);
         await see('foot');
         await page.locator('#menu').tap();

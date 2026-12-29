@@ -59,18 +59,20 @@ export interface Lamp {
   yaw: number;
 }
 
+/** The city's streets have white lamps now, its parks and squares the old warm ones. */
+const WHITE = [1, 0.88, 0.74] as const;
 const WARM = [1, 0.74, 0.44] as const;
 
 /** A light for every arm of every lamp, for core: it lights road, walls, cars and people on mid and high. */
 export function heads(lamps: Lamp[]): Light[] {
   return lamps.flatMap((lamp) => {
-    const { arms, arm, head, power, reach } = KINDS[lamp.kind];
+    const { shape, arms, arm, head, power, reach } = KINDS[lamp.kind];
     return arms.map((side) => ({
       x: lamp.x + Math.sin(lamp.yaw + side) * arm,
       y: lamp.y + head,
       z: lamp.z + Math.cos(lamp.yaw + side) * arm,
       height: head,
-      colour: WARM,
+      colour: shape === 'park' ? WARM : WHITE,
       power,
       reach,
     }));
@@ -217,7 +219,7 @@ export function glowing(material: THREE.Material, dark: { value: number }) {
       .replace('#include <common>', '#include <common>\nuniform float dark; varying float vGlow;')
       .replace(
         '#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(4.5, 3.0, 1.6) * vGlow * dark;',
+        '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(4.3, 3.5, 2.5) * vGlow * dark;',
       );
   };
   return material;

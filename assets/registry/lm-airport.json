@@ -1,0 +1,129 @@
+{
+  "code": "lm-airport",
+  "kind": "landmark",
+  "name": {
+    "uz": "Toşkent xalqaro aeroporti",
+    "ru": "Международный аэропорт Ташкент",
+    "en": "Tashkent International Airport"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-airport/low-0.glb",
+        "bytes": 30204,
+        "sha256": "9c0f6734b5c2bb640026b53dd6c555624dd3e456ca919e86c6457373ed357e1c",
+        "triangles": 2662
+      },
+      {
+        "path": "landmarks/lm-airport/low-1.glb",
+        "bytes": 19744,
+        "sha256": "7c7d016103b9f676a3999f84c6118e21c01822ae6df17db9d154e604cefadd26",
+        "triangles": 1612
+      },
+      {
+        "path": "landmarks/lm-airport/low-2.glb",
+        "bytes": 10152,
+        "sha256": "d3b7a6e7def97eb171bbc8e41bcc0e075b10f52f7637cae2dcda2ce57e82b46b",
+        "triangles": 690
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-airport/low-0.glb",
+        "bytes": 30204,
+        "sha256": "9c0f6734b5c2bb640026b53dd6c555624dd3e456ca919e86c6457373ed357e1c",
+        "triangles": 2662
+      },
+      {
+        "path": "landmarks/lm-airport/low-1.glb",
+        "bytes": 19744,
+        "sha256": "7c7d016103b9f676a3999f84c6118e21c01822ae6df17db9d154e604cefadd26",
+        "triangles": 1612
+      },
+      {
+        "path": "landmarks/lm-airport/mid-2.glb",
+        "bytes": 11496,
+        "sha256": "9c58a59d3733ccb94f7b23788f0eaa165faef67bd69457ff32242206b7cda31a",
+        "triangles": 894
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-airport/high-0.glb",
+        "bytes": 98288,
+        "sha256": "fb82486942a0322b65c7f8120c7d27edd0c485a0f452b0a954dd483864e8717d",
+        "triangles": 8874
+      },
+      {
+        "path": "landmarks/lm-airport/low-1.glb",
+        "bytes": 19744,
+        "sha256": "7c7d016103b9f676a3999f84c6118e21c01822ae6df17db9d154e604cefadd26",
+        "triangles": 1612
+      },
+      {
+        "path": "landmarks/lm-airport/mid-2.glb",
+        "bytes": 11496,
+        "sha256": "9c58a59d3733ccb94f7b23788f0eaa165faef67bd69457ff32242206b7cda31a",
+        "triangles": 894
+      }
+    ]
+  },
+  "size": [438.8, 392.046, 17.026],
+  "place": {
+    "lon": 69.26756402169407,
+    "lat": 41.26256870778532,
+    "yaw": 0,
+    "replaces": [
+      "w1039980523",
+      "w1041187743",
+      "w1041187744",
+      "w1224570433",
+      "w1224570434",
+      "w1224570435",
+      "w1224570436",
+      "w1224570441",
+      "w1224570443",
+      "w1224570444",
+      "w1224570445",
+      "w1224570446",
+      "w1224570448",
+      "w1224570449",
+      "w1224570450",
+      "w1224570451",
+      "w1224570452",
+      "w1349110774",
+      "w1349110775",
+      "w1349110776",
+      "w1349110777",
+      "w1351004996",
+      "w1351004997",
+      "w1459288249",
+      "w922511878"
+    ]
+  },
+  "source": [
+    {
+      "title": "Tashkent International Airport (own model, pipeline/assets/make/airport.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-28"
+    },
+    {
+      "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    },
+    {
+      "title": "Photo (looked at, not copied into the model): Tashkent international airport - 2025-05-23a",
+      "author": "Wikimedia Commons contributors",
+      "url": "https://commons.wikimedia.org/wiki/File:Tashkent_international_airport_-_2025-05-23a.jpg",
+      "date": "2026-12-28"
+    },
+    {
+      "title": "Photo (looked at, not copied into the model): Tashkent international airport - 2025-05-23b",
+      "author": "Wikimedia Commons contributors",
+      "url": "https://commons.wikimedia.org/wiki/File:Tashkent_international_airport_-_2025-05-23b.jpg",
+      "date": "2026-12-28"
+    }
+  ]
+}

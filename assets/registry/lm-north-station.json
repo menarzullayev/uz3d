@@ -1,0 +1,103 @@
+{
+  "code": "lm-north-station",
+  "kind": "landmark",
+  "name": {
+    "uz": "Toşkent Şimoliy vokzali",
+    "ru": "Вокзал Ташкент-Северный",
+    "en": "Tashkent North railway station"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-north-station/low-0.glb",
+        "bytes": 26408,
+        "sha256": "2dfc2e4769b70eb538f3118361d35e7fd471908ca855f979f54a01ea230b4a0b",
+        "triangles": 2066
+      },
+      {
+        "path": "landmarks/lm-north-station/low-1.glb",
+        "bytes": 14124,
+        "sha256": "9a0120a71f8c911830da829d4041226815e8561d6404e3861f61a96601f8e353",
+        "triangles": 924
+      },
+      {
+        "path": "landmarks/lm-north-station/low-2.glb",
+        "bytes": 4452,
+        "sha256": "1f84eeba8c7dfddac709369d1592e11eea28372285ff15690f75d2c6d86d94b5",
+        "triangles": 193
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-north-station/low-0.glb",
+        "bytes": 26408,
+        "sha256": "2dfc2e4769b70eb538f3118361d35e7fd471908ca855f979f54a01ea230b4a0b",
+        "triangles": 2066
+      },
+      {
+        "path": "landmarks/lm-north-station/low-1.glb",
+        "bytes": 14124,
+        "sha256": "9a0120a71f8c911830da829d4041226815e8561d6404e3861f61a96601f8e353",
+        "triangles": 924
+      },
+      {
+        "path": "landmarks/lm-north-station/low-2.glb",
+        "bytes": 4452,
+        "sha256": "1f84eeba8c7dfddac709369d1592e11eea28372285ff15690f75d2c6d86d94b5",
+        "triangles": 193
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-north-station/high-0.glb",
+        "bytes": 115024,
+        "sha256": "02aeee9624fd30656837c61cc31bbf045555a9827cd10355487e3a9d22b82efa",
+        "triangles": 9518
+      },
+      {
+        "path": "landmarks/lm-north-station/low-1.glb",
+        "bytes": 14124,
+        "sha256": "9a0120a71f8c911830da829d4041226815e8561d6404e3861f61a96601f8e353",
+        "triangles": 924
+      },
+      {
+        "path": "landmarks/lm-north-station/low-2.glb",
+        "bytes": 4452,
+        "sha256": "1f84eeba8c7dfddac709369d1592e11eea28372285ff15690f75d2c6d86d94b5",
+        "triangles": 193
+      }
+    ]
+  },
+  "size": [239.064, 298.451, 37.3],
+  "place": {
+    "lon": 69.28683912422883,
+    "lat": 41.291220495473624,
+    "yaw": 0,
+    "replaces": ["r1345214"]
+  },
+  "source": [
+    {
+      "title": "Tashkent North railway station (own model, pipeline/assets/make/vokzal.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-28"
+    },
+    {
+      "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    },
+    {
+      "title": "Photo (looked at, not copied into the model): Shimoliy Vokzal, Tashkent, Uzbekistan",
+      "author": "Wikimedia Commons contributors",
+      "url": "https://commons.wikimedia.org/wiki/File:Shimoliy_Vokzal,Tashkent,_Uzbekistan.jpg",
+      "date": "2026-12-28"
+    },
+    {
+      "title": "Photo (looked at, not copied into the model): Tashkent Station",
+      "author": "Wikimedia Commons contributors",
+      "url": "https://commons.wikimedia.org/wiki/File:Tashkent_Station.JPG",
+      "date": "2026-12-28"
+    }
+  ]
+}

@@ -61,7 +61,7 @@ import type { Source } from './sources.ts';
 import { counterWalls, misplaced, STANDS, solids, stands } from './stands.ts';
 import { deck, type Face, type Free, junctions, kerbs, pillars, trim, type Zebra, zebra } from './street.ts';
 import { streetName } from './streets.ts';
-import { atGate, trespass, type Wall, yardWalls } from './walls.ts';
+import { atGate, posts, trespass, type Wall, yardWalls } from './walls.ts';
 import { waterOutlines } from './water.ts';
 import { clearWay, entranceRings, hull, type Ring } from './ways.ts';
 
@@ -212,9 +212,9 @@ export function roadMeshes(grid: Grid, roads: Road[], level: number, zebras: Zeb
     return { mesh, move: ([cx, cy, cz]: Point): Point => [cx - x, cy, cz - z] };
   };
   const put = (layer: Layer, faces: Face[]) => {
-    for (const { points, out, color } of faces) {
+    for (const { points, out, color, uv } of faces) {
       const { mesh, move } = tile(layer, (points[0][0] + points[1][0]) / 2, (points[0][2] + points[1][2]) / 2);
-      mesh.face(points.map(move), out, color);
+      mesh.face(points.map(move), out, color, uv);
     }
   };
   const stops = level === 0 ? junctions(roads) : new Map<string, number>();
@@ -425,6 +425,27 @@ export function startArea(tiles: Iterable<[TileId, TileLogic]>): StartArea {
     for (const r of logic.roads) if (fresh(r.id)) out.streets.push({ p: moved(r.line), width: r.width });
   }
   return out;
+}
+
+/** The straightest wide street near the centre, where a drive starts: `startPlace` of the client, ahead of time. */
+export function startPoint(streets: StartArea['streets']) {
+  let best: { x: number; z: number; yaw: number } | undefined;
+  let top = Number.NEGATIVE_INFINITY;
+  for (const { p, width } of streets) {
+    const far = Math.hypot(p[0], p[1]);
+    if (width < 10 || far > 900) continue;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const [dx, dz] = [p[i + 2] - p[i], p[i + 3] - p[i + 1]];
+      const length = Math.hypot(dx, dz);
+      const score = Math.min(length, 260) - far * 0.12;
+      if (length && score > top) {
+        top = score;
+        const two = (v: number) => Math.round(v * 100) / 100;
+        best = { x: two(p[i] + (dx / length) * 6), z: two(p[i + 1] + (dz / length) * 6), yaw: two(Math.atan2(dx, dz)) };
+      }
+    }
+  }
+  return best;
 }
 
 /** The ground each door with walls of its own takes on the street (`assets/places`): a station entrance. */
@@ -647,6 +668,7 @@ async function main() {
     playgrounds: flat.playgrounds ?? [],
     markets: flat.markets ?? [],
     parks: flat.parks ?? [],
+    green: flat.areas.filter((a) => a.kind === 'grass' || a.kind === 'wood').map((a) => a.rings),
     centres: flat.centres ?? [],
     landmarks: landmarkRounds(fileURLToPath(new URL('../../../assets/registry/', import.meta.url))),
   });
@@ -774,7 +796,7 @@ async function main() {
   console.log(`${[...lit.values()].reduce((sum, list) => sum + list.length, 0)} lamps`);
 
   /** A layer of places where the client puts team art's models: one set of points for each. */
-  async function points<T extends { x: number; z: number }>(
+  async function points<T extends { x: number; z: number; up?: number }>(
     layer: 'trees' | 'props',
     tiles: Map<string, T[]>,
     names: readonly string[],
@@ -794,7 +816,7 @@ async function main() {
       const { x, z } = tileBounds(t);
       const sets = names.flatMap((name, i): [string, number[], number[]?][] => {
         const own = list.filter((p) => which(p) === i);
-        const places = own.flatMap((p) => [p.x - x, meshHeight(grid, 0, p.x, p.z), p.z - z]);
+        const places = own.flatMap((p) => [p.x - x, meshHeight(grid, 0, p.x, p.z) + (p.up ?? 0), p.z - z]);
         const turned = facing && own.flatMap((p) => [facing(p)[0], 0, facing(p)[1]]);
         return own.length ? [[name, places, turned]] : [];
       });
@@ -816,10 +838,19 @@ async function main() {
     if (list) list.push(placed);
     else lit.set(key, [placed]);
   }
+  // The posts of the yard walls, each at the top of its wall: the client builds them downwards.
+  for (const [x, z, nx, nz, up] of posts(yardPieces)) {
+    const key = tileKey(tileAt(x, z));
+    if (!ground.has(key)) continue;
+    const placed = { x, z, nx, nz, up, kind: LAMPS.length + STANDS.length };
+    const list = lit.get(key);
+    if (list) list.push(placed);
+    else lit.set(key, [placed]);
+  }
   await points(
     'props',
     lit,
-    [...LAMPS, ...STANDS.map(([code]) => code)],
+    [...LAMPS, ...STANDS.map(([code]) => code), 'prop-wall-post'],
     (p) => p.kind,
     (p) => [p.nx, p.nz],
   );
@@ -892,7 +923,8 @@ async function main() {
     write(logicPath(t, aside), JSON.stringify(tile));
     all.push([t, tile]);
   }
-  write(`city/${aside}/start.json`, JSON.stringify(startArea(all)));
+  const near = startArea(all);
+  write(`city/${aside}/start.json`, JSON.stringify(near));
   // Which tiles there are and how heavy: the triangles of each, in steps, instead of a list of names.
   const counts = Object.fromEntries(
     Object.entries(layers).map(([layer, rows]) => [
@@ -908,6 +940,7 @@ async function main() {
     version,
     created: new Date().toISOString(),
     sources: list.map(({ name, date, url }) => ({ name, date, url })),
+    start: startPoint(near.streets),
     grid: span,
     layers: levels,
   });
