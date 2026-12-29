@@ -1,11 +1,11 @@
-// From opening the page to driving, through the main menu's "Play": the seconds, and every file fetched on the way (S02). The client is built from
+// From opening the page to where one can drive, through the "Play" of the newcomer's page: the seconds, and every file fetched on the way (S02). The client is built from
 // this checkout and served through a stand-in for the web server, which packs what Caddy packs and can be as slow as a
 // phone's network. The phone is this computer with a phone's window and a processor four times slower: not a phone.
 //   python tools/gpu.py "who: first drive" -- node tools/load/first-drive.mjs [--runs phone-4g,phone,pc-4g,pc]
 // `--why` notes which source file asked for each file (the run is slower then: its seconds are not to be compared);
 // `--root <checkout>` builds and measures another checkout, served the same way. `--hold <pattern>` answers for the
 // files whose address matches only once the game is ready: the game must start without them, and what is left is what
-// driving waits for, whatever the computer's speed.
+// driving waits for, whatever the computer's speed. `--query '&fx=-opening'` is added to the address.
 import fs from 'node:fs';
 import http from 'node:http';
 import { createRequire } from 'node:module';
@@ -107,6 +107,7 @@ async function measure() {
       why: { type: 'boolean', default: false },
       root: { type: 'string', default: here },
       hold: { type: 'string' },
+      query: { type: 'string', default: '' },
     },
   });
   const stamp = new Date().toISOString().slice(0, 19).replaceAll(':', '').replace('T', '-');
@@ -143,17 +144,25 @@ async function measure() {
       const context = await browser.newContext(run.window);
       const page = await context.newPage();
       const errors = [];
+      // Noted by the page itself: asked from outside, a first frame that takes seconds would be counted as well.
+      await page.addInitScript(() => {
+        new MutationObserver(() => {
+          if (document.getElementById('wait')?.hidden) globalThis.opened ??= performance.now();
+        }).observe(document, { subtree: true, childList: true, attributeFilter: ['hidden'] });
+      });
       page.on('pageerror', (e) => errors.push(e.message));
       const cdp = await context.newCDPSession(page);
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: run.cpu });
       const asked = args.why ? await asking(cdp, built) : undefined;
       const started = performance.now();
-      await page.goto(`http://127.0.0.1:${server.address().port}/?tier=${run.tier}`, { waitUntil: 'commit' });
-      // The main menu, ready, or the page's own words that it failed. Before the page is parsed there is no #wait at all.
+      await page.goto(`http://127.0.0.1:${server.address().port}/?tier=${run.tier}${args.query}`, {
+        waitUntil: 'commit',
+      });
+      // The newcomer's page or the main menu, ready, or the page's own words that it failed. Before the page is parsed there is no #wait at all.
       const state = async () => {
         const seen = await page.waitForFunction(
           () => {
-            if (document.querySelector('#front[open]')) return 'menu';
+            if (document.querySelector('#landing[open], #front[open]')) return 'menu';
             const wait = document.getElementById('wait');
             return wait?.hidden ? 'ready' : wait?.textContent && wait.textContent === wait.dataset.failed && 'failed';
           },
@@ -164,9 +173,10 @@ async function measure() {
         return seen.jsonValue();
       };
       let now = await state();
-      // the menu lies over the game while it loads: "Play" is pressed as soon as it is there
+      // It lies over the game while that loads: "Play" is pressed as soon as it is there. The opening film that comes
+      // next can be left with any key, so the game is ready when the loading screen has gone.
       if (now === 'menu') {
-        await page.click('#front-play', { timeout: 600_000 });
+        await page.click('#landing[open] #landing-play, #front[open] #front-play', { timeout: 600_000 });
         now = await state();
       }
       if (now !== 'ready') throw new Error(`${name}: the game did not start (${now}): ${errors.join('; ')}`);
@@ -180,6 +190,7 @@ async function measure() {
       const before = log.filter((f) => f.sent <= ready);
       report[name] = {
         seconds: Number(((ready - started) / 1000).toFixed(1)),
+        opened: Number(((await page.evaluate(() => globalThis.opened)) / 1000).toFixed(1)),
         megabytesBefore: sum(before),
         filesBefore: before.length,
         megabytesStanding: sum(log),
@@ -194,7 +205,7 @@ async function measure() {
       fs.writeFileSync(path.join(out, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
       const r = report[name];
       console.log(
-        `${i + 1}/${names.length} ${name}: ${r.seconds} s, ${r.megabytesBefore} MB before driving (${r.filesBefore} files), ${r.megabytesStanding} MB standing`,
+        `${i + 1}/${names.length} ${name}: open after ${r.opened} s, two frames drawn after ${r.seconds} s, ${r.megabytesBefore} MB before driving (${r.filesBefore} files), ${r.megabytesStanding} MB standing`,
       );
     }
   } finally {

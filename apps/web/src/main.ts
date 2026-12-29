@@ -29,6 +29,7 @@ try {
   const effects = startEffects(ctx);
   const started = await startAll(features, ctx);
   await arrival.first();
+  await stage.compile();
   clock.listen();
   ctx.emit('ready', undefined);
   wait.hidden = true;
