@@ -10,9 +10,19 @@ import { startSynth } from './synth.ts';
 
 declare module '../engine/feature.ts' {
   interface Services {
-    /** 0 is silent, 1 is full; remembered in this browser. */
-    sound: { volume: number };
+    /**
+     * `volume`: 0 is silent, 1 is full; remembered in this browser. `tape`: the game's own sound for a clip, nothing
+     * while muted or before a first press. It holds what the game makes, never a microphone or anybody's voice.
+     */
+    sound: { volume: number; tape(): Tape | undefined };
   }
+}
+
+export interface Tape {
+  stream: MediaStream;
+  /** What the clip's car does, told each frame: it is heard instead of the one standing by. */
+  car(speed: number, gas: boolean, horn: boolean): void;
+  end(): void;
 }
 
 const KEY = 'uz3d.volume';
@@ -35,6 +45,8 @@ let context: AudioContext | undefined;
 let synth: ReturnType<typeof startSynth> | undefined;
 let city: ReturnType<typeof startCity> | undefined;
 let gas = false;
+/** The car of a clip that is being recorded. */
+let taped: { speed: number; gas: boolean; horn: boolean } | undefined;
 /** The opening film's sound while it plays, and where its camera was a frame ago. */
 let filmed: ReturnType<typeof filmSound> | undefined;
 let was: { x: number; y: number; z: number; t: number } | undefined;
@@ -58,6 +70,25 @@ const audio: Feature = {
         try {
           localStorage.setItem(KEY, String(volume));
         } catch {}
+      },
+      tape() {
+        // iOS keeps it 'interrupted' after a call until the next press: its silent track would stall the recorder
+        if (context?.state !== 'running' || !synth || !volume) return;
+        const { out, still } = synth;
+        const sink = context.createMediaStreamDestination();
+        out.connect(sink);
+        return {
+          stream: sink.stream,
+          car(speed, gas, horn) {
+            if (!taped) still(); // another drive starts: no crash is heard for the jump to its speed
+            taped = { speed, gas, horn };
+          },
+          end() {
+            out.disconnect(sink);
+            taped = undefined;
+            still();
+          },
+        };
       },
     });
 
@@ -145,13 +176,14 @@ const audio: Feature = {
     // made at the first frame, not while the city loads: a press on the loading screen must not cost it time
     city ??= startCity(context, synth.out);
     horns ??= [hornVoice(context, synth.out), hornVoice(context, synth.out)];
-    horns[0](blowing ? 1 : 0, motorOf(player.car) === 'diesel');
+    horns[0]((taped?.horn ?? blowing) ? 1 : 0, motorOf(player.car) === 'diesel');
     const { x, z } = player.position;
     horns[1](othersHorns(ctx.find('link')?.others() ?? [], x, z, dt));
     // on foot the walking keys are not the pedal
-    if (player.onFoot) synth.off();
-    else synth.update(player.speed, gas, motorOf(player.car), dt);
-    city.update(cityMix(player.position, player.speed, ctx.stage.day.dark.value, inside), dt);
+    const car = taped ?? (player.onFoot ? undefined : { speed: player.speed, gas });
+    if (car) synth.update(car.speed, car.gas, motorOf(player.car), dt);
+    else synth.off();
+    city.update(cityMix(player.position, car?.speed ?? player.speed, ctx.stage.day.dark.value, inside), dt);
   },
 };
 

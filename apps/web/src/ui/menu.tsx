@@ -56,11 +56,13 @@ interface MenuProps {
   onClose(): void;
   /** The photographer; not there before the city is. */
   photo: (() => void) | undefined;
+  /** The clip of the last seconds; not there where no video can be written. */
+  clip: (() => void) | undefined;
   /** The effects' switches; not there before the city is. */
   fx: Pick<FxService, 'on' | 'set'> | undefined;
 }
 
-function Menu({ lang, sound, account, near, onFoot, home, onClose, fx, photo }: MenuProps) {
+function Menu({ lang, sound, account, near, onFoot, home, onClose, fx, photo, clip }: MenuProps) {
   const t = (key: Key) => translate(lang, key);
   // the city, the car and every text are built at start: a new choice is a new start
   const restart = (name: 'lang' | 'tier', value: string) => {
@@ -143,6 +145,7 @@ function Menu({ lang, sound, account, near, onFoot, home, onClose, fx, photo }: 
         {(
           [
             [photo, 'photo.title'],
+            [clip, 'clip.title'],
             [account, 'account.title'],
             [near, 'near.title'],
           ] as const
@@ -223,6 +226,7 @@ export function openMenu(
   home?: () => void,
   fx?: MenuProps['fx'],
   photo?: () => void,
+  clip?: () => void,
 ): void {
   show((close) => (
     <Menu
@@ -234,6 +238,7 @@ export function openMenu(
       home={home}
       fx={fx}
       photo={photo}
+      clip={clip}
       onClose={close}
     />
   ));

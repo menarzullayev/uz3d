@@ -2,14 +2,16 @@
 import { detectLang, HTML_LANG, isKey, isLang, type Key, type Lang, type Params, translate } from '@uz3d/i18n';
 import type { Ctx, Feature } from '../engine/feature.ts';
 import type { Account } from '../net/account.ts';
+import { isMine } from '../vehicles/cars.ts';
 import { createDaily } from './daily.ts';
 import { opensAtStart, PAID_KEY, PLAYED_KEY, showFront, showroom } from './front.ts';
-import { startHud } from './hud.ts';
+import { startHud, streetsNear } from './hud.ts';
 import { isNewcomer, LANDED_KEY, showLanding } from './landing.ts';
 import { memory, type Neighbour, nearby } from './near.ts';
 import { openOnce } from './open.ts';
 import { phoneStore } from './phone.ts';
 import { startRacing } from './racing.ts';
+import { canRecord, createReel, type Moment, mayShow, SHORT, span } from './reel.ts';
 import { LANG_KEY, read, SHAKE_KEY, setShake, TIER_KEY, withTier, write } from './settings.ts';
 import { createShowNote } from './show-note.ts';
 import { notices } from './stopped.ts';
@@ -129,6 +131,51 @@ let hud: ((dt: number) => void) | undefined;
 let watch: ((dt: number) => void) | undefined;
 let racing: (() => void) | undefined;
 let showNote: ReturnType<typeof createShowNote> | undefined;
+// The clip: the drive is kept as it goes; once asked for it waits until the driver is not busy driving.
+const reel = createReel();
+let wanted:
+  | { moments: Moment[]; hurt: number; finished: boolean; until: number; openClip: typeof import('./clip.ts').openClip }
+  | undefined;
+let askClip: (() => void) | undefined;
+let noted: number | undefined;
+
+/** A word about the clip on the page's line for such words, for so many milliseconds. */
+function clipLine(key: Key | undefined, ms = 0): void {
+  const line = document.getElementById('soon');
+  if (!line) return;
+  line.textContent = key ? translate(lang, key) : '';
+  clearTimeout(noted);
+  if (key) noted = window.setTimeout(clipLine, ms);
+}
+
+/** How battered one's own car is. */
+const hurt = (ctx: Ctx) => {
+  const own = ctx.find('cars')?.states().find(isMine);
+  return own ? own.pose.damage.reduce((sum, side) => sum + side, 0) : 0;
+};
+
+function clipFrame(ctx: Ctx, dt: number): void {
+  const player = ctx.find('player');
+  const cars = ctx.find('cars');
+  if (!player || !cars) return;
+  // after a film, a photograph or a clip the drive does not follow on what was kept before
+  if (ctx.find('director')?.busy) {
+    reel.cut();
+    return;
+  }
+  // on foot the car only stands there
+  if (player.onFoot) reel.cut();
+  else reel.roll(dt, player.speed, cars.states);
+  if (!wanted) return;
+  if (performance.now() > wanted.until || player.onFoot) wanted = undefined;
+  else if (!document.querySelector('dialog[open]')) {
+    if (!mayShow(player.speed, wanted.hurt, hurt(ctx), wanted.finished)) return;
+    const { moments, openClip } = wanted;
+    wanted = undefined;
+    clipLine(undefined);
+    openClip(ctx, lang, moments, streetsNear);
+  }
+}
 const met = memory();
 
 const ui: Feature = {
@@ -171,6 +218,22 @@ const ui: Feature = {
       }
       before.apply(this, drawn);
     };
+    // a new car or a jump elsewhere: what was kept is not one drive any more
+    ctx.on('car:changed', reel.cut);
+    ctx.on('net:place', reel.cut);
+    askClip = () => {
+      const moments = reel.take();
+      if (span(moments) < SHORT) return clipLine('clip.short', 6000);
+      // loaded before it is waited for: nothing comes between the car standing and the clip opening
+      const then = hurt(ctx);
+      void import('./clip.ts').then(
+        ({ openClip }) => {
+          wanted = { moments, hurt: then, finished: false, until: performance.now() + 60_000, openClip };
+        },
+        () => clipLine('clip.failed', 6000),
+      );
+      clipLine('clip.wait', 60_000);
+    };
     const account = () => {
       const service = ctx.find('account');
       if (service)
@@ -191,6 +254,8 @@ const ui: Feature = {
       ctx.find('link')?.on('play', ({ events }) => {
         heard.hear(events);
         daily(events);
+        if (wanted && events.some((e) => e.type === 'job' && e.kind === 'race' && e.state === 'done'))
+          wanted.finished = true;
       });
     });
     // everybody met is remembered from the start: one who drove off can still be reported
@@ -278,6 +343,7 @@ const ui: Feature = {
             ctx.find('director') &&
               ctx.find('player') &&
               (() => void import('./photo.ts').then((m) => m.openPhoto(ctx, lang))),
+            ctx.find('director') && ctx.find('cars') && canRecord() ? askClip : undefined,
           ),
       );
     const button = document.getElementById('menu')!;
@@ -294,6 +360,7 @@ const ui: Feature = {
     });
   },
   update(dt, ctx) {
+    clipFrame(ctx, dt);
     // told only to somebody who is in the game, and who has not switched the fireworks off
     const paged =
       menuOpen() || document.querySelector('#landing[open]') !== null || ctx.find('director')?.busy === true;
