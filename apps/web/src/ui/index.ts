@@ -5,6 +5,7 @@ import type { Account } from '../net/account.ts';
 import { createDaily } from './daily.ts';
 import { opensAtStart, PAID_KEY, PLAYED_KEY, showFront, showroom } from './front.ts';
 import { startHud } from './hud.ts';
+import { isNewcomer, LANDED_KEY, showLanding } from './landing.ts';
 import { memory, type Neighbour, nearby } from './near.ts';
 import { openOnce } from './open.ts';
 import { phoneStore } from './phone.ts';
@@ -100,9 +101,18 @@ function front(): void {
     settings,
   );
 }
-// At once, before the city, which loads behind it.
+// A newcomer's page leads into the game's opening film (core's, `src/film`): it is asked for once the city is there.
+let built = false;
+let entered = false;
+const enter = () => {
+  entered = true;
+  if (built) game?.emit('film:open', undefined);
+};
+// At once, before the city, which loads behind it: the newcomer's page once, the menu after that.
 // (`?.`: a test imports this file with a page of a few elements.)
-if (document.getElementById?.('front') && opensAtStart(location.search, read(PLAYED_KEY), Date.now())) front();
+if (document.getElementById?.('front') && opensAtStart(location.search, read(PLAYED_KEY), Date.now())) {
+  if (!isNewcomer(read, PAID_KEY, PLAYED_KEY, LANDED_KEY) || !showLanding(enter)) front();
+}
 const menuOpen = () => document.querySelector<HTMLDialogElement>('#front')?.open === true;
 /** Seconds to the next note of when the player was last here. */
 let stamp = 0;
@@ -137,6 +147,8 @@ const ui: Feature = {
     racing = startRacing(ctx, lang);
     // fetched while it still exists: after a release the server may no longer have this build's files
     ctx.on('ready', () => {
+      built = true;
+      if (entered) ctx.emit('film:open', undefined);
       if (ctx.find('link')?.state !== 'off') void import('./notice.tsx');
       // the modes and the cars are there by now
       if (heard.get().level === undefined) name = undefined;
@@ -263,6 +275,9 @@ const ui: Feature = {
             ctx.find('account') && ctx.find('link')?.state === 'in' ? () => near() : undefined,
             front,
             ctx.find('fx'),
+            ctx.find('director') &&
+              ctx.find('player') &&
+              (() => void import('./photo.ts').then((m) => m.openPhoto(ctx, lang))),
           ),
       );
     const button = document.getElementById('menu')!;
@@ -280,8 +295,10 @@ const ui: Feature = {
   },
   update(dt, ctx) {
     // told only to somebody who is in the game, and who has not switched the fireworks off
-    showNote?.(dt, ctx.use('now'), !menuOpen() && ctx.find('fx')?.on('fireworks') === true);
-    if ((stamp -= dt) <= 0 && !menuOpen()) {
+    const paged =
+      menuOpen() || document.querySelector('#landing[open]') !== null || ctx.find('director')?.busy === true;
+    showNote?.(dt, ctx.use('now'), !paged && ctx.find('fx')?.on('fireworks') === true);
+    if ((stamp -= dt) <= 0 && !menuOpen() && !document.querySelector('#landing[open]')) {
       stamp = 10;
       write(PLAYED_KEY, String(Date.now()));
     }
