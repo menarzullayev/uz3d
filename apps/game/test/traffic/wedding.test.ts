@@ -56,10 +56,10 @@ test('the motorcade drives up to the gate when the wedding begins, stands there 
   }
   assert.equal(honked.size, CARS);
 
-  run(250);
+  // twenty seconds after they drive away
+  run(220);
   assert.equal(t.cars.filter((c) => c.convoy).length, 0);
-  for (const [n, c] of line.entries())
-    assert.ok(!c.on || t.pose(c).z < at[n].z - 10 || c.speed > 1, `car ${n} has not left the gate`);
+  for (const [n, c] of line.entries()) assert.ok(t.pose(c).z < at[n].z - 10, `car ${n} has not left the gate`);
 });
 
 test('the gate is where the guests are drawn', () => {
