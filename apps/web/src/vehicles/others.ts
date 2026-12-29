@@ -4,6 +4,7 @@ import { isPlate, plateFor } from '@uz3d/core/physics/plates';
 import { rideOf, VEHICLES, type VehicleKey, type VehicleSpec } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
+import type { Cars } from './cars.ts';
 import { type Fleet, LampBit } from './fleet.ts';
 import type { Behind } from './mirror.ts';
 import { createBeams, DUSK, PATCHES } from './night.ts';
@@ -24,7 +25,13 @@ const FLOOR = 0.4,
 /** Painted cars this near the eye have their lamps drawn at night, the nearest first. */
 const SHOWN = 40;
 
-export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof solidCars>) {
+export function drawOthers(
+  ctx: Ctx,
+  fleet: Fleet,
+  solid: ReturnType<typeof solidCars>,
+  /** A replay's cars, drawn instead of the live ones. */
+  film?: Pick<Cars, 'shown'>,
+) {
   // Lamps and bus doors: boxes of any size, all in one draw call. Room for eight lamps a car and thirty open buses.
   const boxes = (MAX_SEEN + 1 + SHOWN) * 8 + 30 * 8;
   const lamps = new THREE.InstancedMesh(
@@ -141,9 +148,11 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
     const player = ctx.find('player'),
       mine = fleet.own(own);
     beams.begin(dark);
-    if (player && mine && !player.onFoot) light(mine, own, player.flags);
-    fleet.lamps(player && !player.onFoot ? bitsOf(player.flags) : 0);
-    const headlit = !!player && !player.onFoot && !!mine && !!(player.flags & Flag.Lights);
+    const shown = film?.shown,
+      ownFlags = shown?.mine?.flags ?? player?.flags ?? 0;
+    if (player && mine && !player.onFoot) light(mine, own, ownFlags);
+    fleet.lamps(player && !player.onFoot ? bitsOf(ownFlags) : 0);
+    const headlit = !!player && !player.onFoot && !!mine && !!(ownFlags & Flag.Lights);
     beams.lamp(headlit ? own : undefined, mine ? fleet.info[mine].length : 0);
     // Where there is no real light, the player's car has a patch like the others, and it comes first.
     if (headlit && night && ctx.stage.quality.tier === 'low')
@@ -158,7 +167,7 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
     around = list;
     const seen = new Set<number>(),
       hard: Solid[] = [];
-    for (const r of link?.others() ?? []) {
+    for (const r of shown?.others ?? link?.others() ?? []) {
       // People are drawn by the life feature.
       if (r.flags & Flag.OnFoot || r.look.kind === 'walker') continue;
       const kind = r.look.model.replace(/^(car|bus)-/, '');
@@ -207,8 +216,10 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
       if (night && flags & Flag.Lights && r.look.kind !== 'parked') lit.push({ kind, at: car, away: away(car) });
     }
     for (const id of turning.keys()) if (!seen.has(id)) turning.delete(id);
-    if (ctx.find('link')?.state === 'in') solid.connected(hard, player?.position.x ?? 0, player?.position.z ?? 0);
-    else {
+    if (ctx.find('link')?.state === 'in') {
+      // a replay is looked at, not run into
+      if (!shown) solid.connected(hard, player?.position.x ?? 0, player?.position.z ?? 0);
+    } else {
       solid.alone();
       // The painted cars are the traffic then.
       if (night) {

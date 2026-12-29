@@ -2,6 +2,7 @@ import { VEHICLES } from '@uz3d/core/physics/vehicles';
 import type * as THREE from 'three';
 import type { Feature } from '../engine/feature.ts';
 import { read } from '../ui/settings.ts';
+import { createCars } from './cars.ts';
 import { CAR_KEY, firstCar, startDriving } from './drive.ts';
 import { type Fleet, fetchFleet, loadFleet } from './fleet.ts';
 import { drawOthers } from './others.ts';
@@ -45,8 +46,10 @@ export const vehicles: Feature = {
     solid = solidCars(world.cars, fleet.size);
     solid.alone();
     ctx.provide('solidCars', solid);
-    others = drawOthers(ctx, fleet, solid);
-    if (!ctx.params.has('still')) drive = await startDriving(ctx, world, fleet, solid, others.cars);
+    const cars = createCars(() => ctx.find('link')?.others() ?? []);
+    ctx.provide('cars', cars.service);
+    others = drawOthers(ctx, fleet, solid, cars);
+    if (!ctx.params.has('still')) drive = await startDriving(ctx, world, fleet, solid, others.cars, cars);
   },
   update(dt, ctx) {
     // the first frame: one can drive, and the near cars may take the line
