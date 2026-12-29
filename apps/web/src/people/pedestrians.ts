@@ -87,6 +87,8 @@ export interface Options {
   /** Metres. */
   radius: number;
   most: number;
+  /** How many of them others have drawn already: the market's people are of the same crowd. */
+  taken?: () => number;
   /** The time in ms, and the city's hour of the day; by the clock of Tashkent when not given. */
   now?: () => number;
   hour?: () => number;
@@ -116,6 +118,7 @@ export function startPedestrians(
   {
     radius,
     most,
+    taken,
     now = Date.now,
     hour = () => tashkentHour(now()),
     lit = [],
@@ -198,7 +201,7 @@ export function startPedestrians(
       }
     }
     near.sort((a, b) => a[0] - b[0]);
-    const keep = new Map(near.slice(0, most).map(([, w]) => [w.id, w]));
+    const keep = new Map(near.slice(0, Math.max(0, most - (taken?.() ?? 0))).map(([, w]) => [w.id, w]));
     for (const [id, [, p]] of shown)
       if (!keep.has(id)) {
         crowd.remove(p);

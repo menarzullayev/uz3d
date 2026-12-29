@@ -19,6 +19,7 @@ export type Layer =
   | 'xalat'
   | 'hood'
   | 'apron'
+  | 'sumka'
   | Pinafore;
 /** A girl's knee-long skirt, and the front a school pinafore has over the blouse. */
 type Pinafore = 'skirt' | 'bib';
@@ -67,6 +68,7 @@ export const PALETTE = {
     0x8fa9c4,
   ],
   palto: [0x2b2b2e, 0x1f2c48, 0x6b2b3a, 0x5b4636, 0xa48a68, 0x8f8a80, 0xc7b8a0, 0xd9d2c3, 0x8a6a4a, 0x9aa3ad, 0xb5927a],
+  sumka: [0x23252a, 0x2b4a8f, 0x9a2f2f, 0x8a6a45, 0xd8d2c4, 0x2f6a4a],
   kamzul: [0x23252a, 0x5a1f3a, 0x1f3a5f, 0x2f8f7a, 0x8a3f6a, 0xc0902a, 0x7f9a72, 0x8fa0c0, 0x4a86c0],
   telpak: [0x1a1714, 0x4a3524, 0x8c857c],
   shapka: [0x2b2b2e, 0x6e1f26, 0x1f2c48, 0x75797f, 0xb7a58a, 0x34689a, 0x7c4a7a, 0x4a5234],
@@ -209,6 +211,13 @@ export function trader(look: Look, seed: number): Look {
   if (look.child || look.layers.some((l) => ['chapan', 'palto', 'koylak', 'kamzul'].includes(l.name))) return look;
   const colour = PALETTE.apron[Math.floor(random(seed)() * PALETTE.apron.length)];
   return { ...look, layers: [...look.layers, { name: 'apron', colour }] };
+}
+
+/** A shopping bag in the right hand. */
+export function withBag(look: Look, seed: number): Look {
+  if (look.child) return look;
+  const colour = PALETTE.sumka[Math.floor(random(seed)() * PALETTE.sumka.length)];
+  return { ...look, layers: [...look.layers, { name: 'sumka', colour }] };
 }
 
 /** Every kind there is, in the order the player goes through their own clothes. */

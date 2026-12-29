@@ -422,7 +422,8 @@ test('art’s props get the people that belong to them, and no other prop any', 
   const kinds = ['tapchan-2', 'melon', 'melon-2', 'bazaar-row-3', 'atm', 'playground', 'power', 'gate', 'ev'];
   assert.deepEqual(
     kinds.map((k) => standSpot(stand(`prop-${k}`))?.kind),
-    ['tapchan', 'stall', 'stall', 'row', 'atm', 'play', undefined, undefined, undefined],
+    // Counters are the market's (bazaar.ts).
+    ['tapchan', 'stall', 'stall', undefined, 'atm', 'play', undefined, undefined, undefined],
   );
   // Over tea: two or three men, sitting up on the mattresses, clear of the table in the middle.
   for (let id = 1; id < 40; id++) {
@@ -434,11 +435,9 @@ test('art’s props get the people that belong to them, and no other prop any', 
       assert.ok(Math.hypot(c.x - 10, c.z - 20) >= 0.7 && Math.abs(c.x - 10) < 1.1 && Math.abs(c.z - 20) < 1.1);
     }
   }
-  // The stall's front is towards +x here: the seller is behind it, looking out; a row is served from its aisle.
+  // The stall's front is towards +x here: the seller is behind it, looking out.
   const [seller] = company(standSpot(stand('prop-melon'))!);
   assert.ok(seller.x < 10 - 0.9 && Math.abs(seller.yaw - Math.PI / 2) < 1e-9);
-  const [rowman] = company(standSpot(stand('prop-bazaar-row'))!);
-  assert.ok(Math.abs(rowman.x - 10.3) < 1e-9);
 });
 
 test('the game by a playground is before it, by day, with grown-ups', () => {

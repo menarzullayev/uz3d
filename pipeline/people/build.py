@@ -1,4 +1,4 @@
-"""Builds aktivlar/people/people-4.glb (bodies, clothing layers, baked bone animations) from two rigged source models.
+"""Builds aktivlar/people/people-5.glb (bodies, clothing layers, baked bone animations) from two rigged source models.
 
   python tools/gpu.py "life: people" -- blender -b --factory-startup -P pipeline/people/build.py
 
@@ -6,7 +6,7 @@ Sources (aktivlar/source/people, fetched with pipeline/assets/sketchfab.py, see 
 skeleton and one colour palette. Output space is glTF: x left, y up, z forward, metres, feet on y = 0.
 
 The grown-ups come from mh.py (MakeHuman: faces, fingers, hair, textured clothes); these models give their
-skeleton and movements, and the children's bodies. Every vertex has a place in one picture atlas (people-4.ktx2).
+skeleton and movements, and the children's bodies. Every vertex has a place in one picture atlas (people-5.ktx2).
 
 A vertex colour is either a fixed colour (region 0) or, for skin, hair, top, bottom and shoes, the values
 (shade, stripe coordinate, pattern, region): the game multiplies the shade with the colour of each person, so one mesh
@@ -590,6 +590,43 @@ def hat(source, body_soup, segments, knit=False):
     return result
 
 
+def sumka(source, lod):
+    """A shopping bag in the right hand. Modelled in the T pose, where what will hang down lies further out along the
+    arm, and what will be outward lies up."""
+    hand = source.head['bip R Hand']
+    w = {'bip R Hand': 1.0}
+
+    def point(down, out, ahead):
+        return (Vector((hand.x - down, hand.y + out, hand.z + ahead)), w)
+
+    def face(corners, outward, shade):
+        """Four corners in order, turned so that the face is seen from `outward`."""
+        a, b, c = (p[0] for p in corners[:3])
+        if (b - a).cross(c - a).dot(Vector(outward)) < 0:
+            corners = corners[::-1]
+        return quad(*((p[0], p[1], Vector(outward)) for p in corners), fabric(shade))
+
+    # Below the wrist: the mouth and the bottom; a hand's width out from the leg.
+    top, bottom, near, away, wide = 0.2, 0.48, -0.03, 0.09, 0.15
+    c = {(d, o, s): point(d, o, s * (wide if d == bottom else wide - 0.015))
+         for d in (top, bottom) for o in (near, away) for s in (-1, 1)}
+    out = []
+    for o, n in ((away, (0, 1, 0)), (near, (0, -1, 0))):
+        out += face([c[top, o, -1], c[top, o, 1], c[bottom, o, 1], c[bottom, o, -1]], n, 1.0)
+    for s in (-1, 1):
+        out += face([c[top, near, s], c[top, away, s], c[bottom, away, s], c[bottom, near, s]], (0, 0, s), 0.85)
+    out += face([c[bottom, near, -1], c[bottom, near, 1], c[bottom, away, 1], c[bottom, away, -1]], (-1, 0, 0), 0.7)
+    # The mouth, dark: one looks into it from above.
+    out += face([c[top, near, -1], c[top, near, 1], c[top, away, 1], c[top, away, -1]], (1, 0, 0), 0.35)
+    if lod < 2:
+        for o, n in ((away, (0, 1, 0)), (near, (0, -1, 0))):
+            for s in (-1, 1):
+                strap = [point(0.05, 0.03, s * 0.012), point(0.05, 0.03, s * 0.028),
+                         point(top, o, s * 0.075), point(top, o, s * 0.059)]
+                out += face(strap, n, 0.6)
+    return out
+
+
 def knee_skirt(source, lod):
     """A girl's plain skirt, to the knee; a child has no waist to draw it in at."""
     return skirt(source, SKIRT_SEGMENTS[lod], source.head['bip Spine'].y + 0.05, source.head['bip L Calf'].y - 0.02,
@@ -812,7 +849,7 @@ def main():
                            telpak=hat(theirs_, person['bare'][lod], CAP_SEGMENTS[lod]),
                            shapka=hat(theirs_, person['bare'][lod], CAP_SEGMENTS[lod], knit=True),
                            nimcha=vest(theirs_, soup_, lod), xalat=whitecoat(theirs_, soup_, lod),
-                           apron=apron(theirs_, soup_, lod))
+                           apron=apron(theirs_, soup_, lod), sumka=sumka(theirs_, lod))
             for layer, g in layers.items():
                 meshes[f'{body}_{layer}_{lod}'] = packed(g)
         finest = person['outfits'][''][0] + person['hair'][''][0]
@@ -845,9 +882,9 @@ def main():
         half += struct.pack(f'<{len(line)}e', *line)
     assert len(rows) <= 4096, f'{len(rows)} animation rows do not fit a texture every phone can read'
     # A new number with every change: the game in use goes on reading the file its registry names.
-    path = out / 'people-4.glb'
+    path = out / 'people-5.glb'
     write_glb(path, meshes, half, dict(version=1, fps=FPS, bones=len(BONES), width=width, rows=len(rows), clips=clips))
-    picture = out / 'people-4.ktx2'
+    picture = out / 'people-5.ktx2'
     atlas.save(assets / 'atlas.png')
     subprocess.run(['node', str(REPO / 'pipeline' / 'people' / 'atlas.mjs'), str(assets / 'atlas.png'), str(picture)],
                    check=True)

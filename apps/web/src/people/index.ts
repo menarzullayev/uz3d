@@ -5,6 +5,7 @@ import type { Day } from '../../../game/src/life/walkers.ts';
 import type { Feature } from '../engine/feature.ts';
 import { followTiles } from '../vehicles/tiles.ts';
 import { startAnimals } from './animals.ts';
+import { startBazaar } from './bazaar.ts';
 import { type Crowd, createCrowd, loadModel, PEOPLE } from './crowd.ts';
 import { movers } from './dodge.ts';
 import { createGround } from './ground.ts';
@@ -32,6 +33,7 @@ let pedestrians: ((dt: number) => void) | undefined;
 let onFoot: ReturnType<typeof startOnFoot> | undefined;
 let others: (() => void) | undefined;
 let mahalla: ReturnType<typeof startMahalla> | undefined;
+let bazaar: ReturnType<typeof startBazaar> | undefined;
 let guides: ReturnType<typeof startGuides> | undefined;
 let talk: ((dt: number) => void) | undefined;
 let follow: ((dt: number) => void) | undefined;
@@ -100,6 +102,15 @@ export const people: Feature = {
         movers: movers(ctx, () => onFoot?.parked()),
         stands: (x, z, far) => ctx.find('stands')?.near(x, z, far) ?? [],
       });
+    // ?bazaar=0 leaves Chorsu's market empty, to see what its people cost.
+    if (ground && ctx.params.get('bazaar') !== '0')
+      bazaar = startBazaar(crowd, ground.floor, ctx.stage.camera, {
+        tier: quality.tier,
+        hour,
+        winter,
+        movers: movers(ctx, () => onFoot?.parked()),
+        stands: (x, z, far) => ctx.find('stands')?.near(x, z, far) ?? [],
+      });
     // ?animals=0 leaves them out, to see what the city costs without.
     if (ground && ctx.params.get('animals') !== '0')
       animals = startAnimals(scene, ground, ctx.stage.camera, {
@@ -130,6 +141,7 @@ export const people: Feature = {
       pedestrians = startPedestrians(scene, crowd, ground ?? world.streets, ctx.stage.camera, {
         radius,
         most: Math.min(asked, CAPACITY - 160),
+        taken: () => bazaar?.people.length ?? 0,
         hour,
         lit: places.flatMap((place) => place.doors.map((door) => door.street)),
         day: (ctx.params.get('day') as Day | null) ?? undefined,
@@ -142,6 +154,7 @@ export const people: Feature = {
     follow?.(dt);
     pedestrians?.(dt);
     mahalla?.update(dt);
+    bazaar?.update(dt);
     guides?.update();
     talk?.(dt);
     animals?.update(dt);

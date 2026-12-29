@@ -19,7 +19,7 @@ import type { Role, Speaker } from './talk.ts';
 
 export interface Spot {
   id: number;
-  kind: 'choyxona' | 'tandir' | 'toy' | 'play' | 'tapchan' | 'stall' | 'row' | 'atm';
+  kind: 'choyxona' | 'tandir' | 'toy' | 'play' | 'tapchan' | 'stall' | 'atm';
   x: number;
   z: number;
   /** Towards its street, radians; a prop's front. */
@@ -64,7 +64,7 @@ export const number = (id: string) => {
 };
 
 /** A point of the spot: `side` to the right of who looks at the street, `ahead` towards it. */
-export const at = (s: Spot, side: number, ahead: number): [number, number] => [
+export const at = (s: Pick<Spot, 'x' | 'z' | 'yaw'>, side: number, ahead: number): [number, number] => [
   s.x + side * Math.cos(s.yaw) + ahead * Math.sin(s.yaw),
   s.z - side * Math.sin(s.yaw) + ahead * Math.cos(s.yaw),
 ];
@@ -186,13 +186,11 @@ export function standSpot({ code, x, z, yaw }: Stand): Spot | undefined {
     ? 'tapchan'
     : /^prop-melon/.test(code)
       ? 'stall'
-      : /^prop-bazaar-row/.test(code)
-        ? 'row'
-        : /^prop-atm/.test(code)
-          ? 'atm'
-          : /^prop-playground/.test(code)
-            ? 'play'
-            : undefined;
+      : /^prop-atm/.test(code)
+        ? 'atm'
+        : /^prop-playground/.test(code)
+          ? 'play'
+          : undefined;
   if (!kind) return;
   const spot: Spot = { id, kind, x, z, yaw, prop: true };
   if (kind === 'play') [spot.x, spot.z] = at(spot, 0, BEFORE);
@@ -260,7 +258,6 @@ export function company(s: Spot, winter = false) {
     ].slice(0, 2 + Math.floor(rnd() * 2));
   const anybody = (): Kind => (rnd() < 0.5 ? man() : winter ? 'woman-winter' : 'woman');
   if (s.kind === 'stall') return [place(0, -0.95, 0, undefined, anybody())];
-  if (s.kind === 'row') return [place(0, 0.3, 0, undefined, anybody())];
   if (s.kind === 'atm') return [place(0, 0.75, Math.PI, undefined, anybody())];
   if (s.kind === 'play') {
     const ring = (i: number): Child => (i % 2 ? 'girl' : 'boy');
@@ -569,7 +566,7 @@ export function startMahalla(
         id,
         company(s, winter).map((c, i) => {
           const look = lookFor(id + i, c.kind, winter);
-          return crowd.add(s.kind === 'stall' || s.kind === 'row' ? trader(look, id + i) : look, {
+          return crowd.add(s.kind === 'stall' ? trader(look, id + i) : look, {
             position: new THREE.Vector3(c.x, land.floor(c.x, c.z) + c.up, c.z),
             yaw: c.yaw,
             stand: STANDS[(id + i) % STANDS.length],
