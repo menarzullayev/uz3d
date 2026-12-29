@@ -104,7 +104,7 @@ export const PLANS: Record<string, Record<Look, Plan>> = {
   // Temur on his horse: the floodlights of the square, his gilded letters alive.
   'lm-temur': {
     a: {
-      wash: { colour: '#ffb264', to: 30, power: 0.45 },
+      wash: { colour: '#ffcf96', to: 30, power: 0.3 },
       glow: [
         { of: ['#d9ac45'], colour: '#ffc45a', power: 0.9 },
         // The bronze rider, caught by the floodlights: the wash alone leaves so dark a metal black.
