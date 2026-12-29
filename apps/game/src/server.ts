@@ -95,6 +95,9 @@ type Socket = uWS.WebSocket<Client>;
 
 /** Who is near somebody is looked up every this many ticks: the search is most of a tick in a crowd. */
 const NEAR_EVERY = 3;
+const NEAR_EVERY_CROWDED = 5;
+/** Players on the server from which it counts as a crowd. */
+const CROWD = 500;
 const SLOW_PER_SECOND = 10;
 const CHAT_AFTER = 2000;
 /** A chat line goes to everybody near, so it costs more than other messages. */
@@ -554,6 +557,8 @@ export async function startServer(o: Options) {
         c.known.delete(b.id);
         c.gone.push(b.id);
       }
+    // a crowd is asked about its neighbours less often: the search, and what has to be told of them, grows with it
+    const every = players.size > CROWD ? NEAR_EVERY_CROWDED : NEAR_EVERY;
     for (const ws of [...sockets]) {
       const c = ws.getUserData();
       if (fresh) {
@@ -564,36 +569,40 @@ export async function startServer(o: Options) {
           continue;
         }
       }
-      if (!c.player) continue;
-      const me = c.player.body;
-      // What a slow reader did not get is not marked as told, so it is sent again.
-      const told = saidGone(ws);
-      // the neighbours of a third of the players are looked up each tick
-      if (!c.near || (me.id + ticks) % NEAR_EVERY === 0) {
-        c.near = world.near(me).slice();
-        const news: [Body, boolean][] = [];
-        c.hushed.clear();
-        for (const b of c.near) {
-          const hide = hidden(b, c.player);
-          if (hide) c.hushed.add(b.id);
-          const k = c.known.get(b.id);
-          if (!k || k.body !== b || k.look !== b.lookVersion || k.hidden !== hide) news.push([b, hide]);
+      const { player } = c;
+      if (!player) continue;
+      // one system call for all this tick has for them
+      ws.cork(() => {
+        const me = player.body;
+        // What a slow reader did not get is not marked as told, so it is sent again.
+        const told = saidGone(ws);
+        // the neighbours of a part of the players are looked up each tick
+        if (!c.near || (me.id + ticks) % every === 0) {
+          c.near = world.near(me).slice();
+          const news: [Body, boolean][] = [];
+          c.hushed.clear();
+          for (const b of c.near) {
+            const hide = hidden(b, player);
+            if (hide) c.hushed.add(b.id);
+            const k = c.known.get(b.id);
+            if (!k || k.body !== b || k.look !== b.lookVersion || k.hidden !== hide) news.push([b, hide]);
+          }
+          const list = news.map(([b, hide]) => shown(b, hide, c));
+          if (told && news.length && send(ws, { type: 'seen', list }))
+            for (const [b, hide] of news) c.known.set(b.id, { body: b, look: b.lookVersion, hidden: hide });
         }
-        const list = news.map(([b, hide]) => shown(b, hide, c));
-        if (told && news.length && send(ws, { type: 'seen', list }))
-          for (const [b, hide] of news) c.known.set(b.id, { body: b, look: b.lookVersion, hidden: hide });
-      }
-      // on foot the same bit is a gesture, which is seen like everything else about them
-      const others = c.hushed.size
-        ? c.near.map((b) =>
-            c.hushed.has(b.id) && (b.flags & (Flag.Horn | Flag.OnFoot)) === Flag.Horn
-              ? { ...b, flags: b.flags & ~Flag.Horn }
-              : b,
-          )
-        : c.near;
-      const n = writeSnapshot(out, { time, ack: me.ack, me, others });
-      // a view, not a copy: what cannot be written at once is copied by the library
-      ws.send(new Uint8Array(out.buffer, 0, n), true);
+        // on foot the same bit is a gesture, which is seen like everything else about them
+        const others = c.hushed.size
+          ? c.near.map((b) =>
+              c.hushed.has(b.id) && (b.flags & (Flag.Horn | Flag.OnFoot)) === Flag.Horn
+                ? { ...b, flags: b.flags & ~Flag.Horn }
+                : b,
+            )
+          : c.near;
+        const n = writeSnapshot(out, { time, ack: me.ack, me, others });
+        // a view, not a copy: what cannot be written at once is copied by the library
+        ws.send(new Uint8Array(out.buffer, 0, n), true);
+      });
     }
     tickMs += (performance.now() - t - tickMs) * 0.05;
   };
