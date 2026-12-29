@@ -12,8 +12,9 @@ import type { Action } from './motion.ts';
 import { startMusic } from './music.ts';
 import { unseen } from './pedestrians.ts';
 
-/** Where the wedding is, on open ground by Chorsu; `yaw`: the way the gate faces, the yard before it. */
-export const TOYXONA = { x: -3733, z: -1600, yaw: 0 };
+/** Where the wedding is: on the paved ground beside the pool, a few steps from where a new player starts. `yaw`: the way
+ * the gate faces, the yard before it, towards the road. */
+export const TOYXONA = { x: 72, z: -184, yaw: -Math.PI / 2 };
 /** How many of its people are drawn; the first of the list are the ones without whom it is no wedding. */
 export const GUESTS = { low: 14, mid: 24, high: 34 };
 /** Metres within which it is made, and beyond which it is put away. */
