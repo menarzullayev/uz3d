@@ -54,6 +54,8 @@ export const playCommand = z.union([
 ]);
 export type PlayCommand = z.infer<typeof playCommand>;
 
+/** Another building round about, as offered. */
+const nearby = z.object({ id: z.string(), price: whole, metres: whole });
 export const playEvent = z.discriminatedUnion('type', [
   /** What `way` asked for: the place or friend it leads to, where that is, and the roads there. */
   z.object({
@@ -151,7 +153,8 @@ export const playEvent = z.discriminatedUnion('type', [
     tip: whole.optional(),
     why: z.enum(['expired', 'too-late', 'too-fast', 'broken', 'missed-start']).optional(),
   }),
-  z.object({ type: z.literal('refused'), code: z.string().max(40) }),
+  /** `near` comes with `no-building` in a park or a square: a free one round about to be shown the way to. */
+  z.object({ type: z.literal('refused'), code: z.string().max(40), near: nearby.optional() }),
   /** An owned building's business; no `kind` while there is none. `supplies` is in hours, `till` waits to be taken. */
   z.object({
     type: z.literal('business'),
@@ -195,7 +198,7 @@ export const playEvent = z.discriminatedUnion('type', [
     level: whole.optional(),
     renovate: whole.optional(),
     /** When this one is too dear or taken: another round about, within the viewer's means or the nearest to them. */
-    near: z.object({ id: z.string(), price: whole, metres: whole }).optional(),
+    near: nearby.optional(),
   }),
   /** Everything owned, and how much more may be. */
   z.object({
