@@ -1424,7 +1424,7 @@ body:has(#album:not([hidden])) #bar {
 }
 
 /* while it is open the screen is the city's and the menu's */
-body:has(#front[open]) > :not(#front, #view, #wait, dialog) {
+body:has(#front[open]) > :not(#front, #view, #wait, dialog, :has(> dialog)) {
   visibility: hidden;
 }
 

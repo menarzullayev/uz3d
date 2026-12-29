@@ -90,9 +90,9 @@ export function showFront(lang: Lang, parts: () => FrontParts, settings: () => v
   get('settings').hidden = !has.settings;
   get('settings').onclick = settings;
 
+  // drawn once: the redraw when the game is ready must not take the focused button away
   const langs = get('lang');
-  langs.replaceChildren();
-  for (const l of LANGS) {
+  for (const l of langs.childElementCount ? [] : LANGS) {
     // a new language is a new start, as in the Esc menu
     const b = button(langs, LANG_NAMES[l], () => {
       location.search = chosenQuery(location.search, 'lang', l);
@@ -101,5 +101,10 @@ export function showFront(lang: Lang, parts: () => FrontParts, settings: () => v
     b.setAttribute('aria-pressed', String(l === lang));
   }
 
-  if (!dialog.open) dialog.showModal();
+  if (dialog.open) return;
+  // a button that went away drops the focus on the page: its keys must not drive the car either (as sheet.tsx)
+  const stray = (e: KeyboardEvent) => !(e.target as Element).closest?.('dialog') && e.stopPropagation();
+  addEventListener('keydown', stray, true);
+  dialog.addEventListener('close', () => removeEventListener('keydown', stray, true), { once: true });
+  dialog.showModal();
 }
