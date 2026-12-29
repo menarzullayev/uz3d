@@ -291,16 +291,35 @@ def shell(source, body_soup, bones, offset, pattern=PLAIN, keep=lambda centre, t
     return out
 
 
+def follows(t):
+    """The thighs' share of a grown-up's short skirt, from its waist (t = 0) to its hem (1)."""
+    return 1.3 * t if t < 0.5 else 0.65 + 0.7 * (t - 0.5)
+
+
+def front_of(soup_):
+    """How far forward a garment reaches at (x, y), seen from in front of it; None where it is not."""
+    tree = BVHTree.FromPolygons([c[0] for t in soup_ for c in t],
+                                [(i * 3, i * 3 + 1, i * 3 + 2) for i in range(len(soup_))])
+
+    def at(x, y):
+        hit = tree.ray_cast(Vector((x, y, 1.0)), Vector((0, 0, -1)))[0]
+        return None if hit is None else hit.z
+
+    return at
+
+
 def skirt(source, segments, top_y, hem_y, hem, pattern, waist=(0.17, 0.12)):
     """A loose skirt from the waist down: it follows the pelvis at the top and the legs at the hem."""
     pelvis = source.head['bip Pelvis']
     knee = source.head['bip L Calf'].y
+    worn = getattr(source, 'worn', None)  # the grown-ups' clothes under it; the children's skirts stay as they were
+    middle, low, split = (follows(0.5), follows(1.0), 3.0) if worn else (0.4, 0.8, 1.6)
     # (height, the leg bone that carries the ring, its share). Below the knee a long skirt hangs from the shins,
     # so that it falls to the floor when its wearer sits.
     if hem_y < knee - 0.1:
         rings = [(top_y, 'Thigh', 0.0), (knee, 'Thigh', 0.9), (hem_y, 'Calf', 0.9)]
     else:
-        rings = [(top_y, 'Thigh', 0.0), ((top_y + hem_y) / 2, 'Thigh', 0.65), (hem_y, 'Thigh', 1.0)]
+        rings = [(top_y, 'Thigh', 0.0), ((top_y + hem_y) / 2, 'Thigh', middle), (hem_y, 'Thigh', low)]
 
     def point(r, i):
         y, leg, follow = rings[r]
@@ -309,7 +328,7 @@ def skirt(source, segments, top_y, hem_y, hem, pattern, waist=(0.17, 0.12)):
         rz = waist[1] + (hem[1] - waist[1]) * t
         a = 2 * math.pi * i / segments
         x, z = math.sin(a) * rx, math.cos(a) * rz
-        left = max(0.0, min(1.0, 0.5 + x / (2 * rx) * 3.0))
+        left = max(0.0, min(1.0, 0.5 + x / (2 * rx) * split))
         w = {'bip Pelvis': 1 - follow, f'bip L {leg}': follow * left, f'bip R {leg}': follow * (1 - left)}
         normal = Vector((math.sin(a) / rx, 1.2, math.cos(a) / rz)).normalized()
         return Vector((x, y, pelvis.z + z)), w, normal
@@ -323,7 +342,6 @@ def skirt(source, segments, top_y, hem_y, hem, pattern, waist=(0.17, 0.12)):
             colours = [fabric(1.0, u, pattern) for u in (u0, u0, u1, u1)]
             out += quad(a, b, c, d, colours)
             inside += quad(flip(d), flip(c), flip(b), flip(a), fabric(0.45))  # seen when a leg lifts the hem
-    worn = getattr(source, 'worn', None)
     if worn:
         key = lambda p: (round(p.x, 3), round(p.y, 3), round(p.z, 3))
         round_ = fitted(out, worn)
@@ -526,23 +544,22 @@ def drape(source, soup_):
     return [[hang(c) for c in t] for t in soup_]
 
 
-def opening(source, body_, waist, hem, hem_front, waist_front, lod):
-    """A dark line where a coat or a waistcoat opens and buttons: without it either reads as a shirt. `body_`: its
-    upper part, the skirt below the waist reaching `waist_front` to `hem_front` forward of the pelvis."""
+def opening(source, garment, waist, hem, waist_front, lod):
+    """A dark line where a coat or a waistcoat opens and buttons: without it either reads as a shirt. It lies on the
+    front of `garment`, which reaches `waist_front` forward of the pelvis at the waist."""
     pelvis = source.head['bip Pelvis']
     top = source.head['bip Neck'].y - 0.05
+    front = front_of(garment)
 
     def point(x, y):
         """On the front of the garment at this height, carried as it is there."""
         if y > waist:
-            z = max((c[0].z for t in body_ for c in t if abs(c[0].y - y) < 0.08 and abs(c[0].x) < 0.1),
-                    default=pelvis.z + waist_front)  # a coarse coat has few corners near its middle
             w = {'bip Spine1' if y > source.head['bip Spine1'].y else 'bip Spine': 1.0}
         else:
-            down = (waist - y) / (waist - hem)
-            z = pelvis.z + waist_front + (hem_front - waist_front) * down
-            w = {'bip Pelvis': 1 - 0.8 * down, 'bip L Thigh': 0.4 * down, 'bip R Thigh': 0.4 * down}
-        return Vector((x, y, z + 0.006)), w, Vector((0, 0, 1))
+            share = follows((waist - y) / (waist - hem))
+            w = {'bip Pelvis': 1 - share, 'bip L Thigh': share / 2, 'bip R Thigh': share / 2}
+        z = front(x, y)
+        return Vector((x, y, (pelvis.z + waist_front if z is None else z) + 0.006)), w, Vector((0, 0, 1))
 
     out = []
     n = (7, 4, 3)[lod]
@@ -558,7 +575,7 @@ def palto(source, body_soup, lod):
     hem, girth = 0.6, (0.215, 0.165)
     body_ = drape(source, trimmed(source, body_soup, 0.032, waist - 0.04))
     coat_ = body_ + skirt(source, SKIRT_SEGMENTS[lod], waist, hem, girth, PLAIN, waist=(0.18, 0.13))
-    return coat_ + opening(source, body_, waist, hem, girth[1], 0.13, lod)
+    return coat_ + opening(source, coat_, waist, hem, 0.13, lod)
 
 
 def kamzul(source, body_soup, lod):
@@ -566,8 +583,8 @@ def kamzul(source, body_soup, lod):
     waist = source.head['bip Spine'].y + 0.02
     armhole = source.head['bip L UpperArm'].x + 0.02
     body_ = trimmed(source, body_soup, 0.03, waist - 0.04, PLAIN, -0.03, armhole)
-    return body_ + skirt(source, SKIRT_SEGMENTS[lod], waist, 0.66, (0.2, 0.155), PLAIN, waist=(0.178, 0.128)) \
-        + opening(source, body_, waist, 0.66, 0.155, 0.128, lod)
+    coat_ = body_ + skirt(source, SKIRT_SEGMENTS[lod], waist, 0.66, (0.2, 0.155), PLAIN, waist=(0.178, 0.128))
+    return coat_ + opening(source, coat_, waist, 0.66, 0.128, lod)
 
 
 def hood(source, body_soup, lod):
@@ -594,7 +611,7 @@ def hood(source, body_soup, lod):
     return [t[::-1] for t in out_]
 
 
-def apron(source, body_soup, lod):
+def apron(source, body_soup, lod, over=()):
     """A trader's apron, tied at the waist: narrow, over the jacket at the top and along the thighs below."""
     pelvis, knee = source.head['bip Pelvis'].y, source.head['bip L Calf'].y
     waist = source.head['bip Spine'].y
@@ -607,6 +624,15 @@ def apron(source, body_soup, lod):
     zs = [front(y) + gap for (y, *_), gap in zip(rows, (0.034, 0.034, 0.014, 0.014))]
     for r in (2, 3):
         zs[r] = max(zs[r], zs[r - 1] - 0.035)  # it falls, it does not wrap round under the belly
+    if over:
+        # A jacket fitted round its wearer's clothes may stand farther out than that. The whole upper face is looked
+        # at, not only its corners, and it goes over the jacket.
+        at, lift, top, low = front_of(over), 0.0, rows[0][0], rows[1][0]
+        for k, t in ((k / 8, t) for k in range(9) for t in (-1, -0.5, 0, 0.5, 1)):
+            hit = at(t * (rows[0][1] + (rows[1][1] - rows[0][1]) * k), top + (low - top) * k)
+            if hit is not None:
+                lift = max(lift, hit + 0.006 + 0.055 * abs(t) - (zs[0] + (zs[1] - zs[0]) * k))
+        zs = [z + lift if r < 2 else max(z, zs[1] + lift - 0.035 * (r - 1)) for r, z in enumerate(zs)]
     n = (6, 4, 2)[lod]
 
     def point(r, i):
@@ -788,7 +814,7 @@ def under(body_soup, hem, top=math.inf, side=math.inf, mostly=None):
         if mostly and not covered:
             collar, wrist = mostly
             covered = sum(owned) >= 2 and hem < centre.y < collar - 0.02 and abs(centre.x) < wrist - 0.03 \
-                and all(hem < c[0].y < collar and abs(c[0].x) < wrist + 0.02 for c in tri)  # no higher: the collar stays
+                and all(hem < c[0].y < collar and abs(c[0].x) < wrist for c in tri)  # not past the cuff or the collar
         if not covered:
             out.append(tri)
     return out
@@ -934,7 +960,7 @@ def registry(paths, manba, triangles, size):
 
 
 def self_check():
-    """The two rules of the garments on made-up triangles, before every build: pictures show them only here and there."""
+    """The rules of the garments on made-up triangles, before every build: pictures show them only here and there."""
     corner = lambda x, y, z, bone: (Vector((x, y, z)), Vector((0, 0, 1)), 0, {bone: 1.0})
     source = SimpleNamespace(head={'bip Neck': Vector((0, 1.5, 0)), 'bip L UpperArm': Vector((0.2, 1.4, 0)),
                                    'bip L Hand': Vector((0.7, 1.4, 0))})
@@ -948,6 +974,9 @@ def self_check():
     under_ = [corner(*p, 'bip Spine') for p in ((-0.03, 1.08, 0.01), (0.03, 1.08, 0.01), (0, 1.12, 0.01))]
     out = fitted([[quad_[0], quad_[1], quad_[2]], [quad_[0], quad_[2], quad_[3]]], [[under_]])
     assert min(c[0].z for tri in out for c in tri) > 0.01, out
+    # A triangle of the body that reaches past a sleeve's end stays, or the wrist has a hole.
+    cuff = [corner(x, y, 0, 'bip L Forearm') for x, y in ((0.6, 1.3), (0.6, 1.32), (0.69, 1.3))]
+    assert under([cuff], 1.0, side=0.5, mostly=(1.5, 0.685)) == [cuff]
 
 
 def main():
@@ -1047,11 +1076,12 @@ def main():
                                          kamzul=kamzul(theirs_, soup_, lod))
             # Worn by men and women alike.
             # Under a hat no hair is drawn: it is fitted to the bare head, or it floats.
-            layers |= dict(kurtka=jacket(theirs_, soup_, lod), palto=palto(theirs_, soup_, lod),
+            kurtka = jacket(theirs_, soup_, lod)
+            layers |= dict(kurtka=kurtka, palto=palto(theirs_, soup_, lod),
                            telpak=hat(theirs_, person['bare'][lod], CAP_SEGMENTS[lod]),
                            shapka=hat(theirs_, person['bare'][lod], CAP_SEGMENTS[lod], knit=True),
                            nimcha=vest(theirs_, soup_, lod), xalat=whitecoat(theirs_, soup_, lod),
-                           apron=apron(theirs_, soup_, lod), sumka=sumka(theirs_, lod))
+                           apron=apron(theirs_, soup_, lod, kurtka), sumka=sumka(theirs_, lod))
             things = carried(theirs_, lod, arts)
             layers |= things if body == 'm' else dict(telefon=things['telefon'])
             for layer, g in layers.items():
