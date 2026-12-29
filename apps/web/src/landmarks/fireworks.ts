@@ -287,9 +287,18 @@ export function createFireworks(ctx: Ctx) {
     return { ...puff, look, size: [puff.size[0] * grow, puff.size[1] * grow], shine, end };
   };
   const tail = () =>
-    kind('tail', () =>
-      grown({ look: 'spark', life: [0.3, 0.7], size: [1.4, 0.2], colour: '#ffc56a', alpha: 0.9, shine: 6, drag: 2 }),
-    );
+    kind('tail', () => {
+      const trail: Puff = {
+        look: 'spark',
+        life: [0.3, 0.7],
+        size: [1.4, 0.2],
+        colour: '#ffc56a',
+        alpha: 0.9,
+        shine: 6,
+        drag: 2,
+      };
+      return ctx.stage.quality.tier === 'low' ? grown(trail) : trail;
+    });
   const stars = (burst: Burst, colour: number) => {
     // The city's particles hold few kinds for everybody: only the round bursts and the figures come in every colour.
     const own = burst === 'peony' ? `peony${colour}` : burst === 'ring' || burst === 'star' ? `star${colour}` : burst;
