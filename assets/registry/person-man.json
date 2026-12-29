@@ -9,13 +9,13 @@
   "files": {
     "low": [
       {
-        "path": "people/people-2.glb",
-        "bytes": 4288964,
-        "sha256": "01a13075b4fda46ee7a017b7a77bb1ff1db238f699d615f8d470338ff7fde970",
+        "path": "people/people-3.glb",
+        "bytes": 4298016,
+        "sha256": "0fdec312014776fdeef1c61c71176de9c85382db65292813f07f9d4cb7ed5636",
         "triangles": 7007
       },
       {
-        "path": "people/people-2.ktx2",
+        "path": "people/people-3.ktx2",
         "bytes": 508950,
         "sha256": "de1129196c118d3e4d499eff44f0fe6b0ad3b381e8f3cf823643445e69fd3a8f",
         "triangles": 0
@@ -23,13 +23,13 @@
     ],
     "mid": [
       {
-        "path": "people/people-2.glb",
-        "bytes": 4288964,
-        "sha256": "01a13075b4fda46ee7a017b7a77bb1ff1db238f699d615f8d470338ff7fde970",
+        "path": "people/people-3.glb",
+        "bytes": 4298016,
+        "sha256": "0fdec312014776fdeef1c61c71176de9c85382db65292813f07f9d4cb7ed5636",
         "triangles": 7007
       },
       {
-        "path": "people/people-2.ktx2",
+        "path": "people/people-3.ktx2",
         "bytes": 508950,
         "sha256": "de1129196c118d3e4d499eff44f0fe6b0ad3b381e8f3cf823643445e69fd3a8f",
         "triangles": 0
@@ -37,13 +37,13 @@
     ],
     "high": [
       {
-        "path": "people/people-2.glb",
-        "bytes": 4288964,
-        "sha256": "01a13075b4fda46ee7a017b7a77bb1ff1db238f699d615f8d470338ff7fde970",
+        "path": "people/people-3.glb",
+        "bytes": 4298016,
+        "sha256": "0fdec312014776fdeef1c61c71176de9c85382db65292813f07f9d4cb7ed5636",
         "triangles": 7007
       },
       {
-        "path": "people/people-2.ktx2",
+        "path": "people/people-3.ktx2",
         "bytes": 508950,
         "sha256": "de1129196c118d3e4d499eff44f0fe6b0ad3b381e8f3cf823643445e69fd3a8f",
         "triangles": 0

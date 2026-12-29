@@ -17,6 +17,7 @@ const nothing: Ground = {
   choyxonas: [],
   playgrounds: [],
   markets: [],
+  green: [],
   roofs: [],
   parks: [],
   stops: [],
@@ -128,7 +129,7 @@ test('a bazaar has rows of counters over its square, a kind of goods a row, clea
     codes([s])[0].startsWith('prop-bazaar'),
   );
   assert.ok(list.length > 20, `${list.length}`);
-  assert.ok(list.every((s) => s.x >= 103 && s.x <= 157 && s.z - 1.8 >= 5 && s.z <= 42.2 && Math.abs(s.nx) < 1e-9));
+  assert.ok(list.every((s) => s.x >= 70 && s.x <= 190 && s.z - 1.8 >= 5 && s.z <= 74 && Math.abs(s.nx) < 1e-9));
   const rows = new Map<number, Set<number>>();
   for (const s of list) rows.set(s.z, (rows.get(s.z) ?? new Set()).add(s.kind));
   assert.ok(rows.size > 3 && [...rows.values()].every((kinds) => kinds.size === 1));
@@ -170,4 +171,23 @@ test('the counters of a bazaar go under a canopy, a playground does not', () => 
   const under = stands({ ...nothing, markets: [ring], roofs, playgrounds: [60, 50] });
   assert.ok(codes(under).some((c) => c.startsWith('prop-bazaar-row')));
   assert.ok(!codes(under).some((c) => c.startsWith('prop-playground')));
+});
+
+test('counters spill over unused land beside a bazaar, not onto its lawns, and not far', () => {
+  const ring = [0, 0, 60, 0, 60, 40, 0, 40];
+  const lawn = [[[-40, -10, -2, -10, -2, 50, -40, 50]]];
+  const list = stands({ ...nothing, markets: [ring], green: lawn }).filter((s) => s.row);
+  assert.ok(list.some((s) => s.x > 62)); // past the outline
+  assert.ok(!list.some((s) => s.x > -40 && s.x < -2 && s.z > -10 && s.z < 50)); // never on the lawn to its west
+  assert.ok(list.every((s) => s.x > -31 && s.x < 91 && s.z > -31 && s.z < 71));
+});
+
+test('the spill neither crosses a street beside the bazaar nor takes another bazaar', () => {
+  const ring = [0, 0, 60, 0, 60, 40, 0, 40];
+  const next = [62, 0, 100, 0, 100, 40, 62, 40];
+  const lane = way('residential', [-100, 43, 200, 43], 4);
+  const list = stands({ ...nothing, markets: [ring, next], roads: [lane] }).filter((s) => s.row?.startsWith('0,40,')); // the first bazaar's own
+  assert.ok(list.length > 0);
+  assert.ok(list.every((s) => s.z < 41)); // the lane south of it
+  assert.ok(list.every((s) => s.x < 63 || s.z < 0)); // the bazaar east of it
 });

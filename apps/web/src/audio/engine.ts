@@ -34,6 +34,12 @@ export function revs(speed: number, motor: Motor): { rpm: number; gear: number }
   return { rpm: bottom + Math.min(1, (v - from) / (tops[i] - from)) * (high - bottom), gear: i + 1 };
 }
 
+/** How far up its turns the motor is, 0 to 1; an electric one runs up with the wheels, to 45 m/s. */
+export function revShare(speed: number, motor: Motor): number {
+  const top = motor === 'electric' ? 45 * ELECTRIC_PER_METRE : BOXES[motor].high;
+  return Math.min(1, revs(speed, motor).rpm / top);
+}
+
 /** A four cylinder, four stroke motor fires twice a turn. */
 export const firing = (rpm: number) => (rpm / 60) * 2;
 
