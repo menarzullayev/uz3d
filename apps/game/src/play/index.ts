@@ -122,6 +122,20 @@ export function spotOn(
   return spot;
 }
 
+/** Where the city's traffic lights stand: the ends of the roads at the nodes that have them. */
+export function lightsOf(
+  roads: { a: string; b: string; line: ArrayLike<number> }[],
+  signals: string[],
+): [number, number][] {
+  const lit = new Set(signals);
+  const at = new Map<string, [number, number]>();
+  for (const { a, b, line } of roads) {
+    if (lit.has(a)) at.set(a, [line[0], line[1]]);
+    if (lit.has(b)) at.set(b, [line[line.length - 2], line[line.length - 1]]);
+  }
+  return [...at.values()];
+}
+
 /** Nothing has been earned or done yet. */
 export const isNew = (saved: Saved | undefined) => !saved?.progress?.xp && !saved?.done?.length;
 
@@ -152,9 +166,10 @@ const play: GameFeature = {
     const whole = (process.env.GAME_CITY ?? 'prototype') !== 'prototype';
     // The prototype's file is read only when it is what is shown: a server of the whole city needs none.
     const city = whole ? '' : read('city', 'prototype', 'scene.json');
-    const graph = whole
-      ? roadGraph(process.env.GAME_ROADS || path.join(assetsDir() as string, 'build/city/roads.json')).roads
+    const network = whole
+      ? roadGraph(process.env.GAME_ROADS || path.join(assetsDir() as string, 'build/city/roads.json'))
       : undefined;
+    const graph = network?.roads;
     firstSpot = graph && spotOn(graph, FIRST_SPOT);
     const streets = streetsOf(
       graph ? cityRoads(graph) : prototypeRoads(city),
@@ -181,6 +196,7 @@ const play: GameFeature = {
         keepsItems: !!saves?.keepsOpenings,
         deeds,
         streets,
+        lights: network && lightsOf(network.roads, network.signals),
         buildings,
         send: (id, events) => {
           if (!ctx.say(id, { type: 'play', events })) behind.add(id);

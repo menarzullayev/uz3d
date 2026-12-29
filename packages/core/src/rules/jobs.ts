@@ -42,6 +42,18 @@ export const JOB = {
   /** m/s the time limits assume. A car that cannot move that fast is in a jam, and the limit waits for it. */
   pace: 4,
 } as const;
+/** Whether a way's line runs within `reach` metres of any of the points. */
+function passes(line: number[], points: Point[], reach = 15) {
+  return points.some(([px, pz]) => {
+    for (let i = 0; i + 3 < line.length; i += 2) {
+      const [ax, az, dx, dz] = [line[i], line[i + 1], line[i + 2] - line[i], line[i + 3] - line[i + 1]];
+      const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1)));
+      if (Math.hypot(ax + dx * t - px, az + dz * t - pz) < reach) return true;
+    }
+    return false;
+  });
+}
+
 /**
  * A short ride straight ahead of the car, so that a newcomer's first pay comes within a minute: no turn to find, and
  * rolling slowly past the mark is enough. Nothing where the street does not go on that way; then work is offered as to
@@ -54,7 +66,10 @@ export function welcomeJob(
   streets: Streets,
   random: () => number,
   now: number,
+  /** Where traffic lights stand: a red one is a first pay a minute later, so the ride passes none. */
+  lights: Point[] = [],
 ): Job | undefined {
+  const lit = lights.filter(([x, z]) => Math.hypot(x - car.x, z - car.z) < JOB.welcome.far + JOB.welcome.long + 50);
   const ahead = (from: Point, near: number, far: number) => {
     for (let attempt = 0; attempt < 200; attempt++) {
       const to = streets.pick(from[0], from[1], near, far, random);
@@ -65,7 +80,7 @@ export function welcomeJob(
       // Within some 25 degrees of where the car points, and not by a way round the block.
       if (dx * Math.sin(car.yaw) + dz * Math.cos(car.yaw) < straight * 0.9) continue;
       const way = streets.way(from, to, far * 2);
-      if (!way || way.metres > straight * 1.15 + 10) continue;
+      if (!way || way.metres > straight * 1.15 + 10 || passes(way.line, lit)) continue;
       let off = 0;
       for (let i = 0; i + 1 < way.line.length; i += 2)
         off = Math.max(off, Math.abs((way.line[i] - from[0]) * dz - (way.line[i + 1] - from[1]) * dx) / straight);

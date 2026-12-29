@@ -121,6 +121,8 @@ export interface Change {
 }
 export interface PlayOptions {
   streets: Streets;
+  /** Where traffic lights stand, x, z: a newcomer's first ride passes none. */
+  lights?: [number, number][];
   send(id: number, events: PlayEvent[]): void;
   /** Must not throw: keep what could not be written and try again. */
   store?(change: Change): void;
@@ -684,7 +686,7 @@ export function createPlay(o: PlayOptions) {
     welcome(id: number, now: number) {
       const seat = seats.get(id);
       if (!seat || seat.job || goalOf(seat) !== 'job') return false;
-      const job = welcomeJob('taxi', o.newId(), seat.car, o.streets, o.random, now);
+      const job = welcomeJob('taxi', o.newId(), seat.car, o.streets, o.random, now, o.lights);
       if (!job) return false;
       job.untimed = true;
       const road = o.streets.way([seat.car.x, seat.car.z], job.pickup)?.metres;
@@ -779,7 +781,7 @@ export function createPlay(o: PlayOptions) {
           seat.next = undefined;
           // Offered, not taken: from here on it is theirs to choose. Bread to a mahalla, when a street leads on.
           if (!seat.job || !jobLive(seat.job)) {
-            const job = welcomeJob('delivery', o.newId(), seat.car, o.streets, o.random, now);
+            const job = welcomeJob('delivery', o.newId(), seat.car, o.streets, o.random, now, o.lights);
             if (job) {
               job.untimed = !seat.done.has('delivery');
               seat.job = job;
