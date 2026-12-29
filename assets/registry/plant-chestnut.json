@@ -29,46 +29,46 @@
     ],
     "mid": [
       {
-        "path": "plants/plant-chestnut/low-0.glb",
-        "bytes": 96784,
-        "sha256": "a5e9ac1d477f5c20a5036746eb35f7a2a5cf7e7f5e552eec229792f67dae8415",
-        "triangles": 1234
+        "path": "plants/plant-chestnut/lowv2-0.glb",
+        "bytes": 125912,
+        "sha256": "b6d972fb7f5a98de84eb59ec1f790ac10e4ed78dbcbe592eed79a434f0383a5c",
+        "triangles": 2482
       },
       {
-        "path": "plants/plant-chestnut/low-1.glb",
-        "bytes": 44320,
-        "sha256": "d1bd20eb42ab4a98340c17646bf922b32510acf16f049f14421120729866d9a3",
-        "triangles": 276
+        "path": "plants/plant-chestnut/lowv2-1.glb",
+        "bytes": 52200,
+        "sha256": "432ab20ead72e3dc32c69a6f784564a081c795f25f73bfa01512e504b472725b",
+        "triangles": 600
       },
       {
-        "path": "plants/plant-chestnut/low-2.glb",
-        "bytes": 25164,
-        "sha256": "9d7fcdcf71af165c8e404aaa97a32d2e7a886d92b28910ca43e619daa5f0bc92",
+        "path": "plants/plant-chestnut/lowv2-2.glb",
+        "bytes": 24492,
+        "sha256": "e6e747384d21b186fb37fb768233e22046bae117dca9b676ea741fa79a704374",
         "triangles": 6
       }
     ],
     "high": [
       {
-        "path": "plants/plant-chestnut/low-0.glb",
-        "bytes": 96784,
-        "sha256": "a5e9ac1d477f5c20a5036746eb35f7a2a5cf7e7f5e552eec229792f67dae8415",
-        "triangles": 1234
+        "path": "plants/plant-chestnut/highv2-0.glb",
+        "bytes": 178224,
+        "sha256": "20f45e78e0856733610acffc10f4761807082cfc69007ce0b01c07e6304e0a5d",
+        "triangles": 2482
       },
       {
-        "path": "plants/plant-chestnut/high-1.glb",
-        "bytes": 73800,
-        "sha256": "46f3ebb5fa38a13c61a8e6703bf8b3684ff329968fb770ac3965bb89ee64b51f",
-        "triangles": 276
+        "path": "plants/plant-chestnut/highv2-1.glb",
+        "bytes": 80816,
+        "sha256": "e3bca87de5fa17db9c33d2323c2ea57a7b942707d8d96e67a4738856d9678254",
+        "triangles": 600
       },
       {
-        "path": "plants/plant-chestnut/high-2.glb",
-        "bytes": 56684,
-        "sha256": "8cb2486ef37ddc36b61aa2c6f97e382dea02e73c8c894eca387754e389dca5ea",
+        "path": "plants/plant-chestnut/highv2-2.glb",
+        "bytes": 56108,
+        "sha256": "a08ea0dd1bd0fecf244d5c952b7d86220e15ed78ea3085b9b352796458ba7f37",
         "triangles": 6
       }
     ]
   },
-  "size": [7.248, 7.475, 9.256],
+  "size": [7.24, 7.105, 9.023],
   "source": [
     {
       "title": "Horse chestnut (own model, pipeline/assets/make/tree.mjs)",

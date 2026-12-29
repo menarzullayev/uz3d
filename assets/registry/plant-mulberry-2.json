@@ -29,46 +29,46 @@
     ],
     "mid": [
       {
-        "path": "plants/plant-mulberry-2/low-0.glb",
-        "bytes": 107784,
-        "sha256": "05dce8a8aa6ca748a0ff99822c0b70670566989eb41f7cfc15e93573752ecfae",
-        "triangles": 1234
+        "path": "plants/plant-mulberry-2/lowv2-0.glb",
+        "bytes": 126468,
+        "sha256": "1ff04d0f4c2ad65a47d4af1e7e80cb3b1d1b7a39fac436725d1ce73c5afa7147",
+        "triangles": 2482
       },
       {
-        "path": "plants/plant-mulberry-2/low-1.glb",
-        "bytes": 50844,
-        "sha256": "d6ee133f34adf8f4ca0d4cf61cbf8aa254a20c2f02ab6de587557d60e9cfc752",
-        "triangles": 276
+        "path": "plants/plant-mulberry-2/lowv2-1.glb",
+        "bytes": 51564,
+        "sha256": "8174e4026ffdde33b4d1d47dbeb4bb43c5c7108747d39a2ff6735bc6b9b6f816",
+        "triangles": 600
       },
       {
-        "path": "plants/plant-mulberry-2/low-2.glb",
-        "bytes": 25168,
-        "sha256": "7c54a2fe19833c0e73562b61c86319e61e086a13853d85c069b22bf7b61932f9",
+        "path": "plants/plant-mulberry-2/lowv2-2.glb",
+        "bytes": 23280,
+        "sha256": "e3a81f8fc16720b009adc137cab2b0a89583ec8323c4535f675f33a6c917ab80",
         "triangles": 6
       }
     ],
     "high": [
       {
-        "path": "plants/plant-mulberry-2/low-0.glb",
-        "bytes": 107784,
-        "sha256": "05dce8a8aa6ca748a0ff99822c0b70670566989eb41f7cfc15e93573752ecfae",
-        "triangles": 1234
+        "path": "plants/plant-mulberry-2/highv2-0.glb",
+        "bytes": 178412,
+        "sha256": "7960990044fdb778a6fb07e7f8d1b514d59ded2964173d219c16c3309df9c116",
+        "triangles": 2482
       },
       {
-        "path": "plants/plant-mulberry-2/high-1.glb",
-        "bytes": 84740,
-        "sha256": "20e05f77ca1cea386616b5e5515f4c02698dcbbd7c7b1d95952f878c1838e0af",
-        "triangles": 276
+        "path": "plants/plant-mulberry-2/highv2-1.glb",
+        "bytes": 81196,
+        "sha256": "62b0b6dd898c75dcb6d2d79db069b637350ba50b7ae8817bbeeb048718fa3137",
+        "triangles": 600
       },
       {
-        "path": "plants/plant-mulberry-2/high-2.glb",
-        "bytes": 56216,
-        "sha256": "b9bac0995bbdae7e50a625664d258b88787d1603fc26aed80696cddcc50cd9b6",
+        "path": "plants/plant-mulberry-2/highv2-2.glb",
+        "bytes": 52928,
+        "sha256": "7302bdc5c0e5a6338617c8ecffbd3d2935e1501a787f914cc38daa4010b1fe67",
         "triangles": 6
       }
     ]
   },
-  "size": [6.457, 6.62, 6.373],
+  "size": [6.211, 6.154, 6.226],
   "source": [
     {
       "title": "Mulberry 2 (own model, pipeline/assets/make/tree.mjs)",

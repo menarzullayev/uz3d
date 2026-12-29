@@ -27,12 +27,24 @@ const SHAPES = {
 };
 
 /** A round cluster of leaves on a transparent ground. */
-export async function cluster({ shape, colours, leaves, size, flowers = [] }, rnd, side = 768) {
+export async function cluster({ shape, colours, leaves, size, flowers = [], open = false }, rnd, side = 768) {
   const half = side / 2;
+  // An open sprig: its leaves hang in a few bunches, so the card's outline is ragged and the sky shows through.
+  const bunches = open
+    ? Array.from({ length: 6 }, (_, i) => {
+        const angle = i * 2.39996 + rnd(-0.4, 0.4);
+        const r = i ? rnd(0.45, 0.66) * half : 0;
+        return [half + Math.cos(angle) * r, half + Math.sin(angle) * r];
+      })
+    : [[half, half]];
+  let next = 0;
   const one = (colour, scale) => {
+    const [cx, cy] = bunches[next++ % bunches.length];
     const angle = rnd(0, Math.PI * 2);
-    const r = Math.sqrt(rnd()) * (half - scale * 1.1);
-    return `<path d="${SHAPES[shape]}" fill="${colour}" transform="translate(${(half + Math.cos(angle) * r).toFixed(1)} ${(half + Math.sin(angle) * r).toFixed(1)}) rotate(${rnd(0, 360).toFixed(0)}) scale(${scale.toFixed(1)})"/>`;
+    const r =
+      Math.sqrt(rnd()) *
+      (open ? Math.min(half * 0.34, half - Math.hypot(cx - half, cy - half) - scale) : half - scale * 1.1);
+    return `<path d="${SHAPES[shape]}" fill="${colour}" transform="translate(${(cx + Math.cos(angle) * r).toFixed(1)} ${(cy + Math.sin(angle) * r).toFixed(1)}) rotate(${rnd(0, 360).toFixed(0)}) scale(${scale.toFixed(1)})"/>`;
   };
   const marks = [];
   // Dark leaves first, light ones on top: the cluster gets depth without any lighting.
@@ -49,13 +61,88 @@ export async function cluster({ shape, colours, leaves, size, flowers = [] }, rn
     .toBuffer();
 }
 
-/** `solid` fills the leaf square edge to edge, for crowns that are not cut out. */
-export async function atlas(leaf, bark, rnd, solid = false) {
-  const lines = Array.from({ length: 150 }, () => {
-    const x = rnd(768, 1024).toFixed(0);
-    return `<rect x="${x}" y="${rnd(0, 1000).toFixed(0)}" width="${rnd(3, 11).toFixed(0)}" height="${rnd(30, 140).toFixed(0)}" fill="${shade(bark, rnd(0.6, 1.25))}" opacity="0.7"/>`;
-  });
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><rect x="768" width="256" height="1024" fill="${bark}"/>${lines.join('')}</svg>`;
+/**
+ * Bark in the right quarter of the picture, as [x, y, width, height] marks in its colour and, for the relief, in grey:
+ * a plane tree sheds flakes, a poplar has short dark dashes, the others furrows.
+ */
+function barkMarks(style, bark, rnd) {
+  const paint = [];
+  const height = [];
+  const both = (shape, colour, level) => {
+    paint.push(`<${shape} fill="${colour}"/>`);
+    height.push(`<${shape} fill="rgb(${level},${level},${level})"/>`);
+  };
+  if (!style) {
+    // As every plant built before has it, drawn from the plant's own stream: a rebuild gives the same picture.
+    for (let i = 0; i < 150; i++) {
+      const x = rnd(768, 1024).toFixed(0);
+      paint.push(
+        `<rect x="${x}" y="${rnd(0, 1000).toFixed(0)}" width="${rnd(3, 11).toFixed(0)}" height="${rnd(30, 140).toFixed(0)}" fill="${shade(bark, rnd(0.6, 1.25))}" opacity="0.7"/>`,
+      );
+    }
+  } else if (style === 'flakes') {
+    const colours = ['#d9d1b0', '#9a9c7c', '#8d7b62', '#c9bfa0', '#e3dcc2'];
+    for (let i = 0; i < 260; i++) {
+      const [x, y, r] = [rnd(768, 1024), rnd(-20, 1044), rnd(9, 30)];
+      const points = Array.from({ length: 8 }, (_, k) => {
+        const a = (k / 8) * Math.PI * 2;
+        const out = r * rnd(0.55, 1.25);
+        return `${(x + Math.cos(a) * out).toFixed(0)},${(y + Math.sin(a) * out * 1.7).toFixed(0)}`;
+      });
+      const c = Math.floor(rnd(0, colours.length));
+      both(`polygon points="${points.join(' ')}"`, colours[c], 90 + c * 22);
+    }
+  } else if (style === 'dashes') {
+    for (let i = 0; i < 260; i++)
+      both(
+        `rect x="${rnd(768, 1010).toFixed(0)}" y="${rnd(0, 1020).toFixed(0)}" width="${rnd(8, 34).toFixed(0)}" height="${rnd(2, 6).toFixed(0)}"`,
+        shade(bark, rnd(0.35, 0.7)),
+        60,
+      );
+  } else {
+    for (let i = 0; i < 330; i++) {
+      const dark = rnd() < 0.6;
+      both(
+        `rect x="${rnd(768, 1020).toFixed(0)}" y="${rnd(-60, 1000).toFixed(0)}" width="${rnd(3, 9).toFixed(0)}" height="${rnd(30, 150).toFixed(0)}" rx="3"`,
+        shade(bark, dark ? rnd(0.4, 0.7) : rnd(1.1, 1.35)),
+        dark ? 50 : 190,
+      );
+    }
+  }
+  return { paint, height };
+}
+
+/** A tangent space normal map from a grey height picture: the steeper the step, the more the light catches it. */
+async function normals(height) {
+  const { data, info } = await sharp(height).greyscale().blur(1.2).raw().toBuffer({ resolveWithObject: true });
+  const { width: w, height: h, channels } = info;
+  const at = (x, y) => data[(Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))) * channels];
+  const out = Buffer.alloc(w * h * 3);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      // The leaves' three quarters stay flat.
+      const k = x < w * 0.75 ? 0 : 1 / 60;
+      const n = new Vector3((at(x - 1, y) - at(x + 1, y)) * k, (at(x, y + 1) - at(x, y - 1)) * k, 1).normalize();
+      out.set(
+        [n.x, n.y, n.z].map((v) => Math.round(v * 127.5 + 127.5)),
+        (y * w + x) * 3,
+      );
+    }
+  return sharp(out, { raw: { width: w, height: h, channels: 3 } })
+    .png()
+    .toBuffer();
+}
+
+/**
+ * The picture of a plant (`picture`) and, given a bark `style`, the normal map of its bark (`relief`). `solid` fills
+ * the leaf square edge to edge, for crowns that are not cut out.
+ */
+export async function atlas(leaf, bark, rnd, solid = false, style) {
+  const marks = barkMarks(style, bark, style ? random(`${style}${bark}`) : rnd);
+  const sheet = (ground, shapes) =>
+    Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><clipPath id="c"><rect x="768" width="256" height="1024"/></clipPath><rect x="768" width="256" height="1024" fill="${ground}"/><g clip-path="url(#c)">${shapes.join('')}</g></svg>`,
+    );
   const layers = [{ input: await cluster(leaf, rnd), left: 0, top: 0 }];
   if (solid) {
     const ground = `<svg xmlns="http://www.w3.org/2000/svg" width="768" height="768"><rect width="768" height="768" fill="${shade(leaf.colours[0], 0.6)}"/></svg>`;
@@ -69,7 +156,10 @@ export async function atlas(leaf, bark, rnd, solid = false) {
     ])
       layers.splice(1, 0, { input: small, left, top });
   }
-  return sharp(Buffer.from(svg)).composite(layers).png().toBuffer();
+  return {
+    picture: await sharp(sheet(bark, marks.paint)).composite(layers).png().toBuffer(),
+    relief: style && !solid ? await normals(sheet('rgb(128,128,128)', marks.height)) : undefined,
+  };
 }
 
 /** Collects triangles that share one texture. */
@@ -86,7 +176,7 @@ export function builder() {
   };
   return {
     /** A tapered branch from `a` to `b`, textured with bark. */
-    tube(a, b, r0, r1, sides) {
+    tube(a, b, r0, r1, sides, [v0, v1] = [0.98, 0.02]) {
       const axis = b.clone().sub(a).normalize();
       const x = new Vector3(1, 0, 0);
       if (Math.abs(axis.x) > 0.9) x.set(0, 0, 1);
@@ -99,7 +189,7 @@ export function builder() {
         Array.from({ length: sides + 1 }, (_, i) => {
           const angle = (i / sides) * Math.PI * 2;
           const n = u.clone().multiplyScalar(Math.cos(angle)).addScaledVector(w, Math.sin(angle));
-          return vertex(at.clone().addScaledVector(n, r), n, 0.76 + (0.23 * i) / sides, end ? 0.02 : 0.98);
+          return vertex(at.clone().addScaledVector(n, r), n, 0.76 + (0.23 * i) / sides, end ? v1 : v0);
         }),
       );
       for (let i = 0; i < sides; i++) {
@@ -142,7 +232,7 @@ export function builder() {
      * A glTF document with this mesh: cut out by the picture's transparency and visible from both sides, or `solid`,
      * which a phone draws far faster.
      */
-    document(image, solid = false) {
+    document(image, solid = false, relief) {
       const doc = new Document();
       const buffer = doc.createBuffer();
       const accessor = (type, array) => doc.createAccessor().setBuffer(buffer).setType(type).setArray(array);
@@ -155,6 +245,7 @@ export function builder() {
         .setDoubleSided(!solid)
         .setMetallicFactor(0)
         .setRoughnessFactor(0.9);
+      if (relief) material.setNormalTexture(doc.createTexture('bark').setImage(relief).setMimeType('image/png'));
       const primitive = doc
         .createPrimitive()
         .setMaterial(material)

@@ -14,8 +14,11 @@ export function cheapen(model: Group) {
   model.traverse((node) => {
     const mesh = node as Mesh;
     if (!mesh.isMesh) return;
-    const { color, map, side, alphaTest, vertexColors, transparent, opacity } = mesh.material as MeshStandardMaterial;
-    mesh.material = new MeshLambertMaterial({ color, map, side, alphaTest, vertexColors, transparent, opacity });
+    const { color, map, normalMap, normalScale, side, alphaTest, vertexColors, transparent, opacity } =
+      mesh.material as MeshStandardMaterial;
+    mesh.material = new MeshLambertMaterial({
+      ...{ color, map, normalMap, normalScale, side, alphaTest, vertexColors, transparent, opacity },
+    });
   });
 }
 
@@ -34,7 +37,8 @@ export function createLibrary(renderer: WebGLRenderer, assets = 'assets/', basis
           });
           if (entry.kind === 'plant') {
             cheapen(scene);
-            sway(scene, entry.size?.[2] ?? 1);
+            // A phone is spared the sunlight through the leaves; one page draws one tier, so its programs are never mixed.
+            sway(scene, entry.size?.[2] ?? 1, tier !== 'low');
           }
           return scene;
         }),

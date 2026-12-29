@@ -29,46 +29,46 @@
     ],
     "mid": [
       {
-        "path": "plants/plant-chinar-2/low-0.glb",
-        "bytes": 117980,
-        "sha256": "0c02ae8b763443bceadac2bcc2e4674399927e994b0b8bfe9df7d51c7241b96a",
-        "triangles": 1234
+        "path": "plants/plant-chinar-2/lowv2-0.glb",
+        "bytes": 142840,
+        "sha256": "875d80400ae7438cd7fc5caf174d2344ae9aa7ec78cccc3db973897ae201fddc",
+        "triangles": 2482
       },
       {
-        "path": "plants/plant-chinar-2/low-1.glb",
-        "bytes": 55748,
-        "sha256": "0e611902669ae4681ab3a065002be12669b3233039821f3d2ba2a4ee10752e19",
-        "triangles": 276
+        "path": "plants/plant-chinar-2/lowv2-1.glb",
+        "bytes": 61936,
+        "sha256": "eb6547b7a607df9f973fc5958ae3b3e68bb5c19f20fe0706aef6c8b5ca10f991",
+        "triangles": 600
       },
       {
-        "path": "plants/plant-chinar-2/low-2.glb",
-        "bytes": 26892,
-        "sha256": "d1dec1954f683f13cda714d3cb8c6adc1c17c32c35bcdd6aa125aed9d9d42eea",
+        "path": "plants/plant-chinar-2/lowv2-2.glb",
+        "bytes": 24012,
+        "sha256": "df779f7ea455ef2ab6c65353798195f9893c1e1df9e8e3b2403be19e600eb777",
         "triangles": 6
       }
     ],
     "high": [
       {
-        "path": "plants/plant-chinar-2/low-0.glb",
-        "bytes": 117980,
-        "sha256": "0c02ae8b763443bceadac2bcc2e4674399927e994b0b8bfe9df7d51c7241b96a",
-        "triangles": 1234
+        "path": "plants/plant-chinar-2/highv2-0.glb",
+        "bytes": 205784,
+        "sha256": "d5dc4c8a24c2aa4cea3deeaa603527901c06e862cd17bb362a321ed409095736",
+        "triangles": 2482
       },
       {
-        "path": "plants/plant-chinar-2/high-1.glb",
-        "bytes": 95004,
-        "sha256": "1cd0a5553dd39c278c1123329cde35dec46ae8664ee778cddc64994f8b405272",
-        "triangles": 276
+        "path": "plants/plant-chinar-2/highv2-1.glb",
+        "bytes": 97976,
+        "sha256": "37254af212c9c25630dc218b00fa952f59a570369d17544f4b72e8f2f2883a96",
+        "triangles": 600
       },
       {
-        "path": "plants/plant-chinar-2/high-2.glb",
-        "bytes": 60028,
-        "sha256": "9db4724352b3ccfbae5c7e79dd1cd3148b09890f6b493126508e7a7b3338df7c",
+        "path": "plants/plant-chinar-2/highv2-2.glb",
+        "bytes": 54108,
+        "sha256": "a01aa6635fab430a0561fca2767e70ec94f600a3d4a1d8d8f796a619543aa1a9",
         "triangles": 6
       }
     ]
   },
-  "size": [10.959, 11.051, 14.241],
+  "size": [10.85, 10.669, 13.836],
   "source": [
     {
       "title": "Plane tree 2 (own model, pipeline/assets/make/tree.mjs)",
