@@ -112,7 +112,7 @@ function surnay(k, level) {
   ])
     knob(k, z, r, 0.005, sides);
   for (let i = 0; i < 7; i++) {
-    const z = 0.13 + i * 0.033;
+    const z = 0.12 + i * 0.03;
     const r = 0.012 + ((z - 0.046) / 0.264) * 0.005;
     k.add(new THREE.CircleGeometry(0.0055, 7).rotateX(-Math.PI / 2), BORE, [0, r + 0.0006, z]);
   }
