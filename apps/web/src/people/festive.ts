@@ -1,6 +1,6 @@
-// The city's festivals as people. A wedding before the gate of a wedding hall, when the city's shows say so
-// (packages/core/src/rules/shows.ts, by the clock everybody shares): the couple, the karnay, the surnay and the doiras,
-// dancers, guests who clap and film, children beside them; petals over the couple and the music (music.ts).
+// The city's festivals as people, when the city's shows say so (packages/core/src/rules/shows.ts, by the clock everybody
+// shares). Here: what every such gathering does, and the wedding before the gate of a wedding hall: the couple, the
+// karnay, the surnay and the doiras, dancers, guests who clap and film, children beside them; petals and music.
 import type { Show } from '@uz3d/core/rules/shows';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -23,7 +23,8 @@ const [NEAR, FAR] = [180, 220];
 const UNNOTICED = 120;
 /** Seconds after the start in which the city is still coming into sight anyway. */
 const FRESH = 10;
-const PLAYS = new Set<Action | undefined>(['karnay', 'surnay', 'doira']);
+/** Who holds something that stays in the hand: still, not put down, when the show is over. */
+const PLAYS = new Set<Action | undefined>(['karnay', 'surnay', 'doira', 'stir', 'kite']);
 
 export interface Soul {
   look: Look;
@@ -133,31 +134,32 @@ export interface Festive {
   material?: THREE.Material;
 }
 
-export function startFestive(
+export interface Gathering extends Pick<Festive, 'show' | 'floor' | 'movers'> {
+  /** The middle of it and the way it faces; the souls' `ahead` and `side` are counted from here. */
+  place: typeof TOYXONA;
+  souls: Soul[];
+  /** What stands there with them; asked once, put in and taken out with the people. */
+  things?(): THREE.Object3D[];
+}
+
+type Crowding = Pick<Crowd, 'add' | 'remove' | 'clips' | 'seconds'>;
+
+export function startGathering(
   scene: THREE.Scene,
-  crowd: Pick<Crowd, 'add' | 'remove' | 'clips' | 'seconds'>,
+  crowd: Crowding,
   camera: THREE.Camera,
-  { tier, winter, show, floor, particles, volume, movers, material }: Festive,
+  { place, souls, show, floor, movers, things }: Gathering,
 ) {
-  const souls = wedding(winter).slice(0, GUESTS[tier]);
   const people: Person[] = [];
-  const music = startMusic();
-  let petals: ReturnType<Particles['kind']> | undefined;
-  let arch: THREE.Mesh | undefined;
-  let owed = 0;
+  let stuff: THREE.Object3D[] | undefined;
   let age = 0;
 
   function open() {
-    if (!arch) {
-      arch = new THREE.Mesh(gate(), material ?? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
-      arch.rotation.y = TOYXONA.yaw;
-      arch.castShadow = arch.receiveShadow = tier !== 'low';
-    }
-    arch.position.set(TOYXONA.x, floor(TOYXONA.x, TOYXONA.z), TOYXONA.z);
-    scene.add(arch);
+    stuff ??= things?.() ?? [];
+    if (stuff.length) scene.add(...stuff);
     for (const soul of souls) {
-      const { x, z } = spot(soul.ahead, soul.side);
-      const to = spot(...soul.to);
+      const { x, z } = spot(soul.ahead, soul.side, place);
+      const to = spot(...soul.to, place);
       const yaw = Math.atan2(to.x - x, to.z - z);
       const position = new THREE.Vector3(x, floor(x, z), z);
       people.push(crowd.add(soul.look, { position, yaw, action: soul.action }));
@@ -166,27 +168,27 @@ export function startFestive(
 
   function close() {
     for (const p of people.splice(0)) crowd.remove(p);
-    if (arch) scene.remove(arch);
+    if (stuff?.length) scene.remove(...stuff);
   }
 
   return {
     people,
+    /** One frame; says what show is on and how far the camera is from the place. */
     update(dt: number) {
       const now = show();
       age += dt;
-      const far = Math.hypot(camera.position.x - TOYXONA.x, camera.position.z - TOYXONA.z);
-      music.update(now?.at, far, volume?.() ?? 1);
-      const seen = () => !unseen(camera, FAR)(TOYXONA.x, floor(TOYXONA.x, TOYXONA.z), TOYXONA.z);
-      // Guests do not appear before one's eyes, unless the wedding or the game is just beginning, or it is far off.
+      const far = Math.hypot(camera.position.x - place.x, camera.position.z - place.z);
+      const seen = () => !unseen(camera, FAR)(place.x, floor(place.x, place.z), place.z);
+      // Guests do not appear before one's eyes, unless the show or the game is just beginning, or it is far off.
       if (now && !people.length && far < NEAR && (age < FRESH || now.at < 5 || far > UNNOTICED || !seen())) open();
       else if (people.length && (far > FAR || (!now && !seen()))) close();
-      if (!people.length) return;
+      if (!people.length) return { now, far };
       const about = movers?.(dt) ?? [];
       for (const [i, p] of people.entries()) {
         const soul = souls[i];
         // When the show is over, while somebody still looks: the others stand, a musician holds his instrument still.
         p.action = now || PLAYS.has(soul.action) ? soul.action : undefined;
-        const home = spot(soul.ahead, soul.side);
+        const home = spot(soul.ahead, soul.side, place);
         const { x: px, z: pz } = p.position;
         const away = Math.hypot(px - home.x, pz - home.z) > 0.01;
         if (away || inCar(home.x, home.z, about)) {
@@ -195,28 +197,59 @@ export function startFestive(
           p.position.set(x, floor(x, z), z);
         } else {
           p.speed = 0;
-          // The hands go by the music's clock: the stroke one hears is the stroke one sees.
+          // The hands go by the show's clock: the stroke one hears is the stroke one sees.
           if (soul.action && p.motion?.clip === soul.action) {
             const span = crowd.clips[`${soul.look.body}_${soul.action}`];
             p.motion.time = now ? ((now.at / crowd.seconds(soul.look.body, soul.action)) % 1) * span.frames : 0;
           }
         }
       }
-      if (now && particles && far < 60) {
-        petals ??= particles.kind({
-          look: 'petal',
-          life: [2.5, 4],
-          size: [0.05, 0.04],
-          colour: 0xf29bb0,
-          end: 0xfff1f4,
-          alpha: 0.95,
-          drag: 1.6,
-          weight: 1.1,
-        });
-        const couple = spot(1.4, 0);
-        for (owed += dt * 14; owed >= 1; owed--)
-          petals.emit(couple.x, floor(couple.x, couple.z) + 3.2, couple.z, 0, -0.2, 0, 0.9, 1);
-      }
+      return { now, far };
+    },
+  };
+}
+
+export function startFestive(
+  scene: THREE.Scene,
+  crowd: Crowding,
+  camera: THREE.Camera,
+  { tier, winter, show, floor, particles, volume, movers, material }: Festive,
+) {
+  const music = startMusic();
+  let petals: ReturnType<Particles['kind']> | undefined;
+  let owed = 0;
+  const arch = () => {
+    const mesh = new THREE.Mesh(
+      gate(),
+      material ?? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }),
+    );
+    mesh.rotation.y = TOYXONA.yaw;
+    mesh.castShadow = mesh.receiveShadow = tier !== 'low';
+    mesh.position.set(TOYXONA.x, floor(TOYXONA.x, TOYXONA.z), TOYXONA.z);
+    return [mesh];
+  };
+  const souls = wedding(winter).slice(0, GUESTS[tier]);
+  const all = startGathering(scene, crowd, camera, { place: TOYXONA, souls, show, floor, movers, things: arch });
+
+  return {
+    people: all.people,
+    update(dt: number) {
+      const { now, far } = all.update(dt);
+      music.update(now?.at, far, volume?.() ?? 1);
+      if (!now || !particles || !all.people.length || far >= 60) return;
+      petals ??= particles.kind({
+        look: 'petal',
+        life: [2.5, 4],
+        size: [0.05, 0.04],
+        colour: 0xf29bb0,
+        end: 0xfff1f4,
+        alpha: 0.95,
+        drag: 1.6,
+        weight: 1.1,
+      });
+      const couple = spot(1.4, 0);
+      for (owed += dt * 14; owed >= 1; owed--)
+        petals.emit(couple.x, floor(couple.x, couple.z) + 3.2, couple.z, 0, -0.2, 0, 0.9, 1);
     },
   };
 }
