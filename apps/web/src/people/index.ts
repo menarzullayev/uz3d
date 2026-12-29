@@ -14,6 +14,7 @@ import { startGuides } from './guides.ts';
 import { winterAt } from './looks.ts';
 import { startMahalla } from './mahalla.ts';
 import { startNard } from './nard-window.ts';
+import { startNavruz } from './navruz.ts';
 import { startOnFoot } from './onfoot.ts';
 import { startOthers } from './others.ts';
 import { AROUND, startPedestrians } from './pedestrians.ts';
@@ -36,6 +37,7 @@ let others: (() => void) | undefined;
 let mahalla: ReturnType<typeof startMahalla> | undefined;
 let bazaar: ReturnType<typeof startBazaar> | undefined;
 let festive: ReturnType<typeof startFestive> | undefined;
+let navruz: ReturnType<typeof startNavruz> | undefined;
 let guides: ReturnType<typeof startGuides> | undefined;
 let talk: ((dt: number) => void) | undefined;
 let follow: ((dt: number) => void) | undefined;
@@ -124,6 +126,19 @@ export const people: Feature = {
         volume: () => ctx.find('sound')?.volume ?? 0.7,
         movers: movers(ctx, () => onFoot?.parked()),
         material: ctx.stage.surface({ vertexColors: true, roughness: 0.8 }),
+        lamps: ctx.stage.lamps,
+      });
+    if (ground)
+      navruz = startNavruz(scene, crowd, ctx.stage.camera, {
+        tier: quality.tier,
+        winter,
+        show: () => ctx.find('fx')?.show('navruz'),
+        floor: ground.floor,
+        particles: ctx.find('fx')?.calm ? undefined : ctx.find('particles'),
+        volume: () => ctx.find('sound')?.volume ?? 0.7,
+        movers: movers(ctx, () => onFoot?.parked()),
+        material: ctx.stage.surface({ vertexColors: true, roughness: 0.8 }),
+        lamps: ctx.stage.lamps,
       });
     // ?animals=0 leaves them out, to see what the city costs without.
     if (ground && ctx.params.get('animals') !== '0')
@@ -155,7 +170,7 @@ export const people: Feature = {
       pedestrians = startPedestrians(scene, crowd, ground ?? world.streets, ctx.stage.camera, {
         radius,
         most: Math.min(asked, CAPACITY - 160),
-        taken: () => (bazaar?.people.length ?? 0) + (festive?.people.length ?? 0),
+        taken: () => (bazaar?.people.length ?? 0) + (festive?.people.length ?? 0) + (navruz?.people.length ?? 0),
         hour,
         lit: places.flatMap((place) => place.doors.map((door) => door.street)),
         day: (ctx.params.get('day') as Day | null) ?? undefined,
@@ -170,6 +185,7 @@ export const people: Feature = {
     mahalla?.update(dt);
     bazaar?.update(dt);
     festive?.update(dt);
+    navruz?.update(dt);
     guides?.update();
     talk?.(dt);
     animals?.update(dt);

@@ -1,9 +1,10 @@
-// The city's festivals as people. A wedding before the gate of a wedding hall, when the city's shows say so
-// (packages/core/src/rules/shows.ts, by the clock everybody shares): the couple, the karnay, the surnay and the doiras,
-// dancers, guests who clap and film, children beside them; petals over the couple and the music (music.ts).
+// The city's festivals as people, when the city's shows say so (packages/core/src/rules/shows.ts, by the clock everybody
+// shares). Here: what every such gathering does, and the wedding before the gate of a wedding hall: the couple, the
+// karnay, the surnay and the doiras, dancers, guests who clap and film, children beside them; petals and music.
 import type { Show } from '@uz3d/core/rules/shows';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Lamp } from '../engine/lamps.ts';
 import type { Particles } from '../engine/particles.ts';
 import type { Crowd, Person } from './crowd.ts';
 import { giveWay, inCar, type Mover } from './dodge.ts';
@@ -20,10 +21,13 @@ export const GUESTS = { low: 14, mid: 24, high: 34 };
 /** Metres within which it is made, and beyond which it is put away. */
 const [NEAR, FAR] = [180, 220];
 /** Metres from which a crowd appearing is not noticed: a person is a dozen pixels tall. */
-const UNNOTICED = 120;
+export const UNNOTICED = 120;
 /** Seconds after the start in which the city is still coming into sight anyway. */
-const FRESH = 10;
-const PLAYS = new Set<Action | undefined>(['karnay', 'surnay', 'doira']);
+export const FRESH = 10;
+/** Metres: a car nearer than this to somebody may be on them within the second and a half that is looked ahead. */
+const HEED = 20;
+/** Who holds something that stays in the hand: still, not put down, when the show is over. */
+const PLAYS = new Set<Action | undefined>(['karnay', 'surnay', 'doira', 'stir', 'kite']);
 
 export interface Soul {
   look: Look;
@@ -74,23 +78,26 @@ export function wedding(winter = false): Soul[] {
     [doira, 4.6, 3.4],
   ] as const;
   for (const [i, [name, ahead, side]] of band.entries()) add(holding(player(11 + i), name), ahead, side, [5, 0], name);
-  // Four dance in a ring.
+  // Four dance, a pair on each side of the aisle, facing across it.
   const ring: [number, number] = [4.8, 0];
   for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * 2 * Math.PI + Math.PI / 4;
+    const [ahead, side] = [i < 2 ? 4 : 5.6, i % 2 ? 1.5 : -1.5];
     const kind = i % 2 ? 'woman-atlas' : 'man-doppi';
-    add(lookFor(31 + i, kind, winter, 'feast'), ring[0] + 1.3 * Math.cos(a), 1.3 * Math.sin(a), ring, 'dance');
+    add(lookFor(31 + i, kind, winter, 'feast'), ahead, side, [ahead, -side], 'dance');
   }
-  // Guests in an arc round the dancers' far side; some film, most clap.
+  // Guests in an arc round the dancers' far side, some filming, most clapping. An aisle is left open down the middle,
+  // so that the couple is seen from afar.
   for (let i = 0; i < 20; i++) {
-    const a = -1.45 + (2.9 * (i % 12)) / 11;
+    const half = i % 2 ? 1 : -1;
+    const n = Math.floor((i < 12 ? i : i - 12) / 2);
+    const a = half * (i < 12 ? 0.5 + n * 0.17 : 0.55 + n * 0.24);
     const r = i < 12 ? 3.4 : 4.6;
     const filming = i % 5 === 2;
     const look = lookFor(101 + i, undefined, winter, 'feast');
     const at: [number, number] = [ring[0] + r * Math.cos(a), r * Math.sin(a)];
     add(filming ? holding(look, 'telefon') : look, at[0], at[1], ring, filming ? 'film' : 'clap');
     // Children stand beside a grown-up, never alone.
-    if (i < 3) add(lookFor(201 + i, i % 2 ? 'girl' : 'boy', winter), at[0] + 0.1, at[1] + 0.55, ring, 'clap');
+    if (i < 3) add(lookFor(201 + i, i % 2 ? 'girl' : 'boy', winter), at[0] + 0.5, at[1] + half * 0.2, ring, 'clap');
   }
   return out;
 }
@@ -131,33 +138,42 @@ export interface Festive {
   volume?(): number;
   movers?(dt: number): Mover[];
   material?: THREE.Material;
+  /** The city's lamps (stage.lamps): a gathering hangs its own among them, for the night. */
+  lamps?: { set(source: string, lamps: readonly Lamp[]): void };
 }
 
-export function startFestive(
+export interface Gathering extends Pick<Festive, 'show' | 'floor' | 'movers'> {
+  /** The middle of it and the way it faces; the souls' `ahead` and `side` are counted from here. */
+  place: typeof TOYXONA;
+  souls: Soul[];
+  /** What stands there with them; asked once, put in and taken out with the people. */
+  things?(): THREE.Object3D[];
+  /** Its lamps are to be hung (again, when the ground under it has changed) or taken down. */
+  lit?(on: boolean): void;
+}
+
+type Crowding = Pick<Crowd, 'add' | 'remove' | 'clips' | 'seconds'>;
+
+export function startGathering(
   scene: THREE.Scene,
-  crowd: Pick<Crowd, 'add' | 'remove' | 'clips' | 'seconds'>,
+  crowd: Crowding,
   camera: THREE.Camera,
-  { tier, winter, show, floor, particles, volume, movers, material }: Festive,
+  { place, souls, show, floor, movers, things, lit }: Gathering,
 ) {
-  const souls = wedding(winter).slice(0, GUESTS[tier]);
   const people: Person[] = [];
-  const music = startMusic();
-  let petals: ReturnType<Particles['kind']> | undefined;
-  let arch: THREE.Mesh | undefined;
-  let owed = 0;
+  let stuff: THREE.Object3D[] = [];
   let age = 0;
+  let settle = 0;
+  /** The ground its lamps were hung over. */
+  let under: number | undefined;
 
   function open() {
-    if (!arch) {
-      arch = new THREE.Mesh(gate(), material ?? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
-      arch.rotation.y = TOYXONA.yaw;
-      arch.castShadow = arch.receiveShadow = tier !== 'low';
-    }
-    arch.position.set(TOYXONA.x, floor(TOYXONA.x, TOYXONA.z), TOYXONA.z);
-    scene.add(arch);
+    settle = 0;
+    if (!stuff.length) stuff = things?.() ?? [];
+    if (stuff.length) scene.add(...stuff);
     for (const soul of souls) {
-      const { x, z } = spot(soul.ahead, soul.side);
-      const to = spot(...soul.to);
+      const { x, z } = spot(soul.ahead, soul.side, place);
+      const to = spot(...soul.to, place);
       const yaw = Math.atan2(to.x - x, to.z - z);
       const position = new THREE.Vector3(x, floor(x, z), z);
       people.push(crowd.add(soul.look, { position, yaw, action: soul.action }));
@@ -166,57 +182,131 @@ export function startFestive(
 
   function close() {
     for (const p of people.splice(0)) crowd.remove(p);
-    if (arch) scene.remove(arch);
+    if (stuff.length) scene.remove(...stuff);
+    under = undefined;
+    lit?.(false);
   }
 
   return {
     people,
+    /** One frame; says what show is on and how far the camera is from the place. */
     update(dt: number) {
       const now = show();
       age += dt;
-      const far = Math.hypot(camera.position.x - TOYXONA.x, camera.position.z - TOYXONA.z);
-      music.update(now?.at, far, volume?.() ?? 1);
-      const seen = () => !unseen(camera, FAR)(TOYXONA.x, floor(TOYXONA.x, TOYXONA.z), TOYXONA.z);
-      // Guests do not appear before one's eyes, unless the wedding or the game is just beginning, or it is far off.
+      const far = Math.hypot(camera.position.x - place.x, camera.position.z - place.z);
+      const seen = () => !unseen(camera, FAR)(place.x, floor(place.x, place.z), place.z);
+      // Guests do not appear before one's eyes, unless the show or the game is just beginning, or it is far off.
       if (now && !people.length && far < NEAR && (age < FRESH || now.at < 5 || far > UNNOTICED || !seen())) open();
       else if (people.length && (far > FAR || (!now && !seen()))) close();
-      if (!people.length) return;
+      if (!people.length) return { now, far };
+      // The ground answers 0 until its tile has come (ground.ts), so everything is set down again once a second.
+      settle -= dt;
+      if (settle <= 0) {
+        settle = 1;
+        // Of the things only those that stand on the ground: the others are placed by their own scene.
+        for (const thing of [...stuff.filter((t) => t.userData.stands), ...people]) {
+          const at = thing.position;
+          at.y = floor(at.x, at.z);
+        }
+        const ground = floor(place.x, place.z);
+        if (ground !== under) {
+          under = ground;
+          lit?.(true);
+        }
+      }
       const about = movers?.(dt) ?? [];
       for (const [i, p] of people.entries()) {
         const soul = souls[i];
         // When the show is over, while somebody still looks: the others stand, a musician holds his instrument still.
         p.action = now || PLAYS.has(soul.action) ? soul.action : undefined;
-        const home = spot(soul.ahead, soul.side);
+        const home = spot(soul.ahead, soul.side, place);
         const { x: px, z: pz } = p.position;
         const away = Math.hypot(px - home.x, pz - home.z) > 0.01;
-        if (away || inCar(home.x, home.z, about)) {
+        const to = spot(...soul.to, place);
+        const facing = Math.atan2(to.x - home.x, to.z - home.z);
+        // A coming car is heeded ahead of time, as the passers-by heed it; somebody on foot only when upon one.
+        const coming = about.some((m) => Math.abs(m.speed) > 0.5 && Math.hypot(m.x - home.x, m.z - home.z) < HEED);
+        if (away || coming || inCar(home.x, home.z, about)) {
           const [x, z] = giveWay(p.position, home, about, dt);
           p.speed = dt > 0 ? Math.hypot(x - px, z - pz) / dt : 0;
           p.position.set(x, floor(x, z), z);
+          p.yaw = p.speed > 0.05 ? Math.atan2(x - px, z - pz) : facing;
         } else {
           p.speed = 0;
-          // The hands go by the music's clock: the stroke one hears is the stroke one sees.
+          p.yaw = facing;
+          // The hands go by the show's clock: the stroke one hears is the stroke one sees.
           if (soul.action && p.motion?.clip === soul.action) {
             const span = crowd.clips[`${soul.look.body}_${soul.action}`];
             p.motion.time = now ? ((now.at / crowd.seconds(soul.look.body, soul.action)) % 1) * span.frames : 0;
           }
         }
       }
-      if (now && particles && far < 60) {
-        petals ??= particles.kind({
-          look: 'petal',
-          life: [2.5, 4],
-          size: [0.05, 0.04],
-          colour: 0xf29bb0,
-          end: 0xfff1f4,
-          alpha: 0.95,
-          drag: 1.6,
-          weight: 1.1,
-        });
-        const couple = spot(1.4, 0);
-        for (owed += dt * 14; owed >= 1; owed--)
-          petals.emit(couple.x, floor(couple.x, couple.z) + 3.2, couple.z, 0, -0.2, 0, 0.9, 1);
-      }
+      return { now, far };
+    },
+  };
+}
+
+export function startFestive(
+  scene: THREE.Scene,
+  crowd: Crowding,
+  camera: THREE.Camera,
+  { tier, winter, show, floor, particles, volume, movers, material, lamps }: Festive,
+) {
+  const music = startMusic();
+  let petals: ReturnType<Particles['kind']> | undefined;
+  let owed = 0;
+  const arch = () => {
+    const mesh = new THREE.Mesh(
+      gate(),
+      material ?? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }),
+    );
+    mesh.rotation.y = TOYXONA.yaw;
+    mesh.userData.stands = true;
+    mesh.castShadow = mesh.receiveShadow = tier !== 'low';
+    mesh.position.set(TOYXONA.x, floor(TOYXONA.x, TOYXONA.z), TOYXONA.z);
+    return [mesh];
+  };
+  const souls = wedding(winter).slice(0, GUESTS[tier]);
+  /** A lantern on each post of the gate and one over the dancers: their light is the city's lamps', seen by night. */
+  const lit = (on: boolean) => {
+    const lantern = (ahead: number, side: number, height: number, power: number, reach: number): Lamp => {
+      const { x, z } = spot(ahead, side);
+      return { x, y: floor(x, z) + height, z, height, colour: [1, 0.72, 0.42], power, reach };
+    };
+    lamps?.set(
+      'wedding',
+      on ? [lantern(0, -2.6, 4.3, 0.6, 14), lantern(0, 2.6, 4.3, 0.6, 14), lantern(5, 0, 5, 0.7, 16)] : [],
+    );
+  };
+  const all = startGathering(scene, crowd, camera, {
+    place: TOYXONA,
+    souls,
+    show,
+    floor,
+    movers,
+    things: arch,
+    lit,
+  });
+
+  return {
+    people: all.people,
+    update(dt: number) {
+      const { now, far } = all.update(dt);
+      music.update(now?.at, far, volume?.() ?? 1);
+      if (!now || !particles || !all.people.length || far >= 60) return;
+      petals ??= particles.kind({
+        look: 'petal',
+        life: [2.5, 4],
+        size: [0.05, 0.04],
+        colour: 0xf29bb0,
+        end: 0xfff1f4,
+        alpha: 0.95,
+        drag: 1.6,
+        weight: 1.1,
+      });
+      const couple = spot(1.4, 0);
+      for (owed += dt * 14; owed >= 1; owed--)
+        petals.emit(couple.x, floor(couple.x, couple.z) + 3.2, couple.z, 0, -0.2, 0, 0.9, 1);
     },
   };
 }

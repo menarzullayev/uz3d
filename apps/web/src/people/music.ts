@@ -37,7 +37,8 @@ export function notes(from: number, to: number) {
   return out.sort((a, b) => a.at - b.at);
 }
 
-export function startMusic() {
+/** `only`: the voices of this gathering; all of them when not said. */
+export function startMusic(only?: Note['voice'][]) {
   let audio: AudioContext | undefined;
   let out: GainNode;
   let hiss: AudioBuffer;
@@ -120,7 +121,8 @@ export function startMusic() {
       // A new show, or one come back to after a while: nothing is caught up.
       if (set < at || set > at + 1) set = at;
       const to = at + 0.3;
-      for (const note of notes(set, to)) play(audio, note, audio.currentTime + note.at - at);
+      for (const note of notes(set, to))
+        if (!only || only.includes(note.voice)) play(audio, note, audio.currentTime + note.at - at);
       set = to;
     },
   };
