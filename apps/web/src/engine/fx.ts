@@ -2,7 +2,7 @@
 // here before it draws, so that one can be compared with none, and later shown to one half of the visitors only.
 
 import type { Tier } from '@uz3d/core';
-import { SHOWS, type Show, type ShowKind, showAt } from '@uz3d/core/rules/shows';
+import { nextShow, SHOWS, type Show, type ShowKind, showAt } from '@uz3d/core/rules/shows';
 
 export const FX = [
   'opening',
@@ -76,7 +76,7 @@ export function createFx(params: URLSearchParams, tier: Tier, now: () => number,
     show(kind: ShowKind) {
       if (!on(kind)) return;
       if (kind !== forced) return showAt(kind, now());
-      const lasts = kind === 'fireworks' ? 240 : 180;
+      const { lasts } = showAt(kind, nextShow(kind, since))!;
       return { kind, at: ((now() - since) / 1000) % lasts, lasts, big: params.has('big') };
     },
     /** The picture is drawn with this part of its pixels because the device was too slow (pace.ts): fewer effects as well. */

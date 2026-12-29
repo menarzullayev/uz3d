@@ -54,3 +54,25 @@ test('a film that fails gives the camera back', (t) => {
   director.frame(0.1);
   assert.deepEqual([director.busy, told.mock.callCount()], [false, 1]);
 });
+
+test('what comes after a film may take the camera itself, and may fail', (t) => {
+  t.mock.method(console, 'error', () => {});
+  const { director, classes } = open();
+  const seen: string[] = [];
+  const film = (name: string, over?: () => void) =>
+    director.take(
+      () => seen.push(name) > 0,
+      () => {
+        seen.push(`${name} over`);
+        over?.();
+      },
+    );
+  film('a', () => film('b'));
+  film('c');
+  director.frame(0.1);
+  assert.deepEqual(seen, ['a over', 'c over', 'b'], 'the last to take it has it, and nobody ends unheard');
+  film('d', () => {
+    throw new Error('no');
+  })();
+  assert.deepEqual([director.busy, classes.size], [false, 0]);
+});
