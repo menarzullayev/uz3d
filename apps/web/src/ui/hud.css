@@ -1121,6 +1121,24 @@ body > #play .top {
   }
 
   body:has(#renewed:not(:empty)) > :is(#play, #album) {
-    --uz-step: 1rem;
+    --uz-step: 2rem;
+  }
+}
+
+/* an upright phone while a line is written: the speed gives way, as the card does */
+@media (orientation: portrait) and (pointer: coarse) {
+  body:has(#chat-form:not([hidden])) #info {
+    visibility: hidden;
+  }
+}
+
+/* the narrowest phones: the field keeps room for its own words */
+@media (max-width: 340px) {
+  #chat-text {
+    padding-inline: 8px;
+  }
+
+  #chat-form .uz-btn {
+    padding-inline: 10px;
   }
 }

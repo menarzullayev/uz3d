@@ -181,8 +181,8 @@ try {
     [320, 568],
     [360, 640],
     [640, 360],
-  ]) {
-    for (const lang of ['ru', 'uz', 'en']) {
+  ].filter(([w]) => !process.env.FIT_WIDTH || process.env.FIT_WIDTH.split(',').includes(String(w)))) {
+    for (const lang of (process.env.FIT_LANG ?? 'ru,uz,en').split(',')) {
       const context = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
       const page = await context.newPage();
       page.on('pageerror', (e) => errors.push(e.message));
