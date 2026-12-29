@@ -31,8 +31,8 @@ const garments = (body: Body) => {
   if (body === 'm') own.push('body_c', 'body_d', 'body_e', 'hood');
   return [...own, 'kurtka', 'telpak', 'nimcha', 'xalat'];
 };
-/** A body, its hair and two layers of clothing. */
-const PARTS = 4;
+/** A body, its hair and three things over its clothes: a seller's do'ppi, jacket and apron in winter. */
+export const PARTS = 5;
 
 export interface Person {
   look: Look;
