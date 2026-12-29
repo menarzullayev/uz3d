@@ -1,0 +1,103 @@
+{
+  "code": "lm-magic-city",
+  "kind": "landmark",
+  "name": {
+    "uz": "Magic City qasri",
+    "ru": "Замок Magic City",
+    "en": "Magic City castle"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "landmarks/lm-magic-city/low-0.glb",
+        "bytes": 35260,
+        "sha256": "a87a9bd0dd1b5601a0bdcff52277912a77e3dfac76acb89c2f90a714509b2879",
+        "triangles": 3091
+      },
+      {
+        "path": "landmarks/lm-magic-city/low-1.glb",
+        "bytes": 17760,
+        "sha256": "997894076698510b481d348901d0ea3a9ea6ed2945a36cd8eb09dca8827e8079",
+        "triangles": 1331
+      },
+      {
+        "path": "landmarks/lm-magic-city/low-2.glb",
+        "bytes": 6880,
+        "sha256": "1378ea1eca99509af7714437936f1332a5a0ff1943823cc359d42db1134021cc",
+        "triangles": 374
+      }
+    ],
+    "mid": [
+      {
+        "path": "landmarks/lm-magic-city/low-0.glb",
+        "bytes": 35260,
+        "sha256": "a87a9bd0dd1b5601a0bdcff52277912a77e3dfac76acb89c2f90a714509b2879",
+        "triangles": 3091
+      },
+      {
+        "path": "landmarks/lm-magic-city/low-1.glb",
+        "bytes": 17760,
+        "sha256": "997894076698510b481d348901d0ea3a9ea6ed2945a36cd8eb09dca8827e8079",
+        "triangles": 1331
+      },
+      {
+        "path": "landmarks/lm-magic-city/low-2.glb",
+        "bytes": 6880,
+        "sha256": "1378ea1eca99509af7714437936f1332a5a0ff1943823cc359d42db1134021cc",
+        "triangles": 374
+      }
+    ],
+    "high": [
+      {
+        "path": "landmarks/lm-magic-city/low-0.glb",
+        "bytes": 35260,
+        "sha256": "a87a9bd0dd1b5601a0bdcff52277912a77e3dfac76acb89c2f90a714509b2879",
+        "triangles": 3091
+      },
+      {
+        "path": "landmarks/lm-magic-city/low-1.glb",
+        "bytes": 17760,
+        "sha256": "997894076698510b481d348901d0ea3a9ea6ed2945a36cd8eb09dca8827e8079",
+        "triangles": 1331
+      },
+      {
+        "path": "landmarks/lm-magic-city/low-2.glb",
+        "bytes": 6880,
+        "sha256": "1378ea1eca99509af7714437936f1332a5a0ff1943823cc359d42db1134021cc",
+        "triangles": 374
+      }
+    ]
+  },
+  "size": [68.54, 58, 59],
+  "place": {
+    "lon": 69.24355607324227,
+    "lat": 41.303154571627964,
+    "yaw": 0,
+    "replaces": ["w1156064841"]
+  },
+  "source": [
+    {
+      "title": "Magic City castle (own model, pipeline/assets/make/castle.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-28"
+    },
+    {
+      "title": "Footprint and position: OpenStreetMap, extract of 2026-12-25",
+      "author": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "date": "2026-12-25"
+    },
+    {
+      "title": "Photo (looked at, not copied into the model): Magic city manzarasi",
+      "author": "Wikimedia Commons contributors",
+      "url": "https://commons.wikimedia.org/wiki/File:Magic_city_manzarasi.jpg",
+      "date": "2026-12-28"
+    },
+    {
+      "title": "Photo (looked at, not copied into the model): Magic city Tashkent",
+      "author": "Wikimedia Commons contributors",
+      "url": "https://commons.wikimedia.org/wiki/File:Magic_city_Tashkent.jpg",
+      "date": "2026-12-28"
+    }
+  ]
+}
