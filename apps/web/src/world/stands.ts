@@ -41,11 +41,14 @@ function postGeometry() {
 /** How far they are drawn for each tier, metres. */
 const FAR = { low: 150, mid: 220, high: 300 } as const;
 /**
- * As many of one kind as are drawn at once: poles line every side street, counters fill a bazaar's square (fewer on a
- * weak phone), the others stand here and there.
+ * As many of one kind as are drawn at once: poles line every side street, counters fill a bazaar's square, the others
+ * stand here and there.
  */
-const most = (code: string, weak = false) =>
-  code === POST ? 600 : code === 'prop-power-2' ? 160 : code.startsWith('prop-bazaar-row') ? (weak ? 40 : 120) : 24;
+const most = (code: string) =>
+  code === POST ? 600 : code === 'prop-power-2' ? 160 : code.startsWith('prop-bazaar-row') ? 120 : 24;
+/** A weak phone draws every counter with one model: each model is a draw call more. */
+export const onWeak = (stands: Stand[]) =>
+  stands.map((s) => (s.code.startsWith('prop-bazaar-row') ? { ...s, code: 'prop-bazaar-row' } : s));
 /** Milliseconds before a tile that failed is asked for again. */
 const RETRY = 10_000;
 
@@ -69,7 +72,7 @@ export function standsOf(root: THREE.Object3D, x0: number, z0: number) {
 }
 
 /** For every kind the nearest within `far` of a point, each with its distance, as many as are drawn at once. */
-export function nearby(stands: Iterable<Stand>, x: number, z: number, far: number, weak = false) {
+export function nearby(stands: Iterable<Stand>, x: number, z: number, far: number) {
   const out = new Map<string, [number, Stand][]>();
   for (const stand of stands) {
     const d = Math.hypot(stand.x - x, stand.z - z);
@@ -78,7 +81,7 @@ export function nearby(stands: Iterable<Stand>, x: number, z: number, far: numbe
     if (list) list.push([d, stand]);
     else out.set(stand.code, [[d, stand]]);
   }
-  for (const [code, list] of out) out.set(code, list.sort((a, b) => a[0] - b[0]).slice(0, most(code, weak)));
+  for (const [code, list] of out) out.set(code, list.sort((a, b) => a[0] - b[0]).slice(0, most(code)));
   return out;
 }
 
@@ -118,10 +121,7 @@ export function startStands(ctx: Ctx, city: CityIndex, assets: string) {
   let stale = false;
   // For who puts something beside them (people: a seller at a stall).
   ctx.provide('stands', {
-    near: (x, z, r) =>
-      [...nearby([...tiles.values()].flat(), x, z, r, quality.tier === 'low').values()]
-        .flat()
-        .map(([, stand]) => stand),
+    near: (x, z, r) => [...nearby([...tiles.values()].flat(), x, z, r).values()].flat().map(([, stand]) => stand),
   });
 
   async function model(code: string, entry: AssetEntry) {
@@ -133,7 +133,7 @@ export function startStands(ctx: Ctx, city: CityIndex, assets: string) {
         if (o instanceof THREE.Mesh) source ??= o;
       });
       if (!source) throw new Error(`${code} has no mesh`);
-      const mesh = new THREE.InstancedMesh(source.geometry, source.material, most(code, quality.tier === 'low'));
+      const mesh = new THREE.InstancedMesh(source.geometry, source.material, most(code));
       mesh.castShadow = mesh.receiveShadow = i === 0 && quality.tier !== 'low';
       // The instances stand all around: a sphere around the model says nothing about them.
       mesh.frustumCulled = false;
@@ -153,7 +153,8 @@ export function startStands(ctx: Ctx, city: CityIndex, assets: string) {
     const gltf = await loader.parseAsync(await response.arrayBuffer(), '');
     const { x, z } = tileBounds(t);
     // A weak phone draws no posts, so it keeps none.
-    const stands = standsOf(gltf.scene, x, z).filter((s) => post || s.code !== POST);
+    const found = standsOf(gltf.scene, x, z).filter((s) => post || s.code !== POST);
+    const stands = quality.tier === 'low' ? onWeak(found) : found;
     tiles.set(key, stands);
     for (const code of new Set(stands.map((s) => s.code))) {
       const entry = entries.get(code);
@@ -208,11 +209,13 @@ export function startStands(ctx: Ctx, city: CityIndex, assets: string) {
     if (!stale && Math.hypot(x - last.x, z - last.y) < 4) return;
     stale = false;
     last.set(x, z);
-    const near = nearby([...tiles.values()].flat(), x, z, far, quality.tier === 'low');
+    const near = nearby([...tiles.values()].flat(), x, z, far);
     for (const [code, levels] of kinds) {
       for (const { mesh } of levels) mesh.count = 0;
       for (const [d, stand] of near.get(code) ?? []) {
-        const level = levels[Math.min(levels.length - 1, d < far * 0.15 ? 0 : d < far * 0.45 ? 1 : 2)];
+        // A weak phone draws the middle level at every distance, for one draw call a model.
+        const fit = quality.tier === 'low' ? 1 : d < far * 0.15 ? 0 : d < far * 0.45 ? 1 : 2;
+        const level = levels[Math.min(levels.length - 1, fit)];
         if (!level) continue;
         turn.setFromAxisAngle(up, stand.yaw);
         place.compose(at.set(stand.x, stand.y, stand.z), turn, one).multiply(level.local);
