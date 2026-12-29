@@ -15,17 +15,9 @@ type Estate = Extract<PlayEvent, { type: 'estate' }>;
 type Shop = Extract<PlayEvent, { type: 'business' }>;
 type Hashar = Extract<PlayEvent, { type: 'mahalla' }>;
 
-/** What can be collected `seconds` after the server told: rent gathers meanwhile, and its hour runs out. */
-export function collectable(estate: Pick<Estate, 'owned' | 'businesses'>, seconds: number) {
-  const due = estate.owned.reduce((sum, o) => {
-    // Rent waits for some days and then gathers no more.
-    const most = Math.max(o.due, o.rentPerDay * PROPERTY.keepDays);
-    return sum + Math.min(most, o.due + Math.floor((o.rentPerDay * seconds) / 86_400));
-  }, 0);
-  // A till is taken at any time; rent alone waits out the hour.
-  const wait = estate.businesses ? 0 : Math.ceil(Math.min(...estate.owned.map((o) => o.wait)) - seconds);
-  return { due, wait: Math.max(0, wait) };
-}
+/** Seconds until something may be collected, `seconds` after the server told how long each house has to wait. */
+export const collectWait = (owned: Estate['owned'], seconds: number) =>
+  Math.max(0, Math.ceil(Math.min(...owned.map((o) => o.wait)) - seconds));
 
 export function createEstateCard(
   ctx: Ctx,
@@ -133,10 +125,11 @@ export function createEstateCard(
   mark.frustumCulled = false;
   ctx.stage.scene.add(mark);
 
-  /** Every frame too: the amount grows and the wait runs out without a word from the server. */
+  /** Every frame too: the wait runs out between the server's words. */
   const label = () => {
     if (!estate?.owned.length) return;
-    const { due, wait } = collectable(estate, (performance.now() - told) / 1000);
+    const due = estate.owned.reduce((sum, o) => sum + o.due, 0);
+    const wait = collectWait(estate.owned, (performance.now() - told) / 1000);
     const text = wait
       ? t('play.property.collect.wait', { due, time: clock(wait) })
       : t('play.property.collect', { due });
