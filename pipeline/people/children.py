@@ -282,7 +282,8 @@ def build(bones, lods, regions, male, female, layers, pack):
 
     # The grown man's steps on the child's legs.
     child = Rig(bones, source.parent, shapes[7].joints)
-    frames_of = {name: retarget(done[name][0], rig, child) for name in GAITS}
+    # At a festival a child also flies a kite, claps and looks up.
+    frames_of = {name: retarget(done[name][0], rig, child) for name in (*GAITS, 'kite', 'clap', 'lookup')}
     frames_of['idle'] = child_idle(child, 30)
     rows, spans = [], {}
     for name, frames in frames_of.items():
@@ -298,7 +299,7 @@ def build(bones, lods, regions, male, female, layers, pack):
             speed = sum(moved) / len(moved) * 30
         spans[name] = (len(rows), len(frames), round(speed, 3))
         rows += frames
-    # A child does nothing but stand, walk and run: every other clip of the game is standing.
+    # Every other clip of the game is standing, for a child.
     clips = {f'{sex}{age}_{name}': spans.get(name, spans['idle'])
              for sex in ('boy', 'girl') for age in AGES for name in done}
 
