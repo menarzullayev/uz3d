@@ -149,9 +149,15 @@ export function roadsOn(roads: { id: string; line: ArrayLike<number> }[], way: n
   const xs = way.filter((_, i) => i % 2 === 0);
   const zs = way.filter((_, i) => i % 2 === 1);
   const [west, east, north, south] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+  // A long straight piece may run through without a corner inside.
   const near = roads.filter(({ line }) => {
-    for (let i = 0; i + 1 < line.length; i += 2)
-      if (line[i] > west - 200 && line[i] < east + 200 && line[i + 1] > north - 200 && line[i + 1] < south + 200)
+    for (let i = 0; i + 3 < line.length; i += 2)
+      if (
+        Math.max(line[i], line[i + 2]) > west - 4 &&
+        Math.min(line[i], line[i + 2]) < east + 4 &&
+        Math.max(line[i + 1], line[i + 3]) > north - 4 &&
+        Math.min(line[i + 1], line[i + 3]) < south + 4
+      )
         return true;
     return false;
   });

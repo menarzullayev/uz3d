@@ -22,3 +22,7 @@ test('traffic lights stand at the ends of roads with signalled nodes, each once'
     [50, 80],
   ]);
 });
+
+test('a long straight road is found though both its ends lie far off', () => {
+  assert.deepEqual(roadsOn([{ id: 'D', line: [-1000, 300, 1000, 300] }], [10, 300, 190, 300]), ['D']);
+});
