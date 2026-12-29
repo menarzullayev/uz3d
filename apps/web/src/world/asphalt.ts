@@ -83,7 +83,8 @@ export function roadStrip(width = 256, height = 512) {
       return (of(i, j) * (1 - f) + of(i + 1, j) * f) * (1 - g) + (of(i, j + 1) * (1 - f) + of(i + 1, j + 1) * f) * g;
     };
   };
-  const [broad, small, cracked] = [lattice(6, 9), lattice(21, 45), lattice(4, 5)];
+  // Four lanes are 13 m: the blotches are as long as wide on the road.
+  const [broad, small, cracked] = [lattice(6, 29), lattice(21, 101), lattice(4, 19)];
   const step = (from: number, to: number, x: number) => {
     const t = Math.max(0, Math.min(1, (x - from) / (to - from)));
     return t * t * (3 - 2 * t);
@@ -100,9 +101,9 @@ export function roadStrip(width = 256, height = 512) {
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {
       const inLane = ((x + 0.5) / (width / 4)) % 1;
-      const ground = (1 + 0.3 * (broad(x, y) - 0.5) + 0.2 * (small(x, y) - 0.5)) * (1 + 0.35 * (random() - 0.5));
+      const ground = (1 + 0.22 * (broad(x, y) - 0.5) + 0.14 * (small(x, y) - 0.5)) * (1 + 0.22 * (random() - 0.5));
       const track = 1 - step(0.07, 0.2, Math.abs(Math.abs(inLane - 0.5) - 0.24));
-      const oil = (1 - step(0.02, 0.13, Math.abs(inLane - 0.5))) * step(0.42, 0.75, small(y % width, x));
+      const oil = (1 - step(0.02, 0.13, Math.abs(inLane - 0.5))) * step(0.42, 0.75, broad(x, y));
       const repair = repairs.find((r) => Math.abs(x - r.x) < r.w && Math.abs(y - r.y) < r.h);
       const road = ground * (1 - 0.27 * track - 0.16 * oil) * (repair?.tone ?? 1);
       data.set([128 * road, 128 * ground, 255 * cracked(x, y), 255], (y * width + x) * 4);
