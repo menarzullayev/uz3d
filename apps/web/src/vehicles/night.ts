@@ -10,7 +10,7 @@ const WARM = 0xfff2c8;
 /** How far a patch reaches ahead of the bumper, m. */
 const REACH = 25;
 
-/** Light in the alpha channel: a soft fan, brightest 6 to 18 m ahead and not under the lamps. Row 0 is the far end. */
+/** Light in the alpha channel: a fan, brightest 5 to 9 m ahead, that fades to a rounded end. Row 0 is the far end. */
 function glow() {
   const W = 32,
     H = 64,
@@ -22,7 +22,9 @@ function glow() {
         side = Math.max(0, 1 - (across / (0.35 + 0.65 * along)) ** 2),
         { smoothstep } = THREE.MathUtils,
         far = along * REACH;
-      data[(row * W + column) * 4 + 3] = 255 * side ** 2 * smoothstep(far, 1, 6) * (1 - smoothstep(far, 18, REACH));
+      // squared: the eye takes an even fade for a flat patch with an edge
+      data[(row * W + column) * 4 + 3] =
+        255 * side ** 2 * smoothstep(far, 0, 5) * (1 - smoothstep(far + 7 * across ** 2, 7, REACH)) ** 2;
     }
   const texture = new THREE.DataTexture(data, W, H);
   texture.magFilter = texture.minFilter = THREE.LinearFilter;
@@ -108,7 +110,7 @@ export function createBeams(scene: THREE.Scene, real: boolean, ground: (x: numbe
       const flat = Math.hypot(far.x - near.x, far.z - near.z);
       E.set(-Math.atan2(far.y - near.y, flat), Math.atan2(far.x - near.x, far.z - near.z), 0);
       near.y += 0.08;
-      M.compose(near, Q.setFromEuler(E), S.set(width * 3, 1, REACH));
+      M.compose(near, Q.setFromEuler(E), S.set(width * 4, 1, REACH));
       patches.setMatrixAt(patches.count++, M);
       patches.instanceMatrix.needsUpdate = true;
     },
