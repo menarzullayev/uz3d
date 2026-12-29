@@ -59,3 +59,41 @@ test('keys stray from the page do not drive, Enter goes in; a failed load is not
   await new Promise((done) => setTimeout(done, 20));
   assert.deepEqual([dialog.open, entered], [false, 1]);
 });
+
+test('the pictures below the first screen are asked for only as they are scrolled to', () => {
+  const page = new Window();
+  const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+  page.document.body.innerHTML = html.slice(html.indexOf('<dialog id="landing"'), html.indexOf('<dialog id="front"'));
+  Object.assign(globalThis, { document: page.document });
+  const watched: Element[] = [];
+  let tell = (_: { isIntersecting: boolean; target: Element }[]) => {};
+  Object.assign(page, {
+    IntersectionObserver: class {
+      constructor(f: typeof tell) {
+        tell = f;
+      }
+      observe(e: Element) {
+        watched.push(e);
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  });
+  showLanding(() => {});
+  // at once only the first screen's picture, which the dusk hour shows again
+  const asked = [...page.document.querySelectorAll('#landing img')].map((i) => i.getAttribute('src'));
+  assert.deepEqual([...new Set(asked.filter(Boolean))], ['/landing/dusk.webp']);
+  assert.equal(watched.length, 0);
+  const scrolled = page.document.getElementById('landing')!;
+  scrolled.dispatchEvent(new page.Event('scroll'));
+  scrolled.dispatchEvent(new page.Event('scroll'));
+  assert.equal(watched.length, 4);
+  tell([
+    { isIntersecting: true, target: watched[0]! },
+    { isIntersecting: false, target: watched[1]! },
+  ]);
+  assert.deepEqual(
+    watched.slice(0, 2).map((e) => e.getAttribute('src')),
+    ['/landing/morning.webp', null],
+  );
+});

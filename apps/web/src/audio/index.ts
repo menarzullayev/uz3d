@@ -31,6 +31,7 @@ const horn = createHorn();
 const othersHorns = createOthersHorns();
 /** One's own horn, and one for the loudest of the others. */
 let horns: [ReturnType<typeof hornVoice>, ReturnType<typeof hornVoice>] | undefined;
+let context: AudioContext | undefined;
 let synth: ReturnType<typeof startSynth> | undefined;
 let city: ReturnType<typeof startCity> | undefined;
 let gas = false;
@@ -42,7 +43,8 @@ let inside: string | undefined;
 
 const audio: Feature = {
   name: 'audio',
-  // not `late`: the opening film begins with `ready`, and is heard from its first second
+  // Not `late`: the opening film begins with `ready`, and is heard from its first second. No sound is a file, and the
+  // city's and the horns' voices are made only once one can drive (`update`).
   after: ['vehicles'], // this frame's speed, not the last one's
   start(ctx) {
     let volume = remembered();
@@ -59,14 +61,11 @@ const audio: Feature = {
       },
     });
 
-    let context: AudioContext | undefined;
     const wake = () => {
       if (document.hidden) return;
       if (!context) {
         context = new AudioContext();
         synth = startSynth(context);
-        city = startCity(context, synth.out);
-        horns = [hornVoice(context, synth.out), hornVoice(context, synth.out)];
         synth.volume(volume);
       }
       // iOS says 'interrupted' after a call or an alarm, not 'suspended'
@@ -142,14 +141,17 @@ const audio: Feature = {
     const blowing = horn.step(dt, !player.onFoot);
     // the others are told by the car's flags: the driving code writes them before this in a frame, `net` sends after
     if (!player.onFoot) player.flags = blowing ? player.flags | Flag.Horn : player.flags & ~Flag.Horn;
-    if (!synth) return;
-    horns?.[0](blowing ? 1 : 0, motorOf(player.car) === 'diesel');
+    if (!synth || !context) return;
+    // made at the first frame, not while the city loads: a press on the loading screen must not cost it time
+    city ??= startCity(context, synth.out);
+    horns ??= [hornVoice(context, synth.out), hornVoice(context, synth.out)];
+    horns[0](blowing ? 1 : 0, motorOf(player.car) === 'diesel');
     const { x, z } = player.position;
-    horns?.[1](othersHorns(ctx.find('link')?.others() ?? [], x, z, dt));
+    horns[1](othersHorns(ctx.find('link')?.others() ?? [], x, z, dt));
     // on foot the walking keys are not the pedal
     if (player.onFoot) synth.off();
     else synth.update(player.speed, gas, motorOf(player.car), dt);
-    city?.update(cityMix(player.position, player.speed, ctx.stage.day.dark.value, inside), dt);
+    city.update(cityMix(player.position, player.speed, ctx.stage.day.dark.value, inside), dt);
   },
 };
 
