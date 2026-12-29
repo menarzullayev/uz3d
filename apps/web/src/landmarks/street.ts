@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Ctx } from '../engine/feature.ts';
 import { followTiles } from '../vehicles/tiles.ts';
+import { SQUARE } from './chorsu.ts';
 import { createLibrary } from './library.ts';
 
 export interface Spot {
@@ -15,12 +16,8 @@ export interface Spot {
   z: number;
   yaw: number;
 }
-export interface Furniture {
-  'prop-fence': Spot[];
-  'prop-flagpole': Spot[];
-  'prop-camera': Spot[];
-  zebra: Spot[];
-}
+/** By what stands there: a prop's code, or `zebra` for the crossing's sign. */
+export type Furniture = Record<string, Spot[]>;
 export interface Held {
   x: number;
   z: number;
@@ -191,8 +188,28 @@ export function furniture(tiles: Held[]): Furniture {
       }
     }
   }
+  // Chorsu's square, where the tile under each place says how high the ground is.
+  for (const { code, x, z, yaw } of SQUARE) {
+    const held = tiles.find((t) => x >= t.x && x < t.x + TILE && z >= t.z && z < t.z + TILE);
+    if (!held) continue;
+    const spot = { x, y: bilinear(held.tile.heights, x - held.x, z - held.z), z, yaw };
+    out[code] ??= [];
+    out[code].push(spot);
+  }
   return out;
 }
+
+/** The park lamps of the square as light, for core (see lamps.ts for the street's). */
+const lampsAt = (spots: Spot[] = []) =>
+  spots.map(({ x, y, z }) => ({
+    x,
+    y: y + 3.6,
+    z,
+    height: 3.6,
+    colour: [1, 0.74, 0.44] as const,
+    power: 0.6,
+    reach: 16,
+  }));
 
 /** The sign of a crossing: a blue square, a white triangle and the one who walks, on a grey pole. Faces +Z. */
 export function crossingSign() {
@@ -236,26 +253,27 @@ export function crossingSign() {
 
 /** How far the furniture is drawn, metres. The weak tier has none: every kind is one more draw call it cannot spare. */
 const FAR = { low: 0, mid: 140, high: 250 } as const;
-const MOST = { 'prop-fence': 2400, 'prop-flagpole': 60, 'prop-camera': 24, zebra: 120 } as const;
+/** As many of a kind as are drawn at once. */
+const most = (code: string) => ({ 'prop-fence': 2400, 'prop-flagpole': 60, zebra: 120 })[code] ?? 24;
 
 export function startStreet(ctx: Ctx, assets = 'assets/') {
   const { scene, camera, renderer, quality } = ctx.stage;
   const far = FAR[quality.tier];
   if (!far) return undefined;
   const entries = Object.values(
-    import.meta.glob<AssetEntry>('../../../../assets/registry/prop-{fence,flagpole,camera}.json', {
-      eager: true,
-      import: 'default',
-    }),
+    import.meta.glob<AssetEntry>(
+      '../../../../assets/registry/prop-{fence,flagpole,camera,parklamp,bench,cafe,cafe-2,cafe-3,bazaar-row,bazaar-row-2,melon,tandir}.json',
+      { eager: true, import: 'default' },
+    ),
   );
   /** For each kind, one mesh a detail level, near to far. */
-  const kinds = new Map<keyof Furniture, { mesh: THREE.InstancedMesh; local: THREE.Matrix4 }[]>();
+  const kinds = new Map<string, { mesh: THREE.InstancedMesh; local: THREE.Matrix4 }[]>();
   let stale = false;
-  function add(code: keyof Furniture, sources: THREE.Mesh[]) {
+  function add(code: string, sources: THREE.Mesh[]) {
     kinds.set(
       code,
       sources.map((source, i) => {
-        const mesh = new THREE.InstancedMesh(source.geometry, source.material, MOST[code]);
+        const mesh = new THREE.InstancedMesh(source.geometry, source.material, most(code));
         mesh.castShadow = mesh.receiveShadow = i === 0;
         // The instances stand all around: a sphere around the model says nothing about them.
         mesh.frustumCulled = false;
@@ -274,7 +292,7 @@ export function startStreet(ctx: Ctx, assets = 'assets/') {
       .load(entry, quality.tier)
       .then((levels) =>
         add(
-          entry.code as keyof Furniture,
+          entry.code,
           levels.map((level) => {
             level.updateMatrixWorld(true);
             let source: THREE.Mesh | undefined;
@@ -318,17 +336,20 @@ export function startStreet(ctx: Ctx, assets = 'assets/') {
     if (!stale && Math.hypot(x - last.x, z - last.y) < 4) return;
     stale = false;
     last.set(x, z);
-    placed ??= furniture([...tiles.values()]);
+    if (!placed) {
+      placed = furniture([...tiles.values()]);
+      ctx.stage.lamps?.set('square', lampsAt(placed['prop-parklamp']));
+    }
     for (const [code, levels] of kinds) {
       for (const { mesh } of levels) mesh.count = 0;
       // Nearest first, so that what does not fit is what is far.
-      const near = placed[code]
+      const near = (placed[code] ?? [])
         .map((s) => [Math.hypot(s.x - x, s.z - z), s] as const)
         .filter(([d]) => d < far)
         .sort((a, b) => a[0] - b[0]);
       for (const [d, spot] of near) {
         const level = levels[Math.min(levels.length - 1, d < 35 ? 0 : d < 90 ? 1 : 2)];
-        if (level.mesh.count >= MOST[code]) continue;
+        if (level.mesh.count >= most(code)) continue;
         turn.setFromAxisAngle(up, spot.yaw);
         matrix.compose(at.set(spot.x, spot.y, spot.z), turn, one).multiply(level.local);
         level.mesh.setMatrixAt(level.mesh.count++, matrix);
