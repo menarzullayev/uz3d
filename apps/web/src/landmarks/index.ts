@@ -8,6 +8,7 @@ import { createBell, createHands, type Dials, struck } from './clock.ts';
 import { createGates } from './gates.ts';
 import { startLamps } from './lamps.ts';
 import { createLibrary } from './library.ts';
+import { footLamps, nightLit, nightUniforms, PLANS } from './nightlights.ts';
 import { placeLandmark } from './place.ts';
 import { lit, type Place, wanted, within } from './places.ts';
 import { startStreet } from './street.ts';
@@ -48,6 +49,8 @@ const windows: { lit: Lit; shine: { value: number } }[] = [];
 let lamps: ((dt: number) => void) | undefined;
 let street: ((dt: number) => void) | undefined;
 
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+
 const landmarks: Feature = {
   name: 'landmarks',
   late: true,
@@ -62,6 +65,8 @@ const landmarks: Feature = {
       lamps = startLamps(ctx);
       street = startStreet(ctx);
     }
+    const fx = ctx.use('fx');
+    const night = fx.on('nightlights') ? fx.look('nightlights') : undefined;
     for (const entry of entries) {
       const place = places.find((p) => p.models.hall === entry.code);
       if (place && !tiles) continue;
@@ -86,6 +91,11 @@ const landmarks: Feature = {
               shining(lod, panes.colours, shine);
               windows.push({ lit: panes, shine });
             }
+            const plan = night && PLANS[entry.code]?.[night];
+            if (plan) {
+              nightLit(lod, plan);
+              ctx.stage.lamps?.set(entry.code, footLamps(plan, lod.position, ground));
+            }
             if (towers && clock) {
               const hands = createHands({ towers, clock });
               levels[0].add(hands.group); // further away they are smaller than a pixel
@@ -109,6 +119,9 @@ const landmarks: Feature = {
     lamps?.(dt);
     street?.(dt);
     const { hour, dark } = ctx.stage.day;
+    nightUniforms.nightOn.value = ctx.use('fx').on('nightlights') ? dark.value : 0;
+    // Still for those who ask for less motion.
+    if (!still.matches) nightUniforms.nightTime.value = performance.now() / 1000;
     for (const w of windows) w.shine.value = shineAt(w.lit, hour, dark.value);
     const eye = ctx.stage.camera.position;
     for (let i = waiting.length - 1; i >= 0; i--) if (wanted(waiting[i].place, eye)) waiting.splice(i, 1)[0].load();
