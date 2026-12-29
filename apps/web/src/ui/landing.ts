@@ -26,6 +26,27 @@ export function showLanding(enter: () => void): boolean {
     link.textContent = LANG_NAMES[l];
   }
   const view = dialog.ownerDocument.defaultView!;
+  // The pictures below are asked for as they are scrolled to, so that they do not take the line from the city's files:
+  // the browser's own `loading="lazy"` looks so far ahead that it asks for all of them at once.
+  const near = new view.IntersectionObserver(
+    (seen) => {
+      for (const { isIntersecting, target } of seen) {
+        if (!isIntersecting) continue;
+        const picture = target as HTMLImageElement;
+        picture.src = picture.dataset.src!;
+        near.unobserve(picture);
+      }
+    },
+    { root: dialog, rootMargin: '25%' },
+  );
+  // only once one scrolls: the second hour's picture begins right under the button, where nobody sees it yet
+  dialog.addEventListener(
+    'scroll',
+    () => {
+      for (const picture of dialog.querySelectorAll('img[data-src]')) near.observe(picture);
+    },
+    { once: true, passive: true },
+  );
   // a tap on the words drops the focus on the page: its keys must not drive the car either, and Enter still goes in
   const stray = (e: KeyboardEvent) => {
     if ((e.target as Element).closest?.('dialog')) return;
@@ -44,6 +65,7 @@ export function showLanding(enter: () => void): boolean {
     () => {
       view.removeEventListener('keydown', stray, true);
       failure.disconnect();
+      near.disconnect();
       if (dialog.returnValue === 'failed') return;
       write(LANDED_KEY, '1');
       // gone before the film's feature started: it can still tell the visitor came through here
