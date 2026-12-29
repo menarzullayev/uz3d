@@ -6,6 +6,7 @@ import type { Feature } from '../engine/feature.ts';
 import type { Lamp } from '../engine/lamps.ts';
 import { doorSigns, tiled } from './chorsu.ts';
 import { createBell, createHands, type Dials, struck } from './clock.ts';
+import { createFireworks } from './fireworks.ts';
 import { createGates } from './gates.ts';
 import { startLamps } from './lamps.ts';
 import { createLibrary } from './library.ts';
@@ -49,6 +50,7 @@ let ring: (loudness: number) => void;
 const windows: { lit: Lit; shine: { value: number } }[] = [];
 let lamps: ((dt: number) => void) | undefined;
 let street: ((dt: number) => void) | undefined;
+let fireworks: ((dt: number) => void) | undefined;
 /** The night lamps round each landmark, and whether they are lit: the switch may turn while one plays. */
 const rings: [string, Lamp[]][] = [];
 let ringsOn = true;
@@ -68,6 +70,7 @@ const landmarks: Feature = {
     if (tiles) {
       lamps = startLamps(ctx);
       street = startStreet(ctx);
+      fireworks = createFireworks(ctx);
     }
     for (const entry of entries) {
       const place = places.find((p) => p.models.hall === entry.code);
@@ -123,6 +126,7 @@ const landmarks: Feature = {
   update(dt, ctx) {
     lamps?.(dt);
     street?.(dt);
+    fireworks?.(dt);
     const { hour, dark } = ctx.stage.day;
     const on = ctx.use('fx').on('nightlights');
     nightUniforms.nightOn.value = on ? dark.value : 0;
