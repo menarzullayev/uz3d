@@ -201,7 +201,13 @@ export function startPedestrians(
       }
     }
     near.sort((a, b) => a[0] - b[0]);
-    const keep = new Map(near.slice(0, Math.max(0, most - (taken?.() ?? 0))).map(([, w]) => [w.id, w]));
+    const budget = Math.max(0, most - (taken?.() ?? 0));
+    const keep = new Map(near.slice(0, budget).map(([, w]) => [w.id, w]));
+    // What others take of the crowd makes nobody vanish in sight: who is looked at stays until they are not.
+    for (const [, w] of near.slice(budget, most)) {
+      const p = shown.get(w.id)?.[1];
+      if (p && !hidden(p.position.x, p.position.y, p.position.z)) keep.set(w.id, w);
+    }
     for (const [id, [, p]] of shown)
       if (!keep.has(id)) {
         crowd.remove(p);

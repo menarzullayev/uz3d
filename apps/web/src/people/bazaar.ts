@@ -106,6 +106,8 @@ export function along({ radius, speed, start }: NonNullable<Soul['aisle']>, t: n
   };
 }
 
+/** Metres: a car nearer than this to somebody may be on them within the second and a half that is looked ahead. */
+const NEAR = 20;
 /** Metres from the camera within which the city's counters have their people. */
 export const COUNTERS = 60;
 
@@ -212,7 +214,9 @@ export function startBazaar(
     const keys = new Set(list.map((soul) => soul.key));
     const hidden = unseen(camera, within);
     for (const [key, { person }] of there) {
-      const { x, y, z } = person.position;
+      const { x, z } = person.position;
+      // The ground of a tile may have come since they did.
+      const y = (person.position.y = floor(x, z));
       if (keys.has(key) || !hidden(x, y, z)) continue;
       crowd.remove(person);
       there.delete(key);
@@ -240,16 +244,19 @@ export function startBazaar(
         const { x: px, z: pz } = person.position;
         const to = home(soul);
         const away = Math.hypot(px - to.x, pz - to.z) > 0.01;
-        // Who stands keeps still unless a car or a player is where they are, or has sent them off their place.
-        if (soul.aisle || away || inCar(to.x, to.z, about)) {
+        // A coming car is heeded ahead of time, as the passers-by heed it; somebody on foot only when upon one.
+        const coming = about.some((m) => Math.abs(m.speed) > 0.5 && Math.hypot(m.x - to.x, m.z - to.z) < NEAR);
+        if (soul.aisle || away || coming || inCar(to.x, to.z, about)) {
           const [x, z] = giveWay(person.position, to, about, dt);
           person.speed = dt > 0 ? Math.hypot(x - px, z - pz) / dt : 0;
           person.position.set(x, floor(x, z), z);
           person.yaw = person.speed > 0.05 ? Math.atan2(x - px, z - pz) : to.yaw;
+        } else {
+          person.speed = 0;
+          person.yaw = to.yaw;
+          // Reaching into the oven or onto the cart is done once, again and again.
+          if (soul.action === 'door' && !person.action) person.action = 'door';
         }
-        // Reaching into the oven or onto the cart is done once, again and again.
-        else if (soul.action === 'door' && !person.action) person.action = 'door';
-        else person.speed = 0;
       }
     },
   };

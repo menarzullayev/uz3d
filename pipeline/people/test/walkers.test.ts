@@ -12,7 +12,7 @@ import {
   walkerAt,
   walkers,
 } from '../../../apps/game/src/life/walkers.ts';
-import { startPedestrians } from '../../../apps/web/src/people/pedestrians.ts';
+import { startPedestrians, unseen } from '../../../apps/web/src/people/pedestrians.ts';
 
 // A straight street along x, 12 m wide, so z is the distance from its middle.
 const straight = { p: [0, 0, 200, 0, 400, 0], width: 12 };
@@ -132,6 +132,36 @@ test('nobody appears or vanishes right beside a camera that moves', () => {
     for (const p of changed) assert.ok(Math.abs(p.position.x - camera.position.x) > 40, `${p.position.x}`);
     assert.ok(people.size <= 20);
   }
+});
+
+test('when the market takes its share of the crowd, nobody in sight vanishes', () => {
+  const people = new Set<{ position: THREE.Vector3 }>();
+  const crowd = {
+    add: (_: unknown, p: { position: THREE.Vector3 }) => {
+      people.add(p);
+      return p;
+    },
+    remove: (p: { position: THREE.Vector3 }) => void people.delete(p),
+  };
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(100, 2, 0);
+  camera.rotation.y = -Math.PI / 2; // looking along the street
+  let taken = 0;
+  const update = startPedestrians(new THREE.Scene(), crowd as never, [{ p: [0, 0, 3000, 0], width: 12 }], camera, {
+    radius: 150,
+    most: 40,
+    hour: () => 8,
+    now: () => 5e6,
+    taken: () => taken,
+  });
+  update(1 / 60);
+  const before = [...people];
+  taken = 35;
+  update(1.1);
+  const hidden = unseen(camera, 150 * 0.75);
+  const gone = before.filter((p) => !people.has(p));
+  assert.ok(gone.length > 0 && people.size > 5, `${gone.length} gone, ${people.size} stay`);
+  assert.ok(gone.every((p) => hidden(p.position.x, p.position.y, p.position.z)));
 });
 
 test('only those near the camera are drawn, no more than asked, and fewer at night', () => {

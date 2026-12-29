@@ -143,6 +143,7 @@ test('a seller steps out of the way of a car and comes back', () => {
   const bazaar = market('high', { movers: () => car });
   const seller = bazaar.people.find((p) => p.speed === 0)!;
   const home = seller.position.clone();
+  const yaw = seller.yaw;
   const off = () => Math.hypot(seller.position.x - home.x, seller.position.z - home.z);
   car = [{ x: home.x, y: 0, z: home.z, yaw: 0, halfWidth: 1, halfLength: 2.3, speed: 0 }];
   for (let i = 0; i < 40; i++) bazaar.update(0.1);
@@ -151,4 +152,9 @@ test('a seller steps out of the way of a car and comes back', () => {
   for (let i = 0; i < 120; i++) bazaar.update(0.1);
   assert.ok(off() < 0.05, `${off()} m`);
   assert.equal(seller.speed, 0);
+  assert.equal(seller.yaw, yaw); // facing the counter again
+  // A car on its way is heeded before it is there.
+  car = [{ x: home.x, y: 0, z: home.z - 9, yaw: 0, halfWidth: 1, halfLength: 2.3, speed: 6 }];
+  for (let i = 0; i < 5; i++) bazaar.update(0.1);
+  assert.ok(off() > 0.5, `${off()} m before it arrives`);
 });
