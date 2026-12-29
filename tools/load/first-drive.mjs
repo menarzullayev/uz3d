@@ -130,6 +130,7 @@ async function measure() {
   const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=d3d11'] });
   const report = {};
   const names = args.runs.split(',');
+  let server;
   try {
     for (const [i, name] of names.entries()) {
       const run = RUNS[name];
@@ -137,7 +138,7 @@ async function measure() {
       const log = [];
       let release;
       const held = args.hold && { pattern: new RegExp(args.hold), released: new Promise((r) => (release = r)) };
-      const server = front(web.base, run.net, log, held);
+      server = front(web.base, run.net, log, held);
       await new Promise((done) => server.listen(0, '127.0.0.1', done));
       const context = await browser.newContext(run.window);
       const page = await context.newPage();
@@ -189,8 +190,7 @@ async function measure() {
         after: log.filter((f) => f.sent > ready).map((f) => ({ path: f.path, bytes: f.bytes })),
       };
       await context.close();
-      server.closeAllConnections();
-      server.close();
+      server.close().closeAllConnections();
       fs.writeFileSync(path.join(out, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
       const r = report[name];
       console.log(
@@ -198,6 +198,8 @@ async function measure() {
       );
     }
   } finally {
+    // a run that failed leaves its stand-in listening, with held requests in it: the process would never end
+    server?.close().closeAllConnections();
     await browser.close();
     await web.close();
     fs.rmSync(built, { recursive: true, force: true });
