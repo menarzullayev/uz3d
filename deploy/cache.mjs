@@ -34,8 +34,12 @@ export async function check(url) {
   // the list of tiles, beside them since format 2
   if (format === 2) await expect(`/assets/city/${version}/index.bin`, true);
   await expect(`/assets/city/${version}/nothing.json`, false, 404);
-  if (script) await expect(`/${script}`, true);
-  else wrong.push('the page names no script under code/');
+  if (script) {
+    await expect(`/${script}`, true);
+    // and the large ones come packed with brotli (precompress.mjs)
+    const { headers } = await fetch(`${url}/${script}`, { method: 'HEAD', headers: { 'accept-encoding': 'br' } });
+    if (headers.get('content-encoding') !== 'br') wrong.push(`/${script}: not packed with brotli`);
+  } else wrong.push('the page names no script under code/');
   await expect('/code/nothing.js', false, 404);
   return wrong;
 }

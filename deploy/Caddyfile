@@ -180,6 +180,15 @@
 		header @built Cache-Control "public, max-age=31536000, immutable"
 		@rest not path /code/*
 		header @rest Cache-Control no-cache
+		# Large scripts, styles and wasm lie packed beside themselves (precompress.mjs). A range is cut from the file
+		# itself: a piece of the packed one could not be read.
+		@packed {
+			path /code/*
+			not header Range *
+		}
+		file_server @packed {
+			precompressed br gzip
+		}
 		file_server
 	}
 }

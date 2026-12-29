@@ -11,6 +11,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { gzipSync, zstdCompressSync } from 'node:zlib';
+import { brotli } from '../../deploy/precompress.mjs';
 import { assetsDir, home } from '../home.mjs';
 
 const here = path.join(import.meta.dirname, '../..');
@@ -18,12 +19,17 @@ const PC = { viewport: { width: 1920, height: 1080 } };
 /** A slow 4G: 10 Mbit/s for everything at once, and 100 ms before an answer starts. */
 const SLOW = { bytesPerMs: 1250, latency: 100 };
 
-/** Caddy: text and the list of tiles by `encode` (zstd first), models gzipped beforehand. Pictures and sounds as they are. */
+/**
+ * Caddy: large built scripts and wasm lie packed with brotli (deploy/precompress.mjs), text and the list of tiles go by
+ * `encode` (zstd first), models are gzipped beforehand. Pictures and sounds as they are.
+ */
 const PACKED = /javascript|json|html|css|svg|wasm|gltf-binary/;
 
 /** The stand-in: one line shared by all requests, as a phone has. */
 export function front(upstream, net, log) {
   let free = 0;
+  /** Packed once, as the build does: brotli at its hardest takes seconds for the large ones. */
+  const packed = new Map();
   return http.createServer((req, res) => {
     const headers = { ...req.headers, 'accept-encoding': 'identity', host: new URL(upstream).host };
     const up = http.get(new URL(req.url, upstream), { headers }, async (from) => {
@@ -38,9 +44,16 @@ export function front(upstream, net, log) {
         !out['content-encoding'] &&
         (PACKED.test(out['content-type'] ?? '') || /\.(bin|glb)$/.test(name))
       ) {
-        const zstd = !name.endsWith('.glb') && /zstd/.test(req.headers['accept-encoding'] ?? '');
-        body = zstd ? zstdCompressSync(body) : gzipSync(body, { level: 6 });
-        out['content-encoding'] = zstd ? 'zstd' : 'gzip';
+        const accepts = req.headers['accept-encoding'] ?? '';
+        if (/^\/code\/.*\.(js|css|wasm)$/.test(name) && body.length > 20_000 && /\bbr\b/.test(accepts)) {
+          if (!packed.has(name)) packed.set(name, brotli(body));
+          body = packed.get(name);
+          out['content-encoding'] = 'br';
+        } else {
+          const zstd = !name.endsWith('.glb') && /zstd/.test(accepts);
+          body = zstd ? zstdCompressSync(body) : gzipSync(body, { level: 6 });
+          out['content-encoding'] = zstd ? 'zstd' : 'gzip';
+        }
       }
       out['content-length'] = body.length;
       if (net) await sleep(net.latency);

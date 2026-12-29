@@ -144,6 +144,7 @@ test('the cache check names a rule that is broken', async (t) => {
   const version = 'tas-260101-1-0123abcd';
   let widened = false;
   let packed = true;
+  let br = true;
   const server = http.createServer((req, res) => {
     if (/nothing\.js/.test(req.url)) return res.writeHead(404).end();
     const kept = [`/assets/city/${version}/`, '/code/', ...(widened ? ['/assets/city/prototype/'] : [])];
@@ -151,6 +152,9 @@ test('the cache check names a rule that is broken', async (t) => {
     res.writeHead(200, {
       'Cache-Control': kept.some((k) => req.url.startsWith(k)) ? year : 'no-cache',
       ...(packed && req.url.endsWith('.glb') ? { 'Content-Encoding': 'gzip' } : {}),
+      ...(br &&
+        req.url.startsWith('/code/') &&
+        req.headers['accept-encoding'] === 'br' && { 'Content-Encoding': 'br' }),
     });
     res.end(req.url === '/' ? '<script src="./code/index-a.js"></script>' : JSON.stringify({ version }));
   });
@@ -163,6 +167,9 @@ test('the cache check names a rule that is broken', async (t) => {
   widened = false;
   packed = false;
   assert.match((await check(url)).join(), /fleet\.glb: answered 200, not packed/);
+  packed = true;
+  br = false;
+  assert.match((await check(url)).join(), /code\/index-a\.js: not packed with brotli/);
 });
 
 test('a model is published with a packed one beside it, and an old packed one never stays', (t) => {

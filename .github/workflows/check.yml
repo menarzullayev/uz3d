@@ -65,6 +65,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: python3 tools/vaqt.py --sinov && python3 tools/gpu.py --sinov && node tools/owners.mjs --self-test
-      - run: node --test tools/phone/history.test.mjs deploy/server.test.mjs deploy/publish.test.mjs deploy/iphone.test.mjs deploy/faults.test.mjs deploy/gate.test.mjs deploy/weather.test.mjs tools/load/soak-report.test.mjs tools/load/first-drive.test.mjs tools/duel/views.test.mjs
+      - run: node --test tools/phone/history.test.mjs deploy/server.test.mjs deploy/publish.test.mjs deploy/precompress.test.mjs deploy/iphone.test.mjs deploy/faults.test.mjs deploy/gate.test.mjs deploy/weather.test.mjs tools/load/soak-report.test.mjs tools/load/first-drive.test.mjs tools/duel/views.test.mjs
       - run: python3 db/generate.py --check
       - run: bash db/test.sh
