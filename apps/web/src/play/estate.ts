@@ -180,9 +180,10 @@ export function createEstateCard(
       else if (e.type === 'building') {
         view = e;
         elsewhere = undefined;
-      } else if (e.type === 'refused' && e.near) {
-        view = undefined;
-        elsewhere = { near: e.near };
+      } else if (e.type === 'refused' && e.code === 'no-building') {
+        // Without `near` an earlier offer is no longer true either.
+        elsewhere = e.near && { near: e.near };
+        if (e.near) view = undefined;
       } else if (e.type === 'estate') estate = e;
       // A new level may make room for one more building: `estate` itself is not sent again for it.
       else if (e.type === 'level' && estate) estate = { ...estate, limit: deedLimit(e.level) };
