@@ -72,14 +72,15 @@ const audio: Feature = {
         } catch {}
       },
       tape() {
-        if (!context || !synth || !volume) return;
+        // iOS keeps it 'interrupted' after a call until the next press: its silent track would stall the recorder
+        if (context?.state !== 'running' || !synth || !volume) return;
         const { out, still } = synth;
         const sink = context.createMediaStreamDestination();
         out.connect(sink);
-        still(); // another drive starts: no crash is heard for the jump to its speed
         return {
           stream: sink.stream,
           car(speed, gas, horn) {
+            if (!taped) still(); // another drive starts: no crash is heard for the jump to its speed
             taped = { speed, gas, horn };
           },
           end() {
