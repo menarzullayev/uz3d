@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Road } from '../src/lift.ts';
 import type { Building } from '../src/merge.ts';
-import { logicWall } from '../src/tiles.ts';
+import { logicWall, startPoint } from '../src/tiles.ts';
 import { atGate, posts, trespass, type Wall, yardWalls } from '../src/walls.ts';
 
 const way = (kind: string, line: number[], width: number, drive = true) => ({ kind, line, width, drive }) as Road;
@@ -90,4 +90,15 @@ test('posts stand at the open ends and corners of yard walls, not where a wall g
       [9, 4, 2], // the other open end
     ],
   );
+});
+
+test('a drive starts on a long wide street near the centre, not on a narrow or a far one', () => {
+  const found = startPoint([
+    { p: [10, 0, 10, 300], width: 4 },
+    { p: [950, 0, 950, 300], width: 20 },
+    { p: [100, 0, 100, 40], width: 12 },
+    { p: [0, 50, 200, 50], width: 14 },
+  ]);
+  assert.deepEqual(found, { x: 6, z: 50, yaw: 1.57 });
+  assert.equal(startPoint([]), undefined);
 });

@@ -427,6 +427,27 @@ export function startArea(tiles: Iterable<[TileId, TileLogic]>): StartArea {
   return out;
 }
 
+/** The straightest wide street near the centre, where a drive starts: `startPlace` of the client, ahead of time. */
+export function startPoint(streets: StartArea['streets']) {
+  let best: { x: number; z: number; yaw: number } | undefined;
+  let top = Number.NEGATIVE_INFINITY;
+  for (const { p, width } of streets) {
+    const far = Math.hypot(p[0], p[1]);
+    if (width < 10 || far > 900) continue;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const [dx, dz] = [p[i + 2] - p[i], p[i + 3] - p[i + 1]];
+      const length = Math.hypot(dx, dz);
+      const score = Math.min(length, 260) - far * 0.12;
+      if (length && score > top) {
+        top = score;
+        const two = (v: number) => Math.round(v * 100) / 100;
+        best = { x: two(p[i] + (dx / length) * 6), z: two(p[i + 1] + (dz / length) * 6), yaw: two(Math.atan2(dx, dz)) };
+      }
+    }
+  }
+  return best;
+}
+
 /** The ground each door with walls of its own takes on the street (`assets/places`): a station entrance. */
 export function outlines(places: string): Ring[] {
   return fs.readdirSync(places).flatMap((name) => {
@@ -902,7 +923,8 @@ async function main() {
     write(logicPath(t, aside), JSON.stringify(tile));
     all.push([t, tile]);
   }
-  write(`city/${aside}/start.json`, JSON.stringify(startArea(all)));
+  const near = startArea(all);
+  write(`city/${aside}/start.json`, JSON.stringify(near));
   // Which tiles there are and how heavy: the triangles of each, in steps, instead of a list of names.
   const counts = Object.fromEntries(
     Object.entries(layers).map(([layer, rows]) => [
@@ -918,6 +940,7 @@ async function main() {
     version,
     created: new Date().toISOString(),
     sources: list.map(({ name, date, url }) => ({ name, date, url })),
+    start: startPoint(near.streets),
     grid: span,
     layers: levels,
   });

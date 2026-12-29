@@ -35,6 +35,8 @@ export interface World {
    * loading screen is up; nothing else of the city is fetched until `ready`. Only the streamed city has it.
    */
   settled?(x: number, z: number): Promise<void>;
+  /** Where a drive starts, if the city says: x, z and the way it faces. Only the streamed city has it. */
+  start?: { x: number; z: number; yaw: number };
   /** For driving: closed outlines, tree trunks and wide streets, all in metres. */
   outlines: number[][];
   trunks: number[];

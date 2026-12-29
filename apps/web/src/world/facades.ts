@@ -146,7 +146,7 @@ const BODY = `
     float milk = wallDice(floor(cell) + building);
     colour = mix(paint * (0.4 + 0.25 * milk + 0.15 * (1.0 - fract(cell.y))), vec3(0.5, 0.53, 0.52), bar);
     glass = 0.45 * (1.0 - bar);
-    glow = vec3(1.0, 0.82, 0.55) * 0.14 * (0.6 + 0.8 * milk) * (1.0 - bar);
+    glow = vec3(1.0, 0.82, 0.55) * 0.08 * (0.6 + 0.8 * milk) * (1.0 - bar);
   }
 #endif
 #ifdef STANDARD
