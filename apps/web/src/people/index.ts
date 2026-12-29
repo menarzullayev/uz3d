@@ -21,6 +21,7 @@ import { AROUND, startPedestrians } from './pedestrians.ts';
 import { startPhoto } from './photo.ts';
 import { type Place, porchesOf } from './places.ts';
 import { startPlov } from './plov-window.ts';
+import { props } from './props.ts';
 import { type Game, startTalk } from './talk.ts';
 import { startWatchers } from './watchers.ts';
 
@@ -118,6 +119,7 @@ export const people: Feature = {
         movers: movers(ctx, () => onFoot?.parked()),
         stands: (x, z, far) => ctx.find('stands')?.near(x, z, far) ?? [],
       });
+    const prop = props(quality.tier);
     if (ground)
       festive = startFestive(scene, crowd, ctx.stage.camera, {
         tier: quality.tier,
@@ -128,6 +130,7 @@ export const people: Feature = {
         volume: () => ctx.find('sound')?.volume ?? 0.7,
         movers: movers(ctx, () => onFoot?.parked()),
         material: ctx.stage.surface({ vertexColors: true, roughness: 0.8 }),
+        prop,
         lamps: ctx.stage.lamps,
       });
     if (ground)
@@ -140,6 +143,7 @@ export const people: Feature = {
         volume: () => ctx.find('sound')?.volume ?? 0.7,
         movers: movers(ctx, () => onFoot?.parked()),
         material: ctx.stage.surface({ vertexColors: true, roughness: 0.8 }),
+        prop,
         lamps: ctx.stage.lamps,
       });
     if (ground)
