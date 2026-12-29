@@ -440,7 +440,9 @@ export function raceFeature(rules: Partial<typeof RULES> = {}, url = process.env
         add(list) {
           for (const t of list) {
             const whole = Number.isInteger(t.laps) && t.laps >= 1;
-            if (t.code.length > 40 || t.gates.length < 2 || !whole || t.gates.some((g) => !(g.width > 0)))
+            // a sprint of two gates is a start and a finish: nobody would have passed one when the winner is told of
+            const few = t.gates.length < (t.kind === 'sprint' ? 3 : 2);
+            if (t.code.length > 40 || few || !whole || t.gates.some((g) => !(g.width > 0)))
               throw new Error(`not a track: ${t.code}`);
             tracks.set(t.code, t);
           }
