@@ -70,12 +70,18 @@ const BODY = `if (vUv.x + vUv.y < 1e-4) {
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.72, 1.06, 0.55), weeds * 0.85);
     diffuseColor.rgb *= mix(weave(soilCells[1], dx, dy), weave(soilCells[2], dx, dy), gravel);
   } else if (paintedAs(GRASS) || paintedAs(WOOD)) {
+    // One lawn everywhere: the map's lawns and woods alike, a dusty green.
+    diffuseColor.rgb *= GRASS / vColor.rgb * vec3(0.8, 0.74, 0.72);
     diffuseColor.rgb *= mix(vec3(0.82, 0.88, 0.8), vec3(1.22, 1.12, 0.9), patches * 0.6 + wide * 0.4) * (1.0 + 0.3 * grain);
     diffuseColor.rgb *= weave(soilCells[0], dx, dy);
 #ifdef STANDARD
+    // Tufts, two sizes of them, each gone before it would shimmer.
+    float pixel = max(length(dx), length(dy));
+    float tuft = dice(1.3, vec2(3.0), dx, dy).g - 0.5, blade = dice(0.24, vec2(11.0), dx, dy).b - 0.5;
+    diffuseColor.rgb *= 1.0 + 0.34 * tuft * (1.0 - smoothstep(0.15, 0.8, pixel)) + 0.4 * blade * (1.0 - smoothstep(0.03, 0.12, pixel));
     // Worn through to the soil in places.
     float bare = smoothstep(0.62, 0.76, broad.a * 0.5 + fine.a * 0.5);
-    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * EARTH / vColor.rgb, 0.85 * bare);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * EARTH / GRASS, 0.85 * bare);
 #endif
   } else if (paintedAs(PAVED) || paintedAs(PATH)) {
     diffuseColor.rgb *= (0.94 + 0.07 * patches + 0.05 * wide) * slabs(dx, dy);
