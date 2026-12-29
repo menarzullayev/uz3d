@@ -3,10 +3,23 @@
 /** A grown body, or a child's of about seven or eleven: pipeline/people/children.py builds those. */
 export type Body = 'm' | 'f' | `${Child}${7 | 11}`;
 export const BODIES: Body[] = ['m', 'f', 'boy7', 'boy11', 'girl7', 'girl11'];
-/** kurtka: padded jacket, telpak: fur or knit hat, nimcha: reflective work vest, xalat: white coat, apron: a
- * trader's. */
+/** kurtka: padded jacket, palto: long coat, kamzul: a woman's long waistcoat, telpak: fur hat, shapka: knitted cap,
+ * nimcha: reflective work vest, xalat: white coat, apron: a trader's. */
 export type Layer =
-  'doppi' | 'chapan' | 'romol' | 'koylak' | 'kurtka' | 'telpak' | 'nimcha' | 'xalat' | 'hood' | 'apron' | Pinafore;
+  | 'doppi'
+  | 'chapan'
+  | 'romol'
+  | 'koylak'
+  | 'kamzul'
+  | 'kurtka'
+  | 'palto'
+  | 'telpak'
+  | 'shapka'
+  | 'nimcha'
+  | 'xalat'
+  | 'hood'
+  | 'apron'
+  | Pinafore;
 /** A girl's knee-long skirt, and the front a school pinafore has over the blouse. */
 type Pinafore = 'skirt' | 'bib';
 /** The parts of a body mesh that take the person's own colour, in the order of the build script. */
@@ -32,15 +45,32 @@ export const PALETTE = {
   skin: [0xf2cba4, 0xe6b48c, 0xd59e74, 0xf6d3b3],
   hair: [0x141211, 0x241a15, 0x3a2a1e],
   greyHair: [0xbab7b2, 0x8d8a86],
-  shirt: [0xf1f0ea, 0x9fbbdc, 0x1f3050, 0xcdbb98, 0x83878b, 0x23252a, 0x7a2a31, 0x2f6150],
-  trousers: [0x1b2436, 0x16181b, 0x55585d, 0x4a392b, 0x3c5a80],
+  // What is on top is light or of a middle tone for two in three: dark ones by the dozen read as one black crowd.
+  shirt: [
+    0xf1f0ea, 0x9fbbdc, 0xcdbb98, 0xc9c6bd, 0x9a9da1, 0x5b7fa6, 0xa9774f, 0x7f9a72, 0xd9d4c7, 0xc4753f, 0x6fa6a0,
+    0x1f3050, 0x23252a, 0x7a2a31, 0x2f6150, 0x3d4a5c,
+  ],
+  trousers: [0x1b2436, 0x16181b, 0x55585d, 0x4a392b, 0x3c5a80, 0x8c7b60, 0x8a8d91, 0x6a87ad],
   shoes: [0x17171a, 0x4a3326, 0xe9e9ea],
-  chapan: [0x25447c, 0x28603f, 0x6d242c, 0x55402c],
-  romol: [0xf2efe6, 0xe4d3a6, 0x2e7d80, 0xb4546a],
+  chapan: [
+    0x25447c, 0x28603f, 0x6d242c, 0x55402c, 0x1d5c66, 0xb08d57, 0x5f8fb0, 0x9a8f7a, 0x7fa08a, 0xc0704a, 0xd2c3a0,
+    0x8f9fc4,
+  ],
+  romol: [0xf2efe6, 0xe4d3a6, 0x2e7d80, 0xb4546a, 0x3a5a9a, 0x6e1f26, 0x5a7a4a],
   atlas: [0xc62f3c, 0xe0a12a, 0x1f8a5b, 0x2a55a8, 0x8a2f86],
-  blouse: [0xf1f0ea, 0xffd98a, 0xc9546b, 0x58a0b8, 0x6f4f8f, 0x23252a],
-  kurtka: [0x1c1d21, 0x1f2c48, 0x4a5234, 0x6e1f26, 0x5a4433, 0x3d4f66],
+  blouse: [
+    0xf1f0ea, 0xffd98a, 0xc9546b, 0x58a0b8, 0xd08a3c, 0xd77a5a, 0x9ab8a0, 0xb7a58a, 0xaecbe8, 0xe6b8c2, 0xc9c6bd,
+    0x2f8f7a, 0x6f4f8f, 0x23252a, 0x7a2a31, 0x2c3e70,
+  ],
+  kurtka: [
+    0x1c1d21, 0x1f2c48, 0x6e1f26, 0x2f5d50, 0x8a6a4a, 0x75797f, 0x4a86c0, 0xb7a58a, 0xd8d5cc, 0x6f8f6a, 0xc4753f,
+    0x8fa9c4,
+  ],
+  palto: [0x2b2b2e, 0x1f2c48, 0x6b2b3a, 0x5b4636, 0xa48a68, 0x8f8a80, 0xc7b8a0, 0xd9d2c3, 0x8a6a4a, 0x9aa3ad, 0xb5927a],
+  kamzul: [0x23252a, 0x5a1f3a, 0x1f3a5f, 0xb58a5a, 0x9a8f7a, 0xc7b8a0, 0x7f9a72, 0x8fa0c0, 0x9a7520],
   telpak: [0x1a1714, 0x4a3524, 0x8c857c],
+  shapka: [0x2b2b2e, 0x6e1f26, 0x1f2c48, 0x75797f, 0xb7a58a, 0x34689a, 0x7c4a7a, 0x4a5234],
+  student: [0xf1f0ea, 0xd5e2f2, 0xe9e2cc, 0xcfe0d2, 0xf2dfe0, 0xdcdde2],
   nimcha: [0xff7a00, 0xd8e000],
   xalat: [0xf4f5f4],
   apron: [0x1b2436, 0x23252a, 0x28603f, 0x6d242c, 0xf2efe6],
@@ -146,9 +176,37 @@ export function guestLook(id: number, winter = false): Look {
   return { body: 'm', layers, colours, outfit, hair, scale: 0.98 + rnd() * 0.05 };
 }
 
+const HAIRS = ['', '_b', '_c', '_d'];
+const SLEEVED: Layer[] = ['palto', 'kurtka', 'chapan', 'xalat', 'koylak'];
+/** What is worn over everything else, the outermost first. */
+const OVER: Layer[] = ['palto', 'kurtka', 'chapan', 'xalat', 'nimcha', 'kamzul', 'koylak'];
+/** What one sees of a grown-up from a few metres: the face, what is on top and its colour (0: the outfit's own). */
+export function seen({ body, outfit = '', layers, colours }: Look) {
+  const over = OVER.map((name) => layers.find((l) => l.name === name)).find((l) => l);
+  const painted = body === 'm' && outfit === '_c'; // the old man's suit
+  return {
+    face: `${body}${outfit}`,
+    top: over?.name ?? `own${outfit}`,
+    colour: over?.colour ?? (painted ? 0 : colours.top),
+  };
+}
+
+/** Whether two would look like a pair of the same: one face, or one garment in one colour. */
+export function alike(a: Look, b: Look) {
+  const [x, y] = [seen(a), seen(b)];
+  return x.face === y.face || (x.top === y.top && x.colour === y.colour);
+}
+
+/** A passer-by for this number, not like `mate`, beside whom they walk. */
+export function lookBeside(mate: Look, seed: number, winter = false, dress: Dress = 'usual') {
+  let look = lookFor(seed, undefined, winter, dress);
+  for (let k = 1; k < 20 && alike(look, mate); k++) look = lookFor(seed + k * 7919, undefined, winter, dress);
+  return look;
+}
+
 /** A trader puts an apron over what they wear; not over a long coat or dress. */
 export function trader(look: Look, seed: number): Look {
-  if (look.child || look.layers.some((l) => l.name === 'chapan' || l.name === 'koylak')) return look;
+  if (look.child || look.layers.some((l) => ['chapan', 'palto', 'koylak', 'kamzul'].includes(l.name))) return look;
   const colour = PALETTE.apron[Math.floor(random(seed)() * PALETTE.apron.length)];
   return { ...look, layers: [...look.layers, { name: 'apron', colour }] };
 }
@@ -224,6 +282,10 @@ export function lookFor(seed: number, kind?: Kind | Child, winter = false, dress
   const rnd = random(seed);
   if (kind === 'boy' || kind === 'girl') return childLook(rnd, kind, winter);
   const pick = (list: number[]) => list[Math.floor(rnd() * list.length)];
+  // Face and top colour go round by the number instead of falling by chance: people of neighbouring numbers are
+  // neighbours in the street, and by chance three of twenty are often one and the same.
+  const turn = (step: number) => (seed * step) % 1;
+  const next = <T>(list: T[]) => list[Math.floor(turn(Math.SQRT2 - 1) * list.length)];
   const k = kind ?? kindFor(rnd(), winter, dress);
   const elder = k === 'elder-man' || k === 'elder-woman';
   const doctorF = k === 'doctor' && rnd() < 0.6;
@@ -232,22 +294,44 @@ export function lookFor(seed: number, kind?: Kind | Child, winter = false, dress
   const colours: Colours = {
     skin: pick(PALETTE.skin),
     hair: pick(elder ? PALETTE.greyHair : PALETTE.hair),
-    top: pick(body === 'm' ? PALETTE.shirt : PALETTE.blouse),
+    top: next(body === 'm' ? PALETTE.shirt : PALETTE.blouse),
     bottom: pick(PALETTE.trousers),
     shoes: pick(PALETTE.shoes),
   };
   const layers: Look['layers'] = [];
-  const add = (name: Layer, list: number[]) => layers.push({ name, colour: pick(list) });
+  const add = (name: Layer, list: number[]) =>
+    layers.push({ name, colour: OVER.includes(name) ? next(list) : pick(list) });
   if (k === 'man-doppi' || k === 'elder-man') add('doppi', [0xffffff]); // the pattern is in the mesh itself
   if (k === 'elder-man') add('chapan', PALETTE.chapan);
   if (k === 'elder-woman') {
     add('romol', PALETTE.romol);
     add('koylak', PALETTE.chapan);
+    if (winter || rnd() < 0.5) add('kamzul', PALETTE.kamzul);
   }
   if (k === 'woman-atlas') add('koylak', PALETTE.atlas);
-  if (k === 'man-winter' || k === 'woman-winter') {
-    add('kurtka', PALETTE.kurtka);
-    if (rnd() < (k === 'man-winter' ? 0.6 : 0.5)) add('telpak', PALETTE.telpak);
+  if (k === 'woman' && rnd() < 0.2) add('kamzul', PALETTE.kamzul);
+  // In winter: a jacket, a coat, a chapan or a dress with a waistcoat; some go as they are, in a suit or a sweater.
+  if (k === 'man-winter') {
+    const over = rnd();
+    if (over < 0.35) add('kurtka', PALETTE.kurtka);
+    else if (over < 0.65) add('palto', PALETTE.palto);
+    else if (over < 0.82) add('chapan', PALETTE.chapan);
+    const hat = rnd();
+    if (hat < 0.22) add('telpak', PALETTE.telpak);
+    else if (hat < 0.42) add('doppi', [0xffffff]);
+    else if (hat < 0.62) add('shapka', PALETTE.shapka);
+  }
+  if (k === 'woman-winter') {
+    const over = rnd();
+    if (over < 0.4) add('palto', PALETTE.palto);
+    else if (over < 0.66) add('kurtka', PALETTE.kurtka);
+    else if (over < 0.86) {
+      add('koylak', over < 0.76 ? PALETTE.atlas : PALETTE.chapan);
+      add('kamzul', PALETTE.kamzul);
+    }
+    const hat = rnd();
+    if (hat < 0.3) add('romol', PALETTE.romol);
+    else if (hat < 0.52) add('shapka', PALETTE.shapka);
   }
   if (k === 'worker') {
     add('nimcha', PALETTE.nimcha);
@@ -255,22 +339,26 @@ export function lookFor(seed: number, kind?: Kind | Child, winter = false, dress
   }
   if (k === 'doctor') add('xalat', PALETTE.xalat);
   const scale = (body === 'm' ? 0.97 : 0.96) + rnd() * 0.07;
-  // Drawn last, so that a number gives the colours and layers it always gave. An old man wears the suit.
-  const r = rnd();
-  // A man of the street: a jacket, a shirt, long sleeves (some with a hood), in summer also a T-shirt.
-  const his = r < 0.3 ? '' : r < 0.6 ? '_b' : r < 0.8 ? '_e' : winter ? '' : '_d';
-  const own = k === 'doctor' || k === 'worker' ? '_b' : body === 'm' ? his : r < 0.5 ? '_b' : '';
-  let outfit = k === 'elder-man' ? '_c' : own;
+  // Each outfit of build.py is a face of its own. Elders have the old one or the middle-aged one, grey-haired.
+  const r = turn((Math.sqrt(5) - 1) / 2);
+  const his = r < 0.25 ? '' : r < 0.5 ? '_b' : r < 0.75 ? '_e' : winter ? (r < 0.88 ? '' : '_b') : '_d';
+  const hers = r < 0.35 ? '' : r < 0.68 ? '_b' : '_c';
+  const own = body === 'm' ? his : hers;
+  const old = body === 'm' ? ['_c', '_e'] : ['_d', '_c'];
+  let outfit = elder ? old[r < 0.6 ? 0 : 1] : own;
   if (body === 'm' && outfit === '_e' && !layers.length && rnd() < 0.5)
     layers.push({ name: 'hood', colour: colours.top });
-  // A student: a white shirt or blouse over dark trousers or a dark skirt.
-  if ((k === 'man' || k === 'woman') && rnd() < 0.15) {
-    colours.top = 0xf1f0ea;
+  // A student: a light shirt or blouse over dark trousers or a dark skirt.
+  if ((k === 'man' || k === 'woman') && rnd() < 0.1) {
+    colours.top = next(PALETTE.student);
     colours.bottom = 0x1b2436;
-    outfit = body === 'm' ? '_b' : '';
-    if (layers.at(-1)?.name === 'hood') layers.pop();
+    const fits = body === 'f' ? ['', '_b', '_c'] : winter ? ['', '_b'] : ['', '_b', '_d'];
+    outfit = fits[Math.floor(turn((Math.sqrt(5) - 1) / 2) * fits.length)];
+    if (layers.at(-1)?.name === 'hood' || layers.at(-1)?.name === 'kamzul') layers.pop();
   }
-  // Under a do'ppi the hair is short.
-  const hair = rnd() < 0.5 || layers.some((l) => l.name === 'doppi') ? '_b' : '';
+  // No bare arms in winter: a woman in a T-shirt has something over it, or wears something else.
+  if (body === 'f' && winter && outfit === '_b' && !elder && !layers.some((l) => SLEEVED.includes(l.name)))
+    outfit = turn(Math.E - 2) < 0.5 ? '' : '_c';
+  const hair = HAIRS[Math.floor(rnd() * HAIRS.length)];
   return { body, layers, colours, outfit, hair, scale: elder ? scale * 0.97 : scale };
 }

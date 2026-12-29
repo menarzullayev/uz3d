@@ -6,6 +6,8 @@ type Gait = (typeof GAITS)[number];
 export type Clip =
   | Gait
   | 'idle'
+  | 'idle_back'
+  | 'idle_hip'
   | 'phone'
   | 'phonestand'
   | 'wave'
@@ -43,6 +45,8 @@ export const GESTURES: (Action | undefined)[] = [undefined, 'wave', 'bow', 'rest
 export const CLIP_NAMES: Clip[] = [
   ...GAITS,
   'idle',
+  'idle_back',
+  'idle_hip',
   'phone',
   'phonestand',
   'jump',
@@ -66,10 +70,21 @@ export interface Motion {
   fromTime: number;
   /** Share of the previous clip that is still visible, 1 → 0. */
   fade: number;
+  /** How this person waits. */
+  stand: Clip;
 }
+/** The ways of waiting, handed out in turn: arms down, hands behind the back, a hand on the hip, at the phone. */
+export const STANDS: Clip[] = ['idle', 'idle_back', 'idle', 'idle_hip', 'phonestand'];
 export const FADE = 0.3;
 
-export const motion = (clip: Clip = 'idle', time = 0): Motion => ({ clip, time, from: clip, fromTime: 0, fade: 0 });
+export const motion = (clip: Clip = 'idle', time = 0, stand: Clip = 'idle'): Motion => ({
+  clip,
+  time,
+  from: clip,
+  fromTime: 0,
+  fade: 0,
+  stand,
+});
 
 /** m/s between neighbouring gaits. */
 const LIMITS = [1.0, 1.9, 2.8];
@@ -91,6 +106,7 @@ export function clipFor(
   action?: Action,
   done = false,
   airborne = false,
+  stand: Clip = 'idle',
 ): Clip {
   if (airborne) return 'jump';
   const moving = now === 'phone' || (GAITS as readonly Clip[]).includes(now);
@@ -103,7 +119,7 @@ export function clipFor(
   const seat = Object.values(ACTIONS).find((a) => a.leave && (a.hold === now || a.enter === now));
   if (seat && seat !== want) return seat.leave!;
   if ((now === 'standup' || now === 'getout' || now === 'riseground') && !done && want?.leave !== now) return now;
-  if (!want) return onPhone ? 'phonestand' : 'idle';
+  if (!want) return onPhone ? 'phonestand' : stand;
   const { enter, hold } = want;
   if (now === hold) return now;
   if (!enter) return hold!;
@@ -128,7 +144,7 @@ export function advance(
 ): boolean {
   const done = ONCE.has(m.clip) && m.time >= clips[`${body}_${m.clip}`].frames - 1;
   const over = done && action !== undefined && ACTIONS[action].enter === m.clip && !ACTIONS[action].hold;
-  const next = clipFor(speed, onPhone, m.clip, action, done, airborne);
+  const next = clipFor(speed, onPhone, m.clip, action, done, airborne, m.stand);
   if (next !== m.clip) {
     m.from = m.clip;
     m.fromTime = m.time;

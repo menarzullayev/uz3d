@@ -127,6 +127,36 @@ def child_idle(rig, fps):
                          (2.5, {**stand, 'look': -14.0}), (3.2, stand)], fps, loop=True)
 
 
+def stands(rig, fps):
+    """How a grown-up waits, three ways, so that people side by side do not stand alike: the arms down, the hands
+    behind the back as old men wait, a hand on the hip. The weight goes from leg to leg and the head turns."""
+    h = rig.head
+    pelvis = h['bip Pelvis']
+    down = dict(hips=V(0, -0.012, 0), lean=0.0, look=0.0, nod=0.0)
+    for s, side in (('L', 1), ('R', -1)):
+        shoulder, elbow, hand = (h[f'bip {s} {b}'] for b in ('UpperArm', 'Forearm', 'Hand'))
+        arm = (elbow - shoulder).length + (hand - elbow).length
+        down[f'hand_{s}'] = shoulder + V(side * 0.05, -arm * 0.98, 0.02)
+        down[f'elbow_{s}'] = V(side * 0.25, 0, -1)
+        down[f'foot_{s}'] = h[f'bip {s} Foot']
+        down[f'knee_{s}'] = V(side * 0.1, 0, 1)
+    behind = dict(down, lean=-3.0,
+                  hand_L=pelvis + V(0.04, 0.05, -0.18), hand_R=pelvis + V(-0.04, 0.02, -0.18),
+                  elbow_L=V(1, 0, -0.5), elbow_R=V(-1, 0, -0.5))
+    hip = dict(down, hand_R=pelvis + V(-0.2, 0.07, 0.01), elbow_R=V(-1, 0, -0.3))
+
+    def loop(pose, sway, lean_on=0.0):
+        """Four seconds: weight on one leg, a look, weight on the other, a look. `lean_on`: the leg it mostly is."""
+        def at(dx, look, nod=0.0):
+            move = V(lean_on + dx, 0, 0)
+            return dict(pose, hips=pose['hips'] + move, hand_L=pose['hand_L'] + move, hand_R=pose['hand_R'] + move,
+                        look=look, nod=nod)
+        return animate(rig, [(0, at(0, 0.0)), (0.9, at(sway, 4.0)), (1.8, at(sway * 0.8, 24.0, 2.0)),
+                             (2.8, at(-sway, -3.0)), (3.4, at(-sway, -20.0, 4.0)), (4.0, at(0, 0.0))], fps, loop=True)
+
+    return dict(idle=loop(down, 0.035), idle_back=loop(behind, 0.022), idle_hip=loop(hip, 0.02, lean_on=0.025))
+
+
 def actions(rig, standing, fps):
     """Sit, talk, bow, door, car, dance and sitting on the ground. `standing` is a frame of the idle clip: every movement starts from it."""
     pelvis = rig.head['bip Pelvis']

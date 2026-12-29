@@ -1,6 +1,7 @@
 // Development page of the people: http://localhost:4400/src/people/preview.html
 //   ?show=lineup   every kind of person, standing, strolling, walking and on the phone
 //   ?show=crowd    ?n=300 people walking in front of the camera (default)
+//   ?show=twenty   &n=0&season=winter: twenty passers-by of neighbouring numbers, close up
 //   ?show=act      &act=stroll|walk|jog|run|phone|sit|drive|talk|wave|bow|door, &view=side; in the console
 //                  play(seconds) freezes the picture that much later and act(name) changes what they do.
 //   ?show=game     the car and the person on foot; hold(code, seconds) holds a key down that long, frame by frame
@@ -73,6 +74,15 @@ if (show === 'lineup' && crowd) {
   }
   camera.position.set(0, 1.62, 1.5);
   camera.lookAt(0, 1.45, 0);
+} else if (show === 'twenty' && crowd) {
+  // Twenty passers-by of numbers `n` onwards, close enough to see face, clothes and hat.
+  for (let i = 0; i < 20; i++) {
+    const at = new THREE.Vector3(((i % 10) - 4.5) * 0.66, 0.12, i < 10 ? 0.9 : -0.9);
+    const look = lookFor(i + Number(params.get('n') ?? 0), undefined, params.get('season') === 'winter');
+    crowd.add(look, { position: at, yaw: 0, speed: 0 });
+  }
+  camera.position.set(0, 2.5, 5.2);
+  camera.lookAt(0, 0.9, -0.2);
 } else if (show === 'children' && crowd) {
   // Boys and girls between grown-ups, front and `back`, in the season asked for.
   for (let i = 0; i < 8; i++) {
