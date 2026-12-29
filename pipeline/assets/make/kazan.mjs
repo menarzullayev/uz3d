@@ -52,7 +52,16 @@ export default function kazan(k, level) {
   for (const side of [-1, 1]) k.box(0.09, 0.05, 0.24, IRON, [side * 0.69, 0.66, 0]);
   k.add(new THREE.CircleGeometry(0.565, sides).rotateX(-Math.PI / 2), SUMALAK, [0, 0.62, 0]);
 
-  // The mouth of the fire: a dark arch, embers and two tongues of flame.
+  // The mouth of the fire: a flat clay front built out of the round side, a dark arch in it, embers and flames.
+  const front = [
+    [-0.27, 0],
+    [0.27, 0],
+    [0.27, 0.22],
+    [0.14, 0.33],
+    [-0.14, 0.33],
+    [-0.27, 0.22],
+  ];
+  k.slab(front, 0.18, CLAY, [0.48, 0, 0], [0, Math.PI / 2, 0]);
   const mouth = [
     [-0.2, 0],
     [0.2, 0],
@@ -61,7 +70,7 @@ export default function kazan(k, level) {
     [-0.1, 0.27],
     [-0.2, 0.17],
   ];
-  k.face(mouth, SOOT, [0.646, 0.01, 0], [0, Math.PI / 2, -0.0]);
+  k.face(mouth, SOOT, [0.662, 0.01, 0], [0, Math.PI / 2, 0]);
   if (level) return;
   for (const [z, h, colour] of [
     [-0.07, 0.16, EMBER],

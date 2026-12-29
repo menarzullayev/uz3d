@@ -74,7 +74,7 @@ export const CARS = {
 };
 
 /** The height of a line of [z, y] points at `z`. */
-function height(line, z) {
+export function height(line, z) {
   for (let i = 1; i < line.length; i++) {
     const [[za, ya], [zb, yb]] = [line[i - 1], line[i]];
     if ((z - zb) * (za - zb) >= 0) return ya + ((yb - ya) * (z - za)) / (zb - za);
@@ -101,18 +101,16 @@ function ribbon(k, line, from, to, wide, lift, colour, pieces) {
   k.add(geometry, colour);
 }
 
-/** A rose in the middle, roses round it and leaves showing from under them. */
-function bunch(k, [x, y, z], round, radius, far) {
-  const rose = (r, colour, at) => k.add(new THREE.IcosahedronGeometry(r, 0).scale(1, 0.75, 1), colour, at);
-  rose(radius * 0.7, ROSE, [x, y + radius * 0.6, z]);
+/** A rose in the middle, roses round it and leaves showing from under them, all lying on `ground(z)`. */
+function bunch(k, ground, [x, z], round, radius, far) {
+  const rose = (r, colour, [rx, rz], over) =>
+    k.add(new THREE.IcosahedronGeometry(r, 0).scale(1, 0.75, 1), colour, [rx, ground(rz) + over, rz]);
+  rose(radius * 0.7, ROSE, [x, z], radius * 0.6);
   const count = far ? 3 : round;
   for (let i = 0; i < count; i++) {
     const a = (i / count) * Math.PI * 2;
-    rose(radius * (far ? 0.75 : 0.55), [WHITE, PINK, ROSE][i % 3], [
-      x + Math.sin(a) * radius,
-      y + radius * 0.35,
-      z + Math.cos(a) * radius,
-    ]);
+    const at = [x + Math.sin(a) * radius, z + Math.cos(a) * radius];
+    rose(radius * (far ? 0.75 : 0.55), [WHITE, PINK, ROSE][i % 3], at, radius * 0.35);
     if (far) continue;
     const b = a + Math.PI / count;
     const leaf = [
@@ -121,13 +119,10 @@ function bunch(k, [x, y, z], round, radius, far) {
       [0, -radius * 1.1],
       [-radius * 0.35, -radius * 0.45],
     ];
-    // Laid flat, its tip pointing away from the middle.
-    k.face(
-      leaf,
-      LEAF,
-      [x + Math.sin(b) * radius * 0.9, y + 0.015, z + Math.cos(b) * radius * 0.9],
-      [-Math.PI / 2, 0, b],
-    );
+    const [lx, lz] = [x + Math.sin(b) * radius * 0.9, z + Math.cos(b) * radius * 0.9];
+    // Laid on the slope, its tip pointing away from the middle.
+    const slope = Math.atan((ground(lz + 0.08) - ground(lz - 0.08)) / 0.16);
+    k.face(leaf, LEAF, [lx, ground(lz) + 0.018, lz], [-Math.PI / 2 - slope, 0, b]);
   }
 }
 
@@ -150,8 +145,8 @@ export default function weddingCar(k, level, { car }) {
       if (!far) ribbon(k, line, from, to, 0.022, 0.018, GOLD, 10);
     }
   }
-  bunch(k, [0, height(bonnet, nose - 0.14), nose - 0.14], 7, 0.15, far);
-  bunch(k, [0, height(boot, tail + 0.12), tail + 0.12], 5, 0.11, far);
+  bunch(k, (z) => height(bonnet, z), [0, nose - 0.14], 7, 0.15, far);
+  bunch(k, (z) => height(boot, z), [0, tail + 0.12], 5, 0.11, far);
 
   // Two rings, each turned a little its own way so that they look linked.
   const [z, roof] = shape.roof;
@@ -159,7 +154,7 @@ export default function weddingCar(k, level, { car }) {
     const ring = new THREE.TorusGeometry(0.15, 0.022, far ? 4 : 8, far ? 10 : 24).rotateY(s * 0.5);
     k.add(ring, GOLD, [s * 0.09, roof + 0.19, z]);
   }
-  bunch(k, [0, roof, z], 6, 0.11, far);
+  bunch(k, () => roof, [0, z], 6, 0.11, far);
   if (far) return;
 
   const loop = [

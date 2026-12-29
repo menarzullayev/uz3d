@@ -16,7 +16,7 @@ import { buildAsset, limits, loadSpecs } from '../lib.mjs';
 import instrument from '../make/instrument.mjs';
 import kazan from '../make/kazan.mjs';
 import varrak from '../make/varrak.mjs';
-import weddingCar, { CARS } from '../make/wedding-car.mjs';
+import weddingCar, { CARS, height } from '../make/wedding-car.mjs';
 import weddingGate from '../make/wedding-gate.mjs';
 import { builder } from '../plants.mjs';
 
@@ -526,6 +526,12 @@ test("a wedding car's decor lies on its own car: rings above the roof, bows outs
         assert.ok(b.min.y > 0.65, `${code} ${level}: something ${b.min.y} m over the road`);
         assert.ok(Math.max(b.max.x, -b.min.x) <= side + 0.03, `${code} ${level}: something beside the car`);
         assert.ok(b.max.z <= bonnet[0][0] + 0.1, `${code} ${level}: something before the car`);
+        // A rose or a leaf of the bonnet's bunch neither floats nor sinks on the slope.
+        const z = (b.min.z + b.max.z) / 2;
+        if (z > 1.3 && b.max.z - b.min.z < 0.25) {
+          const over = b.min.y - height(bonnet, z);
+          assert.ok(over > -0.07 && over < 0.07, `${code} ${level}: ${over} m over the bonnet at ${z}`);
+        }
       }
     }
   }

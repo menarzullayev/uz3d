@@ -17,6 +17,9 @@ const ADRAS = ['#a3232f', '#e0a12a', '#f1e6cf', '#1f8f96', '#a3232f', '#6b2a6e']
 const POST = 2.6;
 const SPRING = 2.9;
 
+/** How high the underside of the arch is at `x`: the inner edge of its golden band (arch() of oriental.mjs). */
+const under = (x) => SPRING + (4.24 - SPRING) * Math.max(0, Math.sin((1 - Math.abs(x) / 2.37) * (Math.PI / 2))) ** 0.8;
+
 /** An eight-pointed star of radius `r`, as an outline. */
 const star = (r) =>
   Array.from({ length: 16 }, (_, i) => {
@@ -40,9 +43,9 @@ export default function weddingGate(k, level) {
     for (const y of [0.7, SPRING - 0.15]) k.box(0.48, 0.3, 0.48, TILE, [x, y, 0]);
     k.box(0.56, 0.12, 0.56, GOLD, [x, 3.9, 0]);
     // The lantern, where the city hangs its light.
-    k.box(0.26, 0.34, 0.26, LANTERN, [x, 4.1, 0]);
-    k.box(0.34, 0.06, 0.34, FRAME, [x, 4.04, 0]);
-    k.cylinder(0.02, 0.24, 0.2, far ? 4 : 8, TILE, [x, 4.44, 0]);
+    k.box(0.26, 0.34, 0.26, LANTERN, [x, 4.08, 0]);
+    k.box(0.34, 0.06, 0.34, FRAME, [x, 4.02, 0]);
+    k.cylinder(0.02, 0.24, 0.2, far ? 4 : 8, TILE, [x, 4.42, 0]);
   }
   const steps = far ? 4 : 12;
   band(k, [5.62, SPRING, 4.95], [4.82, SPRING, 4.3], 0.22, BLUE, 0, steps);
@@ -59,12 +62,12 @@ export default function weddingGate(k, level) {
       const at = (from) => side * (inner - from);
       const gathered = (n) => at(0.02 + n * 0.035 * (ADRAS.length / stripes));
       const points = [
-        [at(i * wide), SPRING],
+        [at(i * wide), under(at(i * wide)) + 0.03],
         [gathered(i), 1.35],
         [at(i * wide * 0.8), 0.12],
         [at((i + 1) * wide * 0.8), 0.12],
         [gathered(i + 1), 1.35],
-        [at((i + 1) * wide), SPRING],
+        [at((i + 1) * wide), under(at((i + 1) * wide)) + 0.03],
       ];
       if (side > 0) points.reverse();
       k.slab(points, 0.05, ADRAS[far ? i * 3 : i], [0, 0, -0.03]);

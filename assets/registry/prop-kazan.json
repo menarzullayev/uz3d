@@ -10,43 +10,43 @@
     "low": [
       {
         "path": "props/prop-kazan/low-0.glb",
-        "bytes": 12880,
-        "sha256": "31de74584d07c0c9563b25159229e3d6f7eb0b3c9748501a4bd9b44952f41fa4",
-        "triangles": 1138
+        "bytes": 13132,
+        "sha256": "44f243f40673b8b37ce24bd1d4e03c9b3c793795295b01e8473dc95fe23073b5",
+        "triangles": 1158
       },
       {
         "path": "props/prop-kazan/low-1.glb",
-        "bytes": 4616,
-        "sha256": "efb6be824824de4dfdbd2a8697c8f1ee68d0acca60370a522b5b20160fe8533f",
-        "triangles": 238
+        "bytes": 4884,
+        "sha256": "c2d23174e2fc5ea7860a0deb7e3093b9e2a21350967ad7f526138b62d63e49d1",
+        "triangles": 258
       }
     ],
     "mid": [
       {
         "path": "props/prop-kazan/low-0.glb",
-        "bytes": 12880,
-        "sha256": "31de74584d07c0c9563b25159229e3d6f7eb0b3c9748501a4bd9b44952f41fa4",
-        "triangles": 1138
+        "bytes": 13132,
+        "sha256": "44f243f40673b8b37ce24bd1d4e03c9b3c793795295b01e8473dc95fe23073b5",
+        "triangles": 1158
       },
       {
         "path": "props/prop-kazan/low-1.glb",
-        "bytes": 4616,
-        "sha256": "efb6be824824de4dfdbd2a8697c8f1ee68d0acca60370a522b5b20160fe8533f",
-        "triangles": 238
+        "bytes": 4884,
+        "sha256": "c2d23174e2fc5ea7860a0deb7e3093b9e2a21350967ad7f526138b62d63e49d1",
+        "triangles": 258
       }
     ],
     "high": [
       {
         "path": "props/prop-kazan/low-0.glb",
-        "bytes": 12880,
-        "sha256": "31de74584d07c0c9563b25159229e3d6f7eb0b3c9748501a4bd9b44952f41fa4",
-        "triangles": 1138
+        "bytes": 13132,
+        "sha256": "44f243f40673b8b37ce24bd1d4e03c9b3c793795295b01e8473dc95fe23073b5",
+        "triangles": 1158
       },
       {
         "path": "props/prop-kazan/low-1.glb",
-        "bytes": 4616,
-        "sha256": "efb6be824824de4dfdbd2a8697c8f1ee68d0acca60370a522b5b20160fe8533f",
-        "triangles": 238
+        "bytes": 4884,
+        "sha256": "c2d23174e2fc5ea7860a0deb7e3093b9e2a21350967ad7f526138b62d63e49d1",
+        "triangles": 258
       }
     ]
   },

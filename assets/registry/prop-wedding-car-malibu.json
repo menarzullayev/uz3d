@@ -10,47 +10,47 @@
     "low": [
       {
         "path": "props/prop-wedding-car-malibu/low-0.glb",
-        "bytes": 21348,
-        "sha256": "e7cb54fe707a1022cbe03b5f9c9992db6240bff0f964b312e8611058cd6f7e7c",
+        "bytes": 21476,
+        "sha256": "cde64a627fef70e8df445712376df6323fe36f3805ebab6441a591b6ebfd818e",
         "triangles": 1400
       },
       {
         "path": "props/prop-wedding-car-malibu/low-1.glb",
         "bytes": 11224,
-        "sha256": "5da29c2f0dd7e8449fcfec4005393f37750b0280cb6fe5d22702a23248aaf2a4",
+        "sha256": "6e68a6a021f099a78fd6f1256d223c930f87a8d10dbf968cdcdf546f36b8e024",
         "triangles": 432
       }
     ],
     "mid": [
       {
         "path": "props/prop-wedding-car-malibu/mid-0.glb",
-        "bytes": 21328,
-        "sha256": "8923c6613d1470a624deb8b039570e7e169f990fca051adbbcde09b67f92cd09",
+        "bytes": 21456,
+        "sha256": "c06d024cae117eea015f2eec55be6a4f2c6d5e488faea4007077f3c1fe3bf765",
         "triangles": 1400
       },
       {
         "path": "props/prop-wedding-car-malibu/mid-1.glb",
         "bytes": 11208,
-        "sha256": "4b661e9a924e8c075a6b3debb716ae923c7b725a71ba3c534bb73ccd40bf9b17",
+        "sha256": "d67c1aace4b0c814df387da35e042e22877baed8c97e3e1ee7d4c58aa6a4775a",
         "triangles": 432
       }
     ],
     "high": [
       {
         "path": "props/prop-wedding-car-malibu/mid-0.glb",
-        "bytes": 21328,
-        "sha256": "8923c6613d1470a624deb8b039570e7e169f990fca051adbbcde09b67f92cd09",
+        "bytes": 21456,
+        "sha256": "c06d024cae117eea015f2eec55be6a4f2c6d5e488faea4007077f3c1fe3bf765",
         "triangles": 1400
       },
       {
         "path": "props/prop-wedding-car-malibu/mid-1.glb",
         "bytes": 11208,
-        "sha256": "4b661e9a924e8c075a6b3debb716ae923c7b725a71ba3c534bb73ccd40bf9b17",
+        "sha256": "d67c1aace4b0c814df387da35e042e22877baed8c97e3e1ee7d4c58aa6a4775a",
         "triangles": 432
       }
     ]
   },
-  "size": [4.73, 1.89, 1.022],
+  "size": [4.723, 1.89, 1.022],
   "source": [
     {
       "title": "Wedding car decor (own model, pipeline/assets/make/wedding-car.mjs)",
