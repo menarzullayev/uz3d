@@ -768,6 +768,25 @@ test('a car that has waited long at its junction takes another way from there, o
   }
 });
 
+test('a car that cannot go is not taken off the road before a player’s eyes', () => {
+  let eye: [number, number] = [0, 0];
+  const t = new Traffic({ roads: new Roads(city()), models: fleet(), count: 1, seed: 3, focus: () => [eye] });
+  const [car] = t.cars;
+  /** Whether the car, standing for `still` seconds `away` m from the player, is left where it is. */
+  const stays = (away: number, still: number) => {
+    const [x, , z] = t.point(car, car.odo);
+    eye = [x + away, z];
+    car.speed = 0;
+    car.still = still;
+    const life = car.life;
+    t.step(1 / 30);
+    return car.life === life;
+  };
+  assert.ok(stays(20, 100), 'in sight');
+  assert.ok(!stays(120, 100), 'out of sight');
+  assert.ok(!stays(20, 200), 'nothing else will move it');
+});
+
 test('where there are no lights no car stands for half a minute', () => {
   const t = new Traffic({ roads: new Roads(city()), models: fleet(), count: 160, seed: 5, focus: () => [] });
   let longest = 0;

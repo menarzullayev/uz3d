@@ -67,6 +67,10 @@ const TURN_DUE = 8;
 const GIVE_UP = 12;
 /** And one still standing in a queue for such a junction after this long is taken off the road, s. */
 const HOPELESS = 28;
+/** A car this near a player is in their sight: standing is no reason to take it off the road before their eyes, m. */
+const SEEN = 80;
+/** Unless it has stood so long that nothing else will move it, s. */
+const FOREVER = 180;
 /** Cars live between these distances from the nearest player, m. */
 const NEAR = 60,
   FAR = 400;
@@ -749,6 +753,11 @@ export class Traffic {
     return !!zone && !zone.light && zone.from - head.odo < 20 && !head.route?.waited;
   }
 
+  private seen(car: Car, players: [number, number][]) {
+    const [x, , z] = this.point(car, car.odo);
+    return players.some(([px, pz]) => Math.hypot(px - x, pz - z) < SEEN);
+  }
+
   /** Takes a car off the road; the next step puts it somewhere else. */
   private lift(car: Car) {
     this.bodies.remove(car);
@@ -1120,8 +1129,8 @@ export class Traffic {
 
       if (car.ends && this.end(car) - car.odo < GAP + 1) this.spawn(car);
       else if (
-        car.still > PATIENCE ||
-        (car.still > HOPELESS && !route && this.jammed(car)) ||
+        ((car.still > PATIENCE || (car.still > HOPELESS && !route && this.jammed(car))) &&
+          (car.still > FOREVER || !this.seen(car, players))) ||
         (car.still > DEADLOCK && car.by?.by === car)
       ) {
         this.stuck++;
