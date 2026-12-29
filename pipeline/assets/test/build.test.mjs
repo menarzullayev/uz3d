@@ -214,15 +214,28 @@ test('every code-made model builds within its budgets and matches its registry e
   }
 });
 
+test('a fine near level has 8 000 to 12 000 triangles, on a computer only', () => {
+  const registry = path.join(import.meta.dirname, '../../../assets/registry');
+  const fine = Object.entries(loadSpecs()).filter(([, s]) => s.fine);
+  assert.ok(fine.length > 0);
+  for (const [code] of fine) {
+    const { files } = JSON.parse(fs.readFileSync(path.join(registry, `${code}.json`), 'utf8'));
+    const near = files.high[0].triangles;
+    assert.ok(near >= 8000 && near <= 12000, `${code}: ${near} triangles`);
+    assert.ok(files.low[0].triangles < near && files.mid[0].triangles < near, `${code}: fine only on high`);
+  }
+});
+
 /** Every part of a model must touch the ground, or a part that does (bounding boxes, 2 cm of slack). */
 test('no part of a code-made prop or landmark floats in the air', async () => {
   const touches = (a, b) => ['x', 'y', 'z'].every((i) => a.min[i] <= b.max[i] + 0.02 && b.min[i] <= a.max[i] + 0.02);
+  // A spec with a fine level has its nearest one drawn twice: plain, and fine for a computer.
   for (const [code, s] of Object.entries(loadSpecs()).filter(
     ([, s]) => s.make && ['prop', 'landmark'].includes(s.kind),
   ))
-    for (let level = 0; level < s.budget.length; level++) {
+    for (const [level, fine] of [...s.budget.keys()].map((l) => [l, false]).concat(s.fine ? [[0, true]] : [])) {
       const solids = kit();
-      await (await import(`../make/${s.make}.mjs`)).default(solids, level, s);
+      await (await import(`../make/${s.make}.mjs`)).default(solids, level, { ...s, fine });
       const held = solids.parts.filter((part) => part.min.y <= 0.02);
       const loose = solids.parts.filter((part) => part.min.y > 0.02);
       // `held` grows while it is walked, so the support spreads from part to part.
@@ -231,7 +244,7 @@ test('no part of a code-made prop or landmark floats in the air', async () => {
       assert.deepEqual(
         loose.map((p) => p.min.toArray()),
         [],
-        `${code} level ${level}: parts hang in the air`,
+        `${code} level ${level}${fine ? ' fine' : ''}: parts hang in the air`,
       );
     }
 });

@@ -10,14 +10,14 @@
     "low": [
       {
         "path": "landmarks/lm-north-station/low-0.glb",
-        "bytes": 26404,
-        "sha256": "a7a0acef3c4c8ad365f3a60c6808e00c71704f793a487298d598e49c0993aca7",
+        "bytes": 26408,
+        "sha256": "2dfc2e4769b70eb538f3118361d35e7fd471908ca855f979f54a01ea230b4a0b",
         "triangles": 2066
       },
       {
         "path": "landmarks/lm-north-station/low-1.glb",
-        "bytes": 14112,
-        "sha256": "e5a334b289326845a2cb97feacb84ab0dcf6b4912349b9e1361ea673c813a597",
+        "bytes": 14124,
+        "sha256": "9a0120a71f8c911830da829d4041226815e8561d6404e3861f61a96601f8e353",
         "triangles": 924
       },
       {
@@ -30,14 +30,14 @@
     "mid": [
       {
         "path": "landmarks/lm-north-station/low-0.glb",
-        "bytes": 26404,
-        "sha256": "a7a0acef3c4c8ad365f3a60c6808e00c71704f793a487298d598e49c0993aca7",
+        "bytes": 26408,
+        "sha256": "2dfc2e4769b70eb538f3118361d35e7fd471908ca855f979f54a01ea230b4a0b",
         "triangles": 2066
       },
       {
         "path": "landmarks/lm-north-station/low-1.glb",
-        "bytes": 14112,
-        "sha256": "e5a334b289326845a2cb97feacb84ab0dcf6b4912349b9e1361ea673c813a597",
+        "bytes": 14124,
+        "sha256": "9a0120a71f8c911830da829d4041226815e8561d6404e3861f61a96601f8e353",
         "triangles": 924
       },
       {
@@ -49,15 +49,15 @@
     ],
     "high": [
       {
-        "path": "landmarks/lm-north-station/low-0.glb",
-        "bytes": 26404,
-        "sha256": "a7a0acef3c4c8ad365f3a60c6808e00c71704f793a487298d598e49c0993aca7",
-        "triangles": 2066
+        "path": "landmarks/lm-north-station/high-0.glb",
+        "bytes": 115024,
+        "sha256": "02aeee9624fd30656837c61cc31bbf045555a9827cd10355487e3a9d22b82efa",
+        "triangles": 9518
       },
       {
         "path": "landmarks/lm-north-station/low-1.glb",
-        "bytes": 14112,
-        "sha256": "e5a334b289326845a2cb97feacb84ab0dcf6b4912349b9e1361ea673c813a597",
+        "bytes": 14124,
+        "sha256": "9a0120a71f8c911830da829d4041226815e8561d6404e3861f61a96601f8e353",
         "triangles": 924
       },
       {
