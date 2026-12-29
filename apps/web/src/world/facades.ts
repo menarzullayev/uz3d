@@ -113,10 +113,10 @@ const BODY = `
     }
   }
   if (style >= TOWER && style <= PUBLIC) {
-    float stood = 0.35 + 0.55 * wallDice(vec2(floor(wall.x / 0.7), floor(vUv.y) + building));
+    float stood = 0.25 + 0.4 * wallDice(vec2(floor(wall.x / 0.7), floor(vUv.y) + building));
     float things = 1.0 - smoothstep(stood - 0.03, stood + 0.03, at.y * (shape.z - shape.y) * 3.0);
     float blind = step(1.0 - 0.6 * three, at.y) * step(two, 0.45);
-    through = (1.0 - 0.7 * things * mid) * (1.0 - 0.55 * blind * (0.75 + 0.25 * step(0.5, fract(wall.y * 9.0)) * near));
+    through = (1.0 - 0.45 * things * mid) * (1.0 - 0.55 * blind * (0.75 + 0.25 * step(0.5, fract(wall.y * 9.0)) * near));
     pane = mix(pane, vec3(0.3, 0.29, 0.26), blind * glass * 0.8);
   }
 #ifdef STANDARD
@@ -130,7 +130,7 @@ const BODY = `
 #endif
   colour = mix(colour, pane, glass);
   // What is lit is brighter near the lamp above; brighter than 1 glows.
-  glow = lamp * lit * through * (0.3 + 0.8 * two) * (0.65 + 0.35 * clamp(at.y, 0.0, 1.0)) * glass;
+  glow = lamp * lit * through * (0.3 + 0.8 * two) * (0.35 + 0.65 * clamp(at.y, 0.0, 1.0)) * (style >= TOWER && style <= PUBLIC ? 0.7 : 1.0) * glass;
 
   // The stone plinth, and its lip.
   if (built) {
