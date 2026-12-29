@@ -11,7 +11,7 @@ import { clock, createJam } from './ask.ts';
 import { createEstateCard } from './estate.ts';
 import { coach, DRIVE_FIRST, holdsBack, stageOf, TOUCH_STEPS, withoutKeys } from './first.ts';
 import { celebrate } from './pay.ts';
-import { createRemarks } from './remarks.ts';
+import { createPassenger, createRemarks } from './remarks.ts';
 import { onRoad, ribbon } from './ribbon.ts';
 import { createShopCard } from './shop.ts';
 import { createFriendsCard } from './social.ts';
@@ -150,6 +150,7 @@ const play: Feature = {
     let stoodAt = 0;
     const jam = createJam();
     const remarks = createRemarks();
+    const passenger = createPassenger();
     let toastUntil = 0;
     const say = (message: string) => {
       toast.textContent = message;
@@ -214,11 +215,14 @@ const play: Feature = {
       if (j.fuel) note += ` ${t('play.fuel', { fuel: j.fuel })}`;
       if (j.side && j.state === 'picked_up')
         note += ` ${t(j.side.taken ? 'play.parcel.taken' : 'play.parcel.side', { fare: j.side.fare })}`;
-      if (j.state !== 'done') return t(`play.${j.kind}.${j.state}`, { fare: j.fare }) + note;
+      // A parcel sent by taxi has nobody to pick up or set down.
+      const things = j.ride === 'parcel' && j.state !== 'offered' ? '.parcel' : '';
+      const kind = j.ride ? `${t(`play.ride.${j.ride}`)} · ` : '';
+      if (j.state !== 'done') return kind + t(`play.${j.kind}.${j.state}${things}`, { fare: j.fare }) + note;
       // Every number is passed: a translation takes the ones its sentence uses.
       const paid = { fare: j.fare, earned: j.earned ?? 0, tip: j.tip ?? 0 };
       const values = { ...paid, rating: j.rating ?? 0, condition: j.condition ?? 100, place: j.place ?? 0 };
-      return t(`play.${j.kind}.done`, values) + note;
+      return kind + t(`play.${j.kind}.done${things}`, values) + note;
     };
 
     const primary = () => {
@@ -463,6 +467,9 @@ const play: Feature = {
           : 0;
         const remark = remarks(parcel, door, now);
         if (remark) say(t(`play.remark.${remark}`));
+        const rider = job?.who ? Math.hypot(job.target[0] - player.position.x, job.target[1] - player.position.z) : 0;
+        const moment = passenger(job, rider, now);
+        if (moment) say(t(`play.pax.${job!.who}.${moment}`));
       }
       const to = live(job) ? job : guide;
       if (!to || !player) return;

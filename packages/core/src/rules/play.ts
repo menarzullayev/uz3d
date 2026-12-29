@@ -64,6 +64,7 @@ import { me, type Reward, reward, type XpEntry } from './reward.ts';
 import type { Streets, Way } from './roads.ts';
 import { createShop, type Opening, type PaintCode } from './shop.ts';
 import { createSocial, SOCIAL } from './social.ts';
+import { taxiOrder } from './taxi.ts';
 
 /** A new offer comes no sooner than this, so asking cannot be used to shop for the best fare. */
 const BETWEEN_OFFERS = 5000;
@@ -232,6 +233,8 @@ export function createPlay(o: PlayOptions) {
       fuel: job.fuel,
       ...limit(job, now),
       ...(job.kind === 'delivery' ? { fragile: job.fragile, condition: Math.round(job.condition) } : {}),
+      ...(job.ride ? { ride: job.ride } : {}),
+      ...(job.who ? { who: job.who, jolts: job.harshMoments, rushed: Math.floor(job.fastSeconds / 5) } : {}),
       // The second parcel is told of once the first is loaded.
       ...(job.side && job.state === 'picked_up'
         ? { side: { at: job.side.at, fare: job.side.fare, taken: job.side.taken } }
@@ -735,7 +738,16 @@ export function createPlay(o: PlayOptions) {
         const open = cmd.kind === 'race' ? openRace(seat.car, now) : undefined;
         seat.job = open
           ? joinRace(open, o.newId(), seat.car, now)
-          : offerJob(cmd.kind, o.newId(), seat.car, o.streets, o.random, now, first(seat, cmd.kind));
+          : offerJob(
+              cmd.kind,
+              o.newId(),
+              seat.car,
+              o.streets,
+              o.random,
+              now,
+              first(seat, cmd.kind),
+              cmd.kind === 'taxi' ? taxiOrder(levelOf(seat.progress.xp), now, o.random) : undefined,
+            );
         if (seat.job) seat.job.untimed = !seat.done.has(cmd.kind);
         return seat.job ? o.send(id, [report(seat, seat.job, now)]) : refuse('no-ride-here');
       }

@@ -26,6 +26,7 @@ import {
   jobReward,
   PARCEL,
   RACE,
+  TARIFF,
   TOUR,
   tipFor,
 } from './jobs.ts';
@@ -33,6 +34,7 @@ import { type Book, newBook, openWallet, type Reason, transfer, worldAccount } f
 import { levelOf, newProgress, type Progress } from './level.ts';
 import { type Building, createEstate, deedLimit, PROPERTY, priceOf, renovationCost } from './property.ts';
 import { type Reward, reward } from './reward.ts';
+import { INTERCITY, MOST_TIP, PASSENGERS, RIDES, taxiOrder } from './taxi.ts';
 
 /** How people are assumed to play: the share of them, minutes on a day they play, and how often that is. */
 export const HABITS = [
@@ -51,17 +53,25 @@ const RIVALS = 0.3;
 export function guessJob(kind: JobKind, skill: number, random: () => number) {
   const between = (a: number, b: number) => a + (b - a) * random();
   const tour = kind === 'bus' || kind === 'race';
+  // Past the newcomer's levels, at any hour of the day.
+  const order = kind === 'taxi' ? taxiOrder(5, between(0, 86_400_000), random) : undefined;
+  const far = order?.ride === 'intercity';
   const metres = tour
     ? Array.from({ length: TOUR.legs }, () => between(TOUR.short, TOUR.long)).reduce((a, b) => a + b)
-    : between(JOB.rideShort, JOB.rideLong);
+    : between(far ? INTERCITY.short : JOB.rideShort, far ? INTERCITY.long : JOB.rideLong);
   const fragile = kind === 'delivery' && random() < FRAGILE.share;
-  const fare = round500(fareFor(kind, metres) * (fragile ? FRAGILE.pay : 1));
+  const full = fareFor(kind, metres) * (fragile ? FRAGILE.pay : 1);
+  // A cheaper kind of ride never goes below the least fare.
+  const fare = round500(order ? Math.max(TARIFF[kind].minimum, full * RIDES[order.ride].pay) : full);
   const good = random() < skill;
   // Average speed through town, m/s, and the time to reach the start.
   const pace = kind === 'race' ? 8 + 10 * skill : 9;
   let minutes = 1 + metres / pace / 60;
   let earned = fare;
-  if (kind === 'taxi') earned += tipFor(fare, good ? 5 : 4);
+  if (kind === 'taxi' && order?.ride !== 'parcel') {
+    const liked = tipFor(fare, good ? 5 : 4) * (order?.who ? PASSENGERS[order.who].tip : 1);
+    earned += round500(Math.min(liked, fare * MOST_TIP));
+  }
   // A careless driver shakes a parcel, a fragile one most.
   // A good driver takes the second parcel too, and arrives without a dent.
   const side = metres >= PARCEL.least ? round500(fare * PARCEL.side) : 0;
