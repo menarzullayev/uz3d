@@ -620,7 +620,7 @@ def apron(source, body_soup, lod):
     # (height, half width, the bone that carries it)
     rows = [(waist, 0.125, 'bip Spine'), (pelvis - 0.04, 0.14, 'bip Pelvis'),
             ((pelvis + knee) / 2, 0.128, 'Thigh'), (knee + 0.06, 0.115, 'Thigh')]
-    # A jacket ends below the pelvis and stands 28 mm off the body; further down only the trousers are under it.
+    # A jacket ends below the pelvis and stands 28 mm off the body or more: its hem covers the top; below, trousers.
     zs = [front(y) + gap for (y, *_), gap in zip(rows, (0.034, 0.034, 0.014, 0.014))]
     for r in (2, 3):
         zs[r] = max(zs[r], zs[r - 1] - 0.035)  # it falls, it does not wrap round under the belly
