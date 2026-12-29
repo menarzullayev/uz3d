@@ -9,6 +9,7 @@ import type { Ctx } from '../engine/feature.ts';
 import type {} from '../play/shop.ts';
 import { read, write } from '../ui/settings.ts';
 import type { World } from '../world/prototype.ts';
+import type { Cars } from './cars.ts';
 import { cowlOf, createCockpit } from './cockpit.ts';
 import { damageLevel, type Fleet } from './fleet.ts';
 import type { Behind } from './mirror.ts';
@@ -106,6 +107,7 @@ export async function startDriving(
   solid: ReturnType<typeof solidCars>,
   /** Who the driver may see in the mirror. */
   behind: () => readonly Behind[],
+  cars: Cars,
 ) {
   const { camera, scene, canvas } = ctx.stage;
   const start = startPlace(world);
@@ -320,7 +322,9 @@ export async function startDriving(
   return (dt: number) => {
     tell();
     signals?.update();
-    if (!switched && ctx.stage.day.dark.value > DUSK) {
+    // not by a photographer's or a replay's hour: the lamps would stay on into the day, for everybody
+    const filmed = ctx.find('director')?.busy === true;
+    if (!switched && !filmed && ctx.stage.day.dark.value > DUSK) {
       switched = true;
       lamps |= Flag.Lights;
     }
@@ -350,10 +354,11 @@ export async function startDriving(
     ctx.find('wheels')?.harm(pose.damage);
     const [x, y, z] = pose.p;
     const q = pose.q;
-    fleet.drive(pose, physics.ride);
     player.gas = input.gas - input.brake;
     player.steer = input.steer;
     player.flags = lamps | (input.brake && pose.speed > 0.5 ? Flag.Brake : 0);
+    // a replay draws the car where it was then; everything else knows where it is now
+    fleet.drive(cars.mine(pose, player.flags).pose, physics.ride);
     player.position.set(x, y, z);
     player.speed = pose.speed;
     player.yaw = Math.atan2(2 * (q[0] * q[2] + q[3] * q[1]), 1 - 2 * (q[0] ** 2 + q[1] ** 2));
@@ -376,7 +381,8 @@ export async function startDriving(
         if (wanted === 2) view = 2;
       }, console.error);
     }
-    if (view === 2 && fleet.own(seat)) {
+    // a camera from outside must find the car whole
+    if (view === 2 && !filmed && fleet.own(seat)) {
       cockpit.drive(seat, fleet.info[kind], camera, {
         kind,
         hour: ctx.stage.day.hour,

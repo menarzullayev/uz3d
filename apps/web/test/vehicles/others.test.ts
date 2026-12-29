@@ -252,3 +252,34 @@ test('the worst side says how battered the others see a car', () => {
     [0, 0, 1, 2, 3],
   );
 });
+
+test("a replay's cars are drawn, and only the live ones can be run into", () => {
+  let drawn: Parameters<Fleet['guests']>[0] = [];
+  let hard: { id: number }[] = [];
+  const info = { length: 4, width: 2, height: 1.5, lamps: true, wheelRadius: 0.3 };
+  const fleet = {
+    info: { damas: info },
+    own: () => undefined,
+    guests: (list: Parameters<Fleet['guests']>[0]) => {
+      drawn = list;
+    },
+    lamps: () => {},
+  };
+  const ctx = {
+    stage: {
+      scene: new THREE.Scene(),
+      day: { dark: { value: 0 } },
+      camera: { position: new THREE.Vector3() },
+      quality: { far: 500, tier: 'low' },
+    },
+    params: new URLSearchParams(),
+    find: (name: string) =>
+      name === 'link' ? { state: 'in', others: () => [car(1, 'player', 'car-damas', 10, 0)] } : undefined,
+    use: () => () => 0,
+    on: () => () => {},
+  };
+  const solid = { connected: (list: { id: number }[]) => (hard = list), alone: () => {} };
+  const film = { shown: { others: [car(9, 'player', 'car-damas', 70, 0)] } };
+  drawOthers(ctx as unknown as Ctx, fleet as unknown as Fleet, solid as never, film as never)(0.016);
+  assert.deepEqual([drawn.map((d) => d.at.elements[12]), hard.map((h) => h.id)], [[70], [1]]);
+});

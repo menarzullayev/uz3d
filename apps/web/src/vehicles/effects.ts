@@ -8,6 +8,7 @@ import type {} from '../engine/effects.ts';
 import type { Ctx } from '../engine/feature.ts';
 import type {} from '../net/index.ts';
 import { onRoad } from '../people/mahalla.ts';
+import type { Cars } from './cars.ts';
 import type { Fleet } from './fleet.ts';
 
 declare module '../engine/feature.ts' {
@@ -112,7 +113,7 @@ function skidMarks(scene: THREE.Object3D, most: number) {
   };
 }
 
-export function drivingEffects(ctx: Ctx, fleet: Fleet) {
+export function drivingEffects(ctx: Ctx, fleet: Fleet, cars: Pick<Cars, 'shown'>) {
   const fx = ctx.use('fx'),
     particles = ctx.use('particles'),
     { tier } = ctx.stage.quality;
@@ -318,12 +319,15 @@ export function drivingEffects(ctx: Ctx, fleet: Fleet) {
       player = ctx.find('player'),
       seen = new Set<number>();
     const mine = player && !player.onFoot ? fleet.own(matrix) : undefined;
-    const speed = mine ? Math.abs(player!.speed) : 0;
+    // A clip of the last seconds plays other cars in place of the live ones: they smoke and splash as they did.
+    const { shown } = cars,
+      own = shown?.mine ? { speed: shown.mine.pose.speed, flags: shown.mine.flags } : player;
+    const speed = mine ? Math.abs(own!.speed) : 0;
     if (mine) {
       seen.add(-1);
-      car(-1, matrix, mine, player!.speed, player!.flags, dt, true);
+      car(-1, matrix, mine, own!.speed, own!.flags, dt, true);
     }
-    for (const r of ctx.find('link')?.others() ?? []) {
+    for (const r of shown?.others ?? ctx.find('link')?.others() ?? []) {
       if (r.flags & Flag.OnFoot || r.look.kind === 'walker' || r.look.kind === 'parked') continue;
       const kind = r.look.model.replace(/^(car|bus)-/, '');
       if (!Object.hasOwn(VEHICLES, kind) || !fleet.info[kind]) continue;
