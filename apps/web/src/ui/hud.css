@@ -779,7 +779,7 @@ body.uz-ready :is(#tip, #hint) {
   }
 
   body > #play {
-    max-height: calc(100dvh - var(--uz-under-top, 64px) - var(--uz-map) - 52px - var(--uz-step, 0px));
+    max-height: calc(100dvh - var(--uz-under-top, 64px) - var(--uz-map) - 64px - var(--uz-step, 0px));
   }
 }
 
@@ -1140,5 +1140,12 @@ body > #play .top {
 
   #chat-form .uz-btn {
     padding-inline: 10px;
+  }
+}
+
+/* on the narrowest phones that line takes four rows */
+@media (max-width: 340px) {
+  body:has(#renewed:not(:empty)) > :is(#play, #album) {
+    --uz-step: 5.5rem;
   }
 }
