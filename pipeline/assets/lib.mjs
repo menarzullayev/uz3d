@@ -388,7 +388,8 @@ export async function buildAsset(code, spec, { assets, registry }) {
       const { bytes, triangles } = await variant(base.doc, spec, tier, level);
       const hash = sha(bytes);
       // Beside a phone shape the others keep the file name they had, so that no entry built earlier loses its file.
-      const name = phone ? 'solid' : own && tier === 'mid' ? 'low' : tier;
+      // Numbered: a changed phone shape gets the next number, for main reads the older files from the same folder.
+      const name = phone ? 'solid2' : own && tier === 'mid' ? 'low' : tier;
       if (!written.has(hash)) written.set(hash, [`${name}-${level}.glb`, bytes]);
       files[tier].push({ path: `${folder}/${written.get(hash)[0]}`, bytes: bytes.length, sha256: hash, triangles });
     }
@@ -420,6 +421,6 @@ export async function buildAsset(code, spec, { assets, registry }) {
   }
   put(path.join(registry, `${code}.json`), json(entry));
   for (const file of fs.readdirSync(out))
-    if (/^(low|mid|high|solid)-\d\.glb$/.test(file) && !names.has(file)) fs.rmSync(path.join(out, file));
+    if (/^(low|mid|high|solid2)-\d\.glb$/.test(file) && !names.has(file)) fs.rmSync(path.join(out, file));
   return entry;
 }
