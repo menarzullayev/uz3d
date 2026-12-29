@@ -1,6 +1,7 @@
 // The database side of saving: what the play rules hand over (Change), what they are given back (Saved), and where
 // everybody stood. Every write may be repeated, because the journal repeats it after a kill.
 import { toLonLat, toWorld } from '@uz3d/core/geo';
+import type { Carried, DailyState } from '@uz3d/core/rules/daily';
 import { type JobKind, TARIFF } from '@uz3d/core/rules/jobs';
 import { isWorld } from '@uz3d/core/rules/ledger';
 import { levelOf, tashkentDay } from '@uz3d/core/rules/level';
@@ -11,18 +12,6 @@ import pg from 'pg';
 import { openJournal } from './journal.ts';
 
 export type Place = [x: number, y: number, z: number, yaw: number];
-/** The day's tasks as the play rules keep them (core/rules/daily.ts `DailyState` and `Carried`). */
-export interface Daily {
-  day: number;
-  mahalla: string;
-  tasks: { slot: number; code: string; done: number; paid: boolean }[];
-}
-export interface DailyTotals {
-  day: number;
-  totals: Record<string, number>;
-  players: Record<string, number>;
-  closed: string[];
-}
 /** A Tashkent day number (`tashkentDay`) as the database's date. */
 const DAY = (n: string) => `(date '1970-01-01' + ${n}::int)`;
 
@@ -328,7 +317,7 @@ export async function openSaves(url: string, file: string) {
       }
     }
     // in absolute numbers, so a repeat or an older one changes nothing; code and mahalla are the day's first
-    const daily = (c as Change & { daily?: Daily }).daily;
+    const daily = c.daily;
     for (const t of daily?.tasks ?? []) {
       await db.query(
         `insert into game.daily_task (player_id, day, slot, code, mahalla, done, paid)
@@ -498,13 +487,12 @@ export async function openSaves(url: string, file: string) {
       [p.id, day],
     );
     return {
-      // spread so that it compiles before `Saved.daily` is in the contract too (play)
       ...(tasks.rows[0] && {
         daily: {
           day,
           mahalla: tasks.rows[0].mahalla,
           tasks: tasks.rows.map((t) => ({ slot: t.slot, code: t.code, done: t.done, paid: t.paid })),
-        } satisfies Daily,
+        } satisfies DailyState,
       }),
       // spread so that it compiles before `Saved.fined` is in the contract too (play, #754)
       ...(fined!.amount > 0 && { fined: { amount: Number(fined!.amount), at: Number(fined!.at) } }),
@@ -565,7 +553,7 @@ export async function openSaves(url: string, file: string) {
     /** The day's tasks and counts are written down, so the rules may give and pay them. */
     keepsDaily: true,
     /** What the store has of one day, by mahalla, for a restarted server's rules. */
-    async dailyTotals(day = tashkentDay(Date.now())): Promise<DailyTotals> {
+    async dailyTotals(day = tashkentDay(Date.now())): Promise<Carried> {
       await journal.settled(3000);
       const by = await pool.query(
         `select mahalla, coalesce(sum(done) filter (where slot = 2), 0)::int as total,
