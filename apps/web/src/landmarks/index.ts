@@ -73,7 +73,8 @@ const landmarks: Feature = {
               tiled(lod, lod.position, ctx.stage.day.dark);
               const { doors, radius } = specs?.[entry.code] ?? {};
               // After the dome's own look: the plates have theirs.
-              if (doors && radius)
+              // One more draw call, which the weak tier does not have.
+              if (doors && radius && quality.tier !== 'low')
                 doorSigns(levels, doors, radius, ctx.stage.day.dark, document.createElement('canvas'));
             }
             const { towers, clock, silent, lit: panes } = specs?.[entry.code] ?? {};
