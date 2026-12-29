@@ -72,6 +72,8 @@ export class RaceController {
     if (!mine) return { list };
     const ahead = await this.times(q.track, q.period)
       .where(shown)
+      // as in the list: a place with nobody to be seen ahead would tell that somebody has blocked one
+      .where(apart(s.account))
       .select(sql<string>`count(*)`.as('n'))
       .where('b.time_ms', '<', mine.ms)
       .executeTakeFirstOrThrow();

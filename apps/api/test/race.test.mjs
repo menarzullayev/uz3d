@@ -116,7 +116,7 @@ test('names of grown-ups who signed in alone, nobody under a ban, ghosts, export
   await sanction('text_mute');
   assert.equal((await get('/race/loop/top', guest)).body.list.length, 1);
   await db.query('insert into iam.block (account_id, blocked_id) values ($1, $2)', [grown.account, guest.account]);
-  assert.deepEqual((await get('/race/loop/top', guest)).body.list, []);
+  assert.deepEqual((await get('/race/loop/top', guest)).body, { list: [], me: { place: 1, ms: 64_000 } });
   assert.equal((await get('/race/loop/ghost', guest)).status, 404);
   assert.equal((await get('/race/loop/top?period=year', guest)).status, 400);
   assert.equal((await get(`/race/${'x'.repeat(41)}/top`, guest)).status, 400);
