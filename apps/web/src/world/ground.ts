@@ -17,7 +17,6 @@ const CELLS = ['mat-ground-2', 'mat-ground-3', 'mat-ground-4'];
 
 const HEAD = `uniform sampler2D soilMap; uniform float soilReady; uniform vec4 soilCells[3]; uniform vec3 soilGrid;
 uniform sampler2D soilDice;
-varying vec2 vPlace;
 ${Object.entries(KINDS)
   .map(([name, hex]) => `const vec3 ${name} = vec3(${linear(hex).map((v) => v.toFixed(5))});`)
   .join('\n')}
@@ -82,7 +81,7 @@ function diceTexture() {
   return texture;
 }
 
-/** Adds the ground to the ground material (after `groundMaterial`, whose uv it reads). */
+/** Adds the ground to the ground material (after `groundMaterial`, whose uv and `vPlace` it reads). */
 export function groundDetail(material: THREE.Material) {
   const uniforms = {
     soilDice: { value: diceTexture() },
@@ -95,9 +94,6 @@ export function groundDetail(material: THREE.Material) {
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer);
     Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vPlace;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = (modelMatrix * vec4(position, 1.0)).xz;');
     // Before main: `vColor` is declared by then.
     shader.fragmentShader = shader.fragmentShader
       .replace('void main() {', () => `${HEAD}\nvoid main() {`)

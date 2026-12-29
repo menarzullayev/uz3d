@@ -201,8 +201,7 @@ export function createPlay(o: PlayOptions) {
   const hasharOf = (seat: Seat, now: number): PlayEvent[] => {
     const mahalla = home(seat);
     if (!mahalla) return [];
-    const { done, paid } = hashar.goal(mahalla, now);
-    return [{ type: 'mahalla', done: Math.min(done, HASHAR.jobs), jobs: HASHAR.jobs, paid }];
+    return [{ type: 'mahalla', ...hashar.goal(mahalla, seat.player, now) }];
   };
   const shop = createShop(book, seats, o);
   /** By player, so that leaving and coming back does not skip the wait. */

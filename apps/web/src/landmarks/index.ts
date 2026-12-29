@@ -3,12 +3,14 @@
 import type { AssetEntry } from '@uz3d/core';
 import type * as THREE from 'three';
 import type { Feature } from '../engine/feature.ts';
+import { tiled } from './chorsu.ts';
 import { createBell, createHands, type Dials, struck } from './clock.ts';
 import { createGates } from './gates.ts';
 import { startLamps } from './lamps.ts';
 import { createLibrary } from './library.ts';
 import { placeLandmark } from './place.ts';
 import { lit, type Place, wanted, within } from './places.ts';
+import { startStreet } from './street.ts';
 import { type Lit, shineAt, shining } from './windows.ts';
 
 const entries = Object.values(
@@ -42,6 +44,7 @@ let ring: (loudness: number) => void;
 /** The landmarks whose windows shine at night. */
 const windows: { lit: Lit; shine: { value: number } }[] = [];
 let lamps: ((dt: number) => void) | undefined;
+let street: ((dt: number) => void) | undefined;
 
 const landmarks: Feature = {
   name: 'landmarks',
@@ -53,7 +56,10 @@ const landmarks: Feature = {
     // Not awaited: the game starts at once and each landmark appears when its files have arrived.
     // The prototype world is flat and has no underground: places are entered in the tiled one only.
     const tiles = ctx.params.get('world') === 'tiles';
-    if (tiles) lamps = startLamps(ctx);
+    if (tiles) {
+      lamps = startLamps(ctx);
+      street = startStreet(ctx);
+    }
     for (const entry of entries) {
       const place = places.find((p) => p.models.hall === entry.code);
       if (place && !tiles) continue;
@@ -64,6 +70,7 @@ const landmarks: Feature = {
             // The prototype world is flat; the tiled one has terrain, and the spec knows its height here.
             const ground = tiles ? (specs?.[entry.code]?.ground ?? 0) : 0;
             const lod = placeLandmark(entry, levels, quality.tier, ground);
+            if (entry.code === 'lm-chorsu') tiled(lod, lod.position, ctx.stage.day.dark);
             const { towers, clock, silent, lit: panes } = specs?.[entry.code] ?? {};
             if (panes) {
               const shine = { value: 0 };
@@ -91,6 +98,7 @@ const landmarks: Feature = {
   },
   update(dt, ctx) {
     lamps?.(dt);
+    street?.(dt);
     const { hour, dark } = ctx.stage.day;
     for (const w of windows) w.shine.value = shineAt(w.lit, hour, dark.value);
     const eye = ctx.stage.camera.position;

@@ -1,7 +1,9 @@
-// The driver's view: where the eyes are in each vehicle, and the cabin round them — dashboard, steering wheel,
-// speedometer and the rear-view mirror (mirror.ts). The car's own body stays: its bonnet is seen ahead.
+// The driver's view: where the eyes are in each vehicle, the cabin round them (salon.ts) and the three mirrors
+// (mirror.ts). The car's own body stays: its bonnet is seen ahead.
 import * as THREE from 'three';
-import { type Behind, createMirror, dry } from './mirror.ts';
+import { motorOf, revs } from '../audio/engine.ts';
+import { type Behind, createMirror, dry, type View } from './mirror.ts';
+import { createSalon, PLAIN, STYLES } from './salon.ts';
 
 export interface Size {
   length: number;
@@ -36,9 +38,25 @@ const RATIO = 14;
 /** The share of the car's pitch the head takes; none of its roll. */
 const NOD = 1 / 3;
 /** The picture looks this far down from level, on a plane a metre ahead. */
-const DOWN = 0.13;
+const DOWN = 0.17;
+
+/**
+ * The glass of the left side mirror in the car's own space, measured on each model (the right one is its likeness).
+ * The vehicles not here keep the body's own mirrors.
+ */
+const MIRRORS: Record<string, [number, number, number]> = {
+  cobalt: [0.945, 1.035, 0.6],
+  taksi: [0.945, 1.035, 0.6],
+  gentra: [0.885, 1.005, 0.5],
+  spark: [0.855, 1.02, 0.362],
+  matiz: [0.82, 1.0, 0.344],
+  damas: [0.795, 1.38, 1.06],
+};
 
 export interface Ride {
+  kind: string;
+  /** The city's hour, for the clock. */
+  hour: number;
   /** The angle of the front wheels, rad. */
   steer: number;
   /** m/s. */
@@ -58,74 +76,24 @@ export function createCockpit(scene: THREE.Scene, renderer: THREE.WebGLRenderer,
   group.visible = false;
   group.matrixAutoUpdate = false;
   scene.add(group);
-  const paint = (color: number) => dry(new THREE.MeshLambertMaterial({ color })),
-    dash = paint(0x4a4e56),
-    black = paint(0x17181a),
-    trim = paint(0x33363c),
-    lining = paint(0xa9a69d),
-    white = dry(new THREE.MeshBasicMaterial({ color: 0xe8e8e0 })),
-    red = dry(new THREE.MeshBasicMaterial({ color: 0xff3a20 }));
-  const unit = new THREE.BoxGeometry(1, 1, 1);
-  const box = (material: THREE.Material, parent: THREE.Object3D = group) => {
-    const m = new THREE.Mesh(unit, material);
-    parent.add(m);
-    return m;
-  };
-  /** Everything as wide as the cabin is placed by `fit`. */
-  const top = box(dash),
-    face = box(dash),
-    floor = box(black),
-    header = box(trim),
-    ceiling = box(lining),
-    pillars = [box(trim), box(trim)],
-    sills = [box(trim), box(trim)],
-    doors = [box(dash), box(dash)];
-
-  // The instruments stand before the driver: a hood, a dial with ticks from 0 to 180 and a needle.
-  const visor = box(dash);
-  visor.scale.set(0.34, 0.03, 0.1);
-  const dial = new THREE.Group();
-  dial.rotation.y = Math.PI; // towards the driver
-  dial.add(new THREE.Mesh(new THREE.CircleGeometry(0.062, 24), black));
-  /** The angle on the dial of a speed in km/h: clockwise from the lower left. */
-  const angle = (kmh: number) => Math.PI * 1.25 - (Math.min(kmh, 180) / 180) * Math.PI * 1.5;
-  for (let kmh = 0; kmh <= 180; kmh += 20) {
-    const tick = box(white, dial),
-      a = angle(kmh);
-    tick.scale.set(0.012, 0.003, 0.001);
-    tick.position.set(Math.cos(a) * 0.05, Math.sin(a) * 0.05, 0.002);
-    tick.rotation.z = a;
-  }
-  dial.name = 'dial';
-  const needle = new THREE.Group(),
-    hand = box(red, needle);
-  hand.scale.set(0.052, 0.004, 0.001);
-  hand.position.x = 0.022;
-  needle.position.z = 0.004;
-  needle.rotation.z = angle(0);
-  dial.add(needle);
-  group.add(dial);
-
-  // The steering wheel: its top leans away from the driver, and it turns about its own column.
-  const column = new THREE.Group(),
-    wheel = new THREE.Group();
-  column.rotation.x = 0.45;
-  wheel.add(new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.02, 8, 28), black));
-  const spoke = box(black, wheel);
-  spoke.scale.set(0.32, 0.03, 0.015);
-  const down = box(black, wheel);
-  down.scale.set(0.03, 0.16, 0.015);
-  down.position.y = -0.085;
-  box(trim, wheel).scale.set(0.09, 0.06, 0.03);
-  column.add(wheel);
-  group.add(column);
-
-  const holder = new THREE.Group(),
-    rim = box(black, holder);
-  holder.name = 'mirror';
-  rim.scale.set(0.27, 0.092, 0.02);
-  group.add(holder);
-  const mirror = createMirror(scene, renderer, low, holder, group);
+  const salon = createSalon(group);
+  const holders = ['mirror', 'mirror-left', 'mirror-right'].map((name) => {
+    const holder = new THREE.Group();
+    holder.name = name;
+    group.add(holder);
+    return holder;
+  });
+  const [holder, left, right] = holders;
+  // the middle mirror's rim and the stem it hangs by
+  const black = dry(new THREE.MeshLambertMaterial({ color: 0x141518 }));
+  for (const [w, h, d, y, z] of [
+    [0.27, 0.092, 0.022, 0, 0],
+    [0.018, 0.05, 0.018, 0.06, 0.02],
+  ])
+    holder.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d).translate(0, y, z), black));
+  const mirror = createMirror(scene, renderer, low, holders, group);
+  /** Where each mirror looks from; the side ones only for a car that has them. */
+  let views: View[] = [];
 
   const eye = new THREE.Vector3(),
     M = new THREE.Matrix4(),
@@ -134,48 +102,35 @@ export function createCockpit(scene: THREE.Scene, renderer: THREE.WebGLRenderer,
   /** The pitch of the head, rad; unset while nobody sits. */
   let level: number | undefined;
   let fitted = '';
-  const fit = (size: Size) => {
-    const key = `${size.length} ${size.width} ${size.height}`;
+  const fit = (size: Size, kind: string) => {
+    const key = `${kind} ${size.length} ${size.width} ${size.height}`;
     eye.copy(eyeOf(size));
     if (key === fitted) return;
     fitted = key;
-    const wide = size.width - 0.14,
-      middle = -eye.x, // of the car, as seen from the driver
-      across = (m: THREE.Mesh, y: number, z: number, h: number, d: number) => {
-        m.position.set(middle, y, z);
-        m.scale.set(wide, h, d);
-      };
-    // The dashboard reaches the foot of the windscreen: the body is hollow, and a gap would show its inside.
     const cowl = cowlOf(size),
-      high = cowl.y - eye.y,
-      near = 0.52,
-      far = Math.max(cowl.z - eye.z, near + 0.15);
-    across(top, high - 0.03, (near + far) / 2, 0.06, far - near);
-    across(face, high - 0.33, near + 0.03, 0.56, 0.05);
-    across(floor, -0.95, 0.1, 0.04, 1.4);
-    // The body's own roof is not drawn from inside: the header and the lining stand in its place.
-    const roof = headerOf(size),
-      up = roof.y - eye.y,
-      reach = roof.z - eye.z;
-    across(header, up + 0.035, reach, 0.07, 0.05);
-    across(ceiling, up + 0.075, (reach - 0.6) / 2, 0.025, reach + 0.6);
-    visor.position.set(0, high + 0.012, near + 0.03);
-    dial.position.set(0, high - 0.07, near - 0.01);
-    column.position.set(0, high - 0.22, near - 0.09);
-    for (const [i, side] of [1, -1].entries()) {
-      const x = middle + side * (size.width / 2 - 0.05);
-      // from the corner of the dashboard up and back to the roof
-      const foot = new THREE.Vector3(x, high, far - 0.08),
-        head = new THREE.Vector3(x - side * 0.09, up + 0.02, reach);
-      pillars[i].position.addVectors(foot, head).multiplyScalar(0.5);
-      pillars[i].scale.set(0.08, foot.distanceTo(head), 0.08);
-      pillars[i].quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), head.sub(foot).normalize());
-      sills[i].position.set(x + side * 0.02, -0.36, 0.2);
-      sills[i].scale.set(0.06, 0.07, 1.2);
-      doors[i].position.set(x + side * 0.02, -0.63, 0.2);
-      doors[i].scale.set(0.03, 0.48, 1.2);
+      roof = headerOf(size),
+      at = MIRRORS[kind];
+    const frame = {
+      wide: size.width - 0.14,
+      // the eyes are on the left, so the middle of the car is to their right
+      middle: -eye.x,
+      high: cowl.y - eye.y,
+      far: Math.max(cowl.z - eye.z, 0.67),
+      up: roof.y - eye.y,
+      reach: roof.z - eye.z,
+      mirrors: at ? [1, -1].map((side) => new THREE.Vector3(side * at[0], at[1], at[2]).sub(eye)) : [],
+    };
+    salon.fit(frame, STYLES[kind] ?? PLAIN);
+    holder.position.set(0, frame.up - 0.05, frame.reach - 0.05); // hung under the header
+    for (const [i, side] of [left, right].entries()) {
+      side.visible = !!at;
+      if (!at) continue;
+      side.position.copy(frame.mirrors[i]);
+      side.rotation.y = Math.atan2(side.position.x, side.position.z);
     }
-    holder.position.set(0, up - 0.05, reach - 0.05); // hung under the header
+    // behind the car's tail, and at each side mirror looking back and a little out
+    views = [{ x: 0, y: eye.y + 0.1, z: -size.length / 2 - 0.3, out: 0 }];
+    if (at) for (const side of [1, -1]) views.push({ x: side * at[0], y: at[1], z: at[2] - 0.02, out: side * 0.2 });
   };
 
   /** The camera told how far behind it the trees are wanted, while the mirror shows the real picture. */
@@ -208,17 +163,22 @@ export function createCockpit(scene: THREE.Scene, renderer: THREE.WebGLRenderer,
     },
     /** Shows the cabin of the car standing at `car` and puts the camera at the driver's eyes. */
     drive(car: THREE.Matrix4, size: Size, camera: THREE.PerspectiveCamera, ride: Ride) {
-      fit(size);
+      fit(size, ride.kind);
       group.visible = true;
       group.matrix.copy(car).multiply(M.makeTranslation(eye.x, eye.y, eye.z));
       group.matrixWorldNeedsUpdate = true;
-      wheel.rotation.z = -ride.steer * RATIO;
+      const motor = motorOf(ride.kind),
+        { rpm, gear } = revs(ride.speed, motor);
+      salon.update(-ride.steer * RATIO, rpm, ride.night, {
+        kmh: Math.round(Math.abs(ride.speed) * 3.6),
+        gear: motor === 'electric' ? 'D' : gear,
+        hour: ride.hour,
+      });
       // The mirror is as near the middle of the car as the screen is wide, turned to the driver: a phone held
       // upright sees little to the side.
       const room = holder.position.z * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect - 0.14;
       holder.position.x = -Math.max(0, Math.min(eye.x, 0.2, room));
       holder.rotation.y = Math.atan2(holder.position.x, holder.position.z);
-      needle.rotation.z = angle(Math.abs(ride.speed) * 3.6);
       // The eyes sit where the car has them, but a head stays level: it turns with the car, nods a little with it
       // and does not roll. The cabin does all three, as it does before a real driver.
       forward.setFromMatrixColumn(car, 2).normalize();
@@ -229,7 +189,7 @@ export function createCockpit(scene: THREE.Scene, renderer: THREE.WebGLRenderer,
       camera.lookAt(ahead.set(Math.sin(yaw), Math.tan(level) - DOWN, Math.cos(yaw)).add(camera.position));
       // team map's trees keep them that far behind (world/trees.ts), as far as the mirror's camera sees
       if (!low) (told = camera).userData.lookBack = 200;
-      mirror.update(car, size.length, eye.y, ride.night, ride.behind);
+      mirror.update(car, views, ride.night, ride.behind);
     },
   };
 }
