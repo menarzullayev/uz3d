@@ -152,11 +152,13 @@ export function showFront(lang: Lang, parts: () => FrontParts, settings: () => v
   const cars = get('garage') as HTMLLabelElement;
   cars.hidden = has.cars.length < 2;
   const select = cars.querySelector('select')!;
-  if (!drawn(cars, has.cars)) {
-    select.replaceChildren(...has.cars.map((car) => new Option(car.name, car.key)));
-    if (has.cars.length) select.value = garage!.current();
-  }
-  select.onchange = () => garage!.choose(select.value as VehicleKey);
+  if (!drawn(cars, has.cars)) select.replaceChildren(...has.cars.map((car) => new Option(car.name, car.key)));
+  if (has.cars.length) select.value = garage!.current();
+  select.onchange = () => {
+    garage!.choose(select.value as VehicleKey);
+    // refused on foot, while driving, or where it does not fit: the list says what the player has
+    select.value = garage!.current();
+  };
 
   get('settings').hidden = !has.settings;
   get('settings').onclick = settings;

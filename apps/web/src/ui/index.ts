@@ -119,6 +119,7 @@ const ui: Feature = {
     ctx.on('ready', () => {
       if (ctx.find('link')?.state !== 'off') void import('./notice.tsx');
       // the modes and the cars are there by now
+      if (heard.get().level === undefined) name = undefined;
       if (menuOpen()) front();
     });
     game = ctx;
