@@ -241,8 +241,18 @@ test('no part of a code-made prop or landmark floats in the air', async () => {
     for (const [level, fine] of [...s.budget.keys()].map((l) => [l, false]).concat(s.fine ? [[0, true]] : [])) {
       const solids = kit();
       await (await import(`../make/${s.make}.mjs`)).default(solids, level, { ...s, fine });
-      const held = solids.parts.filter((part) => part.min.y <= 0.02);
-      const loose = solids.parts.filter((part) => part.min.y > 0.02);
+      // What a car wears stands on the car: its bonnet, roof and boot are the ground, and the sides of its doors.
+      const car = CARS[s.car];
+      const ground = (part) => {
+        if (!car) return 0;
+        const z = (part.min.z + part.max.z) / 2;
+        if (Math.max(part.max.x, -part.min.x) >= car.side) return Infinity;
+        if (z >= car.bonnet.at(-1)[0]) return height(car.bonnet, z);
+        return z <= car.boot.at(-1)[0] ? height(car.boot, z) : car.roof[1];
+      };
+      const stands = (part) => part.min.y <= ground(part) + (car ? 0.03 : 0.02);
+      const held = solids.parts.filter(stands);
+      const loose = solids.parts.filter((part) => !stands(part));
       // `held` grows while it is walked, so the support spreads from part to part.
       for (const part of held)
         for (const other of loose.filter((o) => touches(part, o))) held.push(...loose.splice(loose.indexOf(other), 1));
