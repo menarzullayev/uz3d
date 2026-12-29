@@ -503,7 +503,8 @@ function cool(job: Job, now: number) {
   const late = Math.max(0, (now - job.pickedAt - job.stood) / 1000 - hotSeconds(job.routeM));
   const total = late * FOODS[job.food!].cool;
   const lost = Math.min(total - job.cooled!, Math.max(0, job.condition - FOOD.coldest));
-  job.cooled = total;
+  // What did not count moves in whole steps: the same warmth is not taken twice.
+  job.cooled = Math.max(job.cooled!, total);
   if (lost <= 0) return false;
   const before = job.condition;
   job.condition -= lost;

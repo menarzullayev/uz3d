@@ -513,7 +513,10 @@ const play: Feature = {
         const sentence = said ? t(`play.first.${said}${said === 'gas' && touch ? '.touch' : ''}`) : describe(job!);
         if (text.textContent !== sentence) text.textContent = sentence;
       }
-      deadline += jam(player.position.x, player.position.z, now, player.onFoot ? undefined : job!.pace);
+      const held = jam(player.position.x, player.position.z, now, player.onFoot ? undefined : job!.pace);
+      deadline += held;
+      // The meal does not cool in a jam either.
+      if (hotUntil > now) hotUntil += held;
       // A first job has no limit, and no clock to look at.
       // How long the meal stays hot stands beside the time left.
       const hot = hotUntil > now ? ` ♨ ${clock(Math.ceil((hotUntil - now) / 1000))}` : '';
