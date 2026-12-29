@@ -203,7 +203,7 @@ export function createStage(canvas: HTMLCanvasElement, level: Level) {
         camera.position.x,
         stage.floor,
         camera.position.z,
-        3.4 * THREE.MathUtils.smoothstep(day.dark.value, 0.3, 0.8),
+        3 * THREE.MathUtils.smoothstep(day.dark.value, 0.3, 0.8),
       );
       // A page that draws into parts of the screen (the sheet of models) draws straight there.
       if (picture && !renderer.getScissorTest()) picture.render(scene, camera, day.air, seconds);
