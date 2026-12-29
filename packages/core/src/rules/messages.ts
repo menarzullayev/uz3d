@@ -60,6 +60,13 @@ export type PlayCommand = z.infer<typeof playCommand>;
 /** Another building round about, as offered. */
 const nearby = z.object({ id: z.string(), price: whole, metres: whole });
 export const playEvent = z.discriminatedUnion('type', [
+  // A sight not yet found, a short turn off the way: said as the car comes up to it. `taxi`: the passenger says it.
+  z.object({
+    type: z.literal('sight'),
+    code: z.string(),
+    side: z.enum(['left', 'right']),
+    taxi: z.boolean().optional(),
+  }),
   // The day's three tasks: told on arrival and whenever they move. `mine` is the player's part of the shared one.
   z.object({
     type: z.literal('daily'),

@@ -65,6 +65,7 @@ import {
 import { me, type Reward, reward, type XpEntry } from './reward.ts';
 import type { Streets, Way } from './roads.ts';
 import { createShop, type Opening, type PaintCode } from './shop.ts';
+import { SIGHTS, type Sight, sideOf, sightsAlong } from './sights.ts';
 import { createSocial, SOCIAL } from './social.ts';
 import { STREET_RACE, streetPrize } from './street-race.ts';
 import { standingOrder, type TaxiOrder } from './taxi.ts';
@@ -188,6 +189,8 @@ interface Seat {
   goal?: Goal;
   /** When the work that follows a newcomer's first pay comes to them, ms. */
   next?: number;
+  /** What the job's way passes that is not yet found, and how many of them have been told. */
+  sights?: { job: string; to: string; told: number; ahead: Sight[] };
   /** Just arrived: a mahalla's task may have been reached while they were away. */
   arrived?: boolean;
 }
@@ -722,6 +725,30 @@ export function createPlay(o: PlayOptions) {
   /** The day the players were last told the tasks of. */
   let today: number | undefined;
 
+  /** When a passenger or a parcel is aboard, the way to the door is looked over for sights, once a leg. */
+  const lookOut = (seat: Seat, job: Job) => {
+    // Not a newcomer's first job: that one tells them one thing at a time.
+    if ((job.kind !== 'taxi' && job.kind !== 'delivery') || !seat.done.size) return;
+    const to = `${job.dropoff}`;
+    if (seat.sights?.job === job.id && seat.sights.to === to) return;
+    const told = seat.sights?.job === job.id ? seat.sights.told : 0;
+    const way = o.streets.way([seat.car.x, seat.car.z], job.dropoff);
+    const ahead = way ? sightsAlong(way.line, seat.album.found, o.streets).slice(0, SIGHTS.most - told) : [];
+    seat.sights = { job: job.id, to, told, ahead };
+  };
+  /** Says a sight as the car comes up to it. */
+  const point = (id: number, seat: Seat, job: Job) => {
+    const s = seat.sights;
+    if (s?.job !== job.id || job.state !== 'picked_up') return;
+    const near = s.ahead.findIndex((a) => Math.hypot(a.at[0] - seat.car.x, a.at[1] - seat.car.z) < SIGHTS.tell);
+    if (near < 0) return;
+    const [sight] = s.ahead.splice(near, 1);
+    if (seat.album.found.has(sight.code)) return;
+    s.told++;
+    const side = sideOf(seat.car, sight);
+    o.send(id, [{ type: 'sight', code: sight.code, side, ...(job.kind === 'taxi' ? { taxi: true } : {}) }]);
+  };
+
   return {
     /** A street race's finish, as the race feature judged it; `race` is never the same for two races. */
     finished(f: { player: string; race: string; place: number; entrants: number }, now: number) {
@@ -926,7 +953,10 @@ export function createPlay(o: PlayOptions) {
           }
         }
         const { job } = seat;
-        if (!job || !jobLive(job) || !stepJob(job, seat.car, now)) continue;
+        if (!job || !jobLive(job)) continue;
+        point(id, seat, job);
+        if (!stepJob(job, seat.car, now)) continue;
+        if (job.state === 'picked_up') lookOut(seat, job);
         // Whoever got in was ridden with: the next order is a new one.
         if (job.kind === 'taxi' && job.state === 'picked_up') orders.delete(seat.player);
         if (jobLive(job)) o.send(id, [report(seat, job, now)]);
