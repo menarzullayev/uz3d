@@ -37,7 +37,7 @@ export function createLibrary(renderer: WebGLRenderer, assets = 'assets/', basis
           });
           if (entry.kind === 'plant') {
             cheapen(scene);
-            // Programs are shared by their source: a phone's must differ, or it would get the sunlight too.
+            // A phone is spared the sunlight through the leaves; one page draws one tier, so its programs are never mixed.
             sway(scene, entry.size?.[2] ?? 1, tier !== 'low');
           }
           return scene;

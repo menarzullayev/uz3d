@@ -237,7 +237,7 @@ async function picture(name, wide, high, seed) {
     const [bx, by] = at(b);
     return `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="${tree.bark}" stroke-width="${(r0 + r1) * sx}" stroke-linecap="round"/>`;
   });
-  const size = tree.card * DETAIL[1].size;
+  const size = tree.card * (tree.cone ? CONE : DETAIL)[1].size;
   // Conifer branches are flat layers, so their stamps are squashed and the outline stays a cone.
   const [w, h] = [Math.round(size * sx), Math.round(size * sy * (tree.cone ? 0.4 : 1))];
   const rnd = random(`${name}picture`);

@@ -72,7 +72,15 @@ function barkMarks(style, bark, rnd) {
     paint.push(`<${shape} fill="${colour}"/>`);
     height.push(`<${shape} fill="rgb(${level},${level},${level})"/>`);
   };
-  if (style === 'flakes') {
+  if (!style) {
+    // As every plant built before has it, drawn from the plant's own stream: a rebuild gives the same picture.
+    for (let i = 0; i < 150; i++) {
+      const x = rnd(768, 1024).toFixed(0);
+      paint.push(
+        `<rect x="${x}" y="${rnd(0, 1000).toFixed(0)}" width="${rnd(3, 11).toFixed(0)}" height="${rnd(30, 140).toFixed(0)}" fill="${shade(bark, rnd(0.6, 1.25))}" opacity="0.7"/>`,
+      );
+    }
+  } else if (style === 'flakes') {
     const colours = ['#d9d1b0', '#9a9c7c', '#8d7b62', '#c9bfa0', '#e3dcc2'];
     for (let i = 0; i < 260; i++) {
       const [x, y, r] = [rnd(768, 1024), rnd(-20, 1044), rnd(9, 30)];
@@ -130,7 +138,7 @@ async function normals(height) {
  * the leaf square edge to edge, for crowns that are not cut out.
  */
 export async function atlas(leaf, bark, rnd, solid = false, style) {
-  const marks = barkMarks(style, bark, random(`${style}${bark}`));
+  const marks = barkMarks(style, bark, style ? random(`${style}${bark}`) : rnd);
   const sheet = (ground, shapes) =>
     Buffer.from(
       `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><clipPath id="c"><rect x="768" width="256" height="1024"/></clipPath><rect x="768" width="256" height="1024" fill="${ground}"/><g clip-path="url(#c)">${shapes.join('')}</g></svg>`,
