@@ -9,13 +9,13 @@
   "files": {
     "low": [
       {
-        "path": "props/prop-karnay/low-0.glb",
-        "bytes": 5864,
-        "sha256": "b0aa2e44f9e3d3c3e9c2ff62f2056b5dd79b1321fe7a8da79ae09c9de96808f3",
-        "triangles": 420
+        "path": "props/prop-karnay/lowv2-0.glb",
+        "bytes": 11332,
+        "sha256": "4943d4cd04353305d0cca6f8db2a0a13d11e068678b480d24816c7f470d9a33f",
+        "triangles": 960
       },
       {
-        "path": "props/prop-karnay/low-1.glb",
+        "path": "props/prop-karnay/lowv2-1.glb",
         "bytes": 3724,
         "sha256": "e790a46e89f884b0ad1ed9dcd9ca1546d277b84c88ddedf83fd7aa495aff6d48",
         "triangles": 156
@@ -23,13 +23,13 @@
     ],
     "mid": [
       {
-        "path": "props/prop-karnay/low-0.glb",
-        "bytes": 5864,
-        "sha256": "b0aa2e44f9e3d3c3e9c2ff62f2056b5dd79b1321fe7a8da79ae09c9de96808f3",
-        "triangles": 420
+        "path": "props/prop-karnay/midv2-0.glb",
+        "bytes": 11316,
+        "sha256": "193f887934ca1ffb38bec2c56da6aaa82d4d0d84cae3f332e69903a4806bb043",
+        "triangles": 960
       },
       {
-        "path": "props/prop-karnay/low-1.glb",
+        "path": "props/prop-karnay/lowv2-1.glb",
         "bytes": 3724,
         "sha256": "e790a46e89f884b0ad1ed9dcd9ca1546d277b84c88ddedf83fd7aa495aff6d48",
         "triangles": 156
@@ -37,20 +37,20 @@
     ],
     "high": [
       {
-        "path": "props/prop-karnay/low-0.glb",
-        "bytes": 5864,
-        "sha256": "b0aa2e44f9e3d3c3e9c2ff62f2056b5dd79b1321fe7a8da79ae09c9de96808f3",
-        "triangles": 420
+        "path": "props/prop-karnay/midv2-0.glb",
+        "bytes": 11316,
+        "sha256": "193f887934ca1ffb38bec2c56da6aaa82d4d0d84cae3f332e69903a4806bb043",
+        "triangles": 960
       },
       {
-        "path": "props/prop-karnay/low-1.glb",
+        "path": "props/prop-karnay/lowv2-1.glb",
         "bytes": 3724,
         "sha256": "e790a46e89f884b0ad1ed9dcd9ca1546d277b84c88ddedf83fd7aa495aff6d48",
         "triangles": 156
       }
     ]
   },
-  "size": [2.22, 0.292, 0.3],
+  "size": [2.22, 0.3, 0.3],
   "source": [
     {
       "title": "Karnay (own model, pipeline/assets/make/instrument.mjs)",

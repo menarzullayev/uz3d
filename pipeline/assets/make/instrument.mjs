@@ -7,6 +7,8 @@ const BRASS = '#d9aa3c';
 const BRASS_DARK = '#a0751f';
 const BORE = '#2a1d0c';
 const WOOD = '#74401f';
+// The pipe's grain: strips of these shades along it.
+const GRAIN = [WOOD, '#663619', '#834b25', '#6e3c1c'];
 const FRAME = '#7d2b1c';
 const SKIN = '#e8d5ae';
 const SKIN_BACK = '#c9ae80';
@@ -36,7 +38,8 @@ const knob = (k, z, r, out, sides) =>
   );
 
 function karnay(k, level) {
-  const sides = level ? 6 : 14;
+  const sides = level ? 6 : 32;
+  if (!level) for (const brass of [BRASS, BRASS_DARK]) k.metal(brass, 0.25);
   turned(
     k,
     [
@@ -52,17 +55,17 @@ function karnay(k, level) {
     sides,
     BRASS,
   );
-  // The bell's inside, seen from in front.
-  turned(
-    k,
-    [
-      [0.148, 2.22],
-      [0.085, 2.155],
-      [0.02, 1.9],
-    ],
-    sides,
-    BORE,
-  );
+  // The bell's inside, seen from in front: up close brass shows round the dark of the throat.
+  const mouth = [
+    [0.148, 2.22],
+    [0.085, 2.155],
+    [0.02, 1.9],
+  ];
+  if (level) turned(k, mouth, sides, BORE);
+  else {
+    turned(k, mouth.slice(0, 2), sides, BRASS_DARK);
+    turned(k, mouth.slice(1), sides, BORE);
+  }
   for (const [z, r] of [
     [0.75, 0.013],
     [1.45, 0.017],
@@ -72,7 +75,8 @@ function karnay(k, level) {
 }
 
 function surnay(k, level) {
-  const sides = level ? 6 : 12;
+  const sides = level ? 6 : 32;
+  if (!level) for (const brass of [BRASS, BRASS_DARK]) k.metal(brass, 0.25);
   // The reed, the disc the lips rest on, and the wooden pipe opening into its bell.
   turned(
     k,
@@ -84,18 +88,22 @@ function surnay(k, level) {
     BORE,
   );
   k.add(new THREE.CylinderGeometry(0.032, 0.032, 0.006, sides).rotateX(Math.PI / 2), BRASS, [0, 0, 0.046]);
-  turned(
-    k,
-    [
-      [0.012, 0.046],
-      [0.017, 0.31],
-      [0.022, 0.4],
-      [0.036, 0.46],
-      [0.062, 0.5],
-    ],
-    sides,
-    WOOD,
-  );
+  const pipe = [
+    [0.012, 0.046],
+    [0.017, 0.31],
+    [0.022, 0.4],
+    [0.036, 0.46],
+    [0.062, 0.5],
+  ].map(([r, z]) => new THREE.Vector2(r, z));
+  // Up close the grain shows: every one of the sides takes its own shade. From afar it is one piece of wood.
+  const strips = level ? 1 : sides;
+  for (let i = 0; i < strips; i++)
+    k.add(
+      new THREE.LatheGeometry(pipe, sides / strips, (i / strips) * Math.PI * 2, (Math.PI * 2) / strips).rotateX(
+        Math.PI / 2,
+      ),
+      level ? WOOD : GRAIN[(i * 7 + (i >> 2)) % GRAIN.length],
+    );
   turned(
     k,
     [
