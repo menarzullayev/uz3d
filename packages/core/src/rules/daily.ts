@@ -195,16 +195,18 @@ export function createDaily(carried?: Carried) {
     count(who: Who, act: Act, now: number): { counted: boolean; shared: boolean; reached: boolean } {
       const record = of(who, now);
       const { mahalla } = record;
-      if (job(act)) {
+      // Food is not offered at the first level, so there any delivery is a newcomer's share of it.
+      const counts = ({ code }: { code: DailyCode }) =>
+        DAILY[code].counts(act) || (code === 'mahalla-food' && who.newcomer && act.kind === 'delivery');
+      // Whoever has something counted is one of the day's players: the store counts the same after a restart.
+      if (record.tasks.some(counts)) {
         let here = active.get(mahalla);
         if (!here) active.set(mahalla, (here = new Set()));
         here.add(who.player);
       }
       let [counted, shared, reached] = [false, false, false];
       for (const task of record.tasks) {
-        // Food is not offered at the first level, so there any delivery is a newcomer's share of it.
-        const stands = task.code === 'mahalla-food' && who.newcomer && act.kind === 'delivery';
-        if (!stands && !DAILY[task.code].counts(act)) continue;
+        if (!counts(task)) continue;
         if (task.slot < 2) {
           if (task.done >= DAILY[task.code].of) continue;
         } else {

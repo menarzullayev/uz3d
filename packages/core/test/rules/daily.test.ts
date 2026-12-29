@@ -143,8 +143,16 @@ test('from five players one counts for a fifth at most, and once reached it stay
   const at = shared('mahalla-rides');
   const daily = createDaily();
   const ride = ACTS['mahalla-rides'];
-  // Five have played today, but not yet at the shared task: a delivery each.
-  for (const p of ['a', 'b', 'c', 'd', 'e', 'f', 'g']) daily.count(who(p), { kind: 'delivery' }, at);
+  // Seven have played today, but not yet at the shared task: something of their own that is no ride.
+  const other = (p: string) =>
+    dailyCodes(tashkentDay(at), who(p))
+      .slice(0, 2)
+      .map((c) => ACTS[c])
+      .find((a) => a.kind !== 'taxi');
+  const play = (p: string) => daily.count(who(p), other(p)!, at);
+  const names = Array.from({ length: 200 }, (_, i) => `p${i}`).filter(other);
+  for (const p of ['a', 'b', 'c', 'd', 'e', 'f', 'g'].filter(other)) play(p);
+  for (const p of names.slice(0, 7 - ['a', 'b', 'c', 'd', 'e', 'f', 'g'].filter(other).length)) play(p);
   const goal = sharedGoal('mahalla-rides', 7);
   const most = goal / SHARE.from;
   for (let i = 0; i < goal + 3; i++) daily.count(who('a'), ride, at);
@@ -153,7 +161,7 @@ test('from five players one counts for a fifth at most, and once reached it stay
   for (const p of ['b', 'c', 'd', 'e']) for (let i = 0; i < most; i++) daily.count(who(p), ride, at);
   assert.equal(sharedPay(daily, 'a', at), DAILY_PRIZE[2]);
   // Twenty more arrive: the goal that was reached does not move, and one job is enough to share in it.
-  for (let i = 0; i < 20; i++) daily.count(who(`late${i}`), { kind: 'delivery' }, at);
+  for (const p of names.slice(20, 40)) play(p);
   const told = daily.view(who('a'), at).tasks[2];
   assert.deepEqual([told.done, told.of], [goal, goal]);
   const after = daily.count(who('g'), ride, at);
@@ -169,6 +177,16 @@ test('one never counts for more than a fifth from five players, and five can alw
       assert.ok(goal / SHARE.from >= 1);
     }
   for (const code of DAILY_CODES) assert.equal(sharedGoal(code, 1), DAILY[code].of, 'one alone can');
+});
+
+test('whoever has something counted is one of the players, a photo too; a job that counts nowhere is not', () => {
+  const at = shared('mahalla-rides');
+  const daily = createDaily();
+  const firsts = (code: DailyCode) =>
+    Array.from({ length: 200 }, (_, i) => `p${i}`).filter((p) => dailyCodes(tashkentDay(at), who(p))[0] === code);
+  for (const p of firsts('photo').slice(0, 4)) daily.count(who(p), { kind: 'photo' }, at);
+  daily.count(who('nothing'), { kind: 'race', rating: 0 }, at);
+  assert.equal(daily.view(who('x'), at).tasks[2].of, sharedGoal('mahalla-rides', 4));
 });
 
 test('the last place found does not bring yesterday’s task again', () => {
