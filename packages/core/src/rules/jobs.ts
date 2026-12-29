@@ -4,6 +4,7 @@
  * about the ride counts.
  */
 
+import { FOOD, FOODS, type FoodCode, type FoodOrder, hotSeconds } from './food.ts';
 import type { Reward } from './reward.ts';
 import type { Point, Streets } from './roads.ts';
 import { cappedTip, INTERCITY, PASSENGERS, type PassengerCode, RIDES, type RideCode, type TaxiOrder } from './taxi.ts';
@@ -205,6 +206,9 @@ export interface Job {
   /** Taxi only, from the second level: what was ordered and who rides. */
   ride?: RideCode;
   who?: PassengerCode;
+  /** Food only: what is carried, and the warmth lateness has taken so far, percent. */
+  food?: FoodCode;
+  cooled?: number;
   /** Bus only: who got on, and at how many stops the bus was in time. */
   passengers: number;
   onTime: number;
@@ -364,13 +368,18 @@ export function offerJob(
   /** A newcomer's first ride: short, on wide streets. Where there is none, an ordinary one. */
   first?: boolean,
   order?: TaxiOrder,
+  meal?: FoodOrder,
 ): Job | undefined {
   const several = kind === 'bus' || kind === 'race';
   // A short ride on wide streets is rarer than any ride, so it is looked for longer; each look is cheap.
   const tries = first ? 60 : 12;
   const near = first ? JOB.firstLong : JOB.pickupRoad;
+  // A meal is collected on the street beside its kitchen.
+  const beside = meal && streets.way([car.x, car.z], meal.from)?.line;
+  const kitchen = beside && ([beside.at(-2)!, beside.at(-1)!] as [number, number]);
+  if (meal && !kitchen) return offerJob(kind, id, car, streets, random, now, first);
   for (let attempt = 0; attempt < tries; attempt++) {
-    const from = streets.pick(car.x, car.z, JOB.pickupNear, JOB.pickupFar, random, first);
+    const from = kitchen ?? streets.pick(car.x, car.z, JOB.pickupNear, JOB.pickupFar, random, first);
     if (!from) break;
     // The last tries take any way: better a long drive to the start than no work at all.
     const strict = attempt < tries / 2;
@@ -380,15 +389,18 @@ export function offerJob(
     const long = first ? JOB.firstLong : far ? INTERCITY.long : JOB.rideLong;
     const short = far ? INTERCITY.short : JOB.rideShort;
     const one = several ? undefined : legFrom(from, short, long, streets, random, first);
-    const legs = several ? tour(from, streets, random) : one && [one];
+    const next = one && meal?.two ? legFrom(one.to, short, long, streets, random) : undefined;
+    const legs = several ? tour(from, streets, random) : one && (next ? [one, next] : [one]);
     if (!legs) continue;
     if (kind === 'bus') for (const leg of legs.slice(0, -1)) leg.waiting = 1 + Math.floor(random() * BUS.crowd);
     const metres = legs.reduce((sum, leg) => sum + leg.metres, 0);
-    const fragile = kind === 'delivery' && random() < FRAGILE.share;
-    const full = fareFor(kind, metres) * (fragile ? FRAGILE.pay : 1);
+    const fragile = kind === 'delivery' && !meal && random() < FRAGILE.share;
+    const full =
+      fareFor(kind, metres) * (fragile ? FRAGILE.pay : 1) * (meal ? FOOD.pay * (next ? 1 + PARCEL.side : 1) : 1);
     // A cheaper kind of ride never goes below the least fare.
     const fare = round500(order ? Math.max(TARIFF[kind].minimum, full * RIDES[order.ride].pay) : full);
-    const line = kind === 'delivery' && metres >= PARCEL.least ? streets.way(from, legs[0].to)?.line : undefined;
+    const sided = kind === 'delivery' && !meal && metres >= PARCEL.least;
+    const line = sided ? streets.way(from, legs[0].to)?.line : undefined;
     const side =
       line && line.length >= 4
         ? { at: halfway(line), fare: round500(fare * PARCEL.side), taken: false, stillSince: 0 }
@@ -402,11 +414,14 @@ export function offerJob(
       fare,
       ...(side ? { side } : {}),
       ...order,
+      ...(meal ? { food: meal.food, cooled: 0 } : {}),
       fragile,
       legs,
       ...(kind === 'race' ? { grid: { startAt: 0, entrants: 0, finished: 0 } } : {}),
     };
   }
+  // No way from that kitchen to a door: a parcel instead.
+  if (meal) return offerJob(kind, id, car, streets, random, now, first);
   // Nothing that far from here: a plain order instead.
   if (order?.ride === 'intercity') return offerJob(kind, id, car, streets, random, now, first);
   return first ? offerJob(kind, id, car, streets, random, now) : undefined;
@@ -480,6 +495,19 @@ function watch(job: Job, car: Car) {
   const before = job.condition;
   const wear = job.fragile ? fast * FRAGILE.fastPerSecond : 0;
   job.condition = Math.max(0, job.condition - wear - (harsh ? (job.fragile ? FRAGILE.harsh : FRAGILE.harshNormal) : 0));
+  return Math.round(job.condition) !== Math.round(before);
+}
+
+/** A late meal loses its warmth; time in which the car could not move does not count. */
+function cool(job: Job, now: number) {
+  const late = Math.max(0, (now - job.pickedAt - job.stood) / 1000 - hotSeconds(job.routeM));
+  const total = late * FOODS[job.food!].cool;
+  const lost = Math.min(total - job.cooled!, Math.max(0, job.condition - FOOD.coldest));
+  // What did not count moves in whole steps: the same warmth is not taken twice.
+  job.cooled = Math.max(job.cooled!, total);
+  if (lost <= 0) return false;
+  const before = job.condition;
+  job.condition -= lost;
   return Math.round(job.condition) !== Math.round(before);
 }
 
@@ -610,7 +638,8 @@ export function stepJob(job: Job, car: Car, now: number): boolean {
     job.stillSince = 0;
     return true;
   }
-  const shaken = watch(job, car);
+  const chilled = !!job.food && cool(job, now);
+  const shaken = watch(job, car) || chilled;
   if (job.untimed && job.kind === 'delivery') job.condition = Math.max(FIRST_CONDITION, job.condition);
   if (job.condition === 0) return fail(job, 'broken');
   if (late(job, now)) return fail(job, 'too-late');

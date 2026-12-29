@@ -10,7 +10,11 @@ export function createRemarks() {
   let bumpAt = 0;
   const said = new Set<'half' | 'near'>();
   /** Call with the delivery while its parcel is aboard. Returns what is to be said now, if anything. */
-  return (parcel: { fragile?: boolean; condition?: number } | undefined, metres: number, now: number) => {
+  return (
+    parcel: { fragile?: boolean; food?: string; condition?: number } | undefined,
+    metres: number,
+    now: number,
+  ) => {
     if (!parcel) {
       first = -1;
       return;
@@ -25,7 +29,7 @@ export function createRemarks() {
     condition = whole;
     if (bumped && now >= bumpAt) {
       bumpAt = now + 20_000;
-      return 'bump';
+      return parcel.food ? 'cold' : 'bump';
     }
     if (metres < NEAR) {
       if (said.has('near')) return;

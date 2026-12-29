@@ -15,6 +15,7 @@ import {
   takeTill,
 } from './business.ts';
 import { foundReward, gatesReward, newAlbum, PLACES, photoReward } from './explore.ts';
+import { FOOD } from './food.ts';
 import {
   BUS,
   FRAGILE,
@@ -56,11 +57,16 @@ export function guessJob(kind: JobKind, skill: number, random: () => number) {
   // Past the newcomer's levels, at any hour of the day.
   const order = kind === 'taxi' ? taxiOrder(5, between(0, 86_400_000), random) : undefined;
   const far = order?.ride === 'intercity';
+  // Where a kitchen is near, most deliveries carry its food, some to two doors.
+  const meal = kind === 'delivery' && random() < FOOD.share;
+  const two = meal && random() < FOOD.two;
   const metres = tour
     ? Array.from({ length: TOUR.legs }, () => between(TOUR.short, TOUR.long)).reduce((a, b) => a + b)
-    : between(far ? INTERCITY.short : JOB.rideShort, far ? INTERCITY.long : JOB.rideLong);
-  const fragile = kind === 'delivery' && random() < FRAGILE.share;
-  const full = fareFor(kind, metres) * (fragile ? FRAGILE.pay : 1);
+    : between(far ? INTERCITY.short : JOB.rideShort, far ? INTERCITY.long : JOB.rideLong) +
+      (two ? between(JOB.rideShort, JOB.rideLong) : 0);
+  const fragile = kind === 'delivery' && !meal && random() < FRAGILE.share;
+  const full =
+    fareFor(kind, metres) * (fragile ? FRAGILE.pay : 1) * (meal ? FOOD.pay * (two ? 1 + PARCEL.side : 1) : 1);
   // A cheaper kind of ride never goes below the least fare.
   const fare = round500(order ? Math.max(TARIFF[kind].minimum, full * RIDES[order.ride].pay) : full);
   const good = random() < skill;
@@ -74,7 +80,7 @@ export function guessJob(kind: JobKind, skill: number, random: () => number) {
   }
   // A careless driver shakes a parcel, a fragile one most.
   // A good driver takes the second parcel too, and arrives without a dent.
-  const side = metres >= PARCEL.least ? round500(fare * PARCEL.side) : 0;
+  const side = !meal && metres >= PARCEL.least ? round500(fare * PARCEL.side) : 0;
   if (kind === 'delivery')
     earned = good
       ? fare + round500(fare * 0.15) + round500(fare * PARCEL.whole) + side
