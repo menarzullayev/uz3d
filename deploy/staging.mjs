@@ -25,6 +25,7 @@ import { check } from './cache.mjs';
 import { QUERY as DAY, format as formatDay, verdict } from './daily.mjs';
 import { closing, format, formatPage, QUERY, reportsQuery } from './faults.mjs';
 import { reports } from './iphone.mjs';
+import { packModels } from './precompress.mjs';
 import { roadsToSend } from './roads.mjs';
 
 const host = process.env.UZ3D_STAGING;
@@ -82,8 +83,14 @@ if (command === 'up') {
   // the first byte to the switched manifest.
   const receive = fs.readFileSync(path.join(import.meta.dirname, 'receive.sh'), 'utf8');
   const upload = `uz3d/incoming-${Date.now()}`;
-  const files = ['-C', root, ...list, '-C', import.meta.dirname, 'publish.py'];
-  await send('tar', ['-cf', '-', ...files], `sh -c '${receive}' receive uz3d ${upload}`);
+  console.log('packing the models with brotli (a few minutes)');
+  const br = fs.mkdtempSync(path.join(os.tmpdir(), 'uz3d-br-'));
+  const files = ['-C', root, ...list, '-C', br, ...packModels(root, br), '-C', import.meta.dirname, 'publish.py'];
+  try {
+    await send('tar', ['-cf', '-', ...files], `sh -c '${receive}' receive uz3d ${upload}`);
+  } finally {
+    fs.rmSync(br, { recursive: true, force: true });
+  }
   console.log(`sent ${list.join(', ')}`);
   // The game server reads the manifest once, when it starts: left running, it would keep the old streets.
   await ssh('! docker container inspect uz3d-game >/dev/null 2>&1 || docker restart uz3d-game >/dev/null');

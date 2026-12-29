@@ -11,7 +11,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { gzipSync, zstdCompressSync } from 'node:zlib';
-import { brotli } from '../../deploy/precompress.mjs';
+import { brotli, MODELS } from '../../deploy/precompress.mjs';
 import { assetsDir, home } from '../home.mjs';
 
 const here = path.join(import.meta.dirname, '../..');
@@ -20,16 +20,21 @@ const PC = { viewport: { width: 1920, height: 1080 } };
 const SLOW = { bytesPerMs: 1250, latency: 100 };
 
 /**
- * Caddy: large built scripts and wasm lie packed with brotli (deploy/precompress.mjs), text and the list of tiles go by
- * `encode` (zstd first), models are gzipped beforehand. Pictures and sounds as they are.
+ * Caddy: large built scripts, wasm and models lie packed with brotli (deploy/precompress.mjs), text and the list of
+ * tiles go by `encode` (zstd first), the city's models are gzipped beforehand. Pictures and sounds as they are.
  */
 const PACKED = /javascript|json|html|css|svg|wasm|gltf-binary/;
+const BROTLI = new RegExp(`^/(code/.*\\.(js|css|wasm)|assets/(${MODELS.join('|')})/.*\\.glb)$`);
+/** By address, packed once as the build and the upload do: brotli at its hardest takes seconds for the large ones. */
+const beforehand = new Map();
+function withBrotli(address, body) {
+  if (!beforehand.has(address)) beforehand.set(address, brotli(body));
+  return beforehand.get(address);
+}
 
 /** The stand-in: one line shared by all requests, as a phone has. */
 export function front(upstream, net, log) {
   let free = 0;
-  /** Packed once, as the build does: brotli at its hardest takes seconds for the large ones. */
-  const packed = new Map();
   return http.createServer((req, res) => {
     const headers = { ...req.headers, 'accept-encoding': 'identity', host: new URL(upstream).host };
     const up = http.get(new URL(req.url, upstream), { headers }, async (from) => {
@@ -45,9 +50,8 @@ export function front(upstream, net, log) {
         (PACKED.test(out['content-type'] ?? '') || /\.(bin|glb)$/.test(name))
       ) {
         const accepts = req.headers['accept-encoding'] ?? '';
-        if (/^\/code\/.*\.(js|css|wasm)$/.test(name) && body.length > 20_000 && /\bbr\b/.test(accepts)) {
-          if (!packed.has(name)) packed.set(name, brotli(body));
-          body = packed.get(name);
+        if (BROTLI.test(name) && body.length > 20_000 && /\bbr\b/.test(accepts)) {
+          body = withBrotli(name, body);
           out['content-encoding'] = 'br';
         } else {
           const zstd = !name.endsWith('.glb') && /zstd/.test(accepts);
@@ -99,6 +103,17 @@ async function measure() {
   process.env.UZ3D_ASSETS = assetsDir();
   const built = fs.mkdtempSync(path.join(os.tmpdir(), 'uz3d-first-'));
   const web = await serve(0, built, path.join(here, 'apps/web'));
+  // packed before anything is timed: the server's files are not packed while somebody waits for them
+  for (const [address, folder] of [
+    ['/code', path.join(built, 'code')],
+    ...MODELS.map((m) => [`/assets/${m}`, path.join(assetsDir(), m)]),
+  ])
+    for (const file of fs.existsSync(folder) ? fs.readdirSync(folder, { recursive: true }) : []) {
+      const name = `${address}/${file.replaceAll('\\', '/')}`;
+      if (!BROTLI.test(name)) continue;
+      const body = fs.readFileSync(path.join(folder, file));
+      if (body.length > 20_000) withBrotli(name, body);
+    }
   const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=d3d11'] });
   const report = {};
   const names = args.runs.split(',');

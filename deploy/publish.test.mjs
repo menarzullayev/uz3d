@@ -151,7 +151,7 @@ test('the cache check names a rule that is broken', async (t) => {
     const year = 'public, max-age=31536000, immutable';
     res.writeHead(200, {
       'Cache-Control': kept.some((k) => req.url.startsWith(k)) ? year : 'no-cache',
-      ...(packed && req.url.endsWith('.glb') ? { 'Content-Encoding': 'gzip' } : {}),
+      ...(packed && req.url.endsWith('.glb') && { 'Content-Encoding': req.headers['accept-encoding'] }),
       ...(br &&
         req.url.startsWith('/code/') &&
         req.headers['accept-encoding'] === 'br' && { 'Content-Encoding': 'br' }),
@@ -178,8 +178,11 @@ test('a model is published with a packed one beside it, and an old packed one ne
   const unpacked = () => zlib.gunzipSync(bytes('cars/a.glb.gz')).toString();
   s.publish('tas-260101-1', 'one', 'first car');
   assert.equal(unpacked(), 'first car');
+  // a .br comes with the upload (staging.mjs); one of an older model never stays
+  s.write('incoming/cars/a.glb.br', 'second car, brotli');
   s.publish('tas-260101-2', 'two', 'second car');
   assert.equal(unpacked(), 'second car');
+  assert.equal(bytes('cars/a.glb.br').toString(), 'second car, brotli');
   // what was there before packing began, or was changed by hand, is packed by `--pack`
   s.write('aktivlar/cars/a.glb', 'third car');
   s.write('aktivlar/cars/old.glb', 'old car');
@@ -191,6 +194,8 @@ test('a model is published with a packed one beside it, and an old packed one ne
   const then = fs.statSync(path.join(s.base, 'aktivlar/cars/a.glb.gz'));
   pack();
   assert.equal(fs.statSync(path.join(s.base, 'aktivlar/cars/a.glb.gz')).ino, then.ino);
+  s.publish('tas-260101-3', 'three', 'fourth car');
+  assert.ok(!fs.existsSync(path.join(s.base, 'aktivlar/cars/a.glb.br')));
 });
 
 test('the road graph goes when either file is not the same over there, both together, and is published', (t) => {
