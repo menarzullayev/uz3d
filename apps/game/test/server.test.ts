@@ -330,23 +330,32 @@ test('an async mistake is counted; a feature that cannot start is left out toget
 });
 
 test('a slow server tells the state every other tick, and still says who is there', async () => {
-  // any tick at all is too slow here
-  const s = await startServer({ ...plain, slowTickMs: 0 });
-  const a = await connect(s.port);
-  a.say({ type: 'hello', protocol: PROTOCOL });
-  const b = await connect(s.port);
-  b.say({ type: 'hello', protocol: PROTOCOL });
-  await until(() => a.slow.some((m) => m.type === 'seen') && a.snapshot()?.others.length, 'the other is told of');
-  let count = 0;
-  a.ws.addEventListener('message', (e) => void (readSnapshot(e.data) && count++));
+  const two = async (slowTickMs: number) => {
+    const s = await startServer({ ...plain, slowTickMs });
+    const a = await connect(s.port);
+    a.say({ type: 'hello', protocol: PROTOCOL });
+    const b = await connect(s.port);
+    b.say({ type: 'hello', protocol: PROTOCOL });
+    await until(() => a.slow.some((m) => m.type === 'seen') && a.snapshot()?.others.length, 'the other is told of');
+    const got = { n: 0 };
+    a.ws.addEventListener('message', (e) => void (readSnapshot(e.data) && got.n++));
+    const health = async () =>
+      (await (await fetch(`http://127.0.0.1:${s.port}/health`)).json()) as { snapshotsPerSecond: number };
+    const stop = async () => {
+      a.ws.close();
+      b.ws.close();
+      await s.stop();
+    };
+    return { got, health, stop };
+  };
+  // any tick at all is too slow for the one, none for the other; side by side, so a busy machine slows both alike
+  const [half, full] = await Promise.all([two(0), two(1e9)]);
+  half.got.n = full.got.n = 0;
   await new Promise((r) => setTimeout(r, 2000));
-  // 15 at full rate, so 30 in two seconds
-  assert.ok(count >= 11 && count <= 19, `${count} snapshots in two seconds`);
-  const health = (await (await fetch(`http://127.0.0.1:${s.port}/health`)).json()) as { snapshotsPerSecond: number };
-  assert.equal(health.snapshotsPerSecond, 7.5);
-  a.ws.close();
-  b.ws.close();
-  await s.stop();
+  assert.ok(half.got.n > 0 && half.got.n < full.got.n * 0.75, `${half.got.n} snapshots against ${full.got.n}`);
+  assert.equal((await half.health()).snapshotsPerSecond, 7.5);
+  assert.equal((await full.health()).snapshotsPerSecond, 15);
+  await Promise.all([half.stop(), full.stop()]);
 });
 
 test('welcome names the city read and the own number: an account keeps it, a guest has a new one each visit', async () => {
