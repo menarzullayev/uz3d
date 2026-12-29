@@ -27,6 +27,7 @@ import { Db, type Tables } from './db.ts';
 import { CODE_DAYS } from './guest-code.ts';
 import { Limit } from './limit.ts';
 import { ordersOf } from './pay.ts';
+import { WEEK } from './race.ts';
 
 /** A signed-in player who asked to be removed can still come back for this long, by signing in. */
 const GRACE_DAYS = 14;
@@ -180,6 +181,12 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
           .where('s.account_id', '=', me)
           .execute(),
       ]);
+    const raceTimes = await q
+      .selectFrom('game.best_time as b')
+      .innerJoin('game.race_track as t', 't.id', 'b.track_id')
+      .select(['t.code as track', 'b.period', 'b.time_ms as ms', 'b.updated_at as at', 'b.ghost as path'])
+      .where('b.player_id', '=', player)
+      .execute();
     const [friends, blocks, consents, settings, requests, ageChecks] = await Promise.all([
       q
         .selectFrom('social.friendship as f')
@@ -245,6 +252,7 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       .execute();
     return {
       friendLinks: links,
+      raceTimes,
       account,
       openings,
       identities,
@@ -385,6 +393,10 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
         .where((e) => e.or([e('expires_at', '<', days(SESSION_DAYS)), e('revoked_at', '<', days(SESSION_DAYS))]))
         .execute(),
     );
+    // the ranking of a week that is over is not shown, so it is not kept
+    await this.step('old weekly times', () =>
+      this.db.q.deleteFrom('game.best_time').where('period', 'like', 'w:%').where('period', '<>', WEEK).execute(),
+    );
     // an hour's link: gone a day later, used or not
     await this.step('old friend links', () =>
       this.db.q.deleteFrom('social.invite').where('created_at', '<', days(1)).execute(),
@@ -518,6 +530,7 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
     await q.deleteFrom('iam.age_verification').where('account_id', '=', account).execute();
     await q.deleteFrom('iam.session').where('account_id', '=', account).execute();
     await q.deleteFrom('social.invite').where('account_id', '=', account).execute();
+    await q.deleteFrom('game.best_time').where('player_id', '=', player).execute();
     await q.deleteFrom('iam.device').where('account_id', '=', account).execute();
     await q.deleteFrom('iam.setting').where('account_id', '=', account).execute();
     await q.updateTable('social.report').set({ network: null }).where('reporter_id', '=', account).execute();
@@ -603,6 +616,10 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       await q.deleteFrom('iam.consent').where('account_id', '=', id).execute();
       await q.deleteFrom('iam.data_request').where('account_id', '=', id).execute();
       await q.deleteFrom('iam.profile').where('account_id', '=', id).execute();
+      await q
+        .deleteFrom('game.best_time')
+        .where('player_id', 'in', q.selectFrom('game.player').select('id').where('account_id', '=', id))
+        .execute();
       await q.deleteFrom('game.player').where('account_id', '=', id).execute();
       await q.deleteFrom('iam.account').where('id', '=', id).execute();
     });

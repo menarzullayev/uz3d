@@ -1,0 +1,50 @@
+// The times of race tracks, kept: each racer's best of all time and of the week, with the path it was driven on.
+import { toLonLat } from '@uz3d/core';
+import pg from 'pg';
+import { isAccount } from '../save/saves.ts';
+import type { Finish, Track } from './index.ts';
+
+export function raceStore(url: string) {
+  const pool = new pg.Pool({ connectionString: url, max: 2, connectionTimeoutMillis: 3000, query_timeout: 5000 });
+  pool.on('error', (e) => console.error('race database:', e.message));
+  /** By code: asked once a run of the server. */
+  const ids = new Map<string, string>();
+
+  // a course that changes is given a new code: its old times are not comparable
+  async function trackId(t: Track) {
+    const known = ids.get(t.code);
+    if (known) return known;
+    const path = { type: 'LineString', coordinates: t.gates.map((g) => [...Object.values(toLonLat(g.x, g.z)), g.y]) };
+    const length = t.gates.slice(1).reduce((m, g, i) => m + Math.hypot(g.x - t.gates[i]!.x, g.z - t.gates[i]!.z), 0);
+    const { rows } = await pool.query(
+      `insert into game.race_track (code, name, kind, path, length_m)
+       values ($1, jsonb_build_object('uz', $1::text), $2, st_geomfromgeojson($3), $4)
+       on conflict (code) do update set kind = excluded.kind, path = excluded.path, length_m = excluded.length_m
+       returning id`,
+      [t.code, t.kind, JSON.stringify(path), length.toFixed(2)],
+    );
+    ids.set(t.code, rows[0].id);
+    return rows[0].id as string;
+  }
+
+  return {
+    /** Whether this finish is the racer's best of all time, or else of the week; nothing is kept without an account. */
+    async keep(track: Track, finish: Finish, ghost: string): Promise<'all' | 'week' | undefined> {
+      if (!isAccount(finish.player)) return;
+      const { rows } = await pool.query(
+        `insert into game.best_time (track_id, player_id, period, time_ms, ghost)
+         select $1, p.id, w.period, $3, $4 from game.player p,
+           unnest(array['all', 'w:' || to_char(date_trunc('week', now() at time zone 'Asia/Tashkent'), 'YYYY-MM-DD')]) as w(period)
+         where p.account_id = $2
+         on conflict (track_id, player_id, period)
+           do update set time_ms = excluded.time_ms, ghost = excluded.ghost, updated_at = now()
+           where best_time.time_ms > excluded.time_ms
+         returning period`,
+        [await trackId(track), finish.player, finish.ms, ghost],
+      );
+      if (rows.some((r) => r.period === 'all')) return 'all';
+      return rows.length ? 'week' : undefined;
+    },
+    end: () => pool.end(),
+  };
+}

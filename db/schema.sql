@@ -5344,10 +5344,12 @@ create table game.best_time (
   period text default 'all' not null,
   time_ms integer not null,
   replay_id uuid,
+  ghost text,
   created_at timestamptz default now() not null,
   updated_at timestamptz default now() not null,
   primary key (id),
-  unique (track_id, player_id, period)
+  unique (track_id, player_id, period),
+  check (octet_length(ghost) <= 65536)
 );
 create table game.taxi_service (
   id uuid default uuidv7() not null,
@@ -10253,6 +10255,7 @@ comment on table game.race_gate is 'Nazorat nuqtasi';
 comment on table game.race is 'Bitta poyga';
 comment on table game.race_entry is 'Poyga ishtirokchisi va natijasi';
 comment on table game.replay is 'Yozuv: poyga yoki sayohat, ulashish mumkin';
+comment on column game.best_time.ghost is 'Shu o''tishda bosib o''tilgan yo''l, arvoh uchun siqilgan (packages/core ghost.ts)';
 comment on table game.best_time is 'Eng yaxshi vaqtlar';
 comment on table game.taxi_service is 'Taksi xizmati va klassi';
 comment on column game.job_order.route_m is 'Yo''l grafidan serverda hisoblangan';

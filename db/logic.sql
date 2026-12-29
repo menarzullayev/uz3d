@@ -520,6 +520,10 @@ grant select, insert, update (weight) on game.loot_drop to uz3d_game;
 grant select, insert, update (wallet_entry_id) on game.loot_opening to uz3d_game;
 grant select, insert, update, delete on game.deed to uz3d_game;
 grant select, insert, delete on social.friendship to uz3d_game;
+grant select, insert, update on game.best_time to uz3d_game;
+grant select, insert, update on game.race_track to uz3d_game;
+grant select, delete on game.best_time to uz3d_api;
+grant select on game.race_track to uz3d_api;
 grant insert on game.inventory_log to uz3d_game;
 grant select, update (xp, level, last_position, last_heading_deg) on game.player to uz3d_game;
 -- of the account server's tables only what a rule in the game asks. updated_at: a row lock needs one column to write
