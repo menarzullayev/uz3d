@@ -36,6 +36,8 @@ const TIMEOUT = 20_000;
  * is on screen, the coarse stand-ins neither: they are large and would be hidden at once.
  */
 const NEAR = 300;
+/** How far a coarse tile under the player is let down, metres. */
+const LOWER = 3;
 
 interface Loaded {
   group: THREE.Group;
@@ -194,6 +196,16 @@ export async function startStreaming(ctx: Ctx) {
     for (const [key, tile] of loaded) {
       tile.group.visible = shown.has(key);
       if (tile.group.visible) tile.used = clock;
+    }
+    // Until the fine ground has come its coarse stand-in is drawn, which may lie a metre or two higher: it would cover the
+    // car. Where one drives it is let down.
+    for (const t of next.show) {
+      const { group } = loaded.get(tileKey(t))!;
+      const y = t.level > 0 && view.up! < 30 && distance(t, view.x, view.z) < 40 ? -LOWER : 0;
+      if (group.position.y === y) continue;
+      group.position.y = y;
+      group.updateMatrix();
+      group.updateMatrixWorld(true);
     }
     for (const key of evict(
       [...loaded].map(([key, t]) => [key, t.bytes, t.used]),
