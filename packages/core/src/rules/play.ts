@@ -190,7 +190,7 @@ interface Seat {
   /** When the work that follows a newcomer's first pay comes to them, ms. */
   next?: number;
   /** What the job's way passes that is not yet found, and how many of them have been told. */
-  sights?: { job: string; to: string; told: number; ahead: Sight[] };
+  sights?: { job: string; to: string; told: string[]; ahead: Sight[] };
   /** Just arrived: a mahalla's task may have been reached while they were away. */
   arrived?: boolean;
 }
@@ -731,9 +731,11 @@ export function createPlay(o: PlayOptions) {
     if ((job.kind !== 'taxi' && job.kind !== 'delivery') || !seat.done.size) return;
     const to = `${job.dropoff}`;
     if (seat.sights?.job === job.id && seat.sights.to === to) return;
-    const told = seat.sights?.job === job.id ? seat.sights.told : 0;
+    const told = seat.sights?.job === job.id ? seat.sights.told : [];
     const way = o.streets.way([seat.car.x, seat.car.z], job.dropoff);
-    const ahead = way ? sightsAlong(way.line, seat.album.found, o.streets).slice(0, SIGHTS.most - told) : [];
+    // What was said on an earlier leg is not said again.
+    const known = new Set([...seat.album.found, ...told]);
+    const ahead = way ? sightsAlong(way.line, known, o.streets).slice(0, SIGHTS.most - told.length) : [];
     seat.sights = { job: job.id, to, told, ahead };
   };
   /** Says a sight as the car comes up to it. */
@@ -744,7 +746,7 @@ export function createPlay(o: PlayOptions) {
     if (near < 0) return;
     const [sight] = s.ahead.splice(near, 1);
     if (seat.album.found.has(sight.code)) return;
-    s.told++;
+    s.told.push(sight.code);
     const side = sideOf(seat.car, sight);
     o.send(id, [{ type: 'sight', code: sight.code, side, ...(job.kind === 'taxi' ? { taxi: true } : {}) }]);
   };

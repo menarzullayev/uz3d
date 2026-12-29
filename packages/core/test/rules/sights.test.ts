@@ -22,6 +22,12 @@ test('a sight beside the way is one to tell of, until it is found or the way is 
 test('a short turn only: none where the road there and back is too long', () => {
   const far = { ...streets, way: () => ({ line: [sight.x, sight.z], metres: 10_000 }) };
   assert.deepEqual(sightsAlong(along(street), new Set(), far as typeof streets), []);
+  // Near on the way there, a long loop on the way back.
+  const oneway = {
+    ...streets,
+    way: (from: [number, number]) => ({ line: [sight.x, sight.z], metres: from[0] === sight.x ? 2000 : 10 }),
+  };
+  assert.ok(!sightsAlong(along(street), new Set(), oneway as typeof streets).some((s) => s.code === sight.code));
   const short = { ...streets, way: () => ({ line: [sight.x + sight.reach + 1, sight.z], metres: 10 }) };
   assert.ok(
     !sightsAlong(along(street), new Set(), short as typeof streets).some((s) => s.code === sight.code),

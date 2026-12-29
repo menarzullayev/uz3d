@@ -97,3 +97,24 @@ test('a late meal cools and pays less, though never below the coldest', () => {
   assert.ok(t.job().heat! >= FOOD.coldest);
   assert.ok(hotSeconds(800) === 130);
 });
+
+test('a meal gone cold and then thrown about is lost as before the two were told apart', () => {
+  const t = cooks();
+  order(t);
+  t.drive(t.job().target);
+  // Long enough to be as cold as it gets, and still in time.
+  t.loiter(t.job().hot! + (100 - FOOD.coldest) / FOODS[t.job().food!].cool);
+  assert.deepEqual([t.job().state, t.job().heat, t.job().condition], ['picked_up', FOOD.coldest, 100]);
+  // Dart, stand dead, again: each jolt takes FRAGILE.harshNormal, and six of them are all a cold meal is worth.
+  for (let i = 0; i < 20 && t.job().state === 'picked_up'; i++) {
+    for (let tick = 0; tick < 15; tick++) {
+      t.car.x += i % 4 < 2 ? 1.2 : -1.2;
+      t.car.speed = 12;
+      t.step();
+    }
+    t.car.speed = 0;
+    t.wait(1.5);
+  }
+  assert.deepEqual([t.job().state, t.job().why], ['failed', 'broken']);
+  assert.ok(t.job().condition! > 50, `most of it is whole: ${t.job().condition}`);
+});

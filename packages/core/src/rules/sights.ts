@@ -50,11 +50,12 @@ export function sightsAlong(line: number[], found: ReadonlySet<string>, streets:
   const out: Sight[] = [];
   for (const { p, x, z } of passed) {
     if (out.length === SIGHTS.most) break;
-    const short = (SIGHTS.back * SIGHTS.pace) / 2 + p.reach;
-    const way = streets.way([x, z], [p.x, p.z], short);
-    // Near as the crow flies is not enough: a canal or a long block can lie between.
-    if (!way || way.metres > short) continue;
-    const [ex, ez] = way.line.slice(-2);
+    const short = SIGHTS.back * SIGHTS.pace + 2 * p.reach;
+    // Near as the crow flies is not enough: a canal can lie between, and a one-way street makes the way back long.
+    const there = streets.way([x, z], [p.x, p.z], short);
+    const back = there && streets.way([p.x, p.z], [x, z], short);
+    if (!there || !back || there.metres + back.metres > short) continue;
+    const [ex, ez] = there.line.slice(-2);
     if (Math.hypot(p.x - ex, p.z - ez) > p.reach) continue;
     out.push({ code: p.code, x: p.x, z: p.z, at: [x, z] });
   }
