@@ -13,8 +13,9 @@ export interface Act {
   kind: JobKind | 'photo' | 'place';
   rating?: number;
   food?: FoodCode;
-  /** A delivery: how whole or how hot it arrived, percent. */
+  /** A delivery: how whole it arrived, and a meal how warm, percent. */
   condition?: number;
+  heat?: number;
 }
 
 const job = (a: Act) => a.kind !== 'photo' && a.kind !== 'place';
@@ -29,7 +30,7 @@ export const DAILY = {
   'three-rides': { of: 3, counts: is('taxi') },
   'three-deliveries': { of: 3, counts: is('delivery') },
   bus: { of: 1, counts: is('bus') },
-  'hot-food': { of: 3, counts: (a: Act) => !!a.food && a.condition! >= 80 },
+  'hot-food': { of: 3, counts: (a: Act) => !!a.food && a.heat! >= 80 },
   'five-stars': { of: 2, counts: (a: Act) => a.kind === 'taxi' && a.rating === 5 },
   'new-place': { of: 1, counts: is('place') },
   race: { of: 1, counts: (a: Act) => a.kind === 'race' && !!a.rating },
