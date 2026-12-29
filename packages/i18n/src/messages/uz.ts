@@ -1104,4 +1104,6 @@ export default {
   'talk.guest.ask.help': 'Mahalla töyida kim yordam beradi?',
   'talk.guest.bless': 'Qulluq, tabrigingiz uçun rahmat! Dasturxonga marhamat.',
   'talk.guest.help': 'Hamma! Qöni-qöşnilar dasturxon tuzaydi, yigitlar xizmat qiladi, oşpaz qozonda oş damlaydi.',
+  'menu.shake': 'Kamera silkinişi va xiralik',
+  'show.fireworks.soon': '{minutes} daqiqadan keyin salyut: Toşkent City va Mustaqillik maydoni tomonda.',
 };

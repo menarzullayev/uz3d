@@ -1105,4 +1105,6 @@ export default {
   'talk.guest.ask.help': 'Кто помогает на свадьбе в махалле?',
   'talk.guest.bless': 'Благодарю за поздравление! Прошу к столу.',
   'talk.guest.help': 'Все! Соседи накрывают на стол, молодые парни прислуживают гостям, повар готовит плов в казане.',
+  'menu.shake': 'Тряска камеры и размытие',
+  'show.fireworks.soon': 'Через {minutes} мин — салют над Tashkent City и площадью Мустакиллик.',
 } satisfies Record<keyof typeof uz, string>;

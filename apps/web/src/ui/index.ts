@@ -8,7 +8,8 @@ import { memory, type Neighbour, nearby } from './near.ts';
 import { openOnce } from './open.ts';
 import { phoneStore } from './phone.ts';
 import { startRacing } from './racing.ts';
-import { LANG_KEY, read, TIER_KEY, withTier, write } from './settings.ts';
+import { LANG_KEY, read, SHAKE_KEY, setShake, TIER_KEY, withTier, write } from './settings.ts';
+import { createShowNote } from './show-note.ts';
 import { notices } from './stopped.ts';
 
 declare module '../engine/feature.ts' {
@@ -62,7 +63,17 @@ globalThis.addEventListener?.(
 /** Set once the game has started: what the menu offers comes from it. */
 let game: Ctx | undefined;
 const settings = () =>
-  void import('./menu.tsx').then((m) => m.openMenu(lang, game?.find('sound'), game?.find('player')?.onFoot === true));
+  void import('./menu.tsx').then((m) =>
+    m.openMenu(
+      lang,
+      game?.find('sound'),
+      game?.find('player')?.onFoot === true,
+      undefined,
+      undefined,
+      undefined,
+      game?.find('fx'),
+    ),
+  );
 const heard = phoneStore();
 /** The account's name for the greeting; '' while it is asked for, or when there is none. */
 let name: string | undefined;
@@ -106,6 +117,7 @@ let hearing = false;
 let hud: ((dt: number) => void) | undefined;
 let watch: ((dt: number) => void) | undefined;
 let racing: (() => void) | undefined;
+let showNote: ReturnType<typeof createShowNote> | undefined;
 const met = memory();
 
 const ui: Feature = {
@@ -116,6 +128,10 @@ const ui: Feature = {
     ctx.provide('i18n', { t: (key, values) => (isKey(key) ? translate(lang, key, values) : key) });
     // the style sheets leave the soft shadows out on a weak phone
     document.documentElement.dataset.tier = ctx.stage.quality.tier;
+    const shake = read(SHAKE_KEY);
+    if (shake !== null) setShake(ctx.find('fx'), shake === '1');
+    const note = document.getElementById('soon');
+    if (note) showNote = createShowNote(note, (minutes) => translate(lang, 'show.fireworks.soon', { minutes }));
     hud = startHud(ctx, lang, { report: (who) => near(who), age: () => account(), recall: met.find });
     racing = startRacing(ctx, lang);
     // fetched while it still exists: after a release the server may no longer have this build's files
@@ -241,6 +257,7 @@ const ui: Feature = {
             ctx.find('account') && account,
             ctx.find('account') && ctx.find('link')?.state === 'in' ? () => near() : undefined,
             front,
+            ctx.find('fx'),
           ),
       );
     const button = document.getElementById('menu')!;
@@ -257,6 +274,8 @@ const ui: Feature = {
     });
   },
   update(dt, ctx) {
+    // told only to somebody who is in the game, and who has not switched the fireworks off
+    showNote?.(dt, ctx.use('now'), !menuOpen() && ctx.find('fx')?.on('fireworks') === true);
     if ((stamp -= dt) <= 0 && !menuOpen()) {
       stamp = 10;
       write(PLAYED_KEY, String(Date.now()));

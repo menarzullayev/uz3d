@@ -5,6 +5,8 @@ export const YOUNG_KEY = 'uz3d.young';
 export const TIER_KEY = 'uz3d.tier';
 /** Steady view from the driver's seat; vehicles/drive.ts reads it. */
 export const STEADY_KEY = 'uz3d.steady';
+/** '0' or '1' once the player has said whether the camera may shake and blur; unsaid, the device's wish stands. */
+export const SHAKE_KEY = 'uz3d.shake';
 export const QUALITY_CHOICES = ['auto', 'low', 'mid', 'high', 'ultra'] as const;
 
 /** Storage is closed in some private windows: the game then forgets the choice, nothing else. */
@@ -37,4 +39,11 @@ export function chosenQuery(search: string, name: 'lang' | 'tier', value: string
   if (value === 'auto') params.delete(name);
   else params.set(name, value);
   return `?${params}`;
+}
+
+/** One choice for both: the shake of the camera and the blur of speed (engine/fx.ts). */
+export function setShake(fx: { set(name: 'shake' | 'blur', on: boolean): void } | undefined, on: boolean): void {
+  write(SHAKE_KEY, on ? '1' : '0');
+  fx?.set('shake', on);
+  fx?.set('blur', on);
 }

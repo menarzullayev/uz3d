@@ -1,8 +1,9 @@
 // The menu: language, picture quality and how to drive. Loaded only when somebody opens it.
 import { type Key, LANG_NAMES, LANGS, type Lang, translate } from '@uz3d/i18n';
 import type { Services } from '../engine/feature.ts';
+import type { FxService } from '../engine/fx.ts';
 import { openOnce } from './open.ts';
-import { chosenQuery, QUALITY_CHOICES, read, STEADY_KEY, TIER_KEY, write } from './settings.ts';
+import { chosenQuery, QUALITY_CHOICES, read, SHAKE_KEY, STEADY_KEY, setShake, TIER_KEY, write } from './settings.ts';
 import { Sheet, show } from './sheet.tsx';
 
 /** The buttons that are not on the screen (hud.css): pressed from here, while they would do something. */
@@ -43,9 +44,11 @@ interface MenuProps {
   /** Back to the main menu; not there when the menu is opened from it. */
   home: (() => void) | undefined;
   onClose(): void;
+  /** The effects' switches; not there before the city is. */
+  fx: Pick<FxService, 'on' | 'set'> | undefined;
 }
 
-function Menu({ lang, sound, account, near, onFoot, home, onClose }: MenuProps) {
+function Menu({ lang, sound, account, near, onFoot, home, onClose, fx }: MenuProps) {
   const t = (key: Key) => translate(lang, key);
   // the city, the car and every text are built at start: a new choice is a new start
   const restart = (name: 'lang' | 'tier', value: string) => {
@@ -178,6 +181,17 @@ function Menu({ lang, sound, account, near, onFoot, home, onClose }: MenuProps) 
           onChange={(e) => write(STEADY_KEY, e.target.checked ? '1' : null)}
         />
       </label>
+      <label className="uz-row">
+        <span>{t('menu.shake')}</span>
+        <input
+          type="checkbox"
+          // biome-ignore lint/a11y/useAriaPropsForRole: a native checkbox carries its own checked state
+          role="switch"
+          className="uz-switch"
+          defaultChecked={fx ? fx.on('shake') : read(SHAKE_KEY) !== '0'}
+          onChange={(e) => setShake(fx, e.target.checked)}
+        />
+      </label>
       {keys.map((key) => (
         <p key={key}>{t(key).replaceAll('`', '')}</p>
       ))}
@@ -192,8 +206,9 @@ export function openMenu(
   account?: () => void,
   near?: () => void,
   home?: () => void,
+  fx?: MenuProps['fx'],
 ): void {
   show((close) => (
-    <Menu lang={lang} sound={sound} account={account} near={near} onFoot={onFoot} home={home} onClose={close} />
+    <Menu lang={lang} sound={sound} account={account} near={near} onFoot={onFoot} home={home} fx={fx} onClose={close} />
   ));
 }

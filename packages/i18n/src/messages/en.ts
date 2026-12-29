@@ -1107,4 +1107,6 @@ export default {
   'talk.guest.bless': 'Thank you for your good wishes! Please, come to the table.',
   'talk.guest.help':
     'Everyone! Neighbours lay the table, young men serve the guests, and a cook makes plov in a great pot.',
+  'menu.shake': 'Camera shake and blur',
+  'show.fireworks.soon': 'Fireworks in {minutes} min, over Tashkent City and Mustaqillik Square.',
 } satisfies Record<keyof typeof uz, string>;

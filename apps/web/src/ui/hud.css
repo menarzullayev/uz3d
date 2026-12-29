@@ -94,7 +94,7 @@ body > #album {
 }
 
 /* the line about a renewed city stands under the top buttons, where the card is: the card steps down for it */
-body:has(#renewed:not(:empty)) > :is(#play, #album) {
+body:has(:is(#renewed, #soon):not(:empty)) > :is(#play, #album) {
   --uz-step: 4.5rem;
   margin-top: var(--uz-step);
 }
@@ -119,7 +119,8 @@ body > #play .toast {
 }
 
 /* the city was renewed: one line under the buttons until the page loads anew */
-#renewed {
+#renewed,
+#soon {
   position: fixed;
   left: 50%;
   top: var(--uz-under-top, 64px);
@@ -138,7 +139,12 @@ body > #play .toast {
 }
 
 /* there for screen readers all along, seen only with words in it */
-#renewed:empty {
+#renewed:not(:empty) ~ #soon {
+  margin-top: 4.5rem;
+}
+
+#renewed:empty,
+#soon:empty {
   border: 0;
   padding: 0;
   background: none;
@@ -1237,7 +1243,7 @@ body > #play .top {
     max-width: calc(100vw - 390px);
   }
 
-  body:has(#renewed:not(:empty)) > :is(#play, #album) {
+  body:has(:is(#renewed, #soon):not(:empty)) > :is(#play, #album) {
     --uz-step: 2rem;
   }
 }
@@ -1262,7 +1268,7 @@ body > #play .top {
 
 /* on the narrowest phones that line takes four rows */
 @media (max-width: 340px) {
-  body:has(#renewed:not(:empty)) > :is(#play, #album) {
+  body:has(:is(#renewed, #soon):not(:empty)) > :is(#play, #album) {
     --uz-step: 5.5rem;
   }
 }
