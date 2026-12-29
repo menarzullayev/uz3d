@@ -1,0 +1,61 @@
+{
+  "code": "prop-karnay",
+  "kind": "prop",
+  "name": {
+    "uz": "Karnay",
+    "ru": "Карнай",
+    "en": "Karnay, long trumpet"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-karnay/low-0.glb",
+        "bytes": 5864,
+        "sha256": "b0aa2e44f9e3d3c3e9c2ff62f2056b5dd79b1321fe7a8da79ae09c9de96808f3",
+        "triangles": 420
+      },
+      {
+        "path": "props/prop-karnay/low-1.glb",
+        "bytes": 3724,
+        "sha256": "e790a46e89f884b0ad1ed9dcd9ca1546d277b84c88ddedf83fd7aa495aff6d48",
+        "triangles": 156
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-karnay/low-0.glb",
+        "bytes": 5864,
+        "sha256": "b0aa2e44f9e3d3c3e9c2ff62f2056b5dd79b1321fe7a8da79ae09c9de96808f3",
+        "triangles": 420
+      },
+      {
+        "path": "props/prop-karnay/low-1.glb",
+        "bytes": 3724,
+        "sha256": "e790a46e89f884b0ad1ed9dcd9ca1546d277b84c88ddedf83fd7aa495aff6d48",
+        "triangles": 156
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-karnay/low-0.glb",
+        "bytes": 5864,
+        "sha256": "b0aa2e44f9e3d3c3e9c2ff62f2056b5dd79b1321fe7a8da79ae09c9de96808f3",
+        "triangles": 420
+      },
+      {
+        "path": "props/prop-karnay/low-1.glb",
+        "bytes": 3724,
+        "sha256": "e790a46e89f884b0ad1ed9dcd9ca1546d277b84c88ddedf83fd7aa495aff6d48",
+        "triangles": 156
+      }
+    ]
+  },
+  "size": [2.22, 0.292, 0.3],
+  "source": [
+    {
+      "title": "Karnay (own model, pipeline/assets/make/instrument.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-29"
+    }
+  ]
+}

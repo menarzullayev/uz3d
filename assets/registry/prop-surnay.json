@@ -1,0 +1,61 @@
+{
+  "code": "prop-surnay",
+  "kind": "prop",
+  "name": {
+    "uz": "Surnay",
+    "ru": "Сурнай",
+    "en": "Surnay, reed pipe"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-surnay/low-0.glb",
+        "bytes": 5184,
+        "sha256": "2b302383308188c0782fcfb78253a6288f68f0e2a797ab4f8cb1d8bc62493248",
+        "triangles": 337
+      },
+      {
+        "path": "props/prop-surnay/low-1.glb",
+        "bytes": 3156,
+        "sha256": "80c8cc90630664ee55f93dc5b684f16aefc48d4fb1bf1002da6b3da14fdf9128",
+        "triangles": 96
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-surnay/low-0.glb",
+        "bytes": 5184,
+        "sha256": "2b302383308188c0782fcfb78253a6288f68f0e2a797ab4f8cb1d8bc62493248",
+        "triangles": 337
+      },
+      {
+        "path": "props/prop-surnay/low-1.glb",
+        "bytes": 3156,
+        "sha256": "80c8cc90630664ee55f93dc5b684f16aefc48d4fb1bf1002da6b3da14fdf9128",
+        "triangles": 96
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-surnay/low-0.glb",
+        "bytes": 5184,
+        "sha256": "2b302383308188c0782fcfb78253a6288f68f0e2a797ab4f8cb1d8bc62493248",
+        "triangles": 337
+      },
+      {
+        "path": "props/prop-surnay/low-1.glb",
+        "bytes": 3156,
+        "sha256": "80c8cc90630664ee55f93dc5b684f16aefc48d4fb1bf1002da6b3da14fdf9128",
+        "triangles": 96
+      }
+    ]
+  },
+  "size": [0.5, 0.124, 0.124],
+  "source": [
+    {
+      "title": "Surnay (own model, pipeline/assets/make/instrument.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-29"
+    }
+  ]
+}

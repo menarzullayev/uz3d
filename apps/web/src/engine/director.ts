@@ -17,22 +17,32 @@ declare module './feature.ts' {
 
 /** While a film runs, `body.is-film` hides what lies over the picture. */
 export function createDirector(camera: PerspectiveCamera, body: Pick<HTMLElement, 'classList'>) {
-  let film: { shot: Shot; over?: () => void } | undefined;
-  function end(which = film) {
-    if (!which || film !== which) return;
+  type Film = { shot: Shot; over?: () => void };
+  let film: Film | undefined;
+  /** What comes after a film may fail, and may take the camera itself: by then it is free. */
+  function tell({ over }: Film) {
+    try {
+      over?.();
+    } catch (e) {
+      console.error('the end of a film failed, the game goes on:', e);
+    }
+  }
+  function end(which: Film) {
+    if (film !== which) return;
     film = undefined;
     body.classList.remove('is-film');
-    which.over?.();
+    tell(which);
   }
   return {
     get busy() {
       return !!film;
     },
     take(shot: Shot, over?: () => void) {
-      end();
+      const before = film;
       const mine = { shot, over };
       film = mine;
       body.classList.add('is-film');
+      if (before) tell(before);
       return () => end(mine);
     },
     /** After everybody's part of the frame, before it is drawn. */

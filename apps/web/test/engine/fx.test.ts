@@ -42,7 +42,7 @@ test('a show comes at its hour, and at once when the address asks for it', () =>
   const nine = Date.UTC(2027, 4, 12, 16, 1);
   assert.equal(open('', 'high', false, () => nine).show('fireworks')?.at, 60);
   assert.equal(open('fx=-fireworks', 'high', false, () => nine).show('fireworks'), undefined);
-  let now = 5000;
+  let now = Date.UTC(2027, 4, 12);
   const fx = open('show=fireworks', 'high', false, () => now);
   assert.equal(fx.show('fireworks')?.at, 0);
   now += 250_000;
