@@ -67,7 +67,7 @@ export interface Options {
   chatAfter?: number;
   /** Milliseconds a feature may take for one join, leave or stop before the server goes on without it. */
   hookWithin?: number;
-  /** A tick slower than this on average, in ms, halves how often the state is told, 20 unless said (`pace.ts`). */
+  /** A tick slower than this on average, in ms, halves how often the state is told, 45 unless said (`pace.ts`). */
   slowTickMs?: number;
 }
 interface Client {
