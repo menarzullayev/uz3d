@@ -4,6 +4,7 @@ import type { Feature } from '../engine/feature.ts';
 import { read } from '../ui/settings.ts';
 import { createCars } from './cars.ts';
 import { CAR_KEY, firstCar, startDriving } from './drive.ts';
+import { drivingEffects } from './effects.ts';
 import { type Fleet, fetchFleet, loadFleet } from './fleet.ts';
 import { drawOthers } from './others.ts';
 import { solidCars } from './solid.ts';
@@ -19,6 +20,7 @@ declare module '../engine/feature.ts' {
 let drive: Awaited<ReturnType<typeof startDriving>> | undefined;
 let others: ReturnType<typeof drawOthers> | undefined;
 let solid: ReturnType<typeof solidCars> | undefined;
+let effects: ReturnType<typeof drivingEffects> | undefined;
 let files: ReturnType<typeof fetchFleet> | undefined;
 let asked = false;
 
@@ -49,6 +51,8 @@ export const vehicles: Feature = {
     const cars = createCars(() => ctx.find('link')?.others() ?? []);
     ctx.provide('cars', cars.service);
     others = drawOthers(ctx, fleet, solid, cars);
+    // before the driving: it tells the effects of the tiles
+    effects = drivingEffects(ctx, fleet, cars);
     if (!ctx.params.has('still')) drive = await startDriving(ctx, world, fleet, solid, others.cars, cars);
   },
   update(dt, ctx) {
@@ -62,6 +66,7 @@ export const vehicles: Feature = {
     }
     drive?.(dt);
     others?.(dt);
+    effects?.(dt);
     // Connected, the traffic is the server's, the same for everybody: the painted cars of the small city go.
     const cars = (ctx.find('link')?.state === 'in' && solid?.hidden) || ctx.use('world').cars.matrices;
     ctx.use('fleet').update(cars, ctx.stage.camera.position, ctx.stage.quality.far);
