@@ -147,7 +147,12 @@ export async function startDriving(
   const physics = await drivingPhysics(level, built);
   // Lights stand where the streamed city has them; the small first city has none.
   const signals = tiled ? drawSignals(ctx) : undefined;
-  const follow = signals ? await followTiles(physics, signals.tile) : undefined;
+  const follow = signals
+    ? await followTiles(physics, (...tile) => {
+        signals.tile(...tile);
+        ctx.find('wheels')?.tile(...tile);
+      })
+    : undefined;
   if (follow) {
     await follow(start.x, start.z);
     physics.reset();
@@ -342,6 +347,7 @@ export async function startDriving(
     for (rest += dt; rest >= STEP; rest -= STEP) physics.step(STEP, input);
     const pose = physics.pose();
     damage = damageLevel(pose.damage);
+    ctx.find('wheels')?.harm(pose.damage);
     const [x, y, z] = pose.p;
     const q = pose.q;
     fleet.drive(pose, physics.ride);
