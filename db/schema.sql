@@ -5351,6 +5351,12 @@ create table game.best_time (
   unique (track_id, player_id, period),
   check (octet_length(ghost) <= 65536)
 );
+create table game.week_race (
+  week date not null,
+  track_id uuid not null,
+  paid_at timestamptz,
+  primary key (week)
+);
 create table game.taxi_service (
   id uuid default uuidv7() not null,
   code text not null,
@@ -8404,6 +8410,7 @@ alter table game.replay add constraint replay_file_id_fk foreign key (file_id) r
 alter table game.best_time add constraint best_time_track_id_fk foreign key (track_id) references game.race_track (id);
 alter table game.best_time add constraint best_time_player_id_fk foreign key (player_id) references game.player (id);
 alter table game.best_time add constraint best_time_replay_id_fk foreign key (replay_id) references game.replay (id);
+alter table game.week_race add constraint week_race_track_id_fk foreign key (track_id) references game.race_track (id);
 alter table game.job_order add constraint job_order_player_id_fk foreign key (player_id) references game.player (id);
 alter table game.job_order add constraint job_order_service_id_fk foreign key (service_id) references game.taxi_service (id);
 alter table game.job_order add constraint job_order_passenger_id_fk foreign key (passenger_id) references game.character (id);
@@ -9429,6 +9436,7 @@ create index on game.replay (file_id);
 create index on game.best_time (player_id);
 create index on game.best_time (replay_id);
 create index on game.best_time (track_id, period, time_ms);
+create index on game.week_race (track_id);
 create index on game.job_order (player_id);
 create index on game.job_order (service_id);
 create index on game.job_order (passenger_id);
@@ -10258,6 +10266,7 @@ comment on table game.race_entry is 'Poyga ishtirokchisi va natijasi';
 comment on table game.replay is 'Yozuv: poyga yoki sayohat, ulashish mumkin';
 comment on column game.best_time.ghost is 'Shu o''tishda bosib o''tilgan yo''l, arvoh uchun siqilgan (packages/core ghost.ts)';
 comment on table game.best_time is 'Eng yaxshi vaqtlar';
+comment on table game.week_race is 'Haftaning poygasi: hafta boshi (dushanba, Toshkent), trassasi va mukofot berilgan vaqt';
 comment on table game.taxi_service is 'Taksi xizmati va klassi';
 comment on column game.job_order.route_m is 'Yo''l grafidan serverda hisoblangan';
 comment on table game.job_order is 'Taksi, yetkazib berish yoki yuk buyurtmasi, masofani server hisoblaydi';

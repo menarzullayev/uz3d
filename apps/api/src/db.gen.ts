@@ -1642,6 +1642,12 @@ export interface GameWeapon {
   updated_at: Generated<Timestamp>;
 }
 
+export interface GameWeekRace {
+  paid_at: Timestamp | null;
+  track_id: string;
+  week: Timestamp;
+}
+
 export interface GameXpEntry {
   amount: number;
   created_at: Generated<Timestamp>;
@@ -3089,6 +3095,7 @@ export interface DB {
   'game.war': GameWar;
   'game.war_contribution': GameWarContribution;
   'game.weapon': GameWeapon;
+  'game.week_race': GameWeekRace;
   'game.xp_entry': GameXpEntry;
   'game.xp_rule': GameXpRule;
   'iam.account': IamAccount;
@@ -3198,4 +3205,4 @@ export interface DB {
 }
 
 /** The migration these types were made from. */
-export const SCHEMA = '0018_race_times';
+export const SCHEMA = '0019_week_race';
