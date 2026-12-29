@@ -10,6 +10,7 @@ import { type Festive, FRESH, type Soul, startGathering, UNNOTICED } from './fes
 import { type Child, holding, type Kind, lookFor } from './looks.ts';
 import { startMusic } from './music.ts';
 import { unseen } from './pedestrians.ts';
+import { propped } from './props.ts';
 
 /** Where the cauldron stands, on the paving south of the pool, in sight of where a new player starts. `yaw`: the way those who come to look see it. */
 export const NAVRUZ = { x: 92, z: -134, yaw: 0 };
@@ -75,27 +76,6 @@ function part(g: THREE.BufferGeometry, hex: number, x = 0, y = 0, z = 0) {
   return flat.setAttribute('color', new THREE.Float32BufferAttribute(colour, 3));
 }
 
-const WOOD = 0x7a5230;
-
-/** The hearth with logs under it, the qozon and what boils in it. */
-function cauldron() {
-  const rim = [
-    [0.2, 0],
-    [0.46, 0.1],
-    [0.58, 0.28],
-    [0.62, 0.34],
-    [0.57, 0.34],
-  ].map(([r, y]) => new THREE.Vector2(r, y));
-  return mergeGeometries([
-    part(new THREE.CylinderGeometry(0.44, 0.5, 0.34, 12, 1, true), 0x8d5a44, 0, 0.17),
-    part(new THREE.LatheGeometry(rim, 16), 0x23231f, 0, 0.34),
-    part(new THREE.CircleGeometry(0.55, 16).rotateX(-Math.PI / 2), 0x8a4b22, 0, 0.62),
-    ...[0, 1, 2, 3, 4].map((i) =>
-      part(new THREE.BoxGeometry(0.1, 0.09, 0.7).translate(0, 0, 0.55).rotateY(i * 1.257), WOOD, 0, 0.05),
-    ),
-  ])!;
-}
-
 /** The paddle, hung by where the hands hold it: the shaft runs down into the pot. */
 const paddle = () =>
   mergeGeometries([
@@ -111,31 +91,6 @@ export function stirring(t: number) {
   return { hands: [x, 1.05, 0.37 + z] as const, blade: [1.6 * x, 0.5, 0.82 + 1.5 * z] as const };
 }
 
-/** A diamond of paper a metre and a bit long, facing +z, with a tail of small bows. */
-function kiteShape() {
-  const sail = new THREE.BufferGeometry().setFromPoints(
-    [
-      [0, 0.65, 0],
-      [-0.5, 0.15, 0],
-      [0.5, 0.15, 0],
-      [-0.5, 0.15, 0],
-      [0, -0.65, 0],
-      [0.5, 0.15, 0],
-    ].map((p) => new THREE.Vector3(...p)),
-  );
-  sail.computeVertexNormals();
-  return mergeGeometries([
-    part(sail, 0xffffff),
-    ...[1, 2, 3, 4].map((i) =>
-      part(
-        new THREE.PlaneGeometry(0.16, 0.07).toNonIndexed(),
-        i % 2 ? 0xffd23f : 0xffffff,
-        0.07 * Math.sin(i * 2),
-        -0.65 - i * 0.28,
-      ),
-    ),
-  ])!;
-}
 const KITES = [0xc62f3c, 0x2a55a8, 0x1f8a5b];
 /** Points of a string from hand to kite, for its sag. */
 const REACH = 6;
@@ -198,6 +153,7 @@ export function startNavruz(
     volume,
     movers,
     material,
+    prop,
     lamps,
   }: Omit<Festive, 'tier'> & { tier: keyof typeof SUMALAK },
 ) {
@@ -223,15 +179,16 @@ export function startNavruz(
         ),
       );
       // From the cook's frame (0.85 m short of the pot) into the pot's own.
-      shaft.translate(rest.hands[0], rest.hands[1], rest.hands[2] - 0.85).rotateY(NAVRUZ.yaw);
-      return mergeGeometries([cauldron(), shaft])!;
+      return shaft.translate(rest.hands[0], rest.hands[1], rest.hands[2] - 0.85);
     };
-    const pot = new THREE.Mesh(still ? laid() : cauldron(), solid);
+    const joined = still ? (kazan: THREE.BufferGeometry) => mergeGeometries([kazan, laid()])! : undefined;
+    const pot = propped(new THREE.Mesh(new THREE.BufferGeometry(), solid), 'kazan', prop, joined);
+    pot.rotation.y = NAVRUZ.yaw;
     pot.position.set(NAVRUZ.x, floor(NAVRUZ.x, NAVRUZ.z), NAVRUZ.z);
     pot.userData.stands = true;
     pot.castShadow = pot.receiveShadow = !still;
     stick = still ? undefined : new THREE.Mesh(paddle(), solid);
-    kites = new THREE.InstancedMesh(kiteShape(), paper, flyers.length);
+    kites = propped(new THREE.InstancedMesh(new THREE.BufferGeometry(), paper, flyers.length), 'varrak', prop);
     for (let i = 0; i < flyers.length; i++) kites.setColorAt(i, new THREE.Color(KITES[i % KITES.length]));
     kites.frustumCulled = false;
     const points = new THREE.Float32BufferAttribute(new Float32Array(flyers.length * REACH * 6), 3);
