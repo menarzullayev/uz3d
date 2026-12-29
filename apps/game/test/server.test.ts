@@ -329,6 +329,26 @@ test('an async mistake is counted; a feature that cannot start is left out toget
   await s.stop();
 });
 
+test('a slow server tells the state every other tick, and still says who is there', async () => {
+  // any tick at all is too slow here
+  const s = await startServer({ ...plain, slowTickMs: 0 });
+  const a = await connect(s.port);
+  a.say({ type: 'hello', protocol: PROTOCOL });
+  const b = await connect(s.port);
+  b.say({ type: 'hello', protocol: PROTOCOL });
+  await until(() => a.slow.some((m) => m.type === 'seen') && a.snapshot()?.others.length, 'the other is told of');
+  let count = 0;
+  a.ws.addEventListener('message', (e) => void (readSnapshot(e.data) && count++));
+  await new Promise((r) => setTimeout(r, 2000));
+  // 15 at full rate, so 30 in two seconds
+  assert.ok(count >= 11 && count <= 19, `${count} snapshots in two seconds`);
+  const health = (await (await fetch(`http://127.0.0.1:${s.port}/health`)).json()) as { snapshotsPerSecond: number };
+  assert.equal(health.snapshotsPerSecond, 7.5);
+  a.ws.close();
+  b.ws.close();
+  await s.stop();
+});
+
 test('welcome names the city read and the own number: an account keeps it, a guest has a new one each visit', async () => {
   const s = await startServer({
     ...plain,

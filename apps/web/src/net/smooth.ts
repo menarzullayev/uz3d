@@ -1,11 +1,16 @@
 /**
- * Snapshots come 15 times a second and never evenly; the screen draws 60 times. Everybody else is therefore shown a moment
- * in the past, between two known places, and only for a short gap carried on along the last movement.
+ * Snapshots come 15 times a second, half as often from a slow server, and never evenly; the screen draws 60 times.
+ * Everybody else is therefore shown a moment in the past, between two known places, and only for a short gap carried on
+ * along the last movement.
  */
-import type { Seen, Snapshot } from '@uz3d/core';
+import { type Seen, type Snapshot, TICK } from '@uz3d/core';
 
-/** How far in the past others are shown, ms: two snapshots and some unevenness of the network. */
-const DELAY = 150;
+/** Between two snapshots at full rate, ms. */
+const EVERY = 1000 / TICK;
+/** Others are shown two snapshots in the past, and this much for the unevenness of the network, ms: 150 at full rate. */
+const UNEVEN = 17;
+/** The delay changes by at most this share of the passing time: a change of rate is not seen as a jump. */
+const SLEW = 0.1;
 /** How long a missing snapshot is bridged, ms. */
 const CARRY = 250;
 /** Farther than this between two snapshots is a jump, not a movement, metres. */
@@ -17,6 +22,8 @@ export class Smoother {
   private list: { time: number; seen: Map<number, Seen> }[] = [];
   /** Local time minus server time for the fastest snapshots of the last seconds. */
   private offsets: number[] = [];
+  private delay = 2 * EVERY + UNEVEN;
+  private sampled: number | undefined;
 
   /** `at` is the local clock in ms when the snapshot arrived. */
   push(s: Snapshot, at: number): void {
@@ -33,12 +40,25 @@ export class Smoother {
   clear(): void {
     this.list = [];
     this.offsets = [];
+    this.delay = 2 * EVERY + UNEVEN;
+    this.sampled = undefined;
+  }
+  /** How often the server sends just now: the shortest of the last gaps, so that one hiccup changes nothing. */
+  private interval(): number {
+    const { list } = this;
+    let gap = list.length > 1 ? 2 * EVERY : EVERY;
+    for (let i = Math.max(1, list.length - 3); i < list.length; i++)
+      gap = Math.min(gap, list[i].time - list[i - 1].time);
+    return Math.max(EVERY, gap);
   }
   /** Where everybody is to be drawn at the local time `at`. */
   sample(at: number): Seen[] {
     const { list } = this;
     if (!list.length) return [];
-    const now = at - Math.min(...this.offsets) - DELAY;
+    const most = Math.max(0, at - (this.sampled ?? at)) * SLEW;
+    this.sampled = at;
+    this.delay += Math.max(-most, Math.min(most, 2 * this.interval() + UNEVEN - this.delay));
+    const now = at - Math.min(...this.offsets) - this.delay;
     let i = list.length - 1;
     while (i > 0 && list[i].time > now) i--;
     const a = list[i];
