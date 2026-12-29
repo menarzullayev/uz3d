@@ -45,10 +45,11 @@ after(async () => {
   await db.end();
 });
 
-const post = async (route, token, body) => {
+const post = async (route, token, body, from) => {
   const r = await fetch(url + route, {
     method: 'POST',
     headers: {
+      ...(from && { 'x-forwarded-for': from }),
       ...(token && { authorization: `Bearer ${token}` }),
       ...(body && { 'content-type': 'application/json' }),
     },
@@ -151,10 +152,14 @@ test('a link waits for the age to be said, lasts an hour, and a block keeps it s
 test('blocking somebody closes the links handed out before, and a link does not keep an idle guest', async () => {
   const [host, other] = [await guest(), await guest()];
   const code = await invite(host);
+  // one already used goes too
+  await db.query('update social.invite set uses = 1 where account_id = $1', [host.account]);
+  const unspent = await invite(host);
   const [{ public_code }] = await rows('select public_code from iam.account where id = $1', [other.account]);
   assert.equal((await post(`/blocks/${public_code}`, host.token)).status, 204);
-  assert.equal(await unused(host), 0);
+  assert.equal((await rows('select 1 from social.invite where account_id = $1', [host.account])).length, 0);
   assert.equal((await arrive(await guest(), code))[0], 'gone');
+  assert.equal((await arrive(await guest(), unspent))[0], 'gone');
 
   const idle = await guest();
   await invite(idle);
@@ -172,6 +177,25 @@ test('only adults make a link, and not many at once', async () => {
   const host = await guest();
   for (let i = 0; i < 10; i++) assert.equal((await post('/game/invite', host.token)).status, 201);
   assert.equal((await post('/game/invite', host.token)).status, 429);
+});
+
+test('one subscriber with many networks makes only so many links, and the export does not say who came', async () => {
+  // 30 accounts with 10 links each, every one from a /64 of its own inside one /48
+  let first;
+  for (let n = 0; n < 30; n++) {
+    const who = await guest();
+    first ??= who;
+    for (let i = 0; i < 10; i++)
+      assert.equal((await post('/game/invite', who.token, undefined, `2001:db8:5:${n}::1`)).status, 201);
+  }
+  const more = await guest();
+  assert.equal((await post('/game/invite', more.token, undefined, '2001:db8:5:ff::1')).status, 429);
+  assert.equal((await post('/game/invite', more.token, undefined, '2001:db8:6::1')).status, 201);
+
+  const data = await fetch(`${url}/me/export`, { headers: { authorization: `Bearer ${first.token}` } });
+  const { friendLinks } = await data.json();
+  assert.equal(friendLinks.length, 10);
+  assert.deepEqual(Object.keys(friendLinks[0]), ['createdAt']);
 });
 
 test('the page takes the code from the address, tidies it, and drops it once answered', async () => {
