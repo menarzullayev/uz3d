@@ -1128,4 +1128,6 @@ export default {
   'daily.task.mahalla-rides': 'Together, drive passengers: {of}',
   'daily.task.mahalla-deliveries': 'Together, make deliveries: {of}',
   'daily.task.mahalla-food': 'Together, deliver food: {of}',
+  'menu.shake': 'Camera shake and blur',
+  'show.fireworks.soon': 'Fireworks in {minutes} min, over Tashkent City and Mustaqillik Square.',
 } satisfies Record<keyof typeof uz, string>;
