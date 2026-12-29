@@ -4,7 +4,8 @@
 export type Body = 'm' | 'f' | `${Child}${7 | 11}`;
 export const BODIES: Body[] = ['m', 'f', 'boy7', 'boy11', 'girl7', 'girl11'];
 /** kurtka: padded jacket, telpak: fur or knit hat, nimcha: reflective work vest, xalat: white coat. */
-export type Layer = 'doppi' | 'chapan' | 'romol' | 'koylak' | 'kurtka' | 'telpak' | 'nimcha' | 'xalat' | Pinafore;
+export type Layer =
+  'doppi' | 'chapan' | 'romol' | 'koylak' | 'kurtka' | 'telpak' | 'nimcha' | 'xalat' | 'hood' | Pinafore;
 /** A girl's knee-long skirt, and the front a school pinafore has over the blouse. */
 type Pinafore = 'skirt' | 'bib';
 /** The parts of a body mesh that take the person's own colour, in the order of the build script. */
@@ -19,6 +20,9 @@ export interface Look {
   layers: { name: Layer; colour: number }[];
   colours: Colours;
   scale: number;
+  /** A grown-up's own clothes and hairstyle among those build.py makes ('', '_b', '_c'). */
+  outfit?: string;
+  hair?: string;
   /** A child: short legs, so for its speed it steps faster. */
   child?: boolean;
 }
@@ -115,6 +119,29 @@ const DRESS: Record<Exclude<Dress, 'usual'>, [warm: Shares, winter: Shares]> = {
 export function isWinter(ms: number) {
   const month = new Date(ms + 5 * 3600_000).getUTCMonth();
   return month === 11 || month === 0 || month === 1;
+}
+
+/** The ready sets a new player comes in, one for their number: what build.py makes, in colours that go together. */
+const SETS: { outfit: string; top: number; bottom: number; hair: string; extra?: 'hood' | 'doppi' }[] = [
+  { outfit: '', top: 0x1f3050, bottom: 0x1b2436, hair: '' }, // a jacket and jeans
+  { outfit: '_b', top: 0x9fbbdc, bottom: 0x2b3f63, hair: '_b' }, // a blue shirt
+  { outfit: '_e', top: 0x66753f, bottom: 0x232a3a, hair: '', extra: 'hood' }, // an olive hoodie
+  { outfit: '_d', top: 0xf1f0ea, bottom: 0x3c5a80, hair: '_b' }, // a white T-shirt
+  { outfit: '_e', top: 0x2b2e36, bottom: 0x1c1d21, hair: '_b' }, // dark sportswear
+  { outfit: '_e', top: 0x8c2f38, bottom: 0x2b3f63, hair: '', extra: 'hood' }, // a red hoodie
+  { outfit: '_b', top: 0xf1f0ea, bottom: 0x2a2c31, hair: '' }, // a white shirt and dark trousers
+  { outfit: '', top: 0x1f3050, bottom: 0x1b2436, hair: '_b', extra: 'doppi' }, // the jacket with a do'ppi
+];
+
+export function guestLook(id: number, winter = false): Look {
+  const rnd = random(id);
+  const pick = (list: number[]) => list[Math.floor(rnd() * list.length)];
+  let set = SETS[id % SETS.length];
+  if (winter && set.outfit === '_d') set = SETS[2]; // no short sleeves in winter
+  const { outfit, top, bottom, hair, extra } = set;
+  const colours = { skin: pick(PALETTE.skin), hair: pick(PALETTE.hair), top, bottom, shoes: PALETTE.shoes[0] };
+  const layers: Look['layers'] = extra ? [{ name: extra, colour: extra === 'hood' ? top : 0xffffff }] : [];
+  return { body: 'm', layers, colours, outfit, hair, scale: 0.98 + rnd() * 0.05 };
 }
 
 /** Every kind there is, in the order the player goes through their own clothes. */
@@ -219,5 +246,10 @@ export function lookFor(seed: number, kind?: Kind | Child, winter = false, dress
   }
   if (k === 'doctor') add('xalat', PALETTE.xalat);
   const scale = (body === 'm' ? 0.97 : 0.96) + rnd() * 0.07;
-  return { body, layers, colours, scale: elder ? scale * 0.97 : scale };
+  // Drawn last, so that a number gives the colours and layers it always gave. An old man wears the suit.
+  const own = rnd() < 0.5 || k === 'doctor' || k === 'worker' ? '_b' : '';
+  const outfit = k === 'elder-man' ? '_c' : own;
+  // Under a do'ppi the hair is short.
+  const hair = rnd() < 0.5 || layers.some((l) => l.name === 'doppi') ? '_b' : '';
+  return { body, layers, colours, outfit, hair, scale: elder ? scale * 0.97 : scale };
 }
