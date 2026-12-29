@@ -55,7 +55,7 @@ import { written } from './names.ts';
 import { writeOverview } from './overview.ts';
 import { type Pavilion, pavilions } from './pavilions.ts';
 import { covered, plant, SPECIES, type Tree, treeless } from './plant.ts';
-import { area, centroid } from './shapes.ts';
+import { area, centroid, contains } from './shapes.ts';
 import { hang } from './signs.ts';
 import type { Source } from './sources.ts';
 import { counterWalls, misplaced, STANDS, solids, stands } from './stands.ts';
@@ -486,6 +486,22 @@ export function replaced(registry: string): Set<string> {
   );
 }
 
+/**
+ * Parts that float over a building a landmark stands in for (an upper floor or a roof that OSM maps by itself): they go
+ * with it, or they would hang over the model.
+ */
+export function floating(landmarks: Set<string>, buildings: Building[]): string[] {
+  const under = buildings.filter((b) => landmarks.has(b.id.split('.')[0]));
+  const outlines = new Set(under.map((b) => b.rings[0].join()));
+  return buildings
+    .filter((b) => {
+      if (!b.from || landmarks.has(b.id.split('.')[0])) return false;
+      const [x, z] = centroid(b.rings[0]);
+      return outlines.has(b.rings[0].join()) || under.some((u) => contains(u.rings, x, z));
+    })
+    .map((b) => b.id.split('.')[0]);
+}
+
 /** Metres from a landmark's edge within which no playground is put. */
 const APART = 60;
 /** Round each landmark of the registry: its middle on the map, and that far beyond its wider half. */
@@ -634,9 +650,10 @@ async function main() {
   const spans = drawn.map((r) => extent(r.line));
   const flatSpans = areas.map((a) => extent(a.rings[0]));
   const landmarks = replaced(fileURLToPath(new URL('../../../assets/registry/', import.meta.url)));
-  console.log(`landmarks stand in for ${landmarks.size} buildings`);
   const lost = unknown(landmarks, buildings);
   if (lost.length) throw new Error(`assets/registry replaces buildings the city does not have: ${lost.join(', ')}`);
+  for (const id of floating(landmarks, buildings)) landmarks.add(id);
+  console.log(`landmarks stand in for ${landmarks.size} buildings`);
   const yardPieces = yards(city, places, flat, roads, buildings, metro);
   // No tree, lamp or pole stands before a gate.
   const gated = atGate(yardPieces);
