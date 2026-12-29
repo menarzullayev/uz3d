@@ -669,25 +669,30 @@ def pipe(bone, start, along, rings, sides, colour, cap=False):
     return out
 
 
-def carried(source, lod):
-    """What a musician or somebody filming holds, round the same points the hands are posed to (poses.py festive)."""
-    sides = (10, 8, 6)[lod]
+def carried(source, lod, arts):
+    """What a musician or somebody filming holds, round the same points the hands are posed to (poses.py festive).
+    `arts`: team art's instruments, as instruments.mjs gives them: two levels of detail each, pointing along +z."""
     lips = mouth(source)
-    brass, wood, dark = (196, 146, 62), (122, 70, 34), (28, 28, 32)
-    up, down = Vector((0, 0.45, 1)), Vector((0, -0.5, 1))
-    karnay = pipe('bip Head', lips, up, [(0, 0.012), (0.05, 0.016), (1.3, 0.022), (1.5, 0.04), (1.62, 0.12)], sides, brass)
-    surnay = pipe('bip Head', lips, down, [(0, 0.008), (0.04, 0.018), (0.32, 0.022)], sides, wood) + pipe(
-        'bip Head', lips, down, [(0.32, 0.024), (0.38, 0.028), (0.45, 0.055)], sides, brass)
-    ahead = Vector((0, 0, 1))
-    round_ = (20, 14, 10)[lod]
-    centre = doira_at(source)
-    frame = pipe('bip Spine1', centre - ahead * 0.035, ahead, [(0, 0.23), (0.07, 0.23)], round_, wood)
-    skin = pipe('bip Spine1', centre + ahead * 0.02, ahead, [(0, 0.001), (0.001, 0.222)], round_, (232, 214, 176))
-    back = pipe('bip Spine1', centre - ahead * 0.02, ahead, [(0, 0.222), (0.001, 0.001)], round_, (196, 170, 128))
+
+    def placed(name, bone, to, along):
+        turn = Vector((0, 0, 1)).rotation_difference(along.normalized()).to_matrix()
+        out = []
+        for triangle in arts[name][min(lod, 1)]:
+            corners = []
+            for c in triangle:
+                # The game reads a kept colour as seen on a screen, art's files hold it as light.
+                shade = tuple(round(255 * max(0.0, min(1.0, v)) ** (1 / 2.2)) for v in c[6:9])
+                corners.append((to + turn @ Vector(c[0:3]), {bone: 1.0}, turn @ Vector(c[3:6]),
+                                (*shade, REGIONS['keep'])))
+            out.append([(at, normal, colour, weights) for at, weights, normal, colour in corners])
+        return out
+
     screen = lips + Vector((0, 0.03, 0.27))
-    phone = pipe('bip Head', screen - Vector((0.075, 0, 0)), Vector((1, 0, 0)), [(0, 0.042), (0.15, 0.042)], 4, dark,
-                 cap=True)
-    return dict(karnay=karnay, surnay=surnay, doira=frame + skin + back, telefon=phone)
+    phone = pipe('bip Head', screen - Vector((0.075, 0, 0)), Vector((1, 0, 0)), [(0, 0.042), (0.15, 0.042)], 4,
+                 (28, 28, 32), cap=True)
+    return dict(karnay=placed('karnay', 'bip Head', lips, Vector((0, 0.45, 1))),
+                surnay=placed('surnay', 'bip Head', lips, Vector((0, -0.5, 1))),
+                doira=placed('doira', 'bip Spine1', doira_at(source), Vector((0, 0, 1))), telefon=phone)
 
 
 def knee_skirt(source, lod):
@@ -864,6 +869,9 @@ def main():
     heads = {body: Source(body, src / files['walk'] / f"{files['walk']}.glb").head for body, files in SOURCES.items()}
     people, atlas = mh.build(assets / 'data', heads, REGIONS)
     packed = lambda soup_, keep=None: pack(soup_, atlas.white, keep)
+    subprocess.run(['node', str(REPO / 'pipeline' / 'people' / 'instruments.mjs'), str(assets_dir()),
+                    str(out / 'instruments.json')], check=True)
+    arts = json.loads((out / 'instruments.json').read_text(encoding='utf-8'))
     for body, files in SOURCES.items():
         path_of = lambda folder: src / folder / f'{folder}.glb'
         folders = list(files.values()) + ([SOURCES['m'][n] for n in BORROWED] if body == 'f' else [])
@@ -948,7 +956,7 @@ def main():
                            shapka=hat(theirs_, person['bare'][lod], CAP_SEGMENTS[lod], knit=True),
                            nimcha=vest(theirs_, soup_, lod), xalat=whitecoat(theirs_, soup_, lod),
                            apron=apron(theirs_, soup_, lod), sumka=sumka(theirs_, lod))
-            things = carried(theirs_, lod)
+            things = carried(theirs_, lod, arts)
             layers |= things if body == 'm' else dict(telefon=things['telefon'])
             for layer, g in layers.items():
                 meshes[f'{body}_{layer}_{lod}'] = packed(g)
