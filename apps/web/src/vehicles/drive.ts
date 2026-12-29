@@ -165,8 +165,8 @@ export async function startDriving(
   };
   ctx.provide('player', player);
   ctx.provide('ground', (x, z) => physics.ground(x, z)?.y);
-  // Chosen in the menu while the engine was coming.
-  if (kind !== built && !physics.use(kind)) kind = built;
+  // Chosen in the menu while the engine was coming; one that does not fit here is not kept for the next time either.
+  if (kind !== built && !physics.use(kind)) write(CAR_KEY, (kind = built));
   const choose = () => {
     void fleet.player(kind, paint);
     byId('car').textContent = fleet.info[kind].name;
