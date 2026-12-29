@@ -38,6 +38,7 @@
     "ui": [
       "apps/web/index.html",
       "apps/web/src/ui/",
+      "apps/web/public/landing/",
       "apps/web/src/audio/",
       "apps/panel/",
       "packages/i18n/",
