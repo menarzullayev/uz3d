@@ -40,12 +40,16 @@ const BODY = `
   vec2 wall = vUv * vec2(3.0, style == YARD ? 2.0 : 3.0);
   float px = max(length(fwidth(wall)), 1e-4); // metres a pixel
   float near = 1.0 - smoothstep(0.015, 0.06, px), mid = 1.0 - smoothstep(0.1, 0.4, px), fine = 1.0 - smoothstep(0.008, 0.035, px);
+  float grit = 0.0, blot = 0.0;
+#ifdef STANDARD
   // Stones and blotches: in the blue and the alpha of the atlas's plain layer.
-  float grit = texture(facades, vec3(wall / 1.3, 0.0)).b - 0.5;
-  float blot = texture(facades, vec3(wall / 11.0, 0.0)).a - 0.5;
+  grit = texture(facades, vec3(wall / 1.3, 0.0)).b - 0.5;
+  blot = texture(facades, vec3(wall / 11.0, 0.0)).a - 0.5;
+#endif
   bool built = style >= HOUSE && style <= WORSHIP;
   vec3 paint = diffuseColor.rgb;
   float pick = wallDice(vec2(building, style) + 0.5);
+#ifdef STANDARD
   if (built || style == YARD) {
     bool bricks = (style == HOUSE && pick < 0.45) || (style == KHRUSHCHEVKA && pick < 0.55) || (style == YARD && pick < 0.6);
     if (bricks) {
@@ -65,6 +69,7 @@ const BODY = `
     paint *= 1.0 + 0.3 * grit * mid + 0.3 * blot;
     paint *= 1.0 - 0.22 * (1.0 - smoothstep(0.55, 1.6, wall.y)) * smoothstep(0.35, 0.75, blot + 0.5);
   }
+#endif
   vec3 colour = paint * drawn.r * ${(255 / PLAIN).toFixed(4)};
   vec3 pane = vec3(0.03, 0.05, 0.08);
   float frameDie = wallDice(vec2(building, 3.0));
@@ -81,6 +86,7 @@ const BODY = `
   float lit = step(wallDice(id + 71.7), 0.35);
   vec3 lamp = one < 0.45 ? vec3(1.0, 0.6, 0.24) : one < 0.7 ? vec3(1.0, 0.8, 0.52) : one < 0.88 ? vec3(0.62, 0.76, 1.0) : vec3(0.3, 0.45, 1.0);
   float through = 1.0;
+#ifdef STANDARD
   if (glass > 0.001 && (style == HOUSE || style == KHRUSHCHEVKA || style == PANEL)) {
     if (two < 0.3) { // a thin white curtain in folds
       float fold = 0.8 + 0.2 * sin(at.x * 23.0 + one * 9.0) * mid;
@@ -118,6 +124,7 @@ const BODY = `
     pane *= 1.0 - 0.7 * mid * max(1.0 - above, 0.7 * (1.0 - beside));
   }
 #endif
+#endif
   colour = mix(colour, pane, glass);
   // What is lit is brighter near the lamp above; brighter than 1 glows.
   glow = lamp * lit * through * (0.3 + 0.8 * two) * (0.65 + 0.35 * clamp(at.y, 0.0, 1.0)) * glass;
@@ -128,6 +135,7 @@ const BODY = `
     colour = mix(colour, vec3(0.2, 0.18, 0.16) * (1.0 + 0.7 * grit * mid + 0.4 * blot), plinth * (1.0 - glass));
     colour *= 1.0 + 0.35 * slab(wall, vec2(wall.x, 0.57), vec2(1.0, 0.025), px) * mid;
   }
+#ifdef STANDARD
   if (built && style != TOWER && style != OFFICE && style != INDUSTRIAL && style != WORSHIP && vUv.y >= 0.0) {
     vec2 spot = vec2((bay.x - 0.5) * 3.0, bay.y * 3.0); // metres from the middle of the bay's floor
     // A sill under each window, and the shadow under the sill.
@@ -160,6 +168,7 @@ const BODY = `
       vec3 unit = vec3(0.6, 0.61, 0.59) * (0.92 + 0.3 * blot);
       float fan = 1.0 - smoothstep(0.17, 0.17 + px, length(spot - box + vec2(0.1, 0.0)));
       unit = mix(unit, vec3(0.1) * (1.0 + 1.6 * step(0.5, fract(wall.y * 28.0)) * (1.0 - smoothstep(0.006, 0.018, px))), fan);
+      unit = mix(vec3(0.2, 0.21, 0.21), unit, slab(spot, box, vec2(0.365, 0.215), px));
       float there = slab(spot, box, vec2(0.4, 0.25), px) * mid;
       colour = mix(colour, unit, there);
       glow *= 1.0 - there;
@@ -173,6 +182,7 @@ const BODY = `
       glow *= 1.0 - pipe;
     }
   }
+#endif
   diffuseColor.rgb = colour;`;
 
 /**
