@@ -213,6 +213,7 @@ export async function startStreaming(ctx: Ctx) {
   // later.
   if (!ctx.find('settleLater')) await settle(0, 0);
   const city = startWorld(await start);
+  city.start = listed.start;
   city.settled = async (x, z) => {
     if (!starting) {
       // Once frames are drawn the camera is the player's and the tiles round it come by themselves: only a wait.

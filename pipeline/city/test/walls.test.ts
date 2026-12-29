@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Road } from '../src/lift.ts';
 import type { Building } from '../src/merge.ts';
-import { logicWall } from '../src/tiles.ts';
-import { atGate, trespass, type Wall, yardWalls } from '../src/walls.ts';
+import { logicWall, startPoint } from '../src/tiles.ts';
+import { atGate, posts, trespass, type Wall, yardWalls } from '../src/walls.ts';
 
 const way = (kind: string, line: number[], width: number, drive = true) => ({ kind, line, width, drive }) as Road;
 const street = way('residential', [0, 0, 300, 0], 6);
@@ -73,4 +73,32 @@ test('the ground before a gate is kept clear, beside a plain wall it is not', ()
   ]);
   assert.ok(before(1.5, -2) && before(1.5, 2) && before(5, 0));
   assert.ok(!before(1.5, -3) && !before(6, 0) && !before(21.5, -0.8));
+});
+
+test('posts stand at the open ends and corners of yard walls, not where a wall goes on nor on fences', () => {
+  const found = posts([
+    { line: [0, 0, 5, 0], height: 2, tone: 0 },
+    { line: [5, 0, 9, 0], height: 2.3, gate: true, tone: 0 },
+    { line: [9, 0, 9, 4], height: 2, tone: 0 },
+    { line: [20, 0, 25, 0], height: 1, kind: 1, tone: 0 },
+  ]);
+  assert.deepEqual(
+    found.map(([x, z, , , height]) => [x, z, height]).sort((a, b) => a[0] - b[0] || a[1] - b[1]),
+    [
+      [0, 0, 2], // an open end
+      [9, 0, 2.3], // a corner, as high as the higher wall
+      [9, 4, 2], // the other open end
+    ],
+  );
+});
+
+test('a drive starts on a long wide street near the centre, not on a narrow or a far one', () => {
+  const found = startPoint([
+    { p: [10, 0, 10, 300], width: 4 },
+    { p: [950, 0, 950, 300], width: 20 },
+    { p: [100, 0, 100, 40], width: 12 },
+    { p: [0, 50, 200, 50], width: 14 },
+  ]);
+  assert.deepEqual(found, { x: 6, z: 50, yaw: 1.57 });
+  assert.equal(startPoint([]), undefined);
 });

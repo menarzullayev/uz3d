@@ -6,6 +6,7 @@
 
 import type { Reward } from './reward.ts';
 import type { Point, Streets } from './roads.ts';
+import { cappedTip, INTERCITY, PASSENGERS, type PassengerCode, RIDES, type RideCode, type TaxiOrder } from './taxi.ts';
 
 export type JobKind = 'taxi' | 'delivery' | 'bus' | 'race';
 export const JOB = {
@@ -201,6 +202,9 @@ export interface Job {
   leg: number;
   /** A newcomer's welcome ride: passing the mark slowly counts, without standing on it. */
   easy?: boolean;
+  /** Taxi only, from the second level: what was ordered and who rides. */
+  ride?: RideCode;
+  who?: PassengerCode;
   /** Bus only: who got on, and at how many stops the bus was in time. */
   passengers: number;
   onTime: number;
@@ -359,6 +363,7 @@ export function offerJob(
   now: number,
   /** A newcomer's first ride: short, on wide streets. Where there is none, an ordinary one. */
   first?: boolean,
+  order?: TaxiOrder,
 ): Job | undefined {
   const several = kind === 'bus' || kind === 'race';
   // A short ride on wide streets is rarer than any ride, so it is looked for longer; each look is cheap.
@@ -371,14 +376,18 @@ export function offerJob(
     const strict = attempt < tries / 2;
     const there = streets.way([car.x, car.z], from, strict ? near : undefined);
     if (!there || (strict && there.metres > near)) continue;
-    const long = first ? JOB.firstLong : JOB.rideLong;
-    const one = several ? undefined : legFrom(from, JOB.rideShort, long, streets, random, first);
+    const far = order?.ride === 'intercity';
+    const long = first ? JOB.firstLong : far ? INTERCITY.long : JOB.rideLong;
+    const short = far ? INTERCITY.short : JOB.rideShort;
+    const one = several ? undefined : legFrom(from, short, long, streets, random, first);
     const legs = several ? tour(from, streets, random) : one && [one];
     if (!legs) continue;
     if (kind === 'bus') for (const leg of legs.slice(0, -1)) leg.waiting = 1 + Math.floor(random() * BUS.crowd);
     const metres = legs.reduce((sum, leg) => sum + leg.metres, 0);
     const fragile = kind === 'delivery' && random() < FRAGILE.share;
-    const fare = round500(fareFor(kind, metres) * (fragile ? FRAGILE.pay : 1));
+    const full = fareFor(kind, metres) * (fragile ? FRAGILE.pay : 1);
+    // A cheaper kind of ride never goes below the least fare.
+    const fare = round500(order ? Math.max(TARIFF[kind].minimum, full * RIDES[order.ride].pay) : full);
     const line = kind === 'delivery' && metres >= PARCEL.least ? streets.way(from, legs[0].to)?.line : undefined;
     const side =
       line && line.length >= 4
@@ -392,11 +401,14 @@ export function offerJob(
       routeM: Math.round(metres),
       fare,
       ...(side ? { side } : {}),
+      ...order,
       fragile,
       legs,
       ...(kind === 'race' ? { grid: { startAt: 0, entrants: 0, finished: 0 } } : {}),
     };
   }
+  // Nothing that far from here: a plain order instead.
+  if (order?.ride === 'intercity') return offerJob(kind, id, car, streets, random, now, first);
   return first ? offerJob(kind, id, car, streets, random, now) : undefined;
 }
 
@@ -421,13 +433,17 @@ export function cancelJob(job: Job): boolean {
 
 function ratingOf(job: Job, now: number) {
   const seconds = (now - job.pickedAt - job.stood) / 1000;
-  const expected = job.routeM / 8 + 30; // 29 km/h through town and a margin
+  const ride = job.ride ? RIDES[job.ride] : undefined;
+  const who = job.who ? PASSENGERS[job.who] : undefined;
+  const expected = (job.routeM / 8 + 30) * (who?.hurry ?? 1); // 29 km/h through town and a margin
+  const fast = job.fastSeconds * (ride?.fast ?? 1) * (who?.fast ?? 1);
+  const harsh = job.harshMoments * (ride?.harsh ?? 1) * (who?.harsh ?? 1);
   let stars = 5;
   if (seconds > expected) stars--;
   if (seconds > expected * 1.5) stars--;
-  if (job.fastSeconds > 5) stars--;
-  if (job.fastSeconds > 20) stars--;
-  stars -= Math.min(2, Math.floor(job.harshMoments / 2));
+  if (fast > 5) stars--;
+  if (fast > 20) stars--;
+  stars -= Math.min(2, Math.floor(harsh / 2));
   return Math.max(1, stars);
 }
 
@@ -458,6 +474,8 @@ function watch(job: Job, car: Car) {
     job.joltAt = here.at;
     job.harshMoments++;
   }
+  // The passenger says something about a jolt, and about speed every few seconds of it.
+  if (job.who) return harsh || Math.floor(job.fastSeconds / 5) !== Math.floor((job.fastSeconds - fast) / 5);
   if (job.kind !== 'delivery') return false;
   const before = job.condition;
   const wear = job.fragile ? fast * FRAGILE.fastPerSecond : 0;
@@ -493,7 +511,9 @@ function finish(job: Job, now: number) {
   }
   if (job.kind === 'taxi') {
     job.rating = ratingOf(job, now);
-    job.tip = tipFor(job.fare, job.rating);
+    const liked = tipFor(job.fare, job.rating) * (job.who ? PASSENGERS[job.who].tip : 1);
+    // A parcel tips nobody.
+    job.tip = job.ride === 'parcel' ? 0 : cappedTip(job.fare, liked);
     job.earned = job.fare + job.tip;
     return;
   }

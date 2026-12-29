@@ -3,7 +3,7 @@
 // A phone cannot shade cut-out cards for a whole street (18 fps on a Redmi A5), so its trees are solid: lumps of
 // foliage, or stacked cones, on the same trunk.
 import sharp from 'sharp';
-import { IcosahedronGeometry, Vector3 } from 'three';
+import { IcosahedronGeometry, Quaternion, Vector3 } from 'three';
 import { atlas, builder, cluster, random } from '../plants.mjs';
 
 /** Metres. `crown` is [half width, half height] around the height `centre`; a cone narrows towards the top. */
@@ -217,11 +217,15 @@ export default async function make(_, level, { species, seed = '', budget }) {
   return mesh.document(await atlas(tree.leaf, tree.bark, random(species)));
 }
 
-/** Per level on a phone: foliage lumps and their fineness, cone tiers and their sides, sides of the trunk. */
+/**
+ * Per level on a phone: foliage lumps of twenty faces (how many, their part of the crown, how rough), cone tiers and
+ * their sides, sides of the trunk. Each lump is turned its own way: alike ones line their edges up into one polygon.
+ */
+const ball = () => new IcosahedronGeometry(1, 0);
 const SOLID = [
-  { lumps: 9, fine: 1, tiers: 6, around: 10, sides: 8, branches: 4 },
-  { lumps: 5, fine: 0, tiers: 3, around: 6, sides: 4, branches: 0 },
-  { lumps: 1, fine: 0, tiers: 1, around: 4, sides: 3, branches: 0 },
+  { lumps: 36, k: 0.4, rough: 0.2, tiers: 6, around: 10, sides: 8, branches: 4 },
+  { lumps: 5, k: 0.62, rough: 0.26, tiers: 3, around: 6, sides: 4 },
+  { tiers: 1, around: 4, sides: 3 },
 ];
 
 /** A shape of three.js as a list of triangle corners, its corners pushed in and out; shared ones move together. */
@@ -247,8 +251,9 @@ export async function phone(_, level, { species, seed = '' }) {
   const centre = new Vector3(0, tree.centre, 0);
   const mesh = builder();
   const lean = new Vector3(rnd(-0.15, 0.15), tree.fork, rnd(-0.15, 0.15));
-  // The far crown has no branches under it: its trunk goes right up into it.
-  mesh.tube(new Vector3(0, -0.05, 0), level < 2 ? lean : centre, tree.girth, tree.girth * 0.7, detail.sides);
+  // The far crown has no branches under it: its trunk goes right up into it, to a point where the crown is a ball.
+  const end = level < 2 || tree.cone ? tree.girth * 0.7 : 0;
+  mesh.tube(new Vector3(0, -0.05, 0), level < 2 ? lean : centre, tree.girth, end, detail.sides);
   if (level < 2) mesh.tube(lean, centre, tree.girth * 0.7, tree.girth * 0.2, detail.sides);
   // Lit as a whole crown, not lump by lump: outwards from the middle and a little upwards.
   const normalAt = (p) => p.clone().sub(centre).normalize().addScaledVector(UP, 0.45).normalize();
@@ -273,38 +278,35 @@ export async function phone(_, level, { species, seed = '' }) {
       mesh.shell(faces, new Vector3(0, y + step * 0.6, 0), normalAt, patch);
     }
   } else if (level === 2) {
-    // Rounder from every side than a diamond: two squares, one turned against the other, and two tips.
+    // Twenty faces with the lowest corner cut off: its five faces become three, so the ball stays closed with eighteen,
+    // and three are the trunk.
+    const shape = ball();
+    const first = new Vector3().fromBufferAttribute(shape.getAttribute('position'), 0).normalize();
+    shape.applyQuaternion(new Quaternion().setFromUnitVectors(first, new Vector3(0, -1, 0)));
+    const points = corners(shape, rnd, 0.12);
+    const bottom = points.reduce((a, b) => (b.y < a.y ? b : a));
+    const faces = [];
+    const rim = [];
+    for (let i = 0; i < points.length; i += 3) {
+      const face = points.slice(i, i + 3);
+      if (!face.some((p) => p.distanceTo(bottom) < 1e-3)) faces.push(...face);
+      else
+        for (const p of face) if (p.distanceTo(bottom) > 1e-3 && !rim.some((q) => q.distanceTo(p) < 1e-3)) rim.push(p);
+    }
+    rim.sort((a, b) => Math.atan2(a.z, a.x) - Math.atan2(b.z, b.x));
+    for (let i = 1; i < rim.length - 1; i++) faces.push(rim[0], rim[i], rim[i + 1]);
     const size = new Vector3(wide, tall, wide);
-    const at = (x, y, z) => new Vector3(x, y, z).multiply(size).add(centre);
-    const ring = (y, turn) =>
-      Array.from({ length: 4 }, (_, i) => {
-        const angle = (i + turn) * (Math.PI / 2);
-        return at(Math.cos(angle) * rnd(0.85, 1), y, Math.sin(angle) * rnd(0.85, 1));
-      });
-    const [under, over] = [ring(-0.5, 0), ring(0.5, 0.5)];
-    const [bottom, top] = [at(0, -1, 0), at(0, 1, 0)];
-    const faces = [0, 1, 2, 3].flatMap((i) => {
-      const j = (i + 1) % 4;
-      return [
-        top,
-        over[i],
-        over[j],
-        under[i],
-        over[i],
-        under[j],
-        over[i],
-        over[j],
-        under[j],
-        bottom,
-        under[i],
-        under[j],
-      ];
-    });
-    mesh.shell(faces, centre, normalAt, patch);
+    mesh.shell(
+      // A corner is in several faces: each gets its own copy to scale.
+      faces.map((p) => p.clone().multiply(size).add(centre)),
+      centre,
+      normalAt,
+      patch,
+    );
   } else {
     // One lump in the middle, the rest around it; a tall crown has tall lumps, but never needles.
-    const k = level ? 0.62 : 0.48;
-    const size = new Vector3(wide * k, Math.min(tall * k, wide * k * 1.8), wide * k);
+    const { k } = detail;
+    const size = new Vector3(wide * k, Math.min(tall * k, wide * k * 2.6), wide * k);
     for (let i = 0; i < detail.lumps; i++) {
       const up = i ? 1 - (2 * (i - 0.5)) / (detail.lumps - 1) : 0;
       const ring = Math.sqrt(1 - up * up) * (i ? 1 : 0);
@@ -315,14 +317,20 @@ export async function phone(_, level, { species, seed = '' }) {
         Math.sin(angle) * ring * wide * (1 - k),
       );
       const scale = rnd(0.85, 1.15) * (i ? 1 : 1.25);
-      const shape = corners(new IcosahedronGeometry(1, detail.fine), rnd, 0.22);
+      // Lumps of a tall crown stay upright: tipped over, they leave gaps in a column.
+      const tip = tall > wide * 2 ? 0 : 0.8;
+      const turned = ball()
+        .rotateY(rnd(0, Math.PI * 2))
+        .rotateX(rnd(-tip, tip))
+        .rotateZ(rnd(-tip, tip));
       mesh.shell(
-        shape.map((p) => p.multiply(size).multiplyScalar(scale).add(at)),
+        corners(turned, rnd, detail.rough).map((p) => p.multiply(size).multiplyScalar(scale).add(at)),
         at,
         normalAt,
         patch,
       );
-      if (i && i <= detail.branches) mesh.tube(lean, at, tree.girth * 0.3, tree.girth * 0.08, 3);
+      // Branches to lumps spread from the top of the crown to its bottom.
+      if (i && i <= (detail.branches ?? 0)) mesh.tube(lean, at, tree.girth * 0.3, tree.girth * 0.08, 3);
     }
   }
   return mesh.document(await atlas(tree.leaf, tree.bark, random(species), true), true);

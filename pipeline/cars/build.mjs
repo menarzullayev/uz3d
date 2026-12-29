@@ -1,5 +1,5 @@
 // Builds the whole street fleet from cars.json and the downloaded originals: real size, separate wheels, detail levels, number plates.
-// Usage: node build.mjs   ->  <assets>/cars/fleet.glb, vehicles.json, plates-*.png, hero-<tier>-<car>.glb.  ONLY=yutong,man recomputes just these.
+// Usage: node build.mjs   ->  <assets>/cars/fleet.glb, fleet-far.glb, vehicles.json, plates-*.png, hero-<tier>-<car>.glb.  ONLY=yutong,man recomputes just these.
 import fs from 'node:fs';
 import path from 'node:path';
 import { Document, NodeIO } from '@gltf-transform/core';
@@ -144,7 +144,7 @@ async function add(at, k) {
   counts.push(put(`${k}_1`, m.mid), put(`${k}_2`, m.far));
   if (counts.some((c) => c < 150) || wheels.fl.triangles < 60)
     throw new Error(`${k}: a detail level came out empty ${counts} ${wheels.fl.triangles}`);
-  heroes.push({ k, levels: m.heroes.map((l) => ({ body: plated(l.body), wheels: l.wheels })) });
+  heroes.push({ k, far: m.far, levels: m.heroes.map((l) => ({ body: plated(l.body), wheels: l.wheels })) });
   info[k] = {
     name: spec.name,
     share: spec.share,
@@ -227,6 +227,10 @@ const save = async (name) => {
   console.log(name, (fs.statSync(path.join(OUT, name)).size / 1e6).toFixed(2), 'MB');
 };
 await save('fleet.glb');
+// What the street is drawn with until one drives: every car's far level, its wheels on it, and nothing else.
+open();
+for (const { k, far } of heroes) put(`${k}_2`, far);
+await save('fleet-far.glb');
 fs.writeFileSync(path.join(OUT, 'vehicles.json'), JSON.stringify(info, null, 1));
 // Player versions: one small file per car, loaded only when that car is chosen.
 for (const f of fs.readdirSync(OUT)) if (f.startsWith('hero-')) fs.rmSync(path.join(OUT, f));
