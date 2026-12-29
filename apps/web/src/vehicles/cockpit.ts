@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { motorOf, revs } from '../audio/engine.ts';
 import { type Behind, createMirror, dry, type View } from './mirror.ts';
-import { createSalon } from './salon.ts';
+import { createSalon, PLAIN, STYLES } from './salon.ts';
 
 export interface Size {
   length: number;
@@ -41,12 +41,16 @@ const NOD = 1 / 3;
 const DOWN = 0.17;
 
 /**
- * The glass of the left side mirror in the car's own space, measured on the model (the right one is its likeness).
- * Only these have their own badge and side mirrors so far.
+ * The glass of the left side mirror in the car's own space, measured on each model (the right one is its likeness).
+ * The vehicles not here keep the body's own mirrors.
  */
 const MIRRORS: Record<string, [number, number, number]> = {
   cobalt: [0.945, 1.035, 0.6],
   taksi: [0.945, 1.035, 0.6],
+  gentra: [0.885, 1.005, 0.5],
+  spark: [0.855, 1.02, 0.362],
+  matiz: [0.82, 1.0, 0.344],
+  damas: [0.795, 1.38, 1.06],
 };
 
 export interface Ride {
@@ -116,7 +120,7 @@ export function createCockpit(scene: THREE.Scene, renderer: THREE.WebGLRenderer,
       reach: roof.z - eye.z,
       mirrors: at ? [1, -1].map((side) => new THREE.Vector3(side * at[0], at[1], at[2]).sub(eye)) : [],
     };
-    salon.fit(frame, !!at);
+    salon.fit(frame, STYLES[kind] ?? PLAIN);
     holder.position.set(0, frame.up - 0.05, frame.reach - 0.05); // hung under the header
     for (const [i, side] of [left, right].entries()) {
       side.visible = !!at;

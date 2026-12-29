@@ -5,7 +5,7 @@ import { VEHICLES } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
 import { cowlOf, createCockpit, eyeOf, headerOf, type Ride } from '../../src/vehicles/cockpit.ts';
 import type { Behind } from '../../src/vehicles/mirror.ts';
-import { clock, drawGauges } from '../../src/vehicles/salon.ts';
+import { clock, drawGauges, STYLES } from '../../src/vehicles/salon.ts';
 
 const sizeOf = ([length, width, height]: readonly number[]) => ({ length, width, height });
 const cobalt = sizeOf(VEHICLES.cobalt.size);
@@ -240,6 +240,26 @@ test('the Cobalt has its side mirrors in view of a wide screen; a car whose mirr
   const left = cockpit.group.getObjectByName('mirror-left') as THREE.Object3D;
   const seen = left.getWorldPosition(new THREE.Vector3()).project(camera);
   assert.ok(Math.abs(seen.x) < 1 && Math.abs(seen.y) < 1, `${seen.x} ${seen.y}`);
-  cockpit.drive(new THREE.Matrix4(), sizeOf(VEHICLES.damas.size), camera, ride({ kind: 'damas' }));
+  cockpit.drive(new THREE.Matrix4(), sizeOf(VEHICLES.isuzu.size), camera, ride({ kind: 'isuzu' }));
   assert.equal(left.visible, false);
+});
+
+test('each saloon has its own instruments: a Matiz has one dial and a plain radio, no dial of turns', () => {
+  const words: string[] = [];
+  const context = new Proxy({} as Record<string, unknown>, {
+    get: (held, key) => (key === 'fillText' ? (word: string) => words.push(word) : (held[key as string] ?? (() => {}))),
+  }) as unknown as CanvasRenderingContext2D;
+  drawGauges(context, { kmh: 40, gear: 2, hour: 8.5 }, STYLES.matiz);
+  assert.ok(words.includes('FM  08:30') && !words.includes('Radio') && !words.includes('×1000'), words.join());
+  words.length = 0;
+  drawGauges(context, { kmh: 40, gear: 2, hour: 8.5 }, STYLES.spark);
+  assert.ok(words.includes('40') && words.includes('Radio') && !words.includes('×1000'), words.join());
+
+  const cockpit = createCockpit(new THREE.Scene(), renderer().webgl, true),
+    camera = new THREE.PerspectiveCamera();
+  const turns = () => cockpit.group.getObjectByName('turns')?.visible;
+  cockpit.drive(new THREE.Matrix4(), sizeOf(VEHICLES.matiz.size), camera, ride({ kind: 'matiz' }));
+  assert.equal(turns(), false);
+  cockpit.drive(new THREE.Matrix4(), cobalt, camera, ride());
+  assert.equal(turns(), true);
 });
