@@ -40,4 +40,6 @@ test('the large models of the heavy files get a .br, the city none', (t) => {
     ['cars/a.glb.br', 'people/deep/b.glb.br'],
   );
   assert.deepEqual(zlib.brotliDecompressSync(fs.readFileSync(path.join(into, 'cars/a.glb.br'))), model);
+  const seconds = (file) => Math.trunc(fs.statSync(file).mtimeMs / 1000);
+  assert.equal(seconds(path.join(into, 'cars/a.glb.br')), seconds(path.join(root, 'cars/a.glb')));
 });

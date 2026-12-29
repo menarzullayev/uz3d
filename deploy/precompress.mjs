@@ -34,11 +34,14 @@ export function packModels(root, into) {
   for (const folder of MODELS.filter((m) => fs.existsSync(path.join(root, m))))
     for (const name of fs.readdirSync(path.join(root, folder), { recursive: true })) {
       if (!name.endsWith('.glb')) continue;
+      // taken before the model is read: the .br bears its model's time, by which publish.py knows an outdated one
+      const made = fs.statSync(path.join(root, folder, name));
       const data = fs.readFileSync(path.join(root, folder, name));
       if (data.length <= OVER) continue;
       const packed = path.join(into, folder, `${name}.br`);
       fs.mkdirSync(path.dirname(packed), { recursive: true });
       fs.writeFileSync(packed, brotli(data));
+      fs.utimesSync(packed, made.atime, made.mtime);
     }
   return MODELS.filter((m) => fs.existsSync(path.join(into, m)));
 }

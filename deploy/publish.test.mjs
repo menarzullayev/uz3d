@@ -23,10 +23,15 @@ function site(t) {
     fs.writeFileSync(path.join(base, file), content);
   };
   /** Uploads a city as the pipeline left it, then publishes it. */
-  const publish = (version, tile, car = 'car') => {
+  const publish = (version, tile, car = 'car', br) => {
     write('incoming/city/manifest.json', JSON.stringify({ format: 1, version }));
     write(`incoming/city/${version}/logic/1_2.json`, tile);
     write('incoming/cars/a.glb', car);
+    if (br) {
+      write('incoming/cars/a.glb.br', br);
+      const { atime, mtime } = fs.statSync(path.join(base, 'incoming/cars/a.glb'));
+      fs.utimesSync(path.join(base, 'incoming/cars/a.glb.br'), atime, mtime);
+    }
     const r = spawnSync(python, [script, base, path.join(base, 'incoming')], { encoding: 'utf8' });
     return { code: r.status, text: r.stdout + r.stderr };
   };
@@ -179,17 +184,19 @@ test('a model is published with a packed one beside it, and an old packed one ne
   s.publish('tas-260101-1', 'one', 'first car');
   assert.equal(unpacked(), 'first car');
   // a .br comes with the upload (staging.mjs); one of an older model never stays
-  s.write('incoming/cars/a.glb.br', 'second car, brotli');
-  s.publish('tas-260101-2', 'two', 'second car');
+  s.publish('tas-260101-2', 'two', 'second car', 'second car, brotli');
   assert.equal(unpacked(), 'second car');
   assert.equal(bytes('cars/a.glb.br').toString(), 'second car, brotli');
   // what was there before packing began, or was changed by hand, is packed by `--pack`
   s.write('aktivlar/cars/a.glb', 'third car');
   s.write('aktivlar/cars/old.glb', 'old car');
+  s.write('aktivlar/cars/old.glb.br', 'a car of long ago');
+  fs.utimesSync(path.join(s.base, 'aktivlar/cars/old.glb.br'), 0, 0);
   const pack = () => spawnSync(python, [script, '--pack', path.join(s.base, 'aktivlar')], { encoding: 'utf8' });
   assert.equal(pack().status, 0, pack().stderr);
   assert.equal(unpacked(), 'third car');
   assert.equal(zlib.gunzipSync(bytes('cars/old.glb.gz')).toString(), 'old car');
+  assert.ok(!fs.existsSync(path.join(s.base, 'aktivlar/cars/old.glb.br')), 'the .br of another model is gone');
   // and nothing is packed twice
   const then = fs.statSync(path.join(s.base, 'aktivlar/cars/a.glb.gz'));
   pack();

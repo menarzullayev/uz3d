@@ -20,6 +20,11 @@ def pack(folder):
     for file in folder.rglob('*.glb'):
         packed = file.with_name(file.name + '.gz')
         made = file.stat()
+        # a .br comes from the sender (precompress.mjs) with its model's time: of another time it is of another model,
+        # and the web server would hand it out before anything else. Whole seconds: the upload may drop the rest
+        sent = file.with_name(file.name + '.br')
+        if sent.exists() and int(sent.stat().st_mtime) != int(made.st_mtime):
+            sent.unlink()
         try:
             if packed.stat().st_mtime_ns == made.st_mtime_ns:
                 continue
