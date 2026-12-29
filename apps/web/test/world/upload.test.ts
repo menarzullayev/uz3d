@@ -29,6 +29,18 @@ test('one mesh a frame is drawn empty, and a group is whole and hidden only when
   assert.ok(meshes.every((m) => m.visible && m.frustumCulled && m.geometry.drawRange.count === Infinity));
 });
 
+test('where nobody sees a held frame several go at once', async () => {
+  const uploads = createUploads();
+  const group = tile(5);
+  const all = uploads.add(group);
+  uploads.step(3);
+  assert.equal(group.children.filter((m) => m.visible).length, 3);
+  uploads.step(3);
+  uploads.step(3);
+  await all;
+  assert.ok(!group.visible && group.children.every((m) => m.visible));
+});
+
 test('a group without meshes is done at once', async () => {
   await createUploads().add(new THREE.Group());
 });

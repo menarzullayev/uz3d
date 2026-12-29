@@ -179,6 +179,7 @@ export default {
   'feedback.sending': 'Yuborilyapti…',
   'feedback.sent': 'Rahmat, yetib keldi.',
   'feedback.failed': 'Yuborilmadi. Internetni tekşirib, yana urinib köring.',
+  'film.skip': 'Ötkazib yuboriş',
   'front.play': 'Öynaş',
   'front.hello': 'Salom, {name}!',
   'race.title': 'Poygalar',

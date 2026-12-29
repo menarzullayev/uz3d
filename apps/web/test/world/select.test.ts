@@ -121,3 +121,12 @@ test('what is loaded is drawn even when it covers only a part, and what the view
   assert.ok(held.keep.has(tileKey({ level: 0, ix: 1, iz: 0 })));
   assert.ok(!held.show.some((t) => tileKey(t) === tileKey({ level: 0, ix: 1, iz: 0 })));
 });
+
+test('from high up less of the city is in full detail, and all of it is still covered', () => {
+  const fine = (up: number) => plan({ ...view, up }, everywhere, everywhere).show.filter((t) => t.level === 0).length;
+  const { show } = plan({ ...view, up: 250 }, everywhere, everywhere);
+  assert.ok(covers(show));
+  apart(show);
+  assert.equal(fine(2), fine(0), 'a car is not high');
+  assert.ok(fine(250) < fine(0) && fine(1000) === 0, `${fine(0)}, ${fine(250)}, ${fine(1000)}`);
+});

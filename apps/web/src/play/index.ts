@@ -519,6 +519,10 @@ const play: Feature = {
       const to = live(job) ? job : guide;
       if (!to || !player) return;
       if (now > layAt) lay();
+      // Nothing of the job hangs in the sky over a film.
+      const film = ctx.find('director')?.busy;
+      marker.visible = line.visible = !film;
+      second.visible = !film && live(job) && !!job!.side && !job!.side.taken;
       const ground = ctx.find('ground') ?? (() => undefined);
       const under = ground(player.position.x, player.position.z) ?? player.position.y - 0.6;
       const [at, rgba] = [corners.array as Float32Array, fading.array as Float32Array];

@@ -181,6 +181,7 @@ export default {
   'feedback.sending': 'Отправляем…',
   'feedback.sent': 'Спасибо, получили.',
   'feedback.failed': 'Не отправилось. Проверьте интернет и попробуйте ещё раз.',
+  'film.skip': 'Пропустить',
   'front.play': 'Играть',
   'front.hello': 'Привет, {name}!',
   'race.title': 'Гонки',
