@@ -26,7 +26,7 @@ declare module '../feature.ts' {
     /** Offences the traffic sees (CAR-12). */
     violations: { on(f: (v: Offence, p: Player) => void): void };
     /** The traffic's: fewer cars round one player for a while. Absent where there is no traffic. */
-    calm: { around(id: number, radius: number, ms: number): void };
+    calm: { around(id: number, radius: number, ms: number, way?: string[]): void };
     /** By account: whether either of the two has blocked the other (the moderation feature). */
     moderation: { blocked(a: string, b: string): boolean; cut(a: string, b: string): boolean };
   }
@@ -86,12 +86,13 @@ export const joining = (p: Pick<Player, 'guest' | 'adult' | 'undeclared'>, saved
 });
 
 /**
- * A quiet straight side street 400 m from the Chorsu dome, away from its crossings: few cars come there, and a
- * newcomer's ride is found straight on.
+ * A wide quiet side street 1.1 km from the Chorsu dome, straight for half a kilometre with no big road and no traffic
+ * light: the newcomer's ride is found straight on and nothing on it makes them wait.
  */
-const FIRST_SPOT = { x: -4061, z: -1952, yaw: -0.658 };
+const FIRST_SPOT = { x: -3065, z: -838, yaw: 1.479 };
 /** Where a newcomer is put, once the streets are read; none on the prototype. */
 let firstSpot: [number, number, number, number] | undefined;
+let network: ReturnType<typeof roadGraph> | undefined;
 
 /** The point of the streets nearest `near`, in the right-hand lane of the way that agrees with its yaw. */
 export function spotOn(
@@ -136,6 +137,43 @@ export function lightsOf(
   return [...at.values()];
 }
 
+/**
+ * The ids of the roads a way runs along, in the order it meets them: every 8 m of it, the road it lies on. A road it
+ * only crosses is not one of them.
+ */
+export function roadsOn(roads: { id: string; line: ArrayLike<number> }[], way: number[]): string[] {
+  const xs = way.filter((_, i) => i % 2 === 0);
+  const zs = way.filter((_, i) => i % 2 === 1);
+  const [west, east, north, south] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+  const near = roads.filter(({ line }) => {
+    for (let i = 0; i + 1 < line.length; i += 2)
+      if (line[i] > west - 200 && line[i] < east + 200 && line[i + 1] > north - 200 && line[i + 1] < south + 200)
+        return true;
+    return false;
+  });
+  const found = new Set<string>();
+  for (let i = 0; i + 3 < way.length; i += 2) {
+    const [dx, dz] = [way[i + 2] - way[i], way[i + 3] - way[i + 1]];
+    const length = Math.hypot(dx, dz);
+    for (let s = 4; s < length; s += 8) {
+      const [px, pz] = [way[i] + (dx * s) / length, way[i + 1] + (dz * s) / length];
+      let best = 4;
+      let on: string | undefined;
+      for (const { id, line } of near) {
+        for (let k = 0; k + 3 < line.length; k += 2) {
+          const [ax, az, ex, ez] = [line[k], line[k + 1], line[k + 2] - line[k], line[k + 3] - line[k + 1]];
+          const t = Math.max(0, Math.min(1, ((px - ax) * ex + (pz - az) * ez) / (ex * ex + ez * ez || 1)));
+          const off = Math.hypot(ax + ex * t - px, az + ez * t - pz);
+          // Alongside, not across.
+          if (off < best && Math.abs(dx * ex + dz * ez) > 0.9 * length * Math.hypot(ex, ez)) [best, on] = [off, id];
+        }
+      }
+      if (on) found.add(on);
+    }
+  }
+  return [...found];
+}
+
 /** Nothing has been earned or done yet. */
 export const isNew = (saved: Saved | undefined) => !saved?.progress?.xp && !saved?.done?.length;
 
@@ -149,7 +187,8 @@ async function seat(p: Player) {
   waiting.delete(id);
   rules.command(id, { type: 'me' }, server.now());
   // A newcomer's first ride is not to stand in a queue.
-  if (rules.welcome(id, server.now())) server.find('calm')?.around(id, 150, 120_000);
+  const way = rules.welcome(id, server.now());
+  if (way) server.find('calm')?.around(id, 150, 120_000, network && roadsOn(network.roads, way));
 }
 
 const report = (e: unknown) => console.error('play: the database did not answer,', (e as Error).message);
@@ -166,7 +205,7 @@ const play: GameFeature = {
     const whole = (process.env.GAME_CITY ?? 'prototype') !== 'prototype';
     // The prototype's file is read only when it is what is shown: a server of the whole city needs none.
     const city = whole ? '' : read('city', 'prototype', 'scene.json');
-    const network = whole
+    network = whole
       ? roadGraph(process.env.GAME_ROADS || path.join(assetsDir() as string, 'build/city/roads.json'))
       : undefined;
     const graph = network?.roads;

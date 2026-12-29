@@ -683,17 +683,18 @@ export function createPlay(o: PlayOptions) {
      * A newcomer who has just arrived finds a passenger already waiting a little way ahead: nothing to press before
      * driving. Not asked again for somebody who reconnects with a job or has been paid.
      */
-    welcome(id: number, now: number) {
+    welcome(id: number, now: number): number[] | undefined {
       const seat = seats.get(id);
-      if (!seat || seat.job || goalOf(seat) !== 'job') return false;
+      if (!seat || seat.job || goalOf(seat) !== 'job') return;
       const job = welcomeJob('taxi', o.newId(), seat.car, o.streets, o.random, now, o.lights);
-      if (!job) return false;
+      if (!job) return;
       job.untimed = true;
-      const road = o.streets.way([seat.car.x, seat.car.z], job.pickup)?.metres;
-      acceptJob(job, seat.car, now, road);
+      const toPickup = o.streets.way([seat.car.x, seat.car.z], job.pickup);
+      acceptJob(job, seat.car, now, toPickup?.metres);
       seat.job = job;
       o.send(id, [report(seat, job, now)]);
-      return true;
+      // The whole way of the ride, x, z, ...: the traffic is asked to keep off it.
+      return [...(toPickup?.line ?? []), ...(o.streets.way(job.pickup, job.dropoff)?.line ?? [])];
     },
     /** An offence the traffic saw this player commit. */
     fine(id: number, offence: Offence, now: number) {
