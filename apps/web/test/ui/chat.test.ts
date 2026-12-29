@@ -189,10 +189,3 @@ test('the button to answer comes onto the screen once somebody else has spoken',
   chat.hear('Mehmon', 'va alaykum');
   assert.equal(parts.button.hasAttribute('data-new'), true);
 });
-
-test('Enter on a fold of a card is its own, not a line to write', () => {
-  const { page, parts, key } = setup();
-  const summary = page.document.body.appendChild(page.document.createElement('summary'));
-  assert.equal(key(summary as never, 'Enter').defaultPrevented, false);
-  assert.equal(parts.form.hidden, true);
-});

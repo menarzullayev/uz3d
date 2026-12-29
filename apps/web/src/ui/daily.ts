@@ -30,15 +30,22 @@ export function createDaily(lang: Lang): (events: readonly PlayEvent[]) => void 
   const fold = box.appendChild(document.createElement('details'));
   const title = fold.appendChild(document.createElement('summary'));
   const list = fold.appendChild(document.createElement('ul'));
+  // Space and Enter open the fold: the car must not brake for them, nor the chat line open
+  title.onkeydown = (e) => {
+    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') e.stopPropagation();
+  };
+  // a finger or a mouse gives the focus back to the driving keys
+  title.onclick = (e) => {
+    if (e.detail) title.blur();
+  };
   const said = box.appendChild(document.createElement('p'));
   said.setAttribute('role', 'status');
   let before: Daily | undefined;
   return (events) => {
     for (const e of events) {
       if (e.type !== 'daily') continue;
-      const card = document.getElementById('play');
-      if (card && box.parentElement !== card) card.insertBefore(box, card.querySelector('.toast'));
       const shown = dailyText(lang, e, before);
+      if (before?.day !== e.day) said.textContent = '';
       before = e;
       title.textContent = shown.title;
       list.replaceChildren(
@@ -46,5 +53,8 @@ export function createDaily(lang: Lang): (events: readonly PlayEvent[]) => void 
       );
       if (shown.said) said.textContent = shown.said;
     }
+    // with any news: the card may not have been there yet when the tasks were told
+    const card = before && document.getElementById('play');
+    if (card && box.parentElement !== card) card.insertBefore(box, card.querySelector('.toast'));
   };
 }

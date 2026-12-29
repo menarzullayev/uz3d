@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DAILY_CODES } from '@uz3d/core/rules/daily';
 import { LANGS, translate } from '@uz3d/i18n';
-import { dailyText } from '../../src/ui/daily.ts';
+import { Window } from 'happy-dom';
+import { createDaily, dailyText } from '../../src/ui/daily.ts';
 
 const task = (code: 'ride' | 'bus' | 'mahalla-jobs', done: number, of: number, paid = false, mine?: number) => ({
   code,
@@ -36,4 +37,21 @@ test('a task paid while one watches is said once, not what was paid before or ye
 test('every task there is has its words in every language', () => {
   for (const lang of LANGS)
     for (const code of DAILY_CODES) assert.ok(!translate(lang, `daily.task.${code}`, { of: 3 }).startsWith('daily.'));
+});
+
+test('the fold lands in the card when the card comes, and its keys stay with it', () => {
+  const page = new Window();
+  Object.assign(globalThis, { document: page.document });
+  const daily = createDaily('en');
+  daily([day(false)]);
+  const card = page.document.createElement('section');
+  card.id = 'play';
+  page.document.body.appendChild(card);
+  daily([]);
+  const summary = card.querySelector('#daily summary')!;
+  let heard = 0;
+  page.addEventListener('keydown', () => heard++);
+  for (const code of ['Space', 'Enter', 'KeyW'])
+    summary.dispatchEvent(new page.KeyboardEvent('keydown', { code, bubbles: true }));
+  assert.equal(heard, 1);
 });

@@ -1770,6 +1770,7 @@ body:has(> #race:not([hidden])) > #play > :not(.top, .toast) {
 /* A film runs (engine/director.ts): only the picture, what the film itself says and an open window. */
 body.is-film > :not(#view, #wait, dialog, .film) {
   visibility: hidden;
+}
 
 /* the day's tasks in the card: one line until opened (`daily.ts`) */
 body > #play #daily summary {

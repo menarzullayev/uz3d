@@ -149,7 +149,7 @@ export function createChat(parts: ChatParts, send: (text: string) => boolean, lo
   doc.defaultView!.addEventListener('keydown', (e) => {
     if ((e.code !== 'Enter' && e.code !== 'NumpadEnter') || e.repeat || doc.querySelector('dialog[open]')) return;
     // Enter on a button or in a field is theirs
-    if ((e.target as Element | null)?.closest?.('button, input, textarea, select, summary, a')) return;
+    if ((e.target as Element | null)?.closest?.('button, input, textarea, select, a')) return;
     e.preventDefault();
     from = undefined;
     open();
