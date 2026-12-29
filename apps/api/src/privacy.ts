@@ -27,7 +27,6 @@ import { Db, type Tables } from './db.ts';
 import { CODE_DAYS } from './guest-code.ts';
 import { Limit } from './limit.ts';
 import { ordersOf } from './pay.ts';
-import { WEEK } from './race.ts';
 
 /** A signed-in player who asked to be removed can still come back for this long, by signing in. */
 const GRACE_DAYS = 14;
@@ -187,6 +186,12 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       .select(['t.code as track', 'b.period', 'b.time_ms as ms', 'b.updated_at as at', 'b.ghost as path'])
       .where('b.player_id', '=', player)
       .execute();
+    const achievements = await q
+      .selectFrom('game.player_achievement as p')
+      .innerJoin('game.achievement as a', 'a.id', 'p.achievement_id')
+      .select(['a.code', 'p.unlocked_at as at'])
+      .where('p.player_id', '=', player)
+      .execute();
     const [friends, blocks, consents, settings, requests, ageChecks] = await Promise.all([
       q
         .selectFrom('social.friendship as f')
@@ -254,6 +259,7 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
     return {
       friendLinks: links,
       raceTimes,
+      achievements,
       account,
       openings,
       identities,
@@ -394,9 +400,21 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
         .where((e) => e.or([e('expires_at', '<', days(SESSION_DAYS)), e('revoked_at', '<', days(SESSION_DAYS))]))
         .execute(),
     );
-    // the ranking of a week that is over is not shown, so it is not kept
+    // last week's ranking is still shown (race.ts), and a week whose prizes are not paid yet waits for them
     await this.step('old weekly times', () =>
-      this.db.q.deleteFrom('game.best_time').where('period', 'like', 'w:%').where('period', '<>', WEEK).execute(),
+      this.db.q
+        .deleteFrom('game.best_time')
+        .where('period', 'like', 'w:%')
+        .where(
+          'period',
+          '<',
+          sql<string>`'w:' || to_char(date_trunc('week', now() at time zone 'Asia/Tashkent') - interval '7 days', 'YYYY-MM-DD')`,
+        )
+        .where(
+          sql<boolean>`not exists (select from game.week_race w
+            where w.paid_at is null and best_time.period = 'w:' || to_char(w.week, 'YYYY-MM-DD'))`,
+        )
+        .execute(),
     );
     // an hour's link: gone a day later, used or not
     await this.step('old friend links', () =>
@@ -532,6 +550,7 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
     await q.deleteFrom('iam.session').where('account_id', '=', account).execute();
     await q.deleteFrom('social.invite').where('account_id', '=', account).execute();
     await q.deleteFrom('game.best_time').where('player_id', '=', player).execute();
+    await q.deleteFrom('game.player_achievement').where('player_id', '=', player).execute();
     await q.deleteFrom('iam.device').where('account_id', '=', account).execute();
     await q.deleteFrom('iam.setting').where('account_id', '=', account).execute();
     await q.updateTable('social.report').set({ network: null }).where('reporter_id', '=', account).execute();

@@ -180,6 +180,27 @@ test('the newest place is known at once, also while the database is away', async
   await away.close();
 });
 
+test('what fines took today comes back, so that a restarted server keeps the day’s cap', async () => {
+  const a = await account();
+  const fine = (amount: number, balance: number): Change => ({
+    player: a,
+    rows: [{ account: a, delta: -amount, balance, reason: 'fine', key: `fine:${randomUUID()}@${a}` }],
+  });
+  // what was written down two days ago and reaches the database only now keeps its own day
+  const then = Date.now() - 2 * 86_400_000;
+  const old = [paid(a, `found:${a}:fines`, 100_000), fine(7_000, 93_000)];
+  writeFileSync(file('fines'), old.map((change) => `${JSON.stringify({ at: then, change })}\n`).join(''));
+  const saves = await openSaves(url, file('fines'));
+  const load = async () => (await saves.load(a)) as { balance: number; fined?: { amount: number; at: number } };
+  assert.deepEqual([(await load()).balance, (await load()).fined], [93_000, undefined]);
+  saves.store(fine(15_000, 78_000));
+  saves.store(fine(10_000, 68_000));
+  const got = await load();
+  assert.equal(got.fined?.amount, 25_000, 'the fine of two days ago is not today’s');
+  assert.ok(Math.abs(got.fined!.at - Date.now()) < 60_000);
+  await saves.close();
+});
+
 test('a half written line and an entry the database refuses do not stop the rest', async () => {
   const a = await account();
   const overdraft: Change = {

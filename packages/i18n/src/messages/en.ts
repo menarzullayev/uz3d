@@ -182,6 +182,7 @@ export default {
   'feedback.sent': 'Thank you, it arrived.',
   'feedback.failed': 'It was not sent. Check the connection and try again.',
   'front.play': 'Play',
+  'front.hello': 'Hi, {name}!',
   'front.modes': 'Modes',
   'front.car': 'Car',
   'front.settings': 'Settings',
