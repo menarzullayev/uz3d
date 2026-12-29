@@ -1,5 +1,7 @@
 // The material of the roads: worn asphalt and the lane lines, drawn from what each vertex says about its road and
 // where it lies. The picture of the cracks, stones and leaves is made here: nothing to download.
+
+import type { Tier } from '@uz3d/core';
 import * as THREE from 'three';
 import { linear } from './ground.ts';
 
@@ -62,10 +64,55 @@ export function asphaltPicture(side = SIDE) {
   return data;
 }
 
-let picture: THREE.DataTexture | undefined;
-function asphaltTexture(anisotropy: number) {
-  if (picture) return picture;
-  picture = new THREE.DataTexture(asphaltPicture(), SIDE, SIDE);
+/**
+ * A stretch of road drawn beforehand, four lanes by 64 m, for the tiers that may look at one picture or two: how much
+ * lighter or darker than its colour the asphalt is, with stones, blotches, the tracks of wheels, oil and repairs (red);
+ * the same without anything a lane would have, for the parking places (green); and where cracks come (blue). 128 is
+ * the colour itself. It repeats both ways and is the same on every machine.
+ */
+export function roadStrip(width = 256, height = 512) {
+  let seed = 11;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const lattice = (across: number, along: number) => {
+    const values = Array.from({ length: across * along }, random);
+    return (x: number, y: number) => {
+      const [u, v] = [(x / width) * across, (y / height) * along];
+      const [i, j] = [Math.floor(u), Math.floor(v)];
+      const [f, g] = [u - i, v - j].map((t) => t * t * (3 - 2 * t));
+      const of = (a: number, b: number) => values[(b % along) * across + (a % across)];
+      return (of(i, j) * (1 - f) + of(i + 1, j) * f) * (1 - g) + (of(i, j + 1) * (1 - f) + of(i + 1, j + 1) * f) * g;
+    };
+  };
+  // Four lanes are 13 m: the blotches are as long as wide on the road.
+  const [broad, small, cracked] = [lattice(6, 29), lattice(21, 101), lattice(4, 19)];
+  const step = (from: number, to: number, x: number) => {
+    const t = Math.max(0, Math.min(1, (x - from) / (to - from)));
+    return t * t * (3 - 2 * t);
+  };
+  // Repairs: a straight-sided piece of one lane here and there, newer and darker or older and paler.
+  const repairs = Array.from({ length: 6 }, (_, k) => ({
+    x: (Math.floor(random() * 4) + 0.5) * (width / 4),
+    y: ((k + random() * 0.6) * height) / 6,
+    w: (0.15 + 0.3 * random()) * (width / 4),
+    h: (1 + 4 * random()) * (height / 64),
+    tone: random() < 0.6 ? 0.7 : 1.25,
+  }));
+  const data = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const inLane = ((x + 0.5) / (width / 4)) % 1;
+      const ground = (1 + 0.22 * (broad(x, y) - 0.5) + 0.14 * (small(x, y) - 0.5)) * (1 + 0.22 * (random() - 0.5));
+      const track = 1 - step(0.07, 0.2, Math.abs(Math.abs(inLane - 0.5) - 0.24));
+      const oil = (1 - step(0.02, 0.13, Math.abs(inLane - 0.5))) * step(0.42, 0.75, broad(x, y));
+      const repair = repairs.find((r) => Math.abs(x - r.x) < r.w && Math.abs(y - r.y) < r.h);
+      const road = ground * (1 - 0.27 * track - 0.16 * oil) * (repair?.tone ?? 1);
+      data.set([128 * road, 128 * ground, 255 * cracked(x, y), 255], (y * width + x) * 4);
+    }
+  return data;
+}
+
+function repeating(data: Uint8Array<ArrayBuffer>, width: number, height: number, anisotropy: number) {
+  const picture = new THREE.DataTexture(data, width, height);
   picture.wrapS = picture.wrapT = THREE.RepeatWrapping;
   picture.magFilter = THREE.LinearFilter;
   picture.minFilter = THREE.LinearMipmapLinearFilter;
@@ -74,6 +121,9 @@ function asphaltTexture(anisotropy: number) {
   picture.needsUpdate = true;
   return picture;
 }
+
+let cracksAndStones: THREE.DataTexture | undefined;
+let strip: THREE.DataTexture | undefined;
 
 /** A smooth random value between 0 and 1 for every point, changing once a unit. */
 const NOISE = `float dot1(vec2 p) {
@@ -103,10 +153,19 @@ const ASPHALT = `
   // Kerbs, decks, bars and the far levels have no uv.
   bool ribbon = vUv.x + vUv.y > 1e-4;
   float pixel = max(fwidth(vUv.y), 3.3 * fwidth(vUv.x)); // metres, along or across the road
-  vec2 roadDx = dFdx(vPlace), roadDy = dFdy(vPlace);
   float roadPolish = 0.0, dust = 0.0, crack = 0.0;
   bool tarred = all(lessThan(abs(vColor.rgb - TAR), vec3(0.003))) || all(lessThan(abs(vColor.rgb - LOT), vec3(0.003)));
+#if ROAD_TIER < 2
+  // One look at a picture for everything: the stretch of road where a road runs, plain grain (where it lies) for the
+  // parking places and the footways.
+  vec3 look = texture(roadStrip, tarred && ribbon ? vec2(vUv.x / 4.0, vUv.y / 64.0 + 0.137 * code) : vPlace / 16.0).rgb;
+#endif
+#if ROAD_TIER == 1
+  float cracks = texture(roadMap, vPlace / 7.0).r;
+#endif
   if (tarred) {
+#if ROAD_TIER == 2
+    vec2 roadDx = dFdx(vPlace), roadDy = dFdy(vPlace);
     vec4 wide = textureGrad(roadMap, vPlace / 7.0, roadDx / 7.0, roadDy / 7.0);
     float stones = textureGrad(roadMap, vPlace / 2.6, roadDx / 2.6, roadDy / 2.6).g;
     // Older and newer by places, and slightly uneven: read from the blotches at two large sizes.
@@ -164,23 +223,50 @@ const ASPHALT = `
     }
     tar *= (1.0 + grit) * (1.0 - 0.5 * crack);
     diffuseColor.rgb = tar;
+#else
+    vec3 tar = vec3(0.1, 0.095, 0.087) * (ribbon ? look.r : look.g) * (255.0 / 128.0);
+    if (ribbon) {
+      float side = code > 0.0 ? min(vUv.x, lanes - vUv.x) : min(vUv.x, abs(2.0 - vUv.x));
+      dust = (1.0 - smoothstep(0.05, 0.25, side)) * (1.0 - smoothstep(0.3, 1.5, pixel));
+      tar = mix(tar, vec3(0.2, 0.17, 0.125), 0.65 * dust);
+    }
+#if ROAD_TIER == 1
+    crack = cracks * smoothstep(0.45, 0.7, look.b);
+    tar *= 1.0 - 0.5 * crack;
+#endif
+    diffuseColor.rgb = tar;
+#endif
   } else {
     // Anything else with uv (a footway): a little grain of stones some 8 cm across.
+#if ROAD_TIER < 2
+    if (ribbon) diffuseColor.rgb *= 1.0 + 0.4 * (look.g * 1.99 - 1.0);
+#else
     float grain = noise(vUv * vec2(40.0, 12.0)) - 0.5;
     diffuseColor.rgb *= 1.0 + 0.22 * grain * step(1e-4, vUv.x + vUv.y) * (1.0 - smoothstep(0.02, 0.07, pixel));
+#endif
   }
 `;
 
 /**
- * Turns `material` into the road material. The mesh gives uv = (lanes from the left edge, metres along) and `_code` =
+ * Turns `material` into the road material of a tier: low looks at one picture, mid at two (with cracks), high draws
+ * everything. The mesh gives uv = (lanes from the left edge, metres along) and `_code` =
  * lanes forward + 16 x lanes backward, 0 where nothing is painted.
  */
-export function roadMaterial(material: THREE.Material) {
+export function roadMaterial(material: THREE.Material, tier: Tier) {
   // Rain stands on the ground in pools, and less snow stays where cars drive (engine/shared.ts).
-  material.defines = { ...material.defines, USE_UV: '', PUDDLES: '', SNOW_PART: '0.7' };
-  const roadMap = { value: asphaltTexture(material instanceof THREE.MeshStandardMaterial ? 4 : 2) };
+  const level = { low: 0, mid: 1, high: 2 }[tier];
+  material.defines = { ...material.defines, USE_UV: '', PUDDLES: '', SNOW_PART: '0.7', ROAD_TIER: level };
+  const uniforms: Record<string, { value: THREE.Texture }> = {};
+  if (level > 0) {
+    cracksAndStones ??= repeating(asphaltPicture(), SIDE, SIDE, level > 1 ? 4 : 2);
+    uniforms.roadMap = { value: cracksAndStones };
+  }
+  if (level < 2) {
+    strip ??= repeating(roadStrip(), 256, 512, level > 0 ? 4 : 2);
+    uniforms.roadStrip = { value: strip };
+  }
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { roadMap });
+    Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -193,7 +279,7 @@ export function roadMaterial(material: THREE.Material) {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying float vCode; varying vec2 vPlace;\nuniform sampler2D roadMap;\n${TARRED}\n${NOISE}`,
+        `#include <common>\nvarying float vCode; varying vec2 vPlace;\nuniform sampler2D roadMap, roadStrip;\n${TARRED}\n${NOISE}`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
@@ -221,7 +307,11 @@ export function roadMaterial(material: THREE.Material) {
           if (lanes > 1.5) mark = max(mark, 1.0 - smoothstep(0.018, 0.018 + soft, edge));
           mark *= 1.0 - smoothstep(0.12, 0.35, soft);
           // Worn by the wheels, gone where it cracked, grey with dust.
+#if ROAD_TIER == 2
           mark *= 1.0 - 0.6 * smoothstep(0.42, 0.8, noise(vPlace * 1.3)) - 0.4 * crack;
+#else
+          mark *= 1.0 - 0.4 * crack;
+#endif
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.49, 0.45) * (1.0 - 0.3 * dust), mark);
         }`,
       );
@@ -234,8 +324,8 @@ export function roadMaterial(material: THREE.Material) {
  * mesh gives `_layer`, what lies on what: each step comes a hair nearer, so that it covers what is under it from any
  * distance, in whatever order the triangles come. Where nothing is painted, uv and `_code` are 0.
  */
-export function groundMaterial(material: THREE.Material) {
-  const road = roadMaterial(material).onBeforeCompile;
+export function groundMaterial(material: THREE.Material, tier: Tier) {
+  const road = roadMaterial(material, tier).onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     road.call(material, shader, renderer);
     shader.vertexShader = shader.vertexShader

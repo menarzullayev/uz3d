@@ -227,6 +227,9 @@ const COBALT: Style = {
 };
 /** The saloons of the cars Uzbekistan drives most. */
 export const STYLES: Record<string, Style> = {
+  // grey all over, a plain radio
+  nexia2: { ...COBALT, screen: false, lower: 0x5a5d63, face: 0x494c52, band: 0x5a5d63, spokes: 4 },
+  nexia3: { ...COBALT, screen: false, lower: 0x33363c, spokes: 3 },
   cobalt: COBALT,
   taksi: COBALT,
   // beige below the dark top, a band of wood

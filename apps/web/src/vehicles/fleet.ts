@@ -82,6 +82,32 @@ vec3 saloon( vec3 o, vec3 d, out float through ) {
 }
 `;
 
+/**
+ * Where each model's head lamps are, seen from the front: how far to each side and how high the middle of one is, then
+ * half its width and height (m). Read off the drawn models.
+ */
+const HEADS: Record<string, readonly [number, number, number, number]> = {
+  cobalt: [0.64, 0.69, 0.12, 0.11],
+  taksi: [0.64, 0.69, 0.12, 0.11],
+  gentra: [0.55, 0.66, 0.17, 0.08],
+  nexia2: [0.49, 0.68, 0.21, 0.06],
+  nexia3: [0.55, 0.71, 0.16, 0.1],
+  spark: [0.55, 0.76, 0.1, 0.15],
+  matiz: [0.48, 0.7, 0.1, 0.1],
+  damas: [0.48, 0.9, 0.17, 0.08],
+  labo: [0.47, 0.9, 0.17, 0.08],
+  tracker: [0.64, 0.83, 0.15, 0.06],
+  onix: [0.58, 0.73, 0.16, 0.07],
+  songplus: [0.7, 0.88, 0.16, 0.06],
+  chazor: [0.65, 0.81, 0.16, 0.055],
+  malibu: [0.65, 0.69, 0.18, 0.06],
+  transit: [0.71, 1.07, 0.14, 0.11],
+  isuzu: [0.77, 0.54, 0.09, 0.055],
+  yutong: [0.85, 0.8, 0.22, 0.11],
+  man: [0.96, 0.7, 0.16, 0.12],
+  citiport: [0.98, 0.53, 0.2, 0.09],
+};
+
 /** After the colour is known: dust, the saloon behind the glass, and the lamps. */
 const LOOKS = `
 float lamp = pictured ? 0. : floor( vSurf.a * 4.25 + .5 );
@@ -103,9 +129,16 @@ if ( paint > .5 || shine > .5 ) {
   roughnessFactor = mix( roughnessFactor, .95, dust );
   metalnessFactor *= 1. - dust;
 }
+int on_ = int( vLamps + .5 );
+if ( on_ >= 16 && uNight > .25 ) on_ |= 1;
+// head lamps lit from inside: a hot bulb in the middle of each, its reflector's rings round it, dim at the rim
+// (the margin behind the nose: a bus's mirrors reach well ahead of its lamps)
+if ( ( on_ & 1 ) != 0 && vHas.z > -1.1 ) {
+  vec2 q = ( vec2( abs( vBody.x ), vBody.y ) - vHead.xy ) / vHead.zw;
+  float r = dot( q, q );
+  if ( r < 1. ) totalEmissiveRadiance += vec3( 1., .84, .58 ) * ( 1. - smoothstep( .55, 1., r ) ) * ( .2 * ( .75 + .25 * cos( 14. * sqrt( r ) ) ) + .9 * exp( -7. * r ) ) * mix( 1.2, 4.5, uNight );
+}
 if ( vHas.x > .5 ) {
-  int on_ = int( vLamps + .5 );
-  if ( on_ >= 16 && uNight > .25 ) on_ |= 1;
   // the drawn colour is brightest in the middle of a lamp, and so is its light
   float core = .4 + 2. * diffuseColor.r;
   if ( lamp == 2. ) totalEmissiveRadiance += vec3( 1., 0., .004 ) * core * ( ( on_ & 2 ) != 0 ? mix( 2.6, 4.5, uNight ) : ( on_ & 1 ) != 0 ? .8 * uNight : 0. );
@@ -187,6 +220,8 @@ export async function loadFleet(
     uOwnLamps: { value: 0 },
     /** For every model: whether its rear lamps light as drawn, and whether a saloon shows behind its glass. */
     uHas: { value: [] as THREE.Vector2[] },
+    /** `HEADS` for every model. */
+    uHeads: { value: [] as THREE.Vector4[] },
   };
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, hurt);
@@ -200,7 +235,8 @@ export async function loadFleet(
         // others: the colour's fourth number is 1 + damage level + 4 * model + 1024 * lamp bits
         int code_ = int( battered - .5 ), car_ = code_ % 1024, level_ = car_ % 4, kind_ = own_ ? uOwnKind : car_ / 4;
         vLamps = float( own_ ? uOwnLamps : code_ / 1024 );
-        vHas = uHas[ kind_ ];
+        vHas = vec3( uHas[ kind_ ], position.z - ( own_ ? uHalf.z : uHalves[ kind_ ].z ) );
+        vHead = uHeads[ kind_ ];
         mat4 world_ = modelMatrix * batchingMatrix;
         vEye = transpose( mat3( world_ ) ) * ( cameraPosition - world_[ 3 ].xyz );
         if ( own_ || level_ > 0 ) {
@@ -227,8 +263,8 @@ export async function loadFleet(
       .replace(
         '#include <color_pars_vertex>',
         '#include <color_pars_vertex>\nattribute vec4 _surf; varying vec4 vSurf; varying vec3 vPaint; varying float vUp;\nuniform int uHurt; uniform vec4 uDamage; uniform vec3 uHalf; uniform vec4 uPlate; uniform float uCut; varying float vCut, vHurt, vBroken; varying vec3 vBody; float battered;\n' +
-          'uniform int uOwnKind, uOwnLamps; varying float vLamps; varying vec2 vHas; varying vec3 vEye;\n' +
-          `uniform vec3 uHalves[ ${kinds.length} ]; uniform vec4 uPlates[ ${kinds.length} ]; uniform vec2 uHas[ ${kinds.length} ];`,
+          'uniform int uOwnKind, uOwnLamps; varying float vLamps; varying vec3 vHas, vEye; varying vec4 vHead;\n' +
+          `uniform vec4 uHeads[ ${kinds.length} ]; uniform vec3 uHalves[ ${kinds.length} ]; uniform vec4 uPlates[ ${kinds.length} ]; uniform vec2 uHas[ ${kinds.length} ];`,
       )
       .replace(
         '#include <color_vertex>',
@@ -238,7 +274,7 @@ export async function loadFleet(
       .replace(
         '#include <color_pars_fragment>',
         '#include <color_pars_fragment>\nvarying vec4 vSurf; varying vec3 vPaint; varying float vUp; float paint;\nvarying float vCut, vHurt, vBroken; varying vec3 vBody;\n' +
-          'uniform float uNight, uDust; varying float vLamps; varying vec2 vHas; varying vec3 vEye; float dust;\n' +
+          'uniform float uNight, uDust; varying float vLamps; varying vec3 vHas, vEye; varying vec4 vHead; float dust;\n' +
           SALOON,
       )
       .replace(
@@ -405,6 +441,9 @@ export async function loadFleet(
     return [at?.frontY ?? -1e3, at?.front ?? 0, at?.backY ?? -1e3, at?.back ?? 0] as const;
   };
   hurt.uHas.value = kinds.map((k) => new THREE.Vector2(+!!info[k].lamps, +!!info[k].cabin));
+  hurt.uHeads.value = kinds.map(
+    (k) => new THREE.Vector4(...(HEADS[k] ?? [info[k].width / 2 - 0.22, 0.42 * info[k].height, 0.12, 0.08])),
+  );
   hurt.uHalves.value = kinds.map((k) => new THREE.Vector3(info[k].width / 2, info[k].height, info[k].length / 2));
   hurt.uPlates.value = kinds.map((k) => new THREE.Vector4(...platesOf(k)));
   return {

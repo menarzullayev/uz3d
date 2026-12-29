@@ -4,11 +4,11 @@
 import { type AssetEntry, TILE, type TileLogic } from '@uz3d/core';
 import { bilinear } from '@uz3d/core/physics/terrain';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Ctx } from '../engine/feature.ts';
 import { followTiles } from '../vehicles/tiles.ts';
 import { SQUARE } from './chorsu.ts';
 import { createLibrary } from './library.ts';
+import { MADE, MARKET, merged, paint } from './market.ts';
 
 export interface Spot {
   x: number;
@@ -189,7 +189,7 @@ export function furniture(tiles: Held[]): Furniture {
     }
   }
   // Chorsu's square, where the tile under each place says how high the ground is.
-  for (const { code, x, z, yaw } of SQUARE) {
+  for (const { code, x, z, yaw } of [...SQUARE, ...MARKET]) {
     const held = tiles.find((t) => x >= t.x && x < t.x + TILE && z >= t.z && z < t.z + TILE);
     if (!held) continue;
     const spot = { x, y: bilinear(held.tile.heights, x - held.x, z - held.z), z, yaw };
@@ -213,17 +213,6 @@ const lampsAt = (spots: Spot[] = []) =>
 
 /** The sign of a crossing: a blue square, a white triangle and the one who walks, on a grey pole. Faces +Z. */
 export function crossingSign() {
-  const paint = (g: THREE.BufferGeometry, hex: string) => {
-    const flat = g.index ? g.toNonIndexed() : g;
-    const colour = new THREE.Color(hex);
-    const count = flat.getAttribute('position').count;
-    flat.setAttribute(
-      'color',
-      new THREE.Float32BufferAttribute(Array.from({ length: count }, () => colour.toArray()).flat(), 3),
-    );
-    flat.deleteAttribute('uv');
-    return flat;
-  };
   /** A flat shape on the plate's face, corners as x, y pairs anticlockwise; `over` metres above it. */
   const mark = (hex: string, over: number, ...xy: number[]) => {
     const shape = new THREE.Shape();
@@ -246,9 +235,7 @@ export function crossingSign() {
     mark('#111111', 0.002, -0.13, -0.22, -0.08, -0.22, 0, -0.07, -0.05, -0.05),
     mark('#111111', 0.002, 0.05, -0.22, 0.1, -0.22, 0.02, -0.05, -0.03, -0.07),
   ];
-  const whole = mergeGeometries(parts);
-  for (const part of parts) part.dispose();
-  return whole;
+  return merged(parts);
 }
 
 /** How far the furniture is drawn, metres. The weak tier has none: every kind is one more draw call it cannot spare. */
@@ -262,7 +249,10 @@ export function startStreet(ctx: Ctx, assets = 'assets/') {
   if (!far) return undefined;
   const entries = Object.values(
     import.meta.glob<AssetEntry>(
-      '../../../../assets/registry/prop-{fence,flagpole,camera,parklamp,bench,cafe,cafe-2,cafe-3,bazaar-row,bazaar-row-2,melon,tandir}.json',
+      [
+        '../../../../assets/registry/plant-flowers*.json',
+        '../../../../assets/registry/prop-{fence,flagpole,camera,parklamp,bench,cafe,cafe-2,cafe-3,bazaar-row,bazaar-row-2,bazaar-row-3,bazaar-row-4,melon,melon-2,tandir}.json',
+      ],
       { eager: true, import: 'default' },
     ),
   );
@@ -286,6 +276,9 @@ export function startStreet(ctx: Ctx, assets = 'assets/') {
     stale = true;
   }
   add('zebra', [new THREE.Mesh(crossingSign(), ctx.stage.surface({ vertexColors: true, roughness: 0.5 }))]);
+  // The umbrellas are seen from under them too.
+  const cloth = ctx.stage.surface({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
+  for (const [code, make] of Object.entries(MADE)) add(code, [new THREE.Mesh(make(), cloth)]);
   const library = createLibrary(renderer, assets);
   for (const entry of entries)
     library

@@ -245,6 +245,8 @@ test('the Cobalt has its side mirrors in view of a wide screen; a car whose mirr
 });
 
 test('each saloon has its own instruments: a Matiz has one dial and a plain radio, no dial of turns', () => {
+  // a saloon for a car the game does not have would never be seen
+  for (const kind of Object.keys(STYLES)) assert.ok(kind in VEHICLES, kind);
   const words: string[] = [];
   const context = new Proxy({} as Record<string, unknown>, {
     get: (held, key) => (key === 'fillText' ? (word: string) => words.push(word) : (held[key as string] ?? (() => {}))),
