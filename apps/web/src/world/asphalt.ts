@@ -253,7 +253,7 @@ const ASPHALT = `
       float near = 1.0 - smoothstep(0.02, 0.09, pixel);
       float joint = max(smoothstep(0.45 - 4.0 * pixel, 0.45 + 4.0 * pixel, e.x), smoothstep(0.48 - 2.0 * pixel, 0.48 + 2.0 * pixel, e.y));
       diffuseColor.rgb *= 1.0 + near * (0.2 * (dot1(floor(p)) - 0.5) - 0.28 * joint);
-      diffuseColor.rgb *= 1.0 + 0.16 * step(0.43, abs(vUv.x - 0.5));
+      diffuseColor.rgb *= 1.0 + 0.16 * near * step(0.43, abs(vUv.x - 0.5));
     }
 #endif
   }

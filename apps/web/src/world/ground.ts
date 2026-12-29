@@ -92,6 +92,8 @@ const BODY = `if (vUv.x + vUv.y < 1e-4) {
     float pixel = max(length(dx), length(dy));
     float stone = textureGrad(soilDice, (vec2(floor(vAlong), 0.0) + 0.5) / 64.0, vec2(0.0), vec2(0.0)).a;
     float joint = (1.0 - smoothstep(0.015, 0.015 + pixel, abs(vAlong - floor(vAlong + 0.5)))) * (1.0 - smoothstep(0.03, 0.15, pixel));
+    // Far off the stones are one grey, or their shades would flicker.
+    stone = mix(stone, 0.5, smoothstep(0.1, 0.5, pixel));
     diffuseColor.rgb *= (0.8 + 0.3 * stone + 0.14 * (fine.b - 0.5)) * (1.0 - 0.55 * joint);
   } else if (paintedAs(DITCH)) {
     // The ariq: silt and water, and concrete lips where the city gives a way across it (uv.x from -1 to -2).
