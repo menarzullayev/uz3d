@@ -647,6 +647,7 @@ async function main() {
     playgrounds: flat.playgrounds ?? [],
     markets: flat.markets ?? [],
     parks: flat.parks ?? [],
+    green: flat.areas.filter((a) => a.kind === 'grass' || a.kind === 'wood').map((a) => a.rings),
     centres: flat.centres ?? [],
     landmarks: landmarkRounds(fileURLToPath(new URL('../../../assets/registry/', import.meta.url))),
   });
