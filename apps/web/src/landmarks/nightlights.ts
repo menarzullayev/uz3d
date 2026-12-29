@@ -8,13 +8,18 @@ import type { Lamp } from '../engine/lamps.ts';
 export interface Plan {
   /** Light from below in this colour, full at the foot and gone `to` metres above it. */
   wash: { colour: string; to: number; power: number };
-  /** Parts the maker paints `of` shine; `wave` ones run slowly towards the plan's second colour and back. */
-  glow: { of: string[]; colour: string; power: number; wave?: boolean }[];
+  /**
+   * Parts the maker paints `of` shine; `wave` ones run slowly towards the plan's second colour and back,
+   * `windows` ones only in the panes of the rooms where somebody is still up.
+   */
+  glow: { of: string[]; colour: string; power: number; wave?: boolean; windows?: boolean }[];
   /** The second colour of the run. */
   wave?: string;
   /** A ring of lamps on the ground, `radius` metres round the model. */
   ring: { colour: string; radius: number; count: number };
 }
+
+const TOWER_GLASS = ['#5b87a8', '#7f97a8', '#4d7f74', '#3e6f8e', '#6f8fa6', '#2f5b7c'];
 
 // a: warm, as the city lights its monuments; b: the colours of the flag; c: colour that moves.
 export const PLANS: Record<string, Record<Look, Plan>> = {
@@ -96,22 +101,185 @@ export const PLANS: Record<string, Record<Look, Plan>> = {
       ring: { colour: '#2fb8e0', radius: 105, count: 28 },
     },
   },
+  // Temur on his horse: the floodlights of the square, his gilded letters alive.
+  'lm-temur': {
+    a: {
+      wash: { colour: '#ffb264', to: 30, power: 0.45 },
+      glow: [
+        { of: ['#d9ac45'], colour: '#ffc45a', power: 0.9 },
+        // The bronze rider, caught by the floodlights: the wash alone leaves so dark a metal black.
+        { of: ['#626b53', '#4a5141'], colour: '#ffb264', power: 0.12 },
+      ],
+      ring: { colour: '#ffb264', radius: 12, count: 10 },
+    },
+    b: {
+      wash: { colour: '#eaf4ff', to: 30, power: 0.45 },
+      glow: [
+        { of: ['#d9ac45'], colour: '#ffc45a', power: 0.9 },
+        { of: ['#626b53', '#4a5141'], colour: '#eaf4ff', power: 0.08 },
+      ],
+      ring: { colour: '#dfeeff', radius: 12, count: 10 },
+    },
+    c: {
+      wash: { colour: '#2fbfd0', to: 30, power: 0.45 },
+      glow: [
+        { of: ['#d9ac45'], colour: '#ffc45a', power: 1, wave: true },
+        { of: ['#626b53', '#4a5141'], colour: '#2fbfd0', power: 0.1, wave: true },
+      ],
+      wave: '#35e0d0',
+      ring: { colour: '#7fb8ff', radius: 12, count: 10 },
+    },
+  },
+  'lm-nbu': {
+    a: {
+      wash: { colour: '#ffac55', to: 60, power: 0.4 },
+      glow: [
+        { of: ['#dfe2e2'], colour: '#ffd9a0', power: 0.55 },
+        { of: ['#cfd6da'], colour: '#ffd092', power: 0.6 },
+        { of: ['#45708a'], colour: '#ffd08a', power: 1.1, windows: true },
+      ],
+      ring: { colour: '#ffb264', radius: 44, count: 16 },
+    },
+    b: {
+      wash: { colour: '#1fa3e0', to: 80, power: 0.4 },
+      glow: [
+        { of: ['#dfe2e2'], colour: '#f4fbff', power: 0.8 },
+        { of: ['#cfd6da'], colour: '#1a9be0', power: 1.2 },
+        { of: ['#45708a'], colour: '#e8f4ff', power: 0.9, windows: true },
+      ],
+      ring: { colour: '#35c46a', radius: 44, count: 16 },
+    },
+    c: {
+      wash: { colour: '#2f7bff', to: 100, power: 0.3 },
+      glow: [
+        { of: ['#dfe2e2', '#cfd6da'], colour: '#35e0d0', power: 0.9, wave: true },
+        { of: ['#45708a'], colour: '#ffd9a0', power: 0.9, windows: true },
+      ],
+      wave: '#2f66ff',
+      ring: { colour: '#3fd2c4', radius: 44, count: 16 },
+    },
+  },
+  // Six towers spread over half a kilometre: their floor lines and their windows, no ring of lamps.
+  'lm-hilton': {
+    a: {
+      wash: { colour: '#ffac55', to: 30, power: 0.45 },
+      glow: [
+        { of: ['#cfd6da'], colour: '#ffd9a0', power: 0.6 },
+        { of: TOWER_GLASS, colour: '#ffd08a', power: 1.1, windows: true },
+      ],
+      ring: { colour: '#ffb264', radius: 0, count: 0 },
+    },
+    b: {
+      wash: { colour: '#1fa3e0', to: 40, power: 0.4 },
+      glow: [
+        { of: ['#cfd6da'], colour: '#1a9be0', power: 1.1 },
+        { of: TOWER_GLASS, colour: '#e8f4ff', power: 0.9, windows: true },
+      ],
+      ring: { colour: '#1fa3e0', radius: 0, count: 0 },
+    },
+    c: {
+      wash: { colour: '#2f7bff', to: 40, power: 0.35 },
+      glow: [
+        { of: ['#cfd6da'], colour: '#35e0d0', power: 0.9, wave: true },
+        { of: TOWER_GLASS, colour: '#ffd9a0', power: 0.9, windows: true },
+      ],
+      wave: '#2f66ff',
+      ring: { colour: '#3fd2c4', radius: 0, count: 0 },
+    },
+  },
+  'lm-nest': {
+    a: {
+      wash: { colour: '#ffac55', to: 60, power: 0.45 },
+      glow: [
+        { of: ['#e6e8ea'], colour: '#ffe2b0', power: 0.9 },
+        { of: ['#cfd6da'], colour: '#ffd092', power: 0.5 },
+        { of: ['#4f7f9c'], colour: '#ffd08a', power: 1.1, windows: true },
+      ],
+      ring: { colour: '#ffb264', radius: 55, count: 20 },
+    },
+    b: {
+      wash: { colour: '#1fa3e0', to: 90, power: 0.4 },
+      glow: [
+        { of: ['#e6e8ea'], colour: '#f4fbff', power: 1.2 },
+        { of: ['#cfd6da'], colour: '#1a9be0', power: 1 },
+        { of: ['#4f7f9c'], colour: '#e8f4ff', power: 0.9, windows: true },
+      ],
+      ring: { colour: '#35c46a', radius: 55, count: 20 },
+    },
+    c: {
+      wash: { colour: '#2f7bff', to: 120, power: 0.3 },
+      glow: [
+        { of: ['#e6e8ea', '#cfd6da'], colour: '#35e0d0', power: 0.9, wave: true },
+        { of: ['#4f7f9c'], colour: '#ffd9a0', power: 0.9, windows: true },
+      ],
+      wave: '#2f66ff',
+      ring: { colour: '#3fd2c4', radius: 55, count: 20 },
+    },
+  },
+  // The theatre: warm stone, gilded door frames and the fountain before it.
+  'lm-navoi': {
+    a: {
+      wash: { colour: '#ffb264', to: 24, power: 0.55 },
+      glow: [
+        // Light from the halls behind the arched windows and the open doors.
+        { of: ['#42352c'], colour: '#ffd9a0', power: 0.65 },
+        { of: ['#c9a04a'], colour: '#ffc45a', power: 0.9 },
+        { of: ['#dcecf2'], colour: '#ffe2b0', power: 0.9 },
+        { of: ['#4f93b8'], colour: '#2fbfd0', power: 0.3 },
+      ],
+      ring: { colour: '#ffb264', radius: 70, count: 24 },
+    },
+    b: {
+      wash: { colour: '#eaf4ff', to: 24, power: 0.4 },
+      glow: [
+        { of: ['#42352c'], colour: '#ffe2b8', power: 0.65 },
+        { of: ['#c9a04a'], colour: '#ffc45a', power: 0.9 },
+        { of: ['#dcecf2'], colour: '#f4fbff', power: 1.2 },
+        { of: ['#4f93b8'], colour: '#1fa3e0', power: 0.5 },
+      ],
+      ring: { colour: '#35c46a', radius: 70, count: 24 },
+    },
+    c: {
+      wash: { colour: '#ffac55', to: 20, power: 0.45 },
+      glow: [
+        { of: ['#42352c'], colour: '#ffd9a0', power: 0.65 },
+        { of: ['#dcecf2', '#4f93b8'], colour: '#35e0d0', power: 0.7, wave: true },
+      ],
+      wave: '#2f66ff',
+      ring: { colour: '#3fd2c4', radius: 70, count: 24 },
+    },
+  },
 };
 
 /** Shared by every lit landmark: how strongly the night lights burn and the seconds of their movement. */
 export const nightUniforms = { nightOn: { value: 0 }, nightTime: { value: 0 } };
 
-const VERTEX_HEAD = 'attribute vec4 night; uniform float nightFoot; varying vec4 vNight; varying vec3 vNightAt;';
+// Heights are taken from the model's own origin, not the mesh's: the packed mesh sits at the middle of the model.
+const VERTEX_HEAD = `attribute vec4 night; uniform float nightFoot; uniform vec3 nightOrigin;
+varying vec4 vNight; varying vec3 vNightAt; varying vec2 vNightWall;`;
 const VERTEX = `vNight = night;
-vNightAt = (modelMatrix * vec4(transformed, 1.0)).xyz - modelMatrix[3].xyz;
-vNightAt.y -= nightFoot;`;
+vNightAt = (modelMatrix * vec4(transformed, 1.0)).xyz - nightOrigin;
+vNightAt.y -= nightFoot;
+// Metres along the wall, shifted from wall to wall, and how flat the face lies.
+vec3 nightN = normalize(mat3(modelMatrix) * normal);
+vNightWall = vec2((vNightAt.z * nightN.x - vNightAt.x * nightN.z) / max(length(nightN.xz), 0.001)
+  + atan(nightN.x, nightN.z + 0.0001) * 37.0, abs(nightN.y));`;
 const FRAGMENT_HEAD = `uniform float nightOn, nightTime, nightTo; uniform vec3 nightWash, nightWave;
-varying vec4 vNight; varying vec3 vNightAt;`;
+varying vec4 vNight; varying vec3 vNightAt; varying vec2 vNightWall;`;
 // The run of colour climbs and turns round the building, one swell in some eight seconds: nothing flickers.
-// Nothing is worked out by day, or with the effect off.
+// Nothing is worked out by day, or with the effect off. Windows are 3 m by 3.6 m panes, a third of them lit;
+// far away they turn into their own average, so nothing shimmers.
 const FRAGMENT = `if (nightOn > 0.0) {
-float nightRun = vNight.a * (0.5 + 0.5 * sin(vNightAt.y * 0.06 + atan(vNightAt.x, vNightAt.z) * 2.0 - nightTime * 0.8));
+float nightRun = max(vNight.a, 0.0) * (0.5 + 0.5 * sin(vNightAt.y * 0.06 + atan(vNightAt.x, vNightAt.z) * 2.0 - nightTime * 0.8));
 vec3 nightOwn = mix(vNight.rgb, nightWave * max(vNight.r, max(vNight.g, vNight.b)), nightRun);
+vec2 nightCell = vec2(vNightWall.x / 3.0, vNightAt.y / 3.6);
+vec2 nightFar = fwidth(nightCell);
+if (vNight.a < -0.5) {
+  float nightDice = fract(sin(dot(floor(nightCell), vec2(12.9898, 78.233))) * 43758.5453);
+  vec2 nightPane = step(vec2(0.1, 0.2), fract(nightCell)) * step(fract(nightCell), vec2(0.9, 0.85));
+  float nightLitPane = step(nightDice, 0.34) * (0.5 + 1.5 * nightDice) * nightPane.x * nightPane.y;
+  nightOwn *= mix(nightLitPane, 0.18, clamp(max(nightFar.x, nightFar.y) * 2.0 - 0.6, 0.0, 1.0)) * step(vNightWall.y, 0.5);
+}
 totalEmissiveRadiance += nightOn * (nightOwn + diffuseColor.rgb * nightWash * (1.0 - smoothstep(0.0, nightTo, vNightAt.y)));
 }`;
 
@@ -121,12 +289,13 @@ export function nightLit(model: THREE.Object3D, plan: Plan, foot = 0) {
     g.of.map((of) => ({
       of: new THREE.Color(of),
       light: new THREE.Color(g.colour).multiplyScalar(g.power),
-      wave: g.wave ? 1 : 0,
+      kind: g.windows ? -1 : g.wave ? 1 : 0,
     })),
   );
   const uniforms = {
     ...nightUniforms,
     nightFoot: { value: foot },
+    nightOrigin: { value: model.position },
     nightTo: { value: plan.wash.to },
     nightWash: { value: new THREE.Color(plan.wash.colour).multiplyScalar(plan.wash.power) },
     nightWave: { value: new THREE.Color(plan.wave ?? '#000000') },
@@ -146,7 +315,7 @@ export function nightLit(model: THREE.Object3D, plan: Plan, foot = 0) {
           Math.abs(p.of.g - colour.getY(i)) < 0.003 &&
           Math.abs(p.of.b - colour.getZ(i)) < 0.003,
       );
-      if (own) night.set([own.light.r, own.light.g, own.light.b, own.wave], i * 4);
+      if (own) night.set([own.light.r, own.light.g, own.light.b, own.kind], i * 4);
     }
     mesh.geometry.setAttribute('night', new THREE.BufferAttribute(night, 4));
     const material = mesh.material as THREE.Material;
