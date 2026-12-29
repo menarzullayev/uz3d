@@ -8,7 +8,7 @@ import type { Ctx } from '../engine/feature.ts';
 import { followTiles } from '../vehicles/tiles.ts';
 import { SQUARE } from './chorsu.ts';
 import { createLibrary } from './library.ts';
-import { MADE, MARKET, merged, paint } from './market.ts';
+import { bulb, bulbs, MADE, MARKET, merged, paint } from './market.ts';
 
 export interface Spot {
   x: number;
@@ -189,27 +189,21 @@ export function furniture(tiles: Held[]): Furniture {
     }
   }
   // Chorsu's square, where the tile under each place says how high the ground is.
-  for (const { code, x, z, yaw } of [...SQUARE, ...MARKET]) {
+  const standing = [...SQUARE, ...MARKET];
+  const things: { code: string; x: number; z: number; yaw: number; up?: number }[] = [...standing, ...bulbs(standing)];
+  for (const { code, x, z, yaw, up = 0 } of things) {
     const held = tiles.find((t) => x >= t.x && x < t.x + TILE && z >= t.z && z < t.z + TILE);
     if (!held) continue;
-    const spot = { x, y: bilinear(held.tile.heights, x - held.x, z - held.z), z, yaw };
+    const spot = { x, y: bilinear(held.tile.heights, x - held.x, z - held.z) + up, z, yaw };
     out[code] ??= [];
     out[code].push(spot);
   }
   return out;
 }
 
-/** The park lamps of the square as light, for core (see lamps.ts for the street's). */
-const lampsAt = (spots: Spot[] = []) =>
-  spots.map(({ x, y, z }) => ({
-    x,
-    y: y + 3.6,
-    z,
-    height: 3.6,
-    colour: [1, 0.74, 0.44] as const,
-    power: 0.6,
-    reach: 16,
-  }));
+/** Lamps as light, for core (see lamps.ts for the street's): `up` metres from the spot to the light itself. */
+const lampsAt = (spots: Spot[] = [], up: number, height: number, power: number, reach: number) =>
+  spots.map(({ x, y, z }) => ({ x, y: y + up, z, height, colour: [1, 0.74, 0.44] as const, power, reach }));
 
 /** The sign of a crossing: a blue square, a white triangle and the one who walks, on a grey pole. Faces +Z. */
 export function crossingSign() {
@@ -241,7 +235,7 @@ export function crossingSign() {
 /** How far the furniture is drawn, metres. The weak tier has none: every kind is one more draw call it cannot spare. */
 const FAR = { low: 0, mid: 140, high: 250 } as const;
 /** As many of a kind as are drawn at once. */
-const most = (code: string) => ({ 'prop-fence': 2400, 'prop-flagpole': 60, zebra: 120 })[code] ?? 24;
+const most = (code: string) => ({ 'prop-fence': 2400, 'prop-flagpole': 60, zebra: 120, bulb: 40 })[code] ?? 24;
 
 export function startStreet(ctx: Ctx, assets = 'assets/') {
   const { scene, camera, renderer, quality } = ctx.stage;
@@ -264,7 +258,7 @@ export function startStreet(ctx: Ctx, assets = 'assets/') {
       code,
       sources.map((source, i) => {
         const mesh = new THREE.InstancedMesh(source.geometry, source.material, most(code));
-        mesh.castShadow = mesh.receiveShadow = i === 0;
+        mesh.castShadow = mesh.receiveShadow = i === 0 && code !== 'bulb';
         // The instances stand all around: a sphere around the model says nothing about them.
         mesh.frustumCulled = false;
         mesh.count = 0;
@@ -279,6 +273,9 @@ export function startStreet(ctx: Ctx, assets = 'assets/') {
   // The umbrellas are seen from under them too.
   const cloth = ctx.stage.surface({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
   for (const [code, make] of Object.entries(MADE)) add(code, [new THREE.Mesh(make(), cloth)]);
+  // Unlit and brighter than white after dark, so that the bulbs glow.
+  const glow = new THREE.MeshBasicMaterial({ vertexColors: true });
+  add('bulb', [new THREE.Mesh(bulb(), glow)]);
   const library = createLibrary(renderer, assets);
   for (const entry of entries)
     library
@@ -321,6 +318,7 @@ export function startStreet(ctx: Ctx, assets = 'assets/') {
   const last = new THREE.Vector2(Infinity, Infinity);
   let since = Infinity;
   return (dt: number) => {
+    glow.color.setScalar(0.8 + 3.2 * ctx.stage.day.dark.value);
     since += dt;
     if (since < 0.5) return;
     since = 0;
@@ -331,7 +329,8 @@ export function startStreet(ctx: Ctx, assets = 'assets/') {
     last.set(x, z);
     if (!placed) {
       placed = furniture([...tiles.values()]);
-      ctx.stage.lamps?.set('square', lampsAt(placed['prop-parklamp']));
+      ctx.stage.lamps?.set('square', lampsAt(placed['prop-parklamp'], 3.6, 3.6, 0.6, 16));
+      ctx.stage.lamps?.set('market', lampsAt(placed.bulb, 0, 2.3, 0.35, 6));
     }
     for (const [code, levels] of kinds) {
       for (const { mesh } of levels) mesh.count = 0;
