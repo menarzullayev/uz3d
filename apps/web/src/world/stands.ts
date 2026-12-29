@@ -33,7 +33,7 @@ function postGeometry() {
     return geometry.setAttribute('color', new THREE.Float32BufferAttribute(all.flat(), 3));
   };
   return mergeGeometries([
-    painted(new THREE.BoxGeometry(0.3, 3.4, 0.3).translate(0, -1.62, 0), 0xa87256),
+    painted(new THREE.BoxGeometry(0.3, 4.4, 0.3).translate(0, -2.12, 0), 0xa87256),
     painted(new THREE.BoxGeometry(0.4, 0.09, 0.4).translate(0, 0.12, 0), 0xbdb6a8),
   ]);
 }
@@ -152,7 +152,8 @@ export function startStands(ctx: Ctx, city: CityIndex, assets: string) {
     if (!response.ok) throw new Error(`${response.status} props ${key}`);
     const gltf = await loader.parseAsync(await response.arrayBuffer(), '');
     const { x, z } = tileBounds(t);
-    const stands = standsOf(gltf.scene, x, z);
+    // A weak phone draws no posts, so it keeps none.
+    const stands = standsOf(gltf.scene, x, z).filter((s) => post || s.code !== POST);
     tiles.set(key, stands);
     for (const code of new Set(stands.map((s) => s.code))) {
       const entry = entries.get(code);
