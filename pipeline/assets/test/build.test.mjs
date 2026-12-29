@@ -10,9 +10,10 @@ import { getBounds } from '@gltf-transform/functions';
 import { assetEntry, TIERS } from '@uz3d/core/assets';
 import { MeshoptDecoder } from 'meshoptimizer';
 import sharp from 'sharp';
-import { Vector3 } from 'three';
+import { Box3, Vector3 } from 'three';
 import { kit } from '../kit.mjs';
 import { buildAsset, limits, loadSpecs } from '../lib.mjs';
+import instrument from '../make/instrument.mjs';
 import { builder } from '../plants.mjs';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uz3d-assets-'));
@@ -446,4 +447,24 @@ test('a broadleaf near: within budget, on a root collar, its bark with relief an
   let bumps = 0;
   for (let y = 0; y < info.height; y += 4) if (pixel(900, y)[0] !== 128 || pixel(900, y)[1] !== 128) bumps++;
   assert.ok(bumps > 20, 'no relief on the bark');
+});
+
+test('the wedding instruments are held where the people team expects: mouthpiece at the origin, along +z', () => {
+  const reach = (code) => {
+    const k = kit();
+    instrument(k, 0, loadSpecs()[code]);
+    return k.parts.reduce((all, box) => all.union(box), new Box3());
+  };
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} is not ${b}`);
+  for (const [code, long] of [
+    ['prop-karnay', 2.22],
+    ['prop-surnay', 0.5],
+  ]) {
+    const box = reach(code);
+    near(box.min.z, 0);
+    near(box.max.z, long);
+    near(box.min.x, -box.max.x);
+  }
+  const drum = reach('prop-doira');
+  for (const axis of ['x', 'y', 'z']) near(drum.min[axis], -drum.max[axis]);
 });

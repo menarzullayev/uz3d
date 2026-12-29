@@ -814,5 +814,38 @@
         "date": "2026-12-28"
       }
     ]
+  },
+  "prop-karnay": {
+    "kind": "prop",
+    "name": { "uz": "Karnay", "ru": "Карнай", "en": "Karnay, long trumpet" },
+    "make": "instrument",
+    "instrument": "karnay",
+    "budget": [700, 200],
+    "texture": 256,
+    "source": [
+      { "title": "Karnay (own model, pipeline/assets/make/instrument.mjs)", "author": "uz3d", "date": "2026-12-29" }
+    ]
+  },
+  "prop-surnay": {
+    "kind": "prop",
+    "name": { "uz": "Surnay", "ru": "Сурнай", "en": "Surnay, reed pipe" },
+    "make": "instrument",
+    "instrument": "surnay",
+    "budget": [600, 120],
+    "texture": 256,
+    "source": [
+      { "title": "Surnay (own model, pipeline/assets/make/instrument.mjs)", "author": "uz3d", "date": "2026-12-29" }
+    ]
+  },
+  "prop-doira": {
+    "kind": "prop",
+    "name": { "uz": "Doira", "ru": "Дойра", "en": "Doira, frame drum" },
+    "make": "instrument",
+    "instrument": "doira",
+    "budget": [1600, 200],
+    "texture": 256,
+    "source": [
+      { "title": "Doira (own model, pipeline/assets/make/instrument.mjs)", "author": "uz3d", "date": "2026-12-29" }
+    ]
   }
 }
