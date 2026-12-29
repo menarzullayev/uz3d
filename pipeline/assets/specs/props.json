@@ -820,7 +820,8 @@
     "name": { "uz": "Karnay", "ru": "Карнай", "en": "Karnay, long trumpet" },
     "make": "instrument",
     "instrument": "karnay",
-    "budget": [700, 200],
+    "files": 2,
+    "budget": [1200, 200],
     "texture": 256,
     "source": [
       { "title": "Karnay (own model, pipeline/assets/make/instrument.mjs)", "author": "uz3d", "date": "2026-12-29" }
@@ -831,7 +832,8 @@
     "name": { "uz": "Surnay", "ru": "Сурнай", "en": "Surnay, reed pipe" },
     "make": "instrument",
     "instrument": "surnay",
-    "budget": [600, 120],
+    "files": 2,
+    "budget": [1000, 120],
     "texture": 256,
     "source": [
       { "title": "Surnay (own model, pipeline/assets/make/instrument.mjs)", "author": "uz3d", "date": "2026-12-29" }
