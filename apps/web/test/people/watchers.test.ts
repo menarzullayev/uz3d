@@ -64,3 +64,27 @@ test('a crowd comes out to the show where one is near, faces it, and goes home a
   out.update(0.1);
   assert.equal(out.count(), 0);
 });
+
+test('each crowd comes out to its own show', () => {
+  const crowd = {
+    add: (_: object, at: object) => ({ ...at, speed: 0, motion: { clip: '', time: 0 } }),
+    remove() {},
+    clips: new Proxy({}, { get: () => ({ start: 0, frames: 36, speed: 0 }) }),
+    seconds: () => 2,
+  };
+  const { at } = SPOTS[2];
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(at.x + 30, 2, at.z);
+  const on = { kind: 'fireworks' };
+  const out = startWatchers(new THREE.Scene(), crowd as never, camera, {
+    tier: 'low',
+    winter: false,
+    show: (kind) => (kind === on.kind ? ({ at: 1 } as never) : undefined),
+    floor: () => 0,
+  });
+  out.update(0.1);
+  assert.equal(out.count(), 0);
+  on.kind = 'fountain';
+  out.update(0.1);
+  assert.equal(out.count(), WATCHERS.low);
+});
