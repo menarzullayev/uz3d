@@ -34,7 +34,8 @@ const garments = (body: Body) => {
   return [
     ...outfits.flatMap((o) => hides.map((h) => `body${o}${h}`)),
     ...['', '_b', '_c', '_d'].flatMap((h) => [`hair${h}`, `hair${h}_cut`]),
-    ...(man ? ['doppi', 'chapan', 'hood'] : ['romol', 'koylak', 'kamzul']),
+    ...(man ? ['doppi', 'chapan', 'hood', 'karnay', 'surnay', 'doira'] : ['romol', 'koylak', 'kamzul']),
+    'telefon',
     ...['apron', 'sumka', 'kurtka', 'palto', 'telpak', 'shapka', 'nimcha', 'xalat'],
   ];
 };
@@ -78,9 +79,12 @@ attribute vec4 skinWeight;
 uniform highp sampler2D uBones;
 uniform highp sampler2D uPose;
 mat4 boneAt( int bone, int row ) {
-  int x = bone * 3;
-  return transpose( mat4( texelFetch( uBones, ivec2( x, row ), 0 ), texelFetch( uBones, ivec2( x + 1, row ), 0 ),
-    texelFetch( uBones, ivec2( x + 2, row ), 0 ), vec4( 0., 0., 0., 1. ) ) );
+  // Past 4096 frames two lie side by side (pipeline/people/build.py).
+  int abreast = textureSize( uBones, 0 ).x / 64;
+  int x = bone * 3 + ( row % abreast ) * 64;
+  int y = row / abreast;
+  return transpose( mat4( texelFetch( uBones, ivec2( x, y ), 0 ), texelFetch( uBones, ivec2( x + 1, y ), 0 ),
+    texelFetch( uBones, ivec2( x + 2, y ), 0 ), vec4( 0., 0., 0., 1. ) ) );
 }
 mat4 skinAt( int row ) {
   mat4 m = boneAt( int( skinIndex.x ), row ) * skinWeight.x;

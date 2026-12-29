@@ -338,13 +338,13 @@ def festive(rig, stand, fps):
                       for x, z in ((0.14, 0.0), (0.0, 0.12), (-0.14, 0.0), (0.0, -0.08))])
 
     top = rig.head['bip Head'].y
-    kite = loop(1.6, [key(hand_R=near('R', V(-0.2, top + y, 0.3)), hand_L=near('L', V(0.02, chest.y + y, 0.3)),
+    kite = loop(1.2, [key(hand_R=near('R', V(-0.2, top + y, 0.3)), hand_L=near('L', V(0.02, chest.y + y, 0.3)),
                           elbow_R=V(-1, -0.4, -0.2), elbow_L=V(1, -0.8, -0.2), nod=-26.0, look=look, lean=-5.0)
                       for y, look in ((0.18, -8.0), (0.08, 0.0), (0.2, 8.0), (0.06, 0.0))])
 
     screen = lips + V(0, 0.03, 0.27)
-    film = loop(1.0, [held('bip Head', screen + V(-0.075, -0.03, 0), screen + V(0.075, -0.03, 0),
-                           nod=-20.0, look=look, **wide) for look in (-3.0, 3.0)])
+    # One holds still to film: one frame is enough.
+    film = [rig.pose(held('bip Head', screen + V(-0.075, -0.03, 0), screen + V(0.075, -0.03, 0), nod=-20.0, **wide))]
     lookup = [rig.pose(key(nod=-32.0, lean=-4.0))]
 
     return dict(karnay=karnay, surnay=surnay, doira=doira, clap=clap, stir=stir, kite=kite, film=film, lookup=lookup)

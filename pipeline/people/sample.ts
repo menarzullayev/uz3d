@@ -9,6 +9,7 @@ export const OWN = [
 const MESHES = [
   ...OWN,
   ...['m_doppi', 'm_chapan', 'm_hood', 'f_romol', 'f_koylak', 'f_kamzul', 'm_apron', 'f_apron', 'm_sumka', 'f_sumka'],
+  ...['m_karnay', 'm_surnay', 'm_doira', 'm_telefon', 'f_telefon'],
   ...['m', 'f'].flatMap((body) =>
     ['kurtka', 'palto', 'telpak', 'shapka', 'nimcha', 'xalat'].map((layer) => `${body}_${layer}`),
   ),
@@ -18,7 +19,7 @@ const MESHES = [
   ),
 ];
 const CLIPS =
-  'idle idle_back idle_hip walk stroll phone jog run phonestand wave talk bow door sitdown sit standup getin drive getout jump dance sitground onground riseground'.split(
+  'idle idle_back idle_hip walk stroll phone jog run phonestand wave talk bow door sitdown sit standup getin drive getout jump dance sitground onground riseground karnay surnay doira clap stir kite film lookup'.split(
     ' ',
   );
 const WIDTH = 64;

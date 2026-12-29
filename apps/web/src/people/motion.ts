@@ -24,9 +24,20 @@ export type Clip =
   | 'dance'
   | 'sitground'
   | 'onground'
-  | 'riseground';
+  | 'riseground'
+  // The festivals' (pipeline/people/poses.py festive).
+  | 'karnay'
+  | 'surnay'
+  | 'doira'
+  | 'clap'
+  | 'stir'
+  | 'kite'
+  | 'film'
+  | 'lookup';
+/** What is done at a festival, for as long as one is told to. */
+const FESTIVE = ['karnay', 'surnay', 'doira', 'clap', 'stir', 'kite', 'film', 'lookup'] as const;
 /** What a standing person is told to do. `bow` and `door` happen once, the others last until taken back. */
-export type Action = 'sit' | 'drive' | 'talk' | 'wave' | 'bow' | 'door' | 'dance' | 'rest';
+export type Action = 'sit' | 'drive' | 'talk' | 'wave' | 'bow' | 'door' | 'dance' | 'rest' | (typeof FESTIVE)[number];
 export const ACTIONS: Record<Action, { enter?: Clip; hold?: Clip; leave?: Clip }> = {
   sit: { enter: 'sitdown', hold: 'sit', leave: 'standup' },
   // The person stands beside the left door, facing the way the car does; the seat is 0.75 m to their right.
@@ -38,6 +49,10 @@ export const ACTIONS: Record<Action, { enter?: Clip; hold?: Clip; leave?: Clip }
   dance: { hold: 'dance' },
   // On the ground, cross-legged.
   rest: { enter: 'sitground', hold: 'onground', leave: 'riseground' },
+  ...(Object.fromEntries(FESTIVE.map((clip) => [clip, { hold: clip }])) as Record<
+    (typeof FESTIVE)[number],
+    { hold: Clip }
+  >),
 };
 /** What the protocol's gestures look like, by their number: none, wave, bow, sit, dance. */
 export const GESTURES: (Action | undefined)[] = [undefined, 'wave', 'bow', 'rest', 'dance'];

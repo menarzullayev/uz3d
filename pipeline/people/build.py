@@ -908,6 +908,9 @@ def main():
         # Waiting is ours: the source has one way of it, hands held in front.
         done |= {name: (frames, 0) for name, frames in stands(new, FPS).items()}
         done |= {name: (frames, 0) for name, frames in actions(new, standing, FPS).items()}
+        if body == 'f':
+            # The band are men: a woman's frames of their playing would be downloaded and never seen.
+            done |= dict.fromkeys(('karnay', 'surnay', 'doira'), done['idle'])
         for lod in range(3):
             for name, lods in person['outfits'].items():
                 soup_ = lods[lod]
@@ -954,9 +957,12 @@ def main():
         xs = [sum(((standing[INDEX[b]] @ c[0]) * (w / sum(c[3].values())) for b, w in c[3].items()), Vector())
               for t in finest for c in t]  # measured standing, not in the T pose
         size[body] = [round(max(p[i] for p in xs) - min(p[i] for p in xs), 2) for i in (2, 0, 1)]
+        at = {}  # the same frames under two names lie once
         for name, (frames, v) in done.items():
-            clips[f'{body}_{name}'] = dict(start=len(rows), frames=len(frames), speed=round(v, 3))
-            rows += frames
+            if id(frames) not in at:
+                at[id(frames)] = len(rows)
+                rows += frames
+            clips[f'{body}_{name}'] = dict(start=at[id(frames)], frames=len(frames), speed=round(v, 3))
         print(f'{body}: ' + ', '.join(f"{k} {len(f)} frames {v:.2f} m/s" for k, (f, v) in done.items()))
         print(f'{body}: triangles ' +
               ', '.join(f"{k[2:]} {len(m['index']) // 3}" for k, m in meshes.items() if k.startswith(body)))

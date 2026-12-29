@@ -5,6 +5,8 @@ export type Body = 'm' | 'f' | `${Child}${7 | 11}`;
 export const BODIES: Body[] = ['m', 'f', 'boy7', 'boy11', 'girl7', 'girl11'];
 /** kurtka: padded jacket, palto: long coat, kamzul: a woman's long waistcoat, telpak: fur hat, shapka: knitted cap,
  * nimcha: reflective work vest, xalat: white coat, apron: a trader's. */
+/** What a musician plays, or the phone one films with: in the hands, of its own colour. */
+export type Held = 'karnay' | 'surnay' | 'doira' | 'telefon';
 export type Layer =
   | 'doppi'
   | 'chapan'
@@ -20,6 +22,7 @@ export type Layer =
   | 'hood'
   | 'apron'
   | 'sumka'
+  | Held
   | Pinafore;
 /** A girl's knee-long skirt, and the front a school pinafore has over the blouse. */
 type Pinafore = 'skirt' | 'bib';
@@ -218,6 +221,12 @@ export function withBag(look: Look, seed: number): Look {
   if (look.child) return look;
   const colour = PALETTE.sumka[Math.floor(random(seed)() * PALETTE.sumka.length)];
   return { ...look, layers: [...look.layers, { name: 'sumka', colour }] };
+}
+
+/** The same person with an instrument or a phone in the hands; a bag is put down for it. */
+export function holding(look: Look, name: Held): Look {
+  const worn = look.layers.filter((l) => l.name !== 'sumka').slice(0, 3);
+  return { ...look, layers: [...worn, { name, colour: 0 }] };
 }
 
 /** Every kind there is, in the order the player goes through their own clothes. */
