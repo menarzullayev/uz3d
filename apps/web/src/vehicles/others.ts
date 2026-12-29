@@ -4,6 +4,7 @@ import { isPlate, plateFor } from '@uz3d/core/physics/plates';
 import { rideOf, VEHICLES, type VehicleKey, type VehicleSpec } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
+import type { Remote } from '../net/index.ts';
 import type { Cars } from './cars.ts';
 import { type Fleet, LampBit } from './fleet.ts';
 import type { Behind } from './mirror.ts';
@@ -167,11 +168,12 @@ export function drawOthers(
     around = list;
     const seen = new Set<number>(),
       hard: Solid[] = [];
-    for (const r of shown?.others ?? link?.others() ?? []) {
+    /** The kind a server's car is drawn as and where it stands; nothing for what is not drawn here. */
+    const standing = (r: Remote) => {
       // People are drawn by the life feature.
-      if (r.flags & Flag.OnFoot || r.look.kind === 'walker') continue;
+      if (r.flags & Flag.OnFoot || r.look.kind === 'walker') return;
       const kind = r.look.model.replace(/^(car|bus)-/, '');
-      if (!Object.hasOwn(VEHICLES, kind) || !fleet.info[kind]) continue;
+      if (!Object.hasOwn(VEHICLES, kind) || !fleet.info[kind]) return;
       // Left behind on foot: the server shows it as a parked car, and this client still draws it itself.
       if (
         player?.onFoot &&
@@ -179,7 +181,28 @@ export function drawOthers(
         mine &&
         Math.hypot(r.x - own.elements[12], r.z - own.elements[14]) < 1.5
       )
-        continue;
+        return;
+      // shortcut: level on a slope, the server sends no pitch; lean them when hills look wrong.
+      const car = new THREE.Matrix4().compose(
+        new THREE.Vector3(r.x, flat ? 0 : r.y - rideOf(kind as VehicleKey), r.z),
+        new THREE.Quaternion().setFromAxisAngle(up, r.yaw),
+        one,
+      );
+      const { width, height, length } = fleet.info[kind];
+      const solidBody: Solid = { id: r.id, at: car.elements, half: [width / 2, height, length / 2], speed: r.speed };
+      return { kind, car, width, height, solidBody };
+    };
+    // a replay is looked at, not run into: what one can hit is always what is there now
+    if (shown)
+      for (const r of link?.others() ?? []) {
+        const at = standing(r);
+        if (at) hard.push(at.solidBody);
+      }
+    for (const r of shown?.others ?? link?.others() ?? []) {
+      const at = standing(r);
+      if (!at) continue;
+      const { kind, car, width, height } = at;
+      if (!shown) hard.push(at.solidBody);
       let wheels = turning.get(r.id);
       if (!wheels) turning.set(r.id, (wheels = { spin: 0, yaw: r.yaw, steer: 0, open: 0 }));
       wheels.spin += (r.speed * dt) / fleet.info[kind].wheelRadius;
@@ -189,16 +212,8 @@ export function drawOthers(
       const steer = Math.abs(r.speed) > 1 && dt > 0 ? Math.atan((2.7 * turned) / (dt * r.speed)) : 0;
       wheels.steer += (Math.max(-0.6, Math.min(0.6, steer)) - wheels.steer) * Math.min(1, dt * 8);
       seen.add(r.id);
-      // shortcut: level on a slope, the server sends no pitch; lean them when hills look wrong.
-      const car = new THREE.Matrix4().compose(
-        new THREE.Vector3(r.x, flat ? 0 : r.y - rideOf(kind as VehicleKey), r.z),
-        new THREE.Quaternion().setFromAxisAngle(up, r.yaw),
-        one,
-      );
       // A number the plate cannot show (another shape, a letter it has not got) would come out as a wrong one.
       const plate = r.look.plate && isPlate(r.look.plate) ? r.look.plate : plateFor(r.id);
-      const { width, height, length } = fleet.info[kind];
-      hard.push({ id: r.id, at: car.elements, half: [width / 2, height, length / 2], speed: r.speed });
       // A traffic bus at a stop says "doors open" with both indicators at once; a player's are hazard lights.
       const stopped =
         r.look.kind === 'traffic' && !!(VEHICLES[kind as VehicleKey] as VehicleSpec).doors && (r.flags & BOTH) === BOTH;
@@ -216,10 +231,8 @@ export function drawOthers(
       if (night && flags & Flag.Lights && r.look.kind !== 'parked') lit.push({ kind, at: car, away: away(car) });
     }
     for (const id of turning.keys()) if (!seen.has(id)) turning.delete(id);
-    if (ctx.find('link')?.state === 'in') {
-      // a replay is looked at, not run into
-      if (!shown) solid.connected(hard, player?.position.x ?? 0, player?.position.z ?? 0);
-    } else {
+    if (ctx.find('link')?.state === 'in') solid.connected(hard, player?.position.x ?? 0, player?.position.z ?? 0);
+    else {
       solid.alone();
       // The painted cars are the traffic then.
       if (night) {

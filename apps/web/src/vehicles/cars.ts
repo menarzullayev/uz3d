@@ -14,7 +14,10 @@ export type CarState = Mine | Remote;
 declare module '../engine/feature.ts' {
   interface Services {
     cars: {
-      /** This frame's cars, copies that do not change later; one's own comes first. */
+      /**
+       * This frame's cars, copies that do not change later; one's own comes first. Keep them only while driving, and
+       * drop them when the car is changed: a state does not say the model, and on foot one's parked car is in both.
+       */
       states(): CarState[];
       /** Draws these instead of the live cars until called with nothing. The physics and the line go on as they were. */
       show(states?: CarState[]): void;
