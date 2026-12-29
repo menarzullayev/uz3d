@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import { BUSINESS_KINDS } from './business.ts';
+import { DAILY_CODES } from './daily.ts';
 import { EVENT_CODES } from './events.ts';
 import { FINE_KINDS } from './fines.ts';
 import { FOOD_CODES } from './food.ts';
@@ -59,6 +60,22 @@ export type PlayCommand = z.infer<typeof playCommand>;
 /** Another building round about, as offered. */
 const nearby = z.object({ id: z.string(), price: whole, metres: whole });
 export const playEvent = z.discriminatedUnion('type', [
+  // The day's three tasks: told on arrival and whenever they move. `mine` is the player's part of the shared one.
+  z.object({
+    type: z.literal('daily'),
+    day: z.number().int().nonnegative(),
+    tasks: z
+      .array(
+        z.object({
+          code: z.enum(DAILY_CODES),
+          done: z.number().int().nonnegative(),
+          of: z.number().int().positive(),
+          paid: z.boolean(),
+          mine: z.number().int().nonnegative().optional(),
+        }),
+      )
+      .length(3),
+  }),
   /** What `way` asked for: the place or friend it leads to, where that is, and the roads there. */
   z.object({
     type: z.literal('way'),

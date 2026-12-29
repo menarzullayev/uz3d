@@ -4,7 +4,7 @@
  */
 
 import { hire, openBusiness, orderSupplies, type Traded, takeTill, worked } from './business.ts';
-import { CITY, createDaily, type DailyState } from './daily.ts';
+import { type Act, type Carried, CITY, createDaily, type DailyState } from './daily.ts';
 import { boosted, eventsAt } from './events.ts';
 import {
   type Album,
@@ -155,8 +155,8 @@ export interface PlayOptions {
   keepsItems?: boolean;
   /** The store keeps the day's tasks; without that none are counted, or a restart would pay them again. */
   keepsDaily?: boolean;
-  /** What the store had counted for each mahalla today, for a restarted server. */
-  dailyTotals?: { day: number; totals: Record<string, number> };
+  /** What the store had of each mahalla today, for a restarted server. */
+  dailyTotals?: Carried;
 }
 /** A newcomer is shown the way to a first job until this level, or until one is done. */
 const NEWCOMER_LEVEL = 5;
@@ -346,6 +346,7 @@ export function createPlay(o: PlayOptions) {
     for (const place of discover(seat.album, seat.car)) {
       events.push({ type: 'found', code: place.code, x: Math.round(place.x), z: Math.round(place.z) });
       events.push(...pay(seat, foundReward(place, seat.player), now, { found: place.code }));
+      did(id, seat, { kind: 'place' }, now);
       const set = place.kind === 'gate' && gatesReward(seat.album, seat.player);
       if (set) events.push(...pay(seat, set, now, {}));
     }
@@ -364,6 +365,7 @@ export function createPlay(o: PlayOptions) {
     const first = !seat.album.photos.has(place.code);
     seat.album.photos.add(place.code);
     const paid = first ? pay(seat, photoReward(place, seat.player), now, { photo: place.code }) : [];
+    did(id, seat, { kind: 'photo' }, now);
     // The picture's own message comes after the pay, so it is what stays on the screen.
     o.send(id, [...paid, { type: 'photo', code: place.code, first }, ...(first ? [albumOf(seat)] : [])]);
   };
@@ -642,7 +644,7 @@ export function createPlay(o: PlayOptions) {
     o.send(id, [report(seat, job, now), ...(paid?.events ?? []), ...spent]);
     if (job.state === 'done') {
       together(seat, now);
-      counted(id, seat, job, now);
+      did(id, seat, { kind: job.kind, rating: job.rating, food: job.food, condition: job.condition }, now);
     }
     // A gold medal: the money is small, the colour is not sold anywhere.
     if (job.kind === 'race' && job.state === 'done' && job.rating === 3) shop.award(id, 'chempion', now);
@@ -684,31 +686,45 @@ export function createPlay(o: PlayOptions) {
     }
   };
 
-  /** Pays what the day's tasks have earned and stores them; `changed` when a count itself has moved. */
+  /** Who asks the day's tasks: what is open to them decides which they are given. */
+  const asker = (seat: Seat) => ({
+    player: seat.player,
+    mahalla: home(seat) ?? CITY,
+    newcomer: levelOf(seat.progress.xp) < FOOD.level,
+    placesLeft: PLACES.some((p) => !seat.album.found.has(p.code)),
+  });
+  /** Pays what the day's tasks have earned, stores them and tells them; `changed` when a count of theirs has moved. */
   const tasksOf = (id: number, seat: Seat, now: number, changed = false) => {
     if (!daily) return;
-    const due = daily.due(seat.player, home(seat) ?? CITY, now).map((r) => reward(book, seat.progress, r, now));
-    const rows = due.flatMap((p) => p.rows);
+    const who = asker(seat);
+    const paid = daily.due(who, now).map((r) => reward(book, seat.progress, r, now));
+    const rows = paid.flatMap((p) => p.rows);
     if (changed || rows.length) o.store?.({ player: seat.player, rows, daily: daily.state(seat.player) });
-    const events = due.flatMap((p) => p.events);
-    if (events.length) o.send(id, events);
+    o.send(id, [...paid.flatMap((p) => p.events), { type: 'daily', ...daily.view(who, now) }]);
   };
-
-  /** A finished job counts for the day's tasks; when the mahalla's is reached, its helpers who are here are paid. */
-  const counted = (id: number, seat: Seat, job: Job, now: number) => {
+  /** Counts for the day's tasks; when the mahalla's moves, the neighbours who are here hear it and may be paid. */
+  const did = (id: number, seat: Seat, act: Act, now: number) => {
     if (!daily) return;
-    const { reached } = daily.count(seat.player, home(seat) ?? CITY, job, now);
+    const { counted, shared } = daily.count(asker(seat), act, now);
+    if (!counted) return;
     tasksOf(id, seat, now, true);
-    if (reached) for (const [other, neighbour] of seats) if (other !== id) tasksOf(other, neighbour, now);
+    if (!shared) return;
+    const mahalla = daily.mahalla(seat.player);
+    for (const [other, neighbour] of seats)
+      if (other !== id && daily.mahalla(neighbour.player) === mahalla) tasksOf(other, neighbour, now);
   };
+  /** The day the players were last told the tasks of. */
+  let today: number | undefined;
 
   return {
     /** A street race's finish, as the race feature judged it; `race` is never the same for two races. */
     finished(f: { player: string; race: string; place: number; entrants: number }, now: number) {
       const money = streetPrize(f.place, f.entrants);
-      const found = money ? [...seats].find(([, seat]) => seat.player === f.player) : undefined;
+      const found = [...seats].find(([, seat]) => seat.player === f.player);
       if (!found) return;
       const [id, seat] = found;
+      did(id, seat, { kind: 'race', rating: 1 }, now);
+      if (!money) return;
       const day = tashkentDay(now);
       const before = prizes.get(f.player);
       const paid = before?.day === day ? before.paid : 0;
@@ -878,6 +894,11 @@ export function createPlay(o: PlayOptions) {
           }
         }
         week = weekOf(now);
+      }
+      if (daily && tashkentDay(now) !== today) {
+        // At midnight whoever is looking should see the new tasks.
+        if (today !== undefined) for (const [id, seat] of seats) tasksOf(id, seat, now);
+        today = tashkentDay(now);
       }
       for (const [id, seat] of seats) {
         explore(id, seat, now);
