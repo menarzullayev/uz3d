@@ -3,7 +3,6 @@
 // karnay, the surnay and the doiras, dancers, guests who clap and film, children beside them; petals and music.
 import type { Show } from '@uz3d/core/rules/shows';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Lamp } from '../engine/lamps.ts';
 import type { Particles } from '../engine/particles.ts';
 import type { Crowd, Person } from './crowd.ts';
@@ -12,6 +11,7 @@ import { holding, type Look, lookFor, PALETTE } from './looks.ts';
 import type { Action } from './motion.ts';
 import { startMusic } from './music.ts';
 import { unseen } from './pedestrians.ts';
+import { type Props, propped } from './props.ts';
 
 /** Where the wedding is: on the paved ground beside the pool, some 90 m from the street where the server puts a new
  * player. `yaw`: the way the gate faces, the yard before it, towards the road. */
@@ -110,24 +110,6 @@ export function spot(ahead: number, side: number, gate = TOYXONA) {
   return { x: gate.x + s * ahead + c * side, z: gate.z + c * ahead - s * side };
 }
 
-/** The wedding gate until art's model comes: two posts, a beam and a string of little flags. */
-function gate() {
-  const box = (w: number, h: number, d: number, x: number, y: number, hex: number) => {
-    const g = new THREE.BoxGeometry(w, h, d).translate(x, y, 0).toNonIndexed();
-    const c = new THREE.Color(hex);
-    const colour = Array.from({ length: g.getAttribute('position').count }, () => [c.r, c.g, c.b]).flat();
-    return g.setAttribute('color', new THREE.Float32BufferAttribute(colour, 3));
-  };
-  return mergeGeometries([
-    ...[-2.6, 2.6].map((x) => box(0.35, 3.6, 0.35, x, 1.8, 0xf1ead8)),
-    box(5.9, 0.5, 0.4, 0, 3.85, 0xf1ead8),
-    box(5.6, 0.12, 0.44, 0, 4.18, 0xc9a227),
-    ...Array.from({ length: 15 }, (_, i) =>
-      box(0.22, 0.28, 0.02, -2.1 + i * 0.3, 3.45, [0xc62f3c, 0xe0a12a, 0x1f8a5b, 0x2a55a8][i % 4]),
-    ),
-  ])!;
-}
-
 export interface Festive {
   tier: keyof typeof GUESTS;
   winter: boolean;
@@ -140,6 +122,8 @@ export interface Festive {
   volume?(): number;
   movers?(dt: number): Mover[];
   material?: THREE.Material;
+  /** Art's model of a thing (props.ts); without it the thing is not drawn. */
+  prop?: Props;
   /** The city's lamps (stage.lamps): a gathering hangs its own among them, for the night. */
   lamps?: { set(source: string, lamps: readonly Lamp[]): void };
 }
@@ -260,16 +244,14 @@ export function startFestive(
   scene: THREE.Scene,
   crowd: Crowding,
   camera: THREE.Camera,
-  { tier, winter, show, floor, particles, volume, movers, material, lamps }: Festive,
+  { tier, winter, show, floor, particles, volume, movers, material, prop, lamps }: Festive,
 ) {
   const music = startMusic();
   let petals: ReturnType<Particles['kind']> | undefined;
   let owed = 0;
   const arch = () => {
-    const mesh = new THREE.Mesh(
-      gate(),
-      material ?? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }),
-    );
+    const solid = material ?? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+    const mesh = propped(new THREE.Mesh(new THREE.BufferGeometry(), solid), 'gate', prop);
     mesh.rotation.y = TOYXONA.yaw;
     mesh.userData.stands = true;
     mesh.castShadow = mesh.receiveShadow = tier !== 'low';
