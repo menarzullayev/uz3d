@@ -19,18 +19,24 @@ import {
   nearRadius,
   RANGES,
   rows,
-  STANDS,
 } from './motion.ts';
 
 /** Instances per row of the per-person textures. */
 const ROW = 64;
-/** Meshes that a body must have, whoever puts them on. */
+/** Meshes that a body must have, whoever puts them on: a grown-up's body also with what a garment hides left out, and
+ * the hair also cut off under a hat. */
 const garments = (body: Body) => {
   if (body !== 'm' && body !== 'f')
     return ['kurtka', 'telpak', ...(body.startsWith('boy') ? ['doppi'] : ['skirt', 'bib'])];
-  const own = ['body', 'body_b', 'body_c', 'body_d', 'hair', 'hair_b', 'hair_c', 'hair_d', 'apron'];
-  own.push(...(body === 'm' ? ['body_e', 'hood'] : ['kamzul']));
-  return [...own, 'kurtka', 'palto', 'telpak', 'shapka', 'nimcha', 'xalat'];
+  const man = body === 'm';
+  const outfits = man ? ['', '_b', '_c', '_d', '_e'] : ['', '_b', '_c', '_d'];
+  const hides = ['', '_coat', '_jacket', '_vest', ...(man ? [] : ['_long'])];
+  return [
+    ...outfits.flatMap((o) => hides.map((h) => `body${o}${h}`)),
+    ...['', '_b', '_c', '_d'].flatMap((h) => [`hair${h}`, `hair${h}_cut`]),
+    ...(man ? ['doppi', 'chapan', 'hood'] : ['romol', 'koylak', 'kamzul']),
+    ...['apron', 'kurtka', 'palto', 'telpak', 'shapka', 'nimcha', 'xalat'],
+  ];
 };
 /** A body, its hair and three things over its clothes: a seller's do'ppi, jacket and apron in winter. */
 export const PARTS = 5;
@@ -53,6 +59,8 @@ export interface Person {
   /** The player's own body: the finest mesh whatever the crowd round it. Not on a weak phone, where its 7000
    * triangles are a fifth of a frame. */
   hero?: boolean;
+  /** How it waits: one of STANDS, so that passers-by side by side do not stand alike. */
+  stand?: Clip;
 }
 interface Slot extends Person {
   motion: Motion;
@@ -324,7 +332,7 @@ export function createCrowd(
       const bare = look.hair !== undefined && !worn.has('romol');
       const cut = worn.has('telpak') || worn.has('shapka') ? '_cut' : '';
       const own = REGIONS.map((r) => look.colours[r] ?? 0);
-      const stand = STANDS[people.size % STANDS.length];
+      const stand = at.stand ?? 'idle';
       const slot: Slot = {
         look,
         position: at.position?.clone() ?? new THREE.Vector3(),

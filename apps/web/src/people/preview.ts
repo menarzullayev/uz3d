@@ -7,6 +7,7 @@
 //   ?show=game     the car and the person on foot; hold(code, seconds) holds a key down that long, frame by frame
 //   ?show=street   the city's walkers with these bodies, as they look in the game
 //   ?tier=low|mid|high, ?people=0 to see what the city costs without them, ?frames=240 to measure.
+
 import * as THREE from 'three';
 import { createCtx } from '../engine/feature.ts';
 import { chooseTier, createStage } from '../engine/stage.ts';
@@ -15,7 +16,7 @@ import { world } from '../world/index.ts';
 import type { Person } from './crowd.ts';
 import { people } from './index.ts';
 import { guestLook, type Kind, lookFor, random, trader, WARDROBE } from './looks.ts';
-import { ACTIONS, type Action } from './motion.ts';
+import { ACTIONS, type Action, STANDS } from './motion.ts';
 
 const params = new URLSearchParams(location.search);
 const show = params.get('show') ?? 'crowd';
@@ -79,7 +80,7 @@ if (show === 'lineup' && crowd) {
   for (let i = 0; i < 20; i++) {
     const at = new THREE.Vector3(((i % 10) - 4.5) * 0.66, 0.12, i < 10 ? 0.9 : -0.9);
     const look = lookFor(i + Number(params.get('n') ?? 0), undefined, params.get('season') === 'winter');
-    crowd.add(look, { position: at, yaw: 0, speed: 0 });
+    crowd.add(look, { position: at, yaw: 0, speed: 0, stand: STANDS[i % STANDS.length] });
   }
   camera.position.set(0, 2.5, 5.2);
   camera.lookAt(0, 0.9, -0.2);

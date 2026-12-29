@@ -265,7 +265,7 @@ test('three hundred people are one mesh, each with its own place and level', () 
     crowd.add(lookFor(i), { position: new THREE.Vector3(i, 0, 0), speed: 1.2 }),
   );
   // The body, the clothing, and the hair where no scarf or hat covers it.
-  const covered = (p: (typeof people)[number]) => p.look.layers.some((l) => l.name === 'romol' || l.name === 'telpak');
+  const covered = (p: (typeof people)[number]) => p.look.layers.some((l) => l.name === 'romol');
   const hair = (p: (typeof people)[number]) => (p.look.hair !== undefined && !covered(p) ? 1 : 0);
   const parts = people.reduce((n, p) => n + 1 + p.look.layers.length + hair(p), 0);
   assert.equal(crowd.mesh.instanceCount, parts);
@@ -359,6 +359,25 @@ test('under a jacket or a waistcoat the body is drawn without what they hide', (
     const crowd = createCrowd(m, 5, 'high');
     crowd.add({ ...man, layers: [{ name, colour: 0 }] });
     assert.match(names[crowd.mesh.getGeometryIdAt(0)], new RegExp(`^m_body${man.outfit}${part}_\\d$`));
+  }
+});
+
+test('under a hat only the hair below it is drawn, and a passer-by stands as told', () => {
+  const m = model();
+  const names = [...m.geometries.keys()];
+  const crowd = createCrowd(m, 5, 'high');
+  const man = { ...lookFor(1, 'man'), layers: [{ name: 'shapka' as const, colour: 0 }] };
+  const hero = crowd.add(man, { stand: 'idle_hip' });
+  assert.match(names[crowd.mesh.getGeometryIdAt(1)], new RegExp(`^m_hair${man.hair}_cut_\\d$`));
+  assert.equal(hero.motion?.clip, 'idle_hip');
+  assert.equal(crowd.add(man, { hero: true }).motion?.clip, 'idle'); // the player and the others just stand
+});
+
+test('a people file without a variant is refused at once', () => {
+  for (const name of ['m_body_e_jacket_0', 'f_body_long_0', 'm_hair_cut_0']) {
+    const m = model();
+    m.geometries.delete(name);
+    assert.throws(() => createCrowd(m, 5, 'high'), new RegExp(name.slice(0, -2)));
   }
 });
 

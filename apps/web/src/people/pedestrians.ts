@@ -1,4 +1,5 @@
 // Draws the pedestrians near the camera, and the zebra crossings they use.
+
 import * as THREE from 'three';
 // The same code the game server runs: who is where follows from the time alone.
 import {
@@ -17,6 +18,7 @@ import { BAZAARS } from '../audio/city.ts';
 import type { Crowd, Person } from './crowd.ts';
 import { giveWay, type Mover } from './dodge.ts';
 import { type Dress, isWinter, lookBeside, lookFor } from './looks.ts';
+import { STANDS } from './motion.ts';
 
 /** Metres round the camera and most people drawn, by graphics tier. */
 export const AROUND = { low: [90, 24], mid: [150, 100], high: [230, 320] } as const;
@@ -213,7 +215,8 @@ export function startPedestrians(
         const look = w.beside
           ? lookBeside(lookFor(w.id - 1, undefined, winter, dress), w.id, winter, dress)
           : lookFor(w.id, undefined, winter, dress);
-        shown.set(id, [w, crowd.add(look, { position, yaw: at.yaw, speed: at.speed })]);
+        const stand = STANDS[w.id % STANDS.length]; // by number, so every computer sees the same
+        shown.set(id, [w, crowd.add(look, { position, yaw: at.yaw, speed: at.speed, stand })]);
       }
     }
   }
