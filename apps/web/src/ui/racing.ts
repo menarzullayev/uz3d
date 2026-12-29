@@ -102,6 +102,7 @@ export function startRacing(ctx: Ctx, lang: Lang): () => void {
     const counting = s.phase === 'grid' && left > 0 && left <= COUNT * 1000;
     say('name', t(`track.${s.track}` as Key));
     panel.toggleAttribute('data-count', counting);
+    panel.toggleAttribute('data-run', running);
 
     if (counting) say('line', String(Math.ceil(left / 1000)));
     else if (running) say('line', -left < 1500 ? t('race.go') : '');

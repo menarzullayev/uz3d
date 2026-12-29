@@ -1635,7 +1635,10 @@ body:has(> #race:not([hidden])) > #play > :not(.top, .toast) {
   z-index: 3;
   box-sizing: border-box;
   width: min(300px, calc(100% - 16px));
-  max-height: 50vh;
+  display: flex;
+  flex-direction: column;
+  /* a short screen needs all of its height for the table and the button */
+  max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - 64px);
   overflow-y: auto;
   margin: 0;
   padding: 10px 12px;
@@ -1675,7 +1678,11 @@ body:has(> #race:not([hidden])) > #play > :not(.top, .toast) {
   font: 800 1.6rem / 1.2 var(--uz-text);
 }
 
+/* the table scrolls, the button under it stays in sight */
 #race-results {
+  min-height: 0;
+  max-height: 32vh;
+  overflow-y: auto;
   margin: 8px 0 0;
   padding-left: 1.5em;
 }
@@ -1685,8 +1692,29 @@ body:has(> #race:not([hidden])) > #play > :not(.top, .toast) {
 }
 
 #race-leave {
+  flex: none;
+  align-self: flex-start;
   margin-top: 8px;
   min-height: 44px;
+}
+
+/* at 320 px the panel stays clear of the speed while racing: the track's name is left to the screen reader */
+@media (max-width: 359px) {
+  #race[data-run] {
+    padding-block: 6px;
+  }
+
+  #race[data-run] h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  #race[data-run] #race-leave {
+    margin-top: 2px;
+  }
 }
 
 .uz-tracks {
