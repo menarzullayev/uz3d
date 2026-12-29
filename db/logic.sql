@@ -539,8 +539,11 @@ grant select (id, reporter_id, target_account_id, created_at, counted_at, heard)
 -- whoever calls chooses neither.
 create function game.week_race_prizes() returns integer[] language sql immutable as
   $$ select array[150000, 100000, 70000, 30000, 30000, 30000, 30000, 30000, 30000, 30000] $$;
+-- The level a prize asks for, the same as a gift does: a throwaway account has none of it.
+create function game.week_race_level() returns integer language sql immutable as $$ select 3 $$;
 -- Pays the fastest of a finished week, once: the week's row is taken first, in the same transaction as the money.
--- The same people as the ranking shows (apps/api/src/race.ts): signed-in adults who are not banned.
+-- Of the people the ranking shows (apps/api/src/race.ts), those of that level with no suspension at any time since
+-- the week began. A day after its end, so that a cheated time of its last hour can still be acted on.
 create function game.pay_week_race(the_week date) returns integer
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
@@ -552,7 +555,7 @@ declare
   n integer := 0;
 begin
   update game.week_race set paid_at = now()
-    where week = the_week and paid_at is null and week + 7 <= today
+    where week = the_week and paid_at is null and week + 8 <= today
     returning track_id into track;
   if track is null then return 0; end if;
   for winner in
@@ -561,9 +564,10 @@ begin
     join game.player g on g.id = b.player_id
     join iam.account a on a.id = g.account_id
     where b.track_id = track and b.period = 'w:' || to_char(the_week, 'YYYY-MM-DD')
-      and a.state in ('guest', 'active')
+      and a.state in ('guest', 'active') and g.level >= game.week_race_level()
       and not exists (select from social.sanction s where s.account_id = a.id and s.revoked_at is null
-        and s.kind in ('suspension', 'permanent_ban') and s.active @> now())
+        and s.kind in ('suspension', 'permanent_ban')
+        and s.active && tstzrange(the_week::timestamp at time zone 'Asia/Tashkent', null))
       and exists (select from iam.identity i where i.account_id = a.id)
       and (a.age_mode = 'adult' or extract(year from age(today, a.birth_date)) >= 18)
     order by b.time_ms, b.updated_at

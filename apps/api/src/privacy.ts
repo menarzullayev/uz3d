@@ -400,7 +400,7 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
         .where((e) => e.or([e('expires_at', '<', days(SESSION_DAYS)), e('revoked_at', '<', days(SESSION_DAYS))]))
         .execute(),
     );
-    // last week's ranking is still shown, and its prizes may not be paid yet (race.ts); older weeks are not kept
+    // last week's ranking is still shown (race.ts), and a week whose prizes are not paid yet waits for them
     await this.step('old weekly times', () =>
       this.db.q
         .deleteFrom('game.best_time')
@@ -409,6 +409,10 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
           'period',
           '<',
           sql<string>`'w:' || to_char(date_trunc('week', now() at time zone 'Asia/Tashkent') - interval '7 days', 'YYYY-MM-DD')`,
+        )
+        .where(
+          sql<boolean>`not exists (select from game.week_race w
+            where w.paid_at is null and best_time.period = 'w:' || to_char(w.week, 'YYYY-MM-DD'))`,
         )
         .execute(),
     );

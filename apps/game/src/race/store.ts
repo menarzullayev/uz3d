@@ -64,7 +64,7 @@ export function raceStore(url: string) {
       // shortcut: a winner who is in the game sees the money on the next entry; tell the rules when players ask.
       await pool.query(
         `select game.pay_week_race(week) from game.week_race
-         where paid_at is null and week + 7 <= (now() at time zone 'Asia/Tashkent')::date`,
+         where paid_at is null and week + 8 <= (now() at time zone 'Asia/Tashkent')::date`,
       );
     },
     end: () => pool.end(),

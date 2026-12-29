@@ -85,10 +85,17 @@ test('a finish is kept with its ghost, a slower one changes nothing but its week
   }
 });
 
-test('last week’s ten fastest are paid once, whoever asks and however often', async () => {
+interface Racer {
+  born: string;
+  signedIn: boolean;
+  banned: number;
+  level: number;
+}
+
+test('a finished week’s ten fastest are paid once, whoever asks and however often', async () => {
   const track = { ...TRACK, code: 'week-a' };
   const [{ monday }] = await rows(
-    `select to_char(date_trunc('week', now() at time zone 'Asia/Tashkent') - interval '7 days', 'YYYY-MM-DD') as monday`,
+    `select to_char(date_trunc('week', now() at time zone 'Asia/Tashkent') - interval '14 days', 'YYYY-MM-DD') as monday`,
   );
   const [store, other] = [raceStore(url), raceStore(url)];
   const game = new pg.Client({ connectionString: url });
@@ -99,19 +106,25 @@ test('last week’s ten fastest are paid once, whoever asks and however often', 
     await store.week([track]);
     const [{ id }] = await rows(`select id from game.race_track where code = 'week-a'`);
     await db.query('insert into game.week_race (week, track_id) values ($1, $2)', [monday, id]);
-    const racer = async (ms: number, { born = '1990-01-01', signedIn = true, banned = false } = {}) => {
+    /** `banned`: the day of the week (0 is its Monday) a one-day suspension began on. */
+    const racer = async (
+      ms: number,
+      { born = '1990-01-01', signedIn = true, banned, level = 3 }: Partial<Racer> = {},
+    ) => {
       const who = await account();
+      await db.query('update game.player set level = $2 where account_id = $1', [who, level]);
       await db.query('update iam.account set birth_date = $2 where id = $1', [who, born]);
       if (signedIn)
         await db.query(`insert into iam.identity (account_id, provider, subject) values ($1, 'google', $2)`, [
           who,
           randomUUID(),
         ]);
-      if (banned)
+      if (banned !== undefined)
         await db.query(
           `insert into social.sanction (account_id, kind, reason, active)
-           values ($1, 'suspension', '{"uz":"x"}', tstzrange(now() - interval '1 hour', now() + interval '1 day'))`,
-          [who],
+           select $1, 'suspension', '{"uz":"x"}', tstzrange(t, t + interval '1 day')
+           from (select ($2::date + $3::int)::timestamp at time zone 'Asia/Tashkent' as t) x`,
+          [who, monday, banned],
         );
       await db.query(
         `insert into game.best_time (track_id, player_id, period, time_ms)
@@ -121,11 +134,13 @@ test('last week’s ten fastest are paid once, whoever asks and however often', 
       return who;
     };
     const fair: string[] = [];
-    for (let i = 0; i < 11; i++) fair.push(await racer(60_000 + i));
-    // faster than all of them, and never named: a guest, a teenager, somebody banned
+    // the first served a suspension that was over before the week began
+    for (let i = 0; i < 11; i++) fair.push(await racer(60_000 + i, i ? {} : { banned: -9 }));
+    // faster than all of them, and not paid: a guest, a teenager, a newcomer, somebody suspended during the week
     await racer(10_000, { signedIn: false });
     await racer(10_001, { born: `${new Date().getFullYear() - 14}-01-01` });
-    await racer(10_002, { banned: true });
+    await racer(10_002, { level: 2 });
+    await racer(10_003, { banned: 2 });
     const paid = () =>
       rows(
         `select p.account_id as who, e.delta::int as delta from game.wallet_entry e

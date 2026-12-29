@@ -79,7 +79,9 @@ export class RaceController {
       ...(before && {
         last: {
           track: before.track,
+          // as the payment asks (db/logic.sql, pay_week_race)
           list: await this.times(before.track, `w:${before.monday}`)
+            .where(sql<boolean>`g.level >= game.week_race_level()`)
             .where(shown)
             .where(apart(s.account))
             .select(['pr.display_name as name', 'b.time_ms as ms'])
