@@ -44,7 +44,7 @@ export const PLANS: Record<string, Record<Look, Plan>> = {
         { of: ['#3b6f9f'], colour: '#8ff4ff', power: 2.6, wave: true },
         { of: ['#c4433a', '#c9ced4'], colour: '#3ad8ff', power: 2.2, wave: true },
       ],
-      wave: '#c04bff',
+      wave: '#ffbe45',
       ring: { colour: '#4f86ff', radius: 62, count: 18 },
     },
   },
@@ -63,7 +63,7 @@ export const PLANS: Record<string, Record<Look, Plan>> = {
     c: {
       wash: { colour: '#ffac55', to: 18, power: 0.4 },
       glow: [{ of: ['#2f9ea6', '#63b9b4'], colour: '#14c4b4', power: 0.6, wave: true }],
-      wave: '#3b4dff',
+      wave: '#1e6ee8',
       ring: { colour: '#3fd2c4', radius: 52, count: 20 },
     },
   },
@@ -86,14 +86,14 @@ export const PLANS: Record<string, Record<Look, Plan>> = {
       ring: { colour: '#35c46a', radius: 105, count: 28 },
     },
     c: {
-      wash: { colour: '#7d5cff', to: 40, power: 0.5 },
+      wash: { colour: '#2a7fd8', to: 40, power: 0.5 },
       glow: [
         { of: ['#e8eaec'], colour: '#1d8bff', power: 1.1, wave: true },
         { of: ['#33597d'], colour: '#123a8c', power: 1, wave: true },
         { of: ['#2f7fc1'], colour: '#40e0ff', power: 2.8, wave: true },
       ],
-      wave: '#ff3fa4',
-      ring: { colour: '#8a63ff', radius: 105, count: 28 },
+      wave: '#ffbe45',
+      ring: { colour: '#2fb8e0', radius: 105, count: 28 },
     },
   },
 };
