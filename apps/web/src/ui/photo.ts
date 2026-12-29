@@ -211,7 +211,7 @@ export function openPhoto(ctx: Ctx, lang: Lang): void {
 }
 
 /** The game's name in the corner, over its stripe. */
-function sign(canvas: HTMLCanvasElement, name: string): void {
+export function sign(canvas: HTMLCanvasElement, name: string): void {
   const g = canvas.getContext('2d')!;
   const size = Math.round(Math.min(canvas.width, canvas.height) * 0.06);
   const [x, y] = [canvas.width - size * 0.6, canvas.height - size * 0.8];
@@ -231,8 +231,8 @@ function sign(canvas: HTMLCanvasElement, name: string): void {
 }
 
 /** The phone's share sheet where there is one, a file otherwise. */
-async function keep(blob: Blob): Promise<void> {
-  const file = new File([blob], 'uzlife.jpg', { type: blob.type });
+export async function keep(blob: Blob, name = 'uzlife.jpg'): Promise<void> {
+  const file = new File([blob], name, { type: blob.type });
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file] });
