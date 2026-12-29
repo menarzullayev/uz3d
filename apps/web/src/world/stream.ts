@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { readCity } from '../engine/city.ts';
+// `director` is declared there
+import type {} from '../engine/director.ts';
 import type { Ctx } from '../engine/feature.ts';
 import { groundMaterial, roadMaterial } from './asphalt.ts';
 import { facadeMaterial } from './facades.ts';
@@ -164,6 +166,11 @@ export async function startStreaming(ctx: Ctx) {
   }
 
   const ahead = new THREE.Vector3();
+  /** A weak device flies over a coarser city: the fine tiles passed in a second would only be downloaded. */
+  const over = (up: number) => Math.max(0, up) * (quality.tier === 'low' ? 2.5 : 1);
+  /** Where a film will take the camera, and what of it is still to come. */
+  let soon: Parameters<NonNullable<World['ahead']>>[0];
+  let later = 0;
   function refresh() {
     camera.getWorldDirection(ahead).setY(0).normalize();
     const view: View = {
@@ -173,9 +180,16 @@ export async function startStreaming(ctx: Ctx) {
       dz: ahead.z,
       far: quality.far,
       detail,
+      up: over(camera.position.y - ctx.stage.floor),
     };
     const next = plan(view, exists, (key) => loaded.has(key), shown);
-    wanted = next.load;
+    const then = soon && plan({ ...view, ...soon, up: over(soon.up) }, exists, (key) => loaded.has(key));
+    // What it will see first comes before the far parts of what one sees now. Far away nobody sees one missing.
+    const missing = (t: TileId) => !loaded.has(tileKey(t)) && !resting(tileKey(t));
+    const opening = then?.load.filter((t) => distance(t, soon!.x, soon!.z) < 900 && missing(t)) ?? [];
+    later = opening.length;
+    const near = (t: TileId) => distance(t, view.x, view.z) < NEAR;
+    wanted = then ? [...next.load.filter(near), ...opening, ...next.load, ...then.load] : next.load;
     shown = new Set(next.show.map(tileKey));
     for (const [key, tile] of loaded) {
       tile.group.visible = shown.has(key);
@@ -183,7 +197,7 @@ export async function startStreaming(ctx: Ctx) {
     }
     for (const key of evict(
       [...loaded].map(([key, t]) => [key, t.bytes, t.used]),
-      new Set([...shown, ...next.keep]),
+      new Set([...shown, ...next.keep, ...(then?.keep ?? [])]),
       budget,
     ))
       unload(key);
@@ -232,6 +246,11 @@ export async function startStreaming(ctx: Ctx) {
     await settle(x, z);
     city.stats.tiles = loaded.size;
   };
+  city.ahead = (at) => {
+    soon = at;
+    refresh();
+    return () => later;
+  };
   ctx.provide('world', city);
   city.stats.tiles = loaded.size;
   // The cars, people and landmarks of the first picture are still to come: the far tiles and the trees leave them the line.
@@ -251,7 +270,8 @@ export async function startStreaming(ctx: Ctx) {
 
   let since = 0;
   return (dt: number) => {
-    uploads.step();
+    // Behind the menu and the curtain before a film a held frame is not seen, and the film waits for its first picture.
+    uploads.step(soon && !ctx.find('director')?.busy ? 6 : 1);
     trees?.(dt);
     signs?.();
     metro?.();

@@ -8,6 +8,7 @@
 //   ?show=street   the city's walkers with these bodies, as they look in the game
 //   ?tier=low|mid|high, ?people=0 to see what the city costs without them, ?frames=240 to measure.
 import * as THREE from 'three';
+import { startEffects } from '../engine/effects.ts';
 import { createCtx } from '../engine/feature.ts';
 import { chooseTier, createStage } from '../engine/stage.ts';
 import { vehicles } from '../vehicles/index.ts';
@@ -23,6 +24,7 @@ if (show !== 'street' && show !== 'game') params.set('walkers', '0');
 if (show !== 'game') params.set('still', '');
 const stage = createStage(document.getElementById('view') as HTMLCanvasElement, chooseTier(params));
 const ctx = createCtx(stage, params);
+const effects = startEffects(ctx);
 const on = params.get('people') !== '0';
 const features = show === 'game' ? [world, vehicles, people] : on ? [world, people] : [world];
 for (const f of features) await f.start(ctx);
@@ -136,6 +138,7 @@ const frame = (dt: number) => {
     if (p.position.z < -depth) p.position.z += depth;
   }
   for (const f of features) f.update?.(dt, ctx);
+  effects.frame(dt);
   stage.render();
 };
 let last = 0;

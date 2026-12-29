@@ -14,6 +14,8 @@ export interface View {
   far: number;
   /** A tile is split into four while it is closer than its side times this. */
   detail: number;
+  /** How high above the ground it is, metres: from up there everything is farther away. */
+  up?: number;
 }
 
 /** From a point to the nearest point of the tile. */
@@ -25,7 +27,8 @@ export function distance(t: TileId, x: number, z: number): number {
 const children = (t: TileId): TileId[] =>
   [0, 1, 2, 3].map((i) => ({ level: t.level - 1, ix: t.ix * 2 + (i % 2), iz: t.iz * 2 + (i >> 1) }));
 
-const split = (t: TileId, view: View) => t.level > 0 && distance(t, view.x, view.z) < TILE * 2 ** t.level * view.detail;
+const split = (t: TileId, view: View) =>
+  t.level > 0 && Math.hypot(distance(t, view.x, view.z), view.up ?? 0) < TILE * 2 ** t.level * view.detail;
 
 function roots(view: View): TileId[] {
   const level = LEVELS - 1;
