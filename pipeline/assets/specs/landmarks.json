@@ -2136,5 +2136,43 @@
         "date": "2026-12-28"
       }
     ]
+  },
+  "lm-fountain": {
+    "kind": "landmark",
+    "name": {
+      "uz": "Toşkent City favvorasi",
+      "ru": "Фонтан Tashkent City",
+      "en": "Tashkent City dancing fountain"
+    },
+    "make": "lake-fountain",
+    "budget": [3000, 600],
+    "texture": 256,
+    "at": [-2589, -533],
+    "heading": 0,
+    "ground": -1.55,
+    "replaces": [
+      "o56c7c355-9ad7-488c-a0a8-559a1236a2a3",
+      "o5651537c-b332-4475-b369-696df6f7e764",
+      "o6aec471b-fdc2-4b3a-9531-1ea5a43cfd32",
+      "o59496042-d1a0-416d-8a1b-9efeb45d31b0",
+      "oad996119-8997-4553-9529-83c24ba341b8",
+      "o3fa1b204-e0c6-4996-8bb7-078cbb49429d",
+      "o454d2520-f052-4573-9694-cbcae41a1da4",
+      "oa6822ea5-1ce8-4a13-8c2c-bc58c4bacf7e",
+      "o3fc0c4a1-9668-4918-ad61-0d02c0025ae7",
+      "o58f39a6a-3ac1-4ddf-9400-0ebf0af61ac8",
+      "o83330bed-b992-4f93-ae7e-f25531a7606e",
+      "o29a7c2c8-020d-4e9b-9ff9-0388c89ecede",
+      "o5f34d9b7-f37e-4b49-810b-9542e2911745",
+      "o3e5ab75b-d5c5-4745-ad17-35574d8e75ae",
+      "ocddec682-5f46-495c-a4e0-8a2f5d4bfe5f"
+    ],
+    "source": [
+      {
+        "title": "Lake fountain (own model, pipeline/assets/make/lake-fountain.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-29"
+      }
+    ]
   }
 }
