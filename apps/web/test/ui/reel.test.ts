@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { kinds, size } from '../../src/ui/clip.ts';
-import { at, createReel, createStreetCamera, LONG, type Moment, mayShow, span, view } from '../../src/ui/reel.ts';
+import {
+  at,
+  canRecord,
+  createReel,
+  createStreetCamera,
+  LONG,
+  type Moment,
+  mayShow,
+  span,
+  view,
+} from '../../src/ui/reel.ts';
 import type { CarState, Mine } from '../../src/vehicles/cars.ts';
 
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, `${a} is not ${b}`);
@@ -98,4 +108,16 @@ test("the street camera keeps to the middle of the road, ahead of the car on the
 test('a video with sound asks for a sound codec, one without does not', () => {
   assert.match(kinds(true)[0]!, /mp4a/);
   assert.ok(kinds(false).every((k) => !/mp4a|opus/.test(k)));
+});
+
+test('the clip is offered only where a video can be written and a canvas filmed', () => {
+  assert.equal(canRecord(), false);
+  Object.assign(globalThis, { MediaRecorder: class {}, HTMLCanvasElement: class {} });
+  assert.equal(canRecord(), false);
+  Object.assign(globalThis, {
+    HTMLCanvasElement: class {
+      captureStream() {}
+    },
+  });
+  assert.equal(canRecord(), true);
 });

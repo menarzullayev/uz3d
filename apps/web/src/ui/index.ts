@@ -11,7 +11,7 @@ import { memory, type Neighbour, nearby } from './near.ts';
 import { openOnce } from './open.ts';
 import { phoneStore } from './phone.ts';
 import { startRacing } from './racing.ts';
-import { createReel, type Moment, mayShow, SHORT, span } from './reel.ts';
+import { canRecord, createReel, type Moment, mayShow, SHORT, span } from './reel.ts';
 import { LANG_KEY, read, SHAKE_KEY, setShake, TIER_KEY, withTier, write } from './settings.ts';
 import { createShowNote } from './show-note.ts';
 import { notices } from './stopped.ts';
@@ -343,7 +343,7 @@ const ui: Feature = {
             ctx.find('director') &&
               ctx.find('player') &&
               (() => void import('./photo.ts').then((m) => m.openPhoto(ctx, lang))),
-            ctx.find('director') && ctx.find('cars') && typeof MediaRecorder === 'function' ? askClip : undefined,
+            ctx.find('director') && ctx.find('cars') && canRecord() ? askClip : undefined,
           ),
       );
     const button = document.getElementById('menu')!;

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
 import { isMine } from '../vehicles/cars.ts';
 import { keep, sign } from './photo.ts';
-import { at, createStreetCamera, type Moment, span, view } from './reel.ts';
+import { at, canRecord, createStreetCamera, type Moment, span, view } from './reel.ts';
 import type { Street } from './roads.ts';
 
 /** The kinds of video this browser may write, with sound or without, the most widely read first. */
@@ -16,9 +16,6 @@ export const kinds = (sound: boolean): string[] => [
   `video/webm;codecs=vp9${sound ? ',opus' : ''}`,
   'video/webm',
 ];
-
-export const canRecord = (): boolean =>
-  typeof MediaRecorder === 'function' && 'captureStream' in HTMLCanvasElement.prototype;
 
 /** The video's size for a screen drawn `width` x `height`: its short side 720 on a phone, up to 1080 else. */
 export function size(width: number, height: number, phone: boolean): [number, number] {
@@ -66,6 +63,7 @@ export function openClip(ctx: Ctx, lang: Lang, moments: Moment[], roads: () => I
   const mime = kinds(tape !== undefined).find((k) => MediaRecorder.isTypeSupported(k));
   // the speed of the frame before, for whether the pedal was down
   let was = 0;
+  let stream: MediaStream | undefined;
   let recorder: MediaRecorder | undefined;
   const chunks: Blob[] = [];
   let url: string | undefined;
@@ -142,7 +140,7 @@ export function openClip(ctx: Ctx, lang: Lang, moments: Moment[], roads: () => I
   };
 
   try {
-    const stream = frame.captureStream(30);
+    stream = frame.captureStream(30);
     for (const track of tape?.stream.getAudioTracks() ?? []) stream.addTrack(track);
     recorder = new MediaRecorder(stream, {
       ...(mime ? { mimeType: mime } : {}),
@@ -165,6 +163,7 @@ export function openClip(ctx: Ctx, lang: Lang, moments: Moment[], roads: () => I
   const stop = button('clip.stop', () => dialog.close());
   dialog.addEventListener('close', () => {
     end();
+    for (const track of stream?.getTracks() ?? []) track.stop();
     document.removeEventListener('visibilitychange', away);
     if (url) URL.revokeObjectURL(url);
     dialog.remove();

@@ -12,6 +12,12 @@ export const SHORT = 3000;
 /** Above this, metres a second, the car is on its way; a clip does not end in a slower tail (10 km/h). */
 const MOVING = 10 / 3.6;
 
+/** A video can be written here: without both there is no clip to offer. */
+export const canRecord = (): boolean =>
+  typeof MediaRecorder === 'function' &&
+  typeof HTMLCanvasElement === 'function' &&
+  'captureStream' in HTMLCanvasElement.prototype;
+
 export interface Moment {
   t: number;
   states: CarState[];
