@@ -10,6 +10,11 @@ import { startStreaming } from './stream.ts';
 declare module '../engine/feature.ts' {
   interface Services {
     world: World;
+    /**
+     * Provided before the start by whoever knows where the player will stand only later (the server says): the city then
+     * fetches no tile until `world.settled(x, z)` is called. Without it the first picture is the middle of the city.
+     */
+    settleLater: true;
   }
 }
 

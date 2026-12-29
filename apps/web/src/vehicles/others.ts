@@ -12,7 +12,6 @@ import type { Solid, solidCars } from './solid.ts';
 const RED = new THREE.Color(0xff1a12),
   DIM = new THREE.Color(0x7a0d08),
   AMBER = new THREE.Color(0xffa018),
-  WARM = new THREE.Color(0xfff2c8),
   INSIDE = new THREE.Color(0x6b5f4e),
   INSIDE_LIT = new THREE.Color(0xd9b979),
   POLE = new THREE.Color(0xf2bb05),
@@ -107,7 +106,6 @@ export function drawOthers(ctx: Ctx, fleet: Fleet, solid: ReturnType<typeof soli
       // The car looks along +z, so its left is +x.
       if (!drawn && flags & Flag.Brake) put(side, -1, 0.5, RED);
       else if (!drawn && flags & Flag.Lights) put(side, -1, 0.5, DIM);
-      if (flags & Flag.Lights) put(side, 1, 0.42, WARM);
       if (blink && flags & (side > 0 ? Flag.Left : Flag.Right)) {
         if (!drawn) put(side, -1, 0.42, AMBER);
         put(side, 1, 0.5, AMBER);
