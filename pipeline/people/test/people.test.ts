@@ -33,11 +33,11 @@ const CLIPS = {
   f_idle: span(340, 120, 0),
   ...Object.fromEntries(
     ['m', 'f'].flatMap((body, b) =>
-      'idle_back idle_hip jog run phonestand wave talk bow door sitdown sit standup getin drive getout jump dance sitground onground riseground'
+      'idle_back idle_hip jog run phonestand wave talk bow door sitdown sit standup getin drive getout jump dance sitground onground riseground karnay surnay doira clap stir kite film lookup'
         .split(' ')
         .map((clip, i) => [
           `${body}_${clip}`,
-          span(500 + b * 900 + i * 50, 30, clip === 'jog' ? 1.9 : clip === 'run' ? 3.8 : 0),
+          span(500 + b * 700 + i * 30, 30, clip === 'jog' ? 1.9 : clip === 'run' ? 3.8 : 0),
         ]),
     ),
   ),
@@ -233,6 +233,11 @@ function model(): Model {
     'm_doppi',
     'm_chapan',
     'm_hood',
+    'm_karnay',
+    'm_surnay',
+    'm_doira',
+    'm_telefon',
+    'f_telefon',
     'm_apron',
     'f_apron',
     'f_romol',

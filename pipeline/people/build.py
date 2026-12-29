@@ -1,4 +1,4 @@
-"""Builds aktivlar/people/people-5.glb (bodies, clothing layers, baked bone animations) from two rigged source models.
+"""Builds aktivlar/people/people-6.glb (bodies, clothing layers, baked bone animations) from two rigged source models.
 
   python tools/gpu.py "life: people" -- blender -b --factory-startup -P pipeline/people/build.py
 
@@ -6,8 +6,8 @@ Sources (aktivlar/source/people, fetched with pipeline/assets/sketchfab.py, see 
 skeleton and one colour palette. Output space is glTF: x left, y up, z forward, metres, feet on y = 0.
 
 The grown-ups come from mh.py (MakeHuman: faces, fingers, hair, textured clothes); these models give their
-skeleton and movements, and the children's bodies. Every vertex has a place in one picture atlas (people-5.ktx2);
-people-5-low.* is the lighter pair for a weak phone.
+skeleton and movements, and the children's bodies. Every vertex has a place in one picture atlas (people-6.ktx2);
+people-6-low.* is the lighter pair for a weak phone.
 
 A vertex colour is either a fixed colour (region 0) or, for skin, hair, top, bottom and shoes, the values
 (shade, stripe coordinate, pattern, region): the game multiplies the shade with the colour of each person, so one mesh
@@ -33,7 +33,7 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import children  # noqa: E402
 import mh  # noqa: E402
-from poses import Rig, actions, in_step, retarget, stands  # noqa: E402
+from poses import Rig, actions, doira_at, in_step, mouth, retarget, stands  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 # Per body: the mesh comes from the first file, every file gives one clip.
@@ -644,6 +644,57 @@ def sumka(source, lod):
     return out
 
 
+def pipe(bone, start, along, rings, sides, colour, cap=False):
+    """A round thing about a line: rings of (distance along it, radius). `colour` is kept as it is."""
+    along = along.normalized()
+    u = along.orthogonal().normalized()
+    v = along.cross(u)
+    fixed = (*colour, REGIONS['keep'])
+
+    def at(d, r, i):
+        a = 2 * math.pi * i / sides
+        n = u * math.cos(a) + v * math.sin(a)
+        return (start + along * d + n * r, {bone: 1.0}, n)
+
+    out = []
+    for (d0, r0), (d1, r1) in zip(rings, rings[1:]):
+        for i in range(sides):
+            out += quad(at(d0, r0, i), at(d0, r0, i + 1), at(d1, r1, i + 1), at(d1, r1, i), fixed)
+    if cap:
+        for (d, r), out_ in ((rings[0], -along), (rings[-1], along)):
+            middle = (start + along * d, {bone: 1.0}, out_)
+            rim = [(*at(d, r, i)[:2], out_) for i in range(sides + 1)]
+            for p, q in zip(rim, rim[1:]):
+                out += quad(middle, *((p, q) if out_ == along else (q, p)), middle, fixed)
+    return out
+
+
+def carried(source, lod, arts):
+    """What a musician or somebody filming holds, round the same points the hands are posed to (poses.py festive).
+    `arts`: team art's instruments, as instruments.mjs gives them: two levels of detail each, pointing along +z."""
+    lips = mouth(source)
+
+    def placed(name, bone, to, along):
+        turn = Vector((0, 0, 1)).rotation_difference(along.normalized()).to_matrix()
+        out = []
+        for triangle in arts[name][min(lod, 1)]:
+            corners = []
+            for c in triangle:
+                # The game reads a kept colour as seen on a screen, art's files hold it as light.
+                shade = tuple(round(255 * max(0.0, min(1.0, v)) ** (1 / 2.2)) for v in c[6:9])
+                corners.append((to + turn @ Vector(c[0:3]), {bone: 1.0}, turn @ Vector(c[3:6]),
+                                (*shade, REGIONS['keep'])))
+            out.append([(at, normal, colour, weights) for at, weights, normal, colour in corners])
+        return out
+
+    screen = lips + Vector((0, 0.03, 0.27))
+    phone = pipe('bip Head', screen - Vector((0.075, 0, 0)), Vector((1, 0, 0)), [(0, 0.042), (0.15, 0.042)], 4,
+                 (28, 28, 32), cap=True)
+    return dict(karnay=placed('karnay', 'bip Head', lips, Vector((0, 0.45, 1))),
+                surnay=placed('surnay', 'bip Head', lips, Vector((0, -0.5, 1))),
+                doira=placed('doira', 'bip Spine1', doira_at(source), Vector((0, 0, 1))), telefon=phone)
+
+
 def knee_skirt(source, lod):
     """A girl's plain skirt, to the knee; a child has no waist to draw it in at."""
     return skirt(source, SKIRT_SEGMENTS[lod], source.head['bip Spine'].y + 0.05, source.head['bip L Calf'].y - 0.02,
@@ -818,6 +869,9 @@ def main():
     heads = {body: Source(body, src / files['walk'] / f"{files['walk']}.glb").head for body, files in SOURCES.items()}
     people, atlas = mh.build(assets / 'data', heads, REGIONS)
     packed = lambda soup_, keep=None: pack(soup_, atlas.white, keep)
+    subprocess.run(['node', str(REPO / 'pipeline' / 'people' / 'instruments.mjs'), str(assets_dir()),
+                    str(out / 'instruments.json')], check=True)
+    arts = json.loads((out / 'instruments.json').read_text(encoding='utf-8'))
     for body, files in SOURCES.items():
         path_of = lambda folder: src / folder / f'{folder}.glb'
         folders = list(files.values()) + ([SOURCES['m'][n] for n in BORROWED] if body == 'f' else [])
@@ -862,6 +916,9 @@ def main():
         # Waiting is ours: the source has one way of it, hands held in front.
         done |= {name: (frames, 0) for name, frames in stands(new, FPS).items()}
         done |= {name: (frames, 0) for name, frames in actions(new, standing, FPS).items()}
+        if body == 'f':
+            # The band are men: a woman's frames of their playing would be downloaded and never seen.
+            done |= dict.fromkeys(('karnay', 'surnay', 'doira'), done['idle'])
         for lod in range(3):
             for name, lods in person['outfits'].items():
                 soup_ = lods[lod]
@@ -899,6 +956,8 @@ def main():
                            shapka=hat(theirs_, person['bare'][lod], CAP_SEGMENTS[lod], knit=True),
                            nimcha=vest(theirs_, soup_, lod), xalat=whitecoat(theirs_, soup_, lod),
                            apron=apron(theirs_, soup_, lod), sumka=sumka(theirs_, lod))
+            things = carried(theirs_, lod, arts)
+            layers |= things if body == 'm' else dict(telefon=things['telefon'])
             for layer, g in layers.items():
                 meshes[f'{body}_{layer}_{lod}'] = packed(g)
         finest = person['outfits'][''][0] + person['hair'][''][0]
@@ -906,9 +965,12 @@ def main():
         xs = [sum(((standing[INDEX[b]] @ c[0]) * (w / sum(c[3].values())) for b, w in c[3].items()), Vector())
               for t in finest for c in t]  # measured standing, not in the T pose
         size[body] = [round(max(p[i] for p in xs) - min(p[i] for p in xs), 2) for i in (2, 0, 1)]
+        at = {}  # the same frames under two names lie once
         for name, (frames, v) in done.items():
-            clips[f'{body}_{name}'] = dict(start=len(rows), frames=len(frames), speed=round(v, 3))
-            rows += frames
+            if id(frames) not in at:
+                at[id(frames)] = len(rows)
+                rows += frames
+            clips[f'{body}_{name}'] = dict(start=at[id(frames)], frames=len(frames), speed=round(v, 3))
         print(f'{body}: ' + ', '.join(f"{k} {len(f)} frames {v:.2f} m/s" for k, (f, v) in done.items()))
         print(f'{body}: triangles ' +
               ', '.join(f"{k[2:]} {len(m['index']) // 3}" for k, m in meshes.items() if k.startswith(body)))
@@ -920,12 +982,15 @@ def main():
         clips[name] = dict(start=len(rows) + start, frames=frames, speed=v)
     rows += their_rows
     # Three texels of RGBA half floats per bone: the three rows of its 3x4 matrix.
-    assert len(rows) <= 4096, f'{len(rows)} animation rows do not fit a texture every phone can read'
+    assert len(rows) <= 2 * 4096, f'{len(rows)} animation rows do not fit a texture every phone can read'
     atlas.save(assets / 'atlas.png')
 
     def written(name, meshes, rows, clips, fps, scale):
         path, picture = out / f'{name}.glb', out / f'{name}.ktx2'
-        extras = dict(version=1, fps=fps, bones=len(BONES), width=64, rows=len(rows), clips=clips)
+        # A phone reads at most 4096 lines: past that two frames lie side by side (crowd.ts boneAt).
+        abreast = 1 if len(rows) <= 4096 else 2
+        rows = rows + rows[-1:] * (-len(rows) % abreast)
+        extras = dict(version=1, fps=fps, bones=len(BONES), width=64 * abreast, rows=len(rows) // abreast, clips=clips)
         write_glb(path, meshes, texels(rows), extras)
         subprocess.run(['node', str(REPO / 'pipeline' / 'people' / 'atlas.mjs'), str(assets / 'atlas.png'),
                         str(picture), str(scale)], check=True)
@@ -933,8 +998,8 @@ def main():
         return path, picture
 
     # A new number with every change: the game in use goes on reading the file its registry names.
-    full = written('people-5', meshes, rows, clips, FPS, 1)
-    weak = written('people-5-low', *light(meshes, rows, clips), FPS / 2, 0.5)
+    full = written('people-6', meshes, rows, clips, FPS, 1)
+    weak = written('people-6-low', *light(meshes, rows, clips), FPS / 2, 0.5)
     makehuman = dict(nomi='MakeHuman system assets', muallif='MakeHuman community',
                      havola='https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html')
     registry(dict(low=weak, mid=full, high=full), {body: [*list_, makehuman] for body, list_ in manba.items()},

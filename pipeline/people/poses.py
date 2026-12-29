@@ -264,4 +264,92 @@ def actions(rig, standing, fps):
 
     return dict(jump=jump, sitdown=sitdown, sit=sit, standup=sitdown[::-1], talk=talk, bow=bow, door=door,
                 getin=getin, drive=drive, getout=getin[::-1], dance=dance, sitground=sitground, onground=onground,
-                riseground=sitground[::-1])
+                riseground=sitground[::-1], **festive(rig, stand, fps))
+
+
+def mouth(rig):
+    """Where the lips are on the body as bound: what is blown or held before the face is modelled from here."""
+    return rig.head['bip Head'] + V(0, 0.045, 0.105)
+
+
+def festive(rig, stand, fps):
+    """Playing the karnay, the surnay and the doira, clapping, stirring sumalak, flying a kite, filming with the phone
+    and looking up. The instruments are built in build.py round the same points; loops are short, every frame is
+    downloaded."""
+    lips = mouth(rig)
+
+    def key(base=stand, **change):
+        return {**base, **change}
+
+    def near(side, point):
+        """The point, or as near to it as the arm reaches."""
+        shoulder, elbow, hand = (rig.head[f'bip {side} {b}'] for b in ('UpperArm', 'Forearm', 'Hand'))
+        arm = (elbow - shoulder).length + (hand - elbow).length
+        away = point - shoulder
+        return shoulder + away * min(1.0, arm * 0.97 / away.length)
+
+    def held(bone, right, left, **change):
+        """A pose with the hands at two points that move with a bone, given as they lie on the body as bound."""
+        k = key(**change)
+        m = rig.pose(k)[rig.index[bone]]
+        return {**k, 'hand_R': near('R', m @ right), 'hand_L': near('L', m @ left)}
+
+    def loop(seconds, poses):
+        step = seconds / len(poses)
+        return animate(rig, [(i * step, p) for i, p in enumerate(poses)] + [(seconds, poses[0])], fps, loop=True)
+
+    wide = dict(elbow_R=V(-1, -0.7, 0.1), elbow_L=V(1, -0.7, 0.1))
+    bob = lambda dx, dy=0.0: stand['hips'] + V(dx, dy, 0)
+
+    # The karnay: a long pipe up and forward, swung from side to side.
+    up = V(0, 0.45, 1).normalized()
+    karnay = loop(1.2, [held('bip Head', lips + up * 0.1 + V(-0.035, 0, 0), lips + up * 0.3 + V(0.035, 0, 0),
+                             look=side, lean=-7.0, nod=-8.0, hips=bob(side / 500), **wide) for side in (-30.0, 30.0)])
+    # The surnay: a short pipe forward and down, the fingers of both hands on it, the player bouncing.
+    down = V(0, -0.5, 1).normalized()
+    surnay = loop(1.2, [held('bip Head', lips + down * 0.14 + V(-0.035, 0, 0), lips + down * 0.27 + V(0.035, 0, 0),
+                             look=side, nod=nod, hips=bob(side / 400, dip), **wide)
+                        for side, nod, dip in ((-9.0, -4.0, -0.02), (0.0, 5.0, 0.0), (9.0, -4.0, -0.02),
+                                               (0.0, 5.0, 0.0))])
+    # The doira: held by its left rim before the chest, struck with the right hand. The bar is 1.2 s with strokes at
+    # 0, 0.4, 0.6 and 0.8 s: the game's music strikes at the same moments (apps/web/src/people/music.ts).
+    drum = doira_at(rig)
+    hit = drum + V(-0.07, -0.02, 0.05)
+    off = drum + V(-0.17, 0.02, 0.17)
+    rim = drum + V(0.2, -0.05, 0.0)
+    strike = lambda right, nod: held('bip Spine1', right, rim, nod=nod, look=6.0, **wide)
+    doira = animate(rig, [(t, strike(p, n)) for t, p, n in (
+        (0.0, hit, 6.0), (0.2, off, -2.0), (0.4, hit, 5.0), (0.5, off, 0.0), (0.6, hit, 5.0), (0.7, off, 0.0),
+        (0.8, hit, 6.0), (1.0, off, -2.0), (1.2, hit, 6.0))], fps, loop=True)
+
+    chest = rig.head['bip Spine1']
+    before = V(0, chest.y + 0.08, 0.3)
+    apart = lambda w: key(hand_R=near('R', before + V(-w, 0, 0)), hand_L=near('L', before + V(w, 0, 0)),
+                          elbow_R=V(-1, -1, -0.2), elbow_L=V(1, -1, -0.2), nod=3.0 if w < 0.1 else 0.0)
+    clap = loop(0.6, [apart(0.035), apart(0.14)])
+
+    # Sumalak: a long paddle in both hands, the hands going round before the waist (the game turns the paddle by the
+    # same circle: STIR in apps/web/src/people/festive.ts).
+    waist = rig.head['bip Pelvis'].y
+    stir = loop(2.0, [key(lean=22.0, nod=12.0, hips=bob(x * 0.4, -0.03),
+                          hand_R=near('R', V(-0.06 + x, waist + 0.16, 0.38 + z)),
+                          hand_L=near('L', V(0.05 + x, waist + 0.04, 0.36 + z)),
+                          elbow_R=V(-1, -0.6, -0.5), elbow_L=V(1, -0.6, -0.5))
+                      for x, z in ((0.14, 0.0), (0.0, 0.12), (-0.14, 0.0), (0.0, -0.08))])
+
+    top = rig.head['bip Head'].y
+    kite = loop(1.2, [key(hand_R=near('R', V(-0.2, top + y, 0.3)), hand_L=near('L', V(0.02, chest.y + y, 0.3)),
+                          elbow_R=V(-1, -0.4, -0.2), elbow_L=V(1, -0.8, -0.2), nod=-26.0, look=look, lean=-5.0)
+                      for y, look in ((0.18, -8.0), (0.08, 0.0), (0.2, 8.0), (0.06, 0.0))])
+
+    screen = lips + V(0, 0.03, 0.27)
+    # One holds still to film: one frame is enough.
+    film = [rig.pose(held('bip Head', screen + V(-0.075, -0.03, 0), screen + V(0.075, -0.03, 0), nod=-20.0, **wide))]
+    lookup = [rig.pose(key(nod=-32.0, lean=-4.0))]
+
+    return dict(karnay=karnay, surnay=surnay, doira=doira, clap=clap, stir=stir, kite=kite, film=film, lookup=lookup)
+
+
+def doira_at(rig):
+    """The middle of the doira's skin on the body as bound."""
+    return rig.head['bip Spine1'] + V(0.05, 0.08, 0.32)

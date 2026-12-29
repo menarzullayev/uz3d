@@ -1,0 +1,222 @@
+// The city's festivals as people. A wedding before the gate of a wedding hall, when the city's shows say so
+// (packages/core/src/rules/shows.ts, by the clock everybody shares): the couple, the karnay, the surnay and the doiras,
+// dancers, guests who clap and film, children beside them; petals over the couple and the music (music.ts).
+import type { Show } from '@uz3d/core/rules/shows';
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Particles } from '../engine/particles.ts';
+import type { Crowd, Person } from './crowd.ts';
+import { giveWay, inCar, type Mover } from './dodge.ts';
+import { holding, type Look, lookFor, PALETTE } from './looks.ts';
+import type { Action } from './motion.ts';
+import { startMusic } from './music.ts';
+import { unseen } from './pedestrians.ts';
+
+/** Where the wedding is: on the paved ground beside the pool, some 90 m from the street where the server puts a new
+ * player. `yaw`: the way the gate faces, the yard before it, towards the road. */
+export const TOYXONA = { x: 72, z: -184, yaw: -Math.PI / 2 };
+/** How many of its people are drawn; the first of the list are the ones without whom it is no wedding. */
+export const GUESTS = { low: 14, mid: 24, high: 34 };
+/** Metres within which it is made, and beyond which it is put away. */
+const [NEAR, FAR] = [180, 220];
+/** Metres from which a crowd appearing is not noticed: a person is a dozen pixels tall. */
+const UNNOTICED = 120;
+/** Seconds after the start in which the city is still coming into sight anyway. */
+const FRESH = 10;
+const PLAYS = new Set<Action | undefined>(['karnay', 'surnay', 'doira']);
+
+export interface Soul {
+  look: Look;
+  /** Metres out from the gate into the yard, and to the side of it. */
+  ahead: number;
+  side: number;
+  /** Where one faces: to a point, as ahead and side. */
+  to: [number, number];
+  action?: Action;
+}
+
+function dressed(seed: number, winter: boolean, layers: Look['layers']): Look {
+  return { ...lookFor(seed, 'man', winter, 'feast'), layers };
+}
+
+/** Everybody at the wedding, the most needed first. */
+export function wedding(winter = false): Soul[] {
+  const out: Soul[] = [];
+  const add = (look: Look, ahead: number, side: number, to: [number, number], action?: Action) =>
+    out.push({ look, ahead, side, to, action });
+  const chapan = (i: number) => PALETTE.chapan[i % PALETTE.chapan.length];
+  const player = (seed: number) =>
+    dressed(seed, winter, [
+      { name: 'chapan', colour: chapan(seed) },
+      { name: 'doppi', colour: 0x17171a },
+    ]);
+  const bride = lookFor(7001, 'woman', false, 'feast');
+  add(
+    {
+      ...bride,
+      layers: [
+        { name: 'koylak', colour: 0xf6f2ea },
+        { name: 'romol', colour: 0xfbfaf6 },
+      ],
+    },
+    1.4,
+    0.34,
+    [9, 0.34],
+  );
+  add(player(1), 1.4, -0.34, [9, -0.34]);
+  const [karnay, surnay, doira] = ['karnay', 'surnay', 'doira'] as const;
+  // Those who blow and strike stand in two wings and face the dancers.
+  const band = [
+    [karnay, 2.6, -3.4],
+    [karnay, 2.6, 3.4],
+    [surnay, 3.6, -3.2],
+    [doira, 3.6, 3.2],
+    [doira, 4.6, 3.4],
+  ] as const;
+  for (const [i, [name, ahead, side]] of band.entries()) add(holding(player(11 + i), name), ahead, side, [5, 0], name);
+  // Four dance in a ring.
+  const ring: [number, number] = [4.8, 0];
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * 2 * Math.PI + Math.PI / 4;
+    const kind = i % 2 ? 'woman-atlas' : 'man-doppi';
+    add(lookFor(31 + i, kind, winter, 'feast'), ring[0] + 1.3 * Math.cos(a), 1.3 * Math.sin(a), ring, 'dance');
+  }
+  // Guests in an arc round the dancers' far side; some film, most clap.
+  for (let i = 0; i < 20; i++) {
+    const a = -1.45 + (2.9 * (i % 12)) / 11;
+    const r = i < 12 ? 3.4 : 4.6;
+    const filming = i % 5 === 2;
+    const look = lookFor(101 + i, undefined, winter, 'feast');
+    const at: [number, number] = [ring[0] + r * Math.cos(a), r * Math.sin(a)];
+    add(filming ? holding(look, 'telefon') : look, at[0], at[1], ring, filming ? 'film' : 'clap');
+    // Children stand beside a grown-up, never alone.
+    if (i < 3) add(lookFor(201 + i, i % 2 ? 'girl' : 'boy', winter), at[0] + 0.1, at[1] + 0.55, ring, 'clap');
+  }
+  return out;
+}
+
+/** The point of the city that is `ahead` of the gate and `side` of it. */
+export function spot(ahead: number, side: number, gate = TOYXONA) {
+  const [s, c] = [Math.sin(gate.yaw), Math.cos(gate.yaw)];
+  return { x: gate.x + s * ahead + c * side, z: gate.z + c * ahead - s * side };
+}
+
+/** The wedding gate until art's model comes: two posts, a beam and a string of little flags. */
+function gate() {
+  const box = (w: number, h: number, d: number, x: number, y: number, hex: number) => {
+    const g = new THREE.BoxGeometry(w, h, d).translate(x, y, 0).toNonIndexed();
+    const c = new THREE.Color(hex);
+    const colour = Array.from({ length: g.getAttribute('position').count }, () => [c.r, c.g, c.b]).flat();
+    return g.setAttribute('color', new THREE.Float32BufferAttribute(colour, 3));
+  };
+  return mergeGeometries([
+    ...[-2.6, 2.6].map((x) => box(0.35, 3.6, 0.35, x, 1.8, 0xf1ead8)),
+    box(5.9, 0.5, 0.4, 0, 3.85, 0xf1ead8),
+    box(5.6, 0.12, 0.44, 0, 4.18, 0xc9a227),
+    ...Array.from({ length: 15 }, (_, i) =>
+      box(0.22, 0.28, 0.02, -2.1 + i * 0.3, 3.45, [0xc62f3c, 0xe0a12a, 0x1f8a5b, 0x2a55a8][i % 4]),
+    ),
+  ])!;
+}
+
+export interface Festive {
+  tier: keyof typeof GUESTS;
+  winter: boolean;
+  /** The show that goes on now, if any and if its effect is wanted. */
+  show(): Show | undefined;
+  /** Metres under the people's feet. */
+  floor(x: number, z: number): number;
+  particles?: Particles;
+  /** The game's own sound volume, 0..1. */
+  volume?(): number;
+  movers?(dt: number): Mover[];
+  material?: THREE.Material;
+}
+
+export function startFestive(
+  scene: THREE.Scene,
+  crowd: Pick<Crowd, 'add' | 'remove' | 'clips' | 'seconds'>,
+  camera: THREE.Camera,
+  { tier, winter, show, floor, particles, volume, movers, material }: Festive,
+) {
+  const souls = wedding(winter).slice(0, GUESTS[tier]);
+  const people: Person[] = [];
+  const music = startMusic();
+  let petals: ReturnType<Particles['kind']> | undefined;
+  let arch: THREE.Mesh | undefined;
+  let owed = 0;
+  let age = 0;
+
+  function open() {
+    if (!arch) {
+      arch = new THREE.Mesh(gate(), material ?? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
+      arch.rotation.y = TOYXONA.yaw;
+      arch.castShadow = arch.receiveShadow = tier !== 'low';
+    }
+    arch.position.set(TOYXONA.x, floor(TOYXONA.x, TOYXONA.z), TOYXONA.z);
+    scene.add(arch);
+    for (const soul of souls) {
+      const { x, z } = spot(soul.ahead, soul.side);
+      const to = spot(...soul.to);
+      const yaw = Math.atan2(to.x - x, to.z - z);
+      const position = new THREE.Vector3(x, floor(x, z), z);
+      people.push(crowd.add(soul.look, { position, yaw, action: soul.action }));
+    }
+  }
+
+  function close() {
+    for (const p of people.splice(0)) crowd.remove(p);
+    if (arch) scene.remove(arch);
+  }
+
+  return {
+    people,
+    update(dt: number) {
+      const now = show();
+      age += dt;
+      const far = Math.hypot(camera.position.x - TOYXONA.x, camera.position.z - TOYXONA.z);
+      music.update(now?.at, far, volume?.() ?? 1);
+      const seen = () => !unseen(camera, FAR)(TOYXONA.x, floor(TOYXONA.x, TOYXONA.z), TOYXONA.z);
+      // Guests do not appear before one's eyes, unless the wedding or the game is just beginning, or it is far off.
+      if (now && !people.length && far < NEAR && (age < FRESH || now.at < 5 || far > UNNOTICED || !seen())) open();
+      else if (people.length && (far > FAR || (!now && !seen()))) close();
+      if (!people.length) return;
+      const about = movers?.(dt) ?? [];
+      for (const [i, p] of people.entries()) {
+        const soul = souls[i];
+        // When the show is over, while somebody still looks: the others stand, a musician holds his instrument still.
+        p.action = now || PLAYS.has(soul.action) ? soul.action : undefined;
+        const home = spot(soul.ahead, soul.side);
+        const { x: px, z: pz } = p.position;
+        const away = Math.hypot(px - home.x, pz - home.z) > 0.01;
+        if (away || inCar(home.x, home.z, about)) {
+          const [x, z] = giveWay(p.position, home, about, dt);
+          p.speed = dt > 0 ? Math.hypot(x - px, z - pz) / dt : 0;
+          p.position.set(x, floor(x, z), z);
+        } else {
+          p.speed = 0;
+          // The hands go by the music's clock: the stroke one hears is the stroke one sees.
+          if (soul.action && p.motion?.clip === soul.action) {
+            const span = crowd.clips[`${soul.look.body}_${soul.action}`];
+            p.motion.time = now ? ((now.at / crowd.seconds(soul.look.body, soul.action)) % 1) * span.frames : 0;
+          }
+        }
+      }
+      if (now && particles && far < 60) {
+        petals ??= particles.kind({
+          look: 'petal',
+          life: [2.5, 4],
+          size: [0.05, 0.04],
+          colour: 0xf29bb0,
+          end: 0xfff1f4,
+          alpha: 0.95,
+          drag: 1.6,
+          weight: 1.1,
+        });
+        const couple = spot(1.4, 0);
+        for (owed += dt * 14; owed >= 1; owed--)
+          petals.emit(couple.x, floor(couple.x, couple.z) + 3.2, couple.z, 0, -0.2, 0, 0.9, 1);
+      }
+    },
+  };
+}
