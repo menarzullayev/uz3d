@@ -362,3 +362,37 @@ export function trespass(walls: Wall[], roads: Road[]): number {
     for (let i = 2; i < line.length; i += 2) if (hit(line[i - 2], line[i - 1], line[i], line[i + 1])) count++;
   return count;
 }
+
+/**
+ * Where a yard wall ends or turns a corner, a post stands: the two faces of a wall are hardly apart, and an open end
+ * shows it as a board. [x, z, ux, uz, height]: the way of one wall there, and the higher of the walls.
+ */
+export function posts(walls: Wall[]): [number, number, number, number, number][] {
+  type End = { x: number; z: number; ways: [number, number][]; height: number };
+  const ends = new Map<string, End>();
+  const reach = (x: number, z: number, tx: number, tz: number, height: number) => {
+    const key = `${Math.round(x * 5)},${Math.round(z * 5)}`;
+    const length = Math.hypot(tx - x, tz - z);
+    if (!length) return;
+    let end = ends.get(key);
+    if (!end) ends.set(key, (end = { x, z, ways: [], height }));
+    end.ways.push([(tx - x) / length, (tz - z) / length]);
+    end.height = Math.max(end.height, height);
+  };
+  for (const { line, height, kind } of walls) {
+    // Fences of the map are bars: nothing of them looks like a board.
+    if (kind) continue;
+    for (let i = 2; i < line.length; i += 2) {
+      reach(line[i - 2], line[i - 1], line[i], line[i + 1], height);
+      reach(line[i], line[i + 1], line[i - 2], line[i - 1], height);
+    }
+  }
+  const out: [number, number, number, number, number][] = [];
+  for (const { x, z, ways, height } of ends.values()) {
+    const [ux, uz] = ways[0];
+    // Where the wall only goes on (two ways, against each other) there is nothing to hide.
+    if (ways.length === 2 && ux * ways[1][0] + uz * ways[1][1] < -0.9) continue;
+    out.push([x, z, ux, uz, height]);
+  }
+  return out;
+}

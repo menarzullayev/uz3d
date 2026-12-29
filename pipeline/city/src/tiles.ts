@@ -61,7 +61,7 @@ import type { Source } from './sources.ts';
 import { counterWalls, misplaced, STANDS, solids, stands } from './stands.ts';
 import { deck, type Face, type Free, junctions, kerbs, pillars, trim, type Zebra, zebra } from './street.ts';
 import { streetName } from './streets.ts';
-import { atGate, trespass, type Wall, yardWalls } from './walls.ts';
+import { atGate, posts, trespass, type Wall, yardWalls } from './walls.ts';
 import { waterOutlines } from './water.ts';
 import { clearWay, entranceRings, hull, type Ring } from './ways.ts';
 
@@ -775,7 +775,7 @@ async function main() {
   console.log(`${[...lit.values()].reduce((sum, list) => sum + list.length, 0)} lamps`);
 
   /** A layer of places where the client puts team art's models: one set of points for each. */
-  async function points<T extends { x: number; z: number }>(
+  async function points<T extends { x: number; z: number; up?: number }>(
     layer: 'trees' | 'props',
     tiles: Map<string, T[]>,
     names: readonly string[],
@@ -795,7 +795,7 @@ async function main() {
       const { x, z } = tileBounds(t);
       const sets = names.flatMap((name, i): [string, number[], number[]?][] => {
         const own = list.filter((p) => which(p) === i);
-        const places = own.flatMap((p) => [p.x - x, meshHeight(grid, 0, p.x, p.z), p.z - z]);
+        const places = own.flatMap((p) => [p.x - x, meshHeight(grid, 0, p.x, p.z) + (p.up ?? 0), p.z - z]);
         const turned = facing && own.flatMap((p) => [facing(p)[0], 0, facing(p)[1]]);
         return own.length ? [[name, places, turned]] : [];
       });
@@ -817,10 +817,19 @@ async function main() {
     if (list) list.push(placed);
     else lit.set(key, [placed]);
   }
+  // The posts of the yard walls, each at the top of its wall: the client builds them downwards.
+  for (const [x, z, nx, nz, up] of posts(yardPieces)) {
+    const key = tileKey(tileAt(x, z));
+    if (!ground.has(key)) continue;
+    const placed = { x, z, nx, nz, up, kind: LAMPS.length + STANDS.length };
+    const list = lit.get(key);
+    if (list) list.push(placed);
+    else lit.set(key, [placed]);
+  }
   await points(
     'props',
     lit,
-    [...LAMPS, ...STANDS.map(([code]) => code)],
+    [...LAMPS, ...STANDS.map(([code]) => code), 'prop-wall-post'],
     (p) => p.kind,
     (p) => [p.nx, p.nz],
   );
