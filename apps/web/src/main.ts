@@ -1,11 +1,9 @@
 import { inOrder } from '@uz3d/core';
 import { createArrival } from './engine/arrival.ts';
 import { createClock } from './engine/clock.ts';
-import { createDirector } from './engine/director.ts';
+import { startEffects } from './engine/effects.ts';
 import { createCtx, createFrames, type Feature, startAll } from './engine/feature.ts';
-import { createFx } from './engine/fx.ts';
 import { createPace } from './engine/pace.ts';
-import { createParticles } from './engine/particles.ts';
 import { chooseTier, createStage } from './engine/stage.ts';
 import { pictureFrom, watchFaults } from './faults.ts';
 
@@ -28,13 +26,7 @@ try {
   const ctx = createCtx(stage, params);
   const clock = createClock(ctx);
   const arrival = createArrival(ctx, wait);
-  const { tier } = stage.quality;
-  const fx = createFx(params, tier, ctx.use('now'), matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const particles = createParticles(stage.scene, tier, stage.day.air, () => fx.much);
-  const director = createDirector(stage.camera, document.body);
-  ctx.provide('fx', fx);
-  ctx.provide('particles', particles);
-  ctx.provide('director', director);
+  const effects = startEffects(ctx);
   const started = await startAll(features, ctx);
   await arrival.first();
   clock.listen();
@@ -58,14 +50,13 @@ try {
     const sharpness = last ? pace?.frame(t - last) : undefined;
     if (sharpness) {
       stage.sharpen(sharpness);
-      fx.slower(sharpness);
+      effects.slower(sharpness);
     }
     faults.frame(t - (last || t), loaded);
     last = t;
     clock.frame(t);
     frame(started.running, dt, ctx);
-    director.frame(dt);
-    particles.step(dt);
+    effects.frame(dt);
     stage.render();
   });
   if (import.meta.env.DEV || params.has('debug')) Object.assign(window, { uz3d: ctx });
