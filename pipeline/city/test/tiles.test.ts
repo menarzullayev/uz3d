@@ -8,6 +8,7 @@ import type { Road } from '../src/lift.ts';
 import {
   clear,
   extent,
+  floating,
   logicTiles,
   pieces,
   piers,
@@ -157,6 +158,20 @@ test('buildings that a landmark stands in for are read from its registry entry',
   assert.deepEqual([...replaced(folder)], ['w1', 'r2']);
   assert.equal(replaced(path.join(folder, 'none')).size, 0);
   fs.rmSync(folder, { recursive: true });
+});
+
+test('a part floating over a replaced building goes with it, one on the ground or elsewhere stays', () => {
+  const at = (x: number) => [[x, 0, x + 10, 0, x + 10, 10, x, 10]];
+  const buildings = [
+    { id: 'w1', from: 0, rings: at(0) },
+    { id: 'w2', from: 12, rings: at(0) },
+    { id: 'w3', from: 0, rings: at(0) },
+    { id: 'w4', from: 12, rings: at(100) },
+    // Of a building in pieces only the piece that is over the replaced one goes.
+    { id: 'r5.0', from: 0, rings: at(100) },
+    { id: 'r5.1', from: 12, rings: at(0) },
+  ] as Parameters<typeof floating>[1];
+  assert.deepEqual(floating(new Set(['w1']), buildings), ['w2', 'r5.1']);
 });
 
 test('an id that no building of the city has is named', () => {
