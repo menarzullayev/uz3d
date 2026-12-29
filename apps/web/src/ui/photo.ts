@@ -233,9 +233,13 @@ function sign(canvas: HTMLCanvasElement, name: string): void {
 async function keep(blob: Blob): Promise<void> {
   const file = new File([blob], 'uzlife.jpg', { type: blob.type });
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
-    // shut without choosing is not an error
-    await navigator.share({ files: [file] }).catch(() => {});
-    return;
+    try {
+      await navigator.share({ files: [file] });
+      return;
+    } catch (e) {
+      // shut without choosing is not an error; anything else (a slow picture outlived the tap) falls to the file
+      if ((e as Error).name === 'AbortError') return;
+    }
   }
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
