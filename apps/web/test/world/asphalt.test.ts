@@ -17,7 +17,7 @@ test('the picture of the asphalt is the same everywhere: cracks and leaves few, 
 test('the asphalt goes into the standard material and keeps to the colours pipeline/city paints it with', () => {
   const material = groundMaterial(new THREE.MeshStandardMaterial({ vertexColors: true }), 'high');
   assert.equal(material.defines?.PUDDLES, '');
-  assert.equal(material.defines?.SNOW_PART, '0.7');
+  assert.equal(material.defines?.SNOW_PART, '0.52');
   const shader = {
     uniforms: {} as Record<string, unknown>,
     vertexShader: THREE.ShaderLib.standard.vertexShader,
