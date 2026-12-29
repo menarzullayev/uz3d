@@ -390,6 +390,7 @@ export default {
   'play.property.buy': 'Buy',
   'play.property.sell': 'Sell',
   'play.property.collect': 'Collect income: {due} soum (`H`)',
+  'play.property.collect.wait': 'Income: {due} soums, collect in {time}',
   'play.refused.no-building': 'No building near you: drive up to one and stop.',
   'play.refused.taken': 'This building has an owner.',
   'play.refused.too-many': 'The limit is reached: no more can be added.',

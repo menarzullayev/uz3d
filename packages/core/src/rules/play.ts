@@ -419,6 +419,7 @@ export function createPlay(o: PlayOptions) {
         z: at.z,
         rentPerDay: rentPerDay(d.price, d.level),
         due: rentDue(d, now) + (d.business ? worked(d.business, now).till : 0),
+        wait: Math.max(0, Math.ceil((d.collectedAt + PROPERTY.collectEvery - now) / 1000)),
       };
     }),
     limit: deedLimit(levelOf(seat.progress.xp)),

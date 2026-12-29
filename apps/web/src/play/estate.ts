@@ -7,13 +7,25 @@ import type { PlayCommand, PlayEvent } from '@uz3d/core/rules/messages';
 import { deedLimit, distanceTo, PROPERTY } from '@uz3d/core/rules/property';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
-import { createSure } from './ask.ts';
+import { clock, createSure } from './ask.ts';
 import { ribbon } from './ribbon.ts';
 
 type View = Extract<PlayEvent, { type: 'building' }>;
 type Estate = Extract<PlayEvent, { type: 'estate' }>;
 type Shop = Extract<PlayEvent, { type: 'business' }>;
 type Hashar = Extract<PlayEvent, { type: 'mahalla' }>;
+
+/** What can be collected `seconds` after the server told: rent gathers meanwhile, and its hour runs out. */
+export function collectable(estate: Pick<Estate, 'owned' | 'businesses'>, seconds: number) {
+  const due = estate.owned.reduce((sum, o) => {
+    // Rent waits for some days and then gathers no more.
+    const most = Math.max(o.due, o.rentPerDay * PROPERTY.keepDays);
+    return sum + Math.min(most, o.due + Math.floor((o.rentPerDay * seconds) / 86_400));
+  }, 0);
+  // A till is taken at any time; rent alone waits out the hour.
+  const wait = estate.businesses ? 0 : Math.ceil(Math.min(...estate.owned.map((o) => o.wait)) - seconds);
+  return { due, wait: Math.max(0, wait) };
+}
 
 export function createEstateCard(
   ctx: Ctx,
@@ -41,6 +53,8 @@ export function createEstateCard(
   let elsewhere: { near: NonNullable<View['near']>; from?: { x: number; z: number } } | undefined;
   const offer = () => (view ? view.near : elsewhere?.near);
   let estate: Estate | undefined;
+  /** When the server last told of it, ms. */
+  let told = 0;
   /** By building: collecting reports them all, not only the one being looked at. */
   const shops = new Map<string, Shop>();
   let hashar: Hashar | undefined;
@@ -119,8 +133,17 @@ export function createEstateCard(
   mark.frustumCulled = false;
   ctx.stage.scene.add(mark);
 
+  /** Every frame too: the amount grows and the wait runs out without a word from the server. */
+  const label = () => {
+    if (!estate?.owned.length) return;
+    const { due, wait } = collectable(estate, (performance.now() - told) / 1000);
+    const text = wait
+      ? t('play.property.collect.wait', { due, time: clock(wait) })
+      : t('play.property.collect', { due });
+    if (collecting.textContent !== text) collecting.textContent = text;
+    collecting.disabled = wait > 0;
+  };
   const draw = () => {
-    const due = estate?.owned.reduce((sum, o) => sum + o.due, 0) ?? 0;
     info.textContent = view
       ? [
           t(`play.property.${view.owner}`),
@@ -158,7 +181,7 @@ export function createEstateCard(
       ? t('play.property.renovate', { price: view.renovate, level: (view.level ?? 0) + 1 })
       : '';
     collecting.hidden = !estate?.owned.length;
-    collecting.textContent = t('play.property.collect', { due });
+    label();
     mark.visible = !!view;
     mark.geometry.dispose();
     const o = view?.outline ?? [];
@@ -184,7 +207,7 @@ export function createEstateCard(
         // Without `near` an earlier offer is no longer true either.
         elsewhere = e.near && { near: e.near };
         if (e.near) view = undefined;
-      } else if (e.type === 'estate') estate = e;
+      } else if (e.type === 'estate') [estate, told] = [e, performance.now()];
       // A new level may make room for one more building: `estate` itself is not sent again for it.
       else if (e.type === 'level' && estate) estate = { ...estate, limit: deedLimit(e.level) };
       else if (e.type === 'business') shops.set(e.building, e);
@@ -194,6 +217,7 @@ export function createEstateCard(
     },
     /** Every frame: the card closes once the car has driven away. */
     tick() {
+      label();
       const player = ctx.find('player');
       if (!player) return;
       if (elsewhere) {
