@@ -13,7 +13,7 @@ import { vehicles } from '../vehicles/index.ts';
 import { world } from '../world/index.ts';
 import type { Person } from './crowd.ts';
 import { people } from './index.ts';
-import { guestLook, type Kind, lookFor, random, WARDROBE } from './looks.ts';
+import { guestLook, type Kind, lookFor, random, trader, WARDROBE } from './looks.ts';
 import { ACTIONS, type Action } from './motion.ts';
 
 const params = new URLSearchParams(location.search);
@@ -64,7 +64,12 @@ if (show === 'lineup' && crowd) {
   const kinds: Kind[] = ['man-doppi', 'woman-atlas', 'elder-man', 'worker'];
   for (const [i, kind] of kinds.entries()) {
     const at = new THREE.Vector3((i - 1.5) * 0.62, 0.12, 0);
-    crowd.add(lookFor(i + Number(params.get('n') ?? 0), kind), { position: at, yaw: params.has('back') ? Math.PI : 0 });
+    const seed = i + Number(params.get('n') ?? 0);
+    const look = lookFor(seed, kind); // `trader`: in their aprons
+    crowd.add(params.has('trader') ? trader(look, seed) : look, {
+      position: at,
+      yaw: params.has('back') ? Math.PI : 0,
+    });
   }
   camera.position.set(0, 1.62, 1.5);
   camera.lookAt(0, 1.45, 0);

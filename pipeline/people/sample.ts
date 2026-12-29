@@ -8,7 +8,7 @@ export const OWN = [
 ];
 const MESHES = [
   ...OWN,
-  ...['m_doppi', 'm_chapan', 'm_hood', 'f_romol', 'f_koylak'],
+  ...['m_doppi', 'm_chapan', 'm_hood', 'f_romol', 'f_koylak', 'm_apron', 'f_apron'],
   ...['m', 'f'].flatMap((body) => ['kurtka', 'telpak', 'nimcha', 'xalat'].map((layer) => `${body}_${layer}`)),
   ...['boy7', 'boy11'].flatMap((body) => ['body', 'kurtka', 'telpak', 'doppi'].map((part) => `${body}_${part}`)),
   ...['girl7', 'girl11'].flatMap((body) =>

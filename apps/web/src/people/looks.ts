@@ -3,9 +3,10 @@
 /** A grown body, or a child's of about seven or eleven: pipeline/people/children.py builds those. */
 export type Body = 'm' | 'f' | `${Child}${7 | 11}`;
 export const BODIES: Body[] = ['m', 'f', 'boy7', 'boy11', 'girl7', 'girl11'];
-/** kurtka: padded jacket, telpak: fur or knit hat, nimcha: reflective work vest, xalat: white coat. */
+/** kurtka: padded jacket, telpak: fur or knit hat, nimcha: reflective work vest, xalat: white coat, apron: a
+ * trader's. */
 export type Layer =
-  'doppi' | 'chapan' | 'romol' | 'koylak' | 'kurtka' | 'telpak' | 'nimcha' | 'xalat' | 'hood' | Pinafore;
+  'doppi' | 'chapan' | 'romol' | 'koylak' | 'kurtka' | 'telpak' | 'nimcha' | 'xalat' | 'hood' | 'apron' | Pinafore;
 /** A girl's knee-long skirt, and the front a school pinafore has over the blouse. */
 type Pinafore = 'skirt' | 'bib';
 /** The parts of a body mesh that take the person's own colour, in the order of the build script. */
@@ -42,6 +43,7 @@ export const PALETTE = {
   telpak: [0x1a1714, 0x4a3524, 0x8c857c],
   nimcha: [0xff7a00, 0xd8e000],
   xalat: [0xf4f5f4],
+  apron: [0x1b2436, 0x23252a, 0x28603f, 0x6d242c, 0xf2efe6],
   // Children's: T-shirts and summer dresses, the dark cloth of a school pinafore, trainers.
   tshirt: [0xd93f3f, 0x2f6fc4, 0x2f9e6a, 0xf2c230, 0xf1f0ea, 0xef7f36, 0x4fa6c9, 0xe9687f],
   uniform: [0x1b2436, 0x23252a, 0x3a1f2b],
@@ -142,6 +144,13 @@ export function guestLook(id: number, winter = false): Look {
   const colours = { skin: pick(PALETTE.skin), hair: pick(PALETTE.hair), top, bottom, shoes: PALETTE.shoes[0] };
   const layers: Look['layers'] = extra ? [{ name: extra, colour: extra === 'hood' ? top : 0xffffff }] : [];
   return { body: 'm', layers, colours, outfit, hair, scale: 0.98 + rnd() * 0.05 };
+}
+
+/** A trader puts an apron over what they wear; not over a long coat or dress. */
+export function trader(look: Look, seed: number): Look {
+  if (look.child || look.layers.some((l) => l.name === 'chapan' || l.name === 'koylak')) return look;
+  const colour = PALETTE.apron[Math.floor(random(seed)() * PALETTE.apron.length)];
+  return { ...look, layers: [...look.layers, { name: 'apron', colour }] };
 }
 
 /** Every kind there is, in the order the player goes through their own clothes. */
@@ -247,8 +256,20 @@ export function lookFor(seed: number, kind?: Kind | Child, winter = false, dress
   if (k === 'doctor') add('xalat', PALETTE.xalat);
   const scale = (body === 'm' ? 0.97 : 0.96) + rnd() * 0.07;
   // Drawn last, so that a number gives the colours and layers it always gave. An old man wears the suit.
-  const own = rnd() < 0.5 || k === 'doctor' || k === 'worker' ? '_b' : '';
-  const outfit = k === 'elder-man' ? '_c' : own;
+  const r = rnd();
+  // A man of the street: a jacket, a shirt, long sleeves (some with a hood), in summer also a T-shirt.
+  const his = r < 0.3 ? '' : r < 0.6 ? '_b' : r < 0.8 ? '_e' : winter ? '' : '_d';
+  const own = k === 'doctor' || k === 'worker' ? '_b' : body === 'm' ? his : r < 0.5 ? '_b' : '';
+  let outfit = k === 'elder-man' ? '_c' : own;
+  if (body === 'm' && outfit === '_e' && !layers.length && rnd() < 0.5)
+    layers.push({ name: 'hood', colour: colours.top });
+  // A student: a white shirt or blouse over dark trousers or a dark skirt.
+  if ((k === 'man' || k === 'woman') && rnd() < 0.15) {
+    colours.top = 0xf1f0ea;
+    colours.bottom = 0x1b2436;
+    outfit = body === 'm' ? '_b' : '';
+    if (layers.at(-1)?.name === 'hood') layers.pop();
+  }
   // Under a do'ppi the hair is short.
   const hair = rnd() < 0.5 || layers.some((l) => l.name === 'doppi') ? '_b' : '';
   return { body, layers, colours, outfit, hair, scale: elder ? scale * 0.97 : scale };

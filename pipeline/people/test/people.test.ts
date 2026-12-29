@@ -51,7 +51,7 @@ test('a look is repeatable and dressed for its body', () => {
     const look = lookFor(i);
     assert.deepEqual(look, lookFor(i));
     for (const l of look.layers) {
-      const own = look.body === 'm' ? ['doppi', 'chapan'] : ['romol', 'koylak'];
+      const own = look.body === 'm' ? ['doppi', 'chapan', 'hood'] : ['romol', 'koylak'];
       assert.ok([...own, 'nimcha', 'xalat', 'telpak'].includes(l.name), l.name);
       seen.set(l.name, (seen.get(l.name) ?? 0) + 1);
     }
@@ -59,7 +59,7 @@ test('a look is repeatable and dressed for its body', () => {
     assert.ok((look.body === 'm' ? PALETTE.shirt : PALETTE.blouse).includes(look.colours.top));
   }
   // In the warm months: no winter jacket, and a fur hat for nobody.
-  assert.deepEqual([...seen.keys()].sort(), ['chapan', 'doppi', 'koylak', 'nimcha', 'romol', 'xalat']);
+  assert.deepEqual([...seen.keys()].sort(), ['chapan', 'doppi', 'hood', 'koylak', 'nimcha', 'romol', 'xalat']);
   const elder = lookFor(3, 'elder-man' as Kind);
   assert.deepEqual(
     elder.layers.map((l) => l.name),
@@ -210,6 +210,8 @@ function model(): Model {
     'm_doppi',
     'm_chapan',
     'm_hood',
+    'm_apron',
+    'f_apron',
     'f_romol',
     'f_koylak',
     ...garments,
