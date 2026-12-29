@@ -212,6 +212,18 @@ export function createStage(canvas: HTMLCanvasElement, level: Level) {
       if (picture && !renderer.getScissorTest()) picture.render(scene, camera, day.air, seconds, stage.rush);
       else renderer.render(scene, camera);
     },
+    /**
+     * Builds the shaders of everything in the scene beside the main thread. Left to the first frame they hold it up, for
+     * seconds on a weak phone. What is not ready by `most` ms, or never on a card that was lost, is left to that frame.
+     */
+    async compile(most = 5000) {
+      // They depend on what the first frame will have: the picture of the sky, and what is drawn into.
+      skylight?.();
+      renderer.setRenderTarget(picture?.target ?? null);
+      const built = [renderer.compileAsync(scene, camera), picture?.prepare()];
+      renderer.setRenderTarget(null);
+      await Promise.race([Promise.all(built), new Promise((late) => setTimeout(late, most))]);
+    },
     /** Waits until the graphics card has finished, for measuring. */
     finish() {
       const gl = renderer.getContext();
