@@ -109,383 +109,13 @@ body > #play .toast {
 @media (orientation: portrait) and (pointer: coarse) {
   body > #play,
   body > #album {
-    max-height: calc(100dvh - var(--uz-under-top, 64px) - var(--uz-step, 0px) - 265px - env(safe-area-inset-bottom));
-  }
-}
-
-/* on its side only the speed stands under the card */
-@media (orientation: landscape) and (pointer: coarse) {
-  body > #play,
-  body > #album {
-    max-height: calc(100dvh - var(--uz-under-top, 64px) - var(--uz-step, 0px) - 64px);
-  }
-}
-
-#info {
-  position: fixed;
-  left: 12px;
-  bottom: max(12px, env(safe-area-inset-bottom));
-  pointer-events: none;
-}
-
-#map {
-  position: fixed;
-  left: 12px;
-  /* above the speed plate, which grows with the text size */
-  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 4rem);
-  width: 128px;
-  height: 128px;
-  border: 2px solid var(--uz-edge);
-  border-radius: 14px;
-  background: var(--uz-panel);
-  box-shadow: var(--uz-lift);
-  pointer-events: none;
-}
-
-/* a phone held upright: the corner under the left thumb is small. The speed is one line on the map's lower edge */
-@media (orientation: portrait) {
-  #map {
-    bottom: max(12px, env(safe-area-inset-bottom));
-    width: 88px;
-    height: 88px;
-  }
-
-  #info {
-    left: 14px;
-    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 2px);
-    z-index: 1;
-  }
-
-  /* wider than the map only with large text: never two lines over the clock */
-  #speed {
-    min-width: 84px;
-    width: max-content;
-    flex-wrap: nowrap;
-    justify-content: center;
-    border-width: 1.5px;
-    box-shadow: none;
-  }
-
-  #speed > * {
-    padding: 0 4px;
-    border-left: 0;
-  }
-
-  #speed b {
-    font-size: 1.15rem;
-  }
-
-  #speed small {
-    font-size: 0.75rem;
-  }
-}
-
-/* wide screens have room for the map in the corner above; the buttons keep out of that corner */
-@media (orientation: landscape) {
-  #top {
-    padding: 0 152px;
-  }
-
-  #map {
-    left: auto;
-    right: 12px;
-    bottom: auto;
-    top: max(12px, env(safe-area-inset-top));
-  }
-}
-
-/* the street's name on a plate like the ones on the houses, above the small map and as wide as it */
-#street {
-  position: fixed;
-  left: 12px;
-  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 4rem + 138px);
-  box-sizing: border-box;
-  width: 132px;
-  margin: 0;
-  padding: 3px 6px;
-  border: 2px solid var(--uz-edge);
-  border-radius: 6px;
-  background: var(--uz-panel);
-  box-shadow: var(--uz-lift);
-  color: #fff;
-  font: 600 1rem / 1.15 var(--uz-text);
-  text-align: center;
-  overflow-wrap: anywhere;
-  pointer-events: none;
-}
-
-/* not `display: none`: a screen reader must hear the next one */
-#street:empty {
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-}
-
-@media (orientation: landscape) {
-  #street {
-    left: auto;
-    right: 12px;
-    bottom: auto;
-    top: calc(max(12px, env(safe-area-inset-top)) + 138px);
-  }
-}
-
-/* a phone held sideways has the stick close under the map: the plate lies on the map's upper edge */
-@media (orientation: landscape) and (max-height: 420px) {
-  #street {
-    top: calc(max(12px, env(safe-area-inset-top)) + 2px);
-    right: 14px;
-    width: 128px;
-  }
-}
-
-/* the city's time, in the lower corner of the small map */
-#clock {
-  position: fixed;
-  left: 18px;
-  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 4rem + 6px);
-  margin: 0;
-  padding: 1px 6px;
-  border-radius: 5px;
-  background: var(--uz-panel);
-  font: 600 1rem / 1.3 var(--uz-text);
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
-}
-
-/* its name is for those who hear the page */
-#clock span {
-  position: absolute;
-  overflow: hidden;
-  clip-path: inset(50%);
-  width: 1px;
-  height: 1px;
-  white-space: nowrap;
-}
-
-@media (orientation: landscape) {
-  #clock {
-    left: auto;
-    right: 18px;
-    bottom: auto;
-    top: calc(max(12px, env(safe-area-inset-top)) + 100px);
+    max-height: calc(100dvh - var(--uz-under-top, 64px) - var(--uz-step, 0px) - var(--uz-map) - 96px);
   }
 }
 
 /* rarely needed, so in the menu (menu.tsx); the phone and the chat come up here once somebody is there */
 #top > :is(#car, #paint, #reset, #phone:not([data-new]), #chat-open:not([data-new])) {
   display: none;
-}
-
-#help {
-  position: fixed;
-  right: 12px;
-  bottom: 12px;
-  padding: 10px 14px;
-  border-radius: 9px;
-  background: var(--uz-panel);
-  font-size: 0.87rem;
-  pointer-events: none;
-}
-
-/* ---- the thumb pad: the whole lower half of a touch screen ---- */
-
-#stick {
-  display: none;
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 52%;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  touch-action: none;
-  overflow: hidden;
-}
-
-#ring {
-  position: absolute;
-  left: calc(100% - 100px);
-  top: max(70px, calc(100% - 112px - env(safe-area-inset-bottom))); /* the pad clips what sticks out */
-  width: 136px;
-  height: 136px;
-  translate: -50% -50%;
-  border: 2px solid var(--uz-edge);
-  border-radius: 50%;
-  background: rgb(11 22 48 / 45%);
-  pointer-events: none;
-}
-
-#stick.held #ring {
-  border-color: var(--uz-accent);
-}
-
-#ring b {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  translate: -50% -50%;
-  font-size: 1rem;
-}
-
-#ring b:nth-of-type(1) {
-  top: 14px;
-}
-
-#ring b:nth-of-type(2) {
-  left: 14px;
-}
-
-#ring b:nth-of-type(3) {
-  left: calc(100% - 14px);
-}
-
-#ring b:nth-of-type(4) {
-  top: calc(100% - 14px);
-}
-
-#knob {
-  position: absolute;
-  left: calc(50% - 26px);
-  top: calc(50% - 26px);
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  background: var(--uz-on);
-  box-shadow: var(--uz-lift);
-}
-
-#hint {
-  position: absolute;
-  right: 12px;
-  bottom: calc(244px + env(safe-area-inset-bottom));
-  max-width: calc(100% - 170px); /* large text wraps beside the map, not over it */
-  padding: 6px 10px;
-  border-radius: 9px;
-  background: var(--uz-panel);
-  font: 500 0.93rem / 1.3 var(--uz-text);
-  pointer-events: none;
-}
-
-#stick.used #hint {
-  display: none;
-}
-
-/* the head lamps and the indicators, in the order of a dashboard: a touch screen has no L, Q and E */
-#lamps {
-  display: none;
-  position: fixed;
-  right: 20px;
-  bottom: calc(188px + env(safe-area-inset-bottom));
-  gap: 6px;
-  /* clear of the small map: what does not fit beside it goes a line higher */
-  max-width: calc(100vw - 162px);
-  flex-wrap: wrap-reverse;
-  justify-content: flex-end;
-}
-
-#lamps button {
-  width: 44px;
-  min-height: 44px;
-  padding: 8px;
-}
-
-/* held down, not tapped: no scrolling and no menu under the thumb */
-#horn {
-  touch-action: none;
-  user-select: none;
-  -webkit-touch-callout: none;
-}
-
-/* a newcomer has the pad and the camera: the head lamps come on by themselves at dusk, the rest after the first pay */
-#lamps[data-first] > :not([data-camera]) {
-  display: none;
-}
-
-#lamps svg {
-  width: 24px;
-  height: 24px;
-  fill: currentColor;
-  vertical-align: middle;
-}
-
-#lamps [aria-pressed="true"] {
-  background: var(--uz-accent);
-  color: var(--uz-on-accent);
-}
-
-/* a small phone held sideways: a smaller map keeps clear of the ring */
-@media (orientation: landscape) and (max-height: 340px) {
-  #map {
-    width: 104px;
-    height: 104px;
-  }
-
-  #clock {
-    top: calc(max(12px, env(safe-area-inset-top)) + 76px);
-  }
-
-  #street {
-    width: 104px;
-  }
-
-  #top {
-    padding: 0 128px;
-  }
-}
-
-/* the rest of the upright corner, after the rules it replaces */
-@media (orientation: portrait) {
-  #clock {
-    left: 16px;
-    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 88px - 1.3rem - 4px);
-    font-size: 0.85rem;
-  }
-
-  #street {
-    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 94px);
-    width: 112px;
-  }
-
-  #lamps {
-    max-width: calc(100vw - 32px);
-  }
-}
-
-/* the pad is low on a phone held sideways: the hint goes beside the ring */
-@media (orientation: landscape) {
-  #hint {
-    right: 180px;
-    bottom: calc(96px + env(safe-area-inset-bottom));
-  }
-
-  /* beside the ring: above it is the small map */
-  #lamps {
-    right: 180px;
-    bottom: max(16px, env(safe-area-inset-bottom));
-  }
-}
-
-@media (pointer: coarse) {
-  #stick {
-    display: block;
-  }
-
-  #lamps {
-    display: flex;
-  }
-
-  #lamps[hidden] {
-    display: none;
-  }
-
-  #help {
-    display: none;
-  }
 }
 
 /* the city was renewed: one line under the buttons until the page loads anew */
@@ -720,7 +350,828 @@ body #album button {
   }
 }
 
-/* solid, not see-through: on a phone the speed lies over the small map's roads */
+/* ---- the game screen: dark glass over the city, one thing in each corner ----
+   top left the money, top right three buttons; bottom left the map with the street, the hour and the sky; bottom middle
+   the lamps with their keys on a computer; bottom right the dashboard. One line of advice in the middle, then gone. */
+
+:root {
+  --uz-map: 180px;
+  --uz-bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+/* one material for everything that lies over the picture */
+#top .uz-btn,
+#speed,
+#street:not(:empty),
+#clock,
+#map,
+body > #play .top,
+body > #play > p:not(:empty),
+body > #album {
+  border: 1px solid var(--uz-rim);
+  background: var(--uz-panel);
+  backdrop-filter: var(--uz-blur);
+  color: var(--uz-on);
+}
+
+#top .uz-btn {
+  --uz-face: var(--uz-panel);
+}
+
+/* ---- the money: a pill; what the job says stands under it on its own glass (`src/play` draws them) ---- */
+
+body > #play {
+  left: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  max-height: calc(100dvh - var(--uz-under-top, 64px) - var(--uz-map) - 96px - var(--uz-step, 0px));
+}
+
+body > #play .top {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: 12px;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 999px;
+}
+
+body > #play .top b {
+  color: var(--uz-gold);
+}
+
+body > #play > p:not(:empty) {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-radius: var(--uz-r-s);
+}
+
+/* two corners and no more on a narrow phone: the level is said in the album */
+@media (max-width: 420px) {
+  body > #play .top span {
+    display: none;
+  }
+}
+
+/* ---- the map, the street above it, the hour and the sky on it ---- */
+
+#map {
+  position: fixed;
+  left: 12px;
+  bottom: var(--uz-bottom);
+  width: var(--uz-map);
+  height: var(--uz-map);
+  border-radius: 20px;
+  box-shadow: var(--uz-lift);
+  pointer-events: none;
+}
+
+#street {
+  position: fixed;
+  left: 12px;
+  bottom: calc(var(--uz-bottom) + var(--uz-map) + 8px);
+  box-sizing: border-box;
+  width: var(--uz-map);
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: var(--uz-r-s);
+  font: 600 0.93rem / 1.25 var(--uz-text);
+  text-align: center;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+/* not `display: none`: a screen reader must hear the next one */
+#street:empty {
+  padding: 0;
+}
+
+#clock {
+  position: fixed;
+  left: 20px;
+  bottom: calc(var(--uz-bottom) + var(--uz-map) - 36px);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font: 600 0.87rem / 1.4 var(--uz-text);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+#clock[hidden] {
+  display: none;
+}
+
+/* its name is for those who hear the page */
+#clock span:not(#sky) {
+  position: absolute;
+  overflow: hidden;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  white-space: nowrap;
+}
+
+#sky svg {
+  display: block;
+  width: 1.1em;
+  height: 1.1em;
+  fill: currentColor;
+}
+
+/* ---- the dashboard: the speed is the biggest thing on the screen, the road's limit stands by it as on the road ---- */
+
+#info {
+  position: fixed;
+  right: 12px;
+  bottom: var(--uz-bottom);
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+
+#info[hidden],
+#limit[hidden] {
+  display: none;
+}
+
 #speed {
-  background: var(--uz-surface);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas:
+    "kmh kmh"
+    "gear unit"
+    "revs revs";
+  column-gap: 8px;
+  align-items: center;
+  min-width: 136px;
+  padding: 8px 16px 12px;
+  border-radius: var(--uz-r);
+}
+
+#speed > * {
+  padding: 0;
+  border: 0;
+}
+
+#speed b {
+  grid-area: kmh;
+  justify-content: flex-end;
+  font-size: 4.8rem;
+  font-style: italic;
+  letter-spacing: -0.03em;
+  transition: color 200ms;
+}
+
+#speed small {
+  grid-area: unit;
+  justify-content: flex-end;
+  color: var(--uz-on);
+  font-size: 0.87rem;
+}
+
+#gear {
+  grid-area: gear;
+  justify-content: flex-start;
+  color: var(--uz-accent);
+  font-size: 1.25rem;
+  font-style: italic;
+}
+
+/* the motor's turns, in ten strokes */
+#revs {
+  grid-area: revs;
+  height: 6px;
+  margin-top: 8px;
+  background: linear-gradient(90deg, var(--uz-accent) var(--rev, 0%), rgb(255 255 255 / 22%) 0);
+  mask: repeating-linear-gradient(90deg, #000 0 9px, #0000 9px 12px);
+}
+
+#limit {
+  flex: none;
+  order: -1;
+  width: 48px;
+  height: 48px;
+  margin: 0;
+  border: 6px solid var(--uz-danger);
+  border-radius: 50%;
+  background: #fff;
+  color: #000;
+  font: 800 1.1rem / 36px var(--uz-text);
+  text-align: center;
+}
+
+#speed[data-over] b {
+  color: #ff8a97;
+}
+
+#speed[data-over] + #limit {
+  animation: uz-shake 0.3s linear infinite;
+}
+
+@keyframes uz-shake {
+  25% {
+    translate: -2px 0;
+  }
+
+  75% {
+    translate: 2px 0;
+  }
+}
+
+/* ---- one line of advice, five seconds, in the middle under the top buttons ---- */
+
+#tip,
+#hint {
+  position: fixed;
+  right: auto;
+  bottom: auto;
+  left: 50%;
+  top: calc(max(12px, env(safe-area-inset-top)) + 104px);
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font: 500 0.93rem / 1.3 var(--uz-text);
+  text-align: center;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+body.uz-ready :is(#tip, #hint) {
+  animation: uz-tip 5.4s forwards;
+}
+
+@keyframes uz-tip {
+  0% {
+    visibility: visible;
+    opacity: 0;
+  }
+
+  4%,
+  96% {
+    visibility: visible;
+    opacity: 1;
+  }
+
+  100% {
+    visibility: hidden;
+    opacity: 0;
+  }
+}
+
+/* ---- the thumb pad: the whole lower half of a touch screen ---- */
+
+#stick {
+  display: none;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 52%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  touch-action: none;
+  overflow: hidden;
+}
+
+#ring {
+  position: absolute;
+  left: calc(100% - 100px);
+  top: max(70px, calc(100% - 112px - env(safe-area-inset-bottom))); /* the pad clips what sticks out */
+  width: 136px;
+  height: 136px;
+  translate: -50% -50%;
+  border: 2px solid var(--uz-rim);
+  border-radius: 50%;
+  background: rgb(10 14 26 / 40%);
+  pointer-events: none;
+}
+
+#stick.held #ring {
+  border-color: var(--uz-accent);
+}
+
+#ring b {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  font-size: 1rem;
+}
+
+#ring b:nth-of-type(1) {
+  top: 14px;
+}
+
+#ring b:nth-of-type(2) {
+  left: 14px;
+}
+
+#ring b:nth-of-type(3) {
+  left: calc(100% - 14px);
+}
+
+#ring b:nth-of-type(4) {
+  top: calc(100% - 14px);
+}
+
+#knob {
+  position: absolute;
+  left: calc(50% - 26px);
+  top: calc(50% - 26px);
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--uz-on);
+  box-shadow: var(--uz-lift);
+}
+
+#stick.used #hint {
+  display: none;
+}
+
+/* ---- the head lamps, the indicators, the horn and the camera ---- */
+
+#lamps {
+  display: none;
+  gap: 6px;
+}
+
+/* held down, not tapped: no scrolling and no menu under the thumb */
+#horn {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* a newcomer has the pad and the camera: the head lamps come on by themselves at dusk, the rest after the first pay */
+#lamps[data-first] > :not([data-camera]) {
+  display: none;
+}
+
+#lamps svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+  vertical-align: middle;
+}
+
+#lamps [aria-pressed="true"] {
+  border-color: var(--uz-accent);
+  background: var(--uz-accent);
+  color: var(--uz-on-accent);
+}
+
+/* a phone held upright: a smaller map, the dashboard above the thumb's buttons */
+@media (orientation: portrait) {
+  :root {
+    --uz-map: clamp(112px, 36vw, 156px);
+  }
+}
+
+@media (orientation: portrait) and (pointer: coarse) {
+  #speed {
+    min-width: 96px;
+    padding: 4px 10px 8px;
+  }
+
+  #speed b {
+    font-size: 4rem;
+  }
+}
+
+/* held sideways: the dashboard above the ring, the lamps beside it */
+@media (orientation: landscape) and (pointer: coarse) {
+  :root {
+    --uz-map: 112px;
+  }
+
+  #info {
+    bottom: calc(188px + env(safe-area-inset-bottom));
+  }
+
+  #speed {
+    min-width: 0;
+    grid-template-areas:
+      "kmh gear"
+      "kmh unit"
+      "revs revs";
+    padding: 4px 12px 8px;
+  }
+
+  #speed b {
+    font-size: 3.75rem;
+  }
+
+  body > #play {
+    max-height: calc(100dvh - var(--uz-under-top, 64px) - var(--uz-map) - 20px - var(--uz-step, 0px));
+  }
+}
+
+@media (orientation: landscape) and (max-height: 340px) {
+  :root {
+    --uz-map: 104px;
+  }
+
+  #speed b {
+    font-size: 3rem;
+  }
+}
+
+@media (pointer: coarse) {
+  #stick {
+    display: block;
+  }
+
+  #lamps {
+    display: contents;
+  }
+
+  #lamps[hidden] {
+    display: none;
+  }
+}
+
+/* a computer: the lamps in one row in the middle, each with its key */
+@media (hover: hover) and (pointer: fine) {
+  #lamps {
+    display: contents;
+  }
+
+  #lamps[hidden] {
+    display: none;
+  }
+
+  /* said by aria-keyshortcuts, not read out again */
+  #lamps [data-lamp="left"]::after {
+    content: "Q" / "";
+  }
+
+  #lamps [data-lamp="both"]::after {
+    content: "0" / "";
+  }
+
+  #lamps [data-lamp="lights"]::after {
+    content: "L" / "";
+  }
+
+  #lamps [data-lamp="right"]::after {
+    content: "E" / "";
+  }
+
+  #lamps #horn::after {
+    content: "Z" / "";
+  }
+
+  #lamps [data-camera]::after {
+    content: "C" / "";
+  }
+}
+
+/* ---- the top right: three pictures, their names for those who hear the page ---- */
+
+#top .uz-btn {
+  width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border-radius: 999px;
+}
+
+#top :is(#map-open, #phone, #chat-open, #menu) {
+  font-size: 0;
+}
+
+#top :is(#map-open, #phone, #chat-open, #menu)::before {
+  content: "";
+  display: block;
+  width: 24px;
+  height: 24px;
+  margin: auto;
+  background: currentcolor;
+  mask: var(--icon) center / contain no-repeat;
+}
+
+#map-open {
+  --icon: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zm7-.7v12.5l4 2V7.3z" fill-rule="evenodd"/></svg>');
+}
+
+#phone {
+  --icon: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 3v13h10V5z" fill-rule="evenodd"/></svg>');
+}
+
+#chat-open {
+  --icon: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H10l-6 5v-5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>');
+}
+
+#menu {
+  --icon: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 5h18v3H3zm0 5.5h18v3H3zM3 16h18v3H3z"/></svg>');
+}
+
+/* ---- the bottom bar: what one does on foot, then the lamps ---- */
+
+#bar {
+  position: fixed;
+  right: 20px;
+  bottom: calc(188px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: calc(100vw - var(--uz-map) - 32px);
+}
+
+#acts {
+  display: contents;
+}
+
+#bar button:not([hidden]) {
+  width: 44px;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid var(--uz-rim);
+  border-radius: var(--uz-r-s);
+  background: var(--uz-panel);
+  backdrop-filter: var(--uz-blur);
+}
+
+@media (orientation: landscape) and (pointer: coarse) {
+  #bar {
+    right: 180px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    max-width: calc(100vw - var(--uz-map) - 210px);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #bar {
+    right: auto;
+    bottom: var(--uz-bottom);
+    left: 50%;
+    translate: -50% 0;
+    max-width: none;
+    flex-wrap: nowrap;
+  }
+
+  #bar button:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    min-height: 56px;
+    padding: 6px;
+    font-size: 0.7rem;
+  }
+
+  /* said by the menu's list of keys (and H), not read out with the button; `people` adds them in this order */
+  #acts > button::after {
+    content: "G" / "";
+    font-size: 0.7rem;
+  }
+
+  #acts > button:nth-child(2)::after {
+    content: "K" / "";
+  }
+
+  #acts > button:nth-child(3)::after {
+    content: "1–4" / "";
+  }
+
+  #acts > button:nth-child(4)::after {
+    content: "N" / "";
+  }
+}
+
+/* ---- the keyboard's map, on F1 or the "?" button ---- */
+
+#help {
+  position: fixed;
+  z-index: 2;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  margin: 0;
+  padding: 16px 20px;
+  border-radius: var(--uz-r);
+  font: 500 0.93rem / 1.8 var(--uz-text);
+}
+
+#help,
+#hint,
+#tip {
+  border: 1px solid var(--uz-rim);
+  background: var(--uz-panel);
+  backdrop-filter: var(--uz-blur);
+  color: var(--uz-on);
+}
+
+/* panels come in softly */
+#info,
+#map,
+#limit,
+#street:not(:empty),
+body > #play .top {
+  animation: uz-in 200ms ease-out;
+}
+
+@keyframes uz-in {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+}
+
+@media (pointer: coarse) {
+  #tip {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #info,
+  #map,
+  #limit,
+  #street,
+  #speed[data-over] + #limit,
+  body > #play .top {
+    animation: none;
+  }
+}
+
+/* ---- what the first pictures showed ---- */
+
+/* at the right, clear of the money */
+#top {
+  left: auto;
+  right: max(12px, env(safe-area-inset-right));
+  justify-content: flex-end;
+  max-width: calc(100vw - 168px);
+}
+
+@media (max-width: 420px) {
+  #top .uz-btn {
+    width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* a button's own display would win over `hidden` */
+#bar [hidden] {
+  display: none;
+}
+
+/* `people` draws its signs as pictures of the font; talking is a word, and wider */
+#acts > button:not([hidden]) {
+  width: auto;
+  min-width: 44px;
+  font-size: 1.3rem;
+}
+
+#acts > .uz-btn:not([hidden]) {
+  width: auto;
+  padding-inline: 12px;
+  font-size: 0.87rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #acts > .uz-btn::after {
+    content: "E" / "";
+  }
+}
+
+/* no keyboard, no map of it */
+@media (pointer: coarse) {
+  #keys-open {
+    display: none;
+  }
+}
+
+/* a switched-on lamp: the whole sign lit, stronger than the glass of the bar's other buttons */
+#bar button[aria-pressed="true"] {
+  border-color: var(--uz-accent);
+  background: var(--uz-accent);
+  color: var(--uz-on-accent);
+}
+
+#deck {
+  display: contents;
+}
+
+/* a phone held upright: above the map and the pad stands the bar, and on it the dashboard */
+@media (orientation: portrait) and (pointer: coarse) {
+  #deck {
+    position: fixed;
+    right: 12px;
+    bottom: calc(192px + env(safe-area-inset-bottom));
+    left: 12px;
+    display: flex;
+    flex-wrap: wrap-reverse;
+    justify-content: flex-end;
+    align-items: flex-start; /* the bottom, as lines run upwards */
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  #deck > #info,
+  #deck > #bar {
+    position: static;
+    max-width: 100%;
+  }
+
+  /* two buttons stand beside the speed, the whole row under it */
+  #deck > #bar {
+    order: -1;
+  }
+
+  #deck button {
+    pointer-events: auto;
+  }
+
+  /* the card ends above the two */
+  body > #play {
+    max-height: calc(
+      100dvh -
+      var(--uz-under-top, 64px) -
+      var(--uz-step, 0px) -
+      var(--uz-deck, 160px) -
+      200px -
+      env(safe-area-inset-bottom)
+    );
+  }
+}
+
+/* held sideways the line about a renewed city goes up between the money and the buttons: the speed stands below */
+@media (orientation: landscape) and (pointer: coarse) {
+  #renewed {
+    top: max(12px, env(safe-area-inset-top));
+    max-width: calc(100vw - 390px);
+  }
+
+  body:has(#renewed:not(:empty)) > :is(#play, #album) {
+    --uz-step: 2rem;
+  }
+}
+
+/* an upright phone while a line is written: the speed gives way, as the card does */
+@media (orientation: portrait) and (pointer: coarse) {
+  body:has(#chat-form:not([hidden])) #info {
+    visibility: hidden;
+  }
+}
+
+/* the narrowest phones: the field keeps room for its own words */
+@media (max-width: 340px) {
+  #chat-text {
+    padding-inline: 8px;
+  }
+
+  #chat-form .uz-btn {
+    padding-inline: 10px;
+  }
+}
+
+/* on the narrowest phones that line takes four rows */
+@media (max-width: 340px) {
+  body:has(#renewed:not(:empty)) > :is(#play, #album) {
+    --uz-step: 5.5rem;
+  }
+}
+
+/* touch: the street's name lies on the map's lower edge, so the card above has its room */
+@media (pointer: coarse) {
+  #street {
+    left: 16px;
+    bottom: calc(var(--uz-bottom) + 4px);
+    width: calc(var(--uz-map) - 8px);
+    font-size: 0.8rem;
+  }
+
+  #street:not(:empty) {
+    padding: 4px 8px;
+  }
+}
+
+/* the album is a window over the card: nothing of the card is left to press under it */
+body:has(#album:not([hidden])) > #play > :not(.top),
+body:has(#album:not([hidden])) #bar {
+  visibility: hidden;
 }
