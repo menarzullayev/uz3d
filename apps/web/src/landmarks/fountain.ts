@@ -198,8 +198,8 @@ export function createFountain(ctx: Ctx) {
     light(dark ? palette[part % 2] : '');
     music(Math.floor(show.at / BEAT), metres);
     const speeds = figure(show.at, show.lasts, fx.calm);
-    // Sixteen drops a second from each nozzle, however fast the frames come.
-    for (owed += Math.min(dt, 0.1) * 16; owed >= 1; owed--)
+    // Sixteen drops a second from each nozzle, however fast the frames come; fewer where few may fly at once.
+    for (owed += Math.min(dt, 0.1) * (quality.tier === 'mid' ? 12 : 16); owed >= 1; owed--)
       for (const [i, n] of NOZZLES.entries()) {
         const up = speeds[i];
         // The weak tier has the middle and the outer ring.
