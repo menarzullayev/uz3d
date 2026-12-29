@@ -3,7 +3,8 @@
 //   python tools/gpu.py "duel" -- node tools/duel/duel.mjs [--branch <name> | --root <checkout>]
 //     [--tier ultra] [--views a,b] [--hours day] [--traffic 200]
 // With --traffic the checkout's game server runs too: cars and people, real time, one new page a picture. `--hud` takes
-// instead the screen as a player sees it, controls and all (hud-pc.day, hud-pc.night, hud-wide.day, hud-tall.day).
+// instead the screen as a player sees it, controls and all (hud-pc.day, hud-pc.night, hud-wide.day, hud-tall.day) and
+// the main menu (menu-pc.night, menu-tall.night).
 import { execFileSync, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -203,6 +204,31 @@ async function screens(at, game, out, problems) {
       await check(async () => {
         await warm(page, settle, { car });
         await page.waitForTimeout(10_000);
+        await page.screenshot({ path: path.join(out, `${name}.jpg`), type: 'jpeg', quality: 93 });
+      });
+    } catch (e) {
+      problems.push(`${name}: ${e.message}`);
+    } finally {
+      await close();
+    }
+    console.log(name);
+  }
+  // The main menu as a returning player has it, over the city and the car. A `debug` address would not open it.
+  for (const [name, tier, window] of [
+    ['menu-pc.night', args.tier, computer(1280, 720)],
+    ['menu-tall.night', 'low', phone('Pixel 7', 390, 844)],
+  ]) {
+    game.at(spec.views[0].car);
+    const url = `?world=tiles&tier=${tier}&hour=${spec.hours.night}&weather=rain:0&lang=uz`;
+    const { page, check, close } = await open(at, url, window, EXPECTED, (page) =>
+      page.addInitScript(() => localStorage.setItem('uz3d.paid', '1')),
+    );
+    try {
+      await check(async () => {
+        await page.locator('#front[open]').waitFor({ timeout: 180_000 });
+        await page.locator('#wait').waitFor({ state: 'hidden', timeout: 180_000 });
+        // the streets, the cars of the server and the greeting arrive behind the menu
+        await page.waitForTimeout(20_000);
         await page.screenshot({ path: path.join(out, `${name}.jpg`), type: 'jpeg', quality: 93 });
       });
     } catch (e) {
