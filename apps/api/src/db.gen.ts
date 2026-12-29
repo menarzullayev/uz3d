@@ -213,6 +213,10 @@ export interface GameAnimalType {
 
 export interface GameBestTime {
   created_at: Generated<Timestamp>;
+  /**
+   * Shu o'tishda bosib o'tilgan yo'l, arvoh uchun siqilgan (packages/core ghost.ts)
+   */
+  ghost: string | null;
   id: Generated<string>;
   period: Generated<string>;
   player_id: string;
@@ -3194,4 +3198,4 @@ export interface DB {
 }
 
 /** The migration these types were made from. */
-export const SCHEMA = '0017_friend_link';
+export const SCHEMA = '0018_race_times';

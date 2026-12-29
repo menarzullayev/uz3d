@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import test from 'node:test';
+import { front } from './first-drive.mjs';
+
+const listen = (server) => new Promise((done) => server.listen(0, '127.0.0.1', () => done(server.address().port)));
+const got = (url) =>
+  new Promise((done, fail) =>
+    http
+      .get(url, async (res) => {
+        const chunks = [];
+        for await (const c of res) chunks.push(c);
+        done({ encoding: res.headers['content-encoding'], bytes: Buffer.concat(chunks).length });
+      })
+      .on('error', fail),
+  );
+
+test('the stand-in packs what the web server packs, and is as slow as it says', async (t) => {
+  const upstream = http.createServer((req, res) => {
+    res.writeHead(200, { 'content-type': req.url === '/a.js' ? 'text/javascript' : 'image/webp' });
+    res.end('a'.repeat(100_000));
+  });
+  const log = [];
+  // 100 kB at 500 bytes a millisecond is a fifth of a second
+  const server = front(`http://127.0.0.1:${await listen(upstream)}`, { bytesPerMs: 500, latency: 50 }, log);
+  const base = `http://127.0.0.1:${await listen(server)}`;
+  t.after(() => [upstream, server].map((s) => s.close()));
+  const script = await got(`${base}/a.js`);
+  assert.equal(script.encoding, 'gzip');
+  assert.ok(script.bytes < 1000);
+  const before = performance.now();
+  assert.deepEqual(await got(`${base}/b.webp`), { encoding: undefined, bytes: 100_000 });
+  assert.ok(performance.now() - before >= 200);
+  assert.deepEqual(
+    log.map((f) => f.bytes),
+    [script.bytes, 100_000],
+  );
+});

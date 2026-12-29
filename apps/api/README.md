@@ -13,6 +13,8 @@
 | `POST /auth/logout`                       | token              | `204`, shu seans yopiladi                                                                                     |
 | `POST /game/ticket`                       | token              | `201 {ticket, expiresIn:60, guest}`; kalit yöq bölsa `503`. `{friend}` bilan: javobda `friend: near/gone/age` |
 | `POST /game/invite`                       | token, 18+         | `201 {code, expiresIn:3600}`; 10 daqiqada 10                                                                  |
+| `GET /race/:track/top?period=week\|all`   | token              | 20 ta eng yaxshi vaqt va özining örni                                                                         |
+| `GET /race/:track/ghost?who=record\|me`   | token              | `{ms, hz, data}`; `data`: `@uz3d/core/ghost`                                                                  |
 | `GET /health`                             | hammaga            | `200`, baza javob bermasa yoki migratsiya yetişmasa `503`                                                     |
 
 Mijoz çiptani öyin serveriga `hello.token` da beradi. Çipta bir marta işlaydi; öyin serveri qayta işga tuşsa,
@@ -242,6 +244,7 @@ tuşadi va 90 kundan keyin öçadi. Öqiş: `node deploy/staging.mjs reports`.
 | `API_GUEST_LIMIT`      | API       | bitta tarmoqdan 10 daqiqada yangi mehmon, odatda 30                                                                                                              |
 | `API_GUEST_LIMIT_ALL`  | API       | hammadan 10 daqiqada, odatda 3000                                                                                                                                |
 | `API_REPORT_LIMIT`     | API       | bitta akkauntdan 10 daqiqada şikoyat, odatda 10                                                                                                                  |
+| `API_RACE_LIMIT`       | API       | bitta akkauntdan 10 daqiqada reyting va arvoh sörovi, odatda 120                                                                                                 |
 | `API_EXPORT_LIMIT`     | API       | bitta akkauntdan soatiga export, odatda 3                                                                                                                        |
 | `API_PORT`, `API_HOST` | API       | odatda 4600, 127.0.0.1                                                                                                                                           |
 
