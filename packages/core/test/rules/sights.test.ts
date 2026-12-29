@@ -1,4 +1,4 @@
-// A sight not yet found beside the way is told of as the car comes up to it: the right side, twice a job at most.
+// A sight not yet found beside the way is told of as the car comes up to it: the right side, twice a job at most, one place once a day.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PLACES } from '../../src/rules/explore.ts';
@@ -43,10 +43,10 @@ test('left and right are the driver’s own', () => {
   assert.equal(sideOf({ ...east, yaw: -Math.PI / 2 }, { x: 0, z: 10 }), 'left');
 });
 
-test('in the game: said while carrying, of places not yet found, twice a job at most', () => {
+test('in the game: said while carrying, of places not yet found, twice a job at most, one place once a day', () => {
   const t = town({ found: [], photos: [] });
   const job = () => t.sent.findLast((e) => e.type === 'job') as Extract<PlayEvent, { type: 'job' }>;
-  let told = 0;
+  const said: string[] = [];
   for (let i = 0; i < 6; i++) {
     t.wait(6);
     t.play.command(1, { type: 'job', kind: 'taxi', do: 'ask' }, t.at());
@@ -69,7 +69,8 @@ test('in the game: said while carrying, of places not yet found, twice a job at 
     }
     const found = t.sent.slice(0, from + aboard).flatMap((e) => (e.type === 'found' ? [e.code] : []));
     assert.ok(sights.every((s) => !found.includes(s.code)));
-    told += sights.length;
+    said.push(...sights.map((s) => s.code));
   }
-  assert.ok(told > 0, 'six rides round the middle of the city pass something');
+  assert.ok(said.length > 0, 'six rides round the middle of the city pass something');
+  assert.equal(new Set(said).size, said.length, `one place once a day: ${said}`);
 });

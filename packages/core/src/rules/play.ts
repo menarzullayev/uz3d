@@ -190,7 +190,7 @@ interface Seat {
   /** When the work that follows a newcomer's first pay comes to them, ms. */
   next?: number;
   /** What the job's way passes that is not yet found, and how many of them have been told. */
-  sights?: { job: string; to: string; told: string[]; ahead: Sight[] };
+  sights?: { job: string; to: string; told: number; ahead: Sight[] };
   /** Just arrived: a mahalla's task may have been reached while they were away. */
   arrived?: boolean;
 }
@@ -725,28 +725,39 @@ export function createPlay(o: PlayOptions) {
   /** The day the players were last told the tasks of. */
   let today: number | undefined;
 
+  // shortcut: a restart forgets what was told today; keep it with the player if a repeat after one is noticed.
+  const pointed = new Map<string, { day: number; codes: Set<string> }>();
+  /** One place is told to one player once a day. */
+  const pointedToday = (player: string, now: number) => {
+    const day = tashkentDay(now);
+    let told = pointed.get(player);
+    if (told?.day !== day) pointed.set(player, (told = { day, codes: new Set() }));
+    return told.codes;
+  };
+
   /** When a passenger or a parcel is aboard, the way to the door is looked over for sights, once a leg. */
-  const lookOut = (seat: Seat, job: Job) => {
+  const lookOut = (seat: Seat, job: Job, now: number) => {
     // Not a newcomer's first job: that one tells them one thing at a time.
     if ((job.kind !== 'taxi' && job.kind !== 'delivery') || !seat.done.size) return;
     const to = `${job.dropoff}`;
     if (seat.sights?.job === job.id && seat.sights.to === to) return;
-    const told = seat.sights?.job === job.id ? seat.sights.told : [];
+    const told = seat.sights?.job === job.id ? seat.sights.told : 0;
     const way = o.streets.way([seat.car.x, seat.car.z], job.dropoff);
-    // What was said on an earlier leg is not said again.
-    const known = new Set([...seat.album.found, ...told]);
-    const ahead = way ? sightsAlong(way.line, known, o.streets).slice(0, SIGHTS.most - told.length) : [];
+    const known = new Set([...seat.album.found, ...pointedToday(seat.player, now)]);
+    const ahead = way ? sightsAlong(way.line, known, o.streets).slice(0, SIGHTS.most - told) : [];
     seat.sights = { job: job.id, to, told, ahead };
   };
   /** Says a sight as the car comes up to it. */
-  const point = (id: number, seat: Seat, job: Job) => {
+  const point = (id: number, seat: Seat, job: Job, now: number) => {
     const s = seat.sights;
     if (s?.job !== job.id || job.state !== 'picked_up') return;
     const near = s.ahead.findIndex((a) => Math.hypot(a.at[0] - seat.car.x, a.at[1] - seat.car.z) < SIGHTS.tell);
     if (near < 0) return;
     const [sight] = s.ahead.splice(near, 1);
-    if (seat.album.found.has(sight.code)) return;
-    s.told.push(sight.code);
+    const today = pointedToday(seat.player, now);
+    if (seat.album.found.has(sight.code) || today.has(sight.code)) return;
+    today.add(sight.code);
+    s.told++;
     const side = sideOf(seat.car, sight);
     o.send(id, [{ type: 'sight', code: sight.code, side, ...(job.kind === 'taxi' ? { taxi: true } : {}) }]);
   };
@@ -956,9 +967,9 @@ export function createPlay(o: PlayOptions) {
         }
         const { job } = seat;
         if (!job || !jobLive(job)) continue;
-        point(id, seat, job);
+        point(id, seat, job, now);
         if (!stepJob(job, seat.car, now)) continue;
-        if (job.state === 'picked_up') lookOut(seat, job);
+        if (job.state === 'picked_up') lookOut(seat, job, now);
         // Whoever got in was ridden with: the next order is a new one.
         if (job.kind === 'taxi' && job.state === 'picked_up') orders.delete(seat.player);
         if (jobLive(job)) o.send(id, [report(seat, job, now)]);
