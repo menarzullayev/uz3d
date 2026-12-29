@@ -21,6 +21,8 @@ export const GUESTS = { low: 14, mid: 24, high: 34 };
 const [NEAR, FAR] = [180, 220];
 /** Metres from which a crowd appearing is not noticed: a person is a dozen pixels tall. */
 const UNNOTICED = 120;
+/** Seconds after the start in which the city is still coming into sight anyway. */
+const FRESH = 10;
 const PLAYS = new Set<Action | undefined>(['karnay', 'surnay', 'doira']);
 
 export interface Soul {
@@ -143,6 +145,7 @@ export function startFestive(
   let petals: ReturnType<Particles['kind']> | undefined;
   let arch: THREE.Mesh | undefined;
   let owed = 0;
+  let age = 0;
 
   function open() {
     if (!arch) {
@@ -170,11 +173,12 @@ export function startFestive(
     people,
     update(dt: number) {
       const now = show();
+      age += dt;
       const far = Math.hypot(camera.position.x - TOYXONA.x, camera.position.z - TOYXONA.z);
       music.update(now?.at, far, volume?.() ?? 1);
       const seen = () => !unseen(camera, FAR)(TOYXONA.x, floor(TOYXONA.x, TOYXONA.z), TOYXONA.z);
-      // Guests do not appear before one's eyes, unless the wedding is just beginning or is far enough off.
-      if (now && !people.length && far < NEAR && (now.at < 5 || far > UNNOTICED || !seen())) open();
+      // Guests do not appear before one's eyes, unless the wedding or the game is just beginning, or it is far off.
+      if (now && !people.length && far < NEAR && (age < FRESH || now.at < 5 || far > UNNOTICED || !seen())) open();
       else if (people.length && (far > FAR || (!now && !seen()))) close();
       if (!people.length) return;
       const about = movers?.(dt) ?? [];

@@ -76,6 +76,7 @@ test('the guests come with the show, keep its time with their hands, and leave w
 test('a weak phone draws fewer of them, and nobody appears in front of one', () => {
   const { people, camera, now, festive } = scene('low');
   camera.position.z = TOYXONA.z + 20;
+  festive.update(20);
   now.show = { at: 60 };
   festive.update(0.1);
   assert.equal(people.size, 0);
@@ -86,6 +87,14 @@ test('a weak phone draws fewer of them, and nobody appears in front of one', () 
   camera.rotation.y = Math.PI;
   festive.update(0.1);
   assert.equal(people.size, GUESTS.low);
+});
+
+test('one who loads the game facing the wedding sees it at once', () => {
+  const { people, camera, now, festive } = scene();
+  camera.position.z = TOYXONA.z + 20;
+  now.show = { at: 60 };
+  festive.update(0.1);
+  assert.equal(people.size, Math.min(GUESTS.high, wedding().length));
 });
 
 test('the yard lies before the gate whichever way it faces', () => {
