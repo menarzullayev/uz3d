@@ -72,7 +72,9 @@ const film: Feature = {
     // `?film=3`: without a menu, three seconds after the city is there, for looking at it.
     const asked = ctx.params.get('film');
     const [front, page] = ['front', 'landing'].map((id) => document.getElementById(id) as HTMLDialogElement | null);
-    if (!fx.on('opening') || fx.calm || (asked === null && !front?.open && !page?.open)) return;
+    // The newcomer's page may be left before the features start: it keeps a mark, and says `film:open` once the city is there.
+    const due = asked !== null || front?.open || page?.open || (page && 'entered' in page.dataset);
+    if (!fx.on('opening') || fx.calm || !due) return;
     // The whole one flies over parts of the city that then have to be fetched: not for who asked to save on that.
     const thrifty = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true;
     const whole = asked !== null || (read(SEEN_KEY) !== '1' && !thrifty);
