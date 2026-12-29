@@ -46,11 +46,17 @@ export interface Feature {
 
 /**
  * Starts everything as early as it can, side by side. Resolves when all that is not `late` has started; `running` fills up in
- * the order of `features`, which must be the one of `inOrder`.
+ * the order of `features`, which must be the one of `inOrder`. The late ones start with `late()`: once one can drive.
  */
-export async function startAll(features: Feature[], ctx: Ctx): Promise<{ running: Feature[] }> {
+export async function startAll(features: Feature[], ctx: Ctx): Promise<{ running: Feature[]; late(): void }> {
   const up = new Set<Feature>();
-  const out = { running: [] as Feature[] };
+  const out = {
+    running: [] as Feature[],
+    late() {
+      for (const f of features)
+        if (f.late) begin(f).catch((e) => console.error(`${f.name} did not start, the game goes on without it:`, e));
+    },
+  };
   const started = new Map<string, Promise<void>>();
   const begin = (f: Feature) => {
     const own = f.load?.(ctx);
@@ -69,8 +75,6 @@ export async function startAll(features: Feature[], ctx: Ctx): Promise<{ running
     for (const n of f.after ?? [])
       if (features.find((g) => g.name === n)?.late) throw new Error(`feature "${f.name}" waits for the late "${n}"`);
   await Promise.all(features.filter((f) => !f.late).map(begin));
-  for (const f of features)
-    if (f.late) begin(f).catch((e) => console.error(`${f.name} did not start, the game goes on without it:`, e));
   return out;
 }
 
