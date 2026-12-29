@@ -19,11 +19,14 @@ test('they look up, film and clap, stand apart, and a child is beside a grown-up
 });
 
 test('a crowd comes out to the show where one is near, faces it, and goes home after', () => {
-  const people: { yaw: number; position: THREE.Vector3 }[] = [];
+  const people: { yaw: number; position: THREE.Vector3; action?: string }[] = [];
+  const made: { motion: { clip?: string; time: number } }[] = [];
   const crowd = {
-    add: (_: object, at: { position: THREE.Vector3; yaw: number }) => {
+    add: (_: object, at: { position: THREE.Vector3; yaw: number; action?: string }) => {
       people.push(at);
-      return { ...at, speed: 0, motion: { clip: '', time: 0 } };
+      const person = { ...at, speed: 0, motion: { clip: at.action, time: 0 } };
+      made.push(person);
+      return person;
     },
     remove() {},
     clips: new Proxy({}, { get: () => ({ start: 0, frames: 36, speed: 0 }) }),
@@ -42,6 +45,9 @@ test('a crowd comes out to the show where one is near, faces it, and goes home a
   out.update(0.1);
   assert.equal(out.count(), WATCHERS.mid);
   assert.equal(out.crowds[1].people.length, 0);
+  // Not everybody claps as one.
+  out.update(0.1);
+  assert.ok(new Set(made.filter((p) => p.motion.clip === 'clap').map((p) => p.motion.time)).size > 1);
   for (const p of people) {
     const [dx, dz] = [sees.x - p.position.x, sees.z - p.position.z];
     assert.ok((Math.sin(p.yaw) * dx + Math.cos(p.yaw) * dz) / Math.hypot(dx, dz) > 0.95);
