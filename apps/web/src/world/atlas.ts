@@ -113,9 +113,33 @@ const DRAWN: Record<(typeof FACADES)[number], Facade> = {
 const inside = ([x0, x1, y0, y1]: Box, x: number, y: number, grow = 0) =>
   x >= x0 - grow && x < x1 + grow && y >= y0 - grow && y < y1 + grow;
 
+/**
+ * Stones and blotches for the walls, which repeat both ways: what the blue and the alpha of the plain layer hold. The
+ * same on every machine.
+ */
+function roughness(): [number, number][] {
+  let seed = 3;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const lattice = (cells: number) => {
+    const values = Array.from({ length: cells * cells }, random);
+    return (x: number, y: number) => {
+      const [i, j] = [Math.floor(x * cells), Math.floor(y * cells)];
+      const [f, g] = [x * cells - i, y * cells - j].map((t) => t * t * (3 - 2 * t));
+      const of = (a: number, b: number) => values[(b % cells) * cells + (a % cells)];
+      return (of(i, j) * (1 - f) + of(i + 1, j) * f) * (1 - g) + (of(i, j + 1) * (1 - f) + of(i + 1, j + 1) * f) * g;
+    };
+  };
+  const [broad, small] = [lattice(5), lattice(19)];
+  return Array.from({ length: SIZE * SIZE }, (_, k) => {
+    const [x, y] = [(k % SIZE) / SIZE, Math.floor(k / SIZE) / SIZE];
+    return [64 + random() * 128, 255 * (0.65 * broad(x, y) + 0.35 * small(x, y))];
+  });
+}
+
 /** RGBA of every layer, rows from the floor up. Red: shade of the wall; green: glass. */
 export function atlas(): Uint8Array<ArrayBuffer> {
   const data = new Uint8Array(SIZE * SIZE * 4 * FACADES.length);
+  const rough = roughness();
   FACADES.forEach((name, layer) => {
     const { glass = [], shade = [], bars = [] } = DRAWN[name];
     for (let j = 0; j < SIZE; j++)
@@ -127,7 +151,8 @@ export function atlas(): Uint8Array<ArrayBuffer> {
           if (bars.some((b) => Math.abs(x - b) < 0.02)) red = 255;
           else green = 255;
         } else if (glass.some((box) => inside(box, x, y, 0.035))) red = 255;
-        data.set([red, green, 0, 255], ((layer * SIZE + j) * SIZE + i) * 4);
+        const [blue, alpha] = layer === 0 ? rough[j * SIZE + i] : [0, 255];
+        data.set([red, green, blue, alpha], ((layer * SIZE + j) * SIZE + i) * 4);
       }
   });
   return data;

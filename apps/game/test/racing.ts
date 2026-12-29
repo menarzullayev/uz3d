@@ -25,13 +25,14 @@ export const news = <S extends RaceNews['state']>(slow: SlowFromServer[], state:
 
 export async function world(rules: Parameters<typeof raceFeature>[0] = {}, url?: string) {
   const finishes: Finish[] = [];
+  let service: GameServices['race'];
   const track: GameFeature = {
     name: 'tracks',
     after: ['race'],
     start(c) {
-      const race: GameServices['race'] = c.find('race')!;
-      race.add([TRACK]);
-      race.onFinish((f) => finishes.push(f));
+      service = c.find('race')!;
+      service.add([TRACK]);
+      service.onFinish((f) => finishes.push(f));
     },
   };
   // as the real one: who has been here is put back where they were last saved
@@ -93,5 +94,5 @@ export async function world(rules: Parameters<typeof raceFeature>[0] = {}, url?:
       join: () => c.say({ type: 'race', do: 'join', track: 'test' }),
     };
   }
-  return { server, finishes, car };
+  return { server, finishes, car, racing: (account: string) => service.racing(account) };
 }

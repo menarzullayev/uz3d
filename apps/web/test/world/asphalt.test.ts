@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { asphaltPicture, groundMaterial } from '../../src/world/asphalt.ts';
+import { asphaltPicture, groundMaterial, roadStrip } from '../../src/world/asphalt.ts';
 
 test('the picture of the asphalt is the same everywhere: cracks and leaves few, stones and blotches middle grey', () => {
   const picture = asphaltPicture(128);
@@ -15,7 +15,7 @@ test('the picture of the asphalt is the same everywhere: cracks and leaves few, 
 });
 
 test('the asphalt goes into the standard material and keeps to the colours pipeline/city paints it with', () => {
-  const material = groundMaterial(new THREE.MeshStandardMaterial({ vertexColors: true }));
+  const material = groundMaterial(new THREE.MeshStandardMaterial({ vertexColors: true }), 'high');
   assert.equal(material.defines?.PUDDLES, '');
   assert.equal(material.defines?.SNOW_PART, '0.7');
   const shader = {
@@ -32,4 +32,35 @@ test('the asphalt goes into the standard material and keeps to the colours pipel
     .map((name) => readFileSync(new URL(`../../../../pipeline/city/src/${name}`, import.meta.url), 'utf8'))
     .join();
   for (const hex of ['3a3b3d', '5c5d60']) assert.ok(source.includes(`rgb('${hex}')`), hex);
+});
+
+test('a stretch of road for the weaker tiers: the colour on the whole, darker where the wheels run', () => {
+  const strip = roadStrip();
+  assert.deepEqual(roadStrip(), strip);
+  const column = (lane: number) => {
+    let sum = 0;
+    for (let y = 0; y < 512; y++) sum += strip[(y * 256 + Math.round(lane * 64)) * 4];
+    return sum / 512;
+  };
+  assert.ok(column(0.26) < column(0.05) - 15, `${column(0.26)} against ${column(0.05)}`);
+  const ground = strip.filter((_, i) => i % 4 === 1);
+  assert.ok(Math.abs(ground.reduce((a, b) => a + b, 0) / ground.length - 128) < 8);
+});
+
+test('the weak tier looks at one picture, mid at two, high draws everything', () => {
+  for (const [tier, level, pictures] of [
+    ['low', 0, ['roadStrip']],
+    ['mid', 1, ['roadMap', 'roadStrip']],
+    ['high', 2, ['roadMap']],
+  ] as const) {
+    const material = groundMaterial(new THREE.MeshLambertMaterial({ vertexColors: true }), tier);
+    assert.equal(material.defines?.ROAD_TIER, level);
+    const shader = {
+      uniforms: {} as Record<string, unknown>,
+      vertexShader: THREE.ShaderLib.lambert.vertexShader,
+      fragmentShader: THREE.ShaderLib.lambert.fragmentShader,
+    };
+    material.onBeforeCompile(shader as never, undefined as never);
+    assert.deepEqual(Object.keys(shader.uniforms).sort(), pictures);
+  }
 });
