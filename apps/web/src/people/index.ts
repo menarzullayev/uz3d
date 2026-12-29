@@ -6,7 +6,7 @@ import type { Feature } from '../engine/feature.ts';
 import { followTiles } from '../vehicles/tiles.ts';
 import { startAnimals } from './animals.ts';
 import { startBazaar } from './bazaar.ts';
-import { type Crowd, createCrowd, loadModel, PEOPLE } from './crowd.ts';
+import { type Crowd, createCrowd, loadModel, peopleFile } from './crowd.ts';
 import { movers } from './dodge.ts';
 import { createGround } from './ground.ts';
 import { startGuides } from './guides.ts';
@@ -49,10 +49,11 @@ export const people: Feature = {
     let crowd: Crowd;
     try {
       const material = ctx.stage.surface({ roughness: 0.85 });
-      crowd = createCrowd(await loadModel(ctx.stage.renderer), CAPACITY, quality.tier, material);
+      const model = await loadModel(ctx.stage.renderer, peopleFile(quality.tier));
+      crowd = createCrowd(model, CAPACITY, quality.tier, material);
     } catch (e) {
       // A crowd must never be the reason that nobody can drive.
-      console.error(`people: ${PEOPLE}.glb did not load, the city runs without people: ${e}`);
+      console.error(`people: ${peopleFile(quality.tier)}.glb did not load, the city runs without people: ${e}`);
       return;
     }
     scene.add(crowd.mesh);

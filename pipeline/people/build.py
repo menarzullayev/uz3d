@@ -6,7 +6,8 @@ Sources (aktivlar/source/people, fetched with pipeline/assets/sketchfab.py, see 
 skeleton and one colour palette. Output space is glTF: x left, y up, z forward, metres, feet on y = 0.
 
 The grown-ups come from mh.py (MakeHuman: faces, fingers, hair, textured clothes); these models give their
-skeleton and movements, and the children's bodies. Every vertex has a place in one picture atlas (people-5.ktx2).
+skeleton and movements, and the children's bodies. Every vertex has a place in one picture atlas (people-5.ktx2);
+people-5-low.* is the lighter pair for a weak phone.
 
 A vertex colour is either a fixed colour (region 0) or, for skin, hair, top, bottom and shoes, the values
 (shade, stripe coordinate, pattern, region): the game multiplies the shade with the colour of each person, so one mesh
@@ -759,15 +760,44 @@ def write_glb(path, meshes, anim, extras):
                      + struct.pack('<I4s', len(blob), b'BIN\0') + bytes(blob))
 
 
-def registry(path, atlas, manba, triangles, size):
-    day = date.fromtimestamp(max((path.parent.parent / 'source' / 'people' / f / f'{f}.glb').stat().st_mtime
+def texels(rows, width=64):
+    """Three texels of RGBA half floats per bone: the three rows of its 3x4 matrix."""
+    half = bytearray()
+    for frame in rows:
+        line = []
+        for m in frame:
+            for r in range(3):
+                line += [m[r][0], m[r][1], m[r][2], m[r][3]]
+        line += [0.0] * (width * 4 - len(line))
+        half += struct.pack(f'<{len(line)}e', *line)
+    return half
+
+
+def light(meshes, rows, clips):
+    """For a weak phone, which never draws the nearest level: that level is the middle one again (equal bytes lie in
+    the file once), and the movements have every second frame."""
+    meshes = {name: meshes[name[:-1] + '1'] if name.endswith('_0') else m for name, m in meshes.items()}
+    thin, theirs, done = [], {}, {}
+    for name, c in clips.items():
+        span = (c['start'], c['frames'])
+        if span not in done:
+            frames = rows[c['start']:c['start'] + c['frames']][::2]
+            done[span] = (len(thin), len(frames))
+            thin += frames
+        theirs[name] = dict(c, start=done[span][0], frames=done[span][1])
+    return meshes, thin, theirs
+
+
+def registry(paths, manba, triangles, size):
+    """paths: by tier, the model and its picture."""
+    day = date.fromtimestamp(max((paths['high'][0].parent.parent / 'source' / 'people' / f / f'{f}.glb').stat().st_mtime
                                  for files in SOURCES.values() for f in files.values())).isoformat()
     for body, code, name in (('m', 'person-man', dict(uz='Erkak', ru='Мужчина', en='Man')),
                              ('f', 'person-woman', dict(uz='Ayol', ru='Женщина', en='Woman'))):
-        files = [dict(path=f'people/{f.name}', bytes=f.stat().st_size,
-                      sha256=hashlib.sha256(f.read_bytes()).hexdigest(), triangles=n)
-                 for f, n in ((path, triangles[body]), (atlas, 0))]
-        entry = dict(code=code, kind='person', name=name, files={t: files for t in ('low', 'mid', 'high')},
+        files = lambda pair: [dict(path=f'people/{f.name}', bytes=f.stat().st_size,
+                                   sha256=hashlib.sha256(f.read_bytes()).hexdigest(), triangles=n)
+                              for f, n in zip(pair, (triangles[body], 0))]
+        entry = dict(code=code, kind='person', name=name, files={t: files(pair) for t, pair in paths.items()},
                      size=size[body],
                      source=[dict(title=m['nomi'], author=m['muallif'], url=m['havola'], date=day) for m in manba[body]])
         out = REPO / 'assets' / 'registry' / f'{code}.json'
@@ -890,27 +920,25 @@ def main():
         clips[name] = dict(start=len(rows) + start, frames=frames, speed=v)
     rows += their_rows
     # Three texels of RGBA half floats per bone: the three rows of its 3x4 matrix.
-    width = 64
-    half = bytearray()
-    for frame in rows:
-        line = []
-        for m in frame:
-            for r in range(3):
-                line += [m[r][0], m[r][1], m[r][2], m[r][3]]
-        line += [0.0] * (width * 4 - len(line))
-        half += struct.pack(f'<{len(line)}e', *line)
     assert len(rows) <= 4096, f'{len(rows)} animation rows do not fit a texture every phone can read'
-    # A new number with every change: the game in use goes on reading the file its registry names.
-    path = out / 'people-5.glb'
-    write_glb(path, meshes, half, dict(version=1, fps=FPS, bones=len(BONES), width=width, rows=len(rows), clips=clips))
-    picture = out / 'people-5.ktx2'
     atlas.save(assets / 'atlas.png')
-    subprocess.run(['node', str(REPO / 'pipeline' / 'people' / 'atlas.mjs'), str(assets / 'atlas.png'), str(picture)],
-                   check=True)
+
+    def written(name, meshes, rows, clips, fps, scale):
+        path, picture = out / f'{name}.glb', out / f'{name}.ktx2'
+        extras = dict(version=1, fps=fps, bones=len(BONES), width=64, rows=len(rows), clips=clips)
+        write_glb(path, meshes, texels(rows), extras)
+        subprocess.run(['node', str(REPO / 'pipeline' / 'people' / 'atlas.mjs'), str(assets / 'atlas.png'),
+                        str(picture), str(scale)], check=True)
+        print(f'ready: {path} {path.stat().st_size / 1e3:.0f} kB, {len(meshes)} meshes, {len(rows)} animation rows')
+        return path, picture
+
+    # A new number with every change: the game in use goes on reading the file its registry names.
+    full = written('people-5', meshes, rows, clips, FPS, 1)
+    weak = written('people-5-low', *light(meshes, rows, clips), FPS / 2, 0.5)
     makehuman = dict(nomi='MakeHuman system assets', muallif='MakeHuman community',
                      havola='https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html')
-    registry(path, picture, {body: [*list_, makehuman] for body, list_ in manba.items()}, triangles, size)
-    print(f'ready: {path} {path.stat().st_size / 1e3:.0f} kB, {len(meshes)} meshes, {len(rows)} animation rows')
+    registry(dict(low=weak, mid=full, high=full), {body: [*list_, makehuman] for body, list_ in manba.items()},
+             triangles, size)
 
 
 main()

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { createCrowd, type Model, readModel } from '../../../apps/web/src/people/crowd.ts';
+import { createCrowd, type Model, peopleFile, readModel } from '../../../apps/web/src/people/crowd.ts';
 import { guestLook, type Kind, lookFor, PALETTE, REGIONS } from '../../../apps/web/src/people/looks.ts';
 import {
   type Action,
@@ -18,6 +18,7 @@ import {
   RANGES,
   rows,
 } from '../../../apps/web/src/people/motion.ts';
+import registry from '../../../assets/registry/person-man.json' with { type: 'json' };
 import { OWN, peopleSample } from '../sample.ts';
 
 const span = (start: number, frames: number, speed: number) => ({ start, frames, speed });
@@ -447,4 +448,12 @@ test('the player is in the finest mesh in any crowd, but not on a weak phone', (
     crowd.update(1 / 60, new THREE.Vector3());
     assert.equal(crowd.stats.near, near, tier);
   }
+});
+
+test('a weak phone loads a lighter pair of files, under 2.5 MB', () => {
+  const size = (tier: 'low' | 'high') => registry.files[tier].reduce((sum, f) => sum + f.bytes, 0);
+  assert.ok(size('low') < 2.5e6, `${size('low')} bytes`);
+  assert.ok(size('low') < size('high') / 2);
+  assert.notEqual(peopleFile('low'), peopleFile('high'));
+  assert.equal(peopleFile('mid'), peopleFile('high'));
 });
