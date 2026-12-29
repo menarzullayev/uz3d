@@ -405,6 +405,12 @@ export interface StartArea {
   streets: { p: number[]; width: number }[];
 }
 
+/** Whether the packed file of the start takes this tile. */
+const atStart = (t: TileId) => {
+  const { x, z, size } = tileBounds(t);
+  return Math.hypot(Math.max(x, 0, -x - size), Math.max(z, 0, -z - size)) < START;
+};
+
 /**
  * The walls, trunks and streets around the start, in city metres: the client takes this one file instead of over a
  * hundred logic files. Whatever stands in several tiles is taken once.
@@ -414,8 +420,8 @@ export function startArea(tiles: Iterable<[TileId, TileLogic]>): StartArea {
   const seen = new Set<string>();
   const fresh = (id: string) => !seen.has(id) && !!seen.add(id);
   for (const [t, logic] of tiles) {
-    const { x, z, size } = tileBounds(t);
-    if (Math.hypot(Math.max(x, 0, -x - size), Math.max(z, 0, -z - size)) >= START) continue;
+    if (!atStart(t)) continue;
+    const { x, z } = tileBounds(t);
     const moved = (line: number[]) => line.map((v, i) => round(v + (i % 2 ? z : x)));
     for (const b of logic.buildings) if (fresh(b.id)) out.outlines.push(moved(b.outline));
     for (let i = 0; i < logic.posts.length; i += 3) {
@@ -941,7 +947,8 @@ async function main() {
       heights: tileHeights(grid, t).map(round),
     });
     write(logicPath(t, aside), JSON.stringify(tile));
-    all.push([t, tile]);
+    // Only those of the start are kept: the logic of the whole city does not fit in memory.
+    if (atStart(t)) all.push([t, tile]);
   }
   const near = startArea(all);
   write(`city/${aside}/start.json`, JSON.stringify(near));
