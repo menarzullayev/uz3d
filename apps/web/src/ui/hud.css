@@ -1238,7 +1238,8 @@ body > #play .top {
 
 /* held sideways the line about a renewed city goes up between the money and the buttons: the speed stands below */
 @media (orientation: landscape) and (pointer: coarse) {
-  #renewed {
+  #renewed,
+  #soon {
     top: max(12px, env(safe-area-inset-top));
     max-width: calc(100vw - 390px);
   }

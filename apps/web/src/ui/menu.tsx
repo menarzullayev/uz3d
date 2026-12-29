@@ -3,7 +3,17 @@ import { type Key, LANG_NAMES, LANGS, type Lang, translate } from '@uz3d/i18n';
 import type { Services } from '../engine/feature.ts';
 import type { FxService } from '../engine/fx.ts';
 import { openOnce } from './open.ts';
-import { chosenQuery, QUALITY_CHOICES, read, SHAKE_KEY, STEADY_KEY, setShake, TIER_KEY, write } from './settings.ts';
+import {
+  chosenQuery,
+  QUALITY_CHOICES,
+  read,
+  SHAKE_KEY,
+  STEADY_KEY,
+  setShake,
+  shakes,
+  TIER_KEY,
+  write,
+} from './settings.ts';
 import { Sheet, show } from './sheet.tsx';
 
 /** The buttons that are not on the screen (hud.css): pressed from here, while they would do something. */
@@ -188,7 +198,9 @@ function Menu({ lang, sound, account, near, onFoot, home, onClose, fx }: MenuPro
           // biome-ignore lint/a11y/useAriaPropsForRole: a native checkbox carries its own checked state
           role="switch"
           className="uz-switch"
-          defaultChecked={fx ? fx.on('shake') : read(SHAKE_KEY) !== '0'}
+          defaultChecked={
+            fx ? fx.on('shake') : shakes(read(SHAKE_KEY), matchMedia('(prefers-reduced-motion: reduce)').matches)
+          }
           onChange={(e) => setShake(fx, e.target.checked)}
         />
       </label>

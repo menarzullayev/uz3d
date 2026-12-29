@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { shakes } from '../../src/ui/settings.ts';
 import { createShowNote, EARLY, soon } from '../../src/ui/show-note.ts';
 
 // 21:00 in Tashkent (UTC+5) on an ordinary day
@@ -24,4 +25,11 @@ test('the line is said, stays a while and goes; nothing is said where it would n
   assert.equal(box.textContent, '3 min');
   for (let i = 0; i < 16; i++) frame(1, now, true);
   assert.equal(box.textContent, '');
+});
+
+test("the shake switch shows the player's word, and the device's wish before there is one", () => {
+  assert.deepEqual(
+    [shakes(null, false), shakes(null, true), shakes('1', true), shakes('0', false)],
+    [true, false, true, false],
+  );
 });

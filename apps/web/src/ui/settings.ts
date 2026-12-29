@@ -41,6 +41,9 @@ export function chosenQuery(search: string, name: 'lang' | 'tier', value: string
   return `?${params}`;
 }
 
+/** Whether the two are on before the city is there to ask: the player's word, else the device's wish. */
+export const shakes = (kept: string | null, calm: boolean): boolean => (kept === null ? !calm : kept === '1');
+
 /** One choice for both: the shake of the camera and the blur of speed (engine/fx.ts). */
 export function setShake(fx: { set(name: 'shake' | 'blur', on: boolean): void } | undefined, on: boolean): void {
   write(SHAKE_KEY, on ? '1' : '0');
