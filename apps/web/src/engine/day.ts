@@ -10,10 +10,12 @@ import { createWeather } from './weather.ts';
 const DAY = 72;
 const LIGHT = 0.75;
 const [DAWN, DUSK] = [6, 20];
+/** Twenty such days are a real one, so at 21:00 in Tashkent (this minute of the UTC day) it is 21:00 in the city too. */
+const [NINE, AT_NINE] = [16 * 60, LIGHT + 0.025];
 
 /** The city's hour, 0 to 24, at a moment of the server's clock in Unix ms: the same for everybody. */
 export function hourAt(ms: number) {
-  const p = (ms / 60_000 / DAY) % 1;
+  const p = ((ms / 60_000 - NINE) / DAY + AT_NINE + 1000) % 1;
   if (p < LIGHT) return DAWN + (p / LIGHT) * (DUSK - DAWN);
   return (DUSK + ((p - LIGHT) / (1 - LIGHT)) * (24 - DUSK + DAWN)) % 24;
 }

@@ -109,24 +109,33 @@ void main() {
 
 /**
  * What the four samples of an edge leave jagged when a lamp stands before the night: the finished picture is smoothed
- * along its edges (after Lottes' FXAA, its short form).
+ * along its edges (after Lottes' FXAA, its short form), or drawn long where it rushes past.
  */
 const EDGES = `varying vec2 vUv;
-uniform sampler2D map; uniform vec2 one;
+uniform sampler2D map; uniform vec2 one; uniform float rush;
 float light(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 vec3 at(vec2 off) { return textureLod(map, vUv + off * one, 0.0).rgb; }
-void main() {
+vec3 smoothed() {
   vec3 mid = at(vec2(0.0));
   float nw = light(at(vec2(-1.0, -1.0))), ne = light(at(vec2(1.0, -1.0))), sw = light(at(vec2(-1.0, 1.0))), se = light(at(vec2(1.0, 1.0)));
   float m = light(mid), low = min(m, min(min(nw, ne), min(sw, se))), high = max(m, max(max(nw, ne), max(sw, se)));
-  gl_FragColor = vec4(mid, 1.0);
-  if (high - low < max(0.04, high * 0.12)) return;
+  if (high - low < max(0.04, high * 0.12)) return mid;
   vec2 way = vec2(-((nw + ne) - (sw + se)), (nw + sw) - (ne + se));
   way = clamp(way / (min(abs(way.x), abs(way.y)) + max((nw + ne + sw + se) * 0.03, 0.008)), -6.0, 6.0);
   vec3 near = 0.5 * (at(way * (1.0 / 3.0 - 0.5)) + at(way * (2.0 / 3.0 - 0.5)));
   vec3 far = near * 0.5 + 0.25 * (at(way * -0.5) + at(way * 0.5));
   float l = light(far);
-  gl_FragColor.rgb = l < low || l > high ? near : far;
+  return l < low || l > high ? near : far;
+}
+void main() {
+  // At speed the sides stream away from where the road goes; the middle and one's own car below it stay sharp.
+  vec2 from = vUv - vec2(0.5, 0.56);
+  float much = rush * smoothstep(0.18, 0.62, length(from)) * smoothstep(0.16, 0.36, length((vUv - vec2(0.5, 0.28)) * vec2(1.0, 0.9)));
+  if (much < 0.004) { gl_FragColor = vec4(smoothed(), 1.0); return; }
+  float dice = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < 8; i++) sum += textureLod(map, vUv - from * much * 0.12 * (float(i) + dice) / 8.0, 0.0).rgb;
+  gl_FragColor = vec4(sum / 8.0, 1.0);
 }`;
 
 export interface Air {
@@ -192,7 +201,7 @@ export function createPicture(renderer: THREE.WebGLRenderer, effects: Effects) {
     world: { value: new THREE.Matrix4() },
   });
 
-  const edges = pass(EDGES, { map: { value: done.texture }, one: { value: new THREE.Vector2() } });
+  const edges = pass(EDGES, { map: { value: done.texture }, one: { value: new THREE.Vector2() }, rush: { value: 0 } });
 
   const flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const sheet = new THREE.Mesh(
@@ -221,7 +230,8 @@ export function createPicture(renderer: THREE.WebGLRenderer, effects: Effects) {
       corner.uniforms.size.value.set(w, h);
       for (const [i, t] of glow.entries()) t.setSize(Math.max(1, width >> (i + 1)), Math.max(1, height >> (i + 1)));
     },
-    render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, air: Air, seconds: number) {
+    /** `rush` is how fast it feels, 0 to 1. */
+    render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, air: Air, seconds: number, rush = 0) {
       const { autoClear } = renderer;
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
@@ -259,6 +269,7 @@ export function createPicture(renderer: THREE.WebGLRenderer, effects: Effects) {
       last.uniforms.warmth.value.copy(air.warmth);
       last.uniforms.world.value.copy(camera.matrixWorld);
       draw(last, done);
+      edges.uniforms.rush.value = rush;
       draw(edges, null);
       renderer.autoClear = autoClear;
     },

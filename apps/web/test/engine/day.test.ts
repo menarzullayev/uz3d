@@ -19,6 +19,14 @@ test('the clock runs through all hours without a jump and without standing still
   assert.ok(Math.abs(light / 720 - 0.75) < 0.01, 'three quarters of the time are day');
 });
 
+test('every evening at nine in Tashkent it is nine in the city, and dark for the whole of the longest show', () => {
+  for (const day of [0, 1, 180, 20_000]) {
+    const nine = Date.UTC(1970, 0, 1 + day, 16);
+    assert.ok(Math.abs(hourAt(nine) - 21) < 1e-6, `day ${day}: ${hourAt(nine)}`);
+    for (const m of [0, 4, 8]) assert.ok(sunAt(hourAt(nine + m * minute)).y < -0.14, `${m} min later`);
+  }
+});
+
 test('the sun rises in the east, stands in the south and sets in the west', () => {
   const [east, noon, west, night] = [6.5, 12.5, 18.5, 0].map((h) => sunAt(h));
   assert.ok(east.x > 0.9 && Math.abs(east.y) < 0.15);
