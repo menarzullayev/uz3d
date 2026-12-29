@@ -208,7 +208,10 @@ const play: Feature = {
       text.textContent = job ? describe(job) : '';
     };
     const describe = (j: Job) => {
-      if (j.state === 'failed' || j.state === 'cancelled') return t(`play.${j.kind}.${j.why ?? 'cancelled'}`);
+      if (j.state === 'failed' || j.state === 'cancelled') {
+        // A parcel that was not taken in time is nobody's passenger leaving.
+        return t(`play.${j.ride === 'parcel' ? 'delivery' : j.kind}.${j.why ?? 'cancelled'}`);
+      }
       let note = j.fragile ? ` ${t('play.condition', { condition: j.condition ?? 100 })}` : '';
       if (j.stops && j.state !== 'done') note += ` ${t('play.stop', { stop: j.stop ?? 1, stops: j.stops })}`;
       if (j.passengers) note += ` ${t('play.passengers', { passengers: j.passengers })}`;

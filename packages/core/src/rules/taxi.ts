@@ -39,6 +39,9 @@ export const PASSENGER_CODES = Object.keys(PASSENGERS) as [PassengerCode, ...Pas
 
 /** A tip is never more than this share of the fare, however grateful the passenger. */
 export const MOST_TIP = 0.3;
+/** What is tipped of what a passenger would give: in whole 500s, never past the cap. */
+export const cappedTip = (fare: number, liked: number) =>
+  Math.min(Math.round(liked / 500), Math.floor((fare * MOST_TIP) / 500)) * 500;
 /** Between cities and districts far apart, m by road. */
 export const INTERCITY = { short: 5000, long: 10_000 } as const;
 /** Tashkent's hours when night rides are ordered. */
@@ -51,6 +54,16 @@ export interface TaxiOrder {
   ride: RideCode;
   /** Absent for a parcel. */
   who?: PassengerCode;
+}
+
+/** The order waiting for this driver: asking again does not change it, unless its night has ended. */
+export function standingOrder(
+  held: TaxiOrder | undefined,
+  level: number,
+  now: number,
+  random: () => number,
+): TaxiOrder | undefined {
+  return held && (held.ride !== 'night' || isNight(now)) ? held : taxiOrder(level, now, random);
 }
 
 /** What is ordered of a driver of this level now; nothing for a newcomer, whose rides are plain. */

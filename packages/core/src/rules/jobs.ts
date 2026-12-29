@@ -6,7 +6,7 @@
 
 import type { Reward } from './reward.ts';
 import type { Point, Streets } from './roads.ts';
-import { INTERCITY, MOST_TIP, PASSENGERS, type PassengerCode, RIDES, type RideCode, type TaxiOrder } from './taxi.ts';
+import { cappedTip, INTERCITY, PASSENGERS, type PassengerCode, RIDES, type RideCode, type TaxiOrder } from './taxi.ts';
 
 export type JobKind = 'taxi' | 'delivery' | 'bus' | 'race';
 export const JOB = {
@@ -513,7 +513,7 @@ function finish(job: Job, now: number) {
     job.rating = ratingOf(job, now);
     const liked = tipFor(job.fare, job.rating) * (job.who ? PASSENGERS[job.who].tip : 1);
     // A parcel tips nobody.
-    job.tip = job.ride === 'parcel' ? 0 : round500(Math.min(liked, job.fare * MOST_TIP));
+    job.tip = job.ride === 'parcel' ? 0 : cappedTip(job.fare, liked);
     job.earned = job.fare + job.tip;
     return;
   }

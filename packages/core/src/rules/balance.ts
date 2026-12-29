@@ -34,7 +34,7 @@ import { type Book, newBook, openWallet, type Reason, transfer, worldAccount } f
 import { levelOf, newProgress, type Progress } from './level.ts';
 import { type Building, createEstate, deedLimit, PROPERTY, priceOf, renovationCost } from './property.ts';
 import { type Reward, reward } from './reward.ts';
-import { INTERCITY, MOST_TIP, PASSENGERS, RIDES, taxiOrder } from './taxi.ts';
+import { cappedTip, INTERCITY, PASSENGERS, RIDES, taxiOrder } from './taxi.ts';
 
 /** How people are assumed to play: the share of them, minutes on a day they play, and how often that is. */
 export const HABITS = [
@@ -70,7 +70,7 @@ export function guessJob(kind: JobKind, skill: number, random: () => number) {
   let earned = fare;
   if (kind === 'taxi' && order?.ride !== 'parcel') {
     const liked = tipFor(fare, good ? 5 : 4) * (order?.who ? PASSENGERS[order.who].tip : 1);
-    earned += round500(Math.min(liked, fare * MOST_TIP));
+    earned += cappedTip(fare, liked);
   }
   // A careless driver shakes a parcel, a fragile one most.
   // A good driver takes the second parcel too, and arrives without a dent.
