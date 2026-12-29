@@ -3,11 +3,13 @@
 import type { AssetEntry } from '@uz3d/core';
 import type * as THREE from 'three';
 import type { Feature } from '../engine/feature.ts';
+import type { Lamp } from '../engine/lamps.ts';
 import { doorSigns, tiled } from './chorsu.ts';
 import { createBell, createHands, type Dials, struck } from './clock.ts';
 import { createGates } from './gates.ts';
 import { startLamps } from './lamps.ts';
 import { createLibrary } from './library.ts';
+import { footLamps, nightLit, nightUniforms, PLANS } from './nightlights.ts';
 import { placeLandmark } from './place.ts';
 import { lit, type Place, wanted, within } from './places.ts';
 import { startStreet } from './street.ts';
@@ -47,6 +49,11 @@ let ring: (loudness: number) => void;
 const windows: { lit: Lit; shine: { value: number } }[] = [];
 let lamps: ((dt: number) => void) | undefined;
 let street: ((dt: number) => void) | undefined;
+/** The night lamps round each landmark, and whether they are lit: the switch may turn while one plays. */
+const rings: [string, Lamp[]][] = [];
+let ringsOn = true;
+
+const still = matchMedia('(prefers-reduced-motion: reduce)');
 
 const landmarks: Feature = {
   name: 'landmarks',
@@ -86,6 +93,14 @@ const landmarks: Feature = {
               shining(lod, panes.colours, shine);
               windows.push({ lit: panes, shine });
             }
+            // Written in whether the switch is on or not: off, it costs a test of one number.
+            const plan = PLANS[entry.code]?.[ctx.use('fx').look('nightlights')];
+            if (plan) {
+              nightLit(lod, plan);
+              const lamps = footLamps(plan, lod.position, ground);
+              rings.push([entry.code, lamps]);
+              ctx.stage.lamps?.set(entry.code, ringsOn ? lamps : []);
+            }
             if (towers && clock) {
               const hands = createHands({ towers, clock });
               levels[0].add(hands.group); // further away they are smaller than a pixel
@@ -109,6 +124,14 @@ const landmarks: Feature = {
     lamps?.(dt);
     street?.(dt);
     const { hour, dark } = ctx.stage.day;
+    const on = ctx.use('fx').on('nightlights');
+    nightUniforms.nightOn.value = on ? dark.value : 0;
+    if (on !== ringsOn) {
+      ringsOn = on;
+      for (const [code, lamps] of rings) ctx.stage.lamps?.set(code, on ? lamps : []);
+    }
+    // Still for those who ask for less motion.
+    if (!still.matches) nightUniforms.nightTime.value = performance.now() / 1000;
     for (const w of windows) w.shine.value = shineAt(w.lit, hour, dark.value);
     const eye = ctx.stage.camera.position;
     for (let i = waiting.length - 1; i >= 0; i--) if (wanted(waiting[i].place, eye)) waiting.splice(i, 1)[0].load();
