@@ -19,6 +19,9 @@ export const TOYXONA = { x: 72, z: -184, yaw: -Math.PI / 2 };
 export const GUESTS = { low: 14, mid: 24, high: 34 };
 /** Metres within which it is made, and beyond which it is put away. */
 const [NEAR, FAR] = [180, 220];
+/** Metres from which a crowd appearing is not noticed: a person is a dozen pixels tall. */
+const UNNOTICED = 120;
+const PLAYS = new Set<Action | undefined>(['karnay', 'surnay', 'doira']);
 
 export interface Soul {
   look: Look;
@@ -137,16 +140,7 @@ export function startFestive(
   const souls = wedding(winter).slice(0, GUESTS[tier]);
   const people: Person[] = [];
   const music = startMusic();
-  const petals = particles?.kind({
-    look: 'petal',
-    life: [2.5, 4],
-    size: [0.05, 0.04],
-    colour: 0xf29bb0,
-    end: 0xfff1f4,
-    alpha: 0.95,
-    drag: 1.6,
-    weight: 1.1,
-  });
+  let petals: ReturnType<Particles['kind']> | undefined;
   let arch: THREE.Mesh | undefined;
   let owed = 0;
 
@@ -180,12 +174,14 @@ export function startFestive(
       music.update(now?.at, far, volume?.() ?? 1);
       const seen = () => !unseen(camera, FAR)(TOYXONA.x, floor(TOYXONA.x, TOYXONA.z), TOYXONA.z);
       // Guests do not appear before one's eyes, unless the wedding is just beginning or is far enough off.
-      if (now && !people.length && far < NEAR && (now.at < 5 || far > 60 || !seen())) open();
+      if (now && !people.length && far < NEAR && (now.at < 5 || far > UNNOTICED || !seen())) open();
       else if (people.length && (far > FAR || (!now && !seen()))) close();
       if (!people.length) return;
       const about = movers?.(dt) ?? [];
       for (const [i, p] of people.entries()) {
         const soul = souls[i];
+        // When the show is over, while somebody still looks: the others stand, a musician holds his instrument still.
+        p.action = now || PLAYS.has(soul.action) ? soul.action : undefined;
         const home = spot(soul.ahead, soul.side);
         const { x: px, z: pz } = p.position;
         const away = Math.hypot(px - home.x, pz - home.z) > 0.01;
@@ -196,13 +192,23 @@ export function startFestive(
         } else {
           p.speed = 0;
           // The hands go by the music's clock: the stroke one hears is the stroke one sees.
-          if (now && soul.action && p.motion?.clip === soul.action) {
+          if (soul.action && p.motion?.clip === soul.action) {
             const span = crowd.clips[`${soul.look.body}_${soul.action}`];
-            p.motion.time = ((now.at / crowd.seconds(soul.look.body, soul.action)) % 1) * span.frames;
+            p.motion.time = now ? ((now.at / crowd.seconds(soul.look.body, soul.action)) % 1) * span.frames : 0;
           }
         }
       }
-      if (now && petals && far < 60) {
+      if (now && particles && far < 60) {
+        petals ??= particles.kind({
+          look: 'petal',
+          life: [2.5, 4],
+          size: [0.05, 0.04],
+          colour: 0xf29bb0,
+          end: 0xfff1f4,
+          alpha: 0.95,
+          drag: 1.6,
+          weight: 1.1,
+        });
         const couple = spot(1.4, 0);
         for (owed += dt * 14; owed >= 1; owed--)
           petals.emit(couple.x, floor(couple.x, couple.z) + 3.2, couple.z, 0, -0.2, 0, 0.9, 1);

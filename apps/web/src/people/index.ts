@@ -120,7 +120,7 @@ export const people: Feature = {
         winter,
         show: () => ctx.find('fx')?.show('wedding'),
         floor: ground.floor,
-        particles: ctx.find('particles'),
+        particles: ctx.find('fx')?.calm ? undefined : ctx.find('particles'),
         volume: () => ctx.find('sound')?.volume ?? 0.7,
         movers: movers(ctx, () => onFoot?.parked()),
         material: ctx.stage.surface({ vertexColors: true, roughness: 0.8 }),

@@ -50,15 +50,24 @@ test('the guests come with the show, keep its time with their hands, and leave w
   const { people, camera, now, festive } = scene();
   festive.update(0.1);
   assert.equal(people.size, 0);
+  // Made while the back is turned, then looked at.
+  camera.rotation.y = Math.PI;
   now.show = { at: 30.3 };
   festive.update(0.1);
   assert.equal(people.size, Math.min(GUESTS.high, wedding().length));
+  camera.rotation.y = 0;
+  festive.update(0.1);
   const drummer = festive.people[wedding().findIndex((s) => s.action === 'doira')];
   // 30.3 s is a quarter into a bar of 1.2 s: the same quarter of the clip.
   assert.ok(Math.abs((drummer.motion as { time: number }).time - 9) < 1e-6);
   now.show = undefined;
   festive.update(0.1);
   assert.ok(people.size > 0, 'somebody is looking');
+  const after = festive.people as unknown as { action?: string; motion: { time: number } }[];
+  const of = (action: string) => after[wedding().findIndex((s) => s.action === action)];
+  assert.equal(of('dance').action, undefined);
+  assert.equal(of('doira').action, 'doira');
+  assert.equal(of('doira').motion.time, 0);
   camera.rotation.y = Math.PI;
   festive.update(0.1);
   assert.equal(people.size, 0);
@@ -68,6 +77,10 @@ test('a weak phone draws fewer of them, and nobody appears in front of one', () 
   const { people, camera, now, festive } = scene('low');
   camera.position.z = TOYXONA.z + 20;
   now.show = { at: 60 };
+  festive.update(0.1);
+  assert.equal(people.size, 0);
+  // Not at a hundred metres either, where one still sees them come.
+  camera.position.z = TOYXONA.z + 100;
   festive.update(0.1);
   assert.equal(people.size, 0);
   camera.rotation.y = Math.PI;

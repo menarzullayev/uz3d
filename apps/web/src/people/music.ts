@@ -56,10 +56,15 @@ export function startMusic() {
     }
     if (audio.state !== 'running') void audio.resume();
   };
-  // A browser lets a page make sound only once it has been touched.
-  if (typeof addEventListener === 'function') {
+  let listening = false;
+  /** Only once there is a wedding to hear: with the effect off the page gets no listener and no audio. */
+  function listen() {
+    if (listening || typeof addEventListener !== 'function') return;
+    listening = true;
+    // A browser lets a page make sound only once it has been touched.
     addEventListener('pointerdown', wake);
     addEventListener('keydown', wake);
+    if (navigator.userActivation?.hasBeenActive) wake();
   }
 
   function play(a: AudioContext, note: Note, when: number) {
@@ -107,6 +112,7 @@ export function startMusic() {
   return {
     /** `at`: seconds since the show began; `far`: metres to the wedding; `volume`: the game's own, 0..1. */
     update(at: number | undefined, far: number, volume: number) {
+      if (at !== undefined && far < HEARD) listen();
       if (!audio) return;
       const loud = at === undefined ? 0 : volume * Math.max(0, 1 - far / HEARD) ** 2;
       out.gain.setTargetAtTime(loud * 0.6, audio.currentTime, 0.2);
