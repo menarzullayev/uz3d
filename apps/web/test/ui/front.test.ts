@@ -54,8 +54,9 @@ test('whoever has a level is greeted by it, a newcomer is not', () => {
 test("the camera stands at the car's front quarter, and the car keeps clear of the menu", () => {
   const car = { x: 10, y: 2, z: -5 };
   for (const yaw of [0, 1.3, 3.1])
-    for (const wide of [true, false]) {
-      const { from, at } = showroom(car, yaw, wide, 0);
+    for (const aspect of [16 / 9, 800 / 360, 390 / 844, 320 / 568]) {
+      const wide = aspect > 1;
+      const { from, at } = showroom(car, yaw, aspect, 0);
       const ahead = (from.x - car.x) * Math.sin(yaw) + (from.z - car.z) * Math.cos(yaw);
       assert.ok(ahead > 0, 'in front of the car');
       const far = Math.hypot(from.x - car.x, from.z - car.z);

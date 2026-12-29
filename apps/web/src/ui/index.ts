@@ -131,8 +131,8 @@ const ui: Feature = {
       const player = ctx.find('player');
       const camera = drawn[2];
       if (player && camera === ctx.stage.camera && menuOpen()) {
-        const wide = ctx.stage.camera.aspect > 1;
-        const { from, at } = showroom(player.position, player.yaw, wide, still ? 0 : performance.now());
+        const time = still ? 0 : performance.now();
+        const { from, at } = showroom(player.position, player.yaw, ctx.stage.camera.aspect, time);
         camera.position.set(from.x, from.y, from.z);
         camera.lookAt(at.x, at.y, at.z);
         camera.updateMatrixWorld();

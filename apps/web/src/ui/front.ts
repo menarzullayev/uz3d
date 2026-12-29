@@ -56,18 +56,20 @@ interface Place {
 
 /**
  * Where the menu's camera stands: at the car's front quarter, close and low. A wide screen has the car right of the
- * menu, a tall one has it above; `time` is in ms, 0 keeps the camera still.
+ * menu, a tall one has it above; `aspect` is width over height, `time` is in ms, 0 keeps the camera still.
  */
-export function showroom(car: Place, yaw: number, wide: boolean, time: number): { from: Place; at: Place } {
+export function showroom(car: Place, yaw: number, aspect: number, time: number): { from: Place; at: Place } {
+  const wide = aspect > 1;
   // a slow sway and not a circle: this close, a circle goes through the walls of a narrow street
   const side = yaw + 0.6 + Math.sin(time / 6000) * 0.12;
   const far = wide ? 6 : 8.5;
   const from = { x: car.x + Math.sin(side) * far, y: car.y + (wide ? 1.4 : 1.8), z: car.z + Math.cos(side) * far };
-  // aiming to the left of the car puts it right of the middle; aiming under it puts it higher
-  const left = wide ? 2.2 : 0;
+  // aiming to the left of the car puts it right of the middle, further on a wider screen (the menu is wider there
+  // too); aiming under it puts it higher
+  const left = wide ? 1.4 * aspect : 0;
   const at = {
     x: car.x - Math.cos(side) * left,
-    y: car.y + (wide ? 0.8 : -1.2),
+    y: car.y + (wide ? 0.8 : -1.8),
     z: car.z + Math.sin(side) * left,
   };
   return { from, at };

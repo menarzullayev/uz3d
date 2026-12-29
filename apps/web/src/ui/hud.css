@@ -1540,28 +1540,8 @@ body:has(#album:not([hidden])) #bar {
   }
 }
 
-/* sideways there is little height: two columns, the way in first */
-@media (orientation: landscape) and (max-height: 520px) {
-  #front[open] {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 280px));
-    align-content: end;
-    gap: 8px 12px;
-    padding-block: 12px;
-  }
-
-  #front > :first-child {
-    margin-top: 0;
-  }
-
-  #front > * {
-    width: 100%;
-  }
-
-  #front > :is(h1, p, fieldset) {
-    grid-column: 1 / -1;
-  }
-
+/* little height (a small phone, any phone sideways): the car keeps its room, the cards lose their second line */
+@media (max-height: 620px) {
   #front > p[data-i18n] {
     display: none;
   }
@@ -1593,6 +1573,29 @@ body:has(#album:not([hidden])) #bar {
 
   #front-modes span {
     display: none;
+  }
+}
+
+/* sideways: two narrow columns, the way in first, the right of the screen is the car's */
+@media (orientation: landscape) and (max-height: 520px) {
+  #front[open] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 240px));
+    align-content: end;
+    gap: 8px 12px;
+    padding-block: 12px;
+  }
+
+  #front > :first-child {
+    margin-top: 0;
+  }
+
+  #front > * {
+    width: 100%;
+  }
+
+  #front > :is(h1, p, fieldset) {
+    grid-column: 1 / -1;
   }
 }
 
