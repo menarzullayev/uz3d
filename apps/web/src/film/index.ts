@@ -20,6 +20,14 @@ declare module '../engine/feature.ts' {
 const SEEN_KEY = 'uz3d.film';
 /** The curtain waits this long for the city behind it, ms; then it opens on what is there. */
 const PATIENCE = 2500;
+/** With no word from the server for so long, ms, the film begins without it. */
+const SILENT = 8000;
+/**
+ * May the film begin: nothing stands over the picture or will in a moment. A line that is not in yet can still ask a
+ * newcomer for the age, and it puts the car somewhere else when it comes in.
+ */
+export const clear = (line: string | undefined, covered: boolean, waited: number): boolean =>
+  !covered && ((line !== 'connecting' && line !== 'full') || waited > SILENT);
 const WAYS = { a: flight, b: fall, c: cuts };
 const { smoothstep } = THREE.MathUtils;
 
@@ -103,9 +111,11 @@ const film: Feature = {
       let stop = () => {};
       const heard = new AbortController();
       let over = () => heard.abort();
-      // Any key or touch is a wish to play.
-      for (const kind of ['keydown', 'pointerdown'] as const)
-        addEventListener(kind, () => stop(), { signal: heard.signal });
+      // Any key or touch is a wish to play, but not the answer to a question asked over the curtain.
+      const press = (e: Event) => {
+        if (!(e.target as Element).closest?.('dialog')) stop();
+      };
+      for (const kind of ['keydown', 'pointerdown'] as const) addEventListener(kind, press, { signal: heard.signal });
 
       if (!whole) {
         const { position, yaw } = ctx.use('player');
@@ -114,7 +124,6 @@ const film: Feature = {
         stop = run(ctx, takes, () => {}, over);
         return;
       }
-      prepare(); // a job chosen in the menu may have moved the car
       const { box, draw } = overlay(ctx, () => stop());
       let held: ReturnType<typeof setTimeout>;
       over = () => {
@@ -138,11 +147,25 @@ const film: Feature = {
         };
         stop = run(ctx, takes, each, over);
       };
-      const since = performance.now();
-      // Held behind the curtain, so that nobody sees the city being put together.
+      const loading = document.getElementById('wait');
+      let since = performance.now();
+      let looks = 0;
+      // Held behind the curtain, so that nobody sees the city being put together, or is asked for the age in mid-film.
       const wait = () => {
         try {
-          if (left() && performance.now() - since < PATIENCE) held = setTimeout(wait, 50);
+          const now = performance.now();
+          // three looks: the car is put in its place, and its ground asked for, a frame after the line is in
+          if (looks < 3) {
+            const asked = document.querySelector('dialog[open]') !== null;
+            if (asked) since = now;
+            const covered = asked || loading?.hidden === false;
+            looks = clear(ctx.find('link')?.state, covered, now - since) ? looks + 1 : 0;
+            if (looks === 3) {
+              prepare(); // the car may stand elsewhere by now
+              since = now;
+            }
+          }
+          if (looks < 3 || (left() && now - since < PATIENCE)) held = setTimeout(wait, 50);
           else begin();
         } catch (e) {
           console.error('no opening film, the game goes on:', e); // nobody may stay behind the curtain

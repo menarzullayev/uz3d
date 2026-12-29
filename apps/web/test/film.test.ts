@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
 import { tiles } from '../src/film/girih.ts';
+import { clear } from '../src/film/index.ts';
 import { type Car, cuts, fall, flight, round, SIGHTS, sightFor, type Take } from '../src/film/path.ts';
 
 const [eye, aim, before] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
@@ -61,4 +62,12 @@ test('stars and crosses fill the wall without a gap and without lying over each 
   const { star, cross } = tiles();
   // Both together are one square of the wall, 2 by 2.
   assert.ok(Math.abs(area(star) + area(cross) - 4) < 1e-9, `${area(star)} and ${area(cross)}`);
+});
+
+test('the film waits for the age question and for the line, but not for ever for a silent server', () => {
+  assert.equal(clear('connecting', false, 1000), false);
+  assert.equal(clear('connecting', false, 9000), true);
+  assert.equal(clear('connecting', true, 9000), false);
+  assert.equal(clear('in', true, 0), false);
+  for (const line of ['in', 'off', undefined]) assert.equal(clear(line, false, 0), true);
 });
