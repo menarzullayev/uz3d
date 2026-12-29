@@ -182,6 +182,7 @@ export default {
   'feedback.sent': 'Спасибо, получили.',
   'feedback.failed': 'Не отправилось. Проверьте интернет и попробуйте ещё раз.',
   'front.play': 'Играть',
+  'front.hello': 'Привет, {name}!',
   'front.modes': 'Режимы',
   'front.car': 'Машина',
   'front.settings': 'Настройки',
