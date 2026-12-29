@@ -1380,8 +1380,22 @@ body:has(#album:not([hidden])) #bar {
   font-weight: 500;
 }
 
+#front-garage {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 #front select {
-  min-height: 44px;
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--uz-rim);
+  border-radius: var(--uz-r-s);
+  background: var(--uz-raise);
+  color: var(--uz-on);
+  font: inherit;
 }
 
 #front-lang {
