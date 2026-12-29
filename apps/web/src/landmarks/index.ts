@@ -3,7 +3,7 @@
 import type { AssetEntry } from '@uz3d/core';
 import type * as THREE from 'three';
 import type { Feature } from '../engine/feature.ts';
-import { tiled } from './chorsu.ts';
+import { doorSigns, tiled } from './chorsu.ts';
 import { createBell, createHands, type Dials, struck } from './clock.ts';
 import { createGates } from './gates.ts';
 import { startLamps } from './lamps.ts';
@@ -17,13 +17,12 @@ const entries = Object.values(
   import.meta.glob<AssetEntry>('../../../../assets/registry/lm-*.json', { eager: true, import: 'default' }),
 );
 const specs = Object.values(
-  import.meta.glob<Record<string, Partial<Dials> & { ground: number; lit?: Lit }>>(
-    '../../../../pipeline/assets/specs/landmarks.json',
-    {
-      eager: true,
-      import: 'default',
-    },
-  ),
+  import.meta.glob<
+    Record<string, Partial<Dials> & { ground: number; lit?: Lit; doors?: [number, number][]; radius?: number }>
+  >('../../../../pipeline/assets/specs/landmarks.json', {
+    eager: true,
+    import: 'default',
+  }),
 )[0];
 
 const places = Object.values(
@@ -70,7 +69,14 @@ const landmarks: Feature = {
             // The prototype world is flat; the tiled one has terrain, and the spec knows its height here.
             const ground = tiles ? (specs?.[entry.code]?.ground ?? 0) : 0;
             const lod = placeLandmark(entry, levels, quality.tier, ground);
-            if (entry.code === 'lm-chorsu') tiled(lod, lod.position, ctx.stage.day.dark);
+            if (entry.code === 'lm-chorsu') {
+              tiled(lod, lod.position, ctx.stage.day.dark);
+              const { doors, radius } = specs?.[entry.code] ?? {};
+              // After the dome's own look: the plates have theirs.
+              // One more draw call, which the weak tier does not have.
+              if (doors && radius && quality.tier !== 'low')
+                doorSigns(levels, doors, radius, ctx.stage.day.dark, document.createElement('canvas'));
+            }
             const { towers, clock, silent, lit: panes } = specs?.[entry.code] ?? {};
             if (panes) {
               const shine = { value: 0 };

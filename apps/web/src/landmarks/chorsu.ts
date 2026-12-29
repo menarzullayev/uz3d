@@ -3,6 +3,7 @@
 // turquoise and the name over the doors shines. All in the model's own material: no triangle, no draw call more.
 // The square round it gets parasols, stalls, benches and lamps.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const VERTEX_HEAD = 'uniform vec3 domeAt; varying vec3 vDome;';
 const FRAGMENT_HEAD = `uniform float domeDark; varying vec3 vDome;
@@ -85,6 +86,61 @@ export function tiled(model: THREE.Object3D, centre: THREE.Vector3, dark: { valu
     };
     material.needsUpdate = true;
   });
+}
+
+/**
+ * The name over each door in a smooth letter, on a plate just in front of the maker's blocky one. `doors` and `radius`
+ * are the model's spec (degrees round the dome, metres the ground rises there); the plates go onto the levels that have
+ * the doors, and shine at night.
+ */
+export function doorSigns(
+  levels: THREE.Object3D[],
+  doors: [number, number][],
+  radius: number,
+  dark: { value: number },
+  canvas: HTMLCanvasElement,
+) {
+  canvas.width = 1024;
+  canvas.height = 160;
+  const pen = canvas.getContext('2d')!;
+  pen.fillStyle = '#0f4c5c';
+  pen.fillRect(0, 0, 1024, 160);
+  pen.strokeStyle = '#d8b13c';
+  pen.lineWidth = 8;
+  pen.strokeRect(12, 12, 1000, 136);
+  pen.fillStyle = '#f6edd2';
+  pen.font = '600 100px system-ui, "Segoe UI", Roboto, sans-serif';
+  pen.textAlign = 'center';
+  pen.textBaseline = 'middle';
+  pen.fillText('ÇORSU BOZORI', 512, 86);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  const material = new THREE.MeshStandardMaterial({
+    map: texture,
+    emissiveMap: texture,
+    emissive: 0xffffff,
+    emissiveIntensity: 0.9,
+  });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.domeDark = dark;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float domeDark;')
+      .replace(
+        '#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= domeDark;',
+      );
+  };
+  const plates = mergeGeometries(
+    doors.map(([degrees, ground]) => {
+      const a = THREE.MathUtils.degToRad(degrees);
+      const far = radius - 0.55;
+      return new THREE.PlaneGeometry(5.1, 0.8)
+        .rotateY(a)
+        .translate(Math.sin(a) * far, ground + 4.85, Math.cos(a) * far);
+    }),
+  );
+  for (const level of levels.slice(0, 2)) level.add(new THREE.Mesh(plates, material));
 }
 
 const CENTRE = { x: -3733, z: -1720 };
