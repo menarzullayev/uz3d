@@ -4,6 +4,7 @@ import type { Tier } from '@uz3d/core';
 import * as THREE from 'three';
 import { type GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import registry from '../../../../assets/registry/person-man.json' with { type: 'json' };
 import { BODIES, type Body, type Look, REGIONS } from './looks.ts';
 import {
   ACTIONS,
@@ -179,8 +180,11 @@ export interface Model {
   atlas?: THREE.Texture;
 }
 
-/** Reads people-2.glb and its atlas as pipeline/people/build.py writes them. */
-export async function loadModel(renderer: THREE.WebGLRenderer, url = 'assets/people/people-2'): Promise<Model> {
+/** The model the registry names, without its ending: build.py numbers the file, so that a new one is never written
+ * over one the game in use still reads. */
+export const PEOPLE = `assets/${registry.files.high[0].path.replace(/\.glb$/, '')}`;
+/** Reads that file and its atlas as pipeline/people/build.py writes them. */
+export async function loadModel(renderer: THREE.WebGLRenderer, url = PEOPLE): Promise<Model> {
   const ktx2 = new KTX2Loader().setTranscoderPath('basis/').detectSupport(renderer);
   try {
     const [gltf, atlas] = await Promise.all([new GLTFLoader().loadAsync(`${url}.glb`), ktx2.loadAsync(`${url}.ktx2`)]);
@@ -217,11 +221,10 @@ export function createCrowd(
   const { geometries, clips, fps } = model;
   for (const body of BODIES) {
     for (const c of CLIP_NAMES)
-      if (!clips[`${body}_${c}`]) throw new Error(`people-2.glb has no clip ${body}_${c}: build it again`);
+      if (!clips[`${body}_${c}`]) throw new Error(`people file has no clip ${body}_${c}: build it again`);
     // A garment that is missing would only be noticed when somebody puts it on, in the middle of a frame.
     for (const layer of garments(body))
-      if (!geometries.has(`${body}_${layer}_0`))
-        throw new Error(`people-2.glb has no ${body}_${layer}: build it again`);
+      if (!geometries.has(`${body}_${layer}_0`)) throw new Error(`people file has no ${body}_${layer}: build it again`);
   }
   const bones = new THREE.DataTexture(
     new Uint16Array(model.anim),
@@ -276,7 +279,7 @@ export function createCrowd(
   const ids = new Map([...geometries].map(([n, g]) => [n, mesh.addGeometry(g)]));
   const geometry = (name: string, lod: number) => {
     const id = ids.get(`${name}_${lod}`);
-    if (id === undefined) throw new Error(`people-2.glb has no mesh ${name}_${lod}`);
+    if (id === undefined) throw new Error(`people file has no mesh ${name}_${lod}`);
     return id;
   };
 

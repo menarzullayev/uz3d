@@ -1,4 +1,4 @@
-"""Builds aktivlar/people/people-2.glb (bodies, clothing layers, baked bone animations) from two rigged source models.
+"""Builds aktivlar/people/people-3.glb (bodies, clothing layers, baked bone animations) from two rigged source models.
 
   python tools/gpu.py "life: people" -- blender -b --factory-startup -P pipeline/people/build.py
 
@@ -6,7 +6,7 @@ Sources (aktivlar/source/people, fetched with pipeline/assets/sketchfab.py, see 
 skeleton and one colour palette. Output space is glTF: x left, y up, z forward, metres, feet on y = 0.
 
 The grown-ups come from mh.py (MakeHuman: faces, fingers, hair, textured clothes); these models give their
-skeleton and movements, and the children's bodies. Every vertex has a place in one picture atlas (people-2.ktx2).
+skeleton and movements, and the children's bodies. Every vertex has a place in one picture atlas (people-3.ktx2).
 
 A vertex colour is either a fixed colour (region 0) or, for skin, hair, top, bottom and shoes, the values
 (shade, stripe coordinate, pattern, region): the game multiplies the shade with the colour of each person, so one mesh
@@ -757,9 +757,10 @@ def main():
         line += [0.0] * (width * 4 - len(line))
         half += struct.pack(f'<{len(line)}e', *line)
     assert len(rows) <= 4096, f'{len(rows)} animation rows do not fit a texture every phone can read'
-    path = out / 'people-2.glb'  # a new format: the old game still reads people.glb
+    # A new number with every change: the game in use goes on reading the file its registry names.
+    path = out / 'people-3.glb'
     write_glb(path, meshes, half, dict(version=1, fps=FPS, bones=len(BONES), width=width, rows=len(rows), clips=clips))
-    picture = out / 'people-2.ktx2'
+    picture = out / 'people-3.ktx2'
     atlas.save(assets / 'atlas.png')
     subprocess.run(['node', str(REPO / 'pipeline' / 'people' / 'atlas.mjs'), str(assets / 'atlas.png'), str(picture)],
                    check=True)
