@@ -4,6 +4,8 @@
 import type { VehicleKey } from '@uz3d/core/physics/vehicles';
 import { type Key, LANG_NAMES, LANGS, type Lang, translate } from '@uz3d/i18n';
 import type { Services } from '../engine/feature.ts';
+// `garage` is declared there
+import type {} from '../vehicles/drive.ts';
 import { chosenQuery } from './settings.ts';
 
 export type ModeId = 'free' | 'taxi' | 'delivery' | 'race';
@@ -12,8 +14,6 @@ declare module '../engine/feature.ts' {
   interface Services {
     /** `src/play`: the ways to play, texts under `mode.<id>`; `level` is the one that opens a shut mode. */
     modes: { list(): { id: ModeId; open: boolean; level?: number }[]; start(id: ModeId): void };
-    /** `src/vehicles`: the cars the player has. */
-    garage: { list(): { key: VehicleKey; name: string }[]; current(): VehicleKey; choose(key: VehicleKey): void };
   }
 }
 
@@ -33,7 +33,8 @@ export function opensAtStart(search: string, played: string | null, now: number)
 /** What stands under the way in: nothing for a newcomer, and only what the game has by now. */
 export function offered(paid: boolean, modes?: Services['modes'], garage?: Services['garage']) {
   return {
-    modes: paid ? (modes?.list() ?? []) : [],
+    // shortcut: no race row until there is a race screen to open (R3)
+    modes: paid ? (modes?.list().filter((m) => m.id !== 'race') ?? []) : [],
     cars: paid ? (garage?.list() ?? []) : [],
     settings: paid,
   };

@@ -22,7 +22,13 @@ test('whoever was playing in the last ten minutes comes back to the game, not to
 });
 
 test('a newcomer gets only the way in; the rest is offered after the first pay, when it is there', () => {
-  const modes = { list: () => [{ id: 'taxi' as const, open: true }], start() {} };
+  const modes = {
+    list: () => [
+      { id: 'taxi' as const, open: true },
+      { id: 'race' as const, open: true },
+    ],
+    start() {},
+  };
   const garage = {
     list: () => [{ key: 'cobalt' as never, name: 'Cobalt' }],
     current: () => 'cobalt' as never,

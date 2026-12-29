@@ -1386,6 +1386,7 @@ body:has(#album:not([hidden])) #bar {
 
 #front-lang {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 
@@ -1410,6 +1411,11 @@ body:has(#album:not([hidden])) #bar {
 
   #front > * {
     width: 100%;
+  }
+
+  /* the name, the line under it and the long rows take the whole width: the way in stands beside the settings */
+  #front > :is(h1, p, fieldset) {
+    grid-column: 1 / -1;
   }
 
   #front h1 {
