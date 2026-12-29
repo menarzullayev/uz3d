@@ -187,8 +187,9 @@ const play: GameFeature = {
         keepsRenovation: true,
         // Colours and boxes are sold to accounts only when every opening is written down.
         keepsItems: !!saves?.keepsOpenings,
-        // Without a store nothing outlives a restart, the money included; with one, not until it keeps them.
-        keepsDaily: !saves,
+        // Without a store nothing outlives a restart, the money included, so they may run there too.
+        keepsDaily: !saves || saves.keepsDaily,
+        dailyTotals: saves?.keepsDaily ? await saves.dailyTotals() : undefined,
         deeds,
         streets,
         // The kitchens are of the whole city: the prototype's few streets have none.
