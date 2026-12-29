@@ -1,7 +1,14 @@
 // A stand-in people.glb for runs without the real models (the browser test): the file format of build.py, one triangle
 // per mesh, bones that stand still.
+/** The meshes of the grown-ups' own clothes and hair, as build.py names them. */
+export const OWN = [
+  ...['', '_b', '_c', '_d', '_e'].flatMap((o) => [`m_body${o}`, `m_body${o}_coat`]),
+  ...['', '_b'].flatMap((o) => [`f_body${o}`, `f_body${o}_long`, `f_body${o}_coat`]),
+  ...['m', 'f'].flatMap((body) => [`${body}_hair`, `${body}_hair_b`]),
+];
 const MESHES = [
-  ...['m_body', 'm_body_coat', 'm_doppi', 'm_chapan', 'f_body', 'f_body_long', 'f_body_coat', 'f_romol', 'f_koylak'],
+  ...OWN,
+  ...['m_doppi', 'm_chapan', 'm_hood', 'f_romol', 'f_koylak', 'm_apron', 'f_apron'],
   ...['m', 'f'].flatMap((body) => ['kurtka', 'telpak', 'nimcha', 'xalat'].map((layer) => `${body}_${layer}`)),
   ...['boy7', 'boy11'].flatMap((body) => ['body', 'kurtka', 'telpak', 'doppi'].map((part) => `${body}_${part}`)),
   ...['girl7', 'girl11'].flatMap((body) =>
@@ -30,6 +37,7 @@ export function peopleSample(): Buffer {
     { name: 'COLOR_0', data: new Uint8Array(12).fill(128), type: 'VEC4', kind: 5121 },
     { name: 'JOINTS_0', data: new Uint8Array(12), type: 'VEC4', kind: 5121 },
     { name: 'WEIGHTS_0', data: new Uint8Array([255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0]), type: 'VEC4', kind: 5121 },
+    { name: 'TEXCOORD_0', data: new Float32Array(6), type: 'VEC2', kind: 5126 },
     { name: 'indices', data: new Uint16Array([0, 1, 2, 0]), type: 'SCALAR', kind: 5123 },
   ];
   const chunks: Uint8Array[] = [];

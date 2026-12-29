@@ -9,22 +9,22 @@
   "files": {
     "low": [
       {
-        "path": "plants/plant-mulberry-2/solid-0.glb",
-        "bytes": 100040,
-        "sha256": "ab005cd516d2de0d8c542f09f3c1daf7b1770748e63d922a20e3a061927b062b",
+        "path": "plants/plant-mulberry-2/solid2-0.glb",
+        "bytes": 100084,
+        "sha256": "74fe0bbc3926d9c5806e20feb168886dcb696b9dbb9bd9b657046c372e36315b",
         "triangles": 776
       },
       {
-        "path": "plants/plant-mulberry-2/solid-1.glb",
-        "bytes": 35468,
-        "sha256": "5829707e89017cd93c6b008146ada164b0b40bf45fc89a33551734c1d3c11684",
+        "path": "plants/plant-mulberry-2/solid2-1.glb",
+        "bytes": 35480,
+        "sha256": "badb3306c08809a3d2af40ff76047de88ec61838d0d93a49b6af9f41db430153",
         "triangles": 116
       },
       {
-        "path": "plants/plant-mulberry-2/solid-2.glb",
-        "bytes": 15448,
-        "sha256": "a6be8d3572dfc9dfdc21f410a1cd9d40304dab99179678f5d8cbb55b47b7cca6",
-        "triangles": 22
+        "path": "plants/plant-mulberry-2/solid2-2.glb",
+        "bytes": 15508,
+        "sha256": "da32a7a21d377c8183b19818827c5028b96567a45c075a6bedc599884e9c4a8e",
+        "triangles": 21
       }
     ],
     "mid": [

@@ -108,6 +108,8 @@ const about = {
   version: z.string().regex(/^[a-z0-9-]{3,40}$/),
   created: z.iso.datetime(),
   sources: z.array(z.object({ name: z.string(), date: z.string(), url: z.url().optional() })),
+  /** Where a drive starts, known before any street of the city is. */
+  start: z.object({ x: z.number(), z: z.number(), yaw: z.number() }).optional(),
 };
 /** Every tile listed by name: 4 MB for the whole city. Read for one version more, then dropped. */
 const listed = z.object({
@@ -140,6 +142,7 @@ export const indexPath = (version: string) => `city/${version}/index.bin`;
 /** Which tiles a city has. */
 export interface CityIndex {
   version: string;
+  start?: CityManifest['start'];
   /** Whether there is this drawn file. */
   has(layer: Layer, t: TileId): boolean;
   /** About how many triangles it holds, of trees and props how many places: for the memory budget. 0 without a file. */
@@ -208,11 +211,12 @@ export function packIndex(counts: Partial<Record<Layer, Record<string, number>>>
  * the manifest: a download that broke off must not become a city with holes.
  */
 export function cityIndex(manifest: CityManifest, bytes?: Uint8Array): CityIndex {
-  const { version } = manifest;
+  const { version, start } = manifest;
   if (manifest.format === 1) {
     const logic = new Set(manifest.logic);
     return {
       version,
+      start,
       has: (layer, t) => !!manifest.layers[layer]?.[tileKey(t)],
       triangles: (layer, t) => manifest.layers[layer]?.[tileKey(t)]?.[1] ?? 0,
       logic: (t) => logic.has(tileKey(t)),
@@ -224,6 +228,7 @@ export function cityIndex(manifest: CityManifest, bytes?: Uint8Array): CityIndex
   const code = (layer: Layer, t: TileId) => bytes[byte(layer, t)] ?? 0;
   return {
     version,
+    start,
     has: (layer, t) => code(layer, t) > 0,
     triangles: (layer, t) => (code(layer, t) ? Math.round(2 ** ((code(layer, t) - 1) / 4)) : 0),
     // Every tile with ground has a logic file.

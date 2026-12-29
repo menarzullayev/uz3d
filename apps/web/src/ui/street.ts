@@ -10,11 +10,15 @@ const ALONG = Math.SQRT1_2;
 const HOLD = 1;
 
 /** The name of the nearest road the car at (x, z) is driving along; none where that road has none. */
-export function streetAt(streets: Iterable<Street>, x: number, z: number, yaw: number): string | undefined {
+export const streetAt = (streets: Iterable<Street>, x: number, z: number, yaw: number): string | undefined =>
+  roadAt(streets, x, z, yaw)?.name;
+
+/** The nearest road the car at (x, z) is driving along. */
+export function roadAt(streets: Iterable<Street>, x: number, z: number, yaw: number): Street | undefined {
   const fx = Math.sin(yaw);
   const fz = Math.cos(yaw);
   let near = Infinity;
-  let name: string | undefined;
+  let found: Street | undefined;
   for (const road of streets) {
     const { p } = road;
     const reach = road.width / 2 + MARGIN;
@@ -27,11 +31,11 @@ export function streetAt(streets: Iterable<Street>, x: number, z: number, yaw: n
       const off = Math.hypot(x - p[i - 2] - t * dx, z - p[i - 1] - t * dz);
       if (off <= reach && off < near) {
         near = off;
-        name = road.name;
+        found = road;
       }
     }
   }
-  return name;
+  return found;
 }
 
 /** Told every `dt` seconds what the car is on; gives a name back only when the street has changed. */

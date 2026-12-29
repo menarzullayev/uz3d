@@ -7,7 +7,7 @@ import { NOON } from '../engine/day.ts';
 import type { Ctx } from '../engine/feature.ts';
 // For the type of the `wardrobe` service only.
 import type {} from '../play/shop.ts';
-import { read } from '../ui/settings.ts';
+import { read, write } from '../ui/settings.ts';
 import type { World } from '../world/prototype.ts';
 import { cowlOf, createCockpit } from './cockpit.ts';
 import { damageLevel, type Fleet } from './fleet.ts';
@@ -33,6 +33,13 @@ declare module '../engine/feature.ts' {
       /** Out of the car: then `people` moves `position`, `yaw`, `speed` and the camera, and the car stands still. */
       onFoot: boolean;
     };
+    /** The cars one may drive, for the menu; there before the physics engine is. */
+    garage: {
+      list(): { key: VehicleKey; name: string }[];
+      current(): VehicleKey;
+      /** Nothing changes on foot, while driving, or where the vehicle does not fit. */
+      choose(key: VehicleKey): void;
+    };
   }
   interface Events {
     'car:changed': string;
@@ -49,6 +56,12 @@ export function flickLamps(lamps: number, lamp: string | undefined): number {
   // a signalled turn also puts the hazard lights out
   return (lamps & ~turns) | ((lamps & turns) === own ? 0 : own);
 }
+
+/** The car chosen last, kept in this browser. */
+export const CAR_KEY = 'uz3d.car';
+/** The first of the wished cars there is (the address's, then the stored one), else the Cobalt: neither is trusted. */
+export const firstCar = (cars: object, ...wished: (string | null)[]) =>
+  (wished.find((k) => k && Object.hasOwn(cars, k)) ?? 'cobalt') as VehicleKey;
 
 const STEP = 1 / 120;
 const PAINT = [0xf3f3f0, 0xb9bec3, 0x17191c, 0x1f3f6e, 0x7b1c22, 0x2f5a45];
@@ -111,11 +124,27 @@ export async function startDriving(
     trafficIds: solid.ids,
     trafficSpeeds: solid.speeds,
   };
-  const asked = ctx.params.get('car') ?? '';
-  let kind = (fleet.info[asked] ? asked : 'cobalt') as VehicleKey;
+  let kind = firstCar(fleet.info, ctx.params.get('car'), read(CAR_KEY));
+  /** Takes another car. Until the physics engine is there it is only remembered. */
+  let take = (next: VehicleKey) => {
+    kind = next;
+    return true;
+  };
+  /** A car chosen in the menu or with the button, kept for the next time. */
+  const pick = (next: VehicleKey) => {
+    if (!Object.hasOwn(fleet.info, next) || !take(next)) return false;
+    write(CAR_KEY, next);
+    return true;
+  };
+  ctx.provide('garage', {
+    list: () => fleet.kinds.map((k) => ({ key: k as VehicleKey, name: fleet.info[k].name })),
+    current: () => kind,
+    choose: (key) => void pick(key),
+  });
+  const built = kind;
   // The physics engine is 4.5 MB: loaded on demand, so that nothing else waits for it.
   const { drivingPhysics } = await import('@uz3d/core/physics');
-  const physics = await drivingPhysics(level, kind);
+  const physics = await drivingPhysics(level, built);
   // Lights stand where the streamed city has them; the small first city has none.
   const signals = tiled ? drawSignals(ctx) : undefined;
   const follow = signals ? await followTiles(physics, signals.tile) : undefined;
@@ -136,6 +165,8 @@ export async function startDriving(
   };
   ctx.provide('player', player);
   ctx.provide('ground', (x, z) => physics.ground(x, z)?.y);
+  // Chosen in the menu while the engine was coming; one that does not fit here is not kept for the next time either.
+  if (kind !== built && !physics.use(kind)) write(CAR_KEY, (kind = built));
   const choose = () => {
     void fleet.player(kind, paint);
     byId('car').textContent = fleet.info[kind].name;
@@ -143,6 +174,15 @@ export async function startDriving(
     ctx.emit('car:changed', kind);
   };
   choose();
+  take = (next) => {
+    // On foot the car is parked in the street: a bus must not appear where the person stands.
+    // Nor is the vehicle swapped while driving: the new one would stand dead.
+    // And with a car's nose to a wall there is no room for a bus.
+    if (player.onFoot || Math.abs(player.speed) > 1 || !physics.use(next)) return false;
+    kind = next;
+    choose();
+    return true;
+  };
   // By daylight, whatever the hour is: `day.mirrors` darkens it for the night.
   const { hour } = ctx.stage.day;
   ctx.stage.day.set(NOON);
@@ -204,16 +244,9 @@ export async function startDriving(
     };
   };
   button('car', () => {
-    // On foot the car is parked in the street: a bus must not appear where the person stands.
-    // Nor is the vehicle swapped while driving: the new one would stand dead.
-    if (player.onFoot || Math.abs(player.speed) > 1) return;
-    // The next vehicle that fits here: with a car's nose to a wall there is no room for a bus.
-    for (let n = 1; n < fleet.kinds.length; n++) {
-      const next = fleet.kinds[(fleet.kinds.indexOf(kind) + n) % fleet.kinds.length] as VehicleKey;
-      if (!physics.use(next)) continue;
-      kind = next;
-      return choose();
-    }
+    // The next vehicle that fits here.
+    for (let n = 1; n < fleet.kinds.length; n++)
+      if (pick(fleet.kinds[(fleet.kinds.indexOf(kind) + n) % fleet.kinds.length] as VehicleKey)) return;
   });
   button('paint', () => {
     if (player.onFoot) return;

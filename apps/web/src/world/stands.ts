@@ -3,6 +3,7 @@
 import { type AssetEntry, type CityIndex, drawPath, parseTileKey, TILE, tileBounds, tileKey } from '@uz3d/core';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Ctx } from '../engine/feature.ts';
 import { createLibrary } from '../landmarks/library.ts';
 
@@ -21,13 +22,30 @@ declare module '../engine/feature.ts' {
   }
 }
 
+/** The post of a yard wall: no model of art's, built here; its place is the top of the wall. */
+const POST = 'prop-wall-post';
+
+/** A brick post with a concrete cap, reaching from a little over its place down into the ground. */
+function postGeometry() {
+  const painted = (geometry: THREE.BufferGeometry, hex: number) => {
+    const colour = new THREE.Color(hex);
+    const all = Array.from({ length: geometry.getAttribute('position').count }, () => [colour.r, colour.g, colour.b]);
+    return geometry.setAttribute('color', new THREE.Float32BufferAttribute(all.flat(), 3));
+  };
+  return mergeGeometries([
+    painted(new THREE.BoxGeometry(0.3, 4.4, 0.3).translate(0, -2.12, 0), 0xa87256),
+    painted(new THREE.BoxGeometry(0.4, 0.09, 0.4).translate(0, 0.12, 0), 0xbdb6a8),
+  ]);
+}
+
 /** How far they are drawn for each tier, metres. */
 const FAR = { low: 150, mid: 220, high: 300 } as const;
 /**
- * As many of one kind as are drawn at once: poles line every side street, counters fill a bazaar's square, the others
- * stand here and there.
+ * As many of one kind as are drawn at once: poles line every side street, counters fill a bazaar's square (fewer on a
+ * weak phone), the others stand here and there.
  */
-const most = (code: string) => (code === 'prop-power-2' ? 160 : code.startsWith('prop-bazaar-row') ? 40 : 24);
+const most = (code: string, weak = false) =>
+  code === POST ? 600 : code === 'prop-power-2' ? 160 : code.startsWith('prop-bazaar-row') ? (weak ? 40 : 120) : 24;
 /** Milliseconds before a tile that failed is asked for again. */
 const RETRY = 10_000;
 
@@ -51,7 +69,7 @@ export function standsOf(root: THREE.Object3D, x0: number, z0: number) {
 }
 
 /** For every kind the nearest within `far` of a point, each with its distance, as many as are drawn at once. */
-export function nearby(stands: Iterable<Stand>, x: number, z: number, far: number) {
+export function nearby(stands: Iterable<Stand>, x: number, z: number, far: number, weak = false) {
   const out = new Map<string, [number, Stand][]>();
   for (const stand of stands) {
     const d = Math.hypot(stand.x - x, stand.z - z);
@@ -60,7 +78,7 @@ export function nearby(stands: Iterable<Stand>, x: number, z: number, far: numbe
     if (list) list.push([d, stand]);
     else out.set(stand.code, [[d, stand]]);
   }
-  for (const [code, list] of out) out.set(code, list.sort((a, b) => a[0] - b[0]).slice(0, most(code)));
+  for (const [code, list] of out) out.set(code, list.sort((a, b) => a[0] - b[0]).slice(0, most(code, weak)));
   return out;
 }
 
@@ -78,16 +96,32 @@ export function startStands(ctx: Ctx, city: CityIndex, assets: string) {
   // On a weak phone the gate painted on the wall will do.
   if (quality.tier === 'low') for (const code of ['prop-gate', 'prop-gate-2', 'prop-gate-3']) entries.delete(code);
   const library = createLibrary(renderer, assets);
+  // Not on a weak phone: one draw call more.
+  const post =
+    quality.tier === 'low'
+      ? undefined
+      : new THREE.InstancedMesh(postGeometry(), ctx.stage.surface({ vertexColors: true, roughness: 0.95 }), most(POST));
   const loader = new GLTFLoader();
   const tiles = new Map<string, Stand[]>();
   const coming = new Set<string>();
   const later = new Map<string, number>();
   /** For each kind, one mesh a detail level, near to far; empty while its model is on the way. */
   const kinds = new Map<string, { mesh: THREE.InstancedMesh; local: THREE.Matrix4 }[]>();
+  if (post) {
+    post.castShadow = post.receiveShadow = true;
+    post.frustumCulled = false;
+    post.count = 0;
+    post.visible = false;
+    scene.add(post);
+    kinds.set(POST, [{ mesh: post, local: new THREE.Matrix4() }]);
+  }
   let stale = false;
   // For who puts something beside them (people: a seller at a stall).
   ctx.provide('stands', {
-    near: (x, z, r) => [...nearby([...tiles.values()].flat(), x, z, r).values()].flat().map(([, stand]) => stand),
+    near: (x, z, r) =>
+      [...nearby([...tiles.values()].flat(), x, z, r, quality.tier === 'low').values()]
+        .flat()
+        .map(([, stand]) => stand),
   });
 
   async function model(code: string, entry: AssetEntry) {
@@ -99,7 +133,7 @@ export function startStands(ctx: Ctx, city: CityIndex, assets: string) {
         if (o instanceof THREE.Mesh) source ??= o;
       });
       if (!source) throw new Error(`${code} has no mesh`);
-      const mesh = new THREE.InstancedMesh(source.geometry, source.material, most(code));
+      const mesh = new THREE.InstancedMesh(source.geometry, source.material, most(code, quality.tier === 'low'));
       mesh.castShadow = mesh.receiveShadow = i === 0 && quality.tier !== 'low';
       // The instances stand all around: a sphere around the model says nothing about them.
       mesh.frustumCulled = false;
@@ -118,7 +152,8 @@ export function startStands(ctx: Ctx, city: CityIndex, assets: string) {
     if (!response.ok) throw new Error(`${response.status} props ${key}`);
     const gltf = await loader.parseAsync(await response.arrayBuffer(), '');
     const { x, z } = tileBounds(t);
-    const stands = standsOf(gltf.scene, x, z);
+    // A weak phone draws no posts, so it keeps none.
+    const stands = standsOf(gltf.scene, x, z).filter((s) => post || s.code !== POST);
     tiles.set(key, stands);
     for (const code of new Set(stands.map((s) => s.code))) {
       const entry = entries.get(code);
@@ -173,7 +208,7 @@ export function startStands(ctx: Ctx, city: CityIndex, assets: string) {
     if (!stale && Math.hypot(x - last.x, z - last.y) < 4) return;
     stale = false;
     last.set(x, z);
-    const near = nearby([...tiles.values()].flat(), x, z, far);
+    const near = nearby([...tiles.values()].flat(), x, z, far, quality.tier === 'low');
     for (const [code, levels] of kinds) {
       for (const { mesh } of levels) mesh.count = 0;
       for (const [d, stand] of near.get(code) ?? []) {

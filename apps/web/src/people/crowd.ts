@@ -3,6 +3,8 @@
 import type { Tier } from '@uz3d/core';
 import * as THREE from 'three';
 import { type GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import registry from '../../../../assets/registry/person-man.json' with { type: 'json' };
 import { BODIES, type Body, type Look, REGIONS } from './looks.ts';
 import {
   ACTIONS,
@@ -21,13 +23,16 @@ import {
 
 /** Instances per row of the per-person textures. */
 const ROW = 64;
-/** Garments that a body must have, whoever puts them on. */
-const garments = (body: Body) =>
-  body === 'm' || body === 'f'
-    ? ['kurtka', 'telpak', 'nimcha', 'xalat']
-    : ['kurtka', 'telpak', ...(body.startsWith('boy') ? ['doppi'] : ['skirt', 'bib'])];
-/** A body and two layers of clothing. */
-const PARTS = 3;
+/** Meshes that a body must have, whoever puts them on. */
+const garments = (body: Body) => {
+  if (body !== 'm' && body !== 'f')
+    return ['kurtka', 'telpak', ...(body.startsWith('boy') ? ['doppi'] : ['skirt', 'bib'])];
+  const own = ['body', 'body_b', 'hair', 'hair_b', 'apron'];
+  if (body === 'm') own.push('body_c', 'body_d', 'body_e', 'hood');
+  return [...own, 'kurtka', 'telpak', 'nimcha', 'xalat'];
+};
+/** A body, its hair and three things over its clothes: a seller's do'ppi, jacket and apron in winter. */
+export const PARTS = 5;
 
 export interface Person {
   look: Look;
@@ -44,6 +49,9 @@ export interface Person {
   airborne?: boolean;
   /** The clip being played, which the crowd moves on; set to have one stand so at once, with no fading in. */
   motion?: Motion;
+  /** The player's own body: the finest mesh whatever the crowd round it. Not on a weak phone, where its 7000
+   * triangles are a fifth of a frame. */
+  hero?: boolean;
 }
 interface Slot extends Person {
   motion: Motion;
@@ -84,12 +92,15 @@ const TINT = /* glsl */ `
     : texelFetch( uColours, ivec2( ( person % ${ROW} ) * ${REGIONS.length} + region - 1, person / ${ROW} ), 0 ).rgb
       * pow( tint.r * 2., 2.2 );
   vCloth = vec3( tint.g * 2. - 1., region == 0 ? 0. : floor( tint.b * 255. + .5 ), position.y );
+  // Skin catches the light a little, hair less, cloth hardly at all.
+  vRough = region == 1 ? .55 : region == 2 ? .7 : .9;
 `;
 // Stripes of the chapan (pattern 1), the soft-edged bands of atlas silk (2), the quilting of a winter jacket (3) and
 // the reflecting bands of a work vest (4).
 const CLOTH = /* glsl */ `
 varying vec3 vTint;
 varying vec3 vCloth;
+varying float vRough;
 vec3 cloth( vec3 base ) {
   if ( vCloth.y < .5 ) return base;
   if ( vCloth.y > 2.5 ) {
@@ -116,7 +127,7 @@ function patch(material: THREE.Material, uniforms: Record<string, THREE.IUniform
     Object.assign(s.uniforms, uniforms);
     let v = s.vertexShader.replace(
       '#include <batching_pars_vertex>',
-      `#include <batching_pars_vertex>\n${HEAD}\n${colour ? 'uniform highp sampler2D uColours;\nvarying vec3 vTint;\nvarying vec3 vCloth;' : ''}`,
+      `#include <batching_pars_vertex>\n${HEAD}\n${colour ? 'uniform highp sampler2D uColours;\nvarying vec3 vTint;\nvarying vec3 vCloth;\nvarying float vRough;' : ''}`,
     );
     if (colour) {
       v = v
@@ -130,7 +141,9 @@ function patch(material: THREE.Material, uniforms: Record<string, THREE.IUniform
         );
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>\n${CLOTH}`)
-        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= cloth( vTint );');
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= cloth( vTint );')
+        // Only a standard material has it.
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRough;');
     } else {
       v = v.replace(
         '#include <begin_vertex>',
@@ -163,11 +176,23 @@ export interface Model {
   width: number;
   rows: number;
   clips: Clips;
+  /** The faces, hair and cloth of the grown-ups (people.ktx2), a see-through part where the alpha is low. */
+  atlas?: THREE.Texture;
 }
 
-/** Reads people.glb as pipeline/people/build.py writes it. */
-export async function loadModel(url = 'assets/people/people.glb'): Promise<Model> {
-  return readModel(await new GLTFLoader().loadAsync(url));
+/** The model the registry names, without its ending: build.py numbers the file, so that a new one is never written
+ * over one the game in use still reads. */
+export const PEOPLE = `assets/${registry.files.high[0].path.replace(/\.glb$/, '')}`;
+/** Reads that file and its atlas as pipeline/people/build.py writes them. */
+export async function loadModel(renderer: THREE.WebGLRenderer, url = PEOPLE): Promise<Model> {
+  const ktx2 = new KTX2Loader().setTranscoderPath('basis/').detectSupport(renderer);
+  try {
+    const [gltf, atlas] = await Promise.all([new GLTFLoader().loadAsync(`${url}.glb`), ktx2.loadAsync(`${url}.ktx2`)]);
+    atlas.colorSpace = THREE.SRGBColorSpace;
+    return { ...(await readModel(gltf)), atlas };
+  } finally {
+    ktx2.dispose();
+  }
 }
 
 export async function readModel(gltf: GLTF): Promise<Model> {
@@ -196,10 +221,10 @@ export function createCrowd(
   const { geometries, clips, fps } = model;
   for (const body of BODIES) {
     for (const c of CLIP_NAMES)
-      if (!clips[`${body}_${c}`]) throw new Error(`people.glb has no clip ${body}_${c}: build it again`);
+      if (!clips[`${body}_${c}`]) throw new Error(`people file has no clip ${body}_${c}: build it again`);
     // A garment that is missing would only be noticed when somebody puts it on, in the middle of a frame.
     for (const layer of garments(body))
-      if (!geometries.has(`${body}_${layer}_0`)) throw new Error(`people.glb has no ${body}_${layer}: build it again`);
+      if (!geometries.has(`${body}_${layer}_0`)) throw new Error(`people file has no ${body}_${layer}: build it again`);
   }
   const bones = new THREE.DataTexture(
     new Uint16Array(model.anim),
@@ -216,6 +241,13 @@ export function createCrowd(
   const colours = data(ROW * REGIONS.length, height);
   const uniforms = { uBones: { value: bones }, uPose: { value: pose }, uColours: { value: colours } };
   const depth = new THREE.MeshDepthMaterial();
+  if (model.atlas) {
+    // The hair and the lashes are cut out of it, in the shadows too.
+    for (const m of [material as THREE.MeshStandardMaterial, depth]) {
+      m.map = model.atlas;
+      m.alphaTest = 0.5;
+    }
+  }
   patch(material, uniforms, true);
   patch(depth, uniforms, false);
 
@@ -247,7 +279,7 @@ export function createCrowd(
   const ids = new Map([...geometries].map(([n, g]) => [n, mesh.addGeometry(g)]));
   const geometry = (name: string, lod: number) => {
     const id = ids.get(`${name}_${lod}`);
-    if (id === undefined) throw new Error(`people.glb has no mesh ${name}_${lod}`);
+    if (id === undefined) throw new Error(`people file has no mesh ${name}_${lod}`);
     return id;
   };
 
@@ -283,6 +315,9 @@ export function createCrowd(
       // Under a long garment the body is left out, so it cannot come through the cloth.
       const worn = new Set(look.layers.map((l) => l.name));
       const under = worn.has('chapan') || worn.has('xalat') ? '_coat' : worn.has('koylak') ? '_long' : '';
+      // Under a scarf or a hat no hair is drawn.
+      const bare = look.hair !== undefined && !worn.has('romol') && !worn.has('telpak');
+      const own = REGIONS.map((r) => look.colours[r] ?? 0);
       const slot: Slot = {
         look,
         position: at.position?.clone() ?? new THREE.Vector3(),
@@ -290,15 +325,14 @@ export function createCrowd(
         speed: at.speed ?? 0,
         onPhone: at.onPhone ?? false,
         action: at.action,
+        hero: at.hero,
         // Whoever starts with an action is already in it. The offset keeps neighbours from breathing in step.
         motion: motion((at.action && ACTIONS[at.action].hold) || 'idle', (people.size * 37) % 120),
         lod: -1,
         distance: 0,
         parts: [
-          part(
-            `${look.body}_body${under}`,
-            REGIONS.map((r) => look.colours[r] ?? 0),
-          ),
+          part(`${look.body}_body${look.outfit ?? ''}${under}`, own),
+          ...(bare ? [part(`${look.body}_hair${look.hair}`, own)] : []),
           ...look.layers.map((l) =>
             part(
               `${look.body}_${l.name}`,
@@ -325,7 +359,7 @@ export function createCrowd(
         ranges,
       );
       for (const p of people) {
-        const lod = lodFor(p.distance, ranges, finest);
+        const lod = p.hero && tier !== 'low' && p.distance < ranges.far ? 0 : lodFor(p.distance, ranges, finest);
         if (lod === 0) near++;
         if (lod !== p.lod) {
           for (const { id, mesh: name } of p.parts) {

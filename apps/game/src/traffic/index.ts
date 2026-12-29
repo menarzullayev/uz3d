@@ -75,7 +75,7 @@ export function trafficFeature(
   const places = new WeakMap<Body, [x: number, z: number]>();
   let ctx: GameCtx;
   /** The newly come who are given a quiet city around them, by body id. */
-  const calms = new Map<number, { radius: number; until: number; fresh: boolean }>();
+  const calms = new Map<number, { radius: number; until: number; fresh: boolean; way?: readonly string[] }>();
   let rides: ReturnType<typeof createRides>;
   /** The pavement beside each bus, as the traffic last found it. */
   const kerbs = new WeakMap<Body, [x: number, z: number]>();
@@ -171,7 +171,7 @@ export function trafficFeature(
       // Put somewhere else since: what stands there is new to them too.
       const fresh = quiet.fresh || put.some(([x, z]) => x === b.x && z === b.z);
       quiet.fresh = false;
-      calm.push([b.x, b.z, b.yaw, quiet.radius, fresh]);
+      calm.push([b.x, b.z, b.yaw, quiet.radius, fresh, quiet.way]);
     }
     return { dt, time: ctx.now() / 1000, players: where(), put, calm, others, drivers, halt };
   }
@@ -233,9 +233,10 @@ export function trafficFeature(
       models = fleet();
       sizes = new Map(models.map((m) => [m.code, m]));
       // A quiet city around a newly come player; the type is declared by who asks (play).
-      (c as unknown as Registry<{ calm: { around(id: number, radius: number, ms: number): void } }>).provide('calm', {
-        around: (id, radius, ms) =>
-          void calms.set(id, { radius: Math.min(radius, 200), until: c.now() + ms, fresh: true }),
+      type Calming = { around(id: number, radius: number, ms: number, way?: readonly string[]): void };
+      (c as unknown as Registry<{ calm: Calming }>).provide('calm', {
+        around: (id, radius, ms, way) =>
+          void calms.set(id, { radius: Math.min(radius, 200), until: c.now() + ms, fresh: true, way }),
       });
       // The type is declared by who listens (play); said here so that this stands without it.
       (c as unknown as Registry<{ violations: { on(f: (v: Offence, p: Player) => void): void } }>).provide(

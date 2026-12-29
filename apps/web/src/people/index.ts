@@ -5,7 +5,7 @@ import type { Day } from '../../../game/src/life/walkers.ts';
 import type { Feature } from '../engine/feature.ts';
 import { followTiles } from '../vehicles/tiles.ts';
 import { startAnimals } from './animals.ts';
-import { type Crowd, createCrowd, loadModel } from './crowd.ts';
+import { type Crowd, createCrowd, loadModel, PEOPLE } from './crowd.ts';
 import { movers } from './dodge.ts';
 import { createGround } from './ground.ts';
 import { startGuides } from './guides.ts';
@@ -47,10 +47,10 @@ export const people: Feature = {
     let crowd: Crowd;
     try {
       const material = ctx.stage.surface({ roughness: 0.85 });
-      crowd = createCrowd(await loadModel(), CAPACITY, quality.tier, material);
+      crowd = createCrowd(await loadModel(ctx.stage.renderer), CAPACITY, quality.tier, material);
     } catch (e) {
       // A crowd must never be the reason that nobody can drive.
-      console.error(`people: assets/people/people.glb did not load, the city runs without people: ${e}`);
+      console.error(`people: ${PEOPLE}.glb did not load, the city runs without people: ${e}`);
       return;
     }
     scene.add(crowd.mesh);

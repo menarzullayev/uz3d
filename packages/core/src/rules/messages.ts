@@ -9,6 +9,7 @@ import { FINE_KINDS } from './fines.ts';
 import { REASONS } from './ledger.ts';
 import { PAINT_CODES, PRIZE_CODES } from './shop.ts';
 import { SOCIAL } from './social.ts';
+import { PASSENGER_CODES, RIDE_CODES } from './taxi.ts';
 
 const whole = z.number().int();
 const job = z.enum(['taxi', 'delivery', 'bus', 'race']);
@@ -134,6 +135,11 @@ export const playEvent = z.discriminatedUnion('type', [
     /** The road's height at each point of the route, m: over a bridge it is not the ground's. */
     heights: z.array(z.number()).optional(),
     fare: whole,
+    /** A taxi order's kind and passenger; `jolts` and `rushed` count what the passenger remarks on. */
+    ride: z.enum(RIDE_CODES).optional(),
+    who: z.enum(PASSENGER_CODES).optional(),
+    jolts: whole.optional(),
+    rushed: whole.optional(),
     /** Paid for fuel, when done. */
     fuel: whole.optional(),
     /** Absent for a job without a time limit: the first of its kind. */
