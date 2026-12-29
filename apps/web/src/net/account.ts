@@ -114,7 +114,7 @@ export function account(o: {
   ids: { google?: string; telegram?: string };
   /** The account is another one, or says something else of itself: the game line starts again. */
   changed(): void;
-  /** The window has signed in or out: what it kept for whoever used it before is forgotten. */
+  /** The window is now another account's, or nobody's: what it kept for whoever used it before is forgotten. */
   forget?(): void;
   load?: Load;
   ask?: typeof fetch;
@@ -165,9 +165,13 @@ export function account(o: {
         // if the answer is lost, the guest session may be gone already: then no new guest, but signing in again
         if (token) kept.mark(true);
         // with a session the sign-in is added to this account, so a guest keeps what they have
+        let adding = token !== undefined;
         let r = await call(route, token, { idToken, verifier });
         // a session that has ended must not stand in the way of signing in
-        if (r.status === 401 && token) r = await call(route, undefined, { idToken, verifier });
+        if (r.status === 401 && token) {
+          adding = false;
+          r = await call(route, undefined, { idToken, verifier });
+        }
         if (!r.ok) {
           kept.mark(was);
           const no = await refused(r, 'already-linked');
@@ -181,7 +185,8 @@ export function account(o: {
         // the session left behind is ended, not only forgotten
         if (old && !token) await call('/auth/logout', old).catch(() => {});
         shown = made.token;
-        o.forget?.();
+        // added to the account that was here, it is still the same player: a friend's link agreed to waits on
+        if (!adding) o.forget?.();
         changed();
         return { ok: true, me: made.account, ...(made.restored && { restored: true }) };
       } catch {

@@ -152,10 +152,14 @@ test('a link waits for the age to be said, lasts an hour, and a block keeps it s
 test('blocking somebody closes the links handed out before, and a link does not keep an idle guest', async () => {
   const [host, other] = [await guest(), await guest()];
   const code = await invite(host);
+  // one already used goes too
+  await db.query('update social.invite set uses = 1 where account_id = $1', [host.account]);
+  const unspent = await invite(host);
   const [{ public_code }] = await rows('select public_code from iam.account where id = $1', [other.account]);
   assert.equal((await post(`/blocks/${public_code}`, host.token)).status, 204);
-  assert.equal(await unused(host), 0);
+  assert.equal((await rows('select 1 from social.invite where account_id = $1', [host.account])).length, 0);
   assert.equal((await arrive(await guest(), code))[0], 'gone');
+  assert.equal((await arrive(await guest(), unspent))[0], 'gone');
 
   const idle = await guest();
   await invite(idle);
@@ -189,9 +193,9 @@ test('one subscriber with many networks makes only so many links, and the export
   assert.equal((await post('/game/invite', more.token, undefined, '2001:db8:6::1')).status, 201);
 
   const data = await fetch(`${url}/me/export`, { headers: { authorization: `Bearer ${first.token}` } });
-  const links = JSON.stringify(await data.json()).match(/\{"createdAt":[^}]*\}/g);
-  assert.ok(links?.length, 'the links are in the export');
-  assert.ok(!links.some((l) => l.includes('uses')), links[0]);
+  const { friendLinks } = await data.json();
+  assert.equal(friendLinks.length, 10);
+  assert.deepEqual(Object.keys(friendLinks[0]), ['createdAt']);
 });
 
 test('the page takes the code from the address, tidies it, and drops it once answered', async () => {

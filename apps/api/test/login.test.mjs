@@ -338,7 +338,11 @@ test("the menus' account service: sign in keeps the guest, sign out, the other a
   assert.ok(signed.ok, JSON.stringify(signed));
   assert.deepEqual([signed.me.code, signed.me.state], [guest.code, 'active']);
   assert.notEqual(kept.get(), before);
-  assert.deepEqual([kept.signed(), changes, forgotten], [true, 1, 1]);
+  assert.deepEqual(
+    [kept.signed(), changes, forgotten],
+    [true, 1, 0],
+    'added to the same account: nothing is forgotten',
+  );
 
   const press = await menu.telegram((r) => (answer.result = r));
   answer = async () => ({
@@ -393,7 +397,9 @@ test("the menus' account service: sign in keeps the guest, sign out, the other a
   // the game makes a guest right after a sign-out, so signing out first never gets there: pressing again does
   assert.deepEqual(await google('menu-player'), { ok: false, why: 'other-account' });
   const left = kept.get();
+  const before_over = forgotten;
   assert.equal((await google('menu-player')).me.code, guest.code);
+  assert.equal(forgotten, before_over + 1, 'another account than a moment ago: forgotten');
   assert.equal((await call('/me', { method: 'GET', token: left })).status, 401, 'the session left is ended');
   await menu.logout();
   const back = await google('menu-player');
