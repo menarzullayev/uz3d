@@ -49,6 +49,9 @@ const DWELL = 12,
   EVERY = 40;
 /** How far short of a car left in its lane a bus stops, when there is a lane beside: room to pull out. m */
 const PULL_OUT = 10;
+/** Going round what stands in the lane: over how many metres a car moves aside and back, and what it looks ahead. */
+const RAMP = 8,
+  ONCOMING = 30;
 /** Distance kept to the car in front when standing, m. */
 const GAP = 2;
 /** Seconds of headway at speed. */
@@ -149,6 +152,8 @@ export interface Car {
   /** What `waiting` was when it last tried to give its way up, s. */
   asked: number;
   changed: number;
+  /** How far its path is bent round something: it is not bent again before that. */
+  bent: number;
   x: number[];
   y: number[];
   z: number[];
@@ -691,6 +696,17 @@ export class Traffic {
   }
 
   /** Puts the circles of all held junctions on the claims grid. */
+  /** Takes `other`'s junction away from it, if it has waited less than `to` and is not yet too near to stop. */
+  private yields(other: Car, to: Car) {
+    const zone = other.zones?.find((z) => z.held);
+    // Only one that still rolls up to it: it is a stream that starves who waits.
+    if (!zone || zone.light || other.speed < 1 || other.waiting >= to.waiting) return false;
+    if (zone.from - other.odo < other.speed ** 2 / (2 * BRAKE) + 1) return false;
+    for (const z of other.zones) z.held = false;
+    this.claim(other);
+    return true;
+  }
+
   private claim(car: Car) {
     this.claims.remove(car);
     car.claim.at = car.zones.flatMap((z) => (z.held ? z.at : []));
@@ -810,7 +826,7 @@ export class Traffic {
       car.temper = 0.85 + this.random() * 0.25;
       car.speed = 0;
       car.braking = false;
-      car.still = car.waiting = car.asked = car.changed = 0;
+      car.still = car.waiting = car.asked = car.changed = car.bent = 0;
       car.ends = false;
       car.by = undefined;
       car.on = true;
@@ -865,12 +881,18 @@ export class Traffic {
         if (there.speed < 1) blocked = true;
         else crossed = true;
       }
-      const other = this.claims.hit(x, y, z, radius, car);
       // Somebody who has waited longer goes first.
       const first = this.wants.hit(x, y, z, radius, car);
-      if (other || (first && first.waiting > car.waiting)) crossed = true;
+      if (first && first.waiting > car.waiting) crossed = true;
       at.push(x, y, z);
     }
+    // Somebody has taken it. A car that has waited long goes before one that can still stop short.
+    for (let i = 0; !blocked && i < at.length; i += 3)
+      for (let other: Car | undefined; (other = this.claims.hit(at[i], at[i + 1], at[i + 2], radius, car)); )
+        if (car.waiting <= TURN_DUE || !this.yields(other, car)) {
+          crossed = true;
+          break;
+        }
     if (blocked || crossed) {
       // Only crossing traffic is held back for it: a full road ahead is no reason to stop the others.
       if (!blocked && car.waiting > TURN_DUE) {
@@ -909,7 +931,11 @@ export class Traffic {
       if (at > this.end(car)) return { free: Math.max(0, this.end(car) - car.odo), lead: 0 };
       const [x, y, z] = this.point(car, at);
       // Nor into the way of somebody who has taken a junction.
-      const other = this.bodies.hit(x, y, z, radius, car) ?? this.claims.hit(x, y, z, radius, car);
+      const other =
+        this.bodies.hit(x, y, z, radius, car) ??
+        this.claims.hit(x, y, z, radius, car) ??
+        // A player's car is seen as wide as it will be met: a corner of it in a turn would stop a car for good.
+        this.bodies.hit(x, y, z, radius + 0.15, car, (o) => !!o.model);
       if (other) {
         car.by = other;
         return { free: d - radius, lead: other.speed * Math.max(0, Math.cos(car.yaw - other.yaw)) };
@@ -1028,6 +1054,77 @@ export class Traffic {
       return;
     }
   }
+  /**
+   * Round a player's car or a player that stands in the way, on the path the car has: out to the side, past, and back.
+   * Only where nothing comes. The path keeps its distances, so its junctions, lights and stops stay where they are.
+   */
+  private around(car: Car, free: number) {
+    car.changed = 1;
+    const by = car.by,
+      leg = car.legs.findLast((l) => l.from <= car.odo);
+    if (!by || !leg || car.odo < car.bent) return;
+    const {
+      lane,
+      way: { edge, lanes },
+    } = leg;
+    // Left of the first lane of a one-way street is the pavement: the lane to the right, if there is room for one.
+    const side = (edge.lanes[0] && edge.lanes[1]) || lane > 0 ? 1 : lane < lanes - 1 ? -1 : edge.width < 6 ? 0 : 1;
+    if (!side) return;
+    const [hx, , hz] = this.point(car, car.odo),
+      ramp = Math.max(3, Math.min(RAMP, free - 0.5)),
+      aside = side * (car.model.width / 2 + by.body.radius + 0.6);
+    // Back in its place once the whole car is past the far end of what stands.
+    const ends = Math.max(
+        ...Array.from({ length: by.body.at.length / 3 }, (_, i) =>
+          Math.hypot(by.body.at[3 * i] - hx, by.body.at[3 * i + 2] - hz),
+        ),
+      ),
+      from = car.odo,
+      to = from + ends + by.body.radius + car.model.length + 1 + ramp;
+    if (to > this.end(car)) return;
+    const smooth = (f: number) => {
+      const t = Math.max(0, Math.min(1, f));
+      return t * t * (3 - 2 * t);
+    };
+    /** The point `d` metres along the path, moved `k` metres to the driver's left. */
+    const moved = (d: number, k: number): Point => {
+      const [x, y, z] = this.point(car, d),
+        [ax, , az] = this.point(car, d - 1),
+        [bx, , bz] = this.point(car, d + 1),
+        l = Math.hypot(bx - ax, bz - az) || 1;
+      // x east, z south.
+      return [x + ((bz - az) / l) * k, y, z - ((bx - ax) / l) * k];
+    };
+    const at = car.d.filter((d) => d > from && d < to);
+    for (let d = from; d < to; d += 2) at.push(d);
+    at.push(to);
+    at.sort((a, b) => a - b);
+    const path = at.map((d) => moved(d, aside * Math.min(smooth((d - from) / ramp), smooth((to - d) / ramp))));
+    const radius = car.model.width / 2 + 0.25;
+    for (const [x, y, z] of path)
+      if (this.bodies.hit(x, y, z, radius, car) || this.claims.hit(x, y, z, radius, car)) return;
+    // And nobody coming on the other side for a while yet.
+    for (let d = to; d < Math.min(to + ONCOMING, this.end(car)); d += 2) {
+      const [x, y, z] = moved(d, aside);
+      if (this.bodies.hit(x, y, z, radius, car, (o) => o.speed >= 0.3 && Math.cos(o.yaw - car.yaw) > 0.7)) return;
+    }
+    let i = 0;
+    while (car.d[i] < from) i++;
+    let j = i;
+    while (j < car.d.length && car.d[j] <= to) j++;
+    car.d.splice(i, j - i, ...at);
+    car.x.splice(i, j - i, ...path.map((p) => p[0]));
+    car.y.splice(i, j - i, ...path.map((p) => p[1]));
+    car.z.splice(i, j - i, ...path.map((p) => p[2]));
+    car.changed = 6;
+    car.bent = to;
+    // What it holds of a junction lies on the new line too.
+    for (const z of car.zones)
+      if (z.held)
+        for (const [n, d] of at.entries()) if (d >= z.from && d <= z.to + car.model.length) z.at.push(...path[n]);
+    this.claim(car);
+  }
+
   step(dt: number, time = this.time + dt) {
     // The clock, not `dt`: a late step must not jump over the moment a bus leaves its first stop.
     const before = this.time;
@@ -1055,12 +1152,12 @@ export class Traffic {
         // Once its doors are open it stands where it is.
         toHalt = halt ? (route.waited ? 0 : Math.max(0, halt.at - car.odo)) : Number.POSITIVE_INFINITY;
       // No farther than its next stop: a junction taken beyond it would stand empty while the bus waits.
-      const room = route && leg.way.lanes > 1 ? PULL_OUT : 0,
-        reach = Math.min((car.speed * car.speed) / (2 * BRAKE) + car.speed * HEADWAY + GAP + 6 + room, toHalt);
+      const reach = Math.min((car.speed * car.speed) / (2 * BRAKE) + car.speed * HEADWAY + GAP + 6 + PULL_OUT, toHalt);
       let { free, lead } = this.look(car, reach);
       if (toHalt < free) [free, lead] = [toHalt, 0];
-      // A player's car or a player standing in a bus's lane, with a lane beside: it goes round them.
-      const blocked = room > 0 && !!car.by && car.by.speed < 0.3 && this.others.includes(car.by);
+      // A player's car or a player standing in the lane: it is gone round, from far enough back to get out.
+      const blocked = !!car.by && car.by.speed < 0.3 && this.others.includes(car.by),
+        short = free;
       if (blocked) free = Math.max(0, free - PULL_OUT);
       // The "intelligent driver" rule: pull towards the wished speed, push away from what is ahead.
       const wished =
@@ -1077,7 +1174,15 @@ export class Traffic {
         const radius = this.cover(car, car.odo + move, body);
         // Two side by side whose lanes run together would each wait for the other: the one farther along goes, though
         // never into the other itself, as a long one turning would with its tail.
-        if (this.clear(car, body, radius, (other) => behind(other, car) && !meet(car, body, other, other.body.at))) {
+        // Nor for one who waits for this one, or neither would ever move.
+        if (
+          this.clear(
+            car,
+            body,
+            radius,
+            (other) => (behind(other, car) || other.by === car) && !meet(car, body, other, other.body.at),
+          )
+        ) {
           this.bodies.remove(car);
           car.body.at = body;
           car.body.radius = radius;
@@ -1114,7 +1219,11 @@ export class Traffic {
         }
       }
       const slower = !route && lead < want * 0.6 && free < reach && car.speed > 1;
-      if (!car.changed && (slower || blocked) && passes-- > 0) this.overtake(car);
+      if (!car.changed && (slower || blocked) && passes-- > 0) {
+        this.overtake(car);
+        // No lane to change into from here: round it on the path it has, junction or no junction.
+        if (blocked && car.changed <= 1) this.around(car, short);
+      }
       // A bus that has pulled out goes back to the kerb as soon as there is room.
       // shortcut: if the kerb lane stays taken as far as the stop, it opens its doors from the lane it is in.
       else if (route && !car.changed && leg.lane < leg.way.lanes - 1 && car.speed > 1 && passes-- > 0)

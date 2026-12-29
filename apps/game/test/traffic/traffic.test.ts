@@ -134,28 +134,48 @@ test('the same seed gives the same traffic', () => {
   assert.deepEqual(run(), run());
 });
 
-test('cars stop behind what stands in their lane', () => {
-  // One road, one lane each way, and a car left standing in the eastbound lane.
+/** Six cars on a road with a car left standing in the eastbound lane: who touched it, waited behind it, got past. */
+function leftStanding(lanes: [number, number]) {
   const at = { a: [0, 0], b: [400, 0] };
-  const t = new Traffic({
-    roads: new Roads([road('a', 'b', at, [1, 1], 'residential')]),
-    models: fleet(),
-    count: 6,
-    seed: 2,
-  });
-  const left: Obstacle = { x: 250, y: 0, z: 1.75, yaw: Math.PI / 2, speed: 0, length: 4.5, width: 1.8 };
+  const roads = new Roads([road('a', 'b', at, lanes, 'residential')]);
+  const t = new Traffic({ roads, models: fleet(), count: 6, seed: 2 });
+  const z = roads.lane(roads.ways.find((w) => w.from === 'a')!, 0)[0][2];
+  const left: Obstacle = { x: 250, y: 0, z, yaw: Math.PI / 2, speed: 0, length: 4.5, width: 1.8 };
   t.obstacles([left]);
+  const before = new Set<string>(),
+    past = new Set<string>();
   let touched = 0,
     waiting = 0;
-  for (let tick = 0; tick < 15 * 40; tick++) {
+  for (let tick = 0; tick < 15 * 60; tick++) {
     t.step(1 / 15);
     for (const b of boxes(t)) if (overlap(b, left)) touched++;
-    const stopped = t.cars.filter((c) => c.on && c.speed < 0.3).map((c) => t.pose(c));
-    waiting = Math.max(waiting, stopped.filter((b) => b.z > 0 && b.x < 248 && b.x > 200).length);
+    let stopped = 0;
+    for (const [n, c] of t.cars.entries()) {
+      if (!c.on) continue;
+      const p = t.pose(c),
+        id = `${n}:${c.life}`;
+      if (Math.sin(p.yaw) < 0.5) continue; // coming the other way
+      if (c.speed < 0.3 && p.x < 248 && p.x > 200) stopped++;
+      if (p.x < 240) before.add(id);
+      else if (p.x > 260 && before.has(id)) past.add(id);
+    }
+    waiting = Math.max(waiting, stopped);
   }
+  return { touched, waiting, past: past.size };
+}
+
+test('a car left standing in the lane is gone round over the other one', () => {
+  const { touched, past } = leftStanding([1, 1]);
+  assert.equal(touched, 0);
+  assert.ok(past >= 2, `${past} got past`);
+});
+
+test('where there is only the pavement beside it, cars wait behind what stands in their lane', () => {
+  const { touched, waiting, past } = leftStanding([1, 0]);
   // A car that was put there on top of it at the start would not count: it is placed only on free road.
   assert.equal(touched, 0);
   assert.ok(waiting >= 1, 'somebody waits behind it');
+  assert.equal(past, 0);
 });
 
 test('the server shows the traffic around its players as bodies', async (t) => {
@@ -171,7 +191,7 @@ test('the server shows the traffic around its players as bodies', async (t) => {
   const provide = (name: string, value: typeof calm) => {
     if (name === 'calm') calm ??= value; // the broken one below says it too
   };
-  const ctx = { world, now: () => 0, provide } as unknown as GameCtx;
+  const ctx = { world, now: () => 0, provide, find: () => undefined } as unknown as GameCtx;
   t.after(async () => {
     await feature.stop!(); // also when an assertion fails: a live thread would keep the test from ending
     fs.rmSync(file);
@@ -410,7 +430,7 @@ test('a traffic thread that dies or hangs is replaced three times, and /health i
     // Losses hours apart are each forgiven.
     let clock = 0;
     const now = () => (how === 'crash-rarely' ? (clock += 2 * 3600_000) : 0);
-    await feature.start!({ world, now, provide: () => {} } as unknown as GameCtx);
+    await feature.start!({ world, now, provide: () => {}, find: () => undefined } as unknown as GameCtx);
     feature.join!({ body: world.add(0, 0, 0, 0) } as unknown as Player);
     const said: string[] = [];
     for (let i = 0; i < 500 && !said.includes('the traffic is gone'); i++) {

@@ -27,6 +27,8 @@ export const rideHeight = (code: string) => LIFT + rideOf(code.slice(4) as Vehic
 const PERSON = 0.6;
 /** The length of a player who is not in a car of the fleet, m. */
 const RIDER = 4.5;
+/** No new traffic within this of a player in a race, m. */
+const RACE_CALM = 200;
 
 /** The cars the traffic is made of: the fleet of pipeline/cars, as often as each is seen in the city. */
 export function fleet(): Model[] {
@@ -173,6 +175,10 @@ export function trafficFeature(
       quiet.fresh = false;
       calm.push([b.x, b.z, b.yaw, quiet.radius, fresh, quiet.way]);
     }
+    // A race wants road: no new traffic near a racer, and what they have left behind goes.
+    const race = ctx.find('race');
+    for (const p of seated.values())
+      if (race?.racing(p.account)) calm.push([p.body.x, p.body.z, p.body.yaw, RACE_CALM, false, undefined]);
     return { dt, time: ctx.now() / 1000, players: where(), put, calm, others, drivers, halt };
   }
 
