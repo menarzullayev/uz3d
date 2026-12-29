@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
 
-const page = (n) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+const page = (sections) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Qaysi biri yaxshiroq?</title>
 <style>body{font:16px system-ui;background:#111;color:#eee;margin:16px}section{display:flex;gap:8px;margin:0 0 24px}
 button{all:unset;flex:1;cursor:pointer;text-align:center}img{width:100%;display:block;outline:4px solid transparent}
@@ -14,8 +14,11 @@ button:hover img{outline-color:#777}button:focus-visible img{outline-color:#fff}
 <h1>Qaysi biri yaxshiroq?</h1>
 <p>Har juftda yaxshiroq ko‘ringanini bosing. Hammasi tanlangach natija chiqadi; ungacha fikringizni o‘zgartirsangiz bo‘ladi.</p>
 <p id="score"></p><main></main><script>
-const rows = Array.from({ length: ${n} }, (_, i) => {
-  const row = document.querySelector('main').appendChild(document.createElement('section'));
+const sections = ${JSON.stringify(sections)};
+const main = document.querySelector('main');
+const rows = sections.map((name, i) => {
+  if (name !== (sections[i - 1] ?? '')) main.appendChild(document.createElement('h2')).textContent = name;
+  const row = main.appendChild(document.createElement('section'));
   for (const side of ['a', 'b']) {
     const button = row.appendChild(document.createElement('button'));
     button.innerHTML = '<img src="' + i + side + '.jpg" alt="' + (i + 1) + '-juft, ' + (side === 'a' ? 'chap' : 'o‘ng') + '"><span></span>';
@@ -31,23 +34,22 @@ function show({ picks, result }) {
       if (result) b.lastChild.textContent = b.dataset.side === result[i].ours ? 'bizniki' : 'raqobatchi';
     }
   });
-  let text = 'Tanlandi ' + picks.filter(Boolean).length + '/${n}';
+  let text = 'Tanlandi ' + picks.filter(Boolean).length + '/' + sections.length;
   if (result) {
-    const by = {};
-    for (const r of result) {
-      by[r.theme] ??= [0, 0];
-      by[r.theme][0] += r.chose === 'ours';
-      by[r.theme][1]++;
-    }
-    text = 'Natija: ' + result.filter((r) => r.chose === 'ours').length + '/${n} juftda bizniki tanlandi. ' +
-      Object.entries(by).map(([theme, [ours, all]]) => theme + ': ' + ours + '/' + all).join(', ');
+    const count = (rs) => rs.filter((r) => r.chose === 'ours').length + '/' + rs.length;
+    // each part is counted by itself: pictures of the screen's controls say nothing about the city
+    text = 'Natija, bizniki tanlandi. ' + [...new Set(sections)].map((name) => {
+      const part = result.filter((_, i) => sections[i] === name);
+      const themes = [...new Set(part.map((r) => r.theme))].map((t) => t + ' ' + count(part.filter((r) => r.theme === t)));
+      return (name ? name + ': ' : '') + count(part) + ' (' + themes.join(', ') + ')';
+    }).join('. ');
   }
   document.getElementById('score').textContent = text;
 }
 fetch('state').then((r) => r.json()).then(show);
 </script>`;
 
-/** `pairs` are { theme, ours: 'a' | 'b', ... }; the pictures `<i>a.jpg` and `<i>b.jpg` are in `dir`. */
+/** `pairs` are { theme, ours: 'a' | 'b', section?, ... }, those of one section together; the pictures `<i>a.jpg` and `<i>b.jpg` are in `dir`. */
 export function serve(dir, pairs) {
   const file = path.join(dir, 'choices.json');
   const picks = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).picks : pairs.map(() => null);
@@ -85,7 +87,8 @@ export function serve(dir, pairs) {
       return;
     }
     if (req.url === '/state') return json(res);
-    if (req.url === '/') return res.setHeader('Content-Type', 'text/html; charset=utf-8').end(page(pairs.length));
+    if (req.url === '/')
+      return res.setHeader('Content-Type', 'text/html; charset=utf-8').end(page(pairs.map((p) => p.section ?? '')));
     const picture = /^\/(\d+[ab]\.jpg)$/.exec(req.url)?.[1];
     if (!picture || !fs.existsSync(path.join(dir, picture))) return res.writeHead(404).end();
     res.setHeader('Content-Type', 'image/jpeg').end(fs.readFileSync(path.join(dir, picture)));

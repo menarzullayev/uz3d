@@ -29,6 +29,11 @@ python tools/gpu.py "who: before and after" -- node tools/duel/duel.mjs --branch
 Draws where the branch left `origin/main` and then the branch (committed work only), and writes `sheet.html` and
 `sheet.jpg` with both side by side, their draw calls, frame rate and megabytes.
 
+`--traffic 200` runs the checkout's game server too, so that the streets have cars and people: real time, a new page for
+each picture, the first frame taken. It needs the built city (`GAME_ROADS` comes from the assets). `--hud` adds the screen
+as a player sees it, controls and all, on a computer and on a phone held both ways. A `section` in `rivals.json` keeps
+such pairs apart on the page and counts them by themselves.
+
 ## The blind choice
 
 ```sh
