@@ -442,40 +442,48 @@ def drape(source, soup_):
     return [[hang(c) for c in t] for t in soup_]
 
 
+def opening(source, body_, waist, hem, hem_front, waist_front, lod):
+    """A dark line where a coat or a waistcoat opens and buttons: without it either reads as a shirt. `body_`: its
+    upper part, the skirt below the waist reaching `waist_front` to `hem_front` forward of the pelvis."""
+    pelvis = source.head['bip Pelvis']
+    top = source.head['bip Neck'].y - 0.05
+
+    def point(x, y):
+        """On the front of the garment at this height, carried as it is there."""
+        if y > waist:
+            z = max((c[0].z for t in body_ for c in t if abs(c[0].y - y) < 0.08 and abs(c[0].x) < 0.1),
+                    default=pelvis.z + waist_front)  # a coarse coat has few corners near its middle
+            w = {'bip Spine1' if y > source.head['bip Spine1'].y else 'bip Spine': 1.0}
+        else:
+            down = (waist - y) / (waist - hem)
+            z = pelvis.z + waist_front + (hem_front - waist_front) * down
+            w = {'bip Pelvis': 1 - 0.8 * down, 'bip L Thigh': 0.4 * down, 'bip R Thigh': 0.4 * down}
+        return Vector((x, y, z + 0.006)), w, Vector((0, 0, 1))
+
+    out = []
+    n = (7, 4, 3)[lod]
+    for k in range(n):
+        a, b = (top + (hem + 0.02 - top) * i / n for i in (k, k + 1))
+        out += quad(point(-0.006, b), point(0.006, b), point(0.006, a), point(-0.006, a), fabric(0.45))
+    return out
+
+
 def palto(source, body_soup, lod):
     """A winter coat to above the knee."""
     waist = source.head['bip Spine'].y + 0.02
     hem, girth = 0.6, (0.215, 0.165)
     body_ = drape(source, trimmed(source, body_soup, 0.032, waist - 0.04))
     coat_ = body_ + skirt(source, SKIRT_SEGMENTS[lod], waist, hem, girth, PLAIN, waist=(0.18, 0.13))
-    pelvis = source.head['bip Pelvis']
-    top = source.head['bip Neck'].y - 0.05
-
-    def point(x, y):
-        """On the front of the coat at this height, carried as the coat is there."""
-        if y > waist:
-            z = max((c[0].z for t in body_ for c in t if abs(c[0].y - y) < 0.08 and abs(c[0].x) < 0.1),
-                    default=pelvis.z + 0.13)  # a coarse coat has few corners near its middle
-            w = {'bip Spine1' if y > source.head['bip Spine1'].y else 'bip Spine': 1.0}
-        else:
-            down = (waist - y) / (waist - hem)
-            z = pelvis.z + 0.13 + (girth[1] - 0.13) * down
-            w = {'bip Pelvis': 1 - 0.8 * down, 'bip L Thigh': 0.4 * down, 'bip R Thigh': 0.4 * down}
-        return Vector((x, y, z + 0.006)), w, Vector((0, 0, 1))
-
-    n = (7, 4, 3)[lod]
-    for k in range(n):
-        a, b = (top + (hem + 0.02 - top) * i / n for i in (k, k + 1))
-        coat_ += quad(point(-0.006, b), point(0.006, b), point(0.006, a), point(-0.006, a), fabric(0.45))
-    return coat_
+    return coat_ + opening(source, body_, waist, hem, girth[1], 0.13, lod)
 
 
 def kamzul(source, body_soup, lod):
     """A woman's long waistcoat, over a dress or a blouse."""
     waist = source.head['bip Spine'].y + 0.02
     armhole = source.head['bip L UpperArm'].x + 0.02
-    return drape(source, trimmed(source, body_soup, 0.03, waist - 0.04, PLAIN, -0.03, armhole)) \
-        + skirt(source, SKIRT_SEGMENTS[lod], waist, 0.66, (0.2, 0.155), PLAIN, waist=(0.178, 0.128))
+    body_ = trimmed(source, body_soup, 0.03, waist - 0.04, PLAIN, -0.03, armhole)
+    return body_ + skirt(source, SKIRT_SEGMENTS[lod], waist, 0.66, (0.2, 0.155), PLAIN, waist=(0.178, 0.128)) \
+        + opening(source, body_, waist, 0.66, 0.155, 0.128, lod)
 
 
 def hood(source, body_soup, lod):
