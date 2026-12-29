@@ -40,7 +40,7 @@ import {
   welcomeJob,
 } from './jobs.ts';
 import { type Book, isWorld, newBook, openWallet, type Row, transfer, worldAccount } from './ledger.ts';
-import { levelOf, newProgress, type Progress } from './level.ts';
+import { levelOf, newProgress, type Progress, tashkentDay } from './level.ts';
 import { createHashar, HASHAR, mahallaOf, weekOf } from './mahalla.ts';
 import type { PlayCommand, PlayEvent } from './messages.ts';
 import {
@@ -64,6 +64,7 @@ import { me, type Reward, reward, type XpEntry } from './reward.ts';
 import type { Streets, Way } from './roads.ts';
 import { createShop, type Opening, type PaintCode } from './shop.ts';
 import { createSocial, SOCIAL } from './social.ts';
+import { STREET_RACE, streetPrize } from './street-race.ts';
 
 /** A new offer comes no sooner than this, so asking cannot be used to shop for the best fare. */
 const BETWEEN_OFFERS = 5000;
@@ -183,6 +184,8 @@ export function createPlay(o: PlayOptions) {
   const hashar = createHashar();
   const fines = createFines(book);
   const cells = new Map<string, string>();
+  // shortcut: kept in memory, so a restart starts the day's count anew.
+  const prizes = new Map<string, { day: number; paid: number }>();
   /** Where this player lives: the mahalla of the first building owned. */
   const home = (seat: Seat) => {
     const deed = estate.owned(seat.player)[0];
@@ -643,6 +646,23 @@ export function createPlay(o: PlayOptions) {
   };
 
   return {
+    /** A street race's finish, as the race feature judged it; `race` is never the same for two races. */
+    finished(f: { player: string; race: string; place: number; entrants: number }, now: number) {
+      const money = streetPrize(f.place, f.entrants);
+      const found = money ? [...seats].find(([, seat]) => seat.player === f.player) : undefined;
+      if (!found) return;
+      const [id, seat] = found;
+      const day = tashkentDay(now);
+      const before = prizes.get(f.player);
+      const paid = before?.day === day ? before.paid : 0;
+      if (paid >= STREET_RACE.daily) return;
+      const r = { key: `race:${f.race}:${f.player}`, player: f.player, reason: 'reward', money } as const;
+      const out = reward(book, seat.progress, r, now);
+      if (!out.rows.length) return;
+      prizes.set(f.player, { day, paid: paid + 1 });
+      o.store?.({ player: f.player, rows: out.rows });
+      o.send(id, out.events);
+    },
     /** False when this player is already in: one wallet, one seat. */
     join(id: number, player: string, car: Car, saved?: Saved): boolean {
       if (seats.has(id) || book.balances.has(player)) return false;

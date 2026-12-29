@@ -69,11 +69,12 @@ if (lampBox.w > 0.0) {
     float high = light.a / from.w, side = dot(way.xz, way.xz);
     // From the ground's share to that at this height: nearer to the lamp there is more, over it there is none.
     float near = (side + high * high) / max(side + way.y * way.y, 1.5);
-    float part = min(near * sqrt(near), 2.4) * smoothstep(-0.4, 1.2, way.y);
+    // A lantern shades its light upwards: walls and trees beside it get no more than half as much again as the ground.
+    float part = min(near * sqrt(near), 1.5) * smoothstep(-0.4, 2.6, way.y);
     vec3 toLamp = normalize(way);
     float level = high / sqrt(side + high * high);
     directLight.direction = normalize((viewMatrix * vec4(toLamp, 0.0)).xyz);
-    directLight.color = light.rgb * lampBox.w * part / max(level, 0.12);
+    directLight.color = light.rgb * lampBox.w * part / max(level, 0.3);
     directLight.visible = true;
     RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
     // What the lit street sends back into the shade.
