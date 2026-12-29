@@ -1,5 +1,6 @@
 // The clip: the last seconds of driving shown again from four cameras, written into a video on this device as they
 // play, and offered to be saved or shared. Nothing is sent anywhere. Loaded when first asked for.
+import { Flag } from '@uz3d/core';
 import { type Key, type Lang, translate } from '@uz3d/i18n';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
@@ -8,8 +9,13 @@ import { keep, sign } from './photo.ts';
 import { at, createStreetCamera, type Moment, span, view } from './reel.ts';
 import type { Street } from './roads.ts';
 
-/** The kinds of video this browser may write, the most widely read first. */
-const KINDS = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+/** The kinds of video this browser may write, with sound or without, the most widely read first. */
+export const kinds = (sound: boolean): string[] => [
+  `video/mp4;codecs=avc1.42E01E${sound ? ',mp4a.40.2' : ''}`,
+  'video/mp4',
+  `video/webm;codecs=vp9${sound ? ',opus' : ''}`,
+  'video/webm',
+];
 
 export const canRecord = (): boolean =>
   typeof MediaRecorder === 'function' && 'captureStream' in HTMLCanvasElement.prototype;
@@ -56,7 +62,10 @@ export function openClip(ctx: Ctx, lang: Lang, moments: Moment[], roads: () => I
   const frame = document.createElement('canvas');
   [frame.width, frame.height] = size(canvas.width, canvas.height, phone);
   const g = frame.getContext('2d')!;
-  const mime = KINDS.find((k) => MediaRecorder.isTypeSupported(k));
+  const tape = ctx.find('sound')?.tape();
+  const mime = kinds(tape !== undefined).find((k) => MediaRecorder.isTypeSupported(k));
+  // the speed of the frame before, for whether the pedal was down
+  let was = 0;
   let recorder: MediaRecorder | undefined;
   const chunks: Blob[] = [];
   let url: string | undefined;
@@ -94,6 +103,9 @@ export function openClip(ctx: Ctx, lang: Lang, moments: Moment[], roads: () => I
       for (const mark of marks) mark.visible = false;
       drawn = at(moments, ms);
       cars.show(drawn);
+      const { speed } = own.pose;
+      tape?.car(speed, Math.abs(speed) > was, (own.flags & Flag.Horn) !== 0);
+      was = Math.abs(speed);
       bar.value = ms / total;
       // after this frame is drawn, before the browser takes it: only then can it be copied
       queueMicrotask(copy);
@@ -101,6 +113,7 @@ export function openClip(ctx: Ctx, lang: Lang, moments: Moment[], roads: () => I
     },
     () => {
       cars.show();
+      tape?.end();
       for (const mark of marks) mark.visible = true;
       if (recorder && recorder.state !== 'inactive') recorder.stop();
       else if (dialog.open) failed();
@@ -129,9 +142,12 @@ export function openClip(ctx: Ctx, lang: Lang, moments: Moment[], roads: () => I
   };
 
   try {
-    recorder = new MediaRecorder(frame.captureStream(30), {
+    const stream = frame.captureStream(30);
+    for (const track of tape?.stream.getAudioTracks() ?? []) stream.addTrack(track);
+    recorder = new MediaRecorder(stream, {
       ...(mime ? { mimeType: mime } : {}),
       videoBitsPerSecond: phone ? 5_000_000 : 12_000_000,
+      audioBitsPerSecond: 128_000,
     });
     recorder.ondataavailable = (e) => chunks.push(e.data);
     recorder.onstop = done;

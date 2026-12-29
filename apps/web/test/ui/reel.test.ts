@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { size } from '../../src/ui/clip.ts';
+import { kinds, size } from '../../src/ui/clip.ts';
 import { at, createReel, createStreetCamera, LONG, type Moment, mayShow, span, view } from '../../src/ui/reel.ts';
 import type { CarState, Mine } from '../../src/vehicles/cars.ts';
 
@@ -93,4 +93,9 @@ test("the street camera keeps to the middle of the road, ahead of the car on the
   const late = createStreetCamera(moments, () => [])(1800, { p: [4, 0.6, 36], q }, 0.016);
   near(late[0], 4);
   near(late[2], 48);
+});
+
+test('a video with sound asks for a sound codec, one without does not', () => {
+  assert.match(kinds(true)[0]!, /mp4a/);
+  assert.ok(kinds(false).every((k) => !/mp4a|opus/.test(k)));
 });
