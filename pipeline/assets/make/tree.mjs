@@ -289,7 +289,7 @@ export default async function make(_, level, { species, seed = '', budget }) {
   const { limbs, leaves } = grow(species, level, seed, budget[level]);
   // Bark runs on up the tree: the picture's height is twelve metres of wood.
   const v = (p) => 0.98 - Math.min(1, Math.max(0, p.y / 12)) * 0.96;
-  for (const [a, b, r0, r1, sides] of limbs) mesh.tube(a, b, r0, r1, sides, [v(a), v(b)]);
+  for (const [a, b, r0, r1, sides] of limbs) mesh.tube(a, b, r0, r1, sides, tree.cone ? undefined : [v(a), v(b)]);
   for (const leaf of leaves) mesh.card(leaf.at, leaf.right, leaf.up, leaf.normal);
   // The conifer keeps its dense layers; broad leaves get fewer, larger ones a card, so that each card is a sprig.
   const near = tree.cone ? tree.leaf : { ...tree.leaf, ...tree.near, open: true };

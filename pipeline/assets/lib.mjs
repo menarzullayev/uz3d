@@ -395,7 +395,8 @@ export async function buildAsset(code, spec, { assets, registry }) {
       // Beside a phone shape the others keep the file name they had, so that no entry built earlier loses its file.
       // Numbered: a changed phone shape gets the next number, for main reads the older files from the same folder.
       // `files` in a spec numbers a rebuild that changes the shapes: the files of earlier entries stay as they were.
-      const name = `${phone ? 'solid2' : own && tier === 'mid' ? 'low' : tier}${spec.files ? `v${spec.files}` : ''}`;
+      const version = spec.files && !phone ? `v${spec.files}` : '';
+      const name = `${phone ? 'solid2' : own && tier === 'mid' ? 'low' : tier}${version}`;
       if (!written.has(hash)) written.set(hash, [`${name}-${level}.glb`, bytes]);
       files[tier].push({ path: `${folder}/${written.get(hash)[0]}`, bytes: bytes.length, sha256: hash, triangles });
     }
@@ -422,7 +423,7 @@ export async function buildAsset(code, spec, { assets, registry }) {
   };
   const names = new Set();
   // Only what this numbering wrote before is ever removed.
-  const stale = new RegExp(`^(low|mid|high|solid2)${spec.files ? `v${spec.files}` : ''}-\\d\\.glb$`);
+  const stale = spec.files ? new RegExp(`^(low|mid|high)v${spec.files}-\\d\\.glb$`) : /^(low|mid|high|solid2)-\d\.glb$/;
   for (const [name, bytes] of written.values()) {
     put(path.join(out, name), bytes);
     names.add(name);

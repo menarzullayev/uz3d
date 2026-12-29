@@ -273,7 +273,7 @@ test('a tree on the phone is solid: opaque, one-sided, lit from outside, and wit
     const spec = loadSpecs()[code];
     const entry = await buildAsset(code, spec, out);
     for (const [level, file] of entry.files.low.entries()) {
-      assert.match(file.path, new RegExp(`solid2(v2)?-${level}\\.glb$`));
+      assert.match(file.path, new RegExp(`solid2-${level}\\.glb$`));
       assert.ok(file.triangles <= spec.budget[level], `${code} ${level}: ${file.triangles}`);
       const [material] = (await io.read(path.join(out.assets, file.path))).getRoot().listMaterials();
       assert.deepEqual([material.getAlphaMode(), material.getDoubleSided()], ['OPAQUE', false]);
