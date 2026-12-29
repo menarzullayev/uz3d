@@ -758,7 +758,7 @@ body.uz-ready :is(#tip, #hint) {
 /* held sideways: the dashboard above the ring, the lamps beside it */
 @media (orientation: landscape) and (pointer: coarse) {
   :root {
-    --uz-map: 128px;
+    --uz-map: 112px;
   }
 
   #info {
@@ -779,7 +779,7 @@ body.uz-ready :is(#tip, #hint) {
   }
 
   body > #play {
-    max-height: calc(100dvh - var(--uz-under-top, 64px) - var(--uz-map) - 64px - var(--uz-step, 0px));
+    max-height: calc(100dvh - var(--uz-under-top, 64px) - var(--uz-map) - 20px - var(--uz-step, 0px));
   }
 }
 
@@ -1081,11 +1081,12 @@ body > #play .top {
   #deck {
     position: fixed;
     right: 12px;
-    bottom: calc(var(--uz-bottom) + var(--uz-map) + 56px);
+    bottom: calc(192px + env(safe-area-inset-bottom));
     left: 12px;
     display: flex;
-    flex-direction: column;
-    align-items: flex-end;
+    flex-wrap: wrap-reverse;
+    justify-content: flex-end;
+    align-items: flex-start; /* the bottom, as lines run upwards */
     gap: 8px;
     pointer-events: none;
   }
@@ -1093,7 +1094,12 @@ body > #play .top {
   #deck > #info,
   #deck > #bar {
     position: static;
-    max-width: none;
+    max-width: 100%;
+  }
+
+  /* two buttons stand beside the speed, the whole row under it */
+  #deck > #bar {
+    order: -1;
   }
 
   #deck button {
@@ -1106,9 +1112,9 @@ body > #play .top {
       100dvh -
       var(--uz-under-top, 64px) -
       var(--uz-step, 0px) -
-      var(--uz-map) -
       var(--uz-deck, 160px) -
-      80px
+      200px -
+      env(safe-area-inset-bottom)
     );
   }
 }
@@ -1148,4 +1154,23 @@ body > #play .top {
   body:has(#renewed:not(:empty)) > :is(#play, #album) {
     --uz-step: 5.5rem;
   }
+}
+
+/* touch: the street's name lies on the map's lower edge, so the card above has its room */
+@media (pointer: coarse) {
+  #street {
+    left: 16px;
+    bottom: calc(var(--uz-bottom) + 4px);
+    width: calc(var(--uz-map) - 8px);
+    font-size: 0.8rem;
+  }
+
+  #street:not(:empty) {
+    padding: 4px 8px;
+  }
+}
+
+/* the album is a window over the card: nothing of the card is left to press under it */
+body:has(#album:not([hidden])) > #play > :not(.top) {
+  visibility: hidden;
 }

@@ -266,6 +266,12 @@ try {
           );
           await page.waitForTimeout(400);
         }
+        // the city may have begun the first job by itself: seen as it is, and given up, so that an offer can be asked for
+        const running = page.locator('#play button', { hasText: t('play.taxi.cancel') }).filter({ visible: true });
+        if (await running.count()) {
+          await see('tour');
+          await running.first().tap();
+        }
         await page
           .locator('#play button', { hasText: t('play.taxi.ask') })
           .filter({ visible: true })
