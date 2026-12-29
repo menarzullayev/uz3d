@@ -181,6 +181,7 @@ export default {
   'feedback.sending': 'Sending…',
   'feedback.sent': 'Thank you, it arrived.',
   'feedback.failed': 'It was not sent. Check the connection and try again.',
+  'film.skip': 'Skip',
   'front.play': 'Play',
   'front.hello': 'Hi, {name}!',
   'race.title': 'Races',

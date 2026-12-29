@@ -35,6 +35,11 @@ export interface World {
    * loading screen is up; nothing else of the city is fetched until `ready`. Only the streamed city has it.
    */
   settled?(x: number, z: number): Promise<void>;
+  /**
+   * The camera will soon be `up` metres over (x, z) and look along (dx, dz): what it sees there is fetched after what it sees now, and
+   * kept, until the next call. Returns how many tiles of it are still to come. Only the streamed city has it.
+   */
+  ahead?(at?: { x: number; z: number; dx: number; dz: number; up: number }): () => number;
   /** Where a drive starts, if the city says: x, z and the way it faces. Only the streamed city has it. */
   start?: { x: number; z: number; yaw: number };
   /** For driving: closed outlines, tree trunks and wide streets, all in metres. */

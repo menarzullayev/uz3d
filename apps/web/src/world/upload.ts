@@ -4,21 +4,19 @@ import * as THREE from 'three';
 
 export function createUploads() {
   const waiting: [THREE.Mesh, () => void][] = [];
-  let now: [THREE.Mesh, () => void] | undefined;
+  let now: [THREE.Mesh, () => void][] = [];
   return {
-    /** Call once a frame, before the picture is drawn. */
-    step() {
-      if (now) {
-        const [mesh, done] = now;
+    /** Call once a frame, before the picture is drawn; `most` meshes go, more than one where a held frame is not seen. */
+    step(most = 1) {
+      for (const [mesh, done] of now) {
         mesh.visible = false;
         mesh.frustumCulled = true;
         mesh.geometry.setDrawRange(0, Infinity);
         done();
       }
-      now = waiting.shift();
-      if (now) {
+      now = waiting.splice(0, most);
+      for (const [mesh] of now) {
         // Drawn with nothing in it, wherever the camera looks: its buffers go to the card and nothing is seen yet.
-        const [mesh] = now;
         mesh.visible = true;
         mesh.frustumCulled = false;
         mesh.geometry.setDrawRange(0, 0);
