@@ -24,6 +24,8 @@ declare module '../engine/feature.ts' {
   interface Events {
     /** A way was asked for, on the map or by the play panel: only the last one asked stays on the screen. */
     'way:asked': 'map' | 'play';
+    /** The next gate of a race, or the start line one has asked the way to; undefined takes it off the maps. */
+    'race:gate': { x: number; z: number; keep?: boolean } | undefined;
   }
 }
 
@@ -195,6 +197,12 @@ export function startHud(
   ctx.on('way:asked', (by) => {
     const at = ctx.find('player')?.position;
     if (by === 'play' && at) waypoint.set(undefined, at.x, at.z);
+  });
+  // a race's gate stands where a mark would, so the way to it is on both maps
+  ctx.on('race:gate', (gate) => {
+    const at = ctx.find('player')?.position;
+    // the way to a start line goes on arrival; a kept one (in a race) waits for the next
+    if (at) waypoint.set(gate && [gate.x, gate.z], at.x, at.z, gate?.keep ? 0 : 15);
   });
   // the places the player has been to, as the game server tells: only there can one be taken for a fare
   let found: ReadonlySet<string> = new Set();

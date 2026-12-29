@@ -209,6 +209,8 @@ export interface Job {
   /** Food only: what is carried, and the warmth lateness has taken so far, percent. */
   food?: FoodCode;
   cooled?: number;
+  /** A meal: how warm it is, percent. What knocks do to it is in `condition`. */
+  heat?: number;
   /** Bus only: who got on, and at how many stops the bus was in time. */
   passengers: number;
   onTime: number;
@@ -220,6 +222,11 @@ export interface Job {
   fragile: boolean;
   /** Cargo only, percent: pay shrinks with it. */
   condition: number;
+  /**
+   * What the delivery is still worth, percent: knocks lower it, and so does a meal's cold, down to `coldest` only. It
+   * depends on which came first, so it is kept beside the two that are shown. Pay, tip and `broken` go by it.
+   */
+  worth: number;
   /** A second parcel waiting halfway: where, what it adds, and whether it was picked up. Cargo only. */
   side?: { at: [number, number]; fare: number; taken: boolean; stillSince: number };
   /** ms: when the present stage runs out. */
@@ -334,6 +341,7 @@ function fresh(id: string, car: { x: number; z: number }, now: number) {
     id,
     state: 'offered' as JobState,
     condition: 100,
+    worth: 100,
     deadline: now + JOB.offerSeconds * 1000,
     stood: 0,
     mark: { x: car.x, z: car.z, at: now },
@@ -414,7 +422,7 @@ export function offerJob(
       fare,
       ...(side ? { side } : {}),
       ...order,
-      ...(meal ? { food: meal.food, cooled: 0 } : {}),
+      ...(meal ? { food: meal.food, cooled: 0, heat: 100 } : {}),
       fragile,
       legs,
       ...(kind === 'race' ? { grid: { startAt: 0, entrants: 0, finished: 0 } } : {}),
@@ -494,7 +502,9 @@ function watch(job: Job, car: Car) {
   if (job.kind !== 'delivery') return false;
   const before = job.condition;
   const wear = job.fragile ? fast * FRAGILE.fastPerSecond : 0;
-  job.condition = Math.max(0, job.condition - wear - (harsh ? (job.fragile ? FRAGILE.harsh : FRAGILE.harshNormal) : 0));
+  const knock = wear + (harsh ? (job.fragile ? FRAGILE.harsh : FRAGILE.harshNormal) : 0);
+  job.condition = Math.max(0, job.condition - knock);
+  job.worth = Math.max(0, job.worth - knock);
   return Math.round(job.condition) !== Math.round(before);
 }
 
@@ -502,13 +512,14 @@ function watch(job: Job, car: Car) {
 function cool(job: Job, now: number) {
   const late = Math.max(0, (now - job.pickedAt - job.stood) / 1000 - hotSeconds(job.routeM));
   const total = late * FOODS[job.food!].cool;
-  const lost = Math.min(total - job.cooled!, Math.max(0, job.condition - FOOD.coldest));
+  const more = total - job.cooled!;
   // What did not count moves in whole steps: the same warmth is not taken twice.
   job.cooled = Math.max(job.cooled!, total);
-  if (lost <= 0) return false;
-  const before = job.condition;
-  job.condition -= lost;
-  return Math.round(job.condition) !== Math.round(before);
+  if (more <= 0) return false;
+  job.worth -= Math.min(more, Math.max(0, job.worth - FOOD.coldest));
+  const before = job.heat!;
+  job.heat = Math.max(FOOD.coldest, before - more);
+  return Math.round(job.heat) !== Math.round(before);
 }
 
 const fail = (job: Job, why: JobFailure) => {
@@ -547,9 +558,10 @@ function finish(job: Job, now: number) {
   }
   // A parcel pays for the state it arrives in; on time and nearly whole earns a bonus.
   const onTime = now - job.pickedAt - job.stood <= (job.routeM / 7 + 45) * 1000;
-  const whole = Math.round(job.condition) === 100 ? round500(job.fare * PARCEL.whole) : 0;
-  job.tip = (onTime && job.condition >= 80 ? round500(job.fare * 0.15) : 0) + whole;
-  job.earned = round500((job.fare * Math.round(job.condition)) / 100) + job.tip + (job.side?.taken ? job.side.fare : 0);
+  const part = Math.round(job.worth);
+  const whole = part === 100 ? round500(job.fare * PARCEL.whole) : 0;
+  job.tip = (onTime && part >= 80 ? round500(job.fare * 0.15) : 0) + whole;
+  job.earned = round500((job.fare * part) / 100) + job.tip + (job.side?.taken ? job.side.fare : 0);
 }
 
 /** On the way to a race: the countdown begins with the first car on the line, and whoever is on it at zero races. */
@@ -640,8 +652,11 @@ export function stepJob(job: Job, car: Car, now: number): boolean {
   }
   const chilled = !!job.food && cool(job, now);
   const shaken = watch(job, car) || chilled;
-  if (job.untimed && job.kind === 'delivery') job.condition = Math.max(FIRST_CONDITION, job.condition);
-  if (job.condition === 0) return fail(job, 'broken');
+  if (job.untimed && job.kind === 'delivery') {
+    job.condition = Math.max(FIRST_CONDITION, job.condition);
+    job.worth = Math.max(FIRST_CONDITION, job.worth);
+  }
+  if (job.worth === 0) return fail(job, 'broken');
   if (late(job, now)) return fail(job, 'too-late');
   const side = job.side;
   if (side && !side.taken && served(job, car, side.at) && arrived(side, car, side.at, now)) {

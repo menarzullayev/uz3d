@@ -7,11 +7,12 @@ export function createRemarks() {
   /** Metres to the door when the parcel was loaded; -1 between deliveries. */
   let first = -1;
   let condition = 100;
+  let heat = 100;
   let bumpAt = 0;
   const said = new Set<'half' | 'near'>();
   /** Call with the delivery while its parcel is aboard. Returns what is to be said now, if anything. */
   return (
-    parcel: { fragile?: boolean; food?: string; condition?: number } | undefined,
+    parcel: { fragile?: boolean; food?: string; condition?: number; heat?: number } | undefined,
     metres: number,
     now: number,
   ) => {
@@ -20,16 +21,18 @@ export function createRemarks() {
       return;
     }
     const whole = parcel.condition ?? 100;
+    const warm = parcel.heat ?? 100;
     if (first < 0) {
-      [first, condition, bumpAt] = [metres, whole, 0];
+      [first, condition, heat, bumpAt] = [metres, whole, warm, 0];
       said.clear();
       return parcel.fragile ? 'fragile' : 'start';
     }
     const bumped = whole < condition;
-    condition = whole;
-    if (bumped && now >= bumpAt) {
+    const chilled = warm < heat;
+    [condition, heat] = [whole, warm];
+    if ((bumped || chilled) && now >= bumpAt) {
       bumpAt = now + 20_000;
-      return parcel.food ? 'cold' : 'bump';
+      return bumped ? 'bump' : 'cold';
     }
     if (metres < NEAR) {
       if (said.has('near')) return;

@@ -41,7 +41,7 @@ const ACTS: Record<DailyCode, Act> = {
   'three-rides': { kind: 'taxi' },
   'three-deliveries': { kind: 'delivery', condition: 50 },
   bus: { kind: 'bus' },
-  'hot-food': { kind: 'delivery', food: 'osh', condition: 80 },
+  'hot-food': { kind: 'delivery', food: 'osh', heat: 80 },
   'five-stars': { kind: 'taxi', rating: 5 },
   'new-place': { kind: 'place' },
   race: { kind: 'race', rating: 1 },
@@ -81,8 +81,8 @@ test('neighbours have the same shared task', () => {
 test('every task counts what it says and no less', () => {
   for (const code of DAILY_CODES) assert.ok(DAILY[code].counts(ACTS[code]), code);
   assert.ok(!DAILY.careful.counts({ kind: 'delivery', condition: 94 }));
-  assert.ok(!DAILY['hot-food'].counts({ kind: 'delivery', food: 'osh', condition: 79 }));
-  assert.ok(!DAILY['hot-food'].counts({ kind: 'delivery', condition: 100 }));
+  assert.ok(!DAILY['hot-food'].counts({ kind: 'delivery', food: 'osh', heat: 79 }));
+  assert.ok(!DAILY['hot-food'].counts({ kind: 'delivery', heat: 100 }));
   assert.ok(!DAILY['five-stars'].counts({ kind: 'taxi', rating: 4 }));
   assert.ok(!DAILY.race.counts({ kind: 'race', rating: 0 }), 'no medal');
   assert.ok(!DAILY['mahalla-jobs'].counts({ kind: 'photo' }));

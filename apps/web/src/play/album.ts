@@ -181,6 +181,11 @@ export function createAlbum(
         story.textContent = `${t('play.found', { place: t(`place.${e.code}`) })} ${t(`story.${e.code}`)}`;
         storyUntil = performance.now() + 15_000;
       }
+      if (e.type === 'sight') {
+        const key = e.taxi ? `play.sight.taxi.${e.side}` : `play.sight.${e.side}`;
+        story.textContent = t(key, { place: t(`place.${e.code}`) });
+        storyUntil = performance.now() + 12_000;
+      }
       if (e.type === 'photo') {
         try {
           localStorage.setItem(PHOTO + e.code, snapshot(ctx));
