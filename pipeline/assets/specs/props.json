@@ -849,5 +849,100 @@
     "source": [
       { "title": "Doira (own model, pipeline/assets/make/instrument.mjs)", "author": "uz3d", "date": "2026-12-29" }
     ]
+  },
+  "prop-wedding-gate": {
+    "kind": "prop",
+    "name": { "uz": "Töy darvozasi", "ru": "Свадебная арка", "en": "Wedding gate" },
+    "make": "wedding-gate",
+    "budget": [4000, 700],
+    "texture": 256,
+    "source": [
+      {
+        "title": "Wedding gate (own model, pipeline/assets/make/wedding-gate.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-29"
+      }
+    ]
+  },
+  "prop-kazan": {
+    "kind": "prop",
+    "name": { "uz": "Qozon va öçoq", "ru": "Казан на очаге", "en": "Kazan on an ochoq" },
+    "make": "kazan",
+    "budget": [1600, 300],
+    "texture": 256,
+    "source": [
+      {
+        "title": "Kazan on an ochoq (own model, pipeline/assets/make/kazan.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-29"
+      }
+    ]
+  },
+  "prop-varrak": {
+    "kind": "prop",
+    "name": { "uz": "Varrak", "ru": "Бумажный змей", "en": "Paper kite" },
+    "make": "varrak",
+    "budget": [300, 80],
+    "texture": 256,
+    "source": [
+      { "title": "Paper kite (own model, pipeline/assets/make/varrak.mjs)", "author": "uz3d", "date": "2026-12-29" }
+    ]
+  },
+  "prop-wedding-car": {
+    "kind": "prop",
+    "name": {
+      "uz": "Töy maşinasi bezagi (Cobalt)",
+      "ru": "Свадебное украшение машины (Cobalt)",
+      "en": "Wedding car decor (Cobalt)"
+    },
+    "make": "wedding-car",
+    "car": "cobalt",
+    "budget": [2000, 500],
+    "texture": 256,
+    "source": [
+      {
+        "title": "Wedding car decor (own model, pipeline/assets/make/wedding-car.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-29"
+      }
+    ]
+  },
+  "prop-wedding-car-gentra": {
+    "kind": "prop",
+    "name": {
+      "uz": "Töy maşinasi bezagi (Gentra)",
+      "ru": "Свадебное украшение машины (Gentra)",
+      "en": "Wedding car decor (Gentra)"
+    },
+    "make": "wedding-car",
+    "car": "gentra",
+    "budget": [2000, 500],
+    "texture": 256,
+    "source": [
+      {
+        "title": "Wedding car decor (own model, pipeline/assets/make/wedding-car.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-29"
+      }
+    ]
+  },
+  "prop-wedding-car-malibu": {
+    "kind": "prop",
+    "name": {
+      "uz": "Töy maşinasi bezagi (Malibu)",
+      "ru": "Свадебное украшение машины (Malibu)",
+      "en": "Wedding car decor (Malibu)"
+    },
+    "make": "wedding-car",
+    "car": "malibu",
+    "budget": [2000, 500],
+    "texture": 256,
+    "source": [
+      {
+        "title": "Wedding car decor (own model, pipeline/assets/make/wedding-car.mjs)",
+        "author": "uz3d",
+        "date": "2026-12-29"
+      }
+    ]
   }
 }
