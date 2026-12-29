@@ -6,7 +6,7 @@ import { installFilm } from './grade.ts';
 import { createLamps, installLamps } from './lamps.ts';
 import { createPicture, type Effects } from './picture.ts';
 import { cheapShadows } from './shadow.ts';
-import { installAir } from './shared.ts';
+import { airUniforms, installAir } from './shared.ts';
 import { createSkylight } from './skylight.ts';
 import { createFall } from './weather.ts';
 
@@ -203,7 +203,8 @@ export function createStage(canvas: HTMLCanvasElement, level: Level) {
         camera.position.x,
         stage.floor,
         camera.position.z,
-        3 * THREE.MathUtils.smoothstep(day.dark.value, 0.3, 0.8),
+        // snow throws back far more than asphalt, and the eye narrows
+        3 * THREE.MathUtils.smoothstep(day.dark.value, 0.3, 0.8) * (1 - 0.6 * airUniforms.air.value.z),
       );
       // A page that draws into parts of the screen (the sheet of models) draws straight there.
       if (picture && !renderer.getScissorTest()) picture.render(scene, camera, day.air, seconds);

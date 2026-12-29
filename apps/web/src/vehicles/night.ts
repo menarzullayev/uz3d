@@ -1,5 +1,6 @@
 // What head lamps throw on the road at night: one real light for the player's car, soft patches of light for the rest.
 import * as THREE from 'three';
+import { airUniforms } from '../engine/shared.ts';
 
 /** By this much night (`day.dark`) the lamps come on. */
 export const DUSK = 0.25;
@@ -92,7 +93,9 @@ export function createBeams(scene: THREE.Scene, real: boolean, ground: (x: numbe
     begin(dark: number) {
       patches.count = 0;
       // where the street's own light is drawn (mid and up) a third is enough, and the asphalt shows through it
-      material.opacity = (real ? 0.25 : 0.75) * THREE.MathUtils.smoothstep(dark, DUSK, 0.7);
+      // on snow, which is white by itself, as little
+      const much = real ? 0.25 : 0.75 - 0.5 * airUniforms.air.value.z;
+      material.opacity = much * THREE.MathUtils.smoothstep(dark, DUSK, 0.7);
     },
     /** The patch before a car that stands at `car`, wheels on the road at y = 0, looking along +z. */
     patch(car: THREE.Matrix4, length: number, width: number) {
