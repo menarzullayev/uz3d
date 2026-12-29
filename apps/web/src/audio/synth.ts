@@ -5,7 +5,7 @@ import { bang, firing, type Motor, revs } from './engine.ts';
 /** Seconds for a knob to reach its new value: no clicks, no lag to notice. */
 const SMOOTH = 0.05;
 
-export function noise(audio: AudioContext): AudioBufferSourceNode {
+export function noise(audio: BaseAudioContext): AudioBufferSourceNode {
   const buffer = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate);
   const samples = buffer.getChannelData(0);
   for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;

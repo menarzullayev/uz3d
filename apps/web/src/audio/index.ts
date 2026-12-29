@@ -4,6 +4,7 @@ import type { Feature } from '../engine/feature.ts';
 import { cityMix } from './city.ts';
 import { startCity } from './city-synth.ts';
 import { motorOf } from './engine.ts';
+import { filmSound } from './film.ts';
 import { createHorn, createOthersHorns, hornVoice } from './horn.ts';
 import { startSynth } from './synth.ts';
 
@@ -33,12 +34,14 @@ let horns: [ReturnType<typeof hornVoice>, ReturnType<typeof hornVoice>] | undefi
 let synth: ReturnType<typeof startSynth> | undefined;
 let city: ReturnType<typeof startCity> | undefined;
 let gas = false;
+/** What silences the opening film's sound while it plays. */
+let filmed: (() => void) | undefined;
 /** The code of the place one is inside of. */
 let inside: string | undefined;
 
 const audio: Feature = {
   name: 'audio',
-  late: true,
+  // not `late`: the opening film begins with `ready`, and is heard from its first second
   after: ['vehicles'], // this frame's speed, not the last one's
   start(ctx) {
     let volume = remembered();
@@ -72,6 +75,11 @@ const audio: Feature = {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) void context?.suspend();
       else void context?.resume();
+    });
+    ctx.on('film:began', ({ seconds, whole }) => {
+      // the click that asked for the film may have been before this, or a key the newcomer's page kept to itself
+      if (navigator.userActivation?.hasBeenActive) wake();
+      if (context && synth) filmed = filmSound(context, synth.out, seconds, whole);
     });
     ctx.on('place:change', (code) => {
       inside = code;
@@ -109,6 +117,11 @@ const audio: Feature = {
     });
   },
   update(dt, ctx) {
+    // skipped or over: what has not sounded yet is not owed
+    if (filmed && !ctx.find('director')?.busy) {
+      filmed();
+      filmed = undefined;
+    }
     const player = ctx.find('player');
     if (!player) return;
     const blowing = horn.step(dt, !player.onFoot);
