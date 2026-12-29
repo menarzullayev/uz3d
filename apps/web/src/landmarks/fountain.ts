@@ -40,56 +40,76 @@ export const NOZZLES: Nozzle[] = [
   ...circle('outer', 24, 19, 0.2),
 ];
 
+/** A nozzle's part in a figure: up, away from the middle and round the ring, m/s. */
+type Pose = [up: number, out: number, along: number];
+
+/** The dance: 0 a wave round the ring, 1 a braid of crossing arches, 2 a flower that opens, 3 a splash that runs round. */
+function pose(n: Nozzle, i: number, part: number, beat: number): Pose {
+  const round = Math.atan2(n.x, n.z);
+  // Neighbours lean the two ways, so their arches cross.
+  const swing = i % 2 ? 1 : -1;
+  if (part === 0) {
+    const up = {
+      centre: 30 + 1.5 * Math.sin((beat * Math.PI) / 8),
+      inner: 11,
+      outer: 12 + 5 * Math.sin((beat * Math.PI) / 4 - round * 2),
+    }[n.ring];
+    return [up, n.ring === 'outer' ? -1.5 : 0, 0];
+  }
+  if (part === 1) {
+    const up = { centre: 31, inner: 8, outer: 13 + 2 * Math.sin((beat * Math.PI) / 2) }[n.ring];
+    return n.ring === 'outer' ? [up, -1, swing * 4.5] : [up, 0, 0];
+  }
+  if (part === 2) {
+    const open = 0.5 - 0.5 * Math.cos((beat * Math.PI) / 4);
+    const out = { centre: 0, inner: 1 + 3 * open, outer: -(1 + 3 * open) }[n.ring];
+    return [{ centre: 30, inner: 16, outer: 9 }[n.ring], out, 0];
+  }
+  const near = (way: number) => Math.max(0, Math.cos(round - (way * beat * Math.PI) / 4)) ** 6;
+  return [{ centre: 31, inner: 7 + 13 * near(1), outer: 7 + 12 * near(-1) }[n.ring], 0, 0];
+}
+
+/** Everything high at the end. */
+function last(n: Nozzle, i: number): Pose {
+  if (n.ring === 'centre') return [33.5, 0, 0];
+  return n.ring === 'inner' ? [22, 1.5, 0] : [15.5, 0, i % 2 ? 4 : -4];
+}
+
+const mix = (a: Pose, b: Pose, t: number): Pose => [
+  a[0] + (b[0] - a[0]) * t,
+  a[1] + (b[1] - a[1]) * t,
+  a[2] + (b[2] - a[2]) * t,
+];
+
 /** What each nozzle throws at a second of the show, m/s along x, upwards and along z. The same for everybody. */
 export function throws(at: number, lasts: number, calm = false): [number, number, number][] {
   const beat = at / BEAT;
-  // 0: a wave round the ring. 1: a braid of crossing arches. 2: a flower that opens. 3: a splash that runs round.
   const part = calm ? 0 : Math.floor(beat / FIGURE) % 4;
-  const turn = calm ? beat / 4 : beat;
-  const finale = !calm && lasts - at < 18;
+  // Water has weight: a figure turns into the next over three beats, and into the end over two seconds.
+  const join = calm || beat < FIGURE ? 1 : Math.min(1, (beat % FIGURE) / 3);
+  const end = calm ? 0 : Math.max(0, Math.min(1, (18 - (lasts - at)) / 2));
   // The first jets come up slowly and the last sink.
   const grow = Math.max(0, Math.min(1, at / 6, (lasts - at) / 4));
   return NOZZLES.map((n, i) => {
-    const radius = Math.hypot(n.x, n.z) || 1;
-    const [ox, oz] = [n.x / radius, n.z / radius];
-    const round = Math.atan2(n.x, n.z);
-    // Neighbours lean the two ways, so their arches cross.
-    const swing = i % 2 ? 1 : -1;
-    let up: number;
-    /** Away from the middle and round the ring, m/s. */
-    let out = 0;
-    let along = 0;
-    if (finale) {
-      up = { centre: 33.5, inner: 22, outer: 15.5 }[n.ring];
-      if (n.ring === 'inner') out = 1.5;
-      if (n.ring === 'outer') along = swing * 4;
-    } else if (part === 0) {
-      up = {
-        centre: 30 + 1.5 * Math.sin((turn * Math.PI) / 8),
-        inner: 11,
-        outer: 12 + 5 * Math.sin((turn * Math.PI) / 4 - round * 2),
-      }[n.ring];
-      if (n.ring === 'outer') out = -1.5;
-    } else if (part === 1) {
-      up = { centre: 31, inner: 8, outer: 13 + 2 * Math.sin((beat * Math.PI) / 2) }[n.ring];
-      if (n.ring === 'outer') [out, along] = [-1, swing * 4.5];
-    } else if (part === 2) {
-      const open = 0.5 - 0.5 * Math.cos((beat * Math.PI) / 4);
-      up = { centre: 30, inner: 16, outer: 9 }[n.ring];
-      if (n.ring === 'inner') out = 1 + 3 * open;
-      if (n.ring === 'outer') out = -(1 + 3 * open);
-    } else {
-      const near = (way: number) => Math.max(0, Math.cos(round - (way * beat * Math.PI) / 4)) ** 6;
-      up = { centre: 31, inner: 7 + 13 * near(1), outer: 7 + 12 * near(-1) }[n.ring];
-    }
+    const turn = calm ? beat / 4 : beat;
+    let now = pose(n, i, part, turn);
+    if (join < 1) now = mix(pose(n, i, (part + 3) % 4, turn), now, join);
+    if (end) now = mix(now, last(n, i), end);
+    let [up, out, along] = now;
     // The bundle of the column spreads a little.
     if (n.ring === 'centre') out = i ? 0.35 : 0;
+    const radius = Math.hypot(n.x, n.z) || 1;
+    const [ox, oz] = [n.x / radius, n.z / radius];
     return [(ox * out + oz * along) * grow, up * grow, (oz * out - ox * along) * grow];
   });
 }
 
-/** How much of its flight a jet's ribbon shows: an arch all of it, an upright jet only the way up. */
-const span = (vx: number, vz: number) => (Math.hypot(vx, vz) > 0.8 ? 1 : 0.49);
+/**
+ * How much of its flight a jet's ribbon shows: an upright jet only the way up, a leaning one the way down too. By the
+ * lean and not the speed, so that nothing pops as the water rises and sinks.
+ */
+const span = (vx: number, vy: number, vz: number) =>
+  0.49 + 0.51 * Math.max(0, Math.min(1, (Math.hypot(vx, vz) / (vy || 1) - 0.02) / 0.04));
 
 // The column, then the two rings. a: gold and turquoise; b: blue and white; c: a golden heart in the cool.
 export const COLOURS: Record<Look, [centre: string, inner: string, outer: string]> = {
@@ -131,7 +151,8 @@ void main() {
 }`;
 const FRAGMENT = `uniform float time, night, power;
 varying vec2 vAt; varying vec3 vTint; varying vec3 vJet;
-float dice(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// The lattice repeats every 64 cells: a weak GPU loses the sine of a great number.
+float dice(vec2 p) { return fract(sin(dot(mod(p, 64.0), vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
@@ -197,6 +218,8 @@ function createJets() {
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
+    // Or three draws a see-through two-sided mesh twice.
+    forceSinglePass: true,
   });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'fountain';
@@ -323,7 +346,7 @@ export function createFountain(ctx: Ctx) {
     const speeds = throws(show.at, show.lasts, fx.calm);
     for (const [i, n] of NOZZLES.entries()) {
       const [vx, vy, vz] = speeds[i];
-      jets.way.setXYZW(i, vx, vy, vz, span(vx, vz));
+      jets.way.setXYZW(i, vx, vy, vz, span(vx, vy, vz));
       colour.set(dark ? wears[n.ring] : '#eaf6ff');
       // Five ribbons lie over each other in the column: each gives less light, or it is a white post.
       if (dark && n.ring === 'centre') colour.multiplyScalar(0.5);

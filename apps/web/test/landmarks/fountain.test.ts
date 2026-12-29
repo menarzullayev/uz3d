@@ -27,6 +27,16 @@ test('a column of 45 to 60 m in four figures: up slowly, all high at the end, th
   assert.ok([0, LASTS].every((at) => throws(at, LASTS).every(([, vy]) => vy === 0)));
 });
 
+test('nothing jumps: not between figures, nor into the end', () => {
+  let before = throws(0, LASTS);
+  for (let at = 0.05; at <= LASTS; at += 0.05) {
+    const now = throws(at, LASTS);
+    for (const [i, v] of now.entries())
+      for (const k of [0, 1, 2]) assert.ok(Math.abs(v[k] - before[i][k]) < 2.5, `nozzle ${i} at ${at}`);
+    before = now;
+  }
+});
+
 test('asked for less motion, it moves one slow way only', () => {
   for (let at = 10; at < LASTS - 10; at += 0.1) {
     const [a, b] = [throws(at, LASTS, true), throws(at + 0.1, LASTS, true)];
