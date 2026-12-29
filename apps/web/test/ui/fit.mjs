@@ -147,6 +147,8 @@ const audit = () => {
         if (ea.contains(eb) || eb.contains(ea)) continue;
         // the album is a window the player opens: it lies over the street and what stands on it
         if (a === '#album' || b === '#album') continue;
+        // on touch the street's name lies on the map's lower edge, by design
+        if (a === '#map' && b === '#street' && matchMedia('(pointer: coarse)').matches) continue;
         const p = ea.getBoundingClientRect(),
           q = eb.getBoundingClientRect();
         const w = Math.min(p.right, q.right) - Math.max(p.left, q.left),

@@ -1171,6 +1171,7 @@ body > #play .top {
 }
 
 /* the album is a window over the card: nothing of the card is left to press under it */
-body:has(#album:not([hidden])) > #play > :not(.top) {
+body:has(#album:not([hidden])) > #play > :not(.top),
+body:has(#album:not([hidden])) #bar {
   visibility: hidden;
 }
