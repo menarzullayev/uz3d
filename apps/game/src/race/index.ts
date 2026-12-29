@@ -35,7 +35,7 @@ export interface Finish {
   track: string;
   ms: number;
   place: number;
-  /** How many raced: a car that was only left on the grid, or jumped the start, is no rival. */
+  /** How many have passed a gate: a car only left on the grid, or driven a few metres, is no rival. */
   entrants: number;
 }
 
@@ -80,8 +80,9 @@ export const RULES = {
   saved: 5,
   /** A car back from a lost line farther than this from where it goes on is put there, m. */
   stray: 10,
-  /** Who has passed no gate counts as a rival after getting this much nearer the first, m: more than `saved`. */
-  moved: 20,
+  /** Racing is getting nearer the next gate by `gain` m every `stall` ms: a street may bend away for a while. */
+  gain: 20,
+  stall: 20_000,
   /** Who drops out of the line may come back for this long. */
   awayMs: 60_000,
   /** A race is over after the time it takes at this speed, m/s, and a little more. */
@@ -104,8 +105,9 @@ interface Racer {
   /** The gate to pass next. */
   gate: number;
   passed: number;
-  /** When the last gate was passed, or the start. */
+  /** When they last got on towards the next gate, and how near to it they have been, m. */
   since: number;
+  best: number;
   /** Where and when last looked at. */
   x: number;
   z: number;
@@ -194,19 +196,11 @@ export function raceFeature(rules: Partial<typeof RULES> = {}, url = process.env
     return apart(at, from) <= apart(r.track.gates[c.gate]!, from) + o.near;
   };
 
-  /** A rival is one who drives the race: not a second account left on the grid to make a race of a drive alone. */
-  const raced = (r: Race, c: Racer) => {
-    const first = r.track.gates[1]!;
-    return c.passed > 0 || (c.out !== 'early' && apart(slotPlace(r.track, c.slot), first) - apart(c, first) > o.moved);
-  };
-
   function inRace(account: string) {
     const r = racing.get(account);
     const c = racerOf(r, account);
     if (!r || !c || r.state === 'open') return false;
-    // the time the way to the next gate takes at the slowest, and as much spare as a race has
-    const leg = apart(r.track.gates[c.gate]!, resume(r, c));
-    return ctx.now() - c.since <= (leg / o.slowest) * 1000 + o.spareMs && onCourse(r, c, c);
+    return ctx.now() - c.since <= o.stall && onCourse(r, c, c);
   }
 
   function lobby(r: Race) {
@@ -284,6 +278,7 @@ export function raceFeature(rules: Partial<typeof RULES> = {}, url = process.env
       gate: 1,
       passed: 0,
       since: 0,
+      best: Infinity,
       x: b.x,
       z: b.z,
       t: now,
@@ -328,6 +323,7 @@ export function raceFeature(rules: Partial<typeof RULES> = {}, url = process.env
   function pass(r: Race, c: Racer, at: number) {
     c.passed++;
     c.since = at;
+    c.best = Infinity;
     r.changed = true;
     const n = r.track.gates.length;
     const lapDone = c.gate === (r.track.kind === 'circuit' ? 0 : n - 1);
@@ -354,7 +350,7 @@ export function raceFeature(rules: Partial<typeof RULES> = {}, url = process.env
       track: r.track.code,
       ms: c.ms,
       place,
-      entrants: r.racers.filter((q) => raced(r, q)).length,
+      entrants: r.racers.filter((q) => q.passed > 0).length,
     };
     for (const f of listeners) {
       try {
@@ -388,6 +384,8 @@ export function raceFeature(rules: Partial<typeof RULES> = {}, url = process.env
       pass(r, c, c.t + k * (now - c.t));
     }
     [c.x, c.z, c.t] = [b.x, b.z, now];
+    const left = apart(r.track.gates[c.gate]!, c);
+    if (left <= c.best - o.gain) [c.best, c.since] = [left, now];
   }
 
   function end(r: Race) {
@@ -464,7 +462,13 @@ export function raceFeature(rules: Partial<typeof RULES> = {}, url = process.env
       if (!r || !c) return;
       // whatever else said where to appear (a friend's link), a racer goes on from where the race has them
       const at = resume(r, c);
-      if (r.state !== 'open' && Math.hypot(p.body.x - at.x, p.body.z - at.z) > o.stray) ctx.world.put(p.body, at);
+      if (r.state !== 'open' && Math.hypot(p.body.x - at.x, p.body.z - at.z) > o.stray) {
+        ctx.world.put(p.body, at);
+        // put back: getting on counts from there
+        c.best = apart(r.track.gates[c.gate]!, at);
+      }
+      // the time the line was down is not time they stood still
+      if (!c.player) c.since += ctx.now() - c.gone;
       // also when the old line is still up: the new one takes the race over
       Object.assign(c, { player: p, id: p.body.id, x: p.body.x, z: p.body.z, t: Math.max(ctx.now(), r.startAt) });
       r.changed = true;

@@ -81,8 +81,8 @@ test('twenty race: places by the server, one jumps the start, one cuts the cours
       [...Array(18).keys()].map((i) => i + 1),
     );
     assert.equal(new Set(w.finishes.map((f) => f.race)).size, 1);
-    // the one that jumped the start never raced; the cutter may or may not be on its way by then
-    assert.ok([18, 19].includes(w.finishes[0]!.entrants), `${w.finishes[0]!.entrants} entrants`);
+    // who has passed no gate is no rival: the early starter and the cutter never do
+    assert.equal(w.finishes.at(-1)!.entrants, 18);
     const times = w.finishes.map((f) => f.ms);
     assert.deepEqual(
       times,
@@ -184,29 +184,34 @@ test('who cannot join is told why, and who leaves the lobby is gone from it', as
 });
 
 test('a car left on the grid is no rival, and only who drives the course is racing', async () => {
-  // the way to the next gate is due after about 7 s here, and the race is over 9 s after the start
-  const w = await world({ slowest: 20, spareMs: 5000, jump: 1000 });
+  // the race is over 9 s after the start
+  const w = await world({ slowest: 20, spareMs: 5000, stall: 6000, jump: 1000 });
   const idle = await w.car('idle');
   const runner = await w.car('runner');
   const tourist = await w.car('tourist');
+  const slow = await w.car('slow');
   try {
-    for (const c of [idle, runner, tourist]) c.join();
-    const [mine] = await Promise.all([idle.grid(), runner.grid(), tourist.grid()]);
+    for (const c of [idle, runner, tourist, slow]) c.join();
+    const [mine] = await Promise.all([idle.grid(), runner.grid(), tourist.grid(), slow.grid()]);
     await until(() => Date.now() > mine.startAt + 100, 'the start', 8000);
     assert.ok(w.racing('idle') && w.racing('runner'));
     // off the course: what the street forbids is forbidden there
     const off = tourist.drive(170, tourist.at.z, 40).then(async () => {
       await until(() => !w.racing('tourist'), 'off course', 2000);
-      assert.ok(Date.now() < mine.startAt + 6500, 'for the way it went, not for the time it took');
+      assert.ok(Date.now() < mine.startAt + 5500, 'for the way it went, not for the time it took');
     });
+    const getting = slow.drive(slow.at.x, 85, 10);
     await Promise.all([off, runner.drive(runner.at.x, 85, 35)]);
     await until(() => w.finishes.length, 'the finish');
     assert.equal(w.finishes[0]!.entrants, 1, 'neither the idle one nor the one who drove off raced');
-    // still on the grid, but it has had the time the way to the first gate takes
+    // still on the grid and no nearer the first gate for as long as one may stand
     await until(() => !w.racing('idle'), 'the idle one is not racing', 8000);
     assert.equal(news(idle.slow, 'out').length, 0, 'before the race is over');
+    await until(() => Date.now() > mine.startAt + 7000, 'a while longer', 3000);
+    assert.ok(w.racing('slow'), 'slow, but getting on');
+    await getting;
   } finally {
-    for (const c of [idle, runner, tourist]) c.ws.close();
+    for (const c of [idle, runner, tourist, slow]) c.ws.close();
     await w.server.stop();
   }
 });
