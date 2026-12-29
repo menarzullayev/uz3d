@@ -27,9 +27,14 @@ const NEAR = 0.52;
 const FACE = { width: 0.245, height: 0.1072 },
   SCREEN = { width: 0.22, height: 0.0917 },
   CANVAS = { width: 512, height: 384, face: 224, screen: 384 },
-  /** The two dials on the face: their middles across and their radius, in pixels of the canvas. */
-  DIALS = [108, 404],
+  /** A dial's radius, in pixels of the canvas. */
   RADIUS = 92;
+/** Across the canvas: the middles of the dials, and where the window of figures begins. */
+const LAYOUT = {
+  two: { turns: 108, speed: 404, window: 204 },
+  window: { turns: undefined, speed: 168, window: 318 },
+  one: { turns: undefined, speed: 256, window: undefined },
+};
 /** The wheel is this large, and the hands turn with it no further than this. */
 const RIM = 0.17,
   HELD = 0.55;
@@ -55,7 +60,11 @@ export const clock = (hour: number) => {
 };
 
 /** The instruments' face above, the screen below, on one canvas. The needles are not drawn: they move by themselves. */
-export function drawGauges(c: CanvasRenderingContext2D, { kmh, gear, hour }: Reading) {
+export function drawGauges(
+  c: CanvasRenderingContext2D,
+  { kmh, gear, hour }: Reading,
+  { cluster, screen }: Style = PLAIN,
+) {
   const text = (words: string, x: number, y: number, size: number, colour: string, weight = 600) => {
     c.font = `${weight} ${size}px system-ui, sans-serif`;
     c.fillStyle = colour;
@@ -66,7 +75,12 @@ export function drawGauges(c: CanvasRenderingContext2D, { kmh, gear, hour }: Rea
   c.fillStyle = '#05070b';
   c.fillRect(0, 0, CANVAS.width, CANVAS.height);
   const mid = CANVAS.face / 2;
-  for (const [dial, x] of DIALS.entries()) {
+  const { turns, speed, window } = LAYOUT[cluster];
+  for (const [x, dial] of [
+    [turns, false],
+    [speed, true],
+  ] as const) {
+    if (x === undefined) continue;
     const [top, step, named] = dial ? [TOP.kmh, 10, 40] : [TOP.rpm, 0.5, 1];
     c.lineWidth = 5;
     c.strokeStyle = '#3fc8c0';
@@ -90,14 +104,28 @@ export function drawGauges(c: CanvasRenderingContext2D, { kmh, gear, hour }: Rea
     }
     text(dial ? 'km/h' : '×1000', x, mid + 72, 20, '#8fa0b4', 500);
   }
-  // between the dials: the small blue screen with the speed in figures
-  c.fillStyle = '#1140c8';
-  c.fillRect(204, 46, 104, 136);
-  text(`${kmh}`, 256, 98, 64, '#d8f4ff', 700);
-  text('km/h', 256, 136, 18, '#a9d4ff', 500);
-  text(`${gear}`, 256, 164, 26, '#ffffff', 700);
+  // the small blue window with the speed in figures; a car without one shows its gear under the needle
+  if (window === undefined) text(`${gear}`, speed, mid + 38, 30, '#ffffff', 700);
+  else {
+    c.fillStyle = '#1140c8';
+    c.fillRect(window, 46, 104, 136);
+    text(`${kmh}`, window + 52, 98, 64, '#d8f4ff', 700);
+    text('km/h', window + 52, 136, 18, '#a9d4ff', 500);
+    text(`${gear}`, window + 52, 164, 26, '#ffffff', 700);
+  }
   // the screen in the middle of the dashboard
   const at = CANVAS.face;
+  if (!screen) {
+    // a plain radio: a strip of amber figures and its preset keys
+    c.fillStyle = '#101114';
+    c.fillRect(0, at, CANVAS.screen, CANVAS.height - at);
+    c.fillStyle = '#2a1c06';
+    c.fillRect(52, at + 26, 280, 70);
+    text(`FM  ${clock(hour)}`, 192, at + 62, 40, '#ffb43c', 700);
+    c.fillStyle = '#3a3d44';
+    for (let i = 0; i < 5; i++) c.fillRect(56 + i * 57, at + 116, 44, 18);
+    return;
+  }
   c.fillStyle = '#0c1526';
   c.fillRect(0, at, CANVAS.screen, CANVAS.height - at);
   c.textAlign = 'left';
@@ -128,7 +156,7 @@ function piece(shape: THREE.BufferGeometry, colour: number, x = 0, y = 0, z = 0)
       az = Math.abs(n.getZ(i));
     const [u, v] =
       ax > ay && ax > az ? [p.getZ(i), p.getY(i)] : ay > az ? [p.getX(i), p.getZ(i)] : [p.getX(i), p.getY(i)];
-    uv.set([u * 14, v * 14], i * 2);
+    uv.set([u * 6, v * 6], i * 2);
   }
   g.setAttribute('color', new THREE.BufferAttribute(colours, 3));
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
@@ -174,21 +202,58 @@ const C = {
   gold: 0xc9a23a,
 };
 
+/** What sets one saloon apart: the instruments, the middle of the dashboard, its colours, the wheel and its badge. */
+export interface Style {
+  /** Two dials and a window of figures between them, one dial with the window beside it, or one dial alone. */
+  cluster: keyof typeof LAYOUT;
+  /** A lit screen in the middle; otherwise a plain radio. */
+  screen: boolean;
+  /** The dashboard's lower half and the doors, its face round the instruments, and the band between. */
+  lower: number;
+  face: number;
+  band: number;
+  spokes: 2 | 3 | 4;
+  badge: boolean;
+}
+
+const COBALT: Style = {
+  cluster: 'two',
+  screen: true,
+  lower: C.low,
+  face: C.face,
+  band: C.silver,
+  spokes: 3,
+  badge: true,
+};
+/** The saloons of the cars Uzbekistan drives most. */
+export const STYLES: Record<string, Style> = {
+  cobalt: COBALT,
+  taksi: COBALT,
+  // beige below the dark top, a band of wood
+  gentra: { ...COBALT, lower: 0x8a7963, face: 0x9b8a70, band: 0x5e3a22, spokes: 4 },
+  // the round speedometer with its window beside it, a red band
+  spark: { ...COBALT, cluster: 'window', band: 0x8e2328 },
+  matiz: { ...COBALT, cluster: 'one', screen: false, lower: 0x41444b, spokes: 2 },
+  damas: { ...COBALT, cluster: 'one', screen: false, lower: 0x2c2e32, band: 0x2c2e32, spokes: 2 },
+};
+/** A vehicle without a saloon of its own yet: the Cobalt's, without the maker's badge. */
+export const PLAIN: Style = { ...COBALT, badge: false };
+
 /** The instruments stand this high: under the foot of the windscreen, but never under the screen's edge. */
 const gaugeY = (high: number) => Math.max(high - 0.075, -0.335);
 
 /** Everything that stands still, as one shape. */
-function body({ wide, middle, high, far, up, reach, mirrors }: Frame) {
+function body({ wide, middle, high, far, up, reach, mirrors }: Frame, { lower, face, band }: Style) {
   const parts: THREE.BufferGeometry[] = [];
   const add = (g: THREE.BufferGeometry, colour: number, x = 0, y = 0, z = 0) => parts.push(piece(g, colour, x, y, z));
   /** How far the dashboard's ends come round towards the doors, by the share of the way from the middle. */
   const wrap = (x: number) => 0.07 * Math.min(1, Math.abs((x - middle) / (wide / 2))) ** 4;
   // The dashboard: its cross-section carried from door to door, each band in its colour.
   const profile: [number, number, number][] = [
-    [NEAR + 0.1, high - 0.72, C.low],
-    [NEAR + 0.05, high - 0.42, C.low],
-    [NEAR, high - 0.245, C.silver],
-    [NEAR - 0.004, high - 0.228, C.face],
+    [NEAR + 0.1, high - 0.72, lower],
+    [NEAR + 0.05, high - 0.42, lower],
+    [NEAR, high - 0.245, band],
+    [NEAR - 0.004, high - 0.228, face],
     [NEAR + 0.022, high - 0.09, C.brow],
     [NEAR + 0.05, high - 0.035, C.brow],
     [NEAR + 0.104, high - 0.008, C.trim],
@@ -269,7 +334,7 @@ function body({ wide, middle, high, far, up, reach, mirrors }: Frame) {
   for (const side of [1, -1]) {
     const x = middle + side * (wide / 2 + 0.035);
     add(soft(0.08, 0.055, 1.35), C.trim, x, sill, 0.25);
-    add(soft(0.04, 0.46, 1.35, 0.015), C.low, x + side * 0.02, sill - 0.25, 0.25);
+    add(soft(0.04, 0.46, 1.35, 0.015), lower, x + side * 0.02, sill - 0.25, 0.25);
     add(soft(0.03, 0.15, 0.82, 0.012), C.cloth, x - side * 0.006, sill - 0.12, 0.2);
     add(soft(0.08, 0.045, 0.55), C.trim, x - side * 0.035, sill - 0.23, 0.18);
     add(soft(0.018, 0.026, 0.11), C.silver, x - side * 0.024, sill - 0.1, 0.55);
@@ -341,7 +406,7 @@ function badge() {
 }
 
 /** The steering wheel in its own plane, the driver on the -z side. */
-function steering(sign: boolean) {
+function steering({ spokes, badge: sign }: Style) {
   const parts: THREE.BufferGeometry[] = [];
   const add = (g: THREE.BufferGeometry, colour: number, x = 0, y = 0, z = 0) => parts.push(piece(g, colour, x, y, z));
   add(new THREE.TorusGeometry(RIM, 0.022, 10, 36), C.leather);
@@ -350,12 +415,17 @@ function steering(sign: boolean) {
     add(new THREE.TorusGeometry(RIM, 0.026, 10, 8, 0.6).rotateZ(from), C.leather);
   add(new THREE.TorusGeometry(RIM - 0.019, 0.0016, 3, 36), C.trim, 0, 0, -0.012);
   for (const side of [-1, 1]) {
-    add(soft(0.11, 0.046, 0.024), C.leather, side * 0.108, -0.006);
-    add(soft(0.05, 0.009, 0.006), C.silver, side * 0.096, 0.006, -0.013);
+    // with four spokes the upper pair stands higher and a second pair goes down
+    const y = spokes === 4 ? 0.016 : spokes === 2 ? -0.022 : -0.006;
+    add(soft(0.11, spokes === 2 ? 0.062 : 0.046, 0.024), C.leather, side * 0.108, y);
+    add(soft(0.05, 0.009, 0.006), C.silver, side * 0.096, y + 0.012, -0.013);
+    if (spokes === 4) add(soft(0.03, 0.11, 0.022).rotateZ(side * 0.55), C.leather, side * 0.068, -0.105, 0.004);
   }
-  add(soft(0.078, 0.11, 0.024), C.leather, 0, -0.108, 0.004);
-  add(soft(0.046, 0.012, 0.006), C.silver, 0, -0.104, -0.01);
-  add(soft(0.14, 0.096, 0.044, 0.022), C.leather, 0, -0.004, -0.004);
+  if (spokes === 3) {
+    add(soft(0.078, 0.11, 0.024), C.leather, 0, -0.108, 0.004);
+    add(soft(0.046, 0.012, 0.006), C.silver, 0, -0.104, -0.01);
+  }
+  add(soft(spokes === 2 ? 0.18 : 0.14, 0.096, 0.044, 0.022), C.leather, 0, -0.004, -0.004);
   if (sign) {
     add(badge().scale(1.2, 1.3, 1), C.silver, 0, 0, -0.027);
     add(badge(), C.gold, 0, 0, -0.028);
@@ -377,7 +447,7 @@ function hands() {
       y,
       0,
     );
-  add(new THREE.CapsuleGeometry(0.0105, 0.032, 4, 8).rotateZ(0.35), RIM - 0.004, 0.036, -0.022);
+  add(new THREE.CapsuleGeometry(0.0105, 0.03, 4, 8).rotateZ(-0.22), RIM - 0.017, 0.026, -0.018);
   add(new THREE.CapsuleGeometry(0.022, 0.03, 4, 10).rotateZ(0.55), RIM + 0.028, -0.042, -0.018);
   const one = mergeGeometries(left).rotateZ(GRIP);
   return mergeGeometries([one, one.clone().scale(-1, 1, 1)]);
@@ -398,7 +468,7 @@ function grain() {
     data = new Uint8Array(side * side * 4);
   for (let i = 0; i < side * side; i++) {
     const n = Math.sin(i * 12.9898 + 4.1) * 43758.5453,
-      v = 208 + Math.floor((n - Math.floor(n)) * 48);
+      v = 188 + Math.floor((n - Math.floor(n)) * 68);
     data.set([v, v, v, 255], i * 4);
   }
   const t = new THREE.DataTexture(data, side, side);
@@ -458,14 +528,14 @@ export function createSalon(group: THREE.Group) {
   dial.name = 'dial';
   dial.rotation.y = Math.PI;
   group.add(dial);
-  const long = (RADIUS / CANVAS.width) * FACE.width;
+  const long = (RADIUS / CANVAS.width) * FACE.width,
+    place = (x: number) => (x / CANVAS.width - 0.5) * FACE.width;
   const pointer = new THREE.BufferGeometry().setAttribute(
     'position',
-    new THREE.Float32BufferAttribute([-0.008, -0.0022, 0, long * 0.95, 0, 0, -0.008, 0.0022, 0], 3),
+    new THREE.Float32BufferAttribute([-0.008, -0.0031, 0, long * 0.95, 0, 0, -0.008, 0.0031, 0], 3),
   );
-  const needles = DIALS.map((x, i) => {
-    const needle = mesh(pointer, red, dial, i ? 'speed' : 'turns');
-    needle.position.x = (x / CANVAS.width - 0.5) * FACE.width;
+  const [turns, speed] = ['turns', 'speed'].map((name) => {
+    const needle = mesh(pointer, red, dial, name);
     needle.rotation.z = angle(0);
     return needle;
   });
@@ -493,21 +563,25 @@ export function createSalon(group: THREE.Group) {
     }
   };
 
-  let signed: boolean | undefined,
+  let style = PLAIN,
     shown = '',
     wait = 0;
   return {
-    /** Builds the cabin round the eyes of one car; `sign` puts the maker's badge on the wheel. */
-    fit(frame: Frame, sign: boolean) {
+    /** Builds the cabin round the eyes of one car, as its saloon is. */
+    fit(frame: Frame, next: Style) {
+      style = next;
+      shown = '';
+      wait = 0;
+      const { turns: left, speed: right } = LAYOUT[style.cluster];
+      turns.visible = left !== undefined;
+      if (left !== undefined) turns.position.x = place(left);
+      speed.position.x = place(right);
       shell.geometry.dispose();
-      shell.geometry = body(frame);
+      shell.geometry = body(frame, style);
       screens.geometry.dispose();
       screens.geometry = glass(frame);
-      if (sign !== signed) {
-        signed = sign;
-        wheel.geometry.dispose();
-        wheel.geometry = steering(sign);
-      }
+      wheel.geometry.dispose();
+      wheel.geometry = steering(style);
       const y = gaugeY(frame.high);
       dial.position.set(0, y, NEAR - 0.019);
       column.position.set(0, y - 0.078, NEAR - 0.09);
@@ -520,16 +594,19 @@ export function createSalon(group: THREE.Group) {
     update(turn: number, rpm: number, night: boolean, reading: Reading) {
       wheel.rotation.z = turn;
       reachFor(THREE.MathUtils.clamp(turn, -HELD, HELD));
-      needles[0].rotation.z = angle(rpm / 1000 / TOP.rpm);
-      needles[1].rotation.z = angle(reading.kmh / TOP.kmh);
+      turns.rotation.z = angle(rpm / 1000 / TOP.rpm);
+      speed.rotation.z = angle(reading.kmh / TOP.kmh);
       // a little light of its own by night, as from the instruments
       cloth.emissive.setRGB(night ? 0.006 : 0, night ? 0.008 : 0, night ? 0.013 : 0);
+      // the scales and needles burn brighter in the dark
+      lit.color.setScalar(night ? 1.5 : 1);
+      red.color.set(0xff3a20).multiplyScalar(night ? 1.6 : 1);
       const now = `${reading.kmh} ${reading.gear} ${clock(reading.hour)}`;
       // the canvas is drawn and sent to the card a few times a second at most: a weak phone feels each time
       if (!context || !picture || wait-- > 0 || now === shown) return;
       wait = 7;
       shown = now;
-      drawGauges(context, reading);
+      drawGauges(context, reading, style);
       picture.needsUpdate = true;
     },
   };

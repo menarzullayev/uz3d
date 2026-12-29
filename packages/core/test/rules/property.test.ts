@@ -189,3 +189,31 @@ test('one within means and within reach takes the card, and is bought where the 
   assert.deepEqual([look.id, look.near], ['s', undefined]);
   assert.equal(m.of(m.buy(1, 's'), 'building').owner, 'mine');
 });
+
+test('in a park, where no building is in reach, the nearest free one is offered and led to', () => {
+  const m = market();
+  const look = () => m.of(m.say(1, { type: 'property', do: 'look' }), 'refused');
+  m.cars[0].x = -100;
+  assert.deepEqual(look(), {
+    type: 'refused',
+    code: 'no-building',
+    near: { id: 'a', price: priceOf(houses[0]), metres: 100 },
+  });
+  const way = m.of(
+    m.hear(1, () => {
+      m.say(1, { type: 'way', building: 'a' });
+      m.play.tick(START);
+    }),
+    'way',
+  );
+  assert.equal(way.building, 'a');
+  // Somebody else's is not offered.
+  m.cars[1].x = 0;
+  m.buy(2, 'a');
+  m.pass(2000);
+  assert.equal(look().near?.id, 'b');
+  // Nothing round about: only the refusal.
+  m.cars[0].x = -1000;
+  m.pass(2000);
+  assert.deepEqual(look(), { type: 'refused', code: 'no-building' });
+});
