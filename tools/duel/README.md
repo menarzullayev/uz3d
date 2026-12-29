@@ -35,10 +35,11 @@ Draws where the branch left `origin/main` and then the branch (committed work on
 node tools/duel/pairs.mjs <run folder>
 ```
 
-Puts our pictures beside the closest competitor pictures, sides shuffled, and serves a page on this computer only:
-click the better one, then the page says whose it was. Choices go to `pairs/choices.json` of the run. Which picture
-answers which view, and the parts cut away or covered on both sides, are in `sinovlar/duel/rivals.json` of the main
-folder, outside the repository (the form is written at the top of `pairs.mjs`). Stop it with Ctrl+C.
+Puts our pictures beside the closest competitor pictures, order and sides shuffled, and serves a page on this computer
+only: click the better one of each pair; whose they were comes out after the last choice. Choices go to
+`pairs/choices.json` of the run as they are made; run again, the same pairs are served with them. Which picture answers
+which view, and what of it is cut away or covered, is in `sinovlar/duel/rivals.json` of the main folder, outside the
+repository (the form is written at the top of `pairs.mjs`). `UZ3D_DUEL_PORT` fixes the port. Stop it with Ctrl+C.
 
 The city is read from the built assets (`UZ3D_ASSETS`, see the main README). The pictures are the 3D scene alone,
 without the buttons and texts over it.
