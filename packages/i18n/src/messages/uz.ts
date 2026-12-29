@@ -1125,4 +1125,6 @@ export default {
   'daily.task.mahalla-rides': 'Birgalikda {of} ta yöloviçini eltib qöying',
   'daily.task.mahalla-deliveries': 'Birgalikda {of} ta yetkazmani topşiring',
   'daily.task.mahalla-food': 'Birgalikda {of} marta taom yetkazing',
+  'menu.shake': 'Kamera silkinişi va xiralik',
+  'show.fireworks.soon': '{minutes} daqiqadan keyin salyut: Toşkent City va Mustaqillik maydoni tomonda.',
 };

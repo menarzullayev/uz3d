@@ -1126,4 +1126,6 @@ export default {
   'daily.task.mahalla-rides': 'Вместе довезите пассажиров: {of}',
   'daily.task.mahalla-deliveries': 'Вместе выполните доставки: {of}',
   'daily.task.mahalla-food': 'Вместе доставьте еду: {of}',
+  'menu.shake': 'Тряска камеры и размытие',
+  'show.fireworks.soon': 'Через {minutes} мин — салют над Tashkent City и площадью Мустакиллик.',
 } satisfies Record<keyof typeof uz, string>;
