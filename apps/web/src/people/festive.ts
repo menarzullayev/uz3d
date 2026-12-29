@@ -78,12 +78,12 @@ export function wedding(winter = false): Soul[] {
     [doira, 4.6, 3.4],
   ] as const;
   for (const [i, [name, ahead, side]] of band.entries()) add(holding(player(11 + i), name), ahead, side, [5, 0], name);
-  // Four dance in a ring.
+  // Four dance, a pair on each side of the aisle, facing across it.
   const ring: [number, number] = [4.8, 0];
   for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * 2 * Math.PI + Math.PI / 4;
+    const [ahead, side] = [i < 2 ? 4 : 5.6, i % 2 ? 1.5 : -1.5];
     const kind = i % 2 ? 'woman-atlas' : 'man-doppi';
-    add(lookFor(31 + i, kind, winter, 'feast'), ring[0] + 1.5 * Math.cos(a), 1.5 * Math.sin(a), ring, 'dance');
+    add(lookFor(31 + i, kind, winter, 'feast'), ahead, side, [ahead, -side], 'dance');
   }
   // Guests in an arc round the dancers' far side, some filming, most clapping. An aisle is left open down the middle,
   // so that the couple is seen from afar.

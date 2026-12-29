@@ -131,8 +131,8 @@ test('people made before the ground has come are set down on it when it does', (
 
 test('an aisle to the couple is left open, and nobody stands in anybody else', () => {
   const all = wedding(false);
-  for (const s of all.filter((s) => s.action === 'clap' || s.action === 'film'))
-    assert.ok(Math.abs(s.side) > 1.2 || s.ahead < 4, `${s.ahead} ${s.side}`);
+  // Nobody but the couple in the strip before the gate: not a guest, not a dancer, not one of the band.
+  for (const s of all.slice(2)) assert.ok(Math.abs(s.side) >= 1.3, `${s.action} ${s.ahead} ${s.side}`);
   for (const [i, a] of all.entries())
     for (const b of all.slice(i + 1)) assert.ok(Math.hypot(a.ahead - b.ahead, a.side - b.side) >= 0.4, `${i}`);
 });
