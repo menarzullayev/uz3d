@@ -39,6 +39,7 @@ test('a plate with the name stands just in front of each door, on the levels tha
       [180, 2.5],
     ],
     45,
+    'ÇORSU BOZORI',
     { value: 1 },
     { getContext: () => pen } as never,
   );

@@ -89,14 +89,15 @@ export function tiled(model: THREE.Object3D, centre: THREE.Vector3, dark: { valu
 }
 
 /**
- * The name over each door in a smooth letter, on a plate just in front of the maker's blocky one. `doors` and `radius`
- * are the model's spec (degrees round the dome, metres the ground rises there); the plates go onto the levels that have
- * the doors, and shine at night.
+ * A smooth `name` over each door, on a plate just in front of the maker's blocky letters. `doors`, `radius` and `name`
+ * are the model's spec (degrees round the dome, metres the ground rises there, the words). The plates go onto the
+ * levels that have the doors, and shine at night.
  */
 export function doorSigns(
   levels: THREE.Object3D[],
   doors: [number, number][],
   radius: number,
+  name: string,
   dark: { value: number },
   canvas: HTMLCanvasElement,
 ) {
@@ -112,7 +113,7 @@ export function doorSigns(
   pen.font = '600 100px system-ui, "Segoe UI", Roboto, sans-serif';
   pen.textAlign = 'center';
   pen.textBaseline = 'middle';
-  pen.fillText('ÇORSU BOZORI', 512, 86);
+  pen.fillText(name, 512, 86);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;

@@ -18,7 +18,10 @@ const entries = Object.values(
 );
 const specs = Object.values(
   import.meta.glob<
-    Record<string, Partial<Dials> & { ground: number; lit?: Lit; doors?: [number, number][]; radius?: number }>
+    Record<
+      string,
+      Partial<Dials> & { ground: number; lit?: Lit; doors?: [number, number][]; radius?: number; sign?: string }
+    >
   >('../../../../pipeline/assets/specs/landmarks.json', {
     eager: true,
     import: 'default',
@@ -71,11 +74,11 @@ const landmarks: Feature = {
             const lod = placeLandmark(entry, levels, quality.tier, ground);
             if (entry.code === 'lm-chorsu') {
               tiled(lod, lod.position, ctx.stage.day.dark);
-              const { doors, radius } = specs?.[entry.code] ?? {};
+              const { doors, radius, sign } = specs?.[entry.code] ?? {};
               // After the dome's own look: the plates have theirs.
               // One more draw call, which the weak tier does not have.
-              if (doors && radius && quality.tier !== 'low')
-                doorSigns(levels, doors, radius, ctx.stage.day.dark, document.createElement('canvas'));
+              if (doors && radius && sign && quality.tier !== 'low')
+                doorSigns(levels, doors, radius, sign, ctx.stage.day.dark, document.createElement('canvas'));
             }
             const { towers, clock, silent, lit: panes } = specs?.[entry.code] ?? {};
             if (panes) {
