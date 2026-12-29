@@ -448,6 +448,33 @@ def hood(source, body_soup, lod):
     return [t[::-1] for t in out_]
 
 
+def apron(source, body_soup, lod):
+    """A trader's apron, tied at the waist: the front to above the knee, following the body and then hanging."""
+    pelvis, knee = source.head['bip Pelvis'].y, source.head['bip L Calf'].y
+    waist = source.head['bip Spine'].y
+    front = lambda y: max((c[0].z for t in body_soup for c in t if abs(c[0].y - y) < 0.05 and abs(c[0].x) < 0.12),
+                          default=0.1)
+    # (height, half width, the bone that carries it)
+    rows = [(waist, 0.15, 'bip Spine'), (pelvis - 0.04, 0.17, 'bip Pelvis'), (knee + 0.07, 0.165, 'Thigh')]
+    zs = [front(y) + 0.03 for y, *_ in rows]
+    zs[2] = max(zs[1], zs[2])  # it hangs, it does not cling to the legs
+    n = (6, 4, 2)[lod]
+
+    def point(r, i):
+        y, wide, bone = rows[r]
+        t = i / n * 2 - 1
+        left = max(0.0, min(1.0, 0.5 + t * 0.8))
+        w = {'bip L Thigh': 0.8 * left, 'bip R Thigh': 0.8 * (1 - left), 'bip Pelvis': 0.2} \
+            if bone == 'Thigh' else {bone: 1.0}
+        return (Vector((t * wide, y, zs[r] - 0.05 * t * t)), w, Vector((t * 0.5, 0, 1)).normalized())
+
+    out = []
+    for r in range(len(rows) - 1):
+        for i in range(n):
+            out += quad(point(r + 1, i), point(r + 1, i + 1), point(r, i + 1), point(r, i), fabric(1.0))
+    return out
+
+
 def jacket(source, body_soup, lod):
     """Kurtka: a padded winter jacket with its quilting."""
     return trimmed(source, body_soup, 0.028, source.head['bip Pelvis'].y - 0.04, QUILT, 0.01)
@@ -697,7 +724,8 @@ def main():
                 if body == 'm' else dict(romol=scarf(theirs_, soup_, lod), koylak=dress(theirs_, soup_, lod))
             # Worn by men and women alike.
             layers |= dict(kurtka=jacket(theirs_, soup_, lod), telpak=hat(theirs_, head_, CAP_SEGMENTS[lod]),
-                           nimcha=vest(theirs_, soup_, lod), xalat=whitecoat(theirs_, soup_, lod))
+                           nimcha=vest(theirs_, soup_, lod), xalat=whitecoat(theirs_, soup_, lod),
+                           apron=apron(theirs_, soup_, lod))
             for layer, g in layers.items():
                 meshes[f'{body}_{layer}_{lod}'] = packed(g)
         finest = person['outfits'][''][0] + person['hair'][''][0]

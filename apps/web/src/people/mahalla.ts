@@ -12,7 +12,7 @@ import type { Stand } from '../world/stands.ts';
 import type { Crowd, Person } from './crowd.ts';
 import { giveWay, inCar, type Mover } from './dodge.ts';
 import { type Box, within } from './foot.ts';
-import { type Child, type Kind, lookFor, random } from './looks.ts';
+import { type Child, type Kind, lookFor, random, trader } from './looks.ts';
 import { unseen } from './pedestrians.ts';
 import type { Role, Speaker } from './talk.ts';
 
@@ -566,14 +566,15 @@ export function startMahalla(
       if (there.has(id)) continue;
       there.set(
         id,
-        company(s, winter).map((c, i) =>
-          crowd.add(lookFor(id + i, c.kind, winter), {
+        company(s, winter).map((c, i) => {
+          const look = lookFor(id + i, c.kind, winter);
+          return crowd.add(s.kind === 'stall' || s.kind === 'row' ? trader(look, id + i) : look, {
             position: new THREE.Vector3(c.x, land.floor(c.x, c.z) + c.up, c.z),
             yaw: c.yaw,
             // Reaching into the oven is done once, again and again; the others last.
             action: c.action === 'door' ? undefined : c.action,
-          }),
-        ),
+          });
+        }),
       );
     }
   }

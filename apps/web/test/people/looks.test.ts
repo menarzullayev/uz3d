@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isWinter, lookFor } from '../../src/people/looks.ts';
+import { isWinter, lookFor, trader } from '../../src/people/looks.ts';
 
 const SEEDS = 1000;
 
@@ -87,11 +87,25 @@ test('in summer a girl wears a dress, a school pinafore or trousers', () => {
 test('a grown-up has one of the built outfits and hairstyles; an old man the suit; a child has its own body', () => {
   for (let seed = 0; seed < 500; seed++) {
     const look = lookFor(seed, undefined, seed % 2 === 0);
-    assert.ok((look.body === 'm' ? ['', '_b', '_c'] : ['', '_b']).includes(look.outfit!), `seed ${seed}`);
+    assert.ok((look.body === 'm' ? ['', '_b', '_c', '_d', '_e'] : ['', '_b']).includes(look.outfit!), `seed ${seed}`);
     assert.ok(['', '_b'].includes(look.hair!), `seed ${seed}`);
     assert.equal(lookFor(seed, 'elder-man').outfit, '_c');
     const child = lookFor(seed, seed % 2 === 0 ? 'boy' : 'girl');
     assert.equal(child.outfit, undefined);
     assert.equal(child.hair, undefined);
   }
+});
+
+test('the street wears every set a man has, and a trader an apron unless in a long coat', () => {
+  const worn = new Set<string>();
+  for (let i = 0; i < 400; i++) {
+    const look = lookFor(i);
+    if (look.body === 'm') worn.add(look.outfit as string);
+    if (look.outfit === '_d') assert.ok(!look.layers.some((l) => l.name === 'kurtka'));
+    assert.notEqual(lookFor(i, undefined, true).outfit, '_d');
+  }
+  assert.deepEqual([...worn].sort(), ['', '_b', '_c', '_d', '_e']);
+  assert.ok(trader(lookFor(1, 'woman'), 1).layers.some((l) => l.name === 'apron'));
+  for (const kind of ['elder-man', 'elder-woman', 'boy'] as const)
+    assert.ok(!trader(lookFor(1, kind), 1).layers.some((l) => l.name === 'apron'), kind);
 });

@@ -26,7 +26,8 @@ const ROW = 64;
 const garments = (body: Body) => {
   if (body !== 'm' && body !== 'f')
     return ['kurtka', 'telpak', ...(body.startsWith('boy') ? ['doppi'] : ['skirt', 'bib'])];
-  const own = ['body', 'body_b', 'hair', 'hair_b', ...(body === 'm' ? ['body_c', 'body_d', 'body_e', 'hood'] : [])];
+  const own = ['body', 'body_b', 'hair', 'hair_b', 'apron'];
+  if (body === 'm') own.push('body_c', 'body_d', 'body_e', 'hood');
   return [...own, 'kurtka', 'telpak', 'nimcha', 'xalat'];
 };
 /** A body, its hair and two layers of clothing. */
