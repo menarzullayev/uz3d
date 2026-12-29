@@ -29,11 +29,38 @@ function glow() {
   return texture;
 }
 
+/** The own car's lamp: its height, where it looks (RUN ahead of the nose, at AIM), and the slope of its axis. */
+const LAMP = 1.3,
+  AIM = -0.8,
+  RUN = 14,
+  PITCH = Math.atan2(LAMP - AIM, RUN + 0.3);
+const CONE = 'float spotAttenuation = getSpotAttenuation( spotLight.coneCos, spotLight.penumbraCos, angleCos );';
+/**
+ * A low beam's cut-off, written into three's own spot light (the game has no other): a cone lights posts and walls far
+ * ahead from top to bottom, a low beam stays under a line. Full light up to 0.6 m above the road, a twelfth of it from
+ * 1 m, measured as the car stands, so that a slope moves the line with it.
+ */
+export function cutOff(chunks: { lights_pars_begin: string }) {
+  if (chunks.lights_pars_begin.includes('beamUp')) return;
+  if (!chunks.lights_pars_begin.includes(CONE))
+    throw new Error('three draws spot lights in another way now: look at cutOff');
+  chunks.lights_pars_begin = chunks.lights_pars_begin.replace(
+    CONE,
+    `${CONE}
+		vec3 beamUp = normalize( viewMatrix[ 1 ].xyz - spotLight.direction * dot( viewMatrix[ 1 ].xyz, spotLight.direction ) );
+		float overLamp = ${Math.cos(PITCH).toFixed(4)} * dot( - lVector, beamUp ) - ${Math.sin(PITCH).toFixed(4)} * dot( lVector, spotLight.direction );
+		spotAttenuation *= 1.0 - 0.92 * smoothstep( -0.7, -0.3, overLamp );`,
+  );
+}
+
 /** `ground` is the height of the road at a place, where it is known. `real` adds the light itself (mid and high). */
 export function createBeams(scene: THREE.Scene, real: boolean, ground: (x: number, z: number) => number | undefined) {
   // Made at the start and never removed: a light that appears makes every shader compile again.
   const spot = real ? new THREE.SpotLight(WARM, 0, 60, 0.55, 0.8, 1.1) : undefined;
-  if (spot) scene.add(spot, spot.target);
+  if (spot) {
+    cutOff(THREE.ShaderChunk);
+    scene.add(spot, spot.target);
+  }
   const material = new THREE.MeshBasicMaterial({
     color: WARM,
     map: glow(),
@@ -88,8 +115,8 @@ export function createBeams(scene: THREE.Scene, real: boolean, ground: (x: numbe
       spot.intensity = car ? 220 : 0;
       if (!car) return;
       // Higher than a real lamp: from there the light only grazes the asphalt and hardly shows on it.
-      spot.position.set(0, 1.3, length / 2 - 0.3).applyMatrix4(car);
-      spot.target.position.set(0, -0.8, length / 2 + 14).applyMatrix4(car);
+      spot.position.set(0, LAMP, length / 2 - 0.3).applyMatrix4(car);
+      spot.target.position.set(0, AIM, length / 2 + RUN).applyMatrix4(car);
     },
   };
 }
