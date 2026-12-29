@@ -22,7 +22,7 @@ import {
 } from '@nestjs/common';
 import { type Kysely, sql } from 'kysely';
 import { z } from 'zod';
-import { Current, fresh, type Session, SessionGuard } from './auth.ts';
+import { Current, fresh, type Session, SessionGuard, today } from './auth.ts';
 import { Db, type Tables } from './db.ts';
 import { CODE_DAYS } from './guest-code.ts';
 import { Limit } from './limit.ts';
@@ -192,6 +192,13 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       .select(['a.code', 'p.unlocked_at as at'])
       .where('p.player_id', '=', player)
       .execute();
+    const dailyTasks = await q
+      .selectFrom('game.daily_task')
+      .select([sql<string>`to_char(day, 'YYYY-MM-DD')`.as('day'), 'slot', 'code', 'mahalla', 'done', 'paid'])
+      .where('player_id', '=', player)
+      .orderBy('day')
+      .orderBy('slot')
+      .execute();
     const [friends, blocks, consents, settings, requests, ageChecks] = await Promise.all([
       q
         .selectFrom('social.friendship as f')
@@ -260,6 +267,7 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       friendLinks: links,
       raceTimes,
       achievements,
+      dailyTasks,
       account,
       openings,
       identities,
@@ -400,6 +408,11 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
         .where((e) => e.or([e('expires_at', '<', days(SESSION_DAYS)), e('revoked_at', '<', days(SESSION_DAYS))]))
         .execute(),
     );
+    await this.step('old daily tasks', async () => {
+      const old = sql<Date>`${today} - 60`;
+      await this.db.q.deleteFrom('game.daily_task').where('day', '<', old).execute();
+      await this.db.q.deleteFrom('game.daily_closed').where('day', '<', old).execute();
+    });
     // last week's ranking is still shown (race.ts), and a week whose prizes are not paid yet waits for them
     await this.step('old weekly times', () =>
       this.db.q
@@ -551,6 +564,7 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
     await q.deleteFrom('social.invite').where('account_id', '=', account).execute();
     await q.deleteFrom('game.best_time').where('player_id', '=', player).execute();
     await q.deleteFrom('game.player_achievement').where('player_id', '=', player).execute();
+    await q.deleteFrom('game.daily_task').where('player_id', '=', player).execute();
     await q.deleteFrom('iam.device').where('account_id', '=', account).execute();
     await q.deleteFrom('iam.setting').where('account_id', '=', account).execute();
     await q.updateTable('social.report').set({ network: null }).where('reporter_id', '=', account).execute();
@@ -636,10 +650,9 @@ export class Privacy implements OnApplicationBootstrap, OnApplicationShutdown {
       await q.deleteFrom('iam.consent').where('account_id', '=', id).execute();
       await q.deleteFrom('iam.data_request').where('account_id', '=', id).execute();
       await q.deleteFrom('iam.profile').where('account_id', '=', id).execute();
-      await q
-        .deleteFrom('game.best_time')
-        .where('player_id', 'in', q.selectFrom('game.player').select('id').where('account_id', '=', id))
-        .execute();
+      const mine = q.selectFrom('game.player').select('id').where('account_id', '=', id);
+      await q.deleteFrom('game.best_time').where('player_id', 'in', mine).execute();
+      await q.deleteFrom('game.daily_task').where('player_id', 'in', mine).execute();
       await q.deleteFrom('game.player').where('account_id', '=', id).execute();
       await q.deleteFrom('iam.account').where('id', '=', id).execute();
     });
