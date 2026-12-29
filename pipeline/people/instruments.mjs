@@ -1,7 +1,7 @@
 // Team art's wedding instruments (pipeline/assets/make/instrument.mjs) as plain triangles for build.py, which reads no
 // compressed GLB: `node instruments.mjs <aktivlar> <out.json>`. Their mouthpiece (the doira's centre) is at the origin
 // and they point along +z.
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 
 // By path, as atlas.mjs: the packages export only to `import`, which looks from this folder and would not find them.
 const from_ = new URL('../assets/node_modules/', import.meta.url);
@@ -41,6 +41,9 @@ async function corners(file) {
 }
 
 const all = {};
-for (const name of ['karnay', 'surnay', 'doira'])
-  all[name] = await Promise.all([0, 1].map((level) => corners(`${aktivlar}/props/prop-${name}/low-${level}.glb`)));
+for (const name of ['karnay', 'surnay', 'doira']) {
+  // Where art's files are now is in the registry: their names change with every new make.
+  const { files } = JSON.parse(await readFile(new URL(`../../assets/registry/prop-${name}.json`, import.meta.url)));
+  all[name] = await Promise.all([0, 1].map((level) => corners(`${aktivlar}/${files.low[level].path}`)));
+}
 await writeFile(to, JSON.stringify(all));
