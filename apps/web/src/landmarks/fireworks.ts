@@ -142,9 +142,8 @@ export function speeds(
 }
 
 /** How the stars of a burst live: `trail` draws them long. */
-const STARS: Record<Burst, Omit<Puff, 'colour' | 'end'>> = {
+const STARS: Record<Exclude<Burst, 'ring'>, Omit<Puff, 'colour' | 'end'>> = {
   peony: { look: 'spark', life: [2, 2.8], size: [2.6, 0.9], alpha: 1, shine: 10, drag: 1.3, weight: 4, stretch: 0.05 },
-  ring: { look: 'glow', life: [2.1, 2.5], size: [3.2, 1.1], alpha: 1, shine: 10, drag: 1.3, weight: 3 },
   star: { look: 'glow', life: [2.6, 3], size: [3.4, 1.6], alpha: 1, shine: 10, drag: 1.4, weight: 1.5 },
   willow: {
     look: 'spark',
@@ -164,7 +163,8 @@ const STARS: Record<Burst, Omit<Puff, 'colour' | 'end'>> = {
 function createThunder(volume: () => number) {
   let audio: AudioContext | undefined;
   let noise: AudioBuffer | undefined;
-  return (metres: number, crackle: boolean) => {
+  let out: GainNode | undefined;
+  const clap = (metres: number, crackle: boolean) => {
     const loud = Math.max(0, 1 - metres / 4000) * volume();
     if (loud <= 0.01) return;
     audio ??= new AudioContext();
@@ -180,9 +180,18 @@ function createThunder(volume: () => number) {
     // Far away only the low of it is left.
     const filter = new BiquadFilterNode(audio, { type: 'lowpass', frequency: crackle ? 3200 : 400 + loud * 600 });
     const gain = new GainNode(audio, { gain: loud * 0.55 });
-    source.connect(filter).connect(gain).connect(audio.destination);
+    if (!out) {
+      out = new GainNode(audio);
+      out.connect(audio.destination);
+    }
+    source.connect(filter).connect(gain).connect(out);
     source.start(at);
   };
+  return Object.assign(clap, {
+    hush(off: boolean) {
+      if (out) out.gain.value = off ? 0 : 1;
+    },
+  });
 }
 
 /** Launches the show the core's switch names; call what comes back before every frame. */
@@ -211,7 +220,7 @@ export function createFireworks(ctx: Ctx) {
     // The city's particles hold few kinds for everybody: only the round bursts and the figures come in every colour.
     const own = burst === 'peony' ? `peony${colour}` : burst === 'ring' || burst === 'star' ? `star${colour}` : burst;
     return kind(own, () => ({
-      ...STARS[burst],
+      ...STARS[burst === 'ring' ? 'star' : burst],
       colour: burst === 'crackle' ? '#fff6d8' : COLOURS[colour],
       end: burst === 'willow' ? '#b4540c' : undefined,
     }));
@@ -238,7 +247,7 @@ export function createFireworks(ctx: Ctx) {
   let since = 0;
   let flashed = -1;
 
-  const burst = (s: Shot) => {
+  const burst = (s: Shot, at: number) => {
     const site = SITES[s.site];
     const [x, y, z] = [site.x + s.x, site.y + s.y, site.z + s.z];
     const eye = ctx.stage.camera.position;
@@ -250,8 +259,8 @@ export function createFireworks(ctx: Ctx) {
       k.emit(x, y, z, vx, vy, vz, 0.6, 1);
     const { r, g, b } = new THREE.Color(COLOURS[s.colour]);
     // The sky and the ground flash no more than three times a second, and not at all for who asked for less motion.
-    if (!ctx.use('fx').calm && s.at - flashed >= 1 / 3) {
-      flashed = s.at;
+    if (!ctx.use('fx').calm && at - flashed >= 1 / 3) {
+      flashed = at;
       halo().emit(x, y, z, 0, 0, 0, 0, 2);
       flashes.push({ x, y: site.y + 40, z, colour: [r, g, b], age: 0 });
     }
@@ -259,9 +268,10 @@ export function createFireworks(ctx: Ctx) {
   };
 
   return (dt: number) => {
+    thunder.hush(!ctx.use('fx').on('fireworks'));
     const now = ctx.use('fx').show('fireworks');
     if (now) {
-      const day = Math.floor((ctx.use('now')() + 5 * 3600_000) / 86_400_000);
+      const day = Math.floor(((ctx.find('now') ?? Date.now)() + 5 * 3600_000) / 86_400_000);
       const own = `${day} ${now.lasts} ${now.big}`;
       // A new show, or a clock that jumped: go on from here, without firing what was missed.
       if (own !== show || now.at < last || now.at - last > 2) {
@@ -277,7 +287,7 @@ export function createFireworks(ctx: Ctx) {
       rising = rising.filter((s) => {
         const t = (now.at - s.at) / s.rise;
         if (t >= 1) {
-          burst(s);
+          burst(s, now.at);
           return false;
         }
         const site = SITES[s.site];
