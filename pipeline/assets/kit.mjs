@@ -7,6 +7,7 @@ import { LETTERS } from './letters.mjs';
 export function kit() {
   const solids = new Map(); // colour -> geometries
   const parts = []; // bounding box of every solid, for the tests
+  const metals = new Map(); // colour -> roughness, of the ones that are polished metal
   const add = (geometry, colour, at = [0, 0, 0], turn = [0, 0, 0]) => {
     geometry.applyMatrix4(
       new THREE.Matrix4().compose(
@@ -24,6 +25,8 @@ export function kit() {
   return {
     add,
     parts,
+    /** What is painted `colour` is polished metal: it mirrors the sky, on a computer. */
+    metal: (colour, roughness) => metals.set(colour, roughness),
     /** A box standing on `at`. */
     box: (w, h, d, colour, at, turn) => add(new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), colour, at, turn),
     /** A flat rectangle seen from both sides (4 triangles), standing on `at`: far levels of bars and boards. */
@@ -158,6 +161,8 @@ export function kit() {
           .setAttribute('POSITION', accessor('VEC3', new Float32Array(P)))
           .setAttribute('NORMAL', accessor('VEC3', new Float32Array(N)))
           .setIndices(accessor('SCALAR', new Uint32Array(I)));
+        if (metals.has(colour))
+          material.setName('polished-metal').setMetallicFactor(1).setRoughnessFactor(metals.get(colour));
         scene.addChild(doc.createNode(colour).setMesh(doc.createMesh(colour).addPrimitive(primitive)));
       }
       return doc;

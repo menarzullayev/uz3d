@@ -57,6 +57,9 @@ const primitives = (doc) =>
     .flatMap((m) => m.listPrimitives());
 const count = (doc) => primitives(doc).reduce((a, p) => a + p.getIndices().getCount() / 3, 0);
 
+/** The name a maker's polished metal goes by (kit.metal). */
+const POLISHED = 'polished-metal';
+
 /**
  * Rebuilds the model as one mesh, one primitive per material, in metres, standing on y = 0 around the origin.
  * Materials without a picture become vertex colours of one shared material, so they cost one draw call together.
@@ -67,17 +70,19 @@ function bake(doc, spec) {
   const turn = new Matrix4().makeRotationY(((spec.yaw ?? 0) * Math.PI) / 180);
   const parts = new Map();
   const flat = new Map();
-  const shared = (two) => {
-    if (!flat.has(two))
+  // Polished metal (kit.metal) keeps its shine, in a shared material of its own; its colours share one roughness.
+  const shared = (two, metal) => {
+    const key = `${two}${!!metal}`;
+    if (!flat.has(key))
       flat.set(
-        two,
+        key,
         doc
-          .createMaterial(two ? 'flat-two-sided' : 'flat')
-          .setMetallicFactor(0)
-          .setRoughnessFactor(0.85)
+          .createMaterial(metal ? POLISHED : two ? 'flat-two-sided' : 'flat')
+          .setMetallicFactor(metal ? 1 : 0)
+          .setRoughnessFactor(metal ? metal.getRoughnessFactor() : 0.85)
           .setDoubleSided(two),
       );
-    return flat.get(two);
+    return flat.get(key);
   };
   const v = new Vector3();
   const e = [];
@@ -111,7 +116,8 @@ function bake(doc, spec) {
           !own.getEmissiveTexture() &&
           own.getAlphaMode() === 'OPAQUE' &&
           own.getEmissiveFactor().every((c) => c === 0));
-      const material = plain ? shared(!!own?.getDoubleSided()) : own;
+      const metal = own?.getName() === POLISHED ? own : undefined;
+      const material = plain ? shared(!!own?.getDoubleSided(), metal) : own;
       if (!parts.has(material)) parts.set(material, { P: [], N: [], UV: [], C: [], colours: plain });
       const part = parts.get(material);
       if (col && !part.colours) {
@@ -197,7 +203,8 @@ function bake(doc, spec) {
     for (const extension of material.listExtensions()) material.setExtension(extension.extensionName, null);
     // No environment map in the city: metal would be black. Ambient occlusion and roughness pictures are not worth their memory.
     if (material.getMetallicRoughnessTexture()) material.setMetallicRoughnessTexture(null).setRoughnessFactor(0.85);
-    material.setMetallicFactor(0).setOcclusionTexture(null);
+    material.setOcclusionTexture(null);
+    if (material.getName() !== POLISHED) material.setMetallicFactor(0);
   }
   return [(max[2] - min[2]) * k, (max[0] - min[0]) * k, (max[1] - min[1]) * k].map((x) => +x.toFixed(3));
 }
@@ -334,6 +341,10 @@ const encoded = new Map(); // picture, size and kind -> KTX2 bytes
 async function variant(base, spec, tier, level) {
   const limit = limits(spec, tier, level);
   const doc = cloneDocument(base);
+  // The phone has no sky to mirror: metal would be black there.
+  if (tier === 'low')
+    for (const m of doc.getRoot().listMaterials())
+      if (m.getName() === POLISHED) m.setMetallicFactor(0).setRoughnessFactor(0.5);
   // Normal maps cost memory: models keep them for computers only, surfaces say which tiers get them.
   if (level > 0 || !(spec.normals ?? ['high']).includes(tier))
     for (const m of doc.getRoot().listMaterials()) m.setNormalTexture(null);

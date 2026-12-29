@@ -468,3 +468,21 @@ test('the wedding instruments are held where the people team expects: mouthpiece
   const drum = reach('prop-doira');
   for (const axis of ['x', 'y', 'z']) near(drum.min[axis], -drum.max[axis]);
 });
+
+test('polished brass shines on a computer and is matte on the phone, which has no sky to mirror', async () => {
+  const entry = await buildAsset('prop-karnay', loadSpecs()['prop-karnay'], out);
+  const io = new NodeIO()
+    .registerExtensions(ALL_EXTENSIONS)
+    .registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+  const metal = async (tier, level) => {
+    const doc = await io.read(path.join(out.assets, entry.files[tier][level].path));
+    return doc
+      .getRoot()
+      .listMaterials()
+      .map((m) => m.getMetallicFactor())
+      .sort();
+  };
+  assert.deepEqual(await metal('high', 0), [0, 1]);
+  assert.deepEqual(await metal('low', 0), [0, 0]);
+  assert.deepEqual(await metal('high', 1), [0]);
+});

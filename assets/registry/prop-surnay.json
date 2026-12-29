@@ -9,13 +9,13 @@
   "files": {
     "low": [
       {
-        "path": "props/prop-surnay/low-0.glb",
-        "bytes": 5184,
-        "sha256": "2b302383308188c0782fcfb78253a6288f68f0e2a797ab4f8cb1d8bc62493248",
-        "triangles": 337
+        "path": "props/prop-surnay/lowv2-0.glb",
+        "bytes": 11684,
+        "sha256": "a1d7d29853987db74020f733eaf5351a0c513858605ee372392c1d3cadd7c666",
+        "triangles": 817
       },
       {
-        "path": "props/prop-surnay/low-1.glb",
+        "path": "props/prop-surnay/lowv2-1.glb",
         "bytes": 3156,
         "sha256": "80c8cc90630664ee55f93dc5b684f16aefc48d4fb1bf1002da6b3da14fdf9128",
         "triangles": 96
@@ -23,13 +23,13 @@
     ],
     "mid": [
       {
-        "path": "props/prop-surnay/low-0.glb",
-        "bytes": 5184,
-        "sha256": "2b302383308188c0782fcfb78253a6288f68f0e2a797ab4f8cb1d8bc62493248",
-        "triangles": 337
+        "path": "props/prop-surnay/midv2-0.glb",
+        "bytes": 11668,
+        "sha256": "788fef79f8d26ee3e26cb3482dcf496bb0ffe06f4e999d61927ab32a4874a951",
+        "triangles": 817
       },
       {
-        "path": "props/prop-surnay/low-1.glb",
+        "path": "props/prop-surnay/lowv2-1.glb",
         "bytes": 3156,
         "sha256": "80c8cc90630664ee55f93dc5b684f16aefc48d4fb1bf1002da6b3da14fdf9128",
         "triangles": 96
@@ -37,13 +37,13 @@
     ],
     "high": [
       {
-        "path": "props/prop-surnay/low-0.glb",
-        "bytes": 5184,
-        "sha256": "2b302383308188c0782fcfb78253a6288f68f0e2a797ab4f8cb1d8bc62493248",
-        "triangles": 337
+        "path": "props/prop-surnay/midv2-0.glb",
+        "bytes": 11668,
+        "sha256": "788fef79f8d26ee3e26cb3482dcf496bb0ffe06f4e999d61927ab32a4874a951",
+        "triangles": 817
       },
       {
-        "path": "props/prop-surnay/low-1.glb",
+        "path": "props/prop-surnay/lowv2-1.glb",
         "bytes": 3156,
         "sha256": "80c8cc90630664ee55f93dc5b684f16aefc48d4fb1bf1002da6b3da14fdf9128",
         "triangles": 96
