@@ -1,6 +1,8 @@
+import { VEHICLES } from '@uz3d/core/physics/vehicles';
 import type * as THREE from 'three';
 import type { Feature } from '../engine/feature.ts';
-import { startDriving } from './drive.ts';
+import { read } from '../ui/settings.ts';
+import { CAR_KEY, firstCar, startDriving } from './drive.ts';
 import { type Fleet, fetchFleet, loadFleet } from './fleet.ts';
 import { drawOthers } from './others.ts';
 import { solidCars } from './solid.ts';
@@ -25,7 +27,7 @@ export const vehicles: Feature = {
   /** The cars and the physics engine are fetched beside the city, not after it. */
   async load(ctx) {
     const { renderer, quality } = ctx.stage;
-    const hero = ctx.params.has('still') ? undefined : (ctx.params.get('car') ?? 'cobalt');
+    const hero = ctx.params.has('still') ? undefined : firstCar(VEHICLES, ctx.params.get('car'), read(CAR_KEY));
     files = fetchFleet(renderer, quality.tier !== 'low', hero);
     // the own car is waited for; one that does not come is drawn as the street draws it
     await Promise.all([files.all, files.first?.file.catch(() => {}), hero && import('@uz3d/core/physics')]);
