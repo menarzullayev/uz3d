@@ -180,7 +180,7 @@ function yardGate(b: Building, ring: number[]) {
 export function blankSpots(b: Building, half: number) {
   const out: [number, number, number, number][] = [];
   const blank = BLANK[FACADE[b.kind]];
-  if (!blank || b.from) return out;
+  if (!blank || b.from || b.kind === 'canopy') return out;
   const ring = area(b.rings[0]) > 0 ? b.rings[0] : reversed(b.rings[0]);
   const gate = yardGate(b, ring);
   for (let i = 0; i < ring.length; i += 2) {
@@ -213,17 +213,97 @@ const convex = (ring: number[]) => {
   return true;
 };
 
+/** A canopy is open: its roof rests on posts at the corners of its outline, never more than this far apart. */
+const SPAN = 6;
+/** The depth of the roof and of the painted band round its edge. */
+const DEEP = 0.45;
+const BAND = colors('2f6b4f', '2b5c8a', '8a3b2f', 'b0802a');
+const STEEL = rgb('6d7378');
+
+/** Where the posts of a canopy stand: x, z of each. */
+export function columns(b: Building) {
+  const ring = b.rings[0];
+  const out: [number, number][] = [];
+  for (let i = 0; i < ring.length; i += 2) {
+    const [ax, az, bx, bz] = [ring[i], ring[i + 1], ring[(i + 2) % ring.length], ring[(i + 3) % ring.length]];
+    const n = Math.ceil(Math.hypot(bx - ax, bz - az) / SPAN) || 1;
+    for (let k = 0; k < n; k++) out.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]);
+  }
+  return out;
+}
+
+/** The roof of a canopy with its band, painted in turns by the metre or so of a signboard, on posts near by. */
+function canopy(mesh: Mesh, b: Building, rings: number[][], level: number, top: number) {
+  const roof = WALLS.canopy[0];
+  const paint = BAND[hash(b.id) % BAND.length];
+  mesh.polygon(rings, top, 1, roof);
+  mesh.polygon(rings, top - DEEP, -1, roof.map((v) => Math.round(v * 0.5)) as Color);
+  for (const ring of rings)
+    for (let i = 0; i < ring.length; i += 2) {
+      const j = (i || ring.length) - 2;
+      const [ax, az, bx, bz] = [ring[j], ring[j + 1], ring[i], ring[i + 1]];
+      const parts = level < 2 ? Math.ceil(Math.hypot(bx - ax, bz - az) / 4) || 1 : 1;
+      const at = (k: number, y: number): Point => [ax + ((bx - ax) * k) / parts, y, az + ((bz - az) * k) / parts];
+      for (let k = 0; k < parts; k++)
+        mesh.face(
+          [at(k, top - DEEP), at(k + 1, top - DEEP), at(k + 1, top), at(k, top)],
+          [bz - az, 0, ax - bx],
+          k % 2 ? roof : paint,
+        );
+    }
+}
+
+/** A square post of a canopy, a quarter of a metre thick. */
+function post(mesh: Mesh, x: number, z: number, bottom: number, top: number) {
+  const corners = [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ].map(([a, b]) => [x + a * 0.12, z + b * 0.12]);
+  corners.forEach(([ax, az], i) => {
+    const [bx, bz] = corners[(i + 1) % 4];
+    mesh.face(
+      [
+        [ax, bottom, az],
+        [bx, bottom, bz],
+        [bx, top, bz],
+        [ax, top, az],
+      ],
+      [(ax + bx) / 2 - x, 0, (az + bz) / 2 - z],
+      STEEL,
+    );
+  });
+}
+
 /**
  * One building into the mesh of the tile whose corner is (ox, oz). Far levels get less: 0 has pitched roofs, 1 a
- * simpler outline, 2 and up a box. `shift` moves it to the ground of the level's coarser terrain.
+ * simpler outline, 2 and up a box. `shift` moves it to the ground of the level's coarser terrain. `feet` are the posts
+ * a canopy stands on.
  */
-export function addBuilding(mesh: Mesh, b: Building, level: number, ox: number, oz: number, shift: number) {
+export function addBuilding(
+  mesh: Mesh,
+  b: Building,
+  level: number,
+  ox: number,
+  oz: number,
+  shift: number,
+  feet = columns(b),
+) {
   const local = (ring: number[]) => ring.map((v, i) => v - (i % 2 ? oz : ox));
   let rings = b.rings.map(local);
   if (level >= 2) rings = [minRect(rings[0])];
   else if (level === 1) rings = rings.map((r) => simplify(r, 1.5));
   // The outline counterclockwise in (x, z), holes clockwise: then (dz, -dx) of an edge points out of the walls.
   rings = rings.map((r, i) => (area(r) > 0 === (i === 0) ? r : reversed(r)));
+
+  if (b.kind === 'canopy') {
+    const top = b.base + shift + b.height;
+    canopy(mesh, b, rings, level, top);
+    // Posts are too thin to be seen from far off.
+    if (level < 2) for (const [x, z] of feet) post(mesh, x - ox, z - oz, b.base + shift - 1, top - DEEP);
+    return;
+  }
 
   const h = hash(b.id);
   const wall = WALLS[b.kind][h % WALLS[b.kind].length];

@@ -41,6 +41,7 @@ import {
   addBuilding,
   addWall,
   type Color,
+  columns,
   joined,
   Mesh,
   meshHeight,
@@ -296,8 +297,8 @@ export function logicTiles(
     return t;
   };
   for (const b of buildings) {
-    // One that starts above a car's roof can be driven under.
-    if (b.from >= 3) continue;
+    // One that starts above a car's roof can be driven under; a canopy is open, only its posts are solid.
+    if (b.from >= 3 || b.kind === 'canopy') continue;
     const t = tileAt(...centroid(b.rings[0]));
     const { x, z } = tileBounds(t);
     of(tileKey(t)).buildings.push({
@@ -619,15 +620,27 @@ async function main() {
   // No tree, lamp or pole stands before a gate.
   const gated = atGate(yardPieces);
   const walls = wallTiles(yardPieces);
-  const keeping = keepOf(city, places, flat, buildings, metro);
+  // A canopy is open: people and cars pass under it, between its posts, and the rows of a bazaar go under its roof. No
+  // post stands on a carriageway, under a roof that rests on a house, or where a landmark took the canopy's place.
+  const canopies = buildings.filter((b) => b.kind === 'canopy');
+  const free = clear(roads);
+  const feet = new Map(
+    canopies.map((b) => [
+      b.id,
+      b.from || landmarks.has(b.id.split('.')[0]) ? [] : columns(b).filter(([x, z]) => free(x, z)),
+    ]),
+  );
+  const walledIn = buildings.filter((b) => b.kind !== 'canopy');
+  const keeping = keepOf(city, places, flat, walledIn, metro);
   const stalls = stands({
     roads,
-    buildings,
+    buildings: walledIn,
     walls: yardPieces,
     // What is stood against a wall needs the wall drawn: a landmark draws its own.
     faces: buildings.filter((b) => !landmarks.has(b.id.split('.')[0])),
     areas: [...keeping.areas, ...flat.areas.filter((a) => a.kind === 'pitch').map((a) => a.rings)],
-    spots: keeping.spots,
+    roofs: canopies.map((b) => b.rings),
+    spots: [...keeping.spots, ...[...feet.values()].flat().map(([x, z]): [number, number, number] => [x, z, 0.4])],
     stops: keeping.stops,
     atms: flat.atms ?? [],
     choyxonas: flat.choyxonas ?? [],
@@ -638,7 +651,7 @@ async function main() {
     landmarks: landmarkRounds(fileURLToPath(new URL('../../../assets/registry/', import.meta.url))),
   });
   console.log(STANDS.map(([code], k) => `${code} ${stalls.reduce((n, s) => n + Number(s.kind === k), 0)}`).join(', '));
-  const trouble = misplaced(stalls, roads, buildings);
+  const trouble = misplaced(stalls, roads, walledIn);
   console.log(`${trouble.onWay} of them on a way, ${trouble.inBuilding} in a building`);
   if (trouble.onWay || trouble.inBuilding) throw new Error('props stand on a way or in a building');
   // Seen by nobody: what keeps cars and people off the counters of a bazaar.
@@ -693,7 +706,7 @@ async function main() {
           const { x, z } = tileBounds(t);
           for (const b of own ?? []) {
             const [cx, cz] = centroid(b.rings[0]);
-            addBuilding(mesh, b, level, x, z, meshHeight(grid, level, cx, cz) - sample(grid, cx, cz));
+            addBuilding(mesh, b, level, x, z, meshHeight(grid, level, cx, cz) - sample(grid, cx, cz), feet.get(b.id));
           }
           for (const wall of fences ?? []) addWall(mesh, wall, x, z, (px, pz) => meshHeight(grid, 0, px, pz));
           meshes.push(['buildings', mesh]);
@@ -814,7 +827,7 @@ async function main() {
   // One file for the whole city, outside the index: a client that does not know it, or an older city, has no signs.
   const signs = hang(
     flat.shops ?? [],
-    buildings.filter((b) => !landmarks.has(b.id.split('.')[0])),
+    buildings.filter((b) => !landmarks.has(b.id.split('.')[0]) && b.kind !== 'canopy'),
     roads.filter((r) => !r.bridge && !r.tunnel).map((r) => r.line),
     (x, z) => meshHeight(grid, 0, x, z),
   );
@@ -832,6 +845,13 @@ async function main() {
     }
 
   const logic = logicTiles(roads, buildings, graph);
+  const shed = new Map<string, [number, number][]>();
+  for (const at of [...feet.values()].flat()) {
+    const key = tileKey(tileAt(...at));
+    const list = shed.get(key);
+    if (list) list.push(at);
+    else shed.set(key, [at]);
+  }
   const stood = piers(grid, roads);
   // What is solid of the props, each circle in the tile that holds its middle.
   const frames = new Map<string, [number, number, number][]>();
@@ -856,6 +876,7 @@ async function main() {
         ...(stood.get(tileKey(t)) ?? []).flatMap((p) => [round(p.x - x), round(p.z - z), 0.7]),
         ...(frames.get(tileKey(t)) ?? []).flatMap(([px, pz, r]) => [round(px - x), round(pz - z), r]),
         ...(solid.get(tileKey(t)) ?? []).flatMap(([px, pz]) => [round(px - x), round(pz - z), 2.2]),
+        ...(shed.get(tileKey(t)) ?? []).flatMap(([px, pz]) => [round(px - x), round(pz - z), 0.17]),
       ],
       roads: own?.roads ?? [],
       turns: own?.turns ?? [],
