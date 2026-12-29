@@ -51,6 +51,8 @@ const MIRRORS: Record<string, [number, number, number]> = {
   spark: [0.855, 1.02, 0.362],
   matiz: [0.82, 1.0, 0.344],
   damas: [0.795, 1.38, 1.06],
+  nexia2: [0.9, 1.07, 0.55],
+  nexia3: [0.9, 1.022, 0.568],
 };
 
 export interface Ride {
