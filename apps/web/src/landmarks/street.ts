@@ -1,7 +1,7 @@
 // What stands along a main street: a metal fence on the kerb, flags, camera poles at the lights and signs at the
 // crossings. Placed from the logic tiles the city already has, so an older city gets them too. Seen, not solid:
 // shortcut: cars pass through the fence; put it into the city build (tiles' `walls`) when it should stop them.
-import type { AssetEntry, TileLogic } from '@uz3d/core';
+import { type AssetEntry, TILE, type TileLogic } from '@uz3d/core';
 import { bilinear } from '@uz3d/core/physics/terrain';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -83,6 +83,24 @@ function inTheWay(cells: Map<string, Piece[]>, road: string, x: number, z: numbe
   });
 }
 
+/** Metres of a road before this part of it: a road is cut at every tile border, the spacing along it is not. */
+function runsBefore(tiles: Held[]) {
+  type Road = TileLogic['roads'][number];
+  const ends = new Map<string, Road>();
+  for (const { tile } of tiles) for (const r of tile.roads) if (r.nodes[1].startsWith('c')) ends.set(r.nodes[1], r);
+  const length = ({ line }: Road) => {
+    let sum = 0;
+    for (let i = 2; i < line.length; i += 2) sum += Math.hypot(line[i] - line[i - 2], line[i + 1] - line[i - 1]);
+    return sum;
+  };
+  // The count stops a ring road from being followed for ever.
+  const before = (r: Road, seen = 0): number => {
+    const last = ends.get(r.nodes[0]);
+    return last && seen < 64 ? before(last, seen + 1) + length(last) : 0;
+  };
+  return before;
+}
+
 export function furniture(tiles: Held[]): Furniture {
   const out: Furniture = { 'prop-fence': [], 'prop-flagpole': [], 'prop-camera': [], zebra: [] };
   const cells = index(tiles);
@@ -95,18 +113,24 @@ export function furniture(tiles: Held[]): Furniture {
         Math.abs((x - c.x) * c.ux + (z - c.z) * c.uz) < 4 && Math.abs((z - c.z) * c.ux - (x - c.x) * c.uz) < c.half + 3,
     );
   const signals = new Set(tiles.flatMap(({ tile }) => tile.signals));
+  const before = runsBefore(tiles);
+  /** The ground anywhere in the held tiles: a thing beside a road may stand in the next tile. */
+  const groundAt = (x: number, z: number) => {
+    const t = tiles.find((t) => x >= t.x && x < t.x + TILE && z >= t.z && z < t.z + TILE);
+    return t && bilinear(t.tile.heights, x - t.x, z - t.z);
+  };
 
   for (const { x: x0, z: z0, tile } of tiles) {
     /** The ground under a point of this tile, or nothing where the road leaves it: a bridge, a tunnel. */
     const height = (x: number, z: number, road: number) => {
-      const ground = bilinear(tile.heights, x - x0, z - z0);
+      const ground = groundAt(x, z) ?? bilinear(tile.heights, x - x0, z - z0);
       return Math.abs(road - ground) < 1.5 ? road : undefined;
     };
     for (const r of tile.roads) {
       if (!MAIN.has(r.kind)) continue;
       const half = r.width / 2;
       /** Metres along the road where the piece before ended. */
-      let run = 0;
+      let run = before(r);
       for (let i = 0; i + 3 < r.line.length; i += 2) {
         const [ax, az] = [r.line[i] + x0, r.line[i + 1] + z0];
         const [dx, dz] = [r.line[i + 2] + x0 - ax, r.line[i + 3] + z0 - az];
@@ -162,7 +186,7 @@ export function furniture(tiles: Held[]): Furniture {
       for (const side of [1, -1]) {
         const x = px + x0 - uz * side * (width / 2 + OUT.sign) - ux * side * 2.4;
         const z = pz + z0 + ux * side * (width / 2 + OUT.sign) - uz * side * 2.4;
-        const y = height(x, z, bilinear(tile.heights, x - x0, z - z0));
+        const y = groundAt(x, z) ?? bilinear(tile.heights, x - x0, z - z0);
         if (y !== undefined) out.zebra.push({ x, y, z, yaw: Math.atan2(-ux * side, -uz * side) });
       }
     }
@@ -190,9 +214,14 @@ export function crossingSign() {
     for (let i = 2; i < xy.length; i += 2) shape.lineTo(xy[i], xy[i + 1]);
     return paint(new THREE.ShapeGeometry(shape).translate(0, 2.55, 0.02 + over), hex);
   };
+  const plate = paint(new THREE.BoxGeometry(0.7, 0.7, 0.03).translate(0, 2.55, 0), '#1557b0');
+  // From behind a sign is bare metal.
+  const metal = new THREE.Color('#7d8389');
+  const [normal, colour] = [plate.getAttribute('normal'), plate.getAttribute('color')];
+  for (let i = 0; i < normal.count; i++) if (normal.getZ(i) < -0.5) colour.setXYZ(i, metal.r, metal.g, metal.b);
   const parts = [
     paint(new THREE.CylinderGeometry(0.035, 0.035, 2.2, 6).translate(0, 1.1, 0), '#7d8389'),
-    paint(new THREE.BoxGeometry(0.7, 0.7, 0.03).translate(0, 2.55, 0), '#1557b0'),
+    plate,
     mark('#f2f2f2', 0, -0.3, -0.27, 0.3, -0.27, 0, 0.3),
     // Head, body, the leg forward and the leg behind.
     mark('#111111', 0.002, -0.015, 0.08, 0.045, 0.08, 0.045, 0.14, -0.015, 0.14),
