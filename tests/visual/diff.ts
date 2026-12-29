@@ -69,12 +69,8 @@ async function draw(browser: Browser, checkout: string, picture: (name: string) 
         // long step would draw six or seven, and the walkers and cars would not stand in the same places twice.
         for (let i = 0; i < 6; i++) await page.clock.runFor(16);
         // A step only asks for the drawing. Without a graphics card it piles up, and the first screenshot had to wait
-        // for every frame before it, past its time limit: reading one pixel waits here, where nothing times it.
-        await page.evaluate(() => {
-          const { canvas } = (window as unknown as { uz3d: { stage: { canvas: HTMLCanvasElement } } }).uz3d.stage;
-          const gl = canvas.getContext('webgl2')!;
-          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-        });
+        // for every frame before it, past its time limit: `finish` waits for them here, where nothing times it.
+        await page.evaluate(() => (window as unknown as { uz3d: { stage: { finish(): void } } }).uz3d.stage.finish());
       };
       await check(async () => {
         await page.locator('#wait').waitFor({ state: 'hidden', timeout: 120_000 });
