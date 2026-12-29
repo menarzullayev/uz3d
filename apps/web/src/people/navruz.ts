@@ -9,8 +9,8 @@ import { type Festive, type Soul, startGathering } from './festive.ts';
 import { type Child, holding, type Kind, lookFor } from './looks.ts';
 import { startMusic } from './music.ts';
 
-/** Where the cauldron stands, on the paving north of the pool. `yaw`: the way those who come to look see it. */
-export const NAVRUZ = { x: 52, z: -214, yaw: 0.36 };
+/** Where the cauldron stands, on the paving south of the pool, in sight of where a new player starts. `yaw`: the way those who come to look see it. */
+export const NAVRUZ = { x: 92, z: -134, yaw: 0 };
 /** How many of its people are drawn; the first of the list are those without whom there is no sumalak. */
 export const SUMALAK = { low: 10, mid: 16, high: 22 };
 /** Seconds of one turn of the paddle: the stirring clip's length (pipeline/people/poses.py). */
@@ -175,6 +175,8 @@ function bunting(floor: (x: number, z: number) => number) {
   return mergeGeometries(flags)!;
 }
 
+const DOWN = new THREE.Vector3(0, -1, 0);
+
 export function startNavruz(
   scene: THREE.Scene,
   crowd: Pick<Crowd, 'add' | 'remove' | 'clips' | 'seconds'>,
@@ -201,10 +203,25 @@ export function startNavruz(
   function things() {
     const solid = material ?? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
     const paper = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
-    const pot = new THREE.Mesh(cauldron(), solid);
+    // A weak phone gets one draw call less: the paddle stands still in the pot, and there is no steam.
+    const still = tier === 'low';
+    const rest = stirring(0);
+    const laid = () => {
+      const shaft = paddle().applyQuaternion(
+        new THREE.Quaternion().setFromUnitVectors(
+          DOWN,
+          new THREE.Vector3(...rest.blade).sub(new THREE.Vector3(...rest.hands)).normalize(),
+        ),
+      );
+      // From the cook's frame (0.85 m short of the pot) into the pot's own.
+      shaft.translate(rest.hands[0], rest.hands[1], rest.hands[2] - 0.85).rotateY(NAVRUZ.yaw);
+      return mergeGeometries([cauldron(), shaft])!;
+    };
+    const pot = new THREE.Mesh(still ? laid() : cauldron(), solid);
     pot.position.set(NAVRUZ.x, floor(NAVRUZ.x, NAVRUZ.z), NAVRUZ.z);
-    pot.castShadow = pot.receiveShadow = tier !== 'low';
-    stick = new THREE.Mesh(paddle(), solid);
+    pot.userData.stands = true;
+    pot.castShadow = pot.receiveShadow = !still;
+    stick = still ? undefined : new THREE.Mesh(paddle(), solid);
     kites = new THREE.InstancedMesh(kiteShape(), paper, flyers.length);
     for (let i = 0; i < flyers.length; i++) kites.setColorAt(i, new THREE.Color(KITES[i % KITES.length]));
     kites.frustumCulled = false;
@@ -214,18 +231,19 @@ export function startNavruz(
       new THREE.LineBasicMaterial({ color: 0xd8d4c8 }),
     );
     strings.frustumCulled = false;
-    return [pot, stick, kites, strings];
+    return [pot, ...(stick ? [stick] : []), kites, strings];
   }
 
   const all = startGathering(scene, crowd, camera, { place: NAVRUZ, souls, show, floor, movers, things });
   const hand = new THREE.Vector3();
   const kite = new THREE.Vector3();
   const [from, to] = [new THREE.Vector3(), new THREE.Vector3()];
-  const down = new THREE.Vector3(0, -1, 0);
   let t = 0;
   const owed = [0, 0];
   let puffs: ReturnType<Particles['kind']>[] | undefined;
   let flags: THREE.Mesh | undefined;
+  /** The ground at the rows' middle when the flags were hung. */
+  let hung = 0;
 
   /** The paddle, the kites and their strings, `t` seconds into the show. */
   function move() {
@@ -234,9 +252,11 @@ export function startNavruz(
     const [s, c] = [Math.sin(cook.yaw), Math.cos(cook.yaw)];
     const world = ([x, y, z]: readonly number[], out: THREE.Vector3) =>
       out.set(cook.position.x + c * x + s * z, cook.position.y + y, cook.position.z - s * x + c * z);
-    world(hands, stick!.position);
-    world(blade, to).sub(stick!.position).normalize();
-    stick!.quaternion.setFromUnitVectors(down, to);
+    if (stick) {
+      world(hands, stick.position);
+      world(blade, to).sub(stick.position).normalize();
+      stick.quaternion.setFromUnitVectors(DOWN, to);
+    }
     const points = strings!.geometry.getAttribute('position');
     for (const [k, i] of flyers.entries()) {
       const p = all.people[i];
@@ -296,7 +316,15 @@ export function startNavruz(
   /** Chorsu's flags: hung and taken down far enough off that neither is seen happen at a step. */
   function hang(on: boolean) {
     const far = Math.hypot(camera.position.x - CENTRE.x, camera.position.z - CENTRE.z);
+    // Hung before the ground there had come: hung again (see startGathering).
+    const ground = floor(CENTRE.x, CENTRE.z + AISLES[0]);
+    if (flags && Math.abs(ground - hung) > 0.1) {
+      scene.remove(flags);
+      flags.geometry.dispose();
+      flags = undefined;
+    }
     if (on && tier !== 'low' && far < FLAGS && !flags?.parent) {
+      hung = ground;
       flags ??= new THREE.Mesh(
         bunting(floor),
         new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }),
@@ -315,7 +343,7 @@ export function startNavruz(
       // After the show the paddle rests where it is; the kites stay up.
       t = now ? now.at : t;
       move();
-      if (now && particles && far < 80) smoke(dt);
+      if (now && particles && tier !== 'low' && far < 80) smoke(dt);
     },
   };
 }

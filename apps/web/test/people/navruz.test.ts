@@ -70,7 +70,8 @@ test('the things come and go with the people, and flags hang over Chorsu only ne
     });
     party.update(0.1);
     assert.equal(people.size, SUMALAK[tier]);
-    assert.equal(scene.children.length, 4);
+    // Pot, paddle, kites, strings; a weak phone's paddle is part of the pot.
+    assert.equal(scene.children.length, tier === 'low' ? 3 : 4);
     camera.position.set(-3733, 2, -1600);
     party.update(0.1);
     assert.equal(people.size, 0);

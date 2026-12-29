@@ -103,3 +103,28 @@ test('the yard lies before the gate whichever way it faces', () => {
   const east = spot(2, 1, { x: 10, z: 20, yaw: Math.PI / 2 });
   assert.ok(Math.abs(east.x - 12) < 1e-9 && Math.abs(east.z - 19) < 1e-9);
 });
+
+test('people made before the ground has come are set down on it when it does', () => {
+  let ground = 0;
+  const crowd = {
+    add: (_: object, at: { position: THREE.Vector3 }) => ({ ...at, speed: 0, motion: { clip: '', time: 0 } }),
+    remove() {},
+    clips: new Proxy({}, { get: () => ({ start: 0, frames: 36, speed: 0 }) }),
+    seconds: () => 1.2,
+  };
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(TOYXONA.x, 2, TOYXONA.z + 20);
+  const festive = startFestive(scene, crowd as never, camera, {
+    tier: 'low',
+    winter: false,
+    show: () => ({ at: 1 }) as never,
+    floor: () => ground,
+  });
+  festive.update(0.1);
+  assert.equal(festive.people[0].position.y, 0);
+  ground = 4.2;
+  festive.update(1);
+  assert.ok(festive.people.every((p) => p.position.y === 4.2));
+  assert.equal(scene.children[0].position.y, 4.2);
+});

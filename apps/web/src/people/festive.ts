@@ -151,11 +151,12 @@ export function startGathering(
   { place, souls, show, floor, movers, things }: Gathering,
 ) {
   const people: Person[] = [];
-  let stuff: THREE.Object3D[] | undefined;
+  let stuff: THREE.Object3D[] = [];
   let age = 0;
+  let settle = 0;
 
   function open() {
-    stuff ??= things?.() ?? [];
+    if (!stuff.length) stuff = things?.() ?? [];
     if (stuff.length) scene.add(...stuff);
     for (const soul of souls) {
       const { x, z } = spot(soul.ahead, soul.side, place);
@@ -168,7 +169,7 @@ export function startGathering(
 
   function close() {
     for (const p of people.splice(0)) crowd.remove(p);
-    if (stuff?.length) scene.remove(...stuff);
+    if (stuff.length) scene.remove(...stuff);
   }
 
   return {
@@ -183,6 +184,16 @@ export function startGathering(
       if (now && !people.length && far < NEAR && (age < FRESH || now.at < 5 || far > UNNOTICED || !seen())) open();
       else if (people.length && (far > FAR || (!now && !seen()))) close();
       if (!people.length) return { now, far };
+      // The ground answers 0 until its tile has come (ground.ts), so everything is set down again once a second.
+      settle -= dt;
+      if (settle <= 0) {
+        settle = 1;
+        // Of the things only those that stand on the ground: the others are placed by their own scene.
+        for (const thing of [...stuff.filter((t) => t.userData.stands), ...people]) {
+          const at = thing.position;
+          at.y = floor(at.x, at.z);
+        }
+      }
       const about = movers?.(dt) ?? [];
       for (const [i, p] of people.entries()) {
         const soul = souls[i];
@@ -224,6 +235,7 @@ export function startFestive(
       material ?? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }),
     );
     mesh.rotation.y = TOYXONA.yaw;
+    mesh.userData.stands = true;
     mesh.castShadow = mesh.receiveShadow = tier !== 'low';
     mesh.position.set(TOYXONA.x, floor(TOYXONA.x, TOYXONA.z), TOYXONA.z);
     return [mesh];
