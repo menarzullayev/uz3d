@@ -267,7 +267,7 @@ const ASPHALT = `
 export function roadMaterial(material: THREE.Material, tier: Tier) {
   // Rain stands on the ground in pools, and less snow stays where cars drive (engine/shared.ts).
   const level = { low: 0, mid: 1, high: 2 }[tier];
-  material.defines = { ...material.defines, USE_UV: '', PUDDLES: '', SNOW_PART: '0.7', ROAD_TIER: level };
+  material.defines = { ...material.defines, USE_UV: '', PUDDLES: '', SNOW_PART: '0.52', ROAD_TIER: level };
   const uniforms: Record<string, { value: THREE.Texture }> = {};
   if (level > 0) {
     cracksAndStones ??= repeating(asphaltPicture(), SIDE, SIDE, level > 1 ? 4 : 2);
