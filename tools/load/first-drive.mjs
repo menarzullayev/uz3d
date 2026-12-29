@@ -11,22 +11,12 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { gzipSync, zstdCompressSync } from 'node:zlib';
-import { serve } from '../../tests/smoke/harness.ts';
 import { assetsDir, home } from '../home.mjs';
 
 const here = path.join(import.meta.dirname, '../..');
-const { chromium, devices } = createRequire(path.join(here, 'tests/package.json'))('playwright');
-
-const PHONE = { ...devices['Pixel 7 landscape'] };
 const PC = { viewport: { width: 1920, height: 1080 } };
 /** A slow 4G: 10 Mbit/s for everything at once, and 100 ms before an answer starts. */
 const SLOW = { bytesPerMs: 1250, latency: 100 };
-const RUNS = {
-  'phone-4g': { tier: 'low', window: PHONE, cpu: 4, net: SLOW },
-  phone: { tier: 'low', window: PHONE, cpu: 4 },
-  'pc-4g': { tier: 'ultra', window: PC, cpu: 1, net: SLOW },
-  pc: { tier: 'ultra', window: PC, cpu: 1 },
-};
 
 /** Caddy: text and the list of tiles by `encode` (zstd first), models gzipped beforehand. Pictures and sounds as they are. */
 const PACKED = /javascript|json|html|css|svg|wasm|gltf-binary/;
@@ -77,6 +67,16 @@ export function front(upstream, net, log) {
 }
 
 async function measure() {
+  // Taken only here: the check of the stand-in runs where nothing is installed.
+  const { serve } = await import('../../tests/smoke/harness.ts');
+  const { chromium, devices } = createRequire(path.join(here, 'tests/package.json'))('playwright');
+  const PHONE = { ...devices['Pixel 7 landscape'] };
+  const RUNS = {
+    'phone-4g': { tier: 'low', window: PHONE, cpu: 4, net: SLOW },
+    phone: { tier: 'low', window: PHONE, cpu: 4 },
+    'pc-4g': { tier: 'ultra', window: PC, cpu: 1, net: SLOW },
+    pc: { tier: 'ultra', window: PC, cpu: 1 },
+  };
   const { values: args } = parseArgs({
     options: { runs: { type: 'string', default: Object.keys(RUNS).join(',') }, out: { type: 'string' } },
   });
