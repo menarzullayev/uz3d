@@ -339,6 +339,8 @@ export async function startDriving(
     }
     if (view === 2 && fleet.own(seat)) {
       cockpit.drive(seat, fleet.info[kind], camera, {
+        kind,
+        hour: ctx.stage.day.hour,
         steer: pose.steer,
         speed: pose.speed,
         dt,

@@ -202,6 +202,9 @@ export async function writeSample(dir: string) {
       write(file.path, glb([box('model', [-1, 0, -1], [1, 2, 1], [0.7, 0.7, 0.7])]));
   }
   write('people/people.glb', peopleSample());
+  // the next file of the people, whose pictures come in one of their own (#677)
+  write('people/people-2.glb', peopleSample());
+  write('people/people-2.ktx2', PLATES);
   write('cars/vehicles.json', JSON.stringify(info));
   write('cars/fleet.glb', glb(fleet));
   for (const size of [2048, 4096]) write(`cars/plates-${size}.ktx2`, PLATES);

@@ -3,6 +3,7 @@
 import type { AssetEntry } from '@uz3d/core';
 import type * as THREE from 'three';
 import type { Feature } from '../engine/feature.ts';
+import { tiled } from './chorsu.ts';
 import { createBell, createHands, type Dials, struck } from './clock.ts';
 import { createGates } from './gates.ts';
 import { startLamps } from './lamps.ts';
@@ -69,6 +70,7 @@ const landmarks: Feature = {
             // The prototype world is flat; the tiled one has terrain, and the spec knows its height here.
             const ground = tiles ? (specs?.[entry.code]?.ground ?? 0) : 0;
             const lod = placeLandmark(entry, levels, quality.tier, ground);
+            if (entry.code === 'lm-chorsu') tiled(lod, lod.position, ctx.stage.day.dark);
             const { towers, clock, silent, lit: panes } = specs?.[entry.code] ?? {};
             if (panes) {
               const shine = { value: 0 };

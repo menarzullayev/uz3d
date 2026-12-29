@@ -51,6 +51,8 @@ export interface Ground {
   walls: Wall[];
   /** Where nothing stands: water and parking, each a list of rings. */
   areas: number[][][];
+  /** Canopies, each a list of rings: only the counters of a bazaar stand under one. */
+  roofs: number[][][];
   /** Stops, doors and pavilions: x, z, radius. */
   spots: [number, number, number][];
   /** Of the map: banks and cash machines, choyxonas, playgrounds (x, z pairs); markets as outer rings. */
@@ -184,6 +186,7 @@ export function stands(g: Ground): Stand[] {
   );
   const gated = atGate(g.walls);
   const inside = covered([...g.buildings.map((b) => b.rings), ...g.areas], 0.2);
+  const roofed = covered(g.roofs, 0.2);
   const spotted = lineIndex(g.spots.map(([x, z, r]): Piece => [x, z, x, z, r + 5]));
 
   const out: Stand[] = [];
@@ -197,7 +200,8 @@ export function stands(g: Ground): Stand[] {
     if (spotted(x, z).some((p) => toPiece(x, z, p) < p[4] - 5 + r)) return false;
     for (let i = 0; i < 9; i++) {
       const a = (i * Math.PI) / 4;
-      if (inside(x + (i < 8 ? r * Math.cos(a) : 0), z + (i < 8 ? r * Math.sin(a) : 0))) return false;
+      const [px, pz] = [x + (i < 8 ? r * Math.cos(a) : 0), z + (i < 8 ? r * Math.sin(a) : 0)];
+      if (inside(px, pz) || roofed(px, pz)) return false;
     }
     for (let dx = -64; dx <= 64; dx += 64)
       for (let dz = -64; dz <= 64; dz += 64)
