@@ -35,7 +35,7 @@ export interface Finish {
   track: string;
   ms: number;
   place: number;
-  /** How many started. */
+  /** How many have passed a gate: a car only left on the grid, or driven a few metres, is no rival. */
   entrants: number;
 }
 
@@ -44,7 +44,10 @@ declare module '../feature.ts' {
     race: {
       add(tracks: readonly Track[]): void;
       onFinish(f: (finish: Finish) => void): void;
-      /** In a race past its lobby: what the street forbids is what a race is. */
+      /**
+       * Racing, past the lobby: on the course and still getting on. Only then is what the street forbids what a race
+       * is, or joining one and driving elsewhere would be a licence for that.
+       */
       racing(account: string): boolean;
     };
   }
@@ -77,6 +80,9 @@ export const RULES = {
   saved: 5,
   /** A car back from a lost line farther than this from where it goes on is put there, m. */
   stray: 10,
+  /** Racing is getting nearer the next gate by `gain` m every `stall` ms: a street may bend away for a while. */
+  gain: 20,
+  stall: 20_000,
   /** Who drops out of the line may come back for this long. */
   awayMs: 60_000,
   /** A race is over after the time it takes at this speed, m/s, and a little more. */
@@ -99,6 +105,9 @@ interface Racer {
   /** The gate to pass next. */
   gate: number;
   passed: number;
+  /** When they last got on towards the next gate, and how near to it they have been, m. */
+  since: number;
+  best: number;
   /** Where and when last looked at. */
   x: number;
   z: number;
@@ -116,7 +125,6 @@ interface Race {
   startAt: number;
   gridAt: number;
   endAt: number;
-  entrants: number;
   finished: number;
   racers: Racer[];
   news: number;
@@ -166,6 +174,7 @@ export function raceFeature(rules: Partial<typeof RULES> = {}, url = process.env
 
   const racerOf = (r: Race | undefined, account: string) => r?.racers.find((c) => c.account === account && !c.out);
   const tell = (c: Racer, news: RaceNews) => void (c.player && ctx.say(c.id, news));
+  const apart = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
   const refuse = (p: Player, code: string) =>
     void ctx.say(p.body.id, { type: 'play', events: [{ type: 'refused', code }] });
   /** In a car of one's own, near enough the start. */
@@ -179,6 +188,19 @@ export function raceFeature(rules: Partial<typeof RULES> = {}, url = process.env
   function resume(r: Race, c: Racer) {
     const g = r.track.gates[(c.gate + r.track.gates.length - 1) % r.track.gates.length]!;
     return c.passed ? { x: g.x, y: g.y, z: g.z, yaw: g.heading } : slotPlace(r.track, c.slot);
+  }
+
+  /** No farther from where they go on from than the next gate is, and a little more. */
+  const onCourse = (r: Race, c: Racer, at: { x: number; z: number }) => {
+    const from = resume(r, c);
+    return apart(at, from) <= apart(r.track.gates[c.gate]!, from) + o.near;
+  };
+
+  function inRace(account: string) {
+    const r = racing.get(account);
+    const c = racerOf(r, account);
+    if (!r || !c || r.state === 'open') return false;
+    return ctx.now() - c.since <= o.stall && onCourse(r, c, c);
   }
 
   function lobby(r: Race) {
@@ -239,7 +261,6 @@ export function raceFeature(rules: Partial<typeof RULES> = {}, url = process.env
         startAt: now + o.lobbyMs,
         gridAt: 0,
         endAt: 0,
-        entrants: 0,
         finished: 0,
         racers: [],
         news: 0,
@@ -256,6 +277,8 @@ export function raceFeature(rules: Partial<typeof RULES> = {}, url = process.env
       lap: 1,
       gate: 1,
       passed: 0,
+      since: 0,
+      best: Infinity,
       x: b.x,
       z: b.z,
       t: now,
@@ -272,13 +295,13 @@ export function raceFeature(rules: Partial<typeof RULES> = {}, url = process.env
     if (!r.racers.length) return;
     r.state = 'grid';
     r.gridAt = now;
-    r.entrants = r.racers.length;
     r.endAt = r.startAt + (length(r.track) / o.slowest) * 1000 + o.spareMs;
     for (const [slot, c] of r.racers.entries()) {
       c.slot = slot;
       const at = slotPlace(r.track, slot);
       if (c.player) ctx.world.put(c.player.body, at);
       [c.x, c.z, c.t] = [at.x, at.z, r.startAt];
+      c.since = r.startAt;
       gridWord(r, c);
     }
   }
@@ -299,6 +322,8 @@ export function raceFeature(rules: Partial<typeof RULES> = {}, url = process.env
 
   function pass(r: Race, c: Racer, at: number) {
     c.passed++;
+    c.since = at;
+    c.best = Infinity;
     r.changed = true;
     const n = r.track.gates.length;
     const lapDone = c.gate === (r.track.kind === 'circuit' ? 0 : n - 1);
@@ -325,7 +350,7 @@ export function raceFeature(rules: Partial<typeof RULES> = {}, url = process.env
       track: r.track.code,
       ms: c.ms,
       place,
-      entrants: r.entrants,
+      entrants: r.racers.filter((q) => q.passed > 0).length,
     };
     for (const f of listeners) {
       try {
@@ -359,6 +384,8 @@ export function raceFeature(rules: Partial<typeof RULES> = {}, url = process.env
       pass(r, c, c.t + k * (now - c.t));
     }
     [c.x, c.z, c.t] = [b.x, b.z, now];
+    const left = apart(r.track.gates[c.gate]!, c);
+    if (left <= c.best - o.gain) [c.best, c.since] = [left, now];
   }
 
   function end(r: Race) {
@@ -413,13 +440,15 @@ export function raceFeature(rules: Partial<typeof RULES> = {}, url = process.env
         add(list) {
           for (const t of list) {
             const whole = Number.isInteger(t.laps) && t.laps >= 1;
-            if (t.code.length > 40 || t.gates.length < 2 || !whole || t.gates.some((g) => !(g.width > 0)))
+            // a sprint of two gates is a start and a finish: nobody would have passed one when the winner is told of
+            const few = t.gates.length < (t.kind === 'sprint' ? 3 : 2);
+            if (t.code.length > 40 || few || !whole || t.gates.some((g) => !(g.width > 0)))
               throw new Error(`not a track: ${t.code}`);
             tracks.set(t.code, t);
           }
         },
         onFinish: (f) => void listeners.push(f),
-        racing: (account) => (racing.get(account)?.state ?? 'open') !== 'open',
+        racing: inRace,
       });
     },
     async spawn(who) {
@@ -435,7 +464,13 @@ export function raceFeature(rules: Partial<typeof RULES> = {}, url = process.env
       if (!r || !c) return;
       // whatever else said where to appear (a friend's link), a racer goes on from where the race has them
       const at = resume(r, c);
-      if (r.state !== 'open' && Math.hypot(p.body.x - at.x, p.body.z - at.z) > o.stray) ctx.world.put(p.body, at);
+      if (r.state !== 'open' && Math.hypot(p.body.x - at.x, p.body.z - at.z) > o.stray) {
+        ctx.world.put(p.body, at);
+        // put back: getting on counts from there
+        c.best = apart(r.track.gates[c.gate]!, at);
+      }
+      // the time the line was down is not time they stood still
+      if (!c.player) c.since += ctx.now() - c.gone;
       // also when the old line is still up: the new one takes the race over
       Object.assign(c, { player: p, id: p.body.id, x: p.body.x, z: p.body.z, t: Math.max(ctx.now(), r.startAt) });
       r.changed = true;
@@ -449,10 +484,7 @@ export function raceFeature(rules: Partial<typeof RULES> = {}, url = process.env
       if (!r || !c || c.player !== p) return;
       if (r.state === 'open') return quit(r, c);
       // from far off the course a lost line would be a quick way back: there is none from there
-      const at = resume(r, c);
-      const next = r.track.gates[c.gate]!;
-      if (Math.hypot(p.body.x - at.x, p.body.z - at.z) > Math.hypot(next.x - at.x, next.z - at.z) + o.near)
-        return out(r, c, 'left');
+      if (!onCourse(r, c, p.body)) return out(r, c, 'left');
       c.player = undefined;
       c.gone = ctx.now();
     },
