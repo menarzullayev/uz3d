@@ -1,5 +1,4 @@
 // Draws the pedestrians near the camera, and the zebra crossings they use.
-
 import * as THREE from 'three';
 // The same code the game server runs: who is where follows from the time alone.
 import {

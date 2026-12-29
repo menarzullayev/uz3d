@@ -5,7 +5,6 @@
 // get out of the way of every car and player (`giveWay`), and no gesture is made beside them.
 // The same people come to art's props where the city has them (world/stands.ts): sellers at stalls, men over tea on a
 // tapchan, somebody at a cash machine now and then, children by a playground.
-
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tashkentHour } from '../../../game/src/life/walkers.ts';

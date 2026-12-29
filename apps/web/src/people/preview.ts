@@ -7,7 +7,6 @@
 //   ?show=game     the car and the person on foot; hold(code, seconds) holds a key down that long, frame by frame
 //   ?show=street   the city's walkers with these bodies, as they look in the game
 //   ?tier=low|mid|high, ?people=0 to see what the city costs without them, ?frames=240 to measure.
-
 import * as THREE from 'three';
 import { createCtx } from '../engine/feature.ts';
 import { chooseTier, createStage } from '../engine/stage.ts';
