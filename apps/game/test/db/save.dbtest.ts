@@ -201,6 +201,52 @@ test('what fines took today comes back, so that a restarted server keeps the day
   await saves.close();
 });
 
+test('the day’s tasks come back as they stand, count nothing twice, and a reached mahalla stays reached', async () => {
+  const [a, b] = [await account(), await account()];
+  const saves = await openSaves(url, file('daily'));
+  const day = tashkentDay(Date.now());
+  const tasks = (done: number, paid: boolean) => [
+    { slot: 0, code: 'ride', done: 1, paid: false },
+    { slot: 2, code: 'mahalla-jobs', done, paid },
+  ];
+  const put = (player: string, done: number, paid: boolean, mahalla = '3:4', of = day) =>
+    saves.store({ player, rows: [], daily: { day: of, mahalla, tasks: tasks(done, paid) } } as Change);
+  const daily = async (of: string) => ((await saves.load(of)) as { daily?: unknown }).daily;
+  assert.equal(await daily(a), undefined);
+  put(a, 3, false);
+  put(a, 3, false);
+  put(a, 2, false); // an older one, written late
+  put(b, 1, true);
+  put(b, 1, false, '9:9'); // paid stays paid, and the day's mahalla stays the first
+  put(a, 9, false, '3:4', day - 1); // yesterday's does not come back today
+  // a prize for a task of one's own closes nothing of the mahalla's
+  saves.store({
+    player: await account(),
+    rows: [],
+    daily: { day, mahalla: '7:7', tasks: [{ slot: 0, code: 'ride', done: 1, paid: true }] },
+  } as Change);
+  assert.deepEqual(await daily(a), { day, mahalla: '3:4', tasks: tasks(3, false) });
+  assert.deepEqual(await daily(b), { day, mahalla: '3:4', tasks: tasks(1, true) });
+  const carried = { day, totals: { '3:4': 4, '7:7': 0 }, players: { '3:4': 2, '7:7': 1 }, closed: ['3:4'] };
+  assert.deepEqual(await saves.dailyTotals(), carried);
+  // the one who was paid is erased: the mahalla's task does not open again
+  await db.query('delete from game.daily_task where player_id = (select id from game.player where account_id = $1)', [
+    b,
+  ]);
+  assert.deepEqual(await saves.dailyTotals(), {
+    ...carried,
+    totals: { '3:4': 3, '7:7': 0 },
+    players: { '3:4': 1, '7:7': 1 },
+  });
+  // money with the tasks is paid once, however often the change is written
+  const prize = { ...paid(a, `daily:${a}`, 6_000), daily: { day, mahalla: '3:4', tasks: tasks(4, false) } } as Change;
+  saves.store(prize);
+  saves.store(prize);
+  assert.equal((await saves.load(a))?.balance, 6_000);
+  assert.deepEqual(await daily(a), { day, mahalla: '3:4', tasks: tasks(4, false) });
+  await saves.close();
+});
+
 test('a half written line and an entry the database refuses do not stop the rest', async () => {
   const a = await account();
   const overdraft: Change = {
