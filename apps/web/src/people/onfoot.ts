@@ -13,7 +13,7 @@ import type {} from '../world/index.ts';
 import type { Crowd, Person } from './crowd.ts';
 import { type Box, city, doorSpot, FOOT, type Keys, reachable, walk, walker } from './foot.ts';
 import type { Ground } from './ground.ts';
-import { type Kind, lookFor, WARDROBE, winterAt } from './looks.ts';
+import { guestLook, type Kind, lookFor, WARDROBE, winterAt } from './looks.ts';
 import { GESTURES } from './motion.ts';
 import { doorAt, type Place, placeAt, REACH, solidsOf } from './places.ts';
 
@@ -34,6 +34,8 @@ const KEYS: Record<string, keyof Keys> = {
 const PADS: Record<string, keyof Keys> = { w: 'forward', s: 'back', a: 'left', d: 'right', ' ': 'jump' };
 
 const LOOK_KEY = 'uz3d.look';
+/** Stands for the player's number where there is no server to give one. */
+const GUEST_KEY = 'uz3d.guest';
 /** From a bus door, m: a little less than the server allows. */
 const DOOR_REACH = 3;
 /** Both indicators: a bus standing with its doors open. */
@@ -65,10 +67,17 @@ export function startOnFoot(
   const fleet = ctx.use('fleet');
   const cars = ctx.use('solidCars');
   const winter = winterAt(ctx.params.get('season'), Date.now());
-  // What was worn last time, or what suits the season. ?me=worker wins over both.
+  // What was chosen last time, else the ready set of the player's number. ?me=worker wins over both.
   const asked = (ctx.params.get('me') ?? read(LOOK_KEY)) as Kind | null;
-  let kind: Kind = asked && WARDROBE.includes(asked) ? asked : winter ? 'man-winter' : 'man';
-  let look = lookFor(1, kind, winter);
+  let kind: Kind | undefined = asked && WARDROBE.includes(asked) ? asked : undefined;
+  let kept = Number(read(GUEST_KEY) ?? Number.NaN);
+  if (!Number.isInteger(kept) || kept < 0) {
+    kept = Math.floor(Math.random() * 1e6);
+    write(GUEST_KEY, String(kept));
+  }
+  // Others see the set of the server's number too.
+  const dress = () => (kind ? lookFor(1, kind, winter) : guestLook(ctx.find('link')?.id ?? kept, winter));
+  let look = dress();
 
   /** The car where it was left: meanwhile the `player` service is the person. */
   const car = { x: 0, y: 0, z: 0, yaw: 0 };
@@ -184,11 +193,11 @@ export function startOnFoot(
   ctx.on('ready', names);
   function change() {
     if (state !== 'foot' || !me) return;
-    kind = WARDROBE[(WARDROBE.indexOf(kind) + 1) % WARDROBE.length];
+    kind = WARDROBE[(WARDROBE.indexOf(kind as Kind) + 1) % WARDROBE.length];
     write(LOOK_KEY, kind);
-    look = lookFor(1, kind, winter);
+    look = dress();
     crowd.remove(me);
-    me = crowd.add(look, { position: me.position, yaw: me.yaw, speed: me.speed });
+    me = crowd.add(look, { hero: true, position: me.position, yaw: me.yaw, speed: me.speed });
   }
   clothes.onclick = () => {
     change();
@@ -363,7 +372,7 @@ export function startOnFoot(
   }
   function alight([x, y, z, yaw] = [ride.x, ride.y, ride.z, ride.yaw]) {
     w = walker(x, solids.floor(x, z, y), z, yaw);
-    me = crowd.add(look, { position: new THREE.Vector3(w.x, w.y, w.z), yaw: w.yaw });
+    me = crowd.add(look, { hero: true, position: new THREE.Vector3(w.x, w.y, w.z), yaw: w.yaw });
     state = 'foot';
     cut = true;
     report();
@@ -380,6 +389,7 @@ export function startOnFoot(
 
   // The server's word: with `onFoot` the place is the person's, without it the car's (and drive.ts puts it there).
   ctx.on('net:place', (place) => {
+    look = dress(); // by now the server has said the player's number; whoever is already standing keeps their clothes
     if (!place.onFoot) {
       if (state !== 'car') seat();
       return;
@@ -391,7 +401,7 @@ export function startOnFoot(
     const found = placeAt(places, place.x, place.y, place.z);
     setInside(found && { place: found, solids: solidsOf(found, place.y) });
     if (me) me.action = undefined;
-    else me = crowd.add(look, { position: new THREE.Vector3(w.x, w.y, w.z), yaw: w.yaw });
+    else me = crowd.add(look, { hero: true, position: new THREE.Vector3(w.x, w.y, w.z), yaw: w.yaw });
     state = 'foot';
     report();
     show();
@@ -413,7 +423,7 @@ export function startOnFoot(
       leave();
       w = walker(spot.x, solids.floor(spot.x, spot.z, player.position.y), spot.z, spot.yaw);
       // Added seated, then told to get up.
-      me = crowd.add(look, { position: new THREE.Vector3(w.x, w.y, w.z), yaw: w.yaw, action: 'drive' });
+      me = crowd.add(look, { hero: true, position: new THREE.Vector3(w.x, w.y, w.z), yaw: w.yaw, action: 'drive' });
       me.action = undefined;
       wait = crowd.seconds(look.body, 'getout');
       state = 'leaving';
