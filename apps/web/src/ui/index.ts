@@ -263,6 +263,9 @@ const ui: Feature = {
             ctx.find('account') && ctx.find('link')?.state === 'in' ? () => near() : undefined,
             front,
             ctx.find('fx'),
+            ctx.find('director') &&
+              ctx.find('player') &&
+              (() => void import('./photo.ts').then((m) => m.openPhoto(ctx, lang))),
           ),
       );
     const button = document.getElementById('menu')!;

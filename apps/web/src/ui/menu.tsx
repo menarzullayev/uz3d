@@ -54,11 +54,13 @@ interface MenuProps {
   /** Back to the main menu; not there when the menu is opened from it. */
   home: (() => void) | undefined;
   onClose(): void;
+  /** The photographer; not there before the city is. */
+  photo: (() => void) | undefined;
   /** The effects' switches; not there before the city is. */
   fx: Pick<FxService, 'on' | 'set'> | undefined;
 }
 
-function Menu({ lang, sound, account, near, onFoot, home, onClose, fx }: MenuProps) {
+function Menu({ lang, sound, account, near, onFoot, home, onClose, fx, photo }: MenuProps) {
   const t = (key: Key) => translate(lang, key);
   // the city, the car and every text are built at start: a new choice is a new start
   const restart = (name: 'lang' | 'tier', value: string) => {
@@ -140,6 +142,7 @@ function Menu({ lang, sound, account, near, onFoot, home, onClose, fx }: MenuPro
       <div className="uz-actions">
         {(
           [
+            [photo, 'photo.title'],
             [account, 'account.title'],
             [near, 'near.title'],
           ] as const
@@ -219,8 +222,19 @@ export function openMenu(
   near?: () => void,
   home?: () => void,
   fx?: MenuProps['fx'],
+  photo?: () => void,
 ): void {
   show((close) => (
-    <Menu lang={lang} sound={sound} account={account} near={near} onFoot={onFoot} home={home} fx={fx} onClose={close} />
+    <Menu
+      lang={lang}
+      sound={sound}
+      account={account}
+      near={near}
+      onFoot={onFoot}
+      home={home}
+      fx={fx}
+      photo={photo}
+      onClose={close}
+    />
   ));
 }
