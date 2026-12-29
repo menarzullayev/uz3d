@@ -95,8 +95,8 @@ export interface Saved {
   done?: JobKind[];
   /** social.friendship: who this player is friends with. */
   friends?: string[];
-  /** game.wallet_entry: soums fines took today, by Tashkent's day. */
-  fined?: number;
+  /** game.wallet_entry: soums fines had taken on the Tashkent day of `at`, the time they were summed (ms). */
+  fined?: { amount: number; at: number };
   /** game.inventory: colours owned, and game.loot_opening: this month's boxes. */
   items?: string[];
   openings?: Opening[];
@@ -691,7 +691,7 @@ export function createPlay(o: PlayOptions) {
     join(id: number, player: string, car: Car, saved?: Saved): boolean {
       if (seats.has(id) || book.balances.has(player)) return false;
       openWallet(book, player, saved?.balance);
-      fines.carry(player, saved?.fined ?? 0);
+      if (saved?.fined) fines.carry(player, saved.fined);
       const album = newAlbum(saved?.album);
       const progress = saved?.progress ?? newProgress();
       const guest = !!saved?.guest;

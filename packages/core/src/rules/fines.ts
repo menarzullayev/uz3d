@@ -33,8 +33,7 @@ export const FINES = {
 } as const;
 
 export function createFines(book: Book) {
-  /** `day` unset: carried in from the store, and counts for the day of the next offence. */
-  const records = new Map<string, { day?: number; paid: number; last: Partial<Record<FineKind, number>> }>();
+  const records = new Map<string, { day: number; paid: number; last: Partial<Record<FineKind, number>> }>();
   /**
    * Nothing when there is nothing to say: not the driver's doing, a trifle, or the same offence as a moment ago.
    * `amount` 0 when nothing is taken, with `hint` when that is because the player is new.
@@ -43,7 +42,6 @@ export function createFines(book: Book) {
     if (pushed || (kind === 'speed' && !(limit && speed > limit * (1 + FINES.over)))) return;
     const day = tashkentDay(now);
     let record = records.get(player);
-    if (record) record.day ??= day;
     if (record?.day !== day) records.set(player, (record = { day, paid: 0, last: record?.last ?? {} }));
     if (now - (record.last[kind] ?? Number.NEGATIVE_INFINITY) < FINES.againMs) return;
     record.last[kind] = now;
@@ -56,9 +54,13 @@ export function createFines(book: Book) {
     return { amount, rows: posted.rows.filter((r) => !isWorld(r.account)) };
   };
   return Object.assign(fine, {
-    /** What the store says fines took today, so that a restarted server does not open the day's cap again. */
-    carry(player: string, paid: number) {
-      if (paid > 0 && !records.has(player)) records.set(player, { paid, last: {} });
+    /**
+     * What the store says fines had taken on the day of `at`, so that a restarted server does not open the day's cap
+     * again. What is already counted here stands.
+     */
+    carry(player: string, { amount, at }: { amount: number; at: number }) {
+      const day = tashkentDay(at);
+      if (amount > 0 && records.get(player)?.day !== day) records.set(player, { day, paid: amount, last: {} });
     },
   });
 }
