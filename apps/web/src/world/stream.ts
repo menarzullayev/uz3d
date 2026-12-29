@@ -1,5 +1,5 @@
 // Streams the tiles of the city around the camera and provides what driving needs from the logic files.
-import { drawPath, type Layer, type TileId, tileBounds, tileKey } from '@uz3d/core';
+import { drawPath, type Layer, TILE, type TileId, tileBounds, tileKey } from '@uz3d/core';
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -214,8 +214,19 @@ export async function startStreaming(ctx: Ctx) {
   if (!ctx.find('settleLater')) await settle(0, 0);
   const city = startWorld(await start);
   city.settled = async (x, z) => {
-    // Once frames are drawn the camera is the player's: the tiles round it come by themselves.
-    if (!starting) return;
+    if (!starting) {
+      // Once frames are drawn the camera is the player's and the tiles round it come by themselves: only a wait.
+      const [n, ix, iz] = [Math.ceil(NEAR / TILE), Math.floor(x / TILE), Math.floor(z / TILE)];
+      const near: TileId[] = [];
+      for (let i = -n; i <= n; i++)
+        for (let j = -n; j <= n; j++) {
+          const t = { level: 0, ix: ix + i, iz: iz + j };
+          if (distance(t, x, z) < NEAR && exists(t)) near.push(t);
+        }
+      while (near.some((t) => !loaded.has(tileKey(t)) && !resting(tileKey(t))))
+        await new Promise((next) => setTimeout(next, 100));
+      return;
+    }
     await settle(x, z);
     city.stats.tiles = loaded.size;
   };

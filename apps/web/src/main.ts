@@ -1,4 +1,5 @@
 import { inOrder } from '@uz3d/core';
+import { createArrival } from './engine/arrival.ts';
 import { createClock } from './engine/clock.ts';
 import { createCtx, createFrames, type Feature, startAll } from './engine/feature.ts';
 import { createPace } from './engine/pace.ts';
@@ -23,7 +24,9 @@ try {
   const stage = createStage(document.getElementById('view') as HTMLCanvasElement, chooseTier(params));
   const ctx = createCtx(stage, params);
   const clock = createClock(ctx);
+  const arrival = createArrival(ctx, wait);
   const started = await startAll(features, ctx);
+  await arrival.first();
   clock.listen();
   ctx.emit('ready', undefined);
   wait.hidden = true;
