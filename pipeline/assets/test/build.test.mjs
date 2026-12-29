@@ -14,6 +14,9 @@ import { Box3, Vector3 } from 'three';
 import { kit } from '../kit.mjs';
 import { buildAsset, limits, loadSpecs } from '../lib.mjs';
 import instrument from '../make/instrument.mjs';
+import kazan from '../make/kazan.mjs';
+import varrak from '../make/varrak.mjs';
+import weddingGate from '../make/wedding-gate.mjs';
 import { builder } from '../plants.mjs';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uz3d-assets-'));
@@ -485,4 +488,27 @@ test('polished brass shines on a computer and is matte on the phone, which has n
   assert.deepEqual(await metal('high', 0), [0, 1]);
   assert.deepEqual(await metal('low', 0), [0, 0]);
   assert.deepEqual(await metal('high', 1), [0]);
+});
+
+test("the wedding's gate leaves the couple's way open, and the kazan's sumalak is where the paddle reaches", () => {
+  const boxes = (maker, level) => {
+    const k = kit();
+    maker(k, level);
+    return k.parts;
+  };
+  for (const level of [0, 1]) {
+    for (const b of boxes(weddingGate, level))
+      if (b.min.y < 2.4) assert.ok(b.min.x > 1.4 || b.max.x < -1.4, `level ${level}: something at x ${b.min.x}`);
+    const pot = boxes(kazan, level);
+    assert.ok(
+      pot.some((b) => Math.abs(b.max.y - 0.72) < 0.01),
+      'the rim',
+    );
+    assert.ok(
+      pot.some((b) => b.min.y === b.max.y && Math.abs(b.max.y - 0.62) < 0.001),
+      'the face of the sumalak',
+    );
+    const kite = boxes(varrak, level).reduce((all, b) => all.union(b), new Box3());
+    assert.ok(kite.max.y > 0.5 && kite.min.y < -1.5 && kite.max.z < 0.05, 'a flat sail over a long tail');
+  }
 });

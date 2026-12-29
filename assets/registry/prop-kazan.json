@@ -1,0 +1,61 @@
+{
+  "code": "prop-kazan",
+  "kind": "prop",
+  "name": {
+    "uz": "Qozon va öçoq",
+    "ru": "Казан на очаге",
+    "en": "Kazan on an ochoq"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-kazan/low-0.glb",
+        "bytes": 12880,
+        "sha256": "31de74584d07c0c9563b25159229e3d6f7eb0b3c9748501a4bd9b44952f41fa4",
+        "triangles": 1138
+      },
+      {
+        "path": "props/prop-kazan/low-1.glb",
+        "bytes": 4616,
+        "sha256": "efb6be824824de4dfdbd2a8697c8f1ee68d0acca60370a522b5b20160fe8533f",
+        "triangles": 238
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-kazan/low-0.glb",
+        "bytes": 12880,
+        "sha256": "31de74584d07c0c9563b25159229e3d6f7eb0b3c9748501a4bd9b44952f41fa4",
+        "triangles": 1138
+      },
+      {
+        "path": "props/prop-kazan/low-1.glb",
+        "bytes": 4616,
+        "sha256": "efb6be824824de4dfdbd2a8697c8f1ee68d0acca60370a522b5b20160fe8533f",
+        "triangles": 238
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-kazan/low-0.glb",
+        "bytes": 12880,
+        "sha256": "31de74584d07c0c9563b25159229e3d6f7eb0b3c9748501a4bd9b44952f41fa4",
+        "triangles": 1138
+      },
+      {
+        "path": "props/prop-kazan/low-1.glb",
+        "bytes": 4616,
+        "sha256": "efb6be824824de4dfdbd2a8697c8f1ee68d0acca60370a522b5b20160fe8533f",
+        "triangles": 238
+      }
+    ]
+  },
+  "size": [1.34, 1.919, 0.72],
+  "source": [
+    {
+      "title": "Kazan on an ochoq (own model, pipeline/assets/make/kazan.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-29"
+    }
+  ]
+}

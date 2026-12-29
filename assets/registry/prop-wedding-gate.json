@@ -1,0 +1,61 @@
+{
+  "code": "prop-wedding-gate",
+  "kind": "prop",
+  "name": {
+    "uz": "Töy darvozasi",
+    "ru": "Свадебная арка",
+    "en": "Wedding gate"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "props/prop-wedding-gate/low-0.glb",
+        "bytes": 62072,
+        "sha256": "3c35b81bbc0afd409b78438d11382863bc0c5ccc0ba42edfa5665ee406952026",
+        "triangles": 2888
+      },
+      {
+        "path": "props/prop-wedding-gate/low-1.glb",
+        "bytes": 9460,
+        "sha256": "995ad4ec9acabe1678ec153a7446eecc2ec14206f3e2177cddcb6695061e3c32",
+        "triangles": 536
+      }
+    ],
+    "mid": [
+      {
+        "path": "props/prop-wedding-gate/low-0.glb",
+        "bytes": 62072,
+        "sha256": "3c35b81bbc0afd409b78438d11382863bc0c5ccc0ba42edfa5665ee406952026",
+        "triangles": 2888
+      },
+      {
+        "path": "props/prop-wedding-gate/low-1.glb",
+        "bytes": 9460,
+        "sha256": "995ad4ec9acabe1678ec153a7446eecc2ec14206f3e2177cddcb6695061e3c32",
+        "triangles": 536
+      }
+    ],
+    "high": [
+      {
+        "path": "props/prop-wedding-gate/low-0.glb",
+        "bytes": 62072,
+        "sha256": "3c35b81bbc0afd409b78438d11382863bc0c5ccc0ba42edfa5665ee406952026",
+        "triangles": 2888
+      },
+      {
+        "path": "props/prop-wedding-gate/low-1.glb",
+        "bytes": 9460,
+        "sha256": "995ad4ec9acabe1678ec153a7446eecc2ec14206f3e2177cddcb6695061e3c32",
+        "triangles": 536
+      }
+    ]
+  },
+  "size": [0.601, 5.8, 5.08],
+  "source": [
+    {
+      "title": "Wedding gate (own model, pipeline/assets/make/wedding-gate.mjs)",
+      "author": "uz3d",
+      "date": "2026-12-29"
+    }
+  ]
+}
