@@ -83,6 +83,11 @@ test('a player put across the city later sees the loading screen until the groun
   p.wait.hidden = true; // as main.ts does
   p.go(95, -92);
   assert.equal(p.wait.hidden, true);
+  const scene = { phase: 'asking' };
+  p.ctx.provide('scene', scene as never);
+  p.go(3700, 1800);
+  assert.equal(p.wait.hidden, true, 'not in the middle of the first scene');
+  scene.phase = 'driving';
   p.go(-3700, -1800);
   assert.equal(p.wait.hidden, false);
   p.draw();

@@ -3,7 +3,8 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { createDirector } from '../../src/engine/director.ts';
 import { createCtx } from '../../src/engine/feature.ts';
-import scene, { BOARDING, createScene, FLYING, type Phase } from '../../src/scene/index.ts';
+import scene, { BOARDING, createScene, FLYING, HERO, type Phase } from '../../src/scene/index.ts';
+import { createLean } from '../../src/scene/lean.ts';
 import { frame, hourOf, isPlace, PLACES, placeOf, SUNSET } from '../../src/scene/places.ts';
 
 test('every place shows the whole car and what it is known by, on a wide screen and on a phone', () => {
@@ -48,8 +49,9 @@ test('the phases go forward only, each is told once, and without a place there i
   assert.equal(none.phase, 'driving');
 });
 
+Object.assign(globalThis, { innerWidth: 200, innerHeight: 100 });
 /** The feature with everything it leans on, and the page's listeners, counted. */
-function started(address: string) {
+async function started(address: string, { hero = true, calm = false, over = false } = {}) {
   const heard = new Map<string, Set<(e: unknown) => void>>();
   const page = globalThis as unknown as Record<string, unknown>;
   page.addEventListener = (kind: string, f: () => void) => heard.set(kind, (heard.get(kind) ?? new Set()).add(f));
@@ -58,11 +60,16 @@ function started(address: string) {
   const ctx = createCtx({ camera } as never, new URLSearchParams(address));
   const director = createDirector(camera, { classList: { add() {}, remove() {} } as never });
   ctx.provide('director', director);
+  ctx.provide('fx', { calm, on: () => !calm } as never);
   const [told, placed]: [Phase[], unknown[]] = [[], []];
   ctx.on('scene:phase', ({ phase }) => told.push(phase));
   ctx.on('net:place', (p) => placed.push(p));
   scene.start(ctx);
+  if (over) ctx.use('scene').go('driving');
   ctx.emit('ready', undefined);
+  if (hero) ctx.emit('hero:ready', undefined);
+  await 0;
+  await 0;
   const listening = () => [...heard.values()].reduce((n, set) => n + set.size, 0);
   const press = (inDialog = false) => {
     for (const f of heard.get('pointerdown') ?? []) f({ target: { closest: () => (inDialog ? {} : null) } });
@@ -74,24 +81,24 @@ function started(address: string) {
       director.frame(0.05);
     }
   };
-  return { ctx, camera, director, told, placed, listening, press, run };
+  return { ctx, heard, camera, director, told, placed, listening, press, run };
 }
 
-test('the car is put at the place once there is a line, and nothing that comes late is waited for', () => {
+test('the car is put at the place once there is a line and all who will listen to it, late ones left out', () => {
   // The listeners of `net:place` ask for the line; `startAll` refuses to start a game that waits for a late feature.
-  assert.deepEqual(scene.after, ['net']);
+  assert.deepEqual(scene.after, ['net', 'ui']);
 });
 
-test('a visit without a scene is left alone', () => {
+test('a visit without a scene is left alone', async () => {
   for (const address of ['', '?scene=nowhere']) {
-    const s = started(address);
+    const s = await started(address);
     assert.deepEqual([s.told, s.placed, s.listening(), s.director.busy], [[], [], 0, false]);
     assert.equal(s.ctx.use('scene').phase, 'driving');
   }
 });
 
-test('a press takes the scene from the living picture to the wheel, and everything is given back', () => {
-  const s = started('?scene=tower&debug');
+test('a press takes the scene from the living picture to the wheel, and everything is given back', async () => {
+  const s = await started('?scene=tower&debug');
   assert.equal(s.placed.length, 1);
   s.run(0.05);
   const still = frame(PLACES.tower, 0, 16 / 9).eye;
@@ -112,8 +119,8 @@ test('a press takes the scene from the living picture to the wheel, and everythi
   assert.deepEqual([s.listening(), s.director.busy, s.camera.position.toArray()], [0, false, [1, 2, 3]]);
 });
 
-test('for a visitor a press alone does not board: the page asks first', () => {
-  const s = started('?scene=tower');
+test('for a visitor a press alone does not board: the page asks first', async () => {
+  const s = await started('?scene=tower');
   s.press();
   s.run(BOARDING);
   assert.deepEqual(s.told, ['living']);
@@ -133,8 +140,13 @@ test('the hour goes from sunset forward to the city, over midnight too', () => {
   }
 });
 
-test('whoever takes the camera ends the scene', () => {
-  const s = started('?scene=chorsu');
+test('a scene that was ended before it was seen takes no camera', async () => {
+  const s = await started('?scene=tower', { over: true });
+  assert.deepEqual([s.told, s.listening(), s.director.busy], [['driving'], 0, false]);
+});
+
+test('whoever takes the camera ends the scene', async () => {
+  const s = await started('?scene=chorsu');
   s.director.take(() => true);
   assert.deepEqual([s.told, s.listening()], [['living', 'driving'], 0]);
 });
@@ -143,4 +155,124 @@ test('visits go round the places', () => {
   assert.equal(new Set([0, 1, 2].map(placeOf)).size, 3);
   assert.equal(placeOf(3), placeOf(0));
   assert.ok(isPlace('tower') && !isPlace('toString') && !isPlace(null));
+});
+
+test('the picture stays still until the hero is by the car, but not for ever', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const s = await started('?scene=tower', { hero: false });
+  const first = frame(PLACES.tower, 0, 16 / 9).eye;
+  for (const f of s.heard.get('pointermove') ?? []) f({ pointerType: 'mouse', clientX: 1, clientY: 1 });
+  s.run(5);
+  assert.deepEqual([s.told, s.camera.position.toArray()], [[], first.toArray()], 'the frame of the picture itself');
+  s.ctx.emit('hero:ready', undefined);
+  await 0;
+  await 0;
+  assert.deepEqual(s.told, ['living']);
+
+  const alone = await started('?scene=tower', { hero: false });
+  t.mock.timers.tick(HERO - 1);
+  await 0;
+  await 0;
+  assert.deepEqual(alone.told, []);
+  t.mock.timers.tick(1);
+  await 0;
+  await 0;
+  assert.deepEqual(alone.told, ['living']);
+});
+
+const { x, z } = PLACES.tower.car;
+const soon = () => new Promise((next) => setTimeout(next, 5));
+
+test('where the server has the car as the scene shows it, nothing is moved; once one drives, everything is', async () => {
+  const s = await started('?scene=tower&debug');
+  const put: string[] = [];
+  assert.equal(
+    s.ctx.use('scene').arrive({ x: x + 1, z }, () => put.push('same')),
+    false,
+  );
+  s.press();
+  s.run(BOARDING + FLYING + 0.5);
+  await soon();
+  assert.equal(put.length, 0);
+  assert.equal(
+    s.ctx.use('scene').arrive({ x: 0, z: 0 }, () => put.push('driving')),
+    false,
+  );
+  assert.deepEqual(put, ['driving']);
+  const none = await started('');
+  assert.equal(
+    none.ctx.use('scene').arrive({ x, z }, () => put.push('no scene')),
+    false,
+  );
+  assert.deepEqual(put, ['driving', 'no scene']);
+});
+
+test('whoever has another place gets in, and is put there behind the shut curtain, which opens on drawn ground', async () => {
+  const s = await started('?scene=tower&debug');
+  const order: string[] = [];
+  const tell = (what: string) => async () => void order.push(`${what} ${s.ctx.use('scene').phase}`);
+  s.ctx.provide('tiles' as never, { shut: tell('shut'), open: tell('open') } as never);
+  s.ctx.provide('world', { settled: async (...at: number[]) => void order.push(`ground ${at}`) } as never);
+  s.press();
+  assert.equal(s.ctx.use('scene').arrive({ x: 90, z: -90 }, tell('put')), true);
+  await soon();
+  assert.deepEqual(order, [], 'the hero gets in first');
+  s.run(BOARDING + 0.2);
+  await soon();
+  assert.deepEqual(order, ['shut flying', 'put flying', 'ground 90,-90', 'open driving']);
+  s.run(0.1);
+  assert.equal(s.director.busy, false, "the camera is the car's again");
+});
+
+test('without a curtain the loading screen hides the way: the scene is over before the car is moved', async () => {
+  const s = await started('?scene=tower&debug');
+  const seen: Phase[] = [];
+  s.press();
+  s.ctx.use('scene').arrive({ x: 90, z: -90 }, () => seen.push(s.ctx.use('scene').phase));
+  s.run(BOARDING + 0.2);
+  await soon();
+  assert.deepEqual(seen, ['driving']);
+});
+
+test('who asked for less motion gets a camera that stands, and a short way home', async () => {
+  const s = await started('?scene=tower&debug', { calm: true });
+  s.run(4);
+  assert.deepEqual(s.camera.position.toArray(), frame(PLACES.tower, 0, 16 / 9).eye.toArray());
+  s.press();
+  s.run(BOARDING + 2);
+  assert.equal(s.told.at(-1), 'driving');
+});
+
+test('the camera leans after the pointer and the tilted phone, and lets go of both', () => {
+  const heard = new Map<string, (e: unknown) => void>();
+  const page = globalThis as unknown as Record<string, unknown>;
+  page.addEventListener = (kind: string, f: () => void) => heard.set(kind, f);
+  page.removeEventListener = (kind: string) => heard.delete(kind);
+  let on = true;
+  const lean = createLean(() => on);
+  /** Where the eye comes to stand: it looks along -z, so the right hand is +x. */
+  const settled = () => {
+    let eye = new THREE.Vector3();
+    for (let i = 0; i < 100; i++) lean.move((eye = new THREE.Vector3()), new THREE.Vector3(0, 0, -50), 0.05);
+    return eye.toArray().map((v) => Math.round(v * 100) / 100 + 0);
+  };
+  assert.deepEqual(settled(), [0, 0, 0]);
+  heard.get('pointermove')!({ pointerType: 'mouse', clientX: 200, clientY: 0 });
+  assert.deepEqual(settled(), [0.7, 0.25, 0], 'to the right and up');
+  heard.get('pointermove')!({ pointerType: 'touch', clientX: 0, clientY: 100 });
+  assert.deepEqual(settled(), [0.7, 0.25, 0], 'a finger only presses');
+  on = false;
+  assert.deepEqual(settled(), [0, 0, 0], 'switched off');
+  on = true;
+  heard.get('deviceorientation')!({ beta: null, gamma: null });
+  heard.get('deviceorientation')!({ beta: 50, gamma: 5 });
+  assert.deepEqual(settled(), [0, 0, 0], 'as it is held is straight');
+  heard.get('deviceorientation')!({ beta: 50, gamma: -85 });
+  assert.deepEqual(settled(), [-0.7, 0, 0]);
+  page.screen = { orientation: { angle: 90 } };
+  heard.get('deviceorientation')!({ beta: 80, gamma: 5 });
+  assert.deepEqual(settled(), [0.7, 0, 0], 'a turned phone');
+  delete page.screen;
+  lean.stop();
+  assert.equal(heard.size, 0);
 });

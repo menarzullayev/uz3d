@@ -16,6 +16,8 @@ import {
 } from '@uz3d/core';
 import { HTML_LANG, LANGS, translate } from '@uz3d/i18n';
 import type { Ctx, Feature } from '../engine/feature.ts';
+import type {} from '../scene/index.ts'; // its service and event, also where only this file is checked
+import { openingOf } from '../scene/places.ts';
 import { type Account, account } from './account.ts';
 import { Claims, Disagreement, Smoother } from './smooth.ts';
 import { accounts, friendLink, KEY, keptSession } from './ticket.ts';
@@ -84,6 +86,11 @@ function start(ctx: Ctx) {
   let due = 0;
   let quietUntil = 0;
   let remotes: Remote[] = [];
+  /** The first scene shows the car elsewhere than the server has it: nothing is claimed until it is put there. */
+  let held = false;
+  // The line opens as the hero of the first scene gets in: who only looks at the picture takes up no place.
+  const opening = openingOf(ctx.params);
+  let boarded = !opening;
 
   const leave = () => {
     id = undefined;
@@ -91,6 +98,7 @@ function start(ctx: Ctx) {
     smooth.clear();
     claims.clear();
     remotes = [];
+    held = false;
   };
   const slow = (m: SlowFromServer) => {
     if (m.type === 'welcome') {
@@ -99,7 +107,15 @@ function start(ctx: Ctx) {
       seq = 0;
       pause = 1000;
       const [x, y, z, yaw] = m.spawn;
-      ctx.emit('net:place', { x, y, z, yaw, onFoot: false });
+      const mine = turn;
+      const put = () => {
+        if (mine !== turn) return;
+        held = false;
+        ctx.emit('net:place', { x, y, z, yaw, onFoot: false });
+      };
+      const scene = ctx.find('scene');
+      if (scene) held = scene.arrive({ x, z }, put);
+      else put();
     } else if (m.type === 'seen') for (const l of m.list) looks.set(l.id, l);
     else if (m.type === 'gone') for (const i of m.ids) looks.delete(i);
     else if (m.type === 'error' && m.code === 'old-client') state = 'old';
@@ -129,6 +145,7 @@ function start(ctx: Ctx) {
   };
   const connect = async () => {
     hangUp();
+    if (!boarded) return;
     const mine = turn;
     if (state === 'in') state = 'connecting';
     // asked right before the line is opened: a ticket lives for a minute and works once
@@ -141,7 +158,7 @@ function start(ctx: Ctx) {
     const socket = new WebSocket(ADDRESS!);
     ws = socket;
     socket.binaryType = 'arraybuffer';
-    socket.onopen = () => socket.send(writeSlow({ type: 'hello', protocol: PROTOCOL, token }));
+    socket.onopen = () => socket.send(writeSlow({ type: 'hello', protocol: PROTOCOL, token, scene: opening }));
     socket.onmessage = (e) => {
       if (mine !== turn) return;
       const s = readSnapshot(e.data);
@@ -172,6 +189,11 @@ function start(ctx: Ctx) {
     };
   };
   if (ADDRESS) void connect();
+  ctx.on('scene:phase', ({ phase }) => {
+    if (boarded || !(phase === 'boarding' || phase === 'flying' || phase === 'driving')) return;
+    boarded = true;
+    if (ADDRESS && state === 'connecting') void connect();
+  });
   /** The account has changed: the line starts again with its ticket. */
   const restart = () => {
     if (!ADDRESS || state === 'old') return;
@@ -211,7 +233,7 @@ function start(ctx: Ctx) {
     });
     const player = ctx.find('player');
     due -= dt;
-    if (id === undefined || !player || due > 0 || ws?.readyState !== WebSocket.OPEN) return;
+    if (id === undefined || held || !player || due > 0 || ws?.readyState !== WebSocket.OPEN) return;
     due = Math.max(due + 1 / TICK, 0);
     const { x, y, z } = player.position;
     claims.add(++seq, x, z);

@@ -1,5 +1,6 @@
 // The places a visit opens at, and how the camera frames each: low and near behind the car, with what everybody knows of
 // Tashkent beyond it. Pure numbers, no picture, so that they can be tested alone.
+import { PLACE_NAMES, type PlaceName, SCENE_CARS } from '@uz3d/core';
 import * as THREE from 'three';
 
 export interface Place {
@@ -13,29 +14,32 @@ export interface Place {
 
 export const PLACES = {
   tower: {
-    car: { x: 640, z: -4260, yaw: -0.15 },
+    car: SCENE_CARS.tower,
     sight: { x: 428, z: -3823, aim: 120, top: 375 },
     eye: { back: 9, right: -3, up: 1.3 },
   },
   temur: {
-    car: { x: 22, z: 146, yaw: 1.48 },
+    car: SCENE_CARS.temur,
     sight: { x: 120, z: 128, aim: 9, top: 28 },
     eye: { back: 8.5, right: 3, up: 1.8 },
   },
   chorsu: {
-    car: { x: -3828, z: -1688, yaw: 1.59 },
+    car: SCENE_CARS.chorsu,
     sight: { x: -3712, z: -1690, aim: 11, top: 34 },
     eye: { back: 8.5, right: 2.6, up: 1.5 },
   },
-} satisfies Record<string, Place>;
-export type PlaceName = keyof typeof PLACES;
+} satisfies Record<PlaceName, Place>;
+export type { PlaceName };
 export const isPlace = (name: string | null): name is PlaceName => !!name && Object.hasOwn(PLACES, name);
 
-/** Each visit opens at the next place. */
-export const placeOf = (visit: number): PlaceName => {
-  const names = Object.keys(PLACES) as PlaceName[];
-  return names[visit % names.length];
+/** The place this visit opens at, if it opens with a scene at all. */
+export const openingOf = (params: URLSearchParams): PlaceName | undefined => {
+  const asked = params.get('scene');
+  return isPlace(asked) ? asked : undefined;
 };
+
+/** Each visit opens at the next place. */
+export const placeOf = (visit: number): PlaceName => PLACE_NAMES[visit % PLACE_NAMES.length];
 
 /** The hour every scene is lit by, whatever the city's: the sun goes down. */
 export const SUNSET = 18.5;
