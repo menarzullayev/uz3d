@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
 import { followTiles } from '../vehicles/tiles.ts';
 import { SQUARE } from './chorsu.ts';
+import { wave } from './flag.ts';
 import { createLibrary } from './library.ts';
 import { bulb, bulbs, MADE, MARKET, merged, paint } from './market.ts';
 
@@ -290,6 +291,7 @@ export function startStreet(ctx: Ctx, assets = 'assets/') {
               if (o instanceof THREE.Mesh) source ??= o;
             });
             if (!source) throw new Error(`${entry.code} has no mesh`);
+            if (entry.code === 'prop-flagpole') wave(source);
             return source;
           }),
         ),

@@ -2,7 +2,7 @@
 // listed in its registry entry (`place.replaces`); the world does not draw those.
 import type { AssetEntry } from '@uz3d/core';
 import type * as THREE from 'three';
-import type { Feature } from '../engine/feature.ts';
+import type { Ctx, Feature } from '../engine/feature.ts';
 import type { Lamp } from '../engine/lamps.ts';
 import { doorSigns, tiled } from './chorsu.ts';
 import { createBell, createHands, type Dials, struck } from './clock.ts';
@@ -59,12 +59,70 @@ let ringsOn = true;
 
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 
+let library: ReturnType<typeof createLibrary> | undefined;
+const standing = new Map<string, Promise<void>>();
+/** Loads a landmark and stands it at its place, once: whoever asks again waits for the same one. */
+function stand(ctx: Ctx, entry: AssetEntry): Promise<void> {
+  const before = standing.get(entry.code);
+  if (before) return before;
+  const { scene, renderer, quality } = ctx.stage;
+  library ??= createLibrary(renderer);
+  const tiles = ctx.params.get('world') === 'tiles';
+  const place = places.find((p) => p.models.hall === entry.code);
+  const run = library
+    .load(entry, quality.tier)
+    .then((levels) => {
+      // The prototype world is flat; the tiled one has terrain, and the spec knows its height here.
+      const ground = tiles ? (specs?.[entry.code]?.ground ?? 0) : 0;
+      const lod = placeLandmark(entry, levels, quality.tier, ground);
+      if (entry.code === 'lm-chorsu') {
+        tiled(lod, lod.position, ctx.stage.day.dark);
+        const { doors, radius, sign } = specs?.[entry.code] ?? {};
+        // After the dome's own look: the plates have theirs.
+        // One more draw call, which the weak tier does not have.
+        if (doors && radius && sign && quality.tier !== 'low')
+          doorSigns(levels, doors, radius, sign, ctx.stage.day.dark, document.createElement('canvas'));
+      }
+      const { towers, clock, silent, lit: panes } = specs?.[entry.code] ?? {};
+      if (panes) {
+        const shine = { value: 0 };
+        shining(lod, panes.colours, shine);
+        windows.push({ lit: panes, shine });
+      }
+      // Written in whether the switch is on or not: off, it costs a test of one number.
+      const plan = PLANS[entry.code]?.[ctx.use('fx').look('nightlights')];
+      if (plan) {
+        nightLit(lod, plan);
+        const lamps = footLamps(plan, lod.position, ground);
+        rings.push([entry.code, lamps]);
+        ctx.stage.lamps?.set(entry.code, ringsOn ? lamps : []);
+      }
+      if (towers && clock) {
+        const hands = createHands({ towers, clock });
+        levels[0].add(hands.group); // further away they are smaller than a pixel
+        clocks.push({ hands, at: lod.position, silent });
+      }
+      if (place) {
+        lit(lod);
+        lod.visible = false;
+        const gates = place.gates && createGates(place.gates);
+        if (gates) scene.add(gates.mesh);
+        halls.push({ place, model: lod, gates });
+      }
+      scene.add(lod);
+    })
+    .catch((e) => console.error(`${entry.code}:`, e));
+  standing.set(entry.code, run);
+  return run;
+}
+/** The landmarks a picture cannot begin without: this feature itself starts only after the first one is drawn. */
+export const early = (ctx: Ctx, codes: readonly string[]) =>
+  Promise.all(entries.filter((e) => codes.includes(e.code)).map((e) => stand(ctx, e)));
+
 const landmarks: Feature = {
   name: 'landmarks',
   late: true,
   start(ctx) {
-    const { scene, renderer, quality } = ctx.stage;
-    const library = createLibrary(renderer);
     ring = createBell();
     // Not awaited: the game starts at once and each landmark appears when its files have arrived.
     // The prototype world is flat and has no underground: places are entered in the tiled one only.
@@ -78,50 +136,7 @@ const landmarks: Feature = {
     for (const entry of entries) {
       const place = places.find((p) => p.models.hall === entry.code);
       if (place && !tiles) continue;
-      const load = () =>
-        library
-          .load(entry, quality.tier)
-          .then((levels) => {
-            // The prototype world is flat; the tiled one has terrain, and the spec knows its height here.
-            const ground = tiles ? (specs?.[entry.code]?.ground ?? 0) : 0;
-            const lod = placeLandmark(entry, levels, quality.tier, ground);
-            if (entry.code === 'lm-chorsu') {
-              tiled(lod, lod.position, ctx.stage.day.dark);
-              const { doors, radius, sign } = specs?.[entry.code] ?? {};
-              // After the dome's own look: the plates have theirs.
-              // One more draw call, which the weak tier does not have.
-              if (doors && radius && sign && quality.tier !== 'low')
-                doorSigns(levels, doors, radius, sign, ctx.stage.day.dark, document.createElement('canvas'));
-            }
-            const { towers, clock, silent, lit: panes } = specs?.[entry.code] ?? {};
-            if (panes) {
-              const shine = { value: 0 };
-              shining(lod, panes.colours, shine);
-              windows.push({ lit: panes, shine });
-            }
-            // Written in whether the switch is on or not: off, it costs a test of one number.
-            const plan = PLANS[entry.code]?.[ctx.use('fx').look('nightlights')];
-            if (plan) {
-              nightLit(lod, plan);
-              const lamps = footLamps(plan, lod.position, ground);
-              rings.push([entry.code, lamps]);
-              ctx.stage.lamps?.set(entry.code, ringsOn ? lamps : []);
-            }
-            if (towers && clock) {
-              const hands = createHands({ towers, clock });
-              levels[0].add(hands.group); // further away they are smaller than a pixel
-              clocks.push({ hands, at: lod.position, silent });
-            }
-            if (place) {
-              lit(lod);
-              lod.visible = false;
-              const gates = place.gates && createGates(place.gates);
-              if (gates) scene.add(gates.mesh);
-              halls.push({ place, model: lod, gates });
-            }
-            scene.add(lod);
-          })
-          .catch((e) => console.error(`${entry.code}:`, e));
+      const load = () => stand(ctx, entry);
       if (place) waiting.push({ place, load });
       else load();
     }

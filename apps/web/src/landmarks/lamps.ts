@@ -111,16 +111,26 @@ export function post(shape: Shape, plain: boolean) {
     );
     parts.push(part(new THREE.BoxGeometry(0.42, 0.18, 0.85).translate(0, 8.78, 1.8), GLASS, 1));
   } else if (shape === 'road') {
-    parts.push(part(tube(0.18, 0.23, 0.7, 8, 0, false), STEEL));
-    parts.push(part(tube(0.08, 0.14, 7.6, 8, 0.7), STEEL));
-    const bend = new THREE.QuadraticBezierCurve3(
+    // The foot with its bolted plate and the little door to the wires, then the mast, with a collar where it is joined.
+    parts.push(part(new THREE.BoxGeometry(0.52, 0.05, 0.52).translate(0, 0.025, 0), STEEL));
+    parts.push(part(tube(0.17, 0.21, 1.25, 8, 0.05, false), STEEL));
+    parts.push(part(new THREE.BoxGeometry(0.15, 0.42, 0.03).translate(0, 0.75, 0.185), IRON));
+    parts.push(part(tube(0.115, 0.17, 0.12, 8, 1.3), STEEL));
+    parts.push(part(tube(0.075, 0.115, 6.9, 10, 1.4), STEEL));
+    parts.push(part(tube(0.1, 0.1, 0.14, 8, 8.18, false), STEEL));
+    const bend = new THREE.CubicBezierCurve3(
       new THREE.Vector3(0, 8.3, 0),
-      new THREE.Vector3(0, 9.05, 0.1),
-      new THREE.Vector3(0, 8.9, 1.45),
+      new THREE.Vector3(0, 8.85, 0.02),
+      new THREE.Vector3(0, 8.98, 0.55),
+      new THREE.Vector3(0, 8.95, 1.42),
     );
-    parts.push(part(new THREE.TubeGeometry(bend, 6, 0.06, 5), STEEL));
-    parts.push(part(new THREE.BoxGeometry(0.44, 0.14, 0.9).translate(0, 8.9, 1.8), STEEL));
-    parts.push(part(new THREE.BoxGeometry(0.34, 0.06, 0.72).translate(0, 8.8, 1.83), GLASS, 1));
+    parts.push(part(new THREE.TubeGeometry(bend, 8, 0.05, 5), STEEL));
+    // The head: a flat body that grows thinner to its end, cooling ribs on its back, the glass under it.
+    const body = new THREE.CylinderGeometry(0.2, 0.27, 0.95, 4, 1).rotateY(Math.PI / 4).rotateX(Math.PI / 2);
+    parts.push(part(body.scale(1, 0.32, 1).translate(0, 8.94, 1.82), STEEL));
+    for (let i = 0; i < 2; i++)
+      parts.push(part(new THREE.BoxGeometry(0.24, 0.05, 0.05).translate(0, 9.01, 1.52 + i * 0.16), IRON));
+    parts.push(part(new THREE.BoxGeometry(0.27, 0.03, 0.62).translate(0, 8.872, 1.86), GLASS, 1));
   } else {
     parts.push(part(tube(0.13, 0.19, 0.45, 8, 0, false), IRON));
     parts.push(part(tube(0.055, 0.085, 2.9, 8, 0.45), IRON));
