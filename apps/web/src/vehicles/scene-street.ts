@@ -2,7 +2,7 @@
 // front of which it stands, and its traffic hands over to the server's when that comes near.
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
-import { frame, isPlace, PLACES } from '../scene/places.ts';
+import { frame, openingOf, PLACES } from '../scene/places.ts';
 import type { Fleet } from './fleet.ts';
 import { createStreet } from './street.ts';
 
@@ -13,8 +13,8 @@ const CAR = 3.4,
   EYE = 2.7;
 
 export function sceneStreet(ctx: Ctx, fleet: Fleet) {
-  const asked = ctx.params.get('scene');
-  if (!isPlace(asked)) return;
+  const asked = openingOf(ctx.params);
+  if (!asked) return;
   const { car } = PLACES[asked],
     // the camera steps back and aside in a tall picture
     eyes = [0.46, 1.78].map((aspect) => frame(PLACES[asked], 0, aspect).eye);

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
 import type {} from '../scene/index.ts';
-import { isPlace } from '../scene/places.ts';
+import { openingOf } from '../scene/places.ts';
 import { DOOR_OPEN, type Door, type Fleet } from './fleet.ts';
 
 declare module '../engine/feature.ts' {
@@ -32,7 +32,7 @@ const guess = ({ width, length }: { width: number; length: number }): Door => ({
 
 export function carDoor(ctx: Ctx, fleet: Fleet) {
   // the car of the first scene has just been washed
-  if (isPlace(ctx.params.get('scene'))) fleet.dust(0.1);
+  if (openingOf(ctx.params)) fleet.dust(0.1);
   let since: number | undefined,
     open = 0;
   const own = new THREE.Matrix4(),
