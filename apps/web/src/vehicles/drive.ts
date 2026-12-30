@@ -11,7 +11,7 @@ import type {} from '../scene/index.ts';
 import { read, write } from '../ui/settings.ts';
 import type { World } from '../world/prototype.ts';
 import type { Cars } from './cars.ts';
-import { cowlOf, createCockpit } from './cockpit.ts';
+import { bodyTop, createCockpit } from './cockpit.ts';
 import { damageLevel, type Fleet } from './fleet.ts';
 import type { Behind } from './mirror.ts';
 import { DUSK } from './night.ts';
@@ -429,8 +429,7 @@ export async function startDriving(
         night: ctx.stage.day.dark.value > DUSK,
         behind,
       });
-      // The side mirrors stay, a hand above the windscreen's foot.
-      fleet.cut(cowlOf(fleet.info[kind]).y + 0.08);
+      fleet.cut(bodyTop(fleet.info[kind]));
       fov += 8;
       placed = false;
     } else {

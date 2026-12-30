@@ -214,8 +214,9 @@ export async function writeSample(dir: string) {
         );
     }
   }
-  write('cars/vehicles.json', JSON.stringify(info));
-  write('cars/fleet.glb', glb(fleet));
-  write('cars/fleet-far.glb', glb(fleet.filter((g) => g.name.endsWith('_2'))));
-  for (const size of [2048, 4096]) write(`cars/plates-${size}.ktx2`, PLATES);
+  const { files } = JSON.parse(fs.readFileSync(path.join(registry, 'car-fleet.json'), 'utf8'));
+  for (const { path: file } of Object.values(files).flat() as { path: string }[])
+    if (file.endsWith('.json')) write(file, JSON.stringify(info));
+    else if (file.endsWith('.ktx2')) write(file, PLATES);
+    else write(file, glb(file.includes('far') ? fleet.filter((g) => g.name.endsWith('_2')) : fleet));
 }
