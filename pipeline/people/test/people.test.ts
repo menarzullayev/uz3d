@@ -340,6 +340,46 @@ test('each person gets its place, meshes, pose and colours', () => {
   assert.equal(mesh.instanceCount, 2);
 });
 
+test('one person may have a pose of its own: a line of its own in the texture, the clips stay as they are', () => {
+  for (const width of [64, 128]) {
+    const m = { ...model(), width, rows: 2000, anim: new ArrayBuffer(width * 2000 * 8) };
+    const crowd = createCrowd(m, 10, 'high');
+    const other = crowd.add({ ...lookFor(1, 'woman'), layers: [] });
+    const hero = crowd.add({ ...lookFor(0, 'man'), layers: [], hair: undefined });
+    const pose = Array.from({ length: 21 }, (_, bone) => new THREE.Matrix4().makeTranslation(bone, 0.5, -bone));
+    hero.pose = pose;
+    crowd.update(1 / 60, new THREE.Vector3());
+    const shader = { uniforms: {} as Record<string, THREE.IUniform>, vertexShader: '', fragmentShader: '' };
+    (crowd.mesh.material as THREE.Material).onBeforeCompile(shader as never, undefined as never);
+    const rows = shader.uniforms.uPose.value.image.data as Float32Array;
+    const bones = shader.uniforms.uBones.value as THREE.DataTexture;
+    assert.equal(bones.image.height, 2001);
+    // The woman's body and hair come first, then the hero's body.
+    const row = rows[2 * 4];
+    assert.equal(rows[0] < 2000, true);
+    assert.deepEqual([...rows.slice(9, 11)], [row, 0], 'no other pose is mixed in');
+    // The place where the shader looks for bone 7 of that row (boneAt).
+    const abreast = width / 64;
+    const texel = Math.floor(row / abreast) * width + 7 * 3 + (row % abreast) * 64;
+    const half = (i: number) => THREE.DataUtils.fromHalfFloat((bones.image.data as Uint16Array)[texel * 4 + i]);
+    assert.deepEqual(
+      Array.from({ length: 12 }, (_, i) => half(i)),
+      [1, 0, 0, 7, 0, 1, 0, 0.5, 0, 0, 1, -7],
+    );
+    assert.ok((bones.image.data as Uint16Array).subarray(0, 2000 * width * 4).every((v) => v === 0));
+    // The first time all goes to the graphics card, or it would have no clips; then only that line.
+    assert.deepEqual(bones.updateRanges, []);
+    bones.onUpdate?.(bones);
+    crowd.update(1 / 60, new THREE.Vector3());
+    assert.deepEqual(bones.updateRanges, [{ start: 2000 * width * 4, count: 21 * 12 }]);
+    // A card that was lost has no clips either.
+    crowd.restored();
+    crowd.update(1 / 60, new THREE.Vector3());
+    assert.deepEqual(bones.updateRanges, []);
+    crowd.remove(other);
+  }
+});
+
 test('the shader patches find their places in three.js', () => {
   const mesh = createCrowd(model(), 1, 'low').mesh;
   const skin = ['skinAt( int( pose.x ) )', 'transformed = ( skin * vec4( transformed, 1. ) ).xyz;'];

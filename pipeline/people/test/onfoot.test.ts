@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
+import { guestLook, isWinter } from '../../../apps/web/src/people/looks.ts';
 import { startOnFoot } from '../../../apps/web/src/people/onfoot.ts';
 
 // Just enough of a browser. Listeners fire in the order they were added, so the car's is added after ours.
@@ -61,12 +62,15 @@ function game(outlines: number[][] = [], places: unknown[] = []) {
   const events = new Map<string, (place?: object) => void>();
   /** What the feature has told the others. */
   const sent: unknown[] = [];
+  /** The line to the server, not there until a test says so. */
+  const line: { link?: object } = {};
   const ctx = {
     emit: (name: string, value: unknown) => void sent.push([name, value]),
     stage: { camera },
     params: new URLSearchParams(),
     use: (name: string) => services[name],
-    find: (name: string) => (name === 'i18n' && ui.up ? { t: (key: string) => key } : undefined),
+    find: (name: string) =>
+      name === 'i18n' && ui.up ? { t: (key: string) => key } : name === 'link' ? line.link : undefined,
     on: (name: string, f: (place?: object) => void) => void events.set(name, f),
   };
   const people = new Set<{ position: THREE.Vector3 }>();
@@ -92,7 +96,7 @@ function game(outlines: number[][] = [], places: unknown[] = []) {
     }
   };
   const send = (e: Event) => void target.dispatchEvent(e);
-  return { camera, player, people, carKeys, cars, press, send, play, events, made, window, ui, sent };
+  return { camera, player, people, carKeys, cars, press, send, play, events, made, window, ui, sent, line };
 }
 
 test('K changes clothes on foot and not in the car', () => {
@@ -106,6 +110,14 @@ test('K changes clothes on foot and not in the car', () => {
   g.press('KeyK');
   assert.equal(g.people.size, 1);
   assert.notEqual(worn(), before);
+});
+
+test('whoever gets out wears the set of the number the server has given by then, also when it moved nobody', () => {
+  const g = game();
+  g.line.link = { id: 3, state: 'in', on() {}, others: () => [] };
+  g.press('KeyG');
+  const { look } = [...g.people][0] as unknown as { look: unknown };
+  assert.deepEqual(look, guestLook(3, isWinter(Date.now())));
 });
 
 test('on foot `player` is the person, the camera follows, and the car keeps its place', () => {
