@@ -9,44 +9,44 @@
   "files": {
     "low": [
       {
-        "path": "props/prop-flagpole/low-0.glb",
-        "bytes": 4852,
-        "sha256": "39f3621bdd12b0dee479887117973f5f56d3998b7c776d0dde066fb923d9d5f9",
-        "triangles": 384
+        "path": "props/prop-flagpole/lowv2-0.glb",
+        "bytes": 5756,
+        "sha256": "3c98facce72791401f62808cf2945f8d3402d96f2cdb9b9aa5e37c2598c7a2e9",
+        "triangles": 399
       },
       {
-        "path": "props/prop-flagpole/low-1.glb",
-        "bytes": 2584,
-        "sha256": "53a1d0e77a214eed669b8400453a1012b3ff8c35facfd2d0ddfef87640229fe1",
-        "triangles": 40
+        "path": "props/prop-flagpole/lowv2-1.glb",
+        "bytes": 3020,
+        "sha256": "279aeae2752ebd613c16a9fef8bfaa24194d73918b8cd18b088e2fe8b2896398",
+        "triangles": 80
       }
     ],
     "mid": [
       {
-        "path": "props/prop-flagpole/low-0.glb",
-        "bytes": 4852,
-        "sha256": "39f3621bdd12b0dee479887117973f5f56d3998b7c776d0dde066fb923d9d5f9",
-        "triangles": 384
+        "path": "props/prop-flagpole/midv2-0.glb",
+        "bytes": 6936,
+        "sha256": "9d22a5eb19fbef35bc27d8961c89d0b6ee4f7b92573ed054c0207cf6af516aae",
+        "triangles": 696
       },
       {
-        "path": "props/prop-flagpole/low-1.glb",
-        "bytes": 2584,
-        "sha256": "53a1d0e77a214eed669b8400453a1012b3ff8c35facfd2d0ddfef87640229fe1",
-        "triangles": 40
+        "path": "props/prop-flagpole/midv2-1.glb",
+        "bytes": 3216,
+        "sha256": "6cd3b10bd2ba0a2ed03678db2fdb8e130e9e6a611817b32e31ffabab64fc6269",
+        "triangles": 120
       }
     ],
     "high": [
       {
-        "path": "props/prop-flagpole/low-0.glb",
-        "bytes": 4852,
-        "sha256": "39f3621bdd12b0dee479887117973f5f56d3998b7c776d0dde066fb923d9d5f9",
-        "triangles": 384
+        "path": "props/prop-flagpole/midv2-0.glb",
+        "bytes": 6936,
+        "sha256": "9d22a5eb19fbef35bc27d8961c89d0b6ee4f7b92573ed054c0207cf6af516aae",
+        "triangles": 696
       },
       {
-        "path": "props/prop-flagpole/low-1.glb",
-        "bytes": 2584,
-        "sha256": "53a1d0e77a214eed669b8400453a1012b3ff8c35facfd2d0ddfef87640229fe1",
-        "triangles": 40
+        "path": "props/prop-flagpole/midv2-1.glb",
+        "bytes": 3216,
+        "sha256": "6cd3b10bd2ba0a2ed03678db2fdb8e130e9e6a611817b32e31ffabab64fc6269",
+        "triangles": 120
       }
     ]
   },

@@ -173,6 +173,7 @@
       "en": "Fence"
     },
     "make": "fence",
+    "files": 2,
     "budget": [200, 40, 8],
     "texture": 512,
     "source": [
@@ -191,6 +192,7 @@
       "en": "Flagpole"
     },
     "make": "flagpole",
+    "files": 2,
     "budget": [400, 80],
     "texture": 256,
     "source": [

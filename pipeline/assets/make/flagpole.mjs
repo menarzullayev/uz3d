@@ -6,10 +6,13 @@ const WHITE = '#f7f7f5';
 const GREEN = '#1eb53a';
 const RED = '#ce1126';
 
-/** Flag cloth 3 x 1.5 m, flat, both sides. */
+/** Flag cloth 3 x 1.5 m, both sides; near by in narrow strips, so that the wind can bend it (landmarks/flag.ts). */
 export default function flagpole(k, level) {
   k.cylinder(0.05, 0.09, 9, level ? 5 : 10, POLE);
   if (level === 0) {
+    // The rope and what it runs over.
+    k.cylinder(0.008, 0.008, 7.6, 3, WHITE, [0.09, 1.4, 0.03]);
+    k.cylinder(0.1, 0.1, 0.08, 10, BASE, [0, 0.95, 0]);
     k.cylinder(0.28, 0.34, 0.25, 10, BASE);
     k.turned(
       [
@@ -25,7 +28,10 @@ export default function flagpole(k, level) {
     );
   }
   const x = 1.56;
-  const stripe = (y, h, colour) => k.panel(3, h, colour, [x, y, 0]);
+  const strips = level ? 5 : 14;
+  const stripe = (y, h, colour) => {
+    for (let i = 0; i < strips; i++) k.panel(3 / strips, h, colour, [x - 1.5 + ((i + 0.5) * 3) / strips, y, 0]);
+  };
   stripe(7.45, 0.48, GREEN);
   stripe(7.93, 0.03, RED);
   stripe(7.96, 0.48, WHITE);
