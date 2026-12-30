@@ -54,7 +54,7 @@ export function doorAt(car: { width: number; length: number }, t: number): Door 
 /** From the hinge to the handle, and where the edge behind it is while the door is shut, m ahead of the car's middle. */
 function measure({ hinge, handle }: Door) {
   const back = Math.hypot(handle.x - hinge.x, handle.z - hinge.z);
-  return { back, edge: hinge.z - back - 0.1 };
+  return { back, edge: hinge.z - back - 0.17 };
 }
 /** Where the hero leans: behind the door's edge, so that it opens past them. */
 export const besideDoor = (car: { width: number }, door: Door) => ({
@@ -112,7 +112,7 @@ const LEFT_HAND = 10;
 export function boarding(from: Pose, t: number, door: Door, car: { width: number }, tall = 1): Pose {
   const side = car.width / 2;
   const { edge } = measure(door);
-  const seat = [0.37, 0.5, edge + 0.26];
+  const seat = [0.37, 0.5, edge + 0.33];
   const [ground, inside, sill, high] = [0.072 * tall, 0.24, 0.42, 0.86 * tall];
   /** Where a hand holds the door: outside by its handle, inside by its rest. */
   const handle = onDoor(door, 1, 0.05, door.handle.y);
@@ -125,8 +125,8 @@ export function boarding(from: Pose, t: number, door: Door, car: { width: number
   const keys: Record<keyof Pose, Track> = {
     hips: [
       [0, from.hips],
-      [0.4, [side + 0.33, high, edge - 0.26]],
-      [0.8, [side + 0.36, high - 0.04, edge + 0.05]],
+      [0.42, [side + 0.33, high, edge - 0.28]],
+      [0.8, [side + 0.36, high - 0.04, edge + 0.08]],
       [1.1, [side + 0.1, 0.79 * tall, seat[2]]],
       [1.35, [side - 0.24, 0.64, seat[2]]],
       [1.6, seat],
