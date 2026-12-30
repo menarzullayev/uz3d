@@ -285,6 +285,10 @@ export function createDay(scene: THREE.Scene, quality: Quality) {
       weather.change(next, seconds);
       day.set(day.hour, moment);
     },
+    /** Wets the ground at once, as after a watering cart: 0 to 1, never drier than it is. It dries by itself. */
+    soak(wet: number) {
+      weather.ground.wet = Math.max(weather.ground.wet, wet);
+    },
     /** Before every frame, `seconds` on. */
     step(dt: number, seconds: number) {
       if (weather.step(dt)) day.set(day.hour, moment);
