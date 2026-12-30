@@ -2,8 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { carRadio } from '../../src/vehicles/radio.ts';
 
-test('the radio starts off, comes on when the first scene ends, and `.` turns it off, not on foot', () => {
-  const keys: ((e: unknown) => void)[] = [];
+test('the radio starts off, comes on when the first scene ends, and `.` turns it off for good, not on foot', () => {
+  const keys: ((e: unknown) => void)[] = [],
+    kept = new Map<string, string>();
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v) },
+  });
   Object.assign(globalThis, {
     addEventListener: (kind: string, f: (e: unknown) => void) => kind === 'keydown' && keys.push(f),
     Element: class {},
@@ -30,4 +35,13 @@ test('the radio starts off, comes on when the first scene ends, and `.` turns it
   press();
   assert.equal(radio.on, false);
   assert.deepEqual(told, [true, false]);
+  // the next visit: it stays off when the scene ends
+  carRadio({
+    on: (_: string, f: (x: { phase: string }) => void) => heard.push(f),
+    emit: () => {},
+    find: () => player,
+    provide: (_: string, service: typeof radio) => (radio = service),
+  } as never);
+  heard[1]({ phase: 'driving' });
+  assert.equal(radio.on, false);
 });

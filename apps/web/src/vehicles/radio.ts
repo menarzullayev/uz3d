@@ -1,7 +1,9 @@
 // The car's radio. It only says whether it plays: what is heard is the sound's (src/audio). The first scene's tune goes
-// on in it once one drives; `.` or a [data-radio] button turns it off and on. Without the scene it starts off.
+// on in it once one drives; `.` or a [data-radio] button turns it off and on, and off is remembered. Without the scene it
+// starts off.
 import type { Ctx } from '../engine/feature.ts';
 import type {} from '../scene/index.ts';
+import { read, write } from '../ui/settings.ts';
 
 declare module '../engine/feature.ts' {
   interface Services {
@@ -12,6 +14,9 @@ declare module '../engine/feature.ts' {
   }
 }
 
+/** '0' once the player has turned it off. */
+const KEY = 'uz3d.radio';
+
 export function carRadio(ctx: Ctx) {
   let on = false;
   const set = (next: boolean) => {
@@ -20,10 +25,12 @@ export function carRadio(ctx: Ctx) {
     ctx.emit('radio:change', on);
   };
   const toggle = () => {
-    if (!ctx.find('player')?.onFoot) set(!on);
+    if (ctx.find('player')?.onFoot) return;
+    write(KEY, on ? '0' : '1');
+    set(!on);
   };
   ctx.on('scene:phase', ({ phase }) => {
-    if (phase === 'driving') set(true);
+    if (phase === 'driving') set(read(KEY) !== '0');
   });
   addEventListener('keydown', (e) => {
     if (e.code !== 'Period' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
