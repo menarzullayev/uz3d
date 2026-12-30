@@ -3,6 +3,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { PLACE_NAMES, type PlaceName, SCENE_CARS } from '@uz3d/core';
 import { FOOD_PLACES } from '@uz3d/core/rules/food-places';
 import {
   type Building,
@@ -95,16 +96,19 @@ export const joining = (p: Pick<Player, 'guest' | 'adult' | 'undeclared'>, saved
  * newcomer's ride is found straight on.
  */
 const FIRST_SPOT = { x: -4061, z: -1952, yaw: -0.658 };
+type Spot = [number, number, number, number];
 /** Where a newcomer is put, once the streets are read; none on the prototype. */
-let firstSpot: [number, number, number, number] | undefined;
+let firstSpot: Spot | undefined;
+/** The same by the place their visit opened at: exactly where the page shows their car, on the street's height. */
+let sceneSpots: Partial<Record<PlaceName, Spot>> = {};
 
 /** The point of the streets nearest `near`, in the right-hand lane of the way that agrees with its yaw. */
 export function spotOn(
   roads: { drive: boolean; lanes: [number, number]; line: ArrayLike<number>; y?: ArrayLike<number>; width?: number }[],
-  near: typeof FIRST_SPOT,
-): [number, number, number, number] | undefined {
+  near: { x: number; z: number; yaw: number },
+): Spot | undefined {
   let best = 30;
-  let spot: [number, number, number, number] | undefined;
+  let spot: Spot | undefined;
   for (const { drive, lanes, line, y, width = 0 } of roads) {
     if (!drive) continue;
     for (let i = 0; i + 3 < line.length; i += 2) {
@@ -125,6 +129,16 @@ export function spotOn(
     }
   }
   return spot;
+}
+
+export function sceneSpotsOn(roads: Parameters<typeof spotOn>[0]) {
+  const spots: typeof sceneSpots = {};
+  for (const name of PLACE_NAMES) {
+    const { x, z, yaw } = SCENE_CARS[name];
+    const spot = spotOn(roads, SCENE_CARS[name]);
+    if (spot) spots[name] = [x, spot[1], z, yaw];
+  }
+  return spots;
 }
 
 /** Nothing has been earned or done yet. */
@@ -162,6 +176,7 @@ const play: GameFeature = {
       ? roadGraph(process.env.GAME_ROADS || path.join(assetsDir() as string, 'build/city/roads.json')).roads
       : undefined;
     firstSpot = graph && spotOn(graph, FIRST_SPOT);
+    sceneSpots = graph ? sceneSpotsOn(graph) : {};
     // The tracks are streets of the whole city: there are none to race on in the prototype.
     tracks = graph ? TRACKS : [];
     const streets = streetsOf(
@@ -209,8 +224,9 @@ const play: GameFeature = {
   // Free colours first: there are no rules yet while the database is down.
   mayPaint: (p, paint) => FREE_PAINTS.includes(paint) || !!rules?.mayPaint(p.body.id, paint),
   // After `save`, so a newcomer's place wins over wherever they last drove about without working.
-  async spawn(who) {
-    return firstSpot && isNew(await saves?.load(who.account)) ? firstSpot : undefined;
+  async spawn(who, scene) {
+    const spot = (scene && sceneSpots[scene]) ?? firstSpot;
+    return spot && isNew(await saves?.load(who.account)) ? spot : undefined;
   },
   join(p) {
     waiting.set(p.body.id, p);
