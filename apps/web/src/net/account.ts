@@ -1,6 +1,6 @@
 // The player's account, for the menus: who I am, my age, signing in with Google or Telegram, signing out.
 // Nothing here has words for the screen; the menus have them.
-import { type Kept, locked } from './ticket.ts';
+import { type Kept, keepGuest, locked } from './ticket.ts';
 
 export interface Me {
   code: string;
@@ -27,7 +27,10 @@ export interface Account {
   readonly providers: readonly Provider[];
   /** Undefined: nobody is signed in here, not even as a guest, or the service is away. */
   me(): Promise<Me | undefined>;
-  /** `birthDate` is YYYY-MM-DD and is accepted once. */
+  /**
+   * `birthDate` is YYYY-MM-DD and is accepted once. Whoever has no session yet becomes a guest by it: the first scene asks
+   * before the game line, which makes guests otherwise, is opened. 'failed' with no `me()` before it: the service is away.
+   */
   declareAge(birthDate: string): Promise<Result>;
   /**
    * A guest who signs out cannot come back to that account: the menu asks first. unreached: forgotten here, but the
@@ -221,7 +224,9 @@ export function account(o: {
       locked(locks, async (): Promise<Result> => {
         if (switched()) return { ok: false, why: 'switched' };
         try {
-          const r = await call('/me/age', kept.get(), { birthDate });
+          // not in place of a real account whose session has ended: that one is to sign in again
+          const guest = kept.get() || kept.signed() ? undefined : await keepGuest(await call('/auth/guest'), kept);
+          const r = await call('/me/age', guest ?? kept.get(), { birthDate });
           if (!r.ok) {
             // given already, perhaps by a call whose answer was lost: the line starts again with the age that is kept
             if (r.status === 409) changed();

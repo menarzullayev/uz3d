@@ -51,6 +51,14 @@ export function keptSession(store: () => Storage) {
 }
 export type Kept = ReturnType<typeof keptSession>;
 
+/** Keeps the session of the guest just made; undefined when the service made none. */
+export async function keepGuest(made: Response, kept: Kept): Promise<string | undefined> {
+  if (!made.ok) return undefined;
+  const { token } = (await made.json()) as { token: string };
+  kept.set(token);
+  return token;
+}
+
 /** One window at a time changes the session. No locks outside a secure context (a page over plain http). */
 export function locked<T>(locks: LockManager | undefined, work: () => Promise<T>): Promise<T> {
   return locks ? (locks.request(KEY, work) as Promise<T>) : work();
@@ -128,10 +136,8 @@ export function accounts(
         if (!token) {
           // a new guest here would look like the old account with its money and home gone
           if (kept.signed()) return false;
-          const made = await post('/auth/guest');
-          if (!made.ok) return undefined;
-          token = ((await made.json()) as { token: string }).token;
-          kept.set(token);
+          token = await keepGuest(await post('/auth/guest'), kept);
+          if (!token) return undefined;
         }
         const friend = link?.code();
         const r = await post('/game/ticket', token, friend ? { friend } : undefined);
