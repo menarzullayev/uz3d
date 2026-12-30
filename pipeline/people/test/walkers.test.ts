@@ -176,12 +176,13 @@ test('only those near the camera are drawn, no more than asked, and fewer at nig
   const long = { p: [0, 0, 3000, 0], width: 12 };
   const camera = new THREE.PerspectiveCamera();
   camera.position.set(100, 2, 0);
-  const start = (most: number, hour: number) =>
+  const start = (most: number, hour: number, lively?: () => boolean) =>
     startPedestrians(new THREE.Scene(), crowd as never, [long], camera, {
       radius: 150,
       most,
       hour: () => hour,
       now: () => 5e6,
+      lively,
     });
   const day = start(1000, 8);
   day(1 / 60);
@@ -196,6 +197,11 @@ test('only those near the camera are drawn, no more than asked, and fewer at nig
   people.clear();
   start(1000, 3)(1 / 60);
   assert.ok(people.size < count / 5, `${people.size}`);
+  // Where the first scene is, about twice as many.
+  camera.position.x = 100;
+  people.clear();
+  start(1000, 8, () => true)(1 / 60);
+  assert.ok(people.size > count * 1.5, `${people.size} against ${count}`);
 });
 
 test('Friday, the weekend and holidays by the calendar of Tashkent', () => {

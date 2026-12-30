@@ -46,6 +46,10 @@ sitting cross-legged on the ground, getting into a car and driving are made in `
 through `action` (`motion.ts`). Where the person stands matters: for `sit` the seat (0.45 m) is 0.33 m behind the
 feet; for `drive` the person stands beside the left door facing the car's way and the seat is 0.75 m to their right.
 
+One person at a time may have a pose of its own instead of a clip (`Person.pose`): the hero of the first scene, who
+leans on the car and gets in by the time of its door, is posed in the browser each frame (`hero.ts`, `rig.ts`). The
+skeleton's joints are read off the clips, so a rebuilt file needs nothing changed there.
+
 December to February in Tashkent people are dressed for winter (`?season=winter|summer` overrides). On foot the player
 changes clothes with K or the shirt button; the choice is remembered, `?me=worker` wins over it.
 

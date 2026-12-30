@@ -6,16 +6,18 @@ import type { Feature } from '../engine/feature.ts';
 import { followTiles } from '../vehicles/tiles.ts';
 import { startAnimals } from './animals.ts';
 import { startBazaar } from './bazaar.ts';
+import { startCompany } from './company.ts';
 import { type Crowd, createCrowd, loadModel, peopleFile } from './crowd.ts';
 import { movers } from './dodge.ts';
 import { startFestive } from './festive.ts';
 import { createGround } from './ground.ts';
 import { startGuides } from './guides.ts';
-import { winterAt } from './looks.ts';
+import { partOf, rigsOf, startHero, withPhone } from './hero.ts';
+import { lookFor, winterAt } from './looks.ts';
 import { startMahalla } from './mahalla.ts';
 import { startNard } from './nard-window.ts';
 import { startNavruz } from './navruz.ts';
-import { startOnFoot } from './onfoot.ts';
+import { chosen, startOnFoot } from './onfoot.ts';
 import { startOthers } from './others.ts';
 import { AROUND, startPedestrians } from './pedestrians.ts';
 import { startPhoto } from './photo.ts';
@@ -45,6 +47,8 @@ let guides: ReturnType<typeof startGuides> | undefined;
 let talk: ((dt: number) => void) | undefined;
 let follow: ((dt: number) => void) | undefined;
 let animals: ReturnType<typeof startAnimals> | undefined;
+/** Of the first scene. */
+let parts: ReturnType<typeof partOf>[] = [];
 
 export const people: Feature = {
   name: 'people',
@@ -53,10 +57,17 @@ export const people: Feature = {
   after: ['world', 'vehicles'],
   async start(ctx) {
     const { scene, quality } = ctx.stage;
+    const winter = winterAt(ctx.params.get('season'), Date.now());
     let crowd: Crowd;
+    let rigs: ReturnType<typeof rigsOf> | undefined;
+    let company: ReturnType<typeof startCompany> | undefined;
     try {
       const material = ctx.stage.surface({ roughness: 0.85 });
-      const model = await loadModel(ctx.stage.renderer, peopleFile(quality.tier));
+      let model = await loadModel(ctx.stage.renderer, peopleFile(quality.tier));
+      if (ctx.find('scene')?.place && ctx.find('player') && ctx.find('fleet')) {
+        rigs = rigsOf(model);
+        model = withPhone(model, rigs);
+      }
       crowd = createCrowd(model, CAPACITY, quality.tier, material);
     } catch (e) {
       // A crowd must never be the reason that nobody can drive.
@@ -64,7 +75,15 @@ export const people: Feature = {
       return;
     }
     scene.add(crowd.mesh);
+    ctx.stage.renderer.domElement.addEventListener('webglcontextrestored', crowd.restored);
     ctx.provide('people', crowd);
+    // Before all the others: the first scene waits for its hero.
+    if (rigs) {
+      const kind = chosen(ctx.params);
+      const hero = startHero(ctx, crowd, rigs, kind && lookFor(1, kind, winter));
+      company = startCompany(ctx, crowd, { winter, movers: movers(ctx, () => onFoot?.parked()) });
+      parts = [partOf('hero', hero), partOf('company', company)];
+    }
     // Kept in the repository, so that the game has them all and asks for nothing that may not be there.
     const places = Object.values(
       import.meta.glob<Place>('../../../../assets/places/*.json', { eager: true, import: 'default' }),
@@ -87,7 +106,6 @@ export const people: Feature = {
       const furniture: Parameters<typeof startOnFoot>[3] = (near, x, z) => mahalla?.boxes(near, x, z);
       onFoot = startOnFoot(ctx, crowd, ground, furniture, places, (x, z) => mahalla?.children(x, z) ?? false);
     }
-    const winter = winterAt(ctx.params.get('season'), Date.now());
     others = startOthers(ctx, crowd, winter, (x, z) => mahalla?.children(x, z) ?? false);
     const world = ctx.find('world');
     if (!world) return;
@@ -161,6 +179,7 @@ export const people: Feature = {
         hour,
         movers: movers(ctx, () => onFoot?.parked()),
         material: () => ctx.stage.surface({ roughness: 0.9, vertexColors: true }),
+        led: company?.birds,
       });
     // In the streamed city only: they stand at its places.
     if (ground) guides = startGuides(crowd, places, ctx.stage.camera, ground.floor, winter);
@@ -190,6 +209,7 @@ export const people: Feature = {
           (navruz?.people.length ?? 0) +
           (watching?.count() ?? 0),
         hour,
+        lively: company?.lively,
         lit: places.flatMap((place) => place.doors.map((door) => door.street)),
         day: (ctx.params.get('day') as Day | null) ?? undefined,
         winter,
@@ -210,6 +230,7 @@ export const people: Feature = {
     animals?.update(dt);
     onFoot?.(dt);
     others?.();
+    for (const part of parts) part.update(dt);
     ctx.find('people')?.update(dt, ctx.stage.camera.position);
   },
 };

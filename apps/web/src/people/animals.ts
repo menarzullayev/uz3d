@@ -318,13 +318,15 @@ export interface Options {
   movers?: (dt: number) => Mover[];
   /** A surface of the stage's, with vertex colours. */
   material: () => THREE.Material;
+  /** Those that somebody else moves (company.ts): drawn with the others. */
+  led?: readonly Animal[];
 }
 
 export function startAnimals(
   scene: THREE.Scene,
   land: { version: number; around(): Around; floor(x: number, z: number): number },
   camera: { position: THREE.Vector3 },
-  { tier, hour, movers, material }: Options,
+  { tier, hour, movers, material, led = [] }: Options,
 ) {
   // By kind: the near shape and, for the beasts, the far one.
   const meshes = Object.fromEntries(
@@ -390,12 +392,13 @@ export function startAnimals(
       const h = hour();
       const night = h < 6 || h >= 20;
       for (const mesh of all) mesh.count = 0;
-      for (const a of there) {
+      for (const a of [...led, ...there]) {
         const { kind } = a.home;
         if (night && bird(kind)) continue; // gone to roost
-        step(a, Math.min(dt, 0.1), now, rnd);
+        if (!led.includes(a)) step(a, Math.min(dt, 0.1), now, rnd);
         const far = Math.hypot(a.x - camera.position.x, a.z - camera.position.z) > FAR[tier];
         const mesh = meshes[kind][far ? meshes[kind].length - 1 : 0];
+        if (mesh.count === MOST[tier][kind]) continue;
         const i = mesh.count++;
         P.set(a.x, land.floor(a.x, a.z) + a.up, a.z);
         mesh.setMatrixAt(i, M.compose(P, Q.setFromAxisAngle(UP, a.yaw), S));

@@ -92,6 +92,8 @@ export interface Options {
   /** The time in ms, and the city's hour of the day; by the clock of Tashkent when not given. */
   now?: () => number;
   hour?: () => number;
+  /** Whether a street of here is as full as one by a bazaar, at any hour. */
+  lively?: (x: number, z: number) => boolean;
   /** Places that are lit at night, beside the bazaars and the wide avenues. */
   lit?: readonly { x: number; z: number }[];
   /** The kind of day, when it is forced. */
@@ -121,6 +123,7 @@ export function startPedestrians(
     taken,
     now = Date.now,
     hour = () => tashkentHour(now()),
+    lively = () => false,
     lit = [],
     day,
     winter = isWinter(now()),
@@ -184,7 +187,7 @@ export function startPedestrians(
       if (Math.hypot(b.x - x, b.z - z) > radius * 1.15 + b.r) continue;
       const busy = market(b);
       let list = known.get(b);
-      if (!list) known.set(b, (list = walkers(b, busy)));
+      if (!list) known.set(b, (list = walkers(b, busy || lively(b.x, b.z))));
       const here = (busy && !trade ? out / 2 : out) * (night && bright(b) ? 3 : 1);
       for (const w of list) {
         const at = walkerAt(w, time);

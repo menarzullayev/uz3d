@@ -62,6 +62,8 @@ export interface Person {
   hero?: boolean;
   /** How it waits: one of STANDS, so that passers-by side by side do not stand alike. */
   stand?: Clip;
+  /** Its own pose instead of a clip's, made anew each frame (rig.ts): a matrix for each bone. One person at a time. */
+  pose?: THREE.Matrix4[];
 }
 interface Slot extends Person {
   motion: Motion;
@@ -241,13 +243,11 @@ export function createCrowd(
     for (const layer of garments(body))
       if (!geometries.has(`${body}_${layer}_0`)) throw new Error(`people file has no ${body}_${layer}: build it again`);
   }
-  const bones = new THREE.DataTexture(
-    new Uint16Array(model.anim),
-    model.width,
-    model.rows,
-    THREE.RGBAFormat,
-    THREE.HalfFloatType,
-  );
+  // One line more than the clips take, for the person with a pose of its own.
+  const line = model.width * 4;
+  const texels = new Uint16Array((model.rows + 1) * line);
+  texels.set(new Uint16Array(model.anim));
+  const bones = new THREE.DataTexture(texels, model.width, model.rows + 1, THREE.RGBAFormat, THREE.HalfFloatType);
   bones.needsUpdate = true;
 
   const instances = capacity * PARTS;
@@ -312,9 +312,30 @@ export function createCrowd(
     colours.needsUpdate = true;
   };
 
+  const own = (model.rows * model.width) / 64;
+  let sent = false;
+  bones.onUpdate = () => {
+    sent = true;
+  };
+  /** Writes that line; once the graphics card has the clips it is sent no more than it. */
+  function posed(pose: THREE.Matrix4[]) {
+    const from = model.rows * line;
+    for (const [bone, { elements: e }] of pose.entries())
+      for (let i = 0; i < 12; i++)
+        texels[from + bone * 12 + i] = THREE.DataUtils.toHalfFloat(e[(i % 4) * 4 + Math.floor(i / 4)]);
+    if (sent) bones.addUpdateRange(from, pose.length * 12);
+    bones.needsUpdate = true;
+    return [own, own, 0];
+  }
+
   return {
     mesh,
     clips,
+    /** The graphics card has lost everything and been given back: it needs the clips again. */
+    restored() {
+      sent = false;
+      bones.clearUpdateRanges();
+    },
     /** How long a clip takes at its own pace. */
     seconds: (body: Look['body'], clip: Clip) => clips[`${body}_${clip}`].frames / fps,
     /** Numbers of the last frame, for measuring. */
@@ -395,7 +416,7 @@ export function createCrowd(
         if (advance(p.motion, clips, p.look.body, pace, p.onPhone, fps, dt, p.action, p.airborne)) p.action = undefined;
         if (lod < 0) continue;
         drawn++;
-        const frame = rows(p.motion, clips, p.look.body);
+        const frame = p.pose ? posed(p.pose) : rows(p.motion, clips, p.look.body);
         M.compose(p.position, Q.setFromAxisAngle(UP, p.yaw), S.setScalar(p.look.scale));
         for (const { id } of p.parts) {
           mesh.setMatrixAt(id, M);

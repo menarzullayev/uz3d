@@ -22,6 +22,8 @@ export type Layer =
   | 'hood'
   | 'apron'
   | 'sumka'
+  /** In the hand of the first scene's hero (hero.ts), not in the people file. */
+  | 'smartfon'
   | Held
   | Pinafore;
 /** A girl's knee-long skirt, and the front a school pinafore has over the blouse. */
