@@ -8,6 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="apple-touch-icon" href="/icon-180.png">
   <link rel="manifest" href="/manifest.webmanifest">
+  <script src="/landing/boot.js"></script>
   <meta property="og:type" content="website">
   <meta property="og:url" content="%VITE_SITE%/">
   <meta property="og:title" content="UzLife">
@@ -19,6 +20,7 @@
   <link rel="stylesheet" href="/src/ui/hud.css">
   <link rel="stylesheet" href="/src/film/film.css">
   <link rel="stylesheet" href="/src/ui/landing.css">
+  <link rel="stylesheet" href="/src/ui/scene.css">
 </head>
 <body>
   <canvas id="view"></canvas>
@@ -65,6 +67,7 @@
     <button type="button" data-lamp="lights" aria-keyshortcuts="L" aria-pressed="false" aria-label="Faralar" data-i18n-label="hud.lamp.lights"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5c6 0 9 3 9 7s-3 7-9 7zM2 6h8v2H2zm0 5h8v2H2zm0 5h8v2H2z"/></svg></button>
     <button type="button" id="horn" aria-keyshortcuts="Z" aria-label="Signal" data-i18n-label="hud.horn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h5l9-5v16l-9-5H3zm16 0 3-2v2l-3 1zm0 4 3 1v2l-3-2z"/></svg></button>
     <button type="button" data-camera aria-keyshortcuts="C" aria-label="Kamera" data-i18n-label="hud.camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M8 5h8l2 3h4v12H2V8h4zm4 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg></button>
+    <button type="button" data-radio hidden aria-keyshortcuts="." aria-label="Radio" data-i18n-label="hud.radio"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M3 8h18v12H3zm5 2a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm6 1v2h5v-2zm0 4v2h5v-2zM5 7l13-5 1 2-8 3z"/></svg></button>
   </div>
   </div>
   </div>
@@ -129,6 +132,16 @@
         <div id="front-lang"></div>
       </details>
     </div>
+  </dialog>
+  <dialog id="scene" class="uz" aria-labelledby="scene-name">
+    <nav aria-label="Til" data-i18n-label="menu.language"></nav>
+    <div id="scene-welcome">
+      <h1 id="scene-name" data-i18n="app.name">UzLife</h1>
+      <p data-i18n="app.tagline">Brauzerdagi jonli Toşkent</p>
+      <p id="scene-news" hidden></p>
+      <button type="button" id="scene-play" class="uz-btn uz-btn--primary" data-i18n="front.play">Öynaş</button>
+    </div>
+    <div id="scene-card" hidden></div>
   </dialog>
   <section id="race" class="uz" aria-labelledby="race-name" hidden>
     <h2 id="race-name" data-i18n="race.title">Poygalar</h2>

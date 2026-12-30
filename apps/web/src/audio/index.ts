@@ -1,11 +1,13 @@
 // Sound. Browsers allow it only after the player has pressed or touched something, so it starts then.
 import { Flag } from '@uz3d/core';
 import type { Feature } from '../engine/feature.ts';
+import { BOARDING, FLYING } from '../scene/index.ts';
 import { cityMix } from './city.ts';
 import { startCity } from './city-synth.ts';
 import { motorOf } from './engine.ts';
 import { filmSound } from './film.ts';
 import { createHorn, createOthersHorns, hornVoice } from './horn.ts';
+import { starter, startIntro } from './intro.ts';
 import { startSynth } from './synth.ts';
 
 declare module '../engine/feature.ts' {
@@ -38,6 +40,10 @@ let gas = false;
 /** The opening film's sound while it plays, and where its camera was a frame ago. */
 let filmed: ReturnType<typeof filmSound> | undefined;
 let was: { x: number; y: number; z: number; t: number } | undefined;
+/** The first scene's sound, and the radio it ends in. */
+let intro: ReturnType<typeof startIntro>;
+/** Was the motor on a frame ago. */
+let running = true;
 /** The code of the place one is inside of. */
 let inside: string | undefined;
 
@@ -94,6 +100,15 @@ const audio: Feature = {
       };
       requestAnimationFrame(follow);
     });
+    ctx.on('scene:phase', ({ phase }) => {
+      if (phase !== 'boarding') return;
+      // the press that asked for it may have been before this feature listened
+      if (navigator.userActivation?.hasBeenActive) wake();
+      if (!context || !synth) return;
+      intro = startIntro(context, synth.out, volume, BOARDING, FLYING);
+      // the car is silent until its motor has caught
+      if (intro) synth.hush(BOARDING + 3);
+    });
     ctx.on('place:change', (code) => {
       inside = code;
     });
@@ -136,8 +151,18 @@ const audio: Feature = {
       synth?.hush();
       filmed = undefined;
     }
+    const scene = ctx.find('scene')?.phase ?? 'driving';
     const player = ctx.find('player');
+    // the car's radio and its motor's switch are the car team's, read where they are
+    const radio = ctx.find('radio' as never) as { on: boolean } | undefined;
     if (!player) return;
+    // after the scene the tune is the radio's, heard in the car; without a radio it ends with the flight's last bar
+    if (scene === 'driving' && radio) intro?.radio(radio.on && !player.onFoot);
+    const engine = (player as { engine?: boolean }).engine !== false;
+    // the key has just been turned; in the first scene the music brings its own starter
+    if (engine && !running && scene === 'driving' && synth && context && ctx.find('sound')?.volume)
+      starter(context, synth.out);
+    running = engine;
     const blowing = horn.step(dt, !player.onFoot);
     // the others are told by the car's flags: the driving code writes them before this in a frame, `net` sends after
     if (!player.onFoot) player.flags = blowing ? player.flags | Flag.Horn : player.flags & ~Flag.Horn;
@@ -148,8 +173,8 @@ const audio: Feature = {
     horns[0](blowing ? 1 : 0, motorOf(player.car) === 'diesel');
     const { x, z } = player.position;
     horns[1](othersHorns(ctx.find('link')?.others() ?? [], x, z, dt));
-    // on foot the walking keys are not the pedal
-    if (player.onFoot) synth.off();
+    // on foot the walking keys are not the pedal; in the first scene nobody is in the car yet
+    if (player.onFoot || !engine || scene === 'still' || scene === 'living' || scene === 'asking') synth.off();
     else synth.update(player.speed, gas, motorOf(player.car), dt);
     city.update(cityMix(player.position, player.speed, ctx.stage.day.dark.value, inside), dt);
   },

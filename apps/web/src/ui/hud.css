@@ -837,7 +837,11 @@ body.uz-ready :is(#tip, #hint) {
 }
 
 /* a newcomer has the pad and the camera: the head lamps come on by themselves at dusk, the rest after the first pay */
-#lamps[data-first] > :not([data-camera]) {
+#lamps[data-first] > :not([data-camera], [data-radio]) {
+  display: none;
+}
+
+#lamps [data-radio][hidden] {
   display: none;
 }
 

@@ -97,3 +97,12 @@ test('the pictures below the first screen are asked for only as they are scrolle
     ['/landing/morning.webp', null],
   );
 });
+
+test('a picture not asked for yet shows none of its words', () => {
+  const page = new Window();
+  const css = readFileSync(new URL('../../src/ui/landing.css', import.meta.url), 'utf8');
+  page.document.body.innerHTML = `<style>${css}</style><dialog id="landing"><img data-src="a.webp" alt="words"><img src="b.webp" alt=""></dialog>`;
+  const [waiting, asked] = [...page.document.querySelectorAll('img')].map((i) => page.getComputedStyle(i).opacity);
+  assert.equal(waiting, '0');
+  assert.notEqual(asked, '0');
+});
