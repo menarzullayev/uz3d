@@ -712,7 +712,7 @@ async function main() {
     ?.date.replaceAll('-', '')
     .slice(2);
   // The number at the end changes when the format of the files does; new data brings a new date.
-  const version = `tas-${day}-22`;
+  const version = `tas-${day}-24`;
   const city = path.join(assets, 'city');
   // Built aside and swapped in at the end, so that a run that fails leaves the version in use as it was.
   const aside = `${version}.tmp`;
