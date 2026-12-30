@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { Registry, SlowFromClient, SlowFromServer } from '@uz3d/core';
+import type { PlaceName, Registry, SlowFromClient, SlowFromServer } from '@uz3d/core';
 import type { Body, World } from './world.ts';
 
 // biome-ignore lint/suspicious/noEmptyInterface: filled by declaration merging
@@ -58,8 +58,11 @@ export interface GameFeature {
   /** The server does not start without it: what keeps people out must not be left out quietly. */
   required?: boolean;
   start?(ctx: GameCtx): void | Promise<void>;
-  /** Where this one should appear, [x, y, z, yaw], asked before the welcome. Nothing: the city's start. */
-  spawn?(who: Identity): Promise<[number, number, number, number] | undefined>;
+  /**
+   * Where this one should appear, [x, y, z, yaw], asked before the welcome. Nothing: the city's start. `scene` is the
+   * place their visit opened at, as their page says.
+   */
+  spawn?(who: Identity, scene?: PlaceName): Promise<[number, number, number, number] | undefined>;
   join?(p: Player): void | Promise<void>;
   leave?(p: Player): void | Promise<void>;
   /** A code saying why this one does not come in, asked before anything is done for them. */
