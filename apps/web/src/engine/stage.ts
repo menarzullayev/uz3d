@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createDay } from './day.ts';
 import { installFilm } from './grade.ts';
 import { createLamps, installLamps } from './lamps.ts';
-import { createPicture, type Effects } from './picture.ts';
+import { createPicture, type Effects, type Lens } from './picture.ts';
 import { cheapShadows } from './shadow.ts';
 import { airUniforms, installAir } from './shared.ts';
 import { createSkylight } from './skylight.ts';
@@ -149,6 +149,8 @@ export function createStage(canvas: HTMLCanvasElement, level: Level) {
     floor: 0,
     /** How fast it feels, 0 to 1: the sides of the picture stream past. Only on the strong tiers, and by `fx.on('blur')`. */
     rush: 0,
+    /** What a team makes of the city's light before the film (picture.ts). Only on the strong tiers. */
+    lens: undefined as Lens | undefined,
     /**
      * The material for walls, ground, trees and everything else that covers much of the screen. On a cheap phone it uses
      * the simple light formula without gloss: measured on a Redmi A5 that is 23 against 28 frames a second.
@@ -209,7 +211,8 @@ export function createStage(canvas: HTMLCanvasElement, level: Level) {
         3 * THREE.MathUtils.smoothstep(day.dark.value, 0.3, 0.8) * (1 - 0.6 * airUniforms.air.value.z),
       );
       // A page that draws into parts of the screen (the sheet of models) draws straight there.
-      if (picture && !renderer.getScissorTest()) picture.render(scene, camera, day.air, seconds, stage.rush);
+      if (picture && !renderer.getScissorTest())
+        picture.render(scene, camera, day.air, seconds, stage.rush, stage.lens);
       else renderer.render(scene, camera);
     },
     /**

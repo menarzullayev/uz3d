@@ -14,6 +14,7 @@ export const LIT = ['physical', 'lambert', 'phong', 'toon'] as const;
 export type Three = Pick<typeof THREE, 'ShaderChunk' | 'ShaderLib'>;
 
 const HEAD = `uniform vec4 air, falling;
+float airMirror = 0.0; // how much of a mirror the ground is here
 #ifndef SNOW_PART
   #define SNOW_PART 1.0
 #endif
@@ -60,6 +61,7 @@ if (air.y + air.z > 0.004) {
       float pool = smoothstep(0.78 - 0.34 * air.y, 0.84 - 0.34 * air.y, low) * smoothstep(0.985, 0.998, airUp);
       diffuseColor.rgb *= 1.0 - 0.45 * pool;
       roughnessFactor = mix(roughnessFactor, 0.05, pool);
+      airMirror = max(pool, 0.35 * soak);
       vec3 airWater = vec3(0.0, 1.0, 0.0);
       if (falling.x > 0.01 && airFar < 26.0)
         airWater.xz += airRings(airAt.xz, air.w) * 0.22 * falling.x * (1.0 - smoothstep(10.0, 26.0, airFar));
@@ -83,6 +85,8 @@ if (air.y + air.z > 0.004) {
 export function installAir({ ShaderChunk, ShaderLib }: Three) {
   const chunks = ShaderChunk as unknown as Record<string, string>;
   chunks.lights_pars_begin += `\n${HEAD}`;
+  // The picture has no other use for its alpha: a lens (picture.ts) finds the wet road by it.
+  chunks.opaque_fragment += '\n#if defined(PUDDLES) && defined(STANDARD)\n  gl_FragColor.a = 1.0 - airMirror;\n#endif';
   chunks.lights_physical_fragment = weather(true) + chunks.lights_physical_fragment;
   chunks.lights_lambert_fragment = weather(false) + chunks.lights_lambert_fragment;
   for (const name of LIT) Object.assign(ShaderLib[name].uniforms, airUniforms);
