@@ -137,6 +137,34 @@ test('a painted street carries its lanes, has kerbs that stop at junctions, and 
   assert.ok(Math.min(...(bridge.get('roads 0/0_0')?.color ?? [0])) >= 10);
 });
 
+test('two pieces of a street meet at a bend without a wedge of earth between them', () => {
+  const flat: Grid = { x0: 0, z0: 0, step: 16, w: 17, h: 17, data: new Float32Array(17 * 17) };
+  const road = (a: string, b: string, line: number[], width = 20) =>
+    ({ a, b, line, y: [0, 0], drive: true, kind: 'primary', width, lanes: [6, 0] }) as unknown as Road;
+  /** The corners the pieces have within `r` of the node at 100, 100, at a height: each of them once. */
+  const corners = (roads: Road[], height: number, from: number, r: number) => {
+    const mesh = roadMeshes(flat, roads, 0).get('roads 0/0_0');
+    assert.ok(mesh);
+    const out = new Set<string>();
+    for (let i = 0; i < mesh.position.length; i += 3) {
+      const [x, y, z] = mesh.position.slice(i, i + 3);
+      const away = Math.hypot(x - 100, z - 100);
+      if (Math.abs(y - height) < 1e-9 && away > from && away < r) out.add(`${x.toFixed(3)} ${z.toFixed(3)}`);
+    }
+    return out;
+  };
+  // Left and right of the node, and the same place for both pieces, whichever way each of them runs.
+  const on = [road('1', '2', [20, 100, 100, 100]), road('2', '3', [100, 100, 180, 120])];
+  assert.equal(corners(on, 0.2, 5, 10.6).size, 2);
+  assert.equal(corners([on[0], road('3', '2', [180, 120, 100, 100])], 0.2, 5, 10.6).size, 2);
+  // Inner and outer edge of the kerb's top, on both sides.
+  assert.equal(corners(on, 0.35, 5, 10.6).size, 4);
+  // Also where a side street leaves; it goes on by itself.
+  assert.equal(corners([...on, road('2', '4', [100, 100, 100, 20], 6)], 0.2, 5, 10.6).size, 2);
+  // A crossing street does not go on from the one it ends at.
+  assert.ok(corners([on[0], road('2', '3', [100, 100, 100, 180])], 0.2, 5, 10.6).size > 2);
+});
+
 test('a slip road inside the carriageway it leaves is drawn from where it comes out; a median keeps its kerbs', () => {
   const flat: Grid = { x0: 0, z0: 0, step: 16, w: 17, h: 17, data: new Float32Array(17 * 17) };
   const road = (a: string, b: string, line: number[], more: Partial<Road> = {}) =>

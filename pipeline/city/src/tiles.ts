@@ -163,6 +163,54 @@ function onAnother(roads: Road[]) {
   };
 }
 
+/** Two pieces of a street go on in each other when the way turns by less than 60 degrees there. */
+const ONWARD = 0.5;
+
+/**
+ * For each street on the ground the point where it goes on beyond its start and beyond its end: the next one of the
+ * straightest street that meets it there, one of its own width before others. Both pieces are then cut along the same
+ * line, or a wedge of earth would show between them at a bend.
+ */
+export function onward(roads: Road[]) {
+  type End = { road: Road; last: boolean; next: Point; ux: number; uz: number };
+  const nodes = new Map<string, End[]>();
+  for (const road of roads) {
+    const { a, b, line } = road;
+    if (!road.drive || road.bridge || road.tunnel || a === b) continue;
+    for (const last of [false, true]) {
+      const [i, j] = last ? [line.length - 2, line.length - 4] : [0, 2];
+      const [dx, dz] = [line[j] - line[i], line[j + 1] - line[i + 1]];
+      const length = Math.hypot(dx, dz) || 1;
+      const end: End = { road, last, next: [line[j], 0, line[j + 1]], ux: dx / length, uz: dz / length };
+      const node = last ? b : a;
+      const list = nodes.get(node);
+      if (list) list.push(end);
+      else nodes.set(node, [end]);
+    }
+  }
+  const out = new Map<Road, { before?: Point; after?: Point }>();
+  const goes = ({ road, last }: End, to: Point) =>
+    out.set(road, { ...out.get(road), ...(last ? { after: to } : { before: to }) });
+  for (const ends of nodes.values()) {
+    const pairs = ends.flatMap((p, i) =>
+      ends.slice(i + 1).flatMap((q) => {
+        const straight = -(p.ux * q.ux + p.uz * q.uz);
+        return p.road !== q.road && straight > ONWARD
+          ? [{ p, q, score: straight + (p.road.width === q.road.width ? 1 : 0) }]
+          : [];
+      }),
+    );
+    const taken = new Set<End>();
+    for (const { p, q } of pairs.sort((x, y) => y.score - x.score)) {
+      if (taken.has(p) || taken.has(q)) continue;
+      taken.add(p).add(q);
+      goes(p, q.next);
+      goes(q, p.next);
+    }
+  }
+  return out;
+}
+
 /**
  * A line without the points that add nothing from far off: those within `flat` metres on the map and `rise` metres in
  * height of the straight run that replaces them. A road seen from level 1 or 2 keeps a fifth to a third of its triangles.
@@ -244,6 +292,7 @@ export function roadMeshes(grid: Grid, roads: Road[], level: number, zebras: Zeb
   };
   const stops = level === 0 ? junctions(roads) : new Map<string, number>();
   const another = level === 0 ? onAnother(roads) : undefined;
+  const beyond = level === 0 ? onward(roads) : undefined;
   // Where a pillar may stand; only bridges ask, so the roads are sorted when the first one does.
   let free: Free | undefined;
 
@@ -253,7 +302,8 @@ export function roadMeshes(grid: Grid, roads: Road[], level: number, zebras: Zeb
     const all = laid(grid, road, ground);
     // Half the height a street lies above its ground, at most: a run that replaced the points must stay above it.
     const points = level ? straightened(all, 2 ** level / 4, Math.min(0.05 * level, 0.1)) : all;
-    let edge = sides(points, road.width);
+    const { before, after } = beyond?.get(road) ?? {};
+    let edge = sides(points, road.width, before, after);
     // On a cross slope each edge follows its own ground, or the hill would cover half the road.
     if (!road.bridge && !road.tunnel)
       edge = edge.map(
@@ -307,9 +357,11 @@ export function roadMeshes(grid: Grid, roads: Road[], level: number, zebras: Zeb
         put(layer, deck(points, road.width, ground, free));
       }
     } else if (level === 0 && road.drive && KERBED.test(road.kind)) {
-      const line = trim(points, stops.get(road.a) ?? 0, stops.get(road.b) ?? 0);
+      const [start, end] = [stops.get(road.a) ?? 0, stops.get(road.b) ?? 0];
+      const line = trim(points, start, end);
       const bare = another && ((from: Point, to: Point) => another(road, along(from, to, 0.5), from, to, TOUCH));
-      put(layer, kerbs(line, road.width, ground, DITCHED.test(road.kind), bare));
+      const ditch = DITCHED.test(road.kind);
+      put(layer, kerbs(line, road.width, ground, ditch, bare, start ? undefined : before, end ? undefined : after));
     }
   }
   if (level === 0) for (const crossing of zebras) put('roads', zebra(crossing, ground));

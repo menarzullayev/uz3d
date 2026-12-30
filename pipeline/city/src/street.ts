@@ -84,7 +84,8 @@ const laid = (edge: Point, middle: Point, ground: Ground): Point => [
 
 /**
  * Kerbs of both sides of a carriageway whose middle line is `line`, and the irrigation ditch of an old street. A piece
- * from one point to another that `bare` holds for is left out.
+ * from one point to another that `bare` holds for is left out. `before` and `after` are where the street goes on beyond
+ * its ends: its kerbs bend towards there.
  */
 export function kerbs(
   line: Point[],
@@ -92,11 +93,13 @@ export function kerbs(
   ground: Ground,
   ditch: boolean,
   bare: (from: Point, to: Point) => boolean = () => false,
+  before?: Point,
+  after?: Point,
 ): Face[] {
   if (line.length < 2) return [];
   const faces: Face[] = [];
   const at = (extra: number, side: 0 | 1) =>
-    sides(line, width + extra * 2).map((e, i) => laid(e[side], line[i], ground));
+    sides(line, width + extra * 2, before, after).map((e, i) => laid(e[side], line[i], ground));
   for (const side of [0, 1] as const) {
     const [inner, outer] = [at(0, side), at(0.25, side)];
     const [from, to] = ditch ? [at(0.7, side), at(1.15, side)] : [[], []];
