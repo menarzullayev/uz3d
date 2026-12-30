@@ -92,6 +92,21 @@ test('a car in view stops behind the player, one out of view does not queue ther
   for (const c of unseen.cars()) assert.ok(c.speed > 1, `${c.z} ${c.speed}`);
 });
 
+test('cars of two ways into one road do not stand in one another', () => {
+  const ways = [road('a', [-20, -150], [0, 0], [1, 0]), road('b', [20, -150], [0, 0], [1, 0])];
+  for (const w of ways) w.nodes[1] = '0:0';
+  // a red light at the far end of the shared road holds both ways' cars
+  ways.push(road('c', [0, 0], [0, 150], [1, 0]));
+  const s = street(ways, 8);
+  run(s, 40);
+  for (let k = 0; k < 600; k++) {
+    s.step(1 / 30, 40 + k / 30, undefined, false, anywhere);
+    const cars = s.cars();
+    for (const a of cars)
+      for (const b of cars) if (a.id < b.id) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 3, `${a.z} ${b.z}`);
+  }
+});
+
 test('once the server has its own, the unseen go and none set off again', () => {
   const s = street(oneLane, 4);
   run(s, 2);

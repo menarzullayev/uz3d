@@ -8,9 +8,10 @@ import { createStreet } from './street.ts';
 
 /** How many cars drive by, on weak devices fewer. */
 const MANY = { low: 10, mid: 18, high: 26 };
-/** A car keeps this far from the parked one (its open door and the hero) and from the camera, m. */
+/** A car keeps this far from the parked one (its open door and the hero) and from the camera, m: beside the camera it
+ * may sweep by close, or the square the camera stands in would have no traffic at all. */
 const CAR = 3.4,
-  EYE = 2.7;
+  EYE = 1.8;
 
 export function sceneStreet(ctx: Ctx, fleet: Fleet) {
   const asked = openingOf(ctx.params);

@@ -287,21 +287,26 @@ export function createStreet(
     step(dt, t, player, over, seen) {
       quiet += dt;
       if (!laid && !over && tiles.size && quiet > 0.5) lay();
-      const ahead = new Map<Lane, number>();
-      // front to back in every lane, so that each knows where the one before it is
-      cars.sort((a, b) => b.s - a.s);
-      const gone = new Set<Car>();
-      for (const c of cars) {
+      const at = cars.map((c) => pose(c.lane, c.s)),
+        gone = new Set<Car>();
+      for (const [i, c] of cars.entries()) {
         const { lane } = c,
-          here = pose(lane, c.s);
+          here = at[i],
+          [sin, cos] = [Math.sin(here.yaw), Math.cos(here.yaw)];
         let want = c.top;
         /** Something to stop behind, `d` metres ahead, keeping `room`. */
         const behind = (d: number, room: number) => {
           want = Math.min(want, Math.max(0, (d - room) * 0.6));
         };
-        const front = ahead.get(lane);
-        if (front !== undefined) behind(front - c.s, 7);
-        ahead.set(lane, c.s);
+        // whoever goes the same way just ahead, on whichever lane: ways into one road share it
+        for (const [j, q] of at.entries()) {
+          const [dx, dz] = [q.x - here.x, q.z - here.z],
+            forward = dx * sin + dz * cos;
+          if (j === i || forward > 40 || Math.abs(dx * cos - dz * sin) > 2 || Math.cos(q.yaw - here.yaw) < 0.7)
+            continue;
+          // of two in one spot, one yields
+          if (forward > 0.3 || (forward > -0.3 && cars[j].id < c.id)) behind(forward, 7);
+        }
         const light = lane.lights.find((l) => l.at > c.s - 0.5);
         if (light && colour(light.j, light.yaw, t) !== 'green') {
           const d = light.at - c.s;
@@ -311,8 +316,8 @@ export function createStreet(
         }
         if (player) {
           const [dx, dz] = [player.x - here.x, player.z - here.z],
-            forward = dx * Math.sin(here.yaw) + dz * Math.cos(here.yaw),
-            aside = Math.abs(dx * Math.cos(here.yaw) - dz * Math.sin(here.yaw));
+            forward = dx * sin + dz * cos,
+            aside = Math.abs(dx * cos - dz * sin);
           if (aside < 2.2 && forward > 0 && forward < 30) {
             // nobody queues behind the player: unseen, it sets off again from the start of its lane
             const start = pose(lane, 0);
