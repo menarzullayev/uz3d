@@ -224,6 +224,20 @@ test('whoever has another place gets in, and is put there behind the shut curtai
   assert.equal(s.director.busy, false, "the camera is the car's again");
 });
 
+test('the curtain opens also when the way behind it fails', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const s = await started('?scene=tower&debug');
+  let open = 0;
+  s.ctx.provide('tiles' as never, { shut: async () => {}, open: async () => void open++ } as never);
+  s.ctx.provide('world', { settled: () => Promise.reject(new Error('no file')) } as never);
+  s.press();
+  s.ctx.use('scene').arrive({ x: 90, z: -90 }, () => {});
+  s.run(BOARDING + 0.2);
+  await soon();
+  assert.equal(open, 1);
+  assert.equal(s.ctx.use('scene').phase, 'driving');
+});
+
 test('without a curtain the loading screen hides the way: the scene is over before the car is moved', async () => {
   const s = await started('?scene=tower&debug');
   const seen: Phase[] = [];
