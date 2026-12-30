@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { VEHICLES } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
-import { cowlOf, createCockpit, eyeOf, headerOf, type Ride } from '../../src/vehicles/cockpit.ts';
+import { bodyTop, cowlOf, createCockpit, eyeOf, headerOf, type Ride } from '../../src/vehicles/cockpit.ts';
 import type { Behind } from '../../src/vehicles/mirror.ts';
 import { clock, drawGauges, STYLES } from '../../src/vehicles/salon.ts';
 
@@ -52,12 +52,13 @@ test('the eyes of every vehicle are inside it, high enough to see over the bonne
     const s = sizeOf(size),
       eye = eyeOf(s);
     assert.ok(eye.x > 0.2 && eye.x < s.width / 2 - 0.15, `${kind} x ${eye.x}`);
-    assert.ok(eye.y >= 1.15 && eye.y < s.height - 0.1, `${kind} y ${eye.y}`);
+    assert.ok(eye.y >= Math.min(1.15, s.height * 0.85) && eye.y < s.height - 0.1, `${kind} y ${eye.y}`);
     // half a metre of cabin is in front of them before the car ends
     assert.ok(Math.abs(eye.z) < s.length / 2 - 0.7, `${kind} z ${eye.z}`);
     // the windscreen begins below the eyes and ahead of them, inside the car
     const cowl = cowlOf(s);
     assert.ok(eye.y - cowl.y > 0.15 && cowl.z - eye.z > 0.6 && cowl.z < s.length / 2, `${kind} ${cowl.y} ${cowl.z}`);
+    assert.ok(bodyTop(s) >= cowl.y && bodyTop(s) < eye.y - 0.1, `${kind} body up to ${bodyTop(s)}`);
     // and ends above them, under the roof
     const header = headerOf(s);
     assert.ok(header.y > eye.y + 0.08 && header.y < s.height && header.z - eye.z > 0.45, `${kind} ${header.y}`);

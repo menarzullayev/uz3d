@@ -7,7 +7,7 @@ import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extension
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import sharp from 'sharp';
 import { assetsDir } from '../../tools/home.mjs';
-import { heroFile, levels, sourceFile } from './model.mjs';
+import { fleetFile, heroFile, levels, sourceFile } from './model.mjs';
 
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready]);
 const HERE = import.meta.dirname;
@@ -207,7 +207,9 @@ const full = await sharp({
 for (let y = 0; y < CELL; y++)
   free.copy(full, ((FREE[1] * CELL + y) * CELL * GRID + FREE[0] * CELL) * 4, y * CELL * 4, (y + 1) * CELL * 4);
 const raw = { raw: { width: CELL * GRID, height: CELL * GRID, channels: 4 } };
-await sharp(full, raw).png({ compressionLevel: 3 }).toFile(path.join(OUT, 'plates-4096.png'));
+await sharp(full, raw)
+  .png({ compressionLevel: 3 })
+  .toFile(path.join(OUT, fleetFile('plates-4096.png')));
 const half = Buffer.alloc(2048 * 2048 * 4);
 for (let y = 0; y < 2048; y++)
   for (let x = 0; x < 2048; x++)
@@ -217,7 +219,7 @@ for (let y = 0; y < 2048; y++)
     }
 await sharp(half, { raw: { width: 2048, height: 2048, channels: 4 } })
   .png({ compressionLevel: 3 })
-  .toFile(path.join(OUT, 'plates-2048.png'));
+  .toFile(path.join(OUT, fleetFile('plates-2048.png')));
 
 const io = new NodeIO()
   .registerExtensions(ALL_EXTENSIONS)
@@ -230,12 +232,12 @@ const save = async (name) => {
   await io.write(path.join(OUT, name), doc);
   console.log(name, (fs.statSync(path.join(OUT, name)).size / 1e6).toFixed(2), 'MB');
 };
-await save('fleet.glb');
+await save(fleetFile('fleet.glb'));
 // What the street is drawn with until one drives: every car's far level, its wheels on it, and nothing else.
 open();
 for (const { k, far } of heroes) put(`${k}_2`, far);
-await save('fleet-far.glb');
-fs.writeFileSync(path.join(OUT, 'vehicles.json'), JSON.stringify(info, null, 1));
+await save(fleetFile('fleet-far.glb'));
+fs.writeFileSync(path.join(OUT, fleetFile('vehicles.json')), JSON.stringify(info, null, 1));
 // Player versions: one small file per car, loaded only when that car is chosen.
 for (const f of fs.readdirSync(OUT)) if (f.startsWith('hero-')) fs.rmSync(path.join(OUT, f));
 for (const [n, tag] of ['high', 'low'].entries())

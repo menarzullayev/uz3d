@@ -7,74 +7,74 @@
   "files": {
     "low": [
       {
-        "path": "cars/fleet.glb",
-        "bytes": 4509564,
-        "sha256": "66fb8c6bc11d43fafae23af1326dae0d451fdd832f433e23c70154ed10df4ed7",
-        "triangles": 262360
+        "path": "cars/fleet-2.glb",
+        "bytes": 4745092,
+        "sha256": "87ff56e541fc06420a53d34041c0f6bd5aac367316c81ef3fdeea28a52b41459",
+        "triangles": 276135
       },
       {
-        "path": "cars/fleet-far.glb",
-        "bytes": 333248,
-        "sha256": "bc85afe36d96c70cdab87a47f03c0b0a2a1c7b61ecb4917a953fb55753c63f83",
-        "triangles": 7870
+        "path": "cars/fleet-far-2.glb",
+        "bytes": 350740,
+        "sha256": "83d3c76c924163c1a13bfae1e2fadb31090188f540b987e8fd705f24086d5899",
+        "triangles": 8288
       },
       {
-        "path": "cars/vehicles.json",
-        "bytes": 11228,
-        "sha256": "df6ad8bf441b35bfc048a8b4498628fff0a8b6ab8bde789f9858c74e246d484e"
+        "path": "cars/vehicles-2.json",
+        "bytes": 11834,
+        "sha256": "9d1bc797a3b1cc8c951edb4dc46153f8bf34f848776a72ef42bf6aed57dbf30d"
       },
       {
-        "path": "cars/plates-2048.ktx2",
-        "bytes": 30149,
-        "sha256": "775d18d36f3c95fc80e9b83ca1e848368a0844416ddab3b3991e278466f9136c"
+        "path": "cars/plates-2048-2.ktx2",
+        "bytes": 31569,
+        "sha256": "f54d4f7863c1c74503d5f60daa3ea9abd09c01e3b444182d0861898090bf0ace"
       }
     ],
     "mid": [
       {
-        "path": "cars/fleet.glb",
-        "bytes": 4509564,
-        "sha256": "66fb8c6bc11d43fafae23af1326dae0d451fdd832f433e23c70154ed10df4ed7",
-        "triangles": 262360
+        "path": "cars/fleet-2.glb",
+        "bytes": 4745092,
+        "sha256": "87ff56e541fc06420a53d34041c0f6bd5aac367316c81ef3fdeea28a52b41459",
+        "triangles": 276135
       },
       {
-        "path": "cars/fleet-far.glb",
-        "bytes": 333248,
-        "sha256": "bc85afe36d96c70cdab87a47f03c0b0a2a1c7b61ecb4917a953fb55753c63f83",
-        "triangles": 7870
+        "path": "cars/fleet-far-2.glb",
+        "bytes": 350740,
+        "sha256": "83d3c76c924163c1a13bfae1e2fadb31090188f540b987e8fd705f24086d5899",
+        "triangles": 8288
       },
       {
-        "path": "cars/vehicles.json",
-        "bytes": 11228,
-        "sha256": "df6ad8bf441b35bfc048a8b4498628fff0a8b6ab8bde789f9858c74e246d484e"
+        "path": "cars/vehicles-2.json",
+        "bytes": 11834,
+        "sha256": "9d1bc797a3b1cc8c951edb4dc46153f8bf34f848776a72ef42bf6aed57dbf30d"
       },
       {
-        "path": "cars/plates-4096.ktx2",
-        "bytes": 67791,
-        "sha256": "389d62872c62ed741c3bcf658d2b628ea65af8a1e5f448df6df1f9b12e581e21"
+        "path": "cars/plates-4096-2.ktx2",
+        "bytes": 70551,
+        "sha256": "7a28ee33a66941686c34d1660c3c2d6158fc865586a479644cb0912fa1c6fa96"
       }
     ],
     "high": [
       {
-        "path": "cars/fleet.glb",
-        "bytes": 4509564,
-        "sha256": "66fb8c6bc11d43fafae23af1326dae0d451fdd832f433e23c70154ed10df4ed7",
-        "triangles": 262360
+        "path": "cars/fleet-2.glb",
+        "bytes": 4745092,
+        "sha256": "87ff56e541fc06420a53d34041c0f6bd5aac367316c81ef3fdeea28a52b41459",
+        "triangles": 276135
       },
       {
-        "path": "cars/fleet-far.glb",
-        "bytes": 333248,
-        "sha256": "bc85afe36d96c70cdab87a47f03c0b0a2a1c7b61ecb4917a953fb55753c63f83",
-        "triangles": 7870
+        "path": "cars/fleet-far-2.glb",
+        "bytes": 350740,
+        "sha256": "83d3c76c924163c1a13bfae1e2fadb31090188f540b987e8fd705f24086d5899",
+        "triangles": 8288
       },
       {
-        "path": "cars/vehicles.json",
-        "bytes": 11228,
-        "sha256": "df6ad8bf441b35bfc048a8b4498628fff0a8b6ab8bde789f9858c74e246d484e"
+        "path": "cars/vehicles-2.json",
+        "bytes": 11834,
+        "sha256": "9d1bc797a3b1cc8c951edb4dc46153f8bf34f848776a72ef42bf6aed57dbf30d"
       },
       {
-        "path": "cars/plates-4096.ktx2",
-        "bytes": 67791,
-        "sha256": "389d62872c62ed741c3bcf658d2b628ea65af8a1e5f448df6df1f9b12e581e21"
+        "path": "cars/plates-4096-2.ktx2",
+        "bytes": 70551,
+        "sha256": "7a28ee33a66941686c34d1660c3c2d6158fc865586a479644cb0912fa1c6fa96"
       }
     ]
   },
@@ -180,6 +180,12 @@
       "author": "Villanueva-Jonatan-32621",
       "url": "https://sketchfab.com/3d-models/none-cafc1b51f8424126946fec6ea12cd96b",
       "date": "2026-12-27"
+    },
+    {
+      "title": "Solenne V12 (panelloft)",
+      "author": "menarzullayev",
+      "url": "https://github.com/menarzullayev/panelloft",
+      "date": "2026-12-30"
     }
   ]
 }

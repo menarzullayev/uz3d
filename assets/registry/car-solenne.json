@@ -1,0 +1,42 @@
+{
+  "code": "car-solenne",
+  "kind": "vehicle",
+  "name": {
+    "uz": "Solenne V12"
+  },
+  "files": {
+    "low": [
+      {
+        "path": "cars/hero-low-solenne.glb",
+        "bytes": 228768,
+        "sha256": "7626ae0ea1b100222bedf597870f56aa33f7a8530045bffefd46e90e041cbe64",
+        "triangles": 17669
+      }
+    ],
+    "mid": [
+      {
+        "path": "cars/hero-high-solenne.glb",
+        "bytes": 829676,
+        "sha256": "0f37cc7ab5d415aecb2d3c0c92d5097ee681c48a59008e1bbd6527b1be871031",
+        "triangles": 59987
+      }
+    ],
+    "high": [
+      {
+        "path": "cars/hero-high-solenne.glb",
+        "bytes": 829676,
+        "sha256": "0f37cc7ab5d415aecb2d3c0c92d5097ee681c48a59008e1bbd6527b1be871031",
+        "triangles": 59987
+      }
+    ]
+  },
+  "size": [4.84, 2.04, 1.16],
+  "source": [
+    {
+      "title": "Solenne V12 (panelloft)",
+      "author": "menarzullayev",
+      "url": "https://github.com/menarzullayev/panelloft",
+      "date": "2026-12-30"
+    }
+  ]
+}

@@ -83,7 +83,7 @@ export function startSynth(audio: AudioContext) {
     update(speed: number, gas: boolean, motor: Motor, dt: number) {
       const { rpm } = revs(speed, motor);
       const electric = motor === 'electric';
-      const hz = electric ? 180 + rpm / 9 : firing(rpm);
+      const hz = electric ? 180 + rpm / 9 : firing(rpm, motor);
       const wave = electric ? 'sine' : 'sawtooth';
       if (main.type !== wave) main.type = wave;
       set(main.frequency, hz);

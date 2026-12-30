@@ -59,6 +59,8 @@ export const VEHICLES = {
   chazor: { ...car, mass: 1655, accel: [100, 7.9], top: 180, circle: 11, front: 0.55, axles: [1.39, -1.35], track: 1.67, wheel: 0.34, size: [4.78, 1.84, 1.53] },
   nexia3: { ...small, mass: 1195, accel: [100, 12.2], top: 176, circle: 10.1, axles: [1.31, -1.14], track: 1.39, wheel: 0.29, size: [4.33, 1.69, 1.5] },
   malibu: { ...car, mass: 1495, accel: [100, 8.9], top: 200, circle: 11.4, axles: [1.49, -1.32], track: 1.59, wheel: 0.33, size: [4.93, 1.85, 1.49] },
+  // Of no maker: a mid-engined V12 drawn for this game, held to what the streets and the server's checks bear.
+  solenne: { ...car, mass: 1580, accel: [100, 3.6], top: 205, brake: 10.8, circle: 11.8, front: 0.43, grip: 1.35, drag: 0.7, axles: [1.38, -1.37], track: 1.66, wheel: 0.34, size: [4.84, 2.04, 1.16] },
   transit: { mass: 2350, accel: [100, 16], top: 150, brake: 8, circle: 13.3, front: 0.52, grip: 0.95, drag: 1.6, axles: [1.72, -1.59], track: 1.69, wheel: 0.36, size: [5.53, 2.06, 2.76] },
   isuzu: { mass: 5500, accel: [60, 15], top: 100, brake: 6.5, circle: 14.5, front: 0.4, grip: 0.85, launch: 1.5, drag: 3.6, axles: [2.43, -1.3], track: 1.66, wheel: 0.39, size: [7.2, 2.2, 2.56] },
   yutong: { ...bus, mass: 14500, accel: [50, 13], top: 80, circle: 23, axles: [2.99, -3.23], track: 2.1, wheel: 0.49, size: [12.87, 2.55, 3.23], doors: [[4.12, 5.22], [-2.06, -0.63]] },

@@ -4,12 +4,12 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { assetsDir } from '../../tools/home.mjs';
-import { heroFile } from './model.mjs';
+import { fleetFile, heroFile } from './model.mjs';
 
 const read = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 const SPEC = read(path.join(import.meta.dirname, 'cars.json'));
 const OUT = path.join(import.meta.dirname, '../../assets/registry');
-const fleet = read(path.join(assetsDir(), 'cars', 'vehicles.json'));
+const fleet = read(path.join(assetsDir(), 'cars', fleetFile('vehicles.json')));
 
 function file(name) {
   const data = fs.readFileSync(path.join(assetsDir(), 'cars', name));
@@ -33,7 +33,7 @@ for (const [key, spec] of Object.entries(SPEC)) {
     source: [SPEC[spec.from ?? key].source],
   });
 }
-const street = (plates) => [file('fleet.glb'), file('fleet-far.glb'), file('vehicles.json'), file(plates)];
+const street = (plates) => ['fleet.glb', 'fleet-far.glb', 'vehicles.json', plates].map((name) => file(fleetFile(name)));
 const fine = street('plates-4096.ktx2');
 write('car-fleet', {
   name: { uz: 'Köçadagi maşinalar parki' },
