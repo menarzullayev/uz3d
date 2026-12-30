@@ -11,7 +11,22 @@ export interface Effects {
   pixels: number;
 }
 
-const WHOLE = `varying vec2 vUv;
+/**
+ * A team's own work on the city's light, before the glow and the film. It gets the picture, with its depth, and `draw`,
+ * which fills a picture of the lens' own with one pass, and gives back the picture to go on from.
+ */
+export interface Lens {
+  through(
+    city: THREE.WebGLRenderTarget,
+    draw: (material: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null) => void,
+    camera: THREE.PerspectiveCamera,
+  ): THREE.WebGLRenderTarget;
+  /** How strongly what shines glows; 1 is as in the city. */
+  glow: number;
+}
+
+/** Of a pass: one triangle over the whole picture. */
+export const WHOLE = `varying vec2 vUv;
 void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const LEVELS = 6;
 
@@ -84,7 +99,7 @@ void main() {
     + look(-1.0, -1.0) + look(1.0, -1.0) + look(-1.0, 1.0) + look(1.0, 1.0)) / 16.0, 1.0);
 }`;
 const LAST = `varying vec2 vUv;
-uniform sampler2D map, corner, glow; uniform float exposure, time; uniform vec3 toSun, warmth; uniform mat4 world;
+uniform sampler2D map, corner, glow; uniform float exposure, time, shine; uniform vec3 toSun, warmth; uniform mat4 world;
 ${DEPTH}
 ${FILM}
 float grain(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -99,7 +114,7 @@ void main() {
     float sun = max(dot(normalize((world * vec4(at, 0.0)).xyz), toSun), 0.0);
     light += warmth * (0.3 * pow(sun, 8.0) + 0.05 * sun) * (1.0 - exp(-far * 0.0011));
   }
-  light = light * exposure + texture2D(glow, vUv).rgb * 0.055;
+  light = light * exposure + texture2D(glow, vUv).rgb * 0.055 * shine;
   vec2 rim = vUv - 0.5;
   light *= 1.0 - 0.42 * dot(rim, rim);
   // Into a picture that is only shown, so already in the screen's own colours.
@@ -193,6 +208,7 @@ export function createPicture(renderer: THREE.WebGLRenderer, effects: Effects) {
     back,
     exposure,
     map: { value: target.texture },
+    shine: { value: 1 },
     corner: { value: dim[0].texture },
     glow: { value: glow[0].texture },
     time: { value: 0 },
@@ -242,7 +258,7 @@ export function createPicture(renderer: THREE.WebGLRenderer, effects: Effects) {
       for (const [i, t] of glow.entries()) t.setSize(Math.max(1, width >> (i + 1)), Math.max(1, height >> (i + 1)));
     },
     /** `rush` is how fast it feels, 0 to 1. */
-    render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, air: Air, seconds: number, rush = 0) {
+    render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, air: Air, seconds: number, rush = 0, lens?: Lens) {
       const { autoClear } = renderer;
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
@@ -261,11 +277,12 @@ export function createPicture(renderer: THREE.WebGLRenderer, effects: Effects) {
       }
 
       exposure.value = renderer.toneMappingExposure;
-      let from: THREE.WebGLRenderTarget = target;
+      const light = lens?.through(target, draw, camera) ?? target;
+      let from = light;
       for (const to of glow) {
         down.uniforms.map.value = from.texture;
         down.uniforms.one.value.set(1 / from.width, 1 / from.height);
-        down.uniforms.first.value = from === target ? 1 : 0;
+        down.uniforms.first.value = from === light ? 1 : 0;
         draw(down, to);
         from = to;
       }
@@ -275,6 +292,8 @@ export function createPicture(renderer: THREE.WebGLRenderer, effects: Effects) {
         draw(up, glow[i - 1]);
       }
 
+      last.uniforms.map.value = light.texture;
+      last.uniforms.shine.value = lens?.glow ?? 1;
       last.uniforms.time.value = seconds;
       last.uniforms.toSun.value.copy(air.toSun);
       last.uniforms.warmth.value.copy(air.warmth);

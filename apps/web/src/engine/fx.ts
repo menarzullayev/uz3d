@@ -19,12 +19,21 @@ export const FX = [
   'wedding',
   'navruz',
   'replay',
+  // Of the first scene (src/scene): the camera's own play, light through the trees, glow, depth, the sky on the road,
+  // what lives round the car, and the tiles that part before it.
+  'parallax',
+  'rays',
+  'glow',
+  'depth',
+  'mirror',
+  'life',
+  'tiles',
 ] as const;
 export type Fx = (typeof FX)[number];
 export type Look = 'a' | 'b' | 'c';
 
 /** What makes some people sick: off for whoever asked their device for less motion. */
-const MOVING: Fx[] = ['blur', 'shake'];
+const MOVING: Fx[] = ['blur', 'shake', 'parallax'];
 const SHARE: Record<Tier, number> = { low: 0.35, mid: 0.6, high: 1 };
 
 export interface FxService {
