@@ -331,8 +331,11 @@ export function startHud(
     show();
     waited += dt;
     const player = ctx.find('player');
-    // still: not moving, and not in the middle of typing into a window
-    const still = () => Math.abs(player?.speed ?? 0) < 0.5 && !document.querySelector('dialog[open]');
+    // still: not moving, and not in the middle of the first scene or of typing into a window
+    const still = () =>
+      Math.abs(player?.speed ?? 0) < 0.5 &&
+      (ctx.find('scene')?.phase ?? 'driving') === 'driving' &&
+      !document.querySelector('dialog[open]');
     renewal(served, ctx.find('cityIndex')?.version, still, dt);
     chat.available(ctx.find('link')?.state === 'in');
     if (waited < every || !player) return;

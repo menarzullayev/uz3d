@@ -620,6 +620,32 @@ test('those who come to one place are told places apart, and are put there', asy
   await s.stop();
 });
 
+test('the place a visit opened at reaches the features, and a name nobody knows shuts no door', async () => {
+  const asked: unknown[] = [];
+  const s = await startServer({
+    ...plain,
+    features: [
+      {
+        name: 'start',
+        async spawn(_, scene) {
+          asked.push(scene);
+          return scene && [640, 1, -4260, 0];
+        },
+      },
+    ],
+  });
+  const at: number[] = [];
+  for (const scene of ['tower', 'moon', undefined]) {
+    const c = await connect(s.port);
+    c.say({ type: 'hello', protocol: PROTOCOL, scene: scene as 'tower' });
+    at.push((await until(() => c.slow.find((m) => m.type === 'welcome'), `welcome of ${scene}`)).spawn[0]);
+    c.ws.close();
+  }
+  assert.deepEqual(asked, ['tower', undefined, undefined]);
+  assert.deepEqual(at, [640, 0, 0]);
+  await s.stop();
+});
+
 test('a colour a feature does not allow is refused, also when the check itself fails', async () => {
   // what is owned is known only when the join has loaded it
   let loaded = false;
