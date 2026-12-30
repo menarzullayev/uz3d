@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import type { Grid } from '../src/grid.ts';
-import type { Road } from '../src/lift.ts';
+import { densify, type Road } from '../src/lift.ts';
 import {
   clear,
   extent,
@@ -135,6 +135,89 @@ test('a painted street carries its lanes, has kerbs that stop at junctions, and 
   // Colours are bytes: a fraction would be cut to black. Asphalt, the darkest, is 10.
   assert.ok(Math.min(...mesh.color) >= 10 && Math.max(...mesh.color) > 150);
   assert.ok(Math.min(...(bridge.get('roads 0/0_0')?.color ?? [0])) >= 10);
+});
+
+test('two pieces of a street meet at a bend without a wedge of earth between them', () => {
+  const flat: Grid = { x0: 0, z0: 0, step: 16, w: 17, h: 17, data: new Float32Array(17 * 17) };
+  const road = (a: string, b: string, line: number[], width = 20) =>
+    ({ a, b, line, y: [0, 0], drive: true, kind: 'primary', width, lanes: [6, 0] }) as unknown as Road;
+  /** The corners the pieces have within `r` of the node at 100, 100, at a height: each of them once. */
+  const corners = (roads: Road[], height: number, from: number, r: number) => {
+    const mesh = roadMeshes(flat, roads, 0).get('roads 0/0_0');
+    assert.ok(mesh);
+    const out = new Set<string>();
+    for (let i = 0; i < mesh.position.length; i += 3) {
+      const [x, y, z] = mesh.position.slice(i, i + 3);
+      const away = Math.hypot(x - 100, z - 100);
+      if (Math.abs(y - height) < 1e-9 && away > from && away < r) out.add(`${x.toFixed(3)} ${z.toFixed(3)}`);
+    }
+    return out;
+  };
+  // Left and right of the node, and the same place for both pieces, whichever way each of them runs.
+  const on = [road('1', '2', [20, 100, 100, 100]), road('2', '3', [100, 100, 180, 120])];
+  assert.equal(corners(on, 0.2, 5, 10.6).size, 2);
+  assert.equal(corners([on[0], road('3', '2', [180, 120, 100, 100])], 0.2, 5, 10.6).size, 2);
+  // Inner and outer edge of the kerb's top, on both sides.
+  assert.equal(corners(on, 0.35, 5, 10.6).size, 4);
+  // Also where a side street leaves; it goes on by itself.
+  assert.equal(corners([...on, road('2', '4', [100, 100, 100, 20], 6)], 0.2, 5, 10.6).size, 2);
+  // A crossing street does not go on from the one it ends at.
+  assert.ok(corners([on[0], road('2', '3', [100, 100, 100, 180])], 0.2, 5, 10.6).size > 2);
+});
+
+test('a slip road inside the carriageway it leaves is drawn from where it comes out; a median keeps its kerbs', () => {
+  const flat: Grid = { x0: 0, z0: 0, step: 16, w: 17, h: 17, data: new Float32Array(17 * 17) };
+  const road = (a: string, b: string, line: number[], more: Partial<Road> = {}) =>
+    ({ a, b, line, y: line.filter((_, i) => i % 2).fill(0), drive: true, ...more }) as unknown as Road;
+  const wide = { kind: 'primary', width: 20, lanes: [6, 0] as [number, number] };
+  const slip = { kind: 'tertiary', width: 4, lanes: [1, 0] as [number, number] };
+  // Off the avenue's middle line, 80 m beside it on its own asphalt, and out over its edge at z 110.
+  const line = densify([40, 100, 60, 104, 140, 104, 160, 130, 180, 150]);
+  const avenue = [road('0', '1', [0, 100, 40, 100], wide), road('1', '2', [40, 100, 250, 100], wide)];
+  const faces = (roads: Road[]) => {
+    const mesh = roadMeshes(flat, roads, 0).get('roads 0/0_0');
+    assert.ok(mesh);
+    return Array.from({ length: mesh.position.length / 3 }, (_, i) => {
+      const [x, y, z] = mesh.position.slice(i * 3, i * 3 + 3);
+      return { x, y, z, ditch: mesh.uv[i * 2] <= -1, paint: mesh.code[i] };
+    });
+  };
+  const both = faces([...avenue, road('1', '3', line, slip)]);
+  const inside = (v: { x: number; z: number }) => v.x > 52 && v.x < 139 && Math.abs(v.z - 100) < 9.5;
+  assert.deepEqual(
+    both.filter((v) => v.ditch && inside(v)),
+    [],
+    'no ditch in the middle of the avenue',
+  );
+  assert.deepEqual(
+    both.filter((v) => v.y > 0.3 && inside(v)),
+    [],
+    'and no kerb',
+  );
+  assert.ok(both.some((v) => v.ditch && v.z > 125) && both.some((v) => v.y > 0.3 && v.z > 125), 'outside it has both');
+  assert.ok(!both.some((v) => v.paint === 1 && inside(v)), 'nor its asphalt over the wider one');
+  assert.ok(both.some((v) => v.paint === 1 && v.z > 125));
+
+  // A short lane between two arms of a wider road: its corners lie on them, its middle on neither.
+  const arms = [road('1', '2', [0, 80, 250, 80], wide), road('3', '4', [0, 106, 250, 106], wide)];
+  const lane = faces([...arms, road('5', '6', [100, 89, 100, 97], slip)]);
+  assert.ok(
+    lane.some((v) => v.paint === 1),
+    'it stays, or there would be a hole',
+  );
+
+  // Two halves of one avenue whose drawn widths run into each other: what stands between them is the median.
+  const halves = faces([road('1', '2', [0, 100, 250, 100], wide), road('3', '4', [250, 118, 0, 118], wide)]);
+  assert.ok(
+    halves.some((v) => v.y > 0.3 && Math.abs(v.z - 110) < 0.01) &&
+      halves.some((v) => v.y > 0.3 && Math.abs(v.z - 108) < 0.01),
+  );
+  // A street that goes on narrower keeps its kerbs right up to the change.
+  const narrower = faces([
+    road('1', '2', [0, 100, 100, 100], wide),
+    road('2', '3', [100, 100, 104, 100, 200, 100], { ...wide, width: 10 }),
+  ]);
+  assert.ok(narrower.some((v) => v.y > 0.3 && v.x > 99 && v.x < 103 && Math.abs(v.z - 95) < 0.3));
 });
 
 test('a place is clear when no carriageway runs there, over bridges aside', () => {

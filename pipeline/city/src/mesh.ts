@@ -510,11 +510,15 @@ export function terrainMesh(grid: Grid, t: TileId, floor: ReadonlyMap<string, Co
 export const ROAD = rgb('3a3b3d');
 export const PATH = rgb('a59c8f');
 
-/** The left and right edge of a road at each of its points, as wide at a bend as on the straight. */
-export function sides(points: Point[], width: number): [Point, Point][] {
+/**
+ * The left and right edge of a road at each of its points, as wide at a bend as on the straight. `first` and `last` are
+ * the points before and after them, where another piece of the street goes on.
+ */
+export function sides(points: Point[], width: number, first?: Point, last?: Point): [Point, Point][] {
+  const at = (i: number) => (i < 0 ? first : i < points.length ? points[i] : last);
   /** The unit vector across the road for the segment that starts at point i. */
   const across = (i: number): [number, number] | undefined => {
-    const [a, b] = [points[i], points[i + 1]];
+    const [a, b] = [at(i), at(i + 1)];
     if (!a || !b) return;
     const length = Math.hypot(b[0] - a[0], b[2] - a[2]);
     return length ? [-(b[2] - a[2]) / length, (b[0] - a[0]) / length] : undefined;

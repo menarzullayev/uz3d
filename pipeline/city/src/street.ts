@@ -38,7 +38,8 @@ export function junctions(roads: { a: string; b: string; width: number; drive: b
   return out;
 }
 
-const along = (a: Point, b: Point, t: number): Point => [
+/** The point that lies `t` of the way from one to the other. */
+export const along = (a: Point, b: Point, t: number): Point => [
   a[0] + (b[0] - a[0]) * t,
   a[1] + (b[1] - a[1]) * t,
   a[2] + (b[2] - a[2]) * t,
@@ -81,20 +82,34 @@ const laid = (edge: Point, middle: Point, ground: Ground): Point => [
   edge[2],
 ];
 
-/** Kerbs of both sides of a carriageway whose middle line is `line`, and the irrigation ditch of an old street. */
-export function kerbs(line: Point[], width: number, ground: Ground, ditch: boolean): Face[] {
+/**
+ * Kerbs of both sides of a carriageway whose middle line is `line`, and the irrigation ditch of an old street. A piece
+ * from one point to another that `bare` holds for is left out. `before` and `after` are where the street goes on beyond
+ * its ends: its kerbs bend towards there.
+ */
+export function kerbs(
+  line: Point[],
+  width: number,
+  ground: Ground,
+  ditch: boolean,
+  bare: (from: Point, to: Point) => boolean = () => false,
+  before?: Point,
+  after?: Point,
+): Face[] {
   if (line.length < 2) return [];
   const faces: Face[] = [];
   const at = (extra: number, side: 0 | 1) =>
-    sides(line, width + extra * 2).map((e, i) => laid(e[side], line[i], ground));
+    sides(line, width + extra * 2, before, after).map((e, i) => laid(e[side], line[i], ground));
   for (const side of [0, 1] as const) {
     const [inner, outer] = [at(0, side), at(0.25, side)];
     const [from, to] = ditch ? [at(0.7, side), at(1.15, side)] : [[], []];
     for (let k = 0; k + 1 < line.length; k++) {
-      const face = [inner[k], inner[k + 1], raised(inner[k + 1], 0.15), raised(inner[k], 0.15)];
-      faces.push({ points: face, out: [line[k][0] - inner[k][0], 0, line[k][2] - inner[k][2]], color: KERB });
-      const top = [inner[k], inner[k + 1], outer[k + 1], outer[k]].map((p) => raised(p, 0.15));
-      faces.push({ points: top, out: up, color: KERB });
+      if (!bare(outer[k], outer[k + 1])) {
+        const face = [inner[k], inner[k + 1], raised(inner[k + 1], 0.15), raised(inner[k], 0.15)];
+        faces.push({ points: face, out: [line[k][0] - inner[k][0], 0, line[k][2] - inner[k][2]], color: KERB });
+        const top = [inner[k], inner[k + 1], outer[k + 1], outer[k]].map((p) => raised(p, 0.15));
+        faces.push({ points: top, out: up, color: KERB });
+      }
       // uv.x from -1 to -2 is the way across the ditch: the client draws its lips by it, at no extra triangle.
       const across: Face['uv'] = [
         [-1, 0],
@@ -102,7 +117,8 @@ export function kerbs(line: Point[], width: number, ground: Ground, ditch: boole
         [-2, 0],
         [-2, 0],
       ];
-      if (ditch) faces.push({ points: [from[k], from[k + 1], to[k + 1], to[k]], out: up, color: DITCH, uv: across });
+      if (ditch && !bare(to[k], to[k + 1]))
+        faces.push({ points: [from[k], from[k + 1], to[k + 1], to[k]], out: up, color: DITCH, uv: across });
     }
   }
   return faces;

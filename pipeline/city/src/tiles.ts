@@ -34,7 +34,7 @@ import { assets, project } from './env.ts';
 import { glb, pointsGlb } from './glb.ts';
 import type { Graph } from './graph.ts';
 import { type Grid, loadGrid, sample, tileHeights } from './grid.ts';
-import { LAMPS, type Lamp, lamps } from './lamps.ts';
+import { LAMPS, type Lamp, lamps, segments, way } from './lamps.ts';
 import type { Road } from './lift.ts';
 import type { Building } from './merge.ts';
 import {
@@ -59,7 +59,7 @@ import { area, centroid, contains } from './shapes.ts';
 import { hang } from './signs.ts';
 import type { Source } from './sources.ts';
 import { counterWalls, misplaced, STANDS, solids, stands } from './stands.ts';
-import { deck, type Face, type Free, junctions, kerbs, pillars, trim, type Zebra, zebra } from './street.ts';
+import { along, deck, type Face, type Free, junctions, kerbs, pillars, trim, type Zebra, zebra } from './street.ts';
 import { streetName } from './streets.ts';
 import { atGate, posts, trespass, type Wall, yardWalls } from './walls.ts';
 import { waterOutlines } from './water.ts';
@@ -136,6 +136,79 @@ export function clear(roads: Road[]) {
         }
     return true;
   };
+}
+
+/** Two carriageways may run into each other by this much and both keep their kerbs, metres. */
+const TOUCH = 0.4;
+
+/**
+ * Whether a place on or beside a street, which runs there from one point to the other, lies on the asphalt of another
+ * street, `by` metres from its edge or deeper. The other carriageway of an avenue is not asked: the kerbs between the two
+ * are its median. `wider` asks only those wider than the street itself.
+ */
+function onAnother(roads: Road[]) {
+  const near = segments(roads.filter((r) => r.drive && !r.bridge && !r.tunnel));
+  return (road: Road, [x, , z]: Point, from: Point, to: Point, by: number, wider = false) => {
+    const [ux, uz] = [to[0] - from[0], to[2] - from[2]];
+    const length = Math.hypot(ux, uz);
+    return near(x, z).some(({ road: other, ax, az, bx, bz, px, pz, away }) => {
+      if (other === road || away > other.width / 2 - by || (wider && other.width <= road.width)) return false;
+      // Beyond its end there is no asphalt of it.
+      const { line } = other;
+      const end = (i: number) => Math.hypot(px - line[i], pz - line[i + 1]) < 1e-6;
+      if (end(0) || end(line.length - 2)) return false;
+      const course = ((bx - ax) * ux + (bz - az) * uz) * way(road) * way(other);
+      return course >= -0.9 * length * Math.hypot(bx - ax, bz - az);
+    });
+  };
+}
+
+/** Two pieces of a street go on in each other when the way turns by less than 60 degrees there. */
+const ONWARD = 0.5;
+
+/**
+ * For each street on the ground the point where it goes on beyond its start and beyond its end: the next one of the
+ * straightest street that meets it there, one of its own width before others. Both pieces are then cut along the same
+ * line, or a wedge of earth would show between them at a bend.
+ */
+export function onward(roads: Road[]) {
+  type End = { road: Road; last: boolean; next: Point; ux: number; uz: number };
+  const nodes = new Map<string, End[]>();
+  for (const road of roads) {
+    const { a, b, line } = road;
+    if (!road.drive || road.bridge || road.tunnel || a === b) continue;
+    for (const last of [false, true]) {
+      const [i, j] = last ? [line.length - 2, line.length - 4] : [0, 2];
+      const [dx, dz] = [line[j] - line[i], line[j + 1] - line[i + 1]];
+      const length = Math.hypot(dx, dz) || 1;
+      const end: End = { road, last, next: [line[j], 0, line[j + 1]], ux: dx / length, uz: dz / length };
+      const node = last ? b : a;
+      const list = nodes.get(node);
+      if (list) list.push(end);
+      else nodes.set(node, [end]);
+    }
+  }
+  const out = new Map<Road, { before?: Point; after?: Point }>();
+  const goes = ({ road, last }: End, to: Point) =>
+    out.set(road, { ...out.get(road), ...(last ? { after: to } : { before: to }) });
+  for (const ends of nodes.values()) {
+    const pairs = ends.flatMap((p, i) =>
+      ends.slice(i + 1).flatMap((q) => {
+        const straight = -(p.ux * q.ux + p.uz * q.uz);
+        return p.road !== q.road && straight > ONWARD
+          ? [{ p, q, score: straight + (p.road.width === q.road.width ? 1 : 0) }]
+          : [];
+      }),
+    );
+    const taken = new Set<End>();
+    for (const { p, q } of pairs.sort((x, y) => y.score - x.score)) {
+      if (taken.has(p) || taken.has(q)) continue;
+      taken.add(p).add(q);
+      goes(p, q.next);
+      goes(q, p.next);
+    }
+  }
+  return out;
 }
 
 /**
@@ -218,6 +291,8 @@ export function roadMeshes(grid: Grid, roads: Road[], level: number, zebras: Zeb
     }
   };
   const stops = level === 0 ? junctions(roads) : new Map<string, number>();
+  const another = level === 0 ? onAnother(roads) : undefined;
+  const beyond = level === 0 ? onward(roads) : undefined;
   // Where a pillar may stand; only bridges ask, so the roads are sorted when the first one does.
   let free: Free | undefined;
 
@@ -227,7 +302,8 @@ export function roadMeshes(grid: Grid, roads: Road[], level: number, zebras: Zeb
     const all = laid(grid, road, ground);
     // Half the height a street lies above its ground, at most: a run that replaced the points must stay above it.
     const points = level ? straightened(all, 2 ** level / 4, Math.min(0.05 * level, 0.1)) : all;
-    let edge = sides(points, road.width);
+    const { before, after } = beyond?.get(road) ?? {};
+    let edge = sides(points, road.width, before, after);
     // On a cross slope each edge follows its own ground, or the hill would cover half the road.
     if (!road.bridge && !road.tunnel)
       edge = edge.map(
@@ -254,6 +330,12 @@ export function roadMeshes(grid: Grid, roads: Road[], level: number, zebras: Zeb
         [across, run],
       ];
       run = next;
+      // A slip road lies for a while on the avenue it leaves: there the avenue alone is drawn, not a worn edge on it.
+      if (road.drive && !road.bridge && !road.tunnel) {
+        // The middle too: between two arms of a wider road there may be none of it.
+        const spots = [...edge[k], ...edge[k + 1], along(a, b, 0.5)];
+        if (another && spots.every((p) => another(road, p, a, b, 0, true))) continue;
+      }
       // Two triangles turned up one by one: at a sharp bend the four corners can cross.
       const color = road.drive ? ROAD : PATH;
       for (const three of [
@@ -275,8 +357,11 @@ export function roadMeshes(grid: Grid, roads: Road[], level: number, zebras: Zeb
         put(layer, deck(points, road.width, ground, free));
       }
     } else if (level === 0 && road.drive && KERBED.test(road.kind)) {
-      const line = trim(points, stops.get(road.a) ?? 0, stops.get(road.b) ?? 0);
-      put(layer, kerbs(line, road.width, ground, DITCHED.test(road.kind)));
+      const [start, end] = [stops.get(road.a) ?? 0, stops.get(road.b) ?? 0];
+      const line = trim(points, start, end);
+      const bare = another && ((from: Point, to: Point) => another(road, along(from, to, 0.5), from, to, TOUCH));
+      const ditch = DITCHED.test(road.kind);
+      put(layer, kerbs(line, road.width, ground, ditch, bare, start ? undefined : before, end ? undefined : after));
     }
   }
   if (level === 0) for (const crossing of zebras) put('roads', zebra(crossing, ground));
@@ -627,7 +712,7 @@ async function main() {
     ?.date.replaceAll('-', '')
     .slice(2);
   // The number at the end changes when the format of the files does; new data brings a new date.
-  const version = `tas-${day}-21`;
+  const version = `tas-${day}-22`;
   const city = path.join(assets, 'city');
   // Built aside and swapped in at the end, so that a run that fails leaves the version in use as it was.
   const aside = `${version}.tmp`;
@@ -783,41 +868,49 @@ async function main() {
     }
   }
 
-  // Trees: places only, the client draws team art's models there.
-  const built = covered([...buildings.map((b) => b.rings), ...treeless(areas)], 2);
-  console.log(`Progress: planting trees, elapsed ${elapsed().toFixed(0)} s, ETA about 40 s`);
+  // Trees: places only, the client draws team art's models there. An index of every house of the city takes most of a
+  // gigabyte: each of the two has a block of its own and is let go of at its end.
   const planted = new Map<string, Tree[]>();
   // Map data reaches past the ground; a tree or a lamp out there would float, and widen the list of tiles.
   const ground = new Set([...tilesOver(grid, 0)].map(tileKey));
-  for (const tree of plant(roads, flat, (x, z) => built(x, z) || standing(x, z), clear(roads))) {
-    const key = tileKey(tileAt(tree.x, tree.z));
-    if (!ground.has(key) || gated(tree.x, tree.z)) continue;
-    const list = planted.get(key);
-    if (list) list.push(tree);
-    else planted.set(key, [tree]);
+  {
+    const built = covered([...buildings.map((b) => b.rings), ...treeless(areas)], 2);
+    console.log(`Progress: planting trees, elapsed ${elapsed().toFixed(0)} s, ETA about 40 s`);
+    for (const tree of plant(roads, flat, (x, z) => built(x, z) || standing(x, z), free)) {
+      const key = tileKey(tileAt(tree.x, tree.z));
+      if (!ground.has(key) || gated(tree.x, tree.z)) continue;
+      const list = planted.get(key);
+      if (list) list.push(tree);
+      else planted.set(key, [tree]);
+    }
   }
   console.log(`${[...planted.values()].reduce((sum, list) => sum + list.length, 0)} trees`);
 
   // Street lamps the same way: places and which way each looks.
-  const offRoad = clear(roads);
-  const walled = covered([...buildings.map((b) => b.rings), ...treeless(areas)], 0.3);
-  const atDoor = (x: number, z: number) => {
-    const steps = flat.entrances!;
-    for (let i = 0; i < steps.length; i += 2) if (Math.hypot(steps[i] - x, steps[i + 1] - z) < 5) return true;
-    return false;
-  };
-  const open = (x: number, z: number) => offRoad(x, z) && !walled(x, z) && !atDoor(x, z) && !standing(x, z);
-  const park = covered(
-    areas.filter((a) => a.kind === 'grass' || a.kind === 'paved').map((a) => a.rings),
-    0,
-  );
   const lit = new Map<string, Lamp[]>();
-  for (const lamp of lamps(drawn, flat.lamps ?? [], graph.zebras, open, park)) {
-    const key = tileKey(tileAt(lamp.x, lamp.z));
-    if (!ground.has(key) || gated(lamp.x, lamp.z)) continue;
-    const list = lit.get(key);
-    if (list) list.push(lamp);
-    else lit.set(key, [lamp]);
+  {
+    const housed = covered(
+      buildings.map((b) => b.rings),
+      0.3,
+    );
+    const kept = covered(treeless(areas), 0.3);
+    const atDoor = (x: number, z: number) => {
+      const steps = flat.entrances!;
+      for (let i = 0; i < steps.length; i += 2) if (Math.hypot(steps[i] - x, steps[i + 1] - z) < 5) return true;
+      return false;
+    };
+    const inLot = (x: number, z: number) => free(x, z) && !housed(x, z) && !atDoor(x, z) && !standing(x, z);
+    const open = (x: number, z: number) => inLot(x, z) && !kept(x, z);
+    const lots = { rings: areas.filter((a) => a.kind === 'parking').map((a) => a.rings), open: inLot };
+    const squares = areas.filter((a) => a.kind === 'paved').map((a) => a.rings);
+    const park = covered([...areas.filter((a) => a.kind === 'grass').map((a) => a.rings), ...squares], 0);
+    for (const lamp of lamps(drawn, flat.lamps ?? [], graph.zebras, open, park, squares, lots)) {
+      const key = tileKey(tileAt(lamp.x, lamp.z));
+      if (!ground.has(key) || gated(lamp.x, lamp.z)) continue;
+      const list = lit.get(key);
+      if (list) list.push(lamp);
+      else lit.set(key, [lamp]);
+    }
   }
   console.log(`${[...lit.values()].reduce((sum, list) => sum + list.length, 0)} lamps`);
 
