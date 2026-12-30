@@ -163,6 +163,20 @@ export function pose({ p, at }: Lane, s: number) {
   };
 }
 
+/** Where a lane passes nearest to a point: how far along it that is, and how far off it the point lies, m. */
+function beside({ p, at }: Lane, { x, z }: Point) {
+  let s = 0,
+    off = Number.POSITIVE_INFINITY;
+  for (let i = 1; i < at.length; i++) {
+    const a = 3 * (i - 1),
+      [dx, dz] = [p[a + 3] - p[a], p[a + 5] - p[a + 2]],
+      t = Math.max(0, Math.min(1, ((x - p[a]) * dx + (z - p[a + 2]) * dz) / (dx * dx + dz * dz || 1))),
+      far = Math.hypot(x - p[a] - dx * t, z - p[a + 2] - dz * t);
+    if (far < off) [s, off] = [at[i - 1] + (at[i] - at[i - 1]) * t, far];
+  }
+  return { s, off };
+}
+
 /** The lanes of the streets round `spot` that stay clear of what must not be driven through. */
 export function lanesNear(
   ways: Way[],
@@ -218,7 +232,15 @@ export interface Street {
   /** A tile has come (`tile`) or gone. */
   tile(key: string, x: number, z: number, tile?: Pick<TileLogic, 'roads' | 'signals'>): void;
   /** A frame: `t` is the shared clock in s; the player's car is driven behind; once `over`, the cars seen no more go. */
-  step(dt: number, t: number, player: Point | undefined, over: boolean, seen: (x: number, z: number) => boolean): void;
+  step(
+    dt: number,
+    t: number,
+    player: Point | undefined,
+    over: boolean,
+    seen: (x: number, z: number) => boolean,
+    /** The server's cars, once the line is there. */
+    theirs?: readonly (Point & { yaw: number })[],
+  ): void;
   /** As the server tells of its cars. */
   cars(): Remote[];
 }
@@ -272,7 +294,9 @@ export function createStreet(
       for (let i = 0; i < many && n < count; i++)
         cars.push(car(l, ((i + 0.2 + random() * 0.6) / many) * l.length, n++));
     }
-    laid = true;
+    // the streets round the spot may come after others: with no lane yet, try again when the next tile has come
+    if (lanes.length) laid = true;
+    else quiet = Number.NEGATIVE_INFINITY;
   };
   return {
     tile(key, x, z, tile) {
@@ -284,10 +308,13 @@ export function createStreet(
       else tiles.delete(key);
       quiet = 0;
     },
-    step(dt, t, player, over, seen) {
+    step(dt, t, player, over, seen, theirs = []) {
       quiet += dt;
       if (!laid && !over && tiles.size && quiet > 0.5) lay();
       const at = cars.map((c) => pose(c.lane, c.s)),
+        // the server's cars are in the way as well as one another
+        ahead = [...at, ...theirs],
+        passes = new Map<Lane, ReturnType<typeof beside>>(),
         gone = new Set<Car>();
       for (const [i, c] of cars.entries()) {
         const { lane } = c,
@@ -299,13 +326,13 @@ export function createStreet(
           want = Math.min(want, Math.max(0, (d - room) * 0.6));
         };
         // whoever goes the same way just ahead, on whichever lane: ways into one road share it
-        for (const [j, q] of at.entries()) {
+        for (const [j, q] of ahead.entries()) {
           const [dx, dz] = [q.x - here.x, q.z - here.z],
             forward = dx * sin + dz * cos;
           if (j === i || forward > 40 || Math.abs(dx * cos - dz * sin) > 2 || Math.cos(q.yaw - here.yaw) < 0.7)
             continue;
           // of two in one spot, one yields
-          if (forward > 0.3 || (forward > -0.3 && cars[j].id < c.id)) behind(forward, 7);
+          if (forward > 0.3 || (forward > -0.3 && (cars[j]?.id ?? 0) < c.id)) behind(forward, 7);
         }
         const light = lane.lights.find((l) => l.at > c.s - 0.5);
         if (light && colour(light.j, light.yaw, t) !== 'green') {
@@ -314,15 +341,20 @@ export function createStreet(
           if (d > (c.v * c.v) / 9) want = Math.min(want, Math.sqrt(5 * Math.max(0, d - 0.5)));
           else if (c.v < 1) want = 0;
         }
+        /** As far as this frame may take it, whatever its brakes can do. */
+        let reach = Number.POSITIVE_INFINITY;
         if (player) {
-          const [dx, dz] = [player.x - here.x, player.z - here.z],
-            forward = dx * sin + dz * cos,
-            aside = Math.abs(dx * cos - dz * sin);
-          if (aside < 2.2 && forward > 0 && forward < 30) {
+          // measured along the lane, so that what stands beside a bend is not taken for something in the way
+          let near = passes.get(lane);
+          if (!near) passes.set(lane, (near = beside(lane, player)));
+          const forward = near.s - c.s;
+          if (near.off < 2.8 && forward > 0 && forward < 30) {
             // nobody queues behind the player: unseen, it sets off again from the start of its lane
             const start = pose(lane, 0);
-            if (seen(here.x, here.z)) behind(forward, 9);
-            else if (!over && !seen(start.x, start.z) && Math.hypot(player.x - start.x, player.z - start.z) > 40) {
+            if (seen(here.x, here.z)) {
+              behind(forward, 9);
+              reach = Math.max(0, forward - 5.5);
+            } else if (!over && !seen(start.x, start.z) && Math.hypot(player.x - start.x, player.z - start.z) > 40) {
               c.s = 0;
               continue;
             } else gone.add(c);
@@ -330,9 +362,14 @@ export function createStreet(
         }
         c.braking = want < c.v - 0.6;
         c.v += Math.max(-7 * dt, Math.min(2.5 * dt, want - c.v));
-        c.s += c.v * dt;
+        // one that finds the player closer than it can brake in stops short of them at once
+        const go = Math.min(c.v * dt, reach);
+        if (go < c.v * dt) c.v = 0;
+        c.s += go;
         if (c.s >= lane.length) {
-          if (over) gone.add(c);
+          const start = pose(lane, 0);
+          // none sets off again on top of the player
+          if (over || (player && Math.hypot(player.x - start.x, player.z - start.z) < 20)) gone.add(c);
           else c.s -= lane.length;
         } else if (over && !seen(here.x, here.z)) gone.add(c);
       }

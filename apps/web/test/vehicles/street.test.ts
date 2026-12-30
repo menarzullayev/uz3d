@@ -107,6 +107,56 @@ test('cars of two ways into one road do not stand in one another', () => {
   }
 });
 
+test('one that finds the player close ahead stops short of them', () => {
+  const s = street(oneLane, 1);
+  s.step(0.6, 0, undefined, false, anywhere);
+  run(s, 1);
+  const [c] = s.cars();
+  assert.ok(c.speed > 8);
+  // nearer than it can brake in
+  const player = { x: c.x, z: c.z + 8 };
+  run(s, 5, 1, player);
+  assert.ok(player.z - s.cars()[0].z > 5, `${player.z - s.cars()[0].z}`);
+});
+
+test('a car standing beside a bend stops nobody', () => {
+  const s = street([road('a', [0, -200], [0, 0], [1, 0]), road('b', [0, 0], [100, 170], [1, 0])], 4);
+  s.step(0.6, 0, undefined, false, anywhere);
+  for (let i = 0; i < 900; i++) {
+    // straight on from the first road, 7 m off the second
+    s.step(1 / 30, i / 30, { x: 0, z: 15 }, false, anywhere);
+    for (const c of s.cars()) assert.ok(c.speed > 8, `${c.x} ${c.z} ${c.speed}`);
+  }
+});
+
+test('none sets off again on top of the player', () => {
+  const s = street(oneLane, 3);
+  const player = { x: 0, z: -199 };
+  s.step(0.6, 0, player, false, anywhere);
+  for (let i = 0; i < 1800; i++) {
+    s.step(1 / 30, i / 30, player, false, anywhere);
+    for (const c of s.cars()) assert.ok(Math.hypot(c.x - player.x, c.z - player.z) > 5, `${c.z}`);
+  }
+});
+
+test('streets that come late still get their cars', () => {
+  const s = street([], 3);
+  s.step(0.6, 0, undefined, false, anywhere);
+  s.tile('1', 0, 0, { roads: oneLane as never, signals: [] });
+  s.step(0.6, 1, undefined, false, anywhere);
+  assert.equal(s.cars().length, 3);
+});
+
+test("the server's car in the way is stopped behind", () => {
+  const s = street(oneLane, 1);
+  s.step(0.6, 0, undefined, false, anywhere);
+  const [c] = s.cars();
+  const theirs = [{ x: c.x, z: c.z + 30, yaw: 0 }];
+  for (let i = 0; i < 300; i++) s.step(1 / 30, i / 30, undefined, false, anywhere, theirs);
+  const gap = theirs[0].z - s.cars()[0].z;
+  assert.ok(gap > 5 && gap < 12, `${gap}`);
+});
+
 test('once the server has its own, the unseen go and none set off again', () => {
   const s = street(oneLane, 4);
   run(s, 2);

@@ -1,5 +1,6 @@
 // The street of the first scene, when one is asked for: its lanes keep clear of the parked car and of the camera in
 // front of which it stands, and its traffic hands over to the server's when that comes near.
+import { Flag } from '@uz3d/core';
 import * as THREE from 'three';
 import type { Ctx } from '../engine/feature.ts';
 import { frame, openingOf, PLACES } from '../scene/places.ts';
@@ -28,18 +29,19 @@ export function sceneStreet(ctx: Ctx, fleet: Fleet) {
     MANY[ctx.stage.quality.tier],
   );
   let over = false;
-  const look = new THREE.Vector3();
+  const look = new THREE.Vector3(),
+    own = new THREE.Matrix4();
   return {
     tile: street.tile,
     cars: street.cars,
     step(dt: number) {
       const link = ctx.find('link'),
         player = ctx.find('player'),
-        { camera } = ctx.stage;
+        { camera } = ctx.stage,
+        theirs = link?.state === 'in' ? link.others() : [];
       // The server's traffic has come near, or the player has driven off: no more set off.
       over ||=
-        (link?.state === 'in' &&
-          link.others().some((r) => r.look.kind === 'traffic' && Math.hypot(r.x - car.x, r.z - car.z) < 150)) ||
+        theirs.some((r) => r.look.kind === 'traffic' && Math.hypot(r.x - car.x, r.z - car.z) < 150) ||
         (!!player && Math.hypot(player.position.x - car.x, player.position.z - car.z) > 400);
       camera.getWorldDirection(look);
       const seen = (x: number, z: number) => {
@@ -50,9 +52,11 @@ export function sceneStreet(ctx: Ctx, fleet: Fleet) {
       street.step(
         dt,
         ctx.use('now')() / 1000,
-        player && !player.onFoot ? { x: player.position.x, z: player.position.z } : undefined,
+        // the player's car, also when left standing
+        fleet.own(own) ? { x: own.elements[12], z: own.elements[14] } : undefined,
         over,
         seen,
+        theirs.filter((r) => r.look.kind !== 'walker' && !(r.flags & Flag.OnFoot)),
       );
     },
   };
