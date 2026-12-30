@@ -69,6 +69,8 @@ for (const name of names)
     await page.waitForFunction((code) => window.uz3d.stage.scene.getObjectByName(code), SIGHT[name], {
       timeout: 180_000,
     });
+    // the hero is by the car once the scene is alive (it waits for them)
+    await page.waitForFunction(() => window.uz3d.find('scene').phase !== 'still', null, { timeout: 180_000 });
     for (const since = Date.now(); (pending > 0 || Date.now() - last < 3000) && Date.now() - since < 120_000; )
       await sleep(250);
     await sleep(3000); // shaders of what came last
