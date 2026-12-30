@@ -103,10 +103,13 @@ const scene: Feature = {
       const tiles = ctx.find('tiles' as never) as Curtain | undefined;
       if (!tiles) mine.go('driving'); // then the loading screen hides it (engine/arrival.ts)
       await tiles?.shut().catch(() => {}); // the player is put there in any case
-      put();
-      mine.go('driving');
-      await Promise.race([ctx.find('world')?.settled?.(x, z), new Promise((late) => setTimeout(late, GROUND))]);
-      await tiles?.open();
+      try {
+        put();
+        mine.go('driving');
+        await Promise.race([ctx.find('world')?.settled?.(x, z), new Promise((late) => setTimeout(late, GROUND))]);
+      } finally {
+        await tiles?.open(); // whatever failed behind it, nobody is left before a wall
+      }
     };
     const service = Object.assign(mine, {
       arrive({ x, z }: { x: number; z: number }, put: () => void) {
