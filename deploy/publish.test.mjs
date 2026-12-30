@@ -171,7 +171,7 @@ test('the cache check names a rule that is broken', async (t) => {
   assert.match((await check(url)).join(), /prototype\/scene\.json/);
   widened = false;
   packed = false;
-  assert.match((await check(url)).join(), /fleet\.glb: answered 200, not packed/);
+  assert.match((await check(url)).join(), /fleet-\d+\.glb: answered 200, not packed/);
   packed = true;
   br = false;
   assert.match((await check(url)).join(), /code\/index-a\.js: not packed with brotli/);

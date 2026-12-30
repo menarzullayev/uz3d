@@ -59,6 +59,8 @@ const srgb = (v) => Math.round((v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2
 
 /** A hero file's name; a car whose build changed gets a new number: a file the main branch reads is never rewritten. */
 export const heroFile = (tier, k, spec) => `hero-${tier}-${k}${spec.version ? `-${spec.version}` : ''}.glb`;
+/** The files that all cars share, by the same rule: a new number with every car that comes or changes. */
+export const fleetFile = (name) => name.replace(/\.\w+$/, '-2$&');
 
 /** Reads every part, turned so that the car looks along +z, scaled to its real length, standing on the ground. Repeated parts are dropped. */
 async function parts(file, spec) {

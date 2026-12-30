@@ -1,7 +1,7 @@
 // What the motor does at a given speed. The sound itself is made in synth.ts; here are only numbers, so they can be
 // tested without a sound card.
 
-export type Motor = 'petrol' | 'diesel' | 'electric';
+export type Motor = 'petrol' | 'diesel' | 'electric' | 'v12';
 
 /** Everything not named here burns petrol or gas. Kinds are those of assets/registry (without car- and bus-). */
 const MOTORS: Record<string, Motor> = {
@@ -12,6 +12,7 @@ const MOTORS: Record<string, Motor> = {
   yutong: 'diesel',
   isuzu: 'diesel',
   transit: 'diesel',
+  solenne: 'v12',
 };
 export const motorOf = (kind: string): Motor => MOTORS[kind] ?? 'petrol';
 
@@ -19,6 +20,7 @@ export const motorOf = (kind: string): Motor => MOTORS[kind] ?? 'petrol';
 const BOXES = {
   petrol: { tops: [9, 16, 24, 33, 60], idle: 850, low: 2400, high: 5800 },
   diesel: { tops: [5, 10, 16, 23, 40], idle: 650, low: 1200, high: 2400 },
+  v12: { tops: [18, 29, 40, 50, 62], idle: 950, low: 4200, high: 8500 },
 };
 /** An electric motor turns with the wheels: one gear. */
 const ELECTRIC_PER_METRE = 320;
@@ -40,8 +42,8 @@ export function revShare(speed: number, motor: Motor): number {
   return Math.min(1, revs(speed, motor).rpm / top);
 }
 
-/** A four cylinder, four stroke motor fires twice a turn. */
-export const firing = (rpm: number) => (rpm / 60) * 2;
+/** A four stroke motor fires once in two turns with each cylinder: four of them, or twelve. */
+export const firing = (rpm: number, motor?: Motor) => (rpm / 60) * (motor === 'v12' ? 6 : 2);
 
 /** How hard something was hit, 0 to 1, from the speed lost between two frames. Braking is at most about 11 m/s². */
 export function bang(before: number, now: number, dt: number): number {

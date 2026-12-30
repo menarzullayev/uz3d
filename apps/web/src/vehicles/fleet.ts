@@ -9,6 +9,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import cobalt from '../../../../assets/registry/car-cobalt.json' with { type: 'json' };
+import street from '../../../../assets/registry/car-fleet.json' with { type: 'json' };
 import { SKY } from '../engine/stage.ts';
 import { createPlates, type PlateSpot, plateSpot } from './plates.ts';
 
@@ -17,6 +18,11 @@ type Corner = 'fl' | 'fr' | 'rl' | 'rr';
 const RENAMED: Record<string, typeof cobalt> = { cobalt };
 export const heroName = (kind: string, big: boolean) =>
   RENAMED[kind]?.files[big ? 'high' : 'low'][0].path.split('/').pop() ?? `hero-${big ? 'high' : 'low'}-${kind}.glb`;
+/** What all cars share, under the names of today: the body files, the manifest, the number plates. */
+export const fleetName = (what: 'fleet' | 'fleet-far' | 'vehicles' | 'plates', big = true) =>
+  street.files[big ? 'high' : 'low']
+    .map((f) => f.path.split('/').pop()!)
+    .find((f) => f.replace(/(-\d+)*\.\w+$/, '') === what)!;
 /** A driver's door, in the car's frame (wheels on the road at y = 0, +z forward, +x left), from pipeline/cars. */
 export interface Door {
   /** The line it turns about, x and z. */
@@ -115,6 +121,7 @@ const HEADS: Record<string, readonly [number, number, number, number]> = {
   songplus: [0.7, 0.88, 0.16, 0.06],
   chazor: [0.65, 0.81, 0.16, 0.055],
   malibu: [0.65, 0.69, 0.18, 0.06],
+  solenne: [0.7, 0.59, 0.2, 0.045],
   transit: [0.71, 1.07, 0.14, 0.11],
   isuzu: [0.77, 0.54, 0.09, 0.055],
   yutong: [0.85, 0.8, 0.22, 0.11],
@@ -171,12 +178,12 @@ export function fetchFleet(renderer: THREE.WebGLRenderer, big: boolean, hero?: s
   const first = hero ? { kind: hero, file: fine(hero) } : undefined;
   first?.file.catch(() => {}); // told when the car is put in place
   const all = Promise.all([
-    fetch(`${base}vehicles.json`).then((r) => r.json()) as Promise<Record<string, CarInfo>>,
+    fetch(base + fleetName('vehicles')).then((r) => r.json()) as Promise<Record<string, CarInfo>>,
     // every car's far level, so that driving waits for little more than the player's own car; `rest` has the others
-    loader.loadAsync(`${base}fleet-far.glb`),
-    manager.loadAsync(`${base}plates-${big ? 4096 : 2048}.ktx2`),
+    loader.loadAsync(base + fleetName('fleet-far')),
+    manager.loadAsync(base + fleetName('plates', big)),
   ]).finally(() => manager.dispose());
-  return { big, all, fine, first, rest: () => loader.loadAsync(`${base}fleet.glb`) };
+  return { big, all, fine, first, rest: () => loader.loadAsync(base + fleetName('fleet')) };
 }
 
 /** The meshes of a car file by their names. */
