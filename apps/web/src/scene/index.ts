@@ -84,7 +84,9 @@ const { smootherstep } = THREE.MathUtils;
 
 const scene: Feature = {
   name: 'scene',
-  after: ['net'], // the cars hear of the place and then ask for the line
+  // Whoever listens for the place asks for the line then, and a newcomer's place is told only here: all of them are to be
+  // there by now, or they would never hear a word of the server's.
+  after: ['net', 'ui'],
   start(ctx) {
     const name = openingOf(ctx.params);
     let flown = 0;
@@ -127,6 +129,7 @@ const scene: Feature = {
     };
     const hero = new Promise<void>((there) => ctx.on('hero:ready', there));
     ctx.on('ready', () => {
+      if (mine.phase === 'driving') return; // ended before it was seen
       void Promise.race([hero, new Promise((late) => setTimeout(late, HERO))]).then(() => mine.go('living'));
       const fx = ctx.find('fx');
       const calm = fx?.calm;

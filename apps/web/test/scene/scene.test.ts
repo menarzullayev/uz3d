@@ -51,7 +51,7 @@ test('the phases go forward only, each is told once, and without a place there i
 
 Object.assign(globalThis, { innerWidth: 200, innerHeight: 100 });
 /** The feature with everything it leans on, and the page's listeners, counted. */
-async function started(address: string, { hero = true, calm = false } = {}) {
+async function started(address: string, { hero = true, calm = false, over = false } = {}) {
   const heard = new Map<string, Set<(e: unknown) => void>>();
   const page = globalThis as unknown as Record<string, unknown>;
   page.addEventListener = (kind: string, f: () => void) => heard.set(kind, (heard.get(kind) ?? new Set()).add(f));
@@ -65,6 +65,7 @@ async function started(address: string, { hero = true, calm = false } = {}) {
   ctx.on('scene:phase', ({ phase }) => told.push(phase));
   ctx.on('net:place', (p) => placed.push(p));
   scene.start(ctx);
+  if (over) ctx.use('scene').go('driving');
   ctx.emit('ready', undefined);
   if (hero) ctx.emit('hero:ready', undefined);
   await 0;
@@ -83,9 +84,9 @@ async function started(address: string, { hero = true, calm = false } = {}) {
   return { ctx, heard, camera, director, told, placed, listening, press, run };
 }
 
-test('the car is put at the place once there is a line, and nothing that comes late is waited for', () => {
+test('the car is put at the place once there is a line and all who will listen to it, late ones left out', () => {
   // The listeners of `net:place` ask for the line; `startAll` refuses to start a game that waits for a late feature.
-  assert.deepEqual(scene.after, ['net']);
+  assert.deepEqual(scene.after, ['net', 'ui']);
 });
 
 test('a visit without a scene is left alone', async () => {
@@ -137,6 +138,11 @@ test('the hour goes from sunset forward to the city, over midnight too', () => {
     }
     assert.ok(went <= 24);
   }
+});
+
+test('a scene that was ended before it was seen takes no camera', async () => {
+  const s = await started('?scene=tower', { over: true });
+  assert.deepEqual([s.told, s.listening(), s.director.busy], [['driving'], 0, false]);
 });
 
 test('whoever takes the camera ends the scene', async () => {
