@@ -33,7 +33,21 @@ for (const name of names)
     for (const end of ['requestfinished', 'requestfailed']) page.on(end, () => [pending--, (last = Date.now())]);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto(`${PAGE}/?debug&scene=${name}&hour=18.5&weather=rain:0,cloud:0.35&fx=-opening,-parallax&tier=high`);
+    // The scene is kept at `still`: the frame `living` begins with, the passing traffic not yet moved (it is the same
+    // every time). `__alive` says that the game has asked for `living`: the hero is by the car.
+    await page.addInitScript(() => {
+      const keep = () => {
+        const scene = window.uz3d?.find('scene');
+        if (!scene) return requestAnimationFrame(keep);
+        scene.go = () => {
+          window.__alive = true;
+        };
+      };
+      requestAnimationFrame(keep);
+    });
+    await page.goto(
+      `${PAGE}/?debug&scene=${name}&hour=18.5&weather=rain:0,cloud:0.35&fx=-opening,-parallax&tier=${width < height ? 'low' : 'high'}`,
+    );
     await page.waitForFunction(() => window.uz3d && document.getElementById('wait').hidden, null, { timeout: 180_000 });
     // a slow headless browser must not be given a coarser picture (engine/pace.ts)
     await page.evaluate(() => {
@@ -69,8 +83,9 @@ for (const name of names)
     await page.waitForFunction((code) => window.uz3d.stage.scene.getObjectByName(code), SIGHT[name], {
       timeout: 180_000,
     });
-    // the hero is by the car once the scene is alive (it waits for them)
-    await page.waitForFunction(() => window.uz3d.find('scene').phase !== 'still', null, { timeout: 180_000 });
+    await page.waitForFunction(() => window.__alive && window.uz3d.find('scene').phase === 'still', null, {
+      timeout: 180_000,
+    });
     for (const since = Date.now(); (pending > 0 || Date.now() - last < 3000) && Date.now() - since < 120_000; )
       await sleep(250);
     await sleep(3000); // shaders of what came last

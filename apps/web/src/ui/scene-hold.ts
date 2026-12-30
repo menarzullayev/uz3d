@@ -49,15 +49,19 @@ export function whenStands(
   sight: () => unknown,
   ground: PromiseLike<unknown> | undefined,
   then: () => void,
+  drawn: () => number,
   frame: (look: () => void) => unknown = requestAnimationFrame,
   now = () => performance.now(),
 ): void {
-  let [grounded, frames] = [false, 0];
+  let [grounded, frames, last] = [false, 0, drawn()];
   const there = () => (grounded = true);
   void Promise.resolve(ground).then(there, there);
   const since = now();
   const look = () => {
-    frames = grounded && sight() ? frames + 1 : 0;
+    const at = drawn();
+    // a look between two pictures counts for nothing
+    frames = !(grounded && sight()) ? 0 : at === last ? frames : frames + 1;
+    last = at;
     if (frames < FRAMES && now() - since < PATIENCE) return void frame(look);
     then();
   };

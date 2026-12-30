@@ -357,8 +357,12 @@ test('a lift of the frame, as on a phone held upright, comes only with the glide
 
 test('the picture goes once the sight and its ground are drawn, whatever is still coming', async () => {
   const frames: (() => void)[] = [];
+  let pictures = 0;
   const draw = (n: number) => {
-    for (let i = 0; i < n; i++) frames.shift()?.();
+    for (let i = 0; i < n; i++) {
+      pictures++;
+      frames.shift()?.();
+    }
   };
   let [sight, stood, at] = [true, 0, 0];
   let there = () => {};
@@ -368,6 +372,7 @@ test('the picture goes once the sight and its ground are drawn, whatever is stil
       () => sight,
       ground,
       () => stood++,
+      () => pictures,
       (look) => frames.push(look),
       () => at,
     );
@@ -380,6 +385,8 @@ test('the picture goes once the sight and its ground are drawn, whatever is stil
   draw(10);
   assert.equal(stood, 0, 'no sight yet');
   sight = true;
+  for (let i = 0; i < 9; i++) frames.shift()?.();
+  assert.equal(stood, 0, 'looks with nothing new drawn count for nothing');
   draw(3);
   assert.equal(stood, 0, 'a few frames of them first');
   draw(1);
@@ -432,8 +439,9 @@ test('a game script that does not come is said on the button, which loads again'
     (kind: string, hears: (e: unknown) => void) => (heard[kind] = hears),
   );
   heard.error!({ target: { tagName: 'IMG' } });
+  heard.error!({ target: { tagName: 'SCRIPT', type: '' } });
   assert.equal(play.textContent, 'Öynaş');
-  heard.error!({ target: { tagName: 'SCRIPT' } });
+  heard.error!({ target: { tagName: 'SCRIPT', type: 'module' } });
   assert.equal(play.textContent, 'not loaded');
   play.onclick!();
   assert.equal(reloaded, 1);

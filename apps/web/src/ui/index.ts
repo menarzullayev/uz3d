@@ -162,18 +162,24 @@ function curtain(to: 'shut' | 'open'): Promise<unknown> | undefined {
   return tiles?.[to]().catch(() => {});
 }
 
-/** The camera stays the picture's while the picture goes (scene-hold.ts). Returns what says that it has begun to. */
-function hold(ctx: Ctx, name: PlaceName): () => void {
+/**
+ * The camera stays the picture's while the picture goes (scene-hold.ts). Returns what says that it has begun to, and
+ * how many pictures of the city have been drawn since.
+ */
+function hold(ctx: Ctx, name: PlaceName): { release(): void; drawn(): number } {
   const { car } = SCENE_PLACES[name];
   const held = holdFrame(SCENE_PLACES[name], () => ctx.find('ground')?.(car.x, car.z) ?? 0);
   const scene = ctx.stage.scene;
   const before = scene.onBeforeRender;
-  let holding = true;
+  let [holding, pictures] = [true, 0];
   scene.onBeforeRender = function (...drawn) {
-    if (holding && drawn[2] === ctx.stage.camera) holding = held.apply(ctx.stage.camera);
+    if (drawn[2] === ctx.stage.camera) {
+      pictures++;
+      if (holding) holding = held.apply(ctx.stage.camera);
+    }
     before.apply(this, drawn);
   };
-  return held.release;
+  return { release: held.release, drawn: () => pictures };
 }
 
 const menuOpen = () => document.querySelector<HTMLDialogElement>('#front')?.open === true;
@@ -255,7 +261,7 @@ const ui: Feature = {
     racing = startRacing(ctx, lang);
     const page = scenePage;
     if (page) {
-      let release: (() => void) | undefined;
+      let held: ReturnType<typeof hold> | undefined;
       ctx.on('scene:phase', ({ phase }) => {
         page.phase(phase);
         // the hero stands by the car and the camera sets off: now the picture may give way
@@ -265,15 +271,16 @@ const ui: Feature = {
           () => ctx.stage.scene.getObjectByName(SIGHT[place!]),
           ctx.find('world')?.settled?.(car.x, car.z),
           () => {
-            release?.();
+            held?.release();
             page.live();
           },
+          () => held?.drawn() ?? 0,
         );
       });
       ctx.on('ready', () => {
         started(ctx.find('account'));
         page.start(ctx.use('scene'));
-        release = hold(ctx, place!);
+        held = hold(ctx, place!);
         if (page.waiting) curtain('shut');
       });
     }
