@@ -1,5 +1,5 @@
 // The player's car: keys and touch, the chase camera, and the driving physics of @uz3d/core.
-import { Flag } from '@uz3d/core';
+import { Flag, type TileLogic } from '@uz3d/core';
 import type { Input, Level, Prop } from '@uz3d/core/physics';
 import { VEHICLES, type VehicleKey, type VehicleSpec } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
@@ -7,10 +7,11 @@ import { NOON } from '../engine/day.ts';
 import type { Ctx } from '../engine/feature.ts';
 // For the type of the `wardrobe` service only.
 import type {} from '../play/shop.ts';
+import type {} from '../scene/index.ts';
 import { read, write } from '../ui/settings.ts';
 import type { World } from '../world/prototype.ts';
 import type { Cars } from './cars.ts';
-import { cowlOf, createCockpit } from './cockpit.ts';
+import { bodyTop, createCockpit } from './cockpit.ts';
 import { damageLevel, type Fleet } from './fleet.ts';
 import type { Behind } from './mirror.ts';
 import { DUSK } from './night.ts';
@@ -31,6 +32,8 @@ declare module '../engine/feature.ts' {
       gas: number;
       steer: number;
       flags: number;
+      /** Whether the motor runs: not while the first scene waits for the hero to get in. */
+      engine: boolean;
       /** Out of the car: then `people` moves `position`, `yaw`, `speed` and the camera, and the car stands still. */
       onFoot: boolean;
     };
@@ -100,6 +103,16 @@ function startPlace(world: World) {
   return best;
 }
 
+/** A car chosen in the menu or with the button, kept for the next time. None is taken before one drives: the first
+ * scene's door, hero and camera are set round the car it has. */
+export const picker =
+  (info: object, phase: () => string, take: (key: VehicleKey) => boolean, keep: (key: VehicleKey) => void) =>
+  (next: VehicleKey) => {
+    if (phase() !== 'driving' || !Object.hasOwn(info, next) || !take(next)) return false;
+    keep(next);
+    return true;
+  };
+
 export async function startDriving(
   ctx: Ctx,
   world: World,
@@ -108,6 +121,8 @@ export async function startDriving(
   /** Who the driver may see in the mirror. */
   behind: () => readonly Behind[],
   cars: Cars,
+  /** Told of the tiles besides the lights. */
+  seeTile?: (key: string, x: number, z: number, tile?: TileLogic) => void,
 ) {
   const { camera, scene, canvas } = ctx.stage;
   const start = startPlace(world);
@@ -132,12 +147,14 @@ export async function startDriving(
     kind = next;
     return true;
   };
-  /** A car chosen in the menu or with the button, kept for the next time. */
-  const pick = (next: VehicleKey) => {
-    if (!Object.hasOwn(fleet.info, next) || !take(next)) return false;
-    write(CAR_KEY, next);
-    return true;
-  };
+  /** The first scene still has the car: nobody drives it, and its motor waits for the hero to get in. */
+  const phaseNow = () => ctx.find('scene')?.phase ?? 'driving';
+  const pick = picker(
+    fleet.info,
+    phaseNow,
+    (next) => take(next),
+    (next) => write(CAR_KEY, next),
+  );
   ctx.provide('garage', {
     list: () => fleet.kinds.map((k) => ({ key: k as VehicleKey, name: fleet.info[k].name })),
     current: () => kind,
@@ -153,6 +170,7 @@ export async function startDriving(
     ? await followTiles(physics, (...tile) => {
         signals.tile(...tile);
         ctx.find('wheels')?.tile(...tile);
+        seeTile?.(...tile);
       })
     : undefined;
   if (follow) {
@@ -168,6 +186,7 @@ export async function startDriving(
     gas: 0,
     steer: 0,
     flags: 0,
+    engine: true,
     onFoot: false,
   };
   ctx.provide('player', player);
@@ -226,6 +245,8 @@ export async function startDriving(
   const cockpit = createCockpit(scene, ctx.stage.renderer, ctx.stage.quality.tier === 'low'),
     seat = new THREE.Matrix4();
   let look = start.yaw;
+  /** Seconds since the motor started, while the body still shudders. */
+  let shudder = 1;
   let rest = 0;
   let placed = false;
   /** Puts the car upright on its wheels at the given place. */
@@ -238,7 +259,7 @@ export async function startDriving(
   };
   /** Alone: back to the start. With others in the city: upright where it stands, because only the server moves players. */
   const reset = () => {
-    if (player.onFoot) return;
+    if (player.onFoot || phaseNow() !== 'driving') return;
     physics.repair(); // Restart gives a sound car; the server putting it somewhere does not
     const { x, z } = player.position;
     place(ctx.find('link')?.state === 'in' ? { x, z, yaw: player.yaw } : start);
@@ -273,7 +294,7 @@ export async function startDriving(
     /** The head lamps go on by themselves the first time it gets dark; after that they are the driver's. */
     switched = false;
   const flick = (lamp: string | undefined) => {
-    if (!player.onFoot) lamps = flickLamps(lamps, lamp);
+    if (!player.onFoot && phaseNow() === 'driving') lamps = flickLamps(lamps, lamp);
   };
   const nextView = () => {
     view = (view + 1) % (offered ? 3 : 2);
@@ -340,10 +361,19 @@ export async function startDriving(
       return;
     }
     outside = false;
-    input.gas = +keys.has('w');
-    input.brake = +keys.has('s');
-    input.steer = +keys.has('a') - +keys.has('d');
-    input.hand = keys.has(' ');
+    const phase = phaseNow(),
+      free = phase === 'driving',
+      on = free || phase === 'flying';
+    if (on && !player.engine) {
+      // the motor starts: the lamps with it, and the body shudders for a moment
+      lamps |= Flag.Lights;
+      shudder = 0;
+    }
+    player.engine = on;
+    input.gas = +(free && keys.has('w'));
+    input.brake = +(free && keys.has('s'));
+    input.steer = free ? +keys.has('a') - +keys.has('d') : 0;
+    input.hand = free && keys.has(' ');
     if (follow) {
       const [cx, , cz] = physics.pose().p;
       void follow(cx, cz);
@@ -358,7 +388,13 @@ export async function startDriving(
     player.steer = input.steer;
     player.flags = lamps | (input.brake && pose.speed > 0.5 ? Flag.Brake : 0);
     // a replay draws the car where it was then; everything else knows where it is now
-    fleet.drive(cars.mine(pose, player.flags).pose, physics.ride);
+    const drawn = cars.mine(pose, player.flags).pose;
+    if (shudder < 1) shudder += dt;
+    const [sx, sy, sz] = drawn.p;
+    fleet.drive(
+      shudder < 1 ? { ...drawn, p: [sx, sy + 0.012 * Math.sin(shudder * 38) * Math.exp(-shudder * 6), sz] } : drawn,
+      physics.ride,
+    );
     player.position.set(x, y, z);
     player.speed = pose.speed;
     player.yaw = Math.atan2(2 * (q[0] * q[2] + q[3] * q[1]), 1 - 2 * (q[0] ** 2 + q[1] ** 2));
@@ -393,8 +429,7 @@ export async function startDriving(
         night: ctx.stage.day.dark.value > DUSK,
         behind,
       });
-      // The side mirrors stay, a hand above the windscreen's foot.
-      fleet.cut(cowlOf(fleet.info[kind]).y + 0.08);
+      fleet.cut(bodyTop(fleet.info[kind]));
       fov += 8;
       placed = false;
     } else {

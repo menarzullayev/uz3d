@@ -21,6 +21,9 @@ test('a diesel turns slower than petrol and an electric motor follows the wheels
   assert.equal(revs(20, 'electric').rpm, 2 * revs(10, 'electric').rpm);
   assert.deepEqual([motorOf('cobalt'), motorOf('man'), motorOf('songplus')], ['petrol', 'diesel', 'electric']);
   assert.equal(firing(3000), 100);
+  assert.equal(motorOf('solenne'), 'v12');
+  assert.equal(firing(3000, 'v12'), 300);
+  assert.ok(revs(18, 'v12').rpm > revs(18, 'petrol').rpm);
 });
 
 test('only a hit bangs, braking does not', () => {

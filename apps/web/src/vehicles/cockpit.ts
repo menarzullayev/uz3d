@@ -14,7 +14,9 @@ export interface Size {
 /** The eyes in the car's own space: wheels on the road at y = 0, front towards +z, left towards +x. */
 export function eyeOf({ length, width, height }: Size) {
   // Small cars sit low behind a bonnet. The high ones sit near the front, a van with a bonnet a little further back.
-  if (height <= 1.8) return new THREE.Vector3(width * 0.2, Math.max(1.2, height * 0.83), -0.15);
+  // In a sports car one lies: the eyes are a hand's breadth under the roof.
+  if (height <= 1.8)
+    return new THREE.Vector3(width * 0.2, Math.min(Math.max(1.2, height * 0.83), height - 0.15), -0.15);
   const back = length > 5 && length < 6 ? 1.8 : 1;
   return new THREE.Vector3(width * 0.2, Math.min(height * 0.72, 2.35), length / 2 - back);
 }
@@ -25,6 +27,12 @@ export function cowlOf(size: Size) {
   if (height <= 1.8) return { y: Math.min(height * 0.7, eyeOf(size).y - 0.2), z: length * 0.21 };
   return { y: eyeOf(size).y - 0.35, z: length / 2 - 0.15 };
 }
+
+/**
+ * The body is drawn up to here from inside: a hand above the windscreen's foot, so that the side mirrors stay. In a low
+ * car the glass lies flat and would show there in shreds.
+ */
+export const bodyTop = (size: Size) => cowlOf(size).y + (size.height < 1.3 ? 0 : 0.08);
 
 /** The top of the windscreen, likewise. */
 export function headerOf(size: Size) {

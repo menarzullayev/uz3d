@@ -183,6 +183,7 @@ export async function writeSample(dir: string) {
   write('city/prototype/scene.json', JSON.stringify(scene()));
   const info: Record<string, object> = {};
   const fleet: Geometry[] = [];
+  const registry = path.join(import.meta.dirname, '../../assets/registry');
   for (const [kind, c] of Object.entries(CARS)) {
     const [half, r, tyre] = [c.width / 2, c.wheelRadius, 0.2];
     info[kind] = { ...c, wheels: wheels(half - tyre / 2, r, c.length * 0.3), triangles: [12, 12, 12] };
@@ -192,10 +193,16 @@ export async function writeSample(dir: string) {
     for (const lod of [0, 1, 2]) fleet.push(body(`${kind}_${lod}`));
     for (const corner of ['fl', 'fr', 'rl', 'rr']) fleet.push(wheel(`${kind}_${corner}`));
     const hero = glb([body(`${kind}_h`), ...['fl', 'fr', 'rl', 'rr'].map((k) => wheel(`${kind}_h${k}`))]);
-    for (const size of ['low', 'high']) write(`cars/hero-${size}-${kind}.glb`, hero);
+    // as the page asks for them: a rebuilt file gets a new name, which its registry entry has
+    const entry = path.join(registry, `car-${kind}.json`);
+    const named: string[] = fs.existsSync(entry)
+      ? Object.values(JSON.parse(fs.readFileSync(entry, 'utf8')).files as Record<string, { path: string }[]>)
+          .flat()
+          .map((f) => f.path)
+      : ['low', 'high'].map((size) => `cars/hero-${size}-${kind}.glb`);
+    for (const file of named) write(file, hero);
   }
   // CI has no built models: a stand-in under every file name the registry gives to landmarks and people.
-  const registry = path.join(import.meta.dirname, '../../assets/registry');
   for (const name of fs.readdirSync(registry).filter((f) => /^(lm|person)-/.test(f))) {
     const { files } = JSON.parse(fs.readFileSync(path.join(registry, name), 'utf8'));
     for (const { path: file } of Object.values(files).flat() as { path: string }[]) {
@@ -207,8 +214,9 @@ export async function writeSample(dir: string) {
         );
     }
   }
-  write('cars/vehicles.json', JSON.stringify(info));
-  write('cars/fleet.glb', glb(fleet));
-  write('cars/fleet-far.glb', glb(fleet.filter((g) => g.name.endsWith('_2'))));
-  for (const size of [2048, 4096]) write(`cars/plates-${size}.ktx2`, PLATES);
+  const { files } = JSON.parse(fs.readFileSync(path.join(registry, 'car-fleet.json'), 'utf8'));
+  for (const { path: file } of Object.values(files).flat() as { path: string }[])
+    if (file.endsWith('.json')) write(file, JSON.stringify(info));
+    else if (file.endsWith('.ktx2')) write(file, PLATES);
+    else write(file, glb(file.includes('far') ? fleet.filter((g) => g.name.endsWith('_2')) : fleet));
 }

@@ -1,5 +1,7 @@
 // What a cache in front of the site (Cloudflare) may keep, checked against a running server.
 //   node deploy/cache.mjs http://server:port        or: node deploy/staging.mjs cache
+import { readFileSync } from 'node:fs';
+
 // An address that never gets other content is kept for a year; every other one is asked about each time.
 const forever = (header) => /max-age=31536000/.test(header) && /immutable/.test(header);
 
@@ -33,7 +35,8 @@ export async function check(url) {
         wrong.push(`${path}: answered ${r.status}, not packed (no Content-Encoding: ${encoding})`);
     }
   };
-  await packed('/assets/cars/fleet.glb');
+  const { files } = JSON.parse(readFileSync(new URL('../assets/registry/car-fleet.json', import.meta.url), 'utf8'));
+  await packed(`/assets/${files.high.find((f) => f.path.endsWith('.glb')).path}`);
   // the small map of the whole city's roads: the page asks for it by name, so an upload must bring it
   await expect('/assets/city/overview.json', false);
   await expect(`/assets/city/${version}/start.json`, true);

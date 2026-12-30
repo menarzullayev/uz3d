@@ -42,6 +42,10 @@
     "paintable": true,
     "lamps": true,
     "cabin": true,
+    "version": 2,
+    "door": {
+      "node": "door_lf_ok"
+    },
     "material": {
       "escape.008": "chrome",
       "roda.026": "rim",
@@ -426,5 +430,49 @@
     },
     "roofCut": [2.85, 0.3, 4.95],
     "covers": [["paint", -1.0, 2.66, 0.0, 1.0, 2.785, 2.3]]
+  },
+  "solenne": {
+    "name": "Solenne V12",
+    "source": {
+      "title": "Solenne V12 (panelloft)",
+      "author": "menarzullayev",
+      "url": "https://github.com/menarzullayev/panelloft",
+      "date": "2026-12-30"
+    },
+    "size": [4.84, 2.04, 1.17],
+    "yaw": 0,
+    "share": 0,
+    "plateHeight": [0.25, 0.42],
+    "material": {
+      "paint": "paint",
+      "/^(glass)$/": "glass",
+      "light_white": "headlight",
+      "light_red": "tail",
+      "/^(mirror|titanium|machined_aluminum)$/": "chrome",
+      "/^(carbon|liner|black_metal|plastic|brake_ceramic|forged_dark)$/": "black",
+      "rubber": "tyre",
+      "/^(brass|caliper_gold|red_anodized)$/": "own",
+      "/^(lens|red_lens|leather|red_leather|belt_web|screen|display_white|display_red|red_plastic|steel|cast_aluminum|crackle_red|inconel|high_voltage)$/": "drop",
+      "#plate": "drop",
+      "#wiper": "drop",
+      "#plate_letters": "drop",
+      "#intake_runners": "drop",
+      "#ignition_coils": "drop",
+      "#air_vents": "drop",
+      "#console_controls": "drop",
+      "#pedals": "drop",
+      "#door_pull_left": "drop",
+      "#door_pull_right": "drop",
+      "#wheel_badge": "drop",
+      "#rear_view_mirror": "drop",
+      "#bulkhead_window": "drop",
+      "#silencer": "drop",
+      "#spring_front_left": "drop",
+      "#spring_front_right": "drop",
+      "#spring_rear_left": "drop",
+      "#spring_rear_right": "drop"
+    },
+    "paintable": true,
+    "lamps": true
   }
 }

@@ -57,6 +57,11 @@ function guess(name, node, c, alpha, metal, pictured) {
 }
 const srgb = (v) => Math.round((v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055) * 255);
 
+/** A hero file's name; a car whose build changed gets a new number: a file the main branch reads is never rewritten. */
+export const heroFile = (tier, k, spec) => `hero-${tier}-${k}${spec.version ? `-${spec.version}` : ''}.glb`;
+/** The files that all cars share, by the same rule: a new number with every car that comes or changes. */
+export const fleetFile = (name) => name.replace(/\.\w+$/, '-2$&');
+
 /** Reads every part, turned so that the car looks along +z, scaled to its real length, standing on the ground. Repeated parts are dropped. */
 async function parts(file, spec) {
   const doc = await io.read(file),
@@ -162,7 +167,7 @@ async function parts(file, spec) {
           T[2 * i + 1] = v[1];
         }
       }
-      out.push({ P, N, C, I, type, name, box, T, pic: cut ? pic : null, paint: spec.factoryColour });
+      out.push({ P, N, C, I, type, name, node: n.getName(), box, T, pic: cut ? pic : null, paint: spec.factoryColour });
     }
   }
   // Loose parts left far from the car by the author must not decide its size.
@@ -277,6 +282,7 @@ function unpaint(p, height) {
       I,
       type: b.type,
       name: `${p.name}/${b.type}`,
+      node: p.node,
       box: p.box,
     };
   });
@@ -877,8 +883,8 @@ function shell(m, cell) {
     };
   };
 }
-/** Joins pieces into one mesh, drops what nobody can see, bakes the soft shadow into the colour. */
-function bake(list, views, R, keep) {
+/** The pieces' points and triangles in one, with each triangle's piece. */
+function gather(list) {
   let ni = 0;
   for (const c of list) ni += c.I.length;
   const used = new Map(),
@@ -910,6 +916,101 @@ function bake(list, views, R, keep) {
       I[at++] = k;
     }
   }
+  return { P, N, C, S, I, owner, ni };
+}
+/**
+ * Pieces as they are, unlit by any view: each triangle turned the way its normals point. For what is seen only when a
+ * door is open, where the views of `bake` would find little and turn it the wrong way.
+ */
+export function join(list) {
+  const { P, N, C, S, I } = gather(list);
+  for (let i = 0; i < I.length; i += 3) {
+    const [a, b, c] = [3 * I[i], 3 * I[i + 1], 3 * I[i + 2]],
+      u = [0, 1, 2].map((k) => P[b + k] - P[a + k]),
+      v = [0, 1, 2].map((k) => P[c + k] - P[a + k]),
+      face = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    if (face.reduce((q, f, k) => q + f * (N[a + k] + N[b + k] + N[c + k]), 0) < 0)
+      [I[i + 1], I[i + 2]] = [I[i + 2], I[i + 1]];
+  }
+  return {
+    P: Float32Array.from(P),
+    N: Float32Array.from(N),
+    C: Uint8Array.from(C),
+    S: Uint8Array.from(S),
+    I,
+  };
+}
+/** Meshes one after another in one, each moved by its own offset. */
+function merge(list) {
+  const P = [],
+    N = [],
+    C = [],
+    S = [],
+    I = [];
+  for (const [b, o = [0, 0, 0]] of list) {
+    const base = P.length / 3;
+    for (let i = 0; i < b.P.length; i++) P.push(b.P[i] + o[i % 3]);
+    for (const v of b.N) N.push(v);
+    for (const v of b.C) C.push(v);
+    for (const v of b.S) S.push(v);
+    for (const v of b.I) I.push(v + base);
+  }
+  return {
+    P: Float32Array.from(P),
+    N: Float32Array.from(N),
+    C: Uint8Array.from(C),
+    S: Uint8Array.from(S),
+    I: Uint32Array.from(I),
+  };
+}
+/**
+ * The mark of a door's points in `_surf`'s fourth number, which holds 60 times the light: the fleet's shader swings what
+ * bears it round the hinge (vehicles/fleet.ts). Small enough that the light still reads as it did.
+ */
+export const DOOR = 20;
+const marked = (m) => ({ ...m, S: Uint8Array.from(m.S, (q, i) => (i % 4 === 3 && q <= 180 ? q + DOOR : q)) });
+/**
+ * Where a left door turns and where it is taken hold of, in the car's frame: the hinge's x and z at its front edge, the
+ * handle below the window at its rear. Read below the window, where no mirror stands out.
+ */
+function hingeOf(pieces) {
+  const at = (type) =>
+    pieces
+      .filter((c) => !type || c.part.type === type)
+      .flatMap((c) => c.I.map((v) => c.part.P.slice(3 * v, 3 * v + 3)));
+  const all = at(),
+    sill = Math.min(...at('glass').map((p) => p[1])),
+    low = all.filter((p) => p[1] < sill - 0.1),
+    out = Math.max(...low.map((p) => p[0])),
+    front = Math.max(...low.map((p) => p[2])),
+    rear = Math.min(...low.map((p) => p[2]));
+  return {
+    floor: Math.min(...low.map((p) => p[1])),
+    sill,
+    hinge: [out - 0.04, front - 0.03].map((v) => +v.toFixed(3)),
+    handle: [out, sill - 0.08, rear + 0.17].map((v) => +v.toFixed(3)),
+  };
+}
+/**
+ * Thin dark walls inside the cabin: the body's own faces look outwards only, so through an open door the road and the
+ * sky would show where its floor, far side and roof are. The windows above the sill stay open.
+ */
+function lining({ floor, sill, hinge: [x, front] }, height) {
+  // inside the narrowest of the sides, at the window sill: a car narrows upwards, and a wall wider would show through
+  const w = x - 0.12,
+    rear = -1.15,
+    wall = (...q) => box('black', ...q, [52, 48, 45]);
+  return [
+    wall(-w, floor, rear, w, floor + 0.02, front),
+    wall(-w, floor, rear, -w + 0.02, sill, front),
+    wall(-w, floor, rear, w, sill, rear + 0.02),
+    wall(-w, floor, front, w, sill, front + 0.02),
+    wall(-0.5, height - 0.17, -0.55, 0.5, height - 0.16, 0.15),
+  ];
+}
+/** Joins pieces into one mesh, drops what nobody can see, bakes the soft shadow into the colour. */
+function bake(list, views, R, keep) {
+  const { P, N, C, S, I, owner, ni } = gather(list);
   // Mirrored parts come inside out: first every connected piece is turned to the side it is mostly seen from, then only faces that look outwards count.
   // This also removes the inner skin of bodies modelled with thickness.
   const pos = Float32Array.from(P),
@@ -1507,6 +1608,24 @@ export async function model(file, spec) {
   }
   const mesh = bake(body, 44, 1000, 0.012),
     wheels = {};
+  // The player's own car alone opens its driver's door: the door is kept apart, over walls to be seen into.
+  let open;
+  if (spec.door) {
+    const own = body.filter((c) => c.part.node?.startsWith(spec.door.node));
+    if (!own.length) throw new Error(`no door: ${spec.door.node}`);
+    const door = hingeOf(own);
+    open = {
+      body: bake(
+        body.filter((c) => !own.includes(c)),
+        44,
+        1000,
+        0.012,
+      ),
+      lining: join(lining(door, size[2])),
+      door: join(own),
+      ...door,
+    };
+  }
   // One wheel is enough: the best one is shared by all four corners, mirrored on the other side.
   sets.forEach((s, i) => {
     const w = W[i],
@@ -1521,7 +1640,7 @@ export async function model(file, spec) {
   });
   const kinds = {};
   for (const p of list) kinds[`${p.name}=${p.type}`] = (kinds[`${p.name}=${p.type}`] ?? 0) + p.I.length / 3;
-  return { mesh, wheels, size, dropped, kinds, sign };
+  return { mesh, wheels, open, size, dropped, kinds, sign };
 }
 /** All levels of one car, computed in its own thread so that several cars use several cores. */
 export async function levels(file, name, spec, want) {
@@ -1549,28 +1668,9 @@ const work = (file, spec, want) =>
 if (!isMainThread && workerData?.want) {
   const { file, spec, want } = workerData,
     t = performance.now(),
-    { mesh, wheels: W, size, kinds, sign } = await model(file, spec),
+    { mesh, wheels: W, open, size, kinds, sign } = await model(file, spec),
     wheels = (n, small) => Object.fromEntries(Object.entries(W).map(([c, w]) => [c, reduce(w.mesh, n, small)]));
-  const P = [],
-    N = [],
-    C = [],
-    S = [],
-    I = [];
-  for (const [b, o] of [[mesh, [0, 0, 0]], ...Object.values(W).map((w) => [w.mesh, w.p])]) {
-    const base = P.length / 3;
-    for (let i = 0; i < b.P.length; i++) P.push(b.P[i] + o[i % 3]);
-    for (const v of b.N) N.push(v);
-    for (const v of b.C) C.push(v);
-    for (const v of b.S) S.push(v);
-    for (const v of b.I) I.push(v + base);
-  }
-  const whole = {
-    P: Float32Array.from(P),
-    N: Float32Array.from(N),
-    C: Uint8Array.from(C),
-    S: Uint8Array.from(S),
-    I: Uint32Array.from(I),
-  };
+  const whole = merge([[mesh], ...Object.values(W).map((w) => [w.mesh, w.p])]);
   const skin = shell(whole, 0.034 * Math.max(1, spec.size[0] / 6));
   const face = faces(mesh);
   parentPort.postMessage({
@@ -1583,10 +1683,15 @@ if (!isMainThread && workerData?.want) {
     near: { body: reduce(mesh, want.near, 0.03), wheels: wheels(want.wheel, 0.015) },
     mid: skin(want.mid),
     far: skin(want.far),
-    heroes: want.heroes.map((n) => ({
-      body: reduce(mesh, Math.round(n * 0.72), n > 30000 ? 0 : 0.012),
-      wheels: wheels(Math.round(n * 0.07), 0),
-    })),
+    heroes: want.heroes.map((n) => {
+      const small = n > 30000 ? 0 : 0.012,
+        part = (m, share) => reduce(m, Math.round(n * share), small);
+      return {
+        body: open ? merge([[part(open.body, 0.62)], [open.lining], [marked(part(open.door, 0.1))]]) : part(mesh, 0.72),
+        wheels: wheels(Math.round(n * 0.07), 0),
+      };
+    }),
+    door: open && { hinge: open.hinge, handle: open.handle },
     seconds: (performance.now() - t) / 1000,
   });
 }
