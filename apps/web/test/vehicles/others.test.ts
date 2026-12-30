@@ -1,7 +1,7 @@
 // Who of the others is drawn as a car, where, and with which lamps.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Flag } from '@uz3d/core';
+import { Flag, MAX_SEEN } from '@uz3d/core';
 import { rideOf } from '@uz3d/core/physics';
 import { plateFor } from '@uz3d/core/physics/plates';
 import * as THREE from 'three';
@@ -282,4 +282,28 @@ test("a replay's cars are drawn, and only the live ones can be run into", () => 
   const film = { shown: { others: [car(9, 'player', 'car-damas', 70, 0)] } };
   drawOthers(ctx as unknown as Ctx, fleet as unknown as Fleet, solid as never, film as never)(0.016);
   assert.deepEqual([drawn.map((d) => d.at.elements[12]), hard.map((h) => h.id)], [[70], [1]]);
+});
+
+test('a street car past what can be drawn cannot be run into', () => {
+  const solid = solidCars({ count: 0, matrices: new Float32Array(0) }, new Float32Array(0));
+  const info = { length: 4, width: 1.8, height: 1.5, wheelRadius: 0.3 };
+  const fleet = { info: { damas: info }, own: () => undefined, guests: () => {}, lamps: () => {} };
+  const ctx = {
+    stage: {
+      scene: new THREE.Scene(),
+      day: { dark: { value: 0 } },
+      camera: { position: new THREE.Vector3() },
+      quality: { far: 500, tier: 'low' },
+    },
+    params: new URLSearchParams(),
+    find: () => undefined,
+    use: () => () => 0,
+    on: () => () => {},
+  };
+  // as many as are drawn, far off, and one more beside the player
+  const street = Array.from({ length: MAX_SEEN + 1 }, (_, i) =>
+    car(i + 1, 'traffic', 'car-damas', i < MAX_SEEN ? 500 : 5),
+  );
+  drawOthers(ctx as unknown as Ctx, fleet as unknown as Fleet, solid, undefined, () => street as never)(0.016);
+  assert.equal(solid.matrices[12], 1e9);
 });

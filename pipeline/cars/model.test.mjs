@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { Document, NodeIO } from '@gltf-transform/core';
-import { faces, model, tailLens } from './model.mjs';
+import { DOOR, faces, levels, model, tailLens } from './model.mjs';
 
 /** Closed mesh from corner points and quads (each quad counter-clockwise seen from outside). */
 const mesh = (points, quads) => ({
@@ -146,4 +146,41 @@ test('a rear lamp lens is cut into the stop lamp, a white strip and the indicato
       c.part.C.some((v) => v > 0),
       `${c.part.type} has a colour`,
     );
+});
+
+test('a car with a door keeps it apart, marked in the hero levels, over walls to be seen into', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uz3d-door-'));
+  t.after(() => fs.rmSync(dir, { recursive: true }));
+  const glb = await file(dir, [
+    ['body', block([-0.9, 0.9], [0.3, 0.9], [-2, 2])],
+    ['door', block([0.9, 0.94], [0.4, 0.95], [-0.2, 0.9])],
+    ['door_window', block([0.9, 0.93], [0.95, 1.4], [-0.2, 0.9])],
+    ['seat', block([-0.5, 0.5], [0.5, 0.8], [-0.4, 0.2])],
+    ...[
+      [0.8, 1.3],
+      [-0.8, 1.3],
+      [0.8, -1.3],
+      [-0.8, -1.3],
+    ].map(([x, z]) => ['tyre', drum(x, z, 0.32, 0.22)]),
+  ]);
+  const spec = {
+    size: [4, 1.84, 1.4],
+    material: { body: 'paint', door: 'paint', door_window: 'glass', seat: 'black' },
+    door: { node: 'door' },
+  };
+  const { open } = await model(glb, spec);
+  assert.ok(open.door.I.length && open.lining.I.length && open.body.I.length);
+  const [x, front] = open.hinge,
+    [, height, rear] = open.handle;
+  assert.ok(x > 0.8 && front > rear + 0.5, `hinge ${open.hinge} handle ${open.handle}`);
+  const widest = Math.max(...[...open.lining.I].map((v) => Math.abs(open.lining.P[3 * v])));
+  assert.ok(widest <= x - 0.1, `the walls stand inside the narrowing sides: ${widest}`);
+  assert.ok(height < 0.95 && height > 0.5, `handle below the window: ${height}`);
+  const want = { near: 400, wheel: 80, mid: 200, far: 60, heroes: [2000] },
+    got = await levels(glb, 'car', spec, want),
+    marks = (m) => [...m.I].filter((v) => m.S[4 * v + 3] % 60 === DOOR).length;
+  assert.ok(marks(got.heroes[0].body) > 0, 'the hero marks its door');
+  assert.equal(marks(got.near.body), 0, 'a street car does not');
+  assert.deepEqual(got.door, { hinge: open.hinge, handle: open.handle });
+  await assert.rejects(model(glb, { ...spec, door: { node: 'none' } }), /no door/);
 });
