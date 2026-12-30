@@ -16,6 +16,7 @@ import {
 } from '@uz3d/core';
 import { HTML_LANG, LANGS, translate } from '@uz3d/i18n';
 import type { Ctx, Feature } from '../engine/feature.ts';
+import type {} from '../scene/index.ts'; // its service and event, also where only this file is checked
 import { openingOf } from '../scene/places.ts';
 import { type Account, account } from './account.ts';
 import { Claims, Disagreement, Smoother } from './smooth.ts';
