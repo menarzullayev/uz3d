@@ -12,7 +12,9 @@ export function createClock(ctx: Ctx) {
   // `?hour=21` stops the city's clock there; pictures that are compared are taken by the same light.
   const asked = Number.parseFloat(params.get('hour') ?? '');
   const hour = asked >= 0 && asked <= 24 ? asked % 24 : params.has('still') ? NOON : undefined;
-  const tell = () => stage.day.set(hour ?? hourAt(now()), now());
+  // The first scene has light of its own, and goes on to the city's hour as it ends.
+  const lit = () => ctx.find('scene')?.hour(hourAt(now())) ?? hourAt(now());
+  const tell = () => stage.day.set(hour ?? lit(), now());
   tell();
   // `?weather=rain:0.8,cloud:1` holds it for a picture, whatever the server says.
   const wanted = Object.fromEntries(
@@ -36,7 +38,7 @@ export function createClock(ctx: Ctx) {
     frame(t: number) {
       stage.floor = ctx.find('player')?.position.y ?? stage.floor;
       // Two seconds move a shadow by a hand's breadth: often enough, and the edges stand still between.
-      if (t - told < 2000) return;
+      if (t - told < (ctx.find('scene')?.phase === 'flying' ? 50 : 2000)) return;
       told = t;
       tell();
     },
