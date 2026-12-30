@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { A, BAR, Bb, C, D, Eb, Fs, G, score, startIntro } from '../../src/audio/intro.ts';
+import { A, BAR, Bb, C, D, Eb, Fs, G, score, starter, startIntro } from '../../src/audio/intro.ts';
 
 const [BOARDING, FLYING] = [2.2, 6];
 
@@ -72,4 +72,11 @@ test('the radio plays on bar by bar while it is on, and makes nothing while it i
   assert.equal(made(), flown);
   intro.radio(true);
   assert.ok(made() > flown);
+});
+
+test('a turn of the key is heard by itself', () => {
+  const { audio, made } = fake();
+  const before = made();
+  starter(audio as unknown as BaseAudioContext, {} as AudioNode);
+  assert.ok(made() > before);
 });

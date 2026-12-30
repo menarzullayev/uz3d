@@ -8,11 +8,11 @@ import type { Account, Me } from '../../src/net/account.ts';
 import type { Phase } from '../../src/scene/index.ts';
 import { frame, PLACES } from '../../src/scene/places.ts';
 import { bornOn } from '../../src/ui/my-data.ts';
-import { ADULT_KEY, declare, known } from '../../src/ui/scene-age.ts';
+import { declare, known } from '../../src/ui/scene-age.ts';
 import { FADE, GLIDE, holdFrame } from '../../src/ui/scene-hold.ts';
 import { news, type PageParts, showScenePage } from '../../src/ui/scene-page.ts';
 import { SIGHT } from '../../src/ui/scene-sights.ts';
-import { YOUNG_KEY } from '../../src/ui/settings.ts';
+import { ADULT_KEY, YOUNG_KEY } from '../../src/ui/settings.ts';
 
 const kept = new Map<string, string>();
 Object.defineProperty(globalThis, 'localStorage', {
@@ -69,7 +69,7 @@ test('who has given the date is not asked again, and a teen does not go in', asy
   const teen = service(me({ declared: true }));
   assert.equal(await known(teen.account, 0), 'teen');
   assert.ok(kept.has(YOUNG_KEY));
-  assert.equal(kept.has(ADULT_KEY), false);
+  assert.ok(!kept.get(ADULT_KEY));
   // the device keeps it for the day, whatever account is there now
   assert.equal(await known(service(me()).account, 0), 'teen');
 });
@@ -86,6 +86,19 @@ test('the date is given to the service once, and its word decides', async () => 
   assert.equal(await declare(grown.account, yearsAgo(30), 0), 'in');
   // a refusal or a lost answer is no way in
   assert.equal(await declare(service(me()).account, yearsAgo(30), 0), 'failed');
+  assert.equal(kept.has(YOUNG_KEY), false, 'a grown one may try again');
+});
+
+test('a young date that could not be saved still counts: another date is no way in', async () => {
+  assert.equal(await declare(service(me()).account, yearsAgo(16), 0), 'teen');
+  assert.equal(await declare(service(undefined).account, yearsAgo(30), 0), 'in');
+  assert.equal(await known(service(me()).account, 0), 'teen', 'the card says so before anything is typed');
+});
+
+test('a young one on a device where a grown one played is asked again', async () => {
+  kept.set(ADULT_KEY, '1');
+  await known(service(me({ declared: true })).account, 0);
+  assert.equal(kept.get(ADULT_KEY), '');
 });
 
 test('with the service away a young one still does not go in', async () => {
@@ -116,7 +129,12 @@ function page(parts: Partial<PageParts> = {}) {
     ...parts,
   });
   const get = (id: string) => view.document.getElementById(id) as unknown as HTMLElement;
-  const game = { phase: 'living' as Phase, place: 'tower' as const, go: (p: Phase) => void said.push(p) };
+  const game = {
+    phase: 'living' as Phase,
+    place: 'tower' as const,
+    go: (p: Phase) => void said.push(p),
+    hour: (city: number) => city,
+  };
   return { view, scene, game, said, get, entered: () => entered, enter: () => enter() };
 }
 
@@ -171,20 +189,62 @@ test('the page leaves once one is getting in, and its keys never drive', () => {
   assert.equal(heard, 1);
 });
 
+test('the page’s own keys do not reach the car, and once it has left it is off the screen', async () => {
+  const p = page({ card: undefined });
+  p.view.document.documentElement.dataset.scene = 'tower';
+  let heard = 0;
+  p.view.addEventListener('keydown', () => heard++);
+  p.get('scene-play').dispatchEvent(new p.view.KeyboardEvent('keydown', { code: 'KeyW', bubbles: true }) as never);
+  assert.equal(heard, 0);
+  p.scene.phase('boarding');
+  await p.view.happyDOM.waitUntilComplete();
+  assert.equal((p.get('scene') as HTMLDialogElement).open, false);
+  assert.equal(p.view.document.documentElement.dataset.scene, undefined, 'the style would keep it there, unseen');
+});
+
+test('a card that cannot be fetched lets nobody in: the page offers to load again', async () => {
+  const p = page({ card: () => Promise.reject(new Error('gone')) });
+  p.scene.start(p.game);
+  p.scene.live();
+  p.get('scene-play').click();
+  await new Promise((done) => setTimeout(done, 0));
+  assert.deepEqual(p.said, ['asking']);
+  assert.equal(p.get('scene-card').querySelector('button')!.textContent, translate('uz', 'load.failed'));
+});
+
+test('tiles hide a city that is late for one who has gone in, and only then', () => {
+  const told: string[] = [];
+  const curtain = { shut: () => told.push('shut'), open: () => told.push('open') };
+  const early = page({ card: undefined, curtain });
+  early.scene.start(early.game);
+  early.scene.live();
+  early.get('scene-play').click();
+  assert.deepEqual(told, []);
+  const late = page({ card: undefined, curtain });
+  late.scene.start(late.game);
+  late.get('scene-play').click();
+  assert.equal(late.scene.waiting, true);
+  late.scene.live();
+  assert.deepEqual(told, ['shut', 'open']);
+});
+
 test('who comes back is told when they stopped and when the fireworks are, and presses «Davom etiş»', () => {
   // 2026-12-30, 12:00 in Tashkent
   const noon = Date.UTC(2026, 11, 30, 7);
   const day = 86_400_000;
-  assert.deepEqual(news('uz', noon - day, noon), [
-    translate('uz', 'scene.back.yesterday'),
+  const place = 'Amir Temur köçasi';
+  assert.deepEqual(news('uz', noon - day, noon, place), [
+    'Keça Amir Temur köçasida töxtagansiz',
     translate('uz', 'scene.show.today', { time: '21:00' }),
   ]);
-  assert.equal(news('uz', noon - 3_600_000, noon)[0], translate('uz', 'scene.back.today'));
-  assert.equal(news('uz', noon - 5 * day, noon)[0], translate('uz', 'scene.back.before'));
-  assert.equal(news('uz', noon, noon + 9 * 3_600_000 + 60_000)[1], translate('uz', 'scene.show.now'));
-  assert.equal(news('uz', noon, noon + 10 * 3_600_000)[1], translate('uz', 'scene.show.tomorrow', { time: '21:00' }));
+  assert.equal(news('uz', noon - 3_600_000, noon, place)[0], translate('uz', 'scene.back.today', { place }));
+  assert.equal(news('uz', noon - 5 * day, noon, place)[0], translate('uz', 'scene.back.before', { place }));
+  // no name of the place, no line about it
+  assert.deepEqual(news('uz', noon - day, noon), [translate('uz', 'scene.show.today', { time: '21:00' })]);
+  assert.equal(news('uz', noon, noon + 9 * 3_600_000 + 60_000)[0], translate('uz', 'scene.show.now'));
+  assert.equal(news('uz', noon, noon + 10 * 3_600_000)[0], translate('uz', 'scene.show.tomorrow', { time: '21:00' }));
 
-  const p = page({ played: noon - day, now: noon });
+  const p = page({ played: noon - day, now: noon, place });
   assert.equal(p.get('scene-play').textContent, translate('uz', 'scene.continue'));
   assert.equal(p.get('scene-news').hidden, false);
   assert.equal(p.get('scene-news').childElementCount, 2);

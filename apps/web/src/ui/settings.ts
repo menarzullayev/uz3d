@@ -2,6 +2,10 @@
 export const LANG_KEY = 'uz3d.lang';
 /** When somebody under 18 was at the adults-only door on this device, ms. */
 export const YOUNG_KEY = 'uz3d.young';
+/** Set once this device knows of an adult: the first scene does not ask again. The server still has the last word. */
+export const ADULT_KEY = 'uz3d.adult';
+/** The street where one stopped, for the greeting of the next visit. */
+export const STOPPED_KEY = 'uz3d.stopped';
 export const TIER_KEY = 'uz3d.tier';
 /** Steady view from the driver's seat; vehicles/drive.ts reads it. */
 export const STEADY_KEY = 'uz3d.steady';

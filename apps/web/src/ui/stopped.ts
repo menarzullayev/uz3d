@@ -1,6 +1,6 @@
 // What to say when the server will not have the player: each reason once, until the line has been open again.
 import type { Link } from '../net/index.ts';
-import { write, YOUNG_KEY } from './settings.ts';
+import { ADULT_KEY, write, YOUNG_KEY } from './settings.ts';
 
 export type Stopped = 'elsewhere' | 'closed' | 'old' | 'signed-out' | 'full' | 'adults';
 
@@ -24,7 +24,9 @@ export const isYoung = (me: { declared: boolean; age: 'teen' | 'adult' } | undef
 
 /** Called with whoever a date was just kept for, in the door or in the account window. */
 export function noteYoung(me: Parameters<typeof isYoung>[0]): void {
-  if (isYoung(me)) write(YOUNG_KEY, String(Date.now()));
+  if (!isYoung(me)) return;
+  write(YOUNG_KEY, String(Date.now()));
+  write(ADULT_KEY, ''); // somebody grown played here before: that does not speak for this one
 }
 
 /** Was somebody under 18 at this door within the last day, by what the device kept. */

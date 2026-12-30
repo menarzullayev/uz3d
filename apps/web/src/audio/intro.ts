@@ -44,6 +44,42 @@ export function score(boarding: number, flying: number): Cue[] {
   return cues;
 }
 
+/** The starter turns the motor over, it catches and settles: as the hero gets in, and at every later turn of the key. */
+export function starter(audio: BaseAudioContext, out: AudioNode, at = audio.currentTime + 0.02) {
+  /** A level of its own behind a low-pass. */
+  const through = (hz: number) => {
+    const level = audio.createGain();
+    level.gain.value = 0;
+    level.connect(out);
+    const low = audio.createBiquadFilter();
+    low.type = 'lowpass';
+    low.frequency.value = hz;
+    low.connect(level);
+    return { level: level.gain, low };
+  };
+  const saw = (from: number, long: number, to: AudioNode) => {
+    const o = audio.createOscillator();
+    o.type = 'sawtooth';
+    o.connect(to);
+    o.start(from);
+    o.stop(from + long);
+    return o.frequency;
+  };
+  const cranked = through(700);
+  cranked.level.setValueAtTime(0.1, at);
+  for (let i = 1; i <= 6; i++) cranked.level.linearRampToValueAtTime(i % 2 ? 0.02 : 0.1, at + i * 0.09);
+  cranked.level.setValueAtTime(0, at + 0.6);
+  saw(at, 0.6, cranked.low).value = 62;
+  const caught = through(500);
+  caught.level.setValueAtTime(0, at + 0.55);
+  caught.level.linearRampToValueAtTime(0.22, at + 0.75);
+  caught.level.linearRampToValueAtTime(0, at + 1.6);
+  const turns = saw(at + 0.55, 1.1, caught.low);
+  turns.setValueAtTime(45, at + 0.55);
+  turns.exponentialRampToValueAtTime(95, at + 0.85);
+  turns.exponentialRampToValueAtTime(55, at + 1.6);
+}
+
 /** Plays the scene into `out`; nothing at all is made for who has the sound off. */
 export function startIntro(audio: BaseAudioContext, out: AudioNode, volume: number, boarding: number, flying: number) {
   if (!volume) return;
@@ -136,22 +172,7 @@ export function startIntro(audio: BaseAudioContext, out: AudioNode, volume: numb
       thump(at, 110, 45, 0.8, 0.25, out);
       burst(at, 1200, 1, 0.5, 0.08, out);
     },
-    starter(at) {
-      // the starter turns it over, the motor catches and settles
-      const cranked = gain(out, 0);
-      cranked.gain.setValueAtTime(0.1, at);
-      for (let i = 1; i <= 6; i++) cranked.gain.linearRampToValueAtTime(i % 2 ? 0.02 : 0.1, at + i * 0.09);
-      cranked.gain.setValueAtTime(0, at + 0.6);
-      tone('sawtooth', at, 0.6, filter('lowpass', 700, cranked)).frequency.value = 62;
-      const caught = gain(out, 0);
-      caught.gain.setValueAtTime(0, at + 0.55);
-      caught.gain.linearRampToValueAtTime(0.22, at + 0.75);
-      caught.gain.linearRampToValueAtTime(0, at + 1.6);
-      const o = tone('sawtooth', at + 0.55, 1.1, filter('lowpass', 500, caught));
-      o.frequency.setValueAtTime(45, at + 0.55);
-      o.frequency.exponentialRampToValueAtTime(95, at + 0.85);
-      o.frequency.exponentialRampToValueAtTime(55, at + 1.6);
-    },
+    starter: (at) => starter(audio, out, at),
     dutar(at, hz) {
       play(string(hz), at, 1.1, gain(music, hz < D ? 0.22 : 0.4));
     },

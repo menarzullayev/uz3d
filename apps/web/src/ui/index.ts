@@ -13,13 +13,24 @@ import { openOnce } from './open.ts';
 import { phoneStore } from './phone.ts';
 import { startRacing } from './racing.ts';
 import { createReel, type Moment, mayShow, SHORT, span } from './reel.ts';
-import { ADULT_KEY } from './scene-age.ts';
 import { holdFrame } from './scene-hold.ts';
 import { showScenePage } from './scene-page.ts';
 import { SIGHT } from './scene-sights.ts';
-import { LANG_KEY, read, SHAKE_KEY, setShake, TIER_KEY, withTier, write } from './settings.ts';
+import {
+  ADULT_KEY,
+  LANG_KEY,
+  read,
+  SHAKE_KEY,
+  STOPPED_KEY,
+  setShake,
+  TIER_KEY,
+  withTier,
+  write,
+  YOUNG_KEY,
+} from './settings.ts';
 import { createShowNote } from './show-note.ts';
-import { notices } from './stopped.ts';
+import { notices, youngToday } from './stopped.ts';
+import { roadAt, spelt } from './street.ts';
 
 declare module '../engine/feature.ts' {
   interface Services {
@@ -122,19 +133,18 @@ let scenePage: ReturnType<typeof showScenePage> | undefined;
 let started: (account: Account | undefined) => void = () => {};
 function firstScene(): void {
   const account = new Promise<Account | undefined>((resolve) => (started = resolve));
-  // nobody is asked where there is no service to keep the date, nor a second time on this device
-  const asks = import.meta.env.VITE_API_URL && !read(ADULT_KEY);
+  // nobody is asked where there is no service to keep the date, nor a second time on this device, unless somebody
+  // young has said so there since
+  const asks = import.meta.env.VITE_API_URL && (!read(ADULT_KEY) || youngToday(read(YOUNG_KEY), Date.now()));
+  const stopped = read(STOPPED_KEY);
   scenePage = showScenePage(lang, {
     played: Number(read(PLAYED_KEY)) || 0,
     now: Date.now(),
+    place: stopped ? spelt(stopped, lang, new Map()) : undefined,
+    curtain: { shut: () => curtain('shut'), open: () => curtain('open') },
     pressed: 'pressed' in document.documentElement.dataset,
     card: asks
-      ? (box, go) =>
-          void import('./scene-card.tsx').then(
-            (m) => m.drawSceneCard(box, { lang, account, enter: go }),
-            // the card could not be fetched: the server's own door still asks
-            go,
-          )
+      ? (box, go) => import('./scene-card.tsx').then((m) => m.drawSceneCard(box, { lang, account, enter: go }))
       : undefined,
     entered: () => write(LANDED_KEY, '1'),
   });
@@ -144,6 +154,12 @@ function firstScene(): void {
 if (place) firstScene();
 else if (document.getElementById?.('front') && opensAtStart(location.search, read(PLAYED_KEY), Date.now())) {
   if (!isNewcomer(read, PAID_KEY, PLAYED_KEY, LANDED_KEY) || !showLanding(enter)) front();
+}
+
+/** The tiles of src/light, where there are any, over the page while a late city comes. */
+function curtain(to: 'shut' | 'open'): void {
+  const tiles = game?.find('tiles' as never) as Record<'shut' | 'open', () => Promise<unknown>> | undefined;
+  void tiles?.[to]().catch(() => {});
 }
 
 /** The camera stays the picture's while the picture goes (scene-hold.ts). Returns what says that it has begun to. */
@@ -254,17 +270,34 @@ const ui: Feature = {
     racing = startRacing(ctx, lang);
     const page = scenePage;
     if (page) {
-      ctx.on('scene:phase', ({ phase }) => page.phase(phase));
+      let release: (() => void) | undefined;
+      ctx.on('scene:phase', ({ phase }) => {
+        page.phase(phase);
+        // the hero stands by the car and the camera sets off: now the picture may give way
+        if (phase === 'living')
+          whenStands(ctx, place!, () => {
+            release?.();
+            page.live();
+          });
+      });
       ctx.on('ready', () => {
         started(ctx.find('account'));
         page.start(ctx.use('scene'));
-        const release = hold(ctx, place!);
-        whenStands(ctx, place!, () => {
-          release();
-          page.live();
-        });
+        release = hold(ctx, place!);
+        if (page.waiting) curtain('shut');
       });
     }
+    // where one stops, for the greeting of the next visit
+    document.addEventListener('visibilitychange', () => {
+      const player = ctx.find('player');
+      if (!document.hidden || !player || (ctx.find('scene')?.phase ?? 'driving') !== 'driving') return;
+      const road = roadAt(streetsNear(), player.position.x, player.position.z, player.yaw);
+      write(STOPPED_KEY, road?.name ?? '');
+    });
+    // the car's radio is the car team's: its button shows where there is one
+    ctx.on('ready', () => {
+      if (ctx.find('radio' as never)) document.querySelector('[data-radio]')?.removeAttribute('hidden');
+    });
     // fetched while it still exists: after a release the server may no longer have this build's files
     ctx.on('ready', () => {
       built = true;

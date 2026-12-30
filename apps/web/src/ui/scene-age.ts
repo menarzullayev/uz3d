@@ -1,11 +1,8 @@
 // Who may go in from the first scene's card, by the rule of the account window: adults only, the date kept once.
 import type { Account, Me, Why } from '../net/account.ts';
 import { years } from './my-data.ts';
-import { read, write, YOUNG_KEY } from './settings.ts';
+import { ADULT_KEY, read, write, YOUNG_KEY } from './settings.ts';
 import { noteYoung, youngToday } from './stopped.ts';
-
-/** Set once this device knows of an adult: not asked again here. The server still has the last word at its door. */
-export const ADULT_KEY = 'uz3d.adult';
 
 /** `ask`: nothing is known of who is here. */
 export type Verdict = 'in' | 'teen' | 'ask' | Why;
@@ -46,5 +43,9 @@ export async function declare(account: Account | undefined, born: string, pause?
     return 'teen';
   }
   const r = await account!.declareAge(born);
-  return r.ok ? judge(r.me) : r.why;
+  if (r.ok) return judge(r.me);
+  if (years(born) >= 18) return r.why;
+  // the date was not kept, but a young one has said it: another try with another date is no way in
+  write(YOUNG_KEY, String(Date.now()));
+  return 'teen';
 }

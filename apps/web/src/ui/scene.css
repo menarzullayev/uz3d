@@ -87,7 +87,7 @@ html[data-scene="chorsu"] #scene::before {
   pointer-events: none;
 }
 
-#scene.is-failed {
+html #scene.is-failed {
   display: none;
 }
 

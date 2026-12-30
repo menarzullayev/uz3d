@@ -12,25 +12,30 @@ const dayOf = (ms: number) => Math.floor((ms + TASHKENT) / 86_400_000);
 /** Seconds of CSS in which the page leaves the picture (scene.css). */
 const LEAVE = 0.6;
 
-/** What is said to who comes back: when they stopped, and when the fireworks are. */
-export function news(lang: Lang, played: number, now: number): string[] {
+/** What is said to who comes back: when and where they stopped, if the place is known, and when the fireworks are. */
+export function news(lang: Lang, played: number, now: number, place?: string): string[] {
   const t = (key: Key, values?: Params) => translate(lang, key, values);
   const days = dayOf(now) - dayOf(played);
-  const stopped = t(days < 1 ? 'scene.back.today' : days === 1 ? 'scene.back.yesterday' : 'scene.back.before');
-  if (showAt('fireworks', now)) return [stopped, t('scene.show.now')];
+  const when = days < 1 ? 'scene.back.today' : days === 1 ? 'scene.back.yesterday' : 'scene.back.before';
+  const stopped = place ? [t(when, { place })] : [];
+  if (showAt('fireworks', now)) return [...stopped, t('scene.show.now')];
   const at = nextShow('fireworks', now);
   const time = new Date(at + TASHKENT).toISOString().slice(11, 16);
-  return [stopped, t(dayOf(at) === dayOf(now) ? 'scene.show.today' : 'scene.show.tomorrow', { time })];
+  return [...stopped, t(dayOf(at) === dayOf(now) ? 'scene.show.today' : 'scene.show.tomorrow', { time })];
 }
 
 export interface PageParts {
   /** When this device last played, ms; 0: never, and the page greets a newcomer. */
   played: number;
   now: number;
+  /** The street where they stopped, where it is known. */
+  place?: string;
   /** «Öynaş» was pressed before this script came. */
   pressed: boolean;
   /** Draws the card that asks the age into `box` and calls `enter` for who may go in. Without it nothing is asked. */
-  card?(box: HTMLElement, enter: () => void): void;
+  card?(box: HTMLElement, enter: () => void): unknown;
+  /** The tiles that hide a city which is not there yet when one has gone in. */
+  curtain?: { shut(): void; open(): void };
   /** Called once, as one goes in. */
   entered(): void;
 }
@@ -53,7 +58,7 @@ export function showScenePage(lang: Lang, o: PageParts) {
     play.textContent = t('scene.continue');
     const said = get('news');
     said.hidden = false;
-    for (const line of news(lang, o.played, o.now))
+    for (const line of news(lang, o.played, o.now, o.place))
       said.appendChild(dialog.ownerDocument.createElement('span')).textContent = line;
   }
 
@@ -74,6 +79,7 @@ export function showScenePage(lang: Lang, o: PageParts) {
       play.setAttribute('aria-busy', 'true');
       // not `disabled`: the focus must stay here
       play.setAttribute('aria-disabled', 'true');
+      o.curtain?.shut();
     }
     step();
   };
@@ -83,7 +89,14 @@ export function showScenePage(lang: Lang, o: PageParts) {
     next = 'asking';
     welcome.hidden = true;
     box.hidden = false;
-    o.card(box, enter);
+    // without the card nobody can be asked, so nobody goes in
+    Promise.resolve(o.card(box, enter)).catch(() => {
+      const again = box.appendChild(dialog.ownerDocument.createElement('button'));
+      again.className = 'uz-btn uz-btn--primary';
+      again.textContent = t('load.failed');
+      again.onclick = () => view.location.reload();
+      again.focus();
+    });
     step();
   };
   play.onclick = press;
@@ -103,13 +116,18 @@ export function showScenePage(lang: Lang, o: PageParts) {
     view.removeEventListener('keydown', stray, true);
     failure.disconnect();
     dialog.classList.add('is-gone');
-    view.setTimeout(() => dialog.close(), LEAVE * 1000);
+    view.setTimeout(() => {
+      // boot.js's mark would keep a closed dialog on the screen, unseen, with the focus and the keys (scene.css)
+      delete dialog.ownerDocument.documentElement.dataset.scene;
+      dialog.close();
+    }, LEAVE * 1000);
   };
   // the game could not load: main.ts says so on the loading screen, which the page must not cover
   const wait = dialog.ownerDocument.getElementById('wait');
   const failure = new view.MutationObserver(() => {
     if (wait!.textContent === wait!.dataset.failed) {
       dialog.classList.add('is-failed');
+      o.curtain?.open();
       leave();
     }
   });
@@ -120,15 +138,22 @@ export function showScenePage(lang: Lang, o: PageParts) {
   play.focus();
   if (o.pressed) press();
 
+  /** One has gone in and the city is not there yet. */
+  const waiting = () => next === 'boarding' && !live;
   return {
+    get waiting() {
+      return waiting();
+    },
     start(game: Scene) {
       scene = game;
       step();
     },
     /** The live frame stands under the picture: the picture gives way to it. */
     live() {
+      const waited = waiting();
       live = true;
       dialog.classList.add('is-live');
+      if (waited) o.curtain?.open();
       step();
     },
     phase(phase: Phase) {
