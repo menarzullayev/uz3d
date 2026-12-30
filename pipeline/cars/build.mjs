@@ -7,7 +7,7 @@ import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extension
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import sharp from 'sharp';
 import { assetsDir } from '../../tools/home.mjs';
-import { levels, sourceFile } from './model.mjs';
+import { heroFile, levels, sourceFile } from './model.mjs';
 
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready]);
 const HERE = import.meta.dirname;
@@ -85,7 +85,7 @@ const open = () => {
   scene = doc.createScene();
 };
 /** Adds one mesh to the open document. Only plate corners keep their uv, the rest points at a white texel of the free cell. */
-const put = (name, m) => {
+const put = (name, m, extras) => {
   const n = m.P.length / 3,
     T = new Uint16Array(n * 2),
     pad = 3 / CELL;
@@ -98,18 +98,21 @@ const put = (name, m) => {
   }
   const acc = (t, a, norm) => doc.createAccessor().setBuffer(buf).setType(t).setArray(a).setNormalized(!!norm);
   scene.addChild(
-    doc.createNode(name).setMesh(
-      doc.createMesh(name).addPrimitive(
-        doc
-          .createPrimitive()
-          .setAttribute('POSITION', acc('VEC3', m.P))
-          .setAttribute('NORMAL', acc('VEC3', m.N))
-          .setAttribute('TEXCOORD_0', acc('VEC2', T, true))
-          .setAttribute('COLOR_0', acc('VEC4', m.C, true))
-          .setAttribute('_SURF', acc('VEC4', m.S, true))
-          .setIndices(acc('SCALAR', n > 65535 ? m.I : Uint16Array.from(m.I))),
+    doc
+      .createNode(name)
+      .setExtras(extras ?? {})
+      .setMesh(
+        doc.createMesh(name).addPrimitive(
+          doc
+            .createPrimitive()
+            .setAttribute('POSITION', acc('VEC3', m.P))
+            .setAttribute('NORMAL', acc('VEC3', m.N))
+            .setAttribute('TEXCOORD_0', acc('VEC2', T, true))
+            .setAttribute('COLOR_0', acc('VEC4', m.C, true))
+            .setAttribute('_SURF', acc('VEC4', m.S, true))
+            .setIndices(acc('SCALAR', n > 65535 ? m.I : Uint16Array.from(m.I))),
+        ),
       ),
-    ),
   );
   return m.I.length / 3;
 };
@@ -144,7 +147,8 @@ async function add(at, k) {
   counts.push(put(`${k}_1`, m.mid), put(`${k}_2`, m.far));
   if (counts.some((c) => c < 150) || wheels.fl.triangles < 60)
     throw new Error(`${k}: a detail level came out empty ${counts} ${wheels.fl.triangles}`);
-  heroes.push({ k, far: m.far, levels: m.heroes.map((l) => ({ body: plated(l.body), wheels: l.wheels })) });
+  const fine = m.heroes.map((l) => ({ body: plated(l.body), wheels: l.wheels }));
+  heroes.push({ k, far: m.far, levels: fine, door: m.door });
   info[k] = {
     name: spec.name,
     share: spec.share,
@@ -235,9 +239,9 @@ fs.writeFileSync(path.join(OUT, 'vehicles.json'), JSON.stringify(info, null, 1))
 // Player versions: one small file per car, loaded only when that car is chosen.
 for (const f of fs.readdirSync(OUT)) if (f.startsWith('hero-')) fs.rmSync(path.join(OUT, f));
 for (const [n, tag] of ['high', 'low'].entries())
-  for (const { k, levels } of heroes) {
+  for (const { k, levels, door } of heroes) {
     open();
-    put(`${k}_h`, levels[n].body);
+    put(`${k}_h`, levels[n].body, door && { door });
     for (const [c, w] of Object.entries(levels[n].wheels)) put(`${k}_h${c}`, w);
-    await save(`hero-${tag}-${k}.glb`);
+    await save(heroFile(tag, k, SPEC[k]));
   }

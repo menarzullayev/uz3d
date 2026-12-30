@@ -34,6 +34,8 @@ export function drawOthers(
   solid: ReturnType<typeof solidCars>,
   /** A replay's cars, drawn instead of the live ones. */
   film?: Pick<Cars, 'shown'>,
+  /** Cars only this client has: the first scene's street (scene-street.ts). */
+  local?: () => readonly Remote[],
 ) {
   // Lamps and bus doors: boxes of any size, all in one draw call. Room for eight lamps a car and thirty open buses.
   const boxes = (MAX_SEEN + 1 + SHOWN) * 8 + 30 * 8;
@@ -205,7 +207,8 @@ export function drawOthers(
         const at = standing(r);
         if (at) hard.push(at.solidBody);
       }
-    for (const r of shown?.others ?? link?.others() ?? []) {
+    const street = local?.() ?? [];
+    for (const r of shown?.others ?? [...(link?.others() ?? []), ...street]) {
       const at = standing(r);
       if (!at) continue;
       const { kind, car, width, height } = at;
@@ -239,7 +242,8 @@ export function drawOthers(
       if (night && flags & Flag.Lights && r.look.kind !== 'parked') lit.push({ kind, at: car, away: away(car) });
     }
     for (const id of turning.keys()) if (!seen.has(id)) turning.delete(id);
-    if (ctx.find('link')?.state === 'in') solid.connected(hard, player?.position.x ?? 0, player?.position.z ?? 0);
+    if (ctx.find('link')?.state === 'in' || street.length)
+      solid.connected(hard, player?.position.x ?? 0, player?.position.z ?? 0);
     else {
       solid.alone();
       // The painted cars are the traffic then.

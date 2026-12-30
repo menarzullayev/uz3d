@@ -42,6 +42,11 @@
     "paintable": true,
     "lamps": true,
     "cabin": true,
+    "version": 2,
+    "door": {
+      "node": "door_lf_ok",
+      "cabin": "^(interior|bancos|pedais|painel|steering)|^door_(rf|lr|rr)_ok(\\.001)?_door_rr_ok"
+    },
     "material": {
       "escape.008": "chrome",
       "roda.026": "rim",

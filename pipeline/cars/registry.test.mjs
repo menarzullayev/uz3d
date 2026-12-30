@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { assetEntry } from '@uz3d/core/assets';
+import { heroFile } from './model.mjs';
 
 const read = (file) => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, file), 'utf8'));
 const SPEC = read('cars.json');
@@ -21,8 +22,8 @@ test('every vehicle is in the asset registry', () => {
     assert.equal(e.code, codes[i]);
     assert.equal(e.name.uz, spec.name);
     assert.deepEqual(e.source, [SPEC[spec.from ?? key].source], key);
-    assert.equal(e.files.low[0].path, `cars/hero-low-${key}.glb`);
-    assert.equal(e.files.high[0].path, `cars/hero-high-${key}.glb`);
+    assert.equal(e.files.low[0].path, `cars/${heroFile('low', key, spec)}`);
+    assert.equal(e.files.high[0].path, `cars/${heroFile('high', key, spec)}`);
     assert.ok(e.files.low[0].triangles < e.files.high[0].triangles, `${key}: the phone model is not lighter`);
   }
   for (const name of ['cars/vehicles.json', 'cars/fleet-far.glb', 'cars/fleet.glb'])

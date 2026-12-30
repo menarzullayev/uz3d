@@ -139,6 +139,16 @@ export function drivingEffects(ctx: Ctx, fleet: Fleet, cars: Pick<Cars, 'shown'>
     drag: 2.5,
     weight: -0.15,
   });
+  // what a cold motor coughs out as it starts: small and thin, gone in a second
+  const exhaust = particles.kind({
+    look: 'smoke',
+    life: [0.6, 1.2],
+    size: [0.07, 0.4],
+    colour: 0xc8ccd2,
+    alpha: 0.22,
+    drag: 2,
+    weight: -0.35,
+  });
   const white = fx.look('sparks') === 'b';
   const spark = particles.kind({
     look: 'spark',
@@ -320,6 +330,8 @@ export function drivingEffects(ctx: Ctx, fleet: Fleet, cars: Pick<Cars, 'shown'>
     }
   };
 
+  /** Whether the motor ran a frame ago: a start puffs smoke from the tail pipe. */
+  let ran = true;
   return (dt: number) => {
     marks.step(dt);
     if (dt <= 0) return;
@@ -335,6 +347,14 @@ export function drivingEffects(ctx: Ctx, fleet: Fleet, cars: Pick<Cars, 'shown'>
       seen.add(-1);
       car(-1, matrix, mine, own!.speed, own!.flags, dt, true);
     }
+    const on = player?.engine !== false;
+    if (mine && on && !ran && fx.on('smoke')) {
+      const { width, length } = fleet.info[mine],
+        pipe = place.set(-width / 2 + 0.45, 0.32, -length / 2 - 0.05).applyMatrix4(matrix),
+        back = matrix.elements;
+      exhaust.emit(pipe.x, pipe.y, pipe.z, -back[8] * 1.1, 0.15, -back[10] * 1.1, 0.25, 7);
+    }
+    ran = on;
     for (const r of shown?.others ?? ctx.find('link')?.others() ?? []) {
       if (r.flags & Flag.OnFoot || r.look.kind === 'walker' || r.look.kind === 'parked') continue;
       const kind = r.look.model.replace(/^(car|bus)-/, '');

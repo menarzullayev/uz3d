@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { assetsDir } from '../../tools/home.mjs';
+import { heroFile } from './model.mjs';
 
 const read = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 const SPEC = read(path.join(import.meta.dirname, 'cars.json'));
@@ -24,10 +25,10 @@ const write = (code, entry) =>
 fs.mkdirSync(OUT, { recursive: true });
 for (const [key, spec] of Object.entries(SPEC)) {
   const info = fleet[key];
-  const fine = [file(`hero-high-${key}.glb`)];
+  const fine = [file(heroFile('high', key, spec))];
   write(`${spec.bus ? 'bus' : 'car'}-${key}`, {
     name: { uz: spec.name },
-    files: { low: [file(`hero-low-${key}.glb`)], mid: fine, high: fine },
+    files: { low: [file(heroFile('low', key, spec))], mid: fine, high: fine },
     size: [info.length, info.width, info.height],
     source: [SPEC[spec.from ?? key].source],
   });
