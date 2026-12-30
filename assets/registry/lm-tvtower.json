@@ -9,71 +9,71 @@
   "files": {
     "low": [
       {
-        "path": "landmarks/lm-tvtower/low-0.glb",
-        "bytes": 13884,
-        "sha256": "4d714ea3bcba671e6a61103372bcf229124d1755487098e71de09ce70ccbb92e",
-        "triangles": 1456
+        "path": "landmarks/lm-tvtower/solid2-0.glb",
+        "bytes": 16060,
+        "sha256": "f8ff8ccc44a845357007377b6d91953e88251a2ae7a2909760133d681c152d74",
+        "triangles": 1744
       },
       {
-        "path": "landmarks/lm-tvtower/low-1.glb",
-        "bytes": 7872,
-        "sha256": "a46d25353a5f65ac0bbe915149ab7c562341f72677758d88b8d8d77334564a34",
-        "triangles": 640
+        "path": "landmarks/lm-tvtower/solid2-1.glb",
+        "bytes": 8808,
+        "sha256": "ff12990289fd042f6efce3279d0a843d99fb7680d254c4793912e336ee63cb36",
+        "triangles": 768
       },
       {
-        "path": "landmarks/lm-tvtower/low-2.glb",
-        "bytes": 5032,
-        "sha256": "b8c00b8e462262571baf2d9a10cf8ca5714f87cd5fd7af494286c996fafa2af4",
+        "path": "landmarks/lm-tvtower/solid2-2.glb",
+        "bytes": 5100,
+        "sha256": "adfe216498816a9e88e10c21dd49620f285f39e5c343ab9238d8b6b6c33b3974",
         "triangles": 296
       }
     ],
     "mid": [
       {
-        "path": "landmarks/lm-tvtower/low-0.glb",
-        "bytes": 13884,
-        "sha256": "4d714ea3bcba671e6a61103372bcf229124d1755487098e71de09ce70ccbb92e",
-        "triangles": 1456
+        "path": "landmarks/lm-tvtower/lowv2-0.glb",
+        "bytes": 47300,
+        "sha256": "09c34494fa26ccfcbd0f8a0aec99488c528a2aec4c446ce4062c2223bd5f4e34",
+        "triangles": 5800
       },
       {
-        "path": "landmarks/lm-tvtower/low-1.glb",
-        "bytes": 7872,
-        "sha256": "a46d25353a5f65ac0bbe915149ab7c562341f72677758d88b8d8d77334564a34",
-        "triangles": 640
+        "path": "landmarks/lm-tvtower/solid2-1.glb",
+        "bytes": 8808,
+        "sha256": "ff12990289fd042f6efce3279d0a843d99fb7680d254c4793912e336ee63cb36",
+        "triangles": 768
       },
       {
-        "path": "landmarks/lm-tvtower/low-2.glb",
-        "bytes": 5032,
-        "sha256": "b8c00b8e462262571baf2d9a10cf8ca5714f87cd5fd7af494286c996fafa2af4",
+        "path": "landmarks/lm-tvtower/solid2-2.glb",
+        "bytes": 5100,
+        "sha256": "adfe216498816a9e88e10c21dd49620f285f39e5c343ab9238d8b6b6c33b3974",
         "triangles": 296
       }
     ],
     "high": [
       {
-        "path": "landmarks/lm-tvtower/low-0.glb",
-        "bytes": 13884,
-        "sha256": "4d714ea3bcba671e6a61103372bcf229124d1755487098e71de09ce70ccbb92e",
-        "triangles": 1456
+        "path": "landmarks/lm-tvtower/lowv2-0.glb",
+        "bytes": 47300,
+        "sha256": "09c34494fa26ccfcbd0f8a0aec99488c528a2aec4c446ce4062c2223bd5f4e34",
+        "triangles": 5800
       },
       {
-        "path": "landmarks/lm-tvtower/low-1.glb",
-        "bytes": 7872,
-        "sha256": "a46d25353a5f65ac0bbe915149ab7c562341f72677758d88b8d8d77334564a34",
-        "triangles": 640
+        "path": "landmarks/lm-tvtower/solid2-1.glb",
+        "bytes": 8808,
+        "sha256": "ff12990289fd042f6efce3279d0a843d99fb7680d254c4793912e336ee63cb36",
+        "triangles": 768
       },
       {
-        "path": "landmarks/lm-tvtower/low-2.glb",
-        "bytes": 5032,
-        "sha256": "b8c00b8e462262571baf2d9a10cf8ca5714f87cd5fd7af494286c996fafa2af4",
+        "path": "landmarks/lm-tvtower/solid2-2.glb",
+        "bytes": 5100,
+        "sha256": "adfe216498816a9e88e10c21dd49620f285f39e5c343ab9238d8b6b6c33b3974",
         "triangles": 296
       }
     ]
   },
-  "size": [82.595, 93.935, 379.956],
+  "size": [86.8, 97.938, 380.057],
   "place": {
     "lon": 69.28481386359361,
     "lat": 41.34569562816531,
     "yaw": 0,
-    "replaces": []
+    "replaces": ["w252934774", "w252934787"]
   },
   "source": [
     {

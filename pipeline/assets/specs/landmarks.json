@@ -625,11 +625,12 @@
       "en": "Tashkent TV Tower"
     },
     "make": "tvtower",
+    "files": 2,
     "budget": [7900, 2900, 1500],
     "texture": 1024,
     "at": [428.0, -3820.0],
     "heading": 0,
-    "replaces": [],
+    "replaces": ["w252934774", "w252934787"],
     "ground": 23.91,
     "source": [
       {

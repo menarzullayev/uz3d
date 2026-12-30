@@ -9,19 +9,19 @@
   "files": {
     "low": [
       {
-        "path": "props/prop-fence/low-0.glb",
-        "bytes": 4488,
-        "sha256": "ec3a579746fe9d9f956b8ab9357060a1a3edceb39215f69745b76df6dca9df23",
-        "triangles": 180
+        "path": "props/prop-fence/lowv2-0.glb",
+        "bytes": 5080,
+        "sha256": "f61d2577e86f476375fea823010724dd4e341dc3fc0b12d86949285318be53ea",
+        "triangles": 200
       },
       {
-        "path": "props/prop-fence/low-1.glb",
+        "path": "props/prop-fence/lowv2-1.glb",
         "bytes": 2644,
         "sha256": "30b18eb7f113782fafb3d3177a2a966aa988618702f06e8bd997f017861d8796",
         "triangles": 40
       },
       {
-        "path": "props/prop-fence/low-2.glb",
+        "path": "props/prop-fence/lowv2-2.glb",
         "bytes": 2248,
         "sha256": "8394e333818af41970200d59a93b7ff908557e0be1275af94b6339394767f59a",
         "triangles": 8
@@ -29,19 +29,19 @@
     ],
     "mid": [
       {
-        "path": "props/prop-fence/low-0.glb",
-        "bytes": 4488,
-        "sha256": "ec3a579746fe9d9f956b8ab9357060a1a3edceb39215f69745b76df6dca9df23",
-        "triangles": 180
+        "path": "props/prop-fence/midv2-0.glb",
+        "bytes": 7440,
+        "sha256": "b73d13e76babbcfa708824316bafe39a523a44af2caeecb8083655351da0218c",
+        "triangles": 400
       },
       {
-        "path": "props/prop-fence/low-1.glb",
+        "path": "props/prop-fence/lowv2-1.glb",
         "bytes": 2644,
         "sha256": "30b18eb7f113782fafb3d3177a2a966aa988618702f06e8bd997f017861d8796",
         "triangles": 40
       },
       {
-        "path": "props/prop-fence/low-2.glb",
+        "path": "props/prop-fence/lowv2-2.glb",
         "bytes": 2248,
         "sha256": "8394e333818af41970200d59a93b7ff908557e0be1275af94b6339394767f59a",
         "triangles": 8
@@ -49,26 +49,26 @@
     ],
     "high": [
       {
-        "path": "props/prop-fence/low-0.glb",
-        "bytes": 4488,
-        "sha256": "ec3a579746fe9d9f956b8ab9357060a1a3edceb39215f69745b76df6dca9df23",
-        "triangles": 180
+        "path": "props/prop-fence/highv2-0.glb",
+        "bytes": 7836,
+        "sha256": "b393d2d1072f0e7711b2e644a6098c003ca0207eef839bb962dff45c168b419c",
+        "triangles": 492
       },
       {
-        "path": "props/prop-fence/low-1.glb",
+        "path": "props/prop-fence/lowv2-1.glb",
         "bytes": 2644,
         "sha256": "30b18eb7f113782fafb3d3177a2a966aa988618702f06e8bd997f017861d8796",
         "triangles": 40
       },
       {
-        "path": "props/prop-fence/low-2.glb",
+        "path": "props/prop-fence/lowv2-2.glb",
         "bytes": 2248,
         "sha256": "8394e333818af41970200d59a93b7ff908557e0be1275af94b6339394767f59a",
         "triangles": 8
       }
     ]
   },
-  "size": [0.08, 2.04, 1.15],
+  "size": [0.13, 2.065, 1.26],
   "source": [
     {
       "title": "Fence (own model, pipeline/assets/make/fence.mjs)",

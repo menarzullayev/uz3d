@@ -130,6 +130,67 @@ export const PLANS: Record<string, Record<Look, Plan>> = {
       ring: { colour: '#7fb8ff', radius: 12, count: 10 },
     },
   },
+  // The chimes: brick in the floodlights, a lamp behind the dials and one in the belfry. They stand on both sides of the
+  // street, so there is no ring of lamps round their middle.
+  'lm-chimes': {
+    a: {
+      wash: { colour: '#ffb25c', to: 30, power: 0.75 },
+      glow: [
+        { of: ['#f4f2ea'], colour: '#fff0cc', power: 1.15 },
+        { of: ['#e9dcbd'], colour: '#ffcf8a', power: 0.3 },
+        { of: ['#3a3029'], colour: '#ffab4d', power: 0.55 },
+      ],
+      ring: { colour: '#ffb264', radius: 0, count: 0 },
+    },
+    b: {
+      wash: { colour: '#ffd9a8', to: 30, power: 0.6 },
+      glow: [
+        { of: ['#f4f2ea'], colour: '#f4fbff', power: 1.3 },
+        { of: ['#e9dcbd'], colour: '#1fa3e0', power: 0.55 },
+        { of: ['#3a3029'], colour: '#35c46a', power: 0.5 },
+      ],
+      ring: { colour: '#1fa3e0', radius: 0, count: 0 },
+    },
+    c: {
+      wash: { colour: '#ffac55', to: 26, power: 0.6 },
+      glow: [
+        { of: ['#f4f2ea'], colour: '#fff0cc', power: 1.15 },
+        { of: ['#e9dcbd', '#3a3029'], colour: '#ffb040', power: 0.55, wave: true },
+      ],
+      wave: '#2fbfd0',
+      ring: { colour: '#ffb264', radius: 0, count: 0 },
+    },
+  },
+  // The palace of forums: its white columns lifted from below, the halls lit behind their tall glass.
+  'lm-forums': {
+    a: {
+      wash: { colour: '#ffd6a0', to: 44, power: 0.5 },
+      glow: [
+        { of: ['#2c3d4e'], colour: '#ffcf8a', power: 0.7 },
+        { of: ['#e4e8ea'], colour: '#fff0d4', power: 0.4 },
+        { of: ['#d2a842'], colour: '#ffc45a', power: 0.9 },
+      ],
+      ring: { colour: '#ffc98a', radius: 80, count: 26 },
+    },
+    b: {
+      wash: { colour: '#eaf4ff', to: 44, power: 0.42 },
+      glow: [
+        { of: ['#2c3d4e'], colour: '#ffe2b8', power: 0.65 },
+        { of: ['#e4e8ea'], colour: '#1fa3e0', power: 0.7 },
+        { of: ['#d2a842'], colour: '#ffc45a', power: 0.9 },
+      ],
+      ring: { colour: '#35c46a', radius: 80, count: 26 },
+    },
+    c: {
+      wash: { colour: '#ffd6a0', to: 36, power: 0.4 },
+      glow: [
+        { of: ['#2c3d4e'], colour: '#ffcf8a', power: 0.65 },
+        { of: ['#e4e8ea', '#d2a842'], colour: '#35e0d0', power: 0.7, wave: true },
+      ],
+      wave: '#2f66ff',
+      ring: { colour: '#3fd2c4', radius: 80, count: 26 },
+    },
+  },
   'lm-nbu': {
     a: {
       wash: { colour: '#ffac55', to: 60, power: 0.4 },

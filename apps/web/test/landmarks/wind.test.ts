@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, ShaderLib } from 'three';
-import { sway, wind } from '../../src/landmarks/wind.ts';
+import { backlight, sway, wind } from '../../src/landmarks/wind.ts';
 
 const compile = (material: Mesh['material'], lib: { vertexShader: string; fragmentShader: string }) => {
   const shader = { uniforms: {} as Record<string, { value: unknown }>, ...lib };
@@ -31,4 +31,20 @@ test('wind and two-sided light find their places in three, and shadows move with
   const shadow = compile(mesh.customDepthMaterial as never, ShaderLib.depth);
   assert.match(shadow.vertexShader, /float windUp/);
   assert.equal(shadow.uniforms.windHeight?.value, 5);
+});
+
+test('a low sun behind the crowns is only there for whoever may have light through leaves', () => {
+  const plant = (through: boolean) => {
+    const mesh = new Mesh(new BoxGeometry(), new MeshStandardMaterial());
+    sway(new Group().add(mesh), 5, through);
+    return compile(mesh.material, ShaderLib.lambert);
+  };
+  const lit = plant(true);
+  assert.match(lit.vertexShader, /vLeafOut = /);
+  assert.match(lit.fragmentShader, /leafSun\.w > 0\.0[^;]*\{\s*vec3 card/);
+  assert.match(lit.fragmentShader, /leafWarm \* leafSun\.w/);
+  assert.equal(lit.uniforms.leafSun, backlight.leafSun);
+  assert.equal(backlight.leafSun.value.w, 0, 'off until a scene asks for it');
+  const plain = plant(false);
+  assert.doesNotMatch(plain.vertexShader + plain.fragmentShader, /leaf/i);
 });
