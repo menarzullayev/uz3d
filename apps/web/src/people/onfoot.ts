@@ -51,6 +51,12 @@ declare module '../engine/feature.ts' {
 /** The button's picture, by the number of the gesture. */
 const PICTURES = ['👋', '👋', '🙏', '🧘', '💃'];
 
+/** What the player has chosen to wear; `?me=worker` wins over it. */
+export function chosen(params: URLSearchParams): Kind | undefined {
+  const asked = (params.get('me') ?? read(LOOK_KEY)) as Kind | null;
+  return asked && WARDROBE.includes(asked) ? asked : undefined;
+}
+
 export function startOnFoot(
   ctx: Ctx,
   crowd: Crowd,
@@ -67,9 +73,8 @@ export function startOnFoot(
   const fleet = ctx.use('fleet');
   const cars = ctx.use('solidCars');
   const winter = winterAt(ctx.params.get('season'), Date.now());
-  // What was chosen last time, else the ready set of the player's number. ?me=worker wins over both.
-  const asked = (ctx.params.get('me') ?? read(LOOK_KEY)) as Kind | null;
-  let kind: Kind | undefined = asked && WARDROBE.includes(asked) ? asked : undefined;
+  // What was chosen last time, else the ready set of the player's number.
+  let kind = chosen(ctx.params);
   let kept = Number(read(GUEST_KEY) ?? Number.NaN);
   if (!Number.isInteger(kept) || kept < 0) {
     kept = Math.floor(Math.random() * 1e6);
