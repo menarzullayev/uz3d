@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { Window } from 'happy-dom';
 import * as THREE from 'three';
+import { sunAt } from '../../src/engine/day.ts';
 import { createCtx } from '../../src/engine/feature.ts';
 import { createFx } from '../../src/engine/fx.ts';
 import { backlight } from '../../src/landmarks/wind.ts';
 import light from '../../src/light/index.ts';
 import type { createLens } from '../../src/light/lens.ts';
 import { createScene } from '../../src/scene/index.ts';
-import { isPlace } from '../../src/scene/places.ts';
+import { isPlace, SUNSET } from '../../src/scene/places.ts';
 
 const window = new Window();
 Object.assign(globalThis, { document: window.document });
@@ -26,7 +27,7 @@ async function city(address: string, strong: boolean) {
     lens: undefined as ReturnType<typeof createLens> | undefined,
     day: {
       sun: { shadow: { map: null } },
-      air: { toSun: new THREE.Vector3(1, 0, 0), warmth: new THREE.Color() },
+      air: { toSun: sunAt(SUNSET), warmth: new THREE.Color() },
       soak: (wet: number) => soaked.push(wet),
     },
   };
@@ -90,4 +91,31 @@ test('on a weak tier there are two sheets of colour and nothing else, and they g
   scene.go('driving');
   step();
   assert.equal(stage.scene.children.length, 0);
+});
+
+test('the beams are full at the hour of the scene and gone when the sun is', async () => {
+  const { stage, scene, step } = await city('scene=tower', true);
+  scene.go('living');
+  step();
+  const full = stage.lens?.amounts.rays ?? 0;
+  assert.ok(full > 0);
+  assert.equal(backlight.leafSun.value.w, 1);
+  sunAt(22, stage.day.air.toSun);
+  step();
+  assert.equal(stage.lens?.amounts.rays, 0);
+  assert.equal(backlight.leafSun.value.w, 0);
+  assert.ok((stage.lens?.amounts.mirror ?? 0) > 0, 'the street mirrors at night too');
+  scene.go('driving');
+  step();
+});
+
+test('the curtain is there to be shut, also once one drives, but nobody sees it before', async () => {
+  const { ctx, scene, step } = await city('scene=tower', false);
+  for (const phase of ['living', 'asking', 'boarding', 'flying', 'driving'] as const) {
+    scene.go(phase);
+    for (let i = 0; i < 20; i++) step();
+    assert.equal(ctx.use('tiles').there, false, phase);
+    assert.equal(window.document.querySelectorAll('canvas').length, 0, phase);
+  }
+  assert.equal((await city('scene=tower&fx=-tiles', false)).ctx.find('tiles'), undefined);
 });

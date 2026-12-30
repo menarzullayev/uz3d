@@ -184,13 +184,23 @@ export function wall(canvas: HTMLCanvasElement, look: Look, sharp = 1.5) {
   };
 }
 
+/**
+ * There is none until somebody shuts it, and it stays shut until somebody opens it, as often as they like. Both promises
+ * are always kept, also in a page in the background, which draws no frames, and when nothing had to move.
+ */
 export interface Curtain {
   /** Closes the wall over whatever the page shows, at once or tile by tile. Resolves when it is shut. */
   shut(atOnce?: boolean): Promise<void>;
-  /** Lets see what is there by now. Resolves when the last tile is gone. */
+  /** Lets see what is there by now, and takes the wall away. Resolves when the last tile is gone. */
   open(): Promise<void>;
   /** Whether any of it is before the page. */
   readonly there: boolean;
+}
+
+/** The city could not be loaded: the loading screen has its words for it instead of its bar, and they must be read. */
+function failed() {
+  const wait = document.getElementById('wait');
+  return !!wait && !wait.hidden && !wait.querySelector('progress');
 }
 
 /** `calm`: nothing turns or flies, the wall fades. */
@@ -199,15 +209,17 @@ export function createCurtain(look: Look, calm: boolean, sharp: number, make = w
   /** Where it stands, seconds of its opening, and how fast that goes on. */
   let [t, pace, last, turn] = [0, 0, 0, 0];
   let told = () => {};
+  let way = Promise.resolve();
+  let limit: ReturnType<typeof setTimeout> | undefined;
   let over = false;
 
   function build() {
     const canvas = document.createElement('canvas');
     canvas.className = 'tiles';
     canvas.setAttribute('aria-hidden', 'true');
-    // Under the words of the loading screen (5), and seen while a film hides the rest of the page.
+    // Over the loading screen (5), and seen while a film hides the rest of the page.
     canvas.style.cssText =
-      'position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:none;z-index:4;pointer-events:none;visibility:visible';
+      'position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:none;z-index:6;pointer-events:none;visibility:visible';
     document.body.append(canvas);
     // A page that is an open dialog lies over everything but what is put there after it. A question asked later stays on top.
     if (over) {
@@ -233,45 +245,63 @@ export function createCurtain(look: Look, calm: boolean, sharp: number, make = w
     shown?.canvas.remove();
     shown = build();
   }
+  /** It is where it was going, or has to be by now. */
+  function end() {
+    clearTimeout(limit);
+    if (pace > 0) remove();
+    else t = 0;
+    pace = 0;
+    told();
+  }
   function frame(ms: number) {
     if (!shown) return;
     turn = requestAnimationFrame(frame);
+    if (failed()) {
+      pace = 1;
+      end();
+      return;
+    }
     // A page that is busy does not make the tiles jump.
-    t = THREE.MathUtils.clamp(t + Math.min((ms - (last || ms)) / 1000, 0.05) * pace, 0, OPENING);
+    t = THREE.MathUtils.clamp(t + Math.min((ms - (last || ms)) / 1000, 0.1) * pace, 0, OPENING);
     last = ms;
     shown.wall.draw(calm ? 0 : t, calm ? 0 : ms / 1000);
     if (calm) shown.canvas.style.opacity = String(1 - t / OPENING);
-    if (pace < 0 && t === 0) {
-      pace = 0;
-      told();
-    } else if (pace > 0 && t === OPENING) {
-      remove();
-      told();
-    }
+    if ((pace < 0 && t === 0) || (pace > 0 && t === OPENING)) end();
   }
-  /** Whoever waits for the other way is told too: it is over for them. */
-  const go = (speed: number) => {
+  /** `seconds` it takes from one end to the other, less than 0 to shut. Whoever waits for the other way is told too. */
+  function go(seconds: number) {
+    if (pace * seconds > 0) return way;
     told();
-    pace = speed * (calm ? 4 : 1);
-    return new Promise<void>((done) => {
+    clearTimeout(limit);
+    pace = (OPENING / seconds) * (calm ? 4 : 1);
+    limit = setTimeout(end, Math.abs(seconds) * 2000 + 500);
+    way = new Promise<void>((done) => {
       told = done;
     });
-  };
+    return way;
+  }
   return {
     get there() {
       return !!shown;
     },
     shut(atOnce = false) {
+      if (shown && pace === 0) return Promise.resolve();
       if (!shown) {
         over = document.querySelector('dialog[open]') !== null;
-        shown = build();
+        try {
+          shown = build();
+        } catch (e) {
+          console.error('no wall at all, the page goes on:', e);
+          document.querySelector('canvas.tiles')?.remove();
+          return Promise.resolve();
+        }
         t = atOnce ? 0 : OPENING;
         last = 0;
         addEventListener('resize', again);
         turn = requestAnimationFrame(frame);
       }
-      return go(-OPENING / CLOSING);
+      return go(-CLOSING);
     },
-    open: () => (shown ? go(1) : Promise.resolve()),
+    open: () => (shown ? go(OPENING) : Promise.resolve()),
   };
 }

@@ -107,3 +107,68 @@ test('a question asked after the wall was shut stays above it, also when the scr
   await run(OPENING * 2);
   assert.equal(walls(), 0);
 });
+
+test('it shuts and opens as often as one likes, and who asks twice for the same waits for the same', async () => {
+  const { it, gone } = curtain();
+  for (let time = 1; time <= 2; time++) {
+    const first = it.shut();
+    assert.equal(it.shut(), first);
+    await run(CLOSING / 2);
+    assert.equal(await told(first), false, 'asking again does not let the first go early');
+    await run(CLOSING);
+    assert.ok(await told(first));
+    assert.ok(await told(it.shut()), 'shut already');
+    const open = it.open();
+    assert.equal(it.open(), open);
+    await run(OPENING + 0.1);
+    assert.ok(await told(open));
+    assert.equal(walls(), 0);
+    assert.equal(gone(), time);
+  }
+});
+
+test('in the background, where no frame is drawn, both promises are kept all the same', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { it } = curtain();
+  let [shut, open] = [false, false];
+  void it.shut().then(() => (shut = true));
+  await Promise.resolve();
+  assert.equal(shut, false);
+  t.mock.timers.tick(CLOSING * 2000 + 600);
+  await Promise.resolve();
+  assert.ok(shut);
+  assert.equal(walls(), 1);
+  void it.open().then(() => (open = true));
+  t.mock.timers.tick(OPENING * 2000 + 600);
+  await Promise.resolve();
+  assert.ok(open);
+  assert.equal(walls(), 0);
+});
+
+test('when the city cannot be loaded the wall goes, so that the words for it are read', async () => {
+  const wait = window.document.createElement('div');
+  wait.id = 'wait';
+  wait.innerHTML = '<p>Loading</p><progress></progress>';
+  window.document.body.append(wait);
+  const { it } = curtain();
+  void it.shut(true);
+  await run(0.2);
+  assert.equal(walls(), 1);
+  wait.textContent = 'It could not be loaded.';
+  await run(0.1);
+  assert.equal(walls(), 0);
+});
+
+test('a device that can draw no wall goes on without one', async () => {
+  const { error } = console;
+  console.error = () => {};
+  const it = createCurtain('a', false, 1, () => {
+    throw new Error('no picture');
+  });
+  const shut = it.shut();
+  console.error = error;
+  assert.ok(await told(shut));
+  assert.equal(it.there, false);
+  assert.equal(walls(), 0);
+  assert.ok(await told(it.open()));
+});

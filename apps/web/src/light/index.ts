@@ -5,13 +5,13 @@ import type { Feature } from '../engine/feature.ts';
 import type { Look } from '../engine/fx.ts';
 import { backlight } from '../landmarks/wind.ts';
 import { isPlace, PLACES, type PlaceName } from '../scene/places.ts';
-import { type Amounts, createLens, LOOKS, share } from './lens.ts';
+import { type Amounts, createLens, LOOKS, share, up } from './lens.ts';
 import { type Curtain, createCurtain } from './tiles.ts';
 import { createVeil } from './veil.ts';
 
 declare module '../engine/feature.ts' {
   interface Services {
-    /** The curtain of tiles, for who has to hide a late city. Opens by itself once the scene is alive. */
+    /** The curtain of tiles, for who has to hide a late city; not there when its effect is off. */
     tiles: Curtain;
   }
 }
@@ -24,12 +24,8 @@ const SIGHTS: Record<PlaceName, string[]> = {
 };
 /** A file that does not come must not hold up the game, ms. */
 const PATIENCE = 6000;
-/** So many frames are drawn behind the wall before it opens: the first ones still build what they show. */
-const SETTLE = 8;
-
 let lens: ReturnType<typeof createLens> | undefined;
 let veil: ReturnType<typeof createVeil> | undefined;
-let frames = 0;
 let since = 0;
 
 const light: Feature = {
@@ -38,19 +34,9 @@ const light: Feature = {
   async load(ctx) {
     if (!isPlace(ctx.params.get('scene'))) return;
     const fx = ctx.use('fx');
-    const { tier } = ctx.stage.quality;
-    const curtain = createCurtain(fx.look('tiles'), fx.calm, tier === 'high' ? 1.5 : 1);
-    ctx.provide('tiles', curtain);
-    // Nobody waits before an empty screen: where the page has nothing of its own to show, the wall stands from the start,
-    // and the words of the loading screen lie on it.
-    const wait = document.getElementById('wait');
-    if (!fx.on('tiles') || !wait || wait.hidden || document.querySelector('dialog[open]')) return;
-    wait.style.background = 'radial-gradient(closest-side, rgb(4 14 44 / 0.88) 35%, rgb(4 14 44 / 0))';
-    void curtain.shut(true);
-    // The loading screen may come back later, over the city: then it is its own again.
-    ctx.on('ready', () => {
-      wait.style.background = '';
-    });
+    if (!fx.on('tiles')) return;
+    // Whoever hides something behind it shuts and opens it: the page, and the scene when it goes to another place.
+    ctx.provide('tiles', createCurtain(fx.look('tiles'), fx.calm, ctx.stage.quality.tier === 'high' ? 1.5 : 1));
   },
   async start(ctx) {
     const { place } = ctx.use('scene');
@@ -74,7 +60,6 @@ const light: Feature = {
   update(dt, ctx) {
     const { phase, place } = ctx.use('scene');
     if (!place) return;
-    if (phase !== 'still' && ++frames === SETTLE) void ctx.use('tiles').open();
     if (!lens && !veil) return;
     const { stage } = ctx;
     const fx = ctx.use('fx');
@@ -95,8 +80,9 @@ const light: Feature = {
     lens.at(sight.x, sight.z, ctx.find('ground')?.(car.x, car.z) ?? 0);
     if (!fx.calm) lens.seconds.value += dt;
     const { wet, clear } = LOOKS.mirror[fx.look('mirror')];
-    lens.amounts.rays = fx.on('rays') ? much * LOOKS.rays[fx.look('rays')].strong : 0;
-    backlight.leafSun.value.set(...air.toSun.toArray(), fx.on('rays') ? much : 0);
+    const sun = fx.on('rays') ? much * up(air.toSun.y) : 0;
+    lens.amounts.rays = sun * LOOKS.rays[fx.look('rays')].strong;
+    backlight.leafSun.value.set(...air.toSun.toArray(), sun);
     backlight.leafWarm.value.copy(air.warmth);
     lens.amounts.depth = fx.on('depth') ? much : 0;
     lens.amounts.mirror = fx.on('mirror') ? much * clear : 0;

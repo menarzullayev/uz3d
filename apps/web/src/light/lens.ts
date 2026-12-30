@@ -9,6 +9,9 @@ import { FLYING, type Phase } from '../scene/index.ts';
 export const share = (phase: Phase, since: number) =>
   phase === 'driving' ? 0 : phase === 'flying' ? 1 - THREE.MathUtils.smoothstep(since, 0, FLYING * 0.85) : 1;
 
+/** How much sun there is for beams, by its height: once it is down, the shadows they are asked from are the moon's. */
+export const up = (height: number) => THREE.MathUtils.smoothstep(height, -0.02, 0.07);
+
 /** How much of each effect there is, 0 to 1 and a little over; 0 costs nothing but a test. */
 export interface Amounts {
   rays: number;
