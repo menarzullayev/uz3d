@@ -60,52 +60,79 @@ const yearsAgo = (n: number) => `${new Date().getFullYear() - n}-01-01`;
 
 test('who has given the date is not asked again, and a teen does not go in', async () => {
   const adult = service(me({ declared: true, age: 'adult' }));
-  assert.equal(await known(adult.account, 0), 'in');
+  assert.equal(await known(adult.account), 'in');
   assert.equal(kept.get(ADULT_KEY), '1');
-  assert.equal(await declare(adult.account, yearsAgo(30), 0), 'in');
+  assert.equal(await declare(adult.account, yearsAgo(30)), 'in');
   assert.deepEqual(adult.asked, []);
 
   kept.clear();
   const teen = service(me({ declared: true }));
-  assert.equal(await known(teen.account, 0), 'teen');
+  assert.equal(await known(teen.account), 'teen');
   assert.ok(kept.has(YOUNG_KEY));
   assert.ok(!kept.get(ADULT_KEY));
   // the device keeps it for the day, whatever account is there now
-  assert.equal(await known(service(me()).account, 0), 'teen');
+  assert.equal(await known(service(me()).account), 'teen');
 });
 
 test('the date is given to the service once, and its word decides', async () => {
   const young = service(me(), { ok: true, me: me({ declared: true }) });
-  assert.equal(await declare(young.account, yearsAgo(15), 0), 'teen');
+  assert.equal(await declare(young.account, yearsAgo(15)), 'teen');
   assert.deepEqual(young.asked, [yearsAgo(15)]);
-  assert.equal(await known(service(me()).account, 0), 'teen');
+  assert.equal(await known(service(me()).account), 'teen');
 
   kept.clear();
-  assert.equal(await known(service(me()).account, 0), 'ask');
+  assert.equal(await known(service(me()).account), 'ask');
   const grown = service(me(), { ok: true, me: me({ declared: true, age: 'adult' }) });
-  assert.equal(await declare(grown.account, yearsAgo(30), 0), 'in');
+  assert.equal(await declare(grown.account, yearsAgo(30)), 'in');
   // a refusal or a lost answer is no way in
-  assert.equal(await declare(service(me()).account, yearsAgo(30), 0), 'failed');
+  assert.equal(await declare(service(me()).account, yearsAgo(30)), 'failed');
   assert.equal(kept.has(YOUNG_KEY), false, 'a grown one may try again');
 });
 
 test('a young date that could not be saved still counts: another date is no way in', async () => {
-  assert.equal(await declare(service(me()).account, yearsAgo(16), 0), 'teen');
-  assert.equal(await declare(service(undefined).account, yearsAgo(30), 0), 'in');
-  assert.equal(await known(service(me()).account, 0), 'teen', 'the card says so before anything is typed');
+  assert.equal(await declare(service(me()).account, yearsAgo(16)), 'teen');
+  assert.equal(await declare(service(undefined).account, yearsAgo(30)), 'in');
+  assert.equal(await known(service(me()).account), 'teen', 'the card says so before anything is typed');
 });
 
 test('a young one on a device where a grown one played is asked again', async () => {
   kept.set(ADULT_KEY, '1');
-  await known(service(me({ declared: true })).account, 0);
+  await known(service(me({ declared: true })).account);
+  assert.equal(kept.get(ADULT_KEY), '');
+});
+
+test('who has no session yet is made a guest by the date', async () => {
+  const newcomer = service(undefined, { ok: true, me: me({ declared: true, age: 'adult' }) });
+  assert.equal(await declare(newcomer.account, yearsAgo(30)), 'in');
+  assert.deepEqual(newcomer.asked, [yearsAgo(30)]);
+  assert.equal(kept.get(ADULT_KEY), '1');
+});
+
+test('with the service away a young one still does not go in', async () => {
+  assert.equal(await declare(service(undefined).account, yearsAgo(16)), 'teen');
+  assert.ok(kept.has(YOUNG_KEY));
+  kept.clear();
+  assert.equal(await declare(service(undefined).account, yearsAgo(30)), 'in');
+  assert.equal(kept.has(ADULT_KEY), false, 'nothing is known for good: the date was not kept');
+});
+
+test('a young date that could not be saved still counts: another date is no way in', async () => {
+  assert.equal(await declare(service(me()).account, yearsAgo(16)), 'teen');
+  assert.equal(await declare(service(undefined).account, yearsAgo(30)), 'in');
+  assert.equal(await known(service(me()).account), 'teen', 'the card says so before anything is typed');
+});
+
+test('a young one on a device where a grown one played is asked again', async () => {
+  kept.set(ADULT_KEY, '1');
+  await known(service(me({ declared: true })).account);
   assert.equal(kept.get(ADULT_KEY), '');
 });
 
 test('with the service away a young one still does not go in', async () => {
-  assert.equal(await declare(service(undefined).account, yearsAgo(16), 0), 'teen');
+  assert.equal(await declare(service(undefined).account, yearsAgo(16)), 'teen');
   assert.ok(kept.has(YOUNG_KEY));
   kept.clear();
-  assert.equal(await declare(service(undefined).account, yearsAgo(30), 0), 'in');
+  assert.equal(await declare(service(undefined).account, yearsAgo(30)), 'in');
   assert.equal(kept.has(ADULT_KEY), false, 'nothing is known for good: the date was not kept');
 });
 
