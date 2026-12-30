@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { AROUND, bird, FIRST, PASSING, PECK, ROUND, startCompany } from '../../src/people/company.ts';
 import type { Crowd, Person } from '../../src/people/crowd.ts';
 import { inCar, type Mover } from '../../src/people/dodge.ts';
+import { partOf } from '../../src/people/hero.ts';
 import { type Look, lookFor } from '../../src/people/looks.ts';
 import { frame, PLACES } from '../../src/scene/places.ts';
 
@@ -179,4 +180,20 @@ test('nobody of them is inside a car, wherever it goes and whatever the scene do
     company.update(1 / 30);
     for (const p of s.people) assert.ok(!inCar(p.position.x, p.position.z, [car]), `${ahead.toFixed(1)} m ahead`);
   }
+});
+
+test('what fails takes its birds and passers-by along', (t) => {
+  t.mock.method(console, 'error', () => {});
+  const s = stage();
+  const company = s.start(() => {
+    if (s.scene.phase === 'asking') throw new Error('on purpose');
+    return [];
+  });
+  const part = partOf('company', company);
+  part.update(0.1);
+  assert.ok(s.people.size && company.birds.length);
+  s.scene.phase = 'asking';
+  part.update(0.1);
+  part.update(0.1);
+  assert.deepEqual([s.people.size, company.birds.length], [0, 0]);
 });

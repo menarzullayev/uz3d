@@ -318,6 +318,7 @@ export function startOnFoot(
   function leave() {
     Object.assign(car, { x: player.position.x, y: player.position.y, z: player.position.z, yaw: player.yaw });
     player.onFoot = true;
+    look = dress(); // by now the server has said the player's number
     eye.copy(camera.position);
     ahead(aim);
   }
@@ -394,7 +395,6 @@ export function startOnFoot(
 
   // The server's word: with `onFoot` the place is the person's, without it the car's (and drive.ts puts it there).
   ctx.on('net:place', (place) => {
-    look = dress(); // by now the server has said the player's number; whoever is already standing keeps their clothes
     if (!place.onFoot) {
       if (state !== 'car') seat();
       return;

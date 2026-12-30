@@ -12,7 +12,7 @@ import { movers } from './dodge.ts';
 import { startFestive } from './festive.ts';
 import { createGround } from './ground.ts';
 import { startGuides } from './guides.ts';
-import { rigsOf, startHero, withPhone } from './hero.ts';
+import { partOf, rigsOf, startHero, withPhone } from './hero.ts';
 import { lookFor, winterAt } from './looks.ts';
 import { startMahalla } from './mahalla.ts';
 import { startNard } from './nard-window.ts';
@@ -47,8 +47,8 @@ let guides: ReturnType<typeof startGuides> | undefined;
 let talk: ((dt: number) => void) | undefined;
 let follow: ((dt: number) => void) | undefined;
 let animals: ReturnType<typeof startAnimals> | undefined;
-let hero: ReturnType<typeof startHero> | undefined;
-let company: ReturnType<typeof startCompany> | undefined;
+/** Of the first scene. */
+let parts: ReturnType<typeof partOf>[] = [];
 
 export const people: Feature = {
   name: 'people',
@@ -60,6 +60,7 @@ export const people: Feature = {
     const winter = winterAt(ctx.params.get('season'), Date.now());
     let crowd: Crowd;
     let rigs: ReturnType<typeof rigsOf> | undefined;
+    let company: ReturnType<typeof startCompany> | undefined;
     try {
       const material = ctx.stage.surface({ roughness: 0.85 });
       let model = await loadModel(ctx.stage.renderer, peopleFile(quality.tier));
@@ -79,8 +80,9 @@ export const people: Feature = {
     // Before all the others: the first scene waits for its hero.
     if (rigs) {
       const kind = chosen(ctx.params);
-      hero = startHero(ctx, crowd, rigs, kind && lookFor(1, kind, winter));
+      const hero = startHero(ctx, crowd, rigs, kind && lookFor(1, kind, winter));
       company = startCompany(ctx, crowd, { winter, movers: movers(ctx, () => onFoot?.parked()) });
+      parts = [partOf('hero', hero), partOf('company', company)];
     }
     // Kept in the repository, so that the game has them all and asks for nothing that may not be there.
     const places = Object.values(
@@ -228,8 +230,7 @@ export const people: Feature = {
     animals?.update(dt);
     onFoot?.(dt);
     others?.();
-    hero?.update(dt);
-    company?.update(dt);
+    for (const part of parts) part.update(dt);
     ctx.find('people')?.update(dt, ctx.stage.camera.position);
   },
 };

@@ -64,7 +64,8 @@ export const besideDoor = (car: { width: number }, door: Door) => ({
 /** A point by the door: at this part of the way from the hinge to the handle, `off` its outer side. */
 function onDoor({ hinge, handle }: Door, part: number, off: number, y: number) {
   const { back } = measure({ hinge, handle });
-  const [x, z] = [(handle.x - hinge.x) / back, (handle.z - hinge.z) / back];
+  // A handle on the hinge itself is no door: the hand goes to it, and nothing is divided by nothing.
+  const [x, z] = back > 0.01 ? [(handle.x - hinge.x) / back, (handle.z - hinge.z) / back] : [0, -1];
   return [hinge.x + x * back * part - z * off, y, hinge.z + z * back * part + x * off];
 }
 
@@ -288,16 +289,20 @@ export function startHero(ctx: Ctx, crowd: Crowd, rigs: Record<'m' | 'f', Rig>, 
     return { hinge: own(door.hinge(spot)), handle: own(door.handle(spot)) };
   }
 
+  function leave() {
+    if (me) crowd.remove(me);
+    me = undefined;
+  }
+
   return {
+    end: leave,
     update(dt: number) {
       if (!me) return;
       if (phase !== scene.phase) [phase, since] = [scene.phase, 0];
       else since += dt;
       // Behind the dark glass, where nobody is drawn; nor beside a car that is driven off without them.
       if (phase === 'flying' || phase === 'driving' || player.onFoot || Math.abs(player.speed) > 1) {
-        crowd.remove(me);
-        me = undefined;
-        return;
+        return leave();
       }
       // The picture that the scene begins as shows the first moment.
       if (phase !== 'still') all += dt;
@@ -319,6 +324,23 @@ export function startHero(ctx: Ctx, crowd: Crowd, rigs: Record<'m' | 'f', Rig>, 
     },
   };
 }
+/** The hero, or what lives round them: whichever fails goes alone and is told of once, the crowd lives on. */
+export function partOf(name: string, part: { update(dt: number): void; end(): void }) {
+  let failed = false;
+  return {
+    update(dt: number) {
+      if (failed) return;
+      try {
+        part.update(dt);
+      } catch (e) {
+        failed = true;
+        console.error(`people: the ${name} of the first scene failed and is left out:`, e);
+        part.end();
+      }
+    },
+  };
+}
+
 /** What a hero of either body needs, read off the people file. */
 export const rigsOf = (model: Model) => ({
   m: createRig(joints(model, 'm')),

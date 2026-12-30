@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { VEHICLES } from '@uz3d/core/physics/vehicles';
 import * as THREE from 'three';
 import type { Crowd, Person } from '../../src/people/crowd.ts';
-import { besideDoor, boarding, doorAt, leaning, NEWCOMER, sized, startHero } from '../../src/people/hero.ts';
+import { besideDoor, boarding, doorAt, leaning, NEWCOMER, partOf, sized, startHero } from '../../src/people/hero.ts';
 import type { Look } from '../../src/people/looks.ts';
 import { along, createRig, joints, type Pose, placed } from '../../src/people/rig.ts';
 
@@ -372,4 +372,27 @@ test('the hand goes with the handle that the cars give, in the world', () => {
   swung = 0.3;
   hero.update(1 / 60);
   assert.ok(hand().distanceTo(new THREE.Vector3(1.15, 0.95, -0.1)) < 0.04, `${hand().toArray()}`);
+});
+
+test('a part of the scene that fails goes alone, and is told of once', (t) => {
+  const said = t.mock.method(console, 'error', () => {});
+  const s = stage('living');
+  const hero = partOf('hero', s.start());
+  hero.update(0.016);
+  assert.equal(s.people.size, 1);
+  // The car is not known yet, or no more.
+  s.player.car = 'none';
+  for (let i = 0; i < 3; i++) hero.update(0.016);
+  assert.equal(s.people.size, 0, 'nobody is left standing there');
+  assert.equal(said.mock.callCount(), 1);
+  assert.match(String(said.mock.calls[0].arguments[0]), /hero/);
+});
+
+test('a door whose handle is on its hinge gives a pose all the same', () => {
+  const at = { x: 0.8, z: 0.9 };
+  const from = placed(leaning(0), 1, -0.5, 90);
+  for (const t of [0.3, 0.7, 1.8]) {
+    const pose = boarding(from, t, { hinge: at, handle: { ...at, y: 0.9 } }, CARS[0]);
+    assert.ok(Object.values(pose).flat().every(Number.isFinite), `${t} s: ${JSON.stringify(pose)}`);
+  }
 });

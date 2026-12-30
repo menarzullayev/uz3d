@@ -96,7 +96,7 @@ export function startCompany(
   /** The streets that the first picture shows: their pavements have twice the people. */
   const lively = (x: number, z: number) =>
     Math.hypot(x - car.x, z - car.z) < STREETS && (ctx.find('fx')?.on('life') ?? false);
-  if (!around) return { birds, lively, update() {} };
+  if (!around) return { birds, lively, end() {}, update() {} };
   const place = (x: number, z: number) => [car.x + x * cos + z * sin, car.z + z * cos - x * sin] as const;
   const flock = Array.from({ length: BIRDS[tier] }, (_, n) =>
     animal({ key: `scene ${n}`, kind: 'pigeon', x: 0, z: 0, dx: 0, dz: 1 }),
@@ -129,18 +129,22 @@ export function startCompany(
   let over = false;
   const some = () => Math.random() * 2 - 1;
 
+  function end() {
+    birds.length = 0;
+    for (const p of walking) crowd.remove(p);
+    walking = [];
+  }
+
   return {
     birds,
     lively,
+    end,
     update(dt: number) {
       // The picture that the scene begins as shows the first moment.
       if (scene.phase === 'still') dt = 0;
-      birds.length = 0;
       over ||= scene.phase === 'driving' && Math.hypot(player.position.x - car.x, player.position.z - car.z) > GONE;
       if (over || !ctx.find('fx')?.on('life')) {
-        for (const p of walking) crowd.remove(p);
-        walking = [];
-        return;
+        return end();
       }
       const { camera, day } = ctx.stage;
       const height = (x: number, z: number) => ctx.find('ground')?.(x, z) ?? player.position.y;
@@ -164,6 +168,7 @@ export function startCompany(
         // The door is opened: whoever is on the ground is up at once.
         if (rose < 0 || rose > ROUND) rose = 0;
       }
+      birds.length = 0;
       for (const [n, one] of flock.entries()) {
         const { at, flies, yaw, climbs, rest } = bird(n, rose, around.flight);
         [one.x, one.z] = place(at.x, at.z);
