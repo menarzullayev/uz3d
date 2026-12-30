@@ -94,3 +94,22 @@ test('a street cut into short pieces is lit like one; a mapped lamp on the road 
   const under = lamps([road('residential', [0, 0, 320, 0]), bridge], [], [], anywhere, nowhere);
   assert.ok(under.length === 9 && under.every((l) => Math.abs(l.x - 144) >= 4.5));
 });
+
+test('an open square gets lanterns of its own, only where no other lamp stands and a post may', () => {
+  const square = [[5, 5, 145, 5, 145, 145, 5, 145]];
+  const bare = lamps([], [], [], anywhere, nowhere, [square]);
+  assert.deepEqual(kinds(bare), ['lamp-park']);
+  assert.ok(bare.length >= 16 && bare.length <= 36, `${bare.length} lanterns on 2 ha`);
+  assert.ok(bare.every((l) => l.x >= 5 && l.x <= 145 && l.z >= 5 && l.z <= 145));
+  // Nobody stands in the dark: from anywhere on it, its corners too, the next lantern is near.
+  for (let x = 5; x <= 145; x += 5)
+    for (let z = 5; z <= 145; z += 5)
+      assert.ok(
+        bare.some((l) => Math.hypot(l.x - x, l.z - z) < 19),
+        `${x} ${z}`,
+      );
+  assert.ok(lamps([], [], [], (x) => x < 70, nowhere, [square]).every((l) => l.x < 70));
+  // Lamps the map has light their part of it.
+  const mapped = lamps([], [70, 70], [], anywhere, nowhere, [square]);
+  assert.ok(mapped.slice(1).every((l) => Math.hypot(l.x - 70, l.z - 70) >= 20));
+});
