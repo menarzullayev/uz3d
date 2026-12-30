@@ -11,6 +11,9 @@ Originals: `<assets>/source/cars/<key>/<key>.glb`. Result: `<assets>/cars/` (`fl
 far level, all the game waits for; `fleet.glb`: the whole fleet, fetched once one drives; `vehicles.json`,
 `plates-*.ktx2`, `hero-<high|low>-<key>.glb`). `<assets>` is `aktivlar/` of the main folder or `UZ3D_ASSETS`.
 
+The files all cars share have a number behind their name (`fleet-2.glb`, `fleetFile` in model.mjs), and so has a hero file whose
+build changed (`version`): a file the main branch reads is never rewritten. Raise the number with every car that comes or changes.
+
 ## cars.json
 
 | Key             | Meaning                                                                                                            |
