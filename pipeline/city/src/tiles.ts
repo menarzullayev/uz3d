@@ -816,42 +816,43 @@ async function main() {
     }
   }
 
-  // Trees: places only, the client draws team art's models there.
-  const built = covered([...buildings.map((b) => b.rings), ...treeless(areas)], 2);
-  console.log(`Progress: planting trees, elapsed ${elapsed().toFixed(0)} s, ETA about 40 s`);
+  // Trees: places only, the client draws team art's models there. An index of every house of the city takes most of a
+  // gigabyte: each of the two has a block of its own and is let go of at its end.
   const planted = new Map<string, Tree[]>();
   // Map data reaches past the ground; a tree or a lamp out there would float, and widen the list of tiles.
   const ground = new Set([...tilesOver(grid, 0)].map(tileKey));
-  for (const tree of plant(roads, flat, (x, z) => built(x, z) || standing(x, z), clear(roads))) {
-    const key = tileKey(tileAt(tree.x, tree.z));
-    if (!ground.has(key) || gated(tree.x, tree.z)) continue;
-    const list = planted.get(key);
-    if (list) list.push(tree);
-    else planted.set(key, [tree]);
+  {
+    const built = covered([...buildings.map((b) => b.rings), ...treeless(areas)], 2);
+    console.log(`Progress: planting trees, elapsed ${elapsed().toFixed(0)} s, ETA about 40 s`);
+    for (const tree of plant(roads, flat, (x, z) => built(x, z) || standing(x, z), free)) {
+      const key = tileKey(tileAt(tree.x, tree.z));
+      if (!ground.has(key) || gated(tree.x, tree.z)) continue;
+      const list = planted.get(key);
+      if (list) list.push(tree);
+      else planted.set(key, [tree]);
+    }
   }
   console.log(`${[...planted.values()].reduce((sum, list) => sum + list.length, 0)} trees`);
 
   // Street lamps the same way: places and which way each looks.
-  const offRoad = clear(roads);
-  const walled = covered([...buildings.map((b) => b.rings), ...treeless(areas)], 0.3);
-  const atDoor = (x: number, z: number) => {
-    const steps = flat.entrances!;
-    for (let i = 0; i < steps.length; i += 2) if (Math.hypot(steps[i] - x, steps[i + 1] - z) < 5) return true;
-    return false;
-  };
-  const open = (x: number, z: number) => offRoad(x, z) && !walled(x, z) && !atDoor(x, z) && !standing(x, z);
-  const park = covered(
-    areas.filter((a) => a.kind === 'grass' || a.kind === 'paved').map((a) => a.rings),
-    0,
-  );
   const lit = new Map<string, Lamp[]>();
-  const squares = areas.filter((a) => a.kind === 'paved').map((a) => a.rings);
-  for (const lamp of lamps(drawn, flat.lamps ?? [], graph.zebras, open, park, squares)) {
-    const key = tileKey(tileAt(lamp.x, lamp.z));
-    if (!ground.has(key) || gated(lamp.x, lamp.z)) continue;
-    const list = lit.get(key);
-    if (list) list.push(lamp);
-    else lit.set(key, [lamp]);
+  {
+    const walled = covered([...buildings.map((b) => b.rings), ...treeless(areas)], 0.3);
+    const atDoor = (x: number, z: number) => {
+      const steps = flat.entrances!;
+      for (let i = 0; i < steps.length; i += 2) if (Math.hypot(steps[i] - x, steps[i + 1] - z) < 5) return true;
+      return false;
+    };
+    const open = (x: number, z: number) => free(x, z) && !walled(x, z) && !atDoor(x, z) && !standing(x, z);
+    const squares = areas.filter((a) => a.kind === 'paved').map((a) => a.rings);
+    const park = covered([...areas.filter((a) => a.kind === 'grass').map((a) => a.rings), ...squares], 0);
+    for (const lamp of lamps(drawn, flat.lamps ?? [], graph.zebras, open, park, squares)) {
+      const key = tileKey(tileAt(lamp.x, lamp.z));
+      if (!ground.has(key) || gated(lamp.x, lamp.z)) continue;
+      const list = lit.get(key);
+      if (list) list.push(lamp);
+      else lit.set(key, [lamp]);
+    }
   }
   console.log(`${[...lit.values()].reduce((sum, list) => sum + list.length, 0)} lamps`);
 
