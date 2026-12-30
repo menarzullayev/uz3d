@@ -62,3 +62,17 @@ test('the damp street mirrors as much as its look says, and pools fully in each 
   assert.ok(films[0] > films[1] && films[1] > films[2]);
   assert.ok(KNOBS.mirror.b.wet > KNOBS.mirror.a.wet && KNOBS.mirror.a.wet > KNOBS.mirror.c.wet);
 });
+
+test('a star stays one point: the sky takes no blur from the sky, only from what stands before it', () => {
+  const lens = createLens({ shadow: { map: null } }, air, LOOKS);
+  lens.amounts.depth = 0.5;
+  const city = new THREE.WebGLRenderTarget(8, 8, { depthTexture: new THREE.DepthTexture(8, 8) });
+  const seen: string[] = [];
+  lens.through(city, (material) => seen.push(material.fragmentShader), camera);
+  const [soft, all] = seen;
+  assert.match(soft, /sky = step\(1\.0, d\)/);
+  assert.match(soft, /own = k \* \(1\.0 - sky \* step\(1\.0, there\)\)/);
+  assert.match(soft, /gl_FragColor = vec4\(sum, held\) \/ all/);
+  // Where the disc holds only sky, alpha is 0 and the pixel is the city's own.
+  assert.match(all, /blurred\.rgb \+ light \* \(1\.0 - blurred\.a\)/);
+});

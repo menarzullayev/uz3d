@@ -81,23 +81,28 @@ float blurAt(vec3 at) {
   float known = 1.0 - smoothstep(60.0, 90.0, distance(stands.xz, sight.xy));
   return max(focus.x * smoothstep(40.0, 420.0, far) * (1.0 - known), focus.y * (1.0 - smoothstep(2.0, 5.5, far)));
 }`;
-/** The picture through an open lens, at half its size: a disc of looks, each as wide as its own blur. */
+/**
+ * The picture through an open lens, at half its size: a disc of looks, each as wide as its own blur. The sky itself stays
+ * sharp, or every star becomes a flower of the disc's own looks: there it holds only what stands before the sky and runs
+ * out over it, and in alpha how much of the disc that is.
+ */
 const SOFT = `varying vec2 vUv;
 uniform sampler2D map; uniform vec2 one;
 ${PLACE}
 ${FOCUS}
 void main() {
-  float mine = blurAt(place(vUv)), all = 1.0;
-  vec3 sum = min(textureLod(map, vUv, 0.0).rgb, vec3(12.0));
+  float d = textureLod(depth, vUv, 0.0).r, sky = step(1.0, d), mine = blurAt(placeAt(vUv, d)), all = 1.0, held = 1.0 - sky;
+  vec3 sum = min(textureLod(map, vUv, 0.0).rgb, vec3(12.0)) * held;
   if (mine > 0.02 || focus.y > 0.0)
     for (int i = 0; i < 18; i++) {
       float r = sqrt((float(i) + 0.5) / 18.0), a = float(i) * 2.3999632;
       vec2 uv = vUv + vec2(cos(a), sin(a)) * r * focus.z * one;
+      float there = textureLod(depth, uv, 0.0).r;
       // A sharp thing does not run out over the soft one behind it.
-      float k = smoothstep(r - 0.35, r, blurAt(place(uv)));
-      sum += min(textureLod(map, uv, 0.0).rgb, vec3(12.0)) * k; all += k;
+      float k = smoothstep(r - 0.35, r, blurAt(placeAt(uv, there))), own = k * (1.0 - sky * step(1.0, there));
+      sum += min(textureLod(map, uv, 0.0).rgb, vec3(12.0)) * own; held += own; all += k;
     }
-  gl_FragColor = vec4(sum / all, 1.0);
+  gl_FragColor = vec4(sum, held) / all;
 }`;
 
 const ALL = `varying vec2 vUv;
@@ -166,7 +171,10 @@ void main() {
     light *= 1.0 - 0.75 * pool * much.z;
     light = mix(light, mirrored(at + up * 0.0015 * length(at), to, 1.0 - pool), wet * (0.04 + 0.96 * edge));
   }
-  if (much.y > 0.0) light = mix(light, texture2D(soft, vUv).rgb, smoothstep(0.0, 0.35, blurAt(at)));
+  if (much.y > 0.0) {
+    vec4 blurred = texture2D(soft, vUv);
+    light = mix(light, blurred.rgb + light * (1.0 - blurred.a), smoothstep(0.0, 0.35, blurAt(at)));
+  }
   if (much.x > 0.0) {
     vec2 haze = vec2(0.0);
     for (int i = 0; i < 16; i++) haze += texture2D(rays, vUv + (vec2(i & 3, i >> 2) - 1.5) * one).rg / 16.0;
