@@ -95,6 +95,24 @@ test('a street cut into short pieces is lit like one; a mapped lamp on the road 
   assert.ok(under.length === 9 && under.every((l) => Math.abs(l.x - 144) >= 4.5));
 });
 
+test('a car park is lit from its edges, by lamps that look into it and stand on no aisle', () => {
+  for (const ring of [
+    [0, 0, 90, 0, 90, 50, 0, 50],
+    [0, 50, 90, 50, 90, 0, 0, 0],
+  ]) {
+    const list = lamps([], [], [], nowhere, nowhere, [], { rings: [[ring]], open: anywhere });
+    assert.deepEqual(kinds(list), ['lamp-road']);
+    assert.ok(list.length >= 8 && list.length <= 12, `${list.length} lamps round 280 m`);
+    // Whichever way the outline runs: just inside it, and a step the way the arm reaches goes further in.
+    const inside = (x: number, z: number) => x > 0 && x < 90 && z > 0 && z < 50;
+    assert.ok(list.every((l) => inside(l.x, l.z) && inside(l.x + 9 * l.nx, l.z + 9 * l.nz)));
+  }
+  // An aisle runs along the north edge: the post steps in behind it.
+  const ring = [0, 0, 90, 0, 90, 50, 0, 50];
+  const past = lamps([], [], [], nowhere, nowhere, [], { rings: [[ring]], open: (_, z) => z > 1.5 });
+  assert.ok(past.some((l) => l.z > 1.5 && l.z < 4 && l.nz === 1) && past.every((l) => l.z > 1.5));
+});
+
 test('an open square gets lanterns of its own, only where no other lamp stands and a post may', () => {
   const square = [[5, 5, 145, 5, 145, 145, 5, 145]];
   const bare = lamps([], [], [], anywhere, nowhere, [square]);

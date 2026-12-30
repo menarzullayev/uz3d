@@ -837,16 +837,22 @@ async function main() {
   // Street lamps the same way: places and which way each looks.
   const lit = new Map<string, Lamp[]>();
   {
-    const walled = covered([...buildings.map((b) => b.rings), ...treeless(areas)], 0.3);
+    const housed = covered(
+      buildings.map((b) => b.rings),
+      0.3,
+    );
+    const kept = covered(treeless(areas), 0.3);
     const atDoor = (x: number, z: number) => {
       const steps = flat.entrances!;
       for (let i = 0; i < steps.length; i += 2) if (Math.hypot(steps[i] - x, steps[i + 1] - z) < 5) return true;
       return false;
     };
-    const open = (x: number, z: number) => free(x, z) && !walled(x, z) && !atDoor(x, z) && !standing(x, z);
+    const inLot = (x: number, z: number) => free(x, z) && !housed(x, z) && !atDoor(x, z) && !standing(x, z);
+    const open = (x: number, z: number) => inLot(x, z) && !kept(x, z);
+    const lots = { rings: areas.filter((a) => a.kind === 'parking').map((a) => a.rings), open: inLot };
     const squares = areas.filter((a) => a.kind === 'paved').map((a) => a.rings);
     const park = covered([...areas.filter((a) => a.kind === 'grass').map((a) => a.rings), ...squares], 0);
-    for (const lamp of lamps(drawn, flat.lamps ?? [], graph.zebras, open, park, squares)) {
+    for (const lamp of lamps(drawn, flat.lamps ?? [], graph.zebras, open, park, squares, lots)) {
       const key = tileKey(tileAt(lamp.x, lamp.z));
       if (!ground.has(key) || gated(lamp.x, lamp.z)) continue;
       const list = lit.get(key);

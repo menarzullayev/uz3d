@@ -1,7 +1,7 @@
 /**
  * Where the street lamps stand (team art draws them): the mapped ones, along the streets and the walks of parks and
- * squares, and all over an open square. No post on a crossing, on a carriageway, in a house or before a door: `open`
- * says where one may stand.
+ * squares, all over an open square and round a car park. No post on a crossing, on a carriageway, in a house or before
+ * a door: `open` says where one may stand.
  */
 import type { Road } from './lift.ts';
 import { covered } from './plant.ts';
@@ -33,6 +33,8 @@ const MEDIAN = 30;
 const CROWD = [14, 22, 14];
 /** A lantern of a square stands only where no other lamp is closer than this: elsewhere it is light already. */
 const DARK = 20;
+/** How far inside the edge of a car park its lamps stand, metres: the first where no aisle runs. */
+const INTO = [0.5, 2, 3.5];
 const CELL = 32;
 
 /**
@@ -100,7 +102,8 @@ export const way = ({ lanes: [forward, back] }: Road) => (!back ? 1 : !forward ?
 
 /**
  * `mapped` is [x, z, ...] of the lamps of the map; `open` says that a post may stand at a place, `park` that the place
- * is in a park or on a square, `squares` are the outlines of the paved ones. Bridges and tunnels get none.
+ * is in a park or on a square, `squares` are the outlines of the paved ones, `lots` those of the car parks, with where a
+ * post may stand in them. Bridges and tunnels get none.
  */
 export function lamps(
   roads: Road[],
@@ -109,6 +112,7 @@ export function lamps(
   open: (x: number, z: number) => boolean,
   park: (x: number, z: number) => boolean,
   squares: number[][][] = [],
+  lots: { rings: number[][][]; open: (x: number, z: number) => boolean } = { rings: [], open },
 ): Lamp[] {
   const ground = roads.filter((r) => !r.bridge && !r.tunnel);
   const streets = ground.filter((r) => r.drive && STREET.test(r.kind));
@@ -132,8 +136,8 @@ export function lamps(
 
   // No pole under a bridge: it would come through the deck.
   const decks = segments(roads.filter((r) => r.bridge));
-  const stands = (x: number, z: number) =>
-    open(x, z) && !onCrossing(x, z) && !decks(x, z).some((s) => s.away < s.road.width / 2 + 1);
+  const stands = (x: number, z: number, may = open) =>
+    may(x, z) && !onCrossing(x, z) && !decks(x, z).some((s) => s.away < s.road.width / 2 + 1);
   const along = spaced();
 
   const out: Lamp[] = [];
@@ -201,6 +205,18 @@ export function lamps(
       const off = road.width / 2 + 0.6;
       const [x, z] = [px - uz * off, pz + ux * off];
       if (park(x, z) && stands(x, z)) add({ x, z, nx: uz, nz: -ux, kind: PARK }, CROWD[PARK]);
+    }
+  }
+
+  // A car park from its edges, or the cars would stand in the way of the posts and the posts in that of the cars.
+  for (const [k, [ring]] of lots.rings.entries()) {
+    const line = [...ring, ring[0], ring[1]];
+    let turn = 0;
+    for (let i = 2; i < line.length; i += 2) turn += line[i - 2] * line[i + 1] - line[i] * line[i - 1];
+    for (const [px, pz, ux, uz] of along({ id: `lot${k}`, line } as Road, APART.square)) {
+      const [nx, nz] = turn > 0 ? [-uz, ux] : [uz, -ux];
+      const step = INTO.find((d) => stands(px + nx * d, pz + nz * d, lots.open));
+      if (step) add({ x: px + nx * step, z: pz + nz * step, nx, nz, kind: ROAD }, DARK);
     }
   }
 
