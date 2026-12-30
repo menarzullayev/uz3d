@@ -240,6 +240,8 @@ export interface Street {
     seen: (x: number, z: number) => boolean,
     /** The server's cars, once the line is there. */
     theirs?: readonly (Point & { yaw: number })[],
+    /** The picture of the place: the cars are in it, and stand. */
+    still?: boolean,
   ): void;
   /** As the server tells of its cars. */
   cars(): Remote[];
@@ -277,6 +279,7 @@ export function createStreet(
       braking: false,
     };
   };
+  let stands = false;
   const lay = () => {
     const ways = new Map<string, Way>(),
       signals: string[] = [];
@@ -308,8 +311,11 @@ export function createStreet(
       else tiles.delete(key);
       quiet = 0;
     },
-    step(dt, t, player, over, seen, theirs = []) {
-      quiet += dt;
+    step(real, t, player, over, seen, theirs = [], still = false) {
+      // the streets are laid while everything stands too, or cars would pop up when it starts to move
+      quiet += real;
+      stands = still;
+      const dt = still ? 0 : real;
       if (!laid && !over && tiles.size && quiet > 0.5) lay();
       const at = cars.map((c) => pose(c.lane, c.s)),
         // the server's cars are in the way as well as one another
@@ -384,7 +390,8 @@ export function createStreet(
           y: y + rideOf(c.kind as VehicleKey),
           z,
           yaw,
-          speed: c.v,
+          // or its wheels would turn where it stands
+          speed: stands ? 0 : c.v,
           flags: Flag.Lights | (c.braking ? Flag.Brake : 0),
           look: {
             id: c.id,

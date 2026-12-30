@@ -15,18 +15,23 @@ test('the radio starts off, comes on when the first scene ends, and `.` turns it
   });
   const heard: ((x: { phase: string }) => void)[] = [],
     told: boolean[] = [],
-    player = { onFoot: false };
+    player = { onFoot: false },
+    scene = { phase: 'flying' },
+    find = (name: string) => (name === 'scene' ? scene : player);
   let radio!: { on: boolean; toggle(): void };
   carRadio({
     on: (_: string, f: (x: { phase: string }) => void) => heard.push(f),
     emit: (_: string, on: boolean) => told.push(on),
-    find: () => player,
+    find,
     provide: (_: string, service: typeof radio) => (radio = service),
   } as never);
   const press = () => keys[0]({ code: 'Period', target: null });
   assert.equal(radio.on, false);
   heard[0]({ phase: 'flying' });
+  // nothing to turn before one drives
+  press();
   assert.equal(radio.on, false);
+  scene.phase = 'driving';
   heard[0]({ phase: 'driving' });
   assert.equal(radio.on, true);
   press();
@@ -39,7 +44,7 @@ test('the radio starts off, comes on when the first scene ends, and `.` turns it
   carRadio({
     on: (_: string, f: (x: { phase: string }) => void) => heard.push(f),
     emit: () => {},
-    find: () => player,
+    find,
     provide: (_: string, service: typeof radio) => (radio = service),
   } as never);
   heard[1]({ phase: 'driving' });

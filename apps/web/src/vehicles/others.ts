@@ -212,7 +212,8 @@ export function drawOthers(
       const at = standing(r);
       if (!at) continue;
       const { kind, car, width, height } = at;
-      if (!shown) hard.push(at.solidBody);
+      // one past what can be drawn is not there to be run into
+      if (!shown && list.length < MAX_SEEN) hard.push(at.solidBody);
       let wheels = turning.get(r.id);
       if (!wheels) turning.set(r.id, (wheels = { spin: 0, yaw: r.yaw, steer: 0, open: 0 }));
       wheels.spin += (r.speed * dt) / fleet.info[kind].wheelRadius;

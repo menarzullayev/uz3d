@@ -103,6 +103,16 @@ function startPlace(world: World) {
   return best;
 }
 
+/** A car chosen in the menu or with the button, kept for the next time. None is taken before one drives: the first
+ * scene's door, hero and camera are set round the car it has. */
+export const picker =
+  (info: object, phase: () => string, take: (key: VehicleKey) => boolean, keep: (key: VehicleKey) => void) =>
+  (next: VehicleKey) => {
+    if (phase() !== 'driving' || !Object.hasOwn(info, next) || !take(next)) return false;
+    keep(next);
+    return true;
+  };
+
 export async function startDriving(
   ctx: Ctx,
   world: World,
@@ -137,12 +147,14 @@ export async function startDriving(
     kind = next;
     return true;
   };
-  /** A car chosen in the menu or with the button, kept for the next time. */
-  const pick = (next: VehicleKey) => {
-    if (!Object.hasOwn(fleet.info, next) || !take(next)) return false;
-    write(CAR_KEY, next);
-    return true;
-  };
+  /** The first scene still has the car: nobody drives it, and its motor waits for the hero to get in. */
+  const phaseNow = () => ctx.find('scene')?.phase ?? 'driving';
+  const pick = picker(
+    fleet.info,
+    phaseNow,
+    (next) => take(next),
+    (next) => write(CAR_KEY, next),
+  );
   ctx.provide('garage', {
     list: () => fleet.kinds.map((k) => ({ key: k as VehicleKey, name: fleet.info[k].name })),
     current: () => kind,
@@ -284,8 +296,6 @@ export async function startDriving(
   const flick = (lamp: string | undefined) => {
     if (!player.onFoot && phaseNow() === 'driving') lamps = flickLamps(lamps, lamp);
   };
-  /** The first scene still has the car: nobody drives it, and its motor waits for the hero to get in. */
-  const phaseNow = () => ctx.find('scene')?.phase ?? 'driving';
   const nextView = () => {
     view = (view + 1) % (offered ? 3 : 2);
   };

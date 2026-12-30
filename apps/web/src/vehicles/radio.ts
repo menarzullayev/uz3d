@@ -25,7 +25,8 @@ export function carRadio(ctx: Ctx) {
     ctx.emit('radio:change', on);
   };
   const toggle = () => {
-    if (ctx.find('player')?.onFoot) return;
+    // before one drives there is nothing to turn: it comes on at `driving`
+    if ((ctx.find('scene')?.phase ?? 'driving') !== 'driving' || ctx.find('player')?.onFoot) return;
     write(KEY, on ? '0' : '1');
     set(!on);
   };

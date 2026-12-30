@@ -57,6 +57,7 @@ export function sceneStreet(ctx: Ctx, fleet: Fleet) {
         over,
         seen,
         theirs.filter((r) => r.look.kind !== 'walker' && !(r.flags & Flag.OnFoot)),
+        ctx.find('scene')?.phase === 'still',
       );
     },
   };
