@@ -10,7 +10,8 @@ import { frame, hourOf, isPlace, PLACES, type PlaceName } from './places.ts';
  * `still`: the picture of the place, while the city loads. `living`: the same frame, drawn live. `asking`: a card lies over
  * it. `boarding`: the hero gets into the car. `flying`: the camera goes to its place behind the car, the hour to the
  * city's. `driving`: the scene is over, or there was none; also when somebody else took the camera in the middle of it.
- * core tells `living`, `flying` and `driving`, the page (src/ui) `asking` and `boarding`; with `?debug` a press boards.
+ * core tells `living`, `flying` and `driving`, the page (src/ui) is to tell `asking` and `boarding`; with `?debug` a press
+ * boards.
  */
 export type Phase = 'still' | 'living' | 'asking' | 'boarding' | 'flying' | 'driving';
 /** Seconds the hero has to get in, and the camera to fly. */
@@ -59,7 +60,7 @@ const { smootherstep } = THREE.MathUtils;
 
 const scene: Feature = {
   name: 'scene',
-  after: ['vehicles'],
+  after: ['net'], // the cars hear of the place and then ask for the line
   start(ctx) {
     const asked = ctx.params.get('scene');
     const name = isPlace(asked) ? asked : undefined;

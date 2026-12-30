@@ -77,6 +77,11 @@ function started(address: string) {
   return { ctx, camera, director, told, placed, listening, press, run };
 }
 
+test('the car is put at the place once there is a line, and nothing that comes late is waited for', () => {
+  // The listeners of `net:place` ask for the line; `startAll` refuses to start a game that waits for a late feature.
+  assert.deepEqual(scene.after, ['net']);
+});
+
 test('a visit without a scene is left alone', () => {
   for (const address of ['', '?scene=nowhere']) {
     const s = started(address);
