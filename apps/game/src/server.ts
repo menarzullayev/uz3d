@@ -301,7 +301,7 @@ export async function startServer(o: Options) {
     for (const f of features) {
       if (f.spawn)
         await hook(f.name, async () => {
-          spawn = (await f.spawn?.(known)) ?? spawn;
+          spawn = (await f.spawn?.(known, m.scene)) ?? spawn;
         });
     }
     if ((c.state as Client['state']) === 'closed') return;

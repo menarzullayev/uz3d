@@ -23,6 +23,8 @@ export function createArrival(ctx: Ctx, wait: HTMLElement, pause = { word: WORD,
     told();
     const from = ctx.find('player')?.position;
     if (!open || !from || Math.hypot(x - from.x, z - from.z) < FAR) return;
+    // The first scene has its own way to hide a change of place (src/ui): no loading screen in the middle of it.
+    if ((ctx.find('scene')?.phase ?? 'driving') !== 'driving') return;
     const mine = ++turn;
     wait.querySelector('progress')?.removeAttribute('value'); // how much is to come is not known here
     wait.hidden = false;

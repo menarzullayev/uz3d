@@ -1098,13 +1098,14 @@ def main():
         clips[name] = dict(start=len(rows) + start, frames=frames, speed=v)
     rows += their_rows
     # Three texels of RGBA half floats per bone: the three rows of its 3x4 matrix.
-    assert len(rows) <= 2 * 4096, f'{len(rows)} animation rows do not fit a texture every phone can read'
+    assert len(rows) <= 2 * 4095, f'{len(rows)} animation rows do not fit a texture every phone can read'
     atlas.save(assets / 'atlas.png')
 
     def written(name, meshes, rows, clips, fps, scale):
         path, picture = out / f'{name}.glb', out / f'{name}.ktx2'
-        # A phone reads at most 4096 lines: past that two frames lie side by side (crowd.ts boneAt).
-        abreast = 1 if len(rows) <= 4096 else 2
+        # A phone reads at most 4096 lines, one of them the game's own (crowd.ts posed): past that two frames lie side by
+        # side (boneAt).
+        abreast = 1 if len(rows) <= 4095 else 2
         rows = rows + rows[-1:] * (-len(rows) % abreast)
         extras = dict(version=1, fps=fps, bones=len(BONES), width=64 * abreast, rows=len(rows) // abreast, clips=clips)
         write_glb(path, meshes, texels(rows), extras)

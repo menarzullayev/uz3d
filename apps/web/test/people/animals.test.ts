@@ -120,6 +120,29 @@ test('the meshes hold those near the camera; birds roost at night', () => {
   assert.deepEqual(all(), [0, 0, 0, 0]);
 });
 
+test('those that another moves are drawn where they are put, no more than there is room for', () => {
+  const scene = new THREE.Scene();
+  const land = { version: 1, around: () => ({ roads: [], homes: [], outlines: [], trunks: [] }), floor: () => 2 };
+  const led = Array.from({ length: 30 }, (_, i) => ({
+    ...animal({ key: `led ${i}`, kind: 'pigeon', x: 0, z: 0, dx: 0, dz: 1 }),
+    x: i,
+    up: 5,
+  }));
+  const camera = { position: new THREE.Vector3(0, 2, 0) };
+  const material = () => new THREE.MeshLambertMaterial({ vertexColors: true });
+  // Somebody stands right by: birds of their own would fly off.
+  const movers = () => [walker(3, 0)];
+  const animals = startAnimals(scene, land, camera, { tier: 'low', hour: () => 12, material, movers, led });
+  animals.update(0.1);
+  const mesh = scene.getObjectByName('pigeon') as THREE.InstancedMesh;
+  assert.equal(mesh.count, 24);
+  const at = new THREE.Vector3().setFromMatrixPosition(
+    new THREE.Matrix4().fromArray(mesh.instanceMatrix.array, 3 * 16),
+  );
+  assert.deepEqual(at.toArray(), [3, 7, 0]);
+  assert.ok(led.every((a, i) => a.x === i && a.state === 'rest'));
+});
+
 const triangles = (g: THREE.BufferGeometry) => (g.index ?? g.getAttribute('position')).count / 3;
 
 test('each shape has the parts its shader moves; the beasts stand on the ground and face forward', () => {
