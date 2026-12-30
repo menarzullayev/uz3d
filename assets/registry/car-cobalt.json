@@ -8,25 +8,25 @@
     "low": [
       {
         "path": "cars/hero-low-cobalt-2.glb",
-        "bytes": 205460,
-        "sha256": "5fdc6f70018658ce293d68847da09b7076643396b294f0347a8055179b325b4b",
-        "triangles": 18047
+        "bytes": 207344,
+        "sha256": "9d52067cd81b111f4276404c5d099a51f1f88813621514e2073ccaddd7ef0ac6",
+        "triangles": 17900
       }
     ],
     "mid": [
       {
         "path": "cars/hero-high-cobalt-2.glb",
-        "bytes": 610840,
-        "sha256": "0d85e38df0f844cf84399b57ce12ff2f74582afdc57fc72f34ec1088021376cf",
-        "triangles": 61170
+        "bytes": 607624,
+        "sha256": "d2556586e451e4e585490b8d58f99d5d29e8b95e7158272f446b5d06b7f2fcc3",
+        "triangles": 59997
       }
     ],
     "high": [
       {
         "path": "cars/hero-high-cobalt-2.glb",
-        "bytes": 610840,
-        "sha256": "0d85e38df0f844cf84399b57ce12ff2f74582afdc57fc72f34ec1088021376cf",
-        "triangles": 61170
+        "bytes": 607624,
+        "sha256": "d2556586e451e4e585490b8d58f99d5d29e8b95e7158272f446b5d06b7f2fcc3",
+        "triangles": 59997
       }
     ]
   },

@@ -148,7 +148,7 @@ test('a rear lamp lens is cut into the stop lamp, a white strip and the indicato
     );
 });
 
-test('a car with a door keeps it apart, marked in the hero levels, over a cabin to be seen into', async (t) => {
+test('a car with a door keeps it apart, marked in the hero levels, over walls to be seen into', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uz3d-door-'));
   t.after(() => fs.rmSync(dir, { recursive: true }));
   const glb = await file(dir, [
@@ -166,13 +166,15 @@ test('a car with a door keeps it apart, marked in the hero levels, over a cabin 
   const spec = {
     size: [4, 1.84, 1.4],
     material: { body: 'paint', door: 'paint', door_window: 'glass', seat: 'black' },
-    door: { node: 'door', cabin: '^seat' },
+    door: { node: 'door' },
   };
   const { open } = await model(glb, spec);
-  assert.ok(open.door.I.length && open.cabin.I.length && open.body.I.length);
+  assert.ok(open.door.I.length && open.lining.I.length && open.body.I.length);
   const [x, front] = open.hinge,
     [, height, rear] = open.handle;
   assert.ok(x > 0.8 && front > rear + 0.5, `hinge ${open.hinge} handle ${open.handle}`);
+  const widest = Math.max(...[...open.lining.I].map((v) => Math.abs(open.lining.P[3 * v])));
+  assert.ok(widest <= x - 0.1, `the walls stand inside the narrowing sides: ${widest}`);
   assert.ok(height < 0.95 && height > 0.5, `handle below the window: ${height}`);
   const want = { near: 400, wheel: 80, mid: 200, far: 60, heroes: [2000] },
     got = await levels(glb, 'car', spec, want),
@@ -180,5 +182,5 @@ test('a car with a door keeps it apart, marked in the hero levels, over a cabin 
   assert.ok(marks(got.heroes[0].body) > 0, 'the hero marks its door');
   assert.equal(marks(got.near.body), 0, 'a street car does not');
   assert.deepEqual(got.door, { hinge: open.hinge, handle: open.handle });
-  await assert.rejects(model(glb, { ...spec, door: { node: 'none', cabin: '^seat' } }), /no door or cabin/);
+  await assert.rejects(model(glb, { ...spec, door: { node: 'none' } }), /no door/);
 });

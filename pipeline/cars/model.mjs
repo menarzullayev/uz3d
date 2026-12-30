@@ -917,10 +917,10 @@ function gather(list) {
   return { P, N, C, S, I, owner, ni };
 }
 /**
- * Pieces as they are, unlit by any view: each triangle turned the way its normals point, the colour times `dark`. For
- * what is seen only when a door is open, where the views of `bake` would find little and turn it the wrong way.
+ * Pieces as they are, unlit by any view: each triangle turned the way its normals point. For what is seen only when a
+ * door is open, where the views of `bake` would find little and turn it the wrong way.
  */
-export function join(list, dark = 1) {
+export function join(list) {
   const { P, N, C, S, I } = gather(list);
   for (let i = 0; i < I.length; i += 3) {
     const [a, b, c] = [3 * I[i], 3 * I[i + 1], 3 * I[i + 2]],
@@ -933,7 +933,7 @@ export function join(list, dark = 1) {
   return {
     P: Float32Array.from(P),
     N: Float32Array.from(N),
-    C: Uint8Array.from(C, (q, i) => (i % 4 === 3 ? q : Math.round(q * dark))),
+    C: Uint8Array.from(C),
     S: Uint8Array.from(S),
     I,
   };
@@ -994,7 +994,8 @@ function hingeOf(pieces) {
  * sky would show where its floor, far side and roof are. The windows above the sill stay open.
  */
 function lining({ floor, sill, hinge: [x, front] }, height) {
-  const w = x - 0.03,
+  // inside the narrowest of the sides, at the window sill: a car narrows upwards, and a wall wider would show through
+  const w = x - 0.12,
     rear = -1.15,
     wall = (...q) => box('black', ...q, [52, 48, 45]);
   return [
@@ -1605,18 +1606,20 @@ export async function model(file, spec) {
   }
   const mesh = bake(body, 44, 1000, 0.012),
     wheels = {};
-  // The player's own car alone opens its driver's door: then the cabin of the original is kept to be seen through it.
+  // The player's own car alone opens its driver's door: the door is kept apart, over walls to be seen into.
   let open;
   if (spec.door) {
-    const cabin = new RegExp(spec.door.cabin),
-      own = body.filter((c) => c.part.node?.startsWith(spec.door.node)),
-      inside = body.filter((c) => !own.includes(c) && cabin.test(c.part.node ?? '')),
-      rest = body.filter((c) => !own.includes(c) && !inside.includes(c));
-    if (!own.length || !inside.length) throw new Error(`no door or cabin: ${own.length} and ${inside.length} pieces`);
+    const own = body.filter((c) => c.part.node?.startsWith(spec.door.node));
+    if (!own.length) throw new Error(`no door: ${spec.door.node}`);
     const door = hingeOf(own);
     open = {
-      body: bake(rest, 44, 1000, 0.012),
-      cabin: join([...inside, ...lining(door, size[2])]),
+      body: bake(
+        body.filter((c) => !own.includes(c)),
+        44,
+        1000,
+        0.012,
+      ),
+      lining: join(lining(door, size[2])),
       door: join(own),
       ...door,
     };
@@ -1682,9 +1685,7 @@ if (!isMainThread && workerData?.want) {
       const small = n > 30000 ? 0 : 0.012,
         part = (m, share) => reduce(m, Math.round(n * share), small);
       return {
-        body: open
-          ? merge([[part(open.body, 0.56)], [part(open.cabin, 0.1)], [marked(part(open.door, 0.08))]])
-          : part(mesh, 0.72),
+        body: open ? merge([[part(open.body, 0.62)], [open.lining], [marked(part(open.door, 0.1))]]) : part(mesh, 0.72),
         wheels: wheels(Math.round(n * 0.07), 0),
       };
     }),
