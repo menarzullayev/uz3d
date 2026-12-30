@@ -13,7 +13,7 @@ import { openOnce } from './open.ts';
 import { phoneStore } from './phone.ts';
 import { startRacing } from './racing.ts';
 import { createReel, type Moment, mayShow, SHORT, span } from './reel.ts';
-import { holdFrame } from './scene-hold.ts';
+import { holdFrame, whenStands } from './scene-hold.ts';
 import { showScenePage } from './scene-page.ts';
 import { SIGHT } from './scene-sights.ts';
 import {
@@ -157,9 +157,9 @@ else if (document.getElementById?.('front') && opensAtStart(location.search, rea
 }
 
 /** The tiles of src/light, where there are any, over the page while a late city comes. */
-function curtain(to: 'shut' | 'open'): void {
+function curtain(to: 'shut' | 'open'): Promise<unknown> | undefined {
   const tiles = game?.find('tiles' as never) as Record<'shut' | 'open', () => Promise<unknown>> | undefined;
-  void tiles?.[to]().catch(() => {});
+  return tiles?.[to]().catch(() => {});
 }
 
 /** The camera stays the picture's while the picture goes (scene-hold.ts). Returns what says that it has begun to. */
@@ -176,21 +176,6 @@ function hold(ctx: Ctx, name: PlaceName): () => void {
   return held.release;
 }
 
-/** Calls `then` once the place's sight is drawn and files have stopped coming, or after a while all the same. */
-function whenStands(ctx: Ctx, name: PlaceName, then: () => void): void {
-  const since = performance.now();
-  let last = since;
-  const files = new PerformanceObserver(() => (last = performance.now()));
-  files.observe({ type: 'resource' });
-  const look = () => {
-    const now = performance.now();
-    const there = ctx.stage.scene.getObjectByName(SIGHT[name]) && now - last > 1200;
-    if (!there && now - since < 15_000) return void setTimeout(look, 200);
-    files.disconnect();
-    then();
-  };
-  setTimeout(look, 200);
-}
 const menuOpen = () => document.querySelector<HTMLDialogElement>('#front')?.open === true;
 /** Seconds to the next note of when the player was last here. */
 let stamp = 0;
@@ -274,11 +259,16 @@ const ui: Feature = {
       ctx.on('scene:phase', ({ phase }) => {
         page.phase(phase);
         // the hero stands by the car and the camera sets off: now the picture may give way
-        if (phase === 'living')
-          whenStands(ctx, place!, () => {
+        if (phase !== 'living') return;
+        const { car } = SCENE_PLACES[place!];
+        whenStands(
+          () => ctx.stage.scene.getObjectByName(SIGHT[place!]),
+          ctx.find('world')?.settled?.(car.x, car.z),
+          () => {
             release?.();
             page.live();
-          });
+          },
+        );
       });
       ctx.on('ready', () => {
         started(ctx.find('account'));

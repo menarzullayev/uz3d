@@ -28,6 +28,11 @@ export async function declare(account: Account | undefined, born: string): Promi
   // nobody here yet, not even a guest, before the game line opens: the date makes one (net/account.ts)
   const r = await account?.declareAge(born);
   if (r?.ok) return judge(r.me);
+  // given already, in another tab or by a call whose answer was lost: what is kept decides
+  if (r?.why === 'age-given') {
+    const kept = await account?.me();
+    if (kept?.declared) return judge(kept);
+  }
   // With the service away nothing can be kept: a grown one plays as on any visit without it, and the server's own door
   // asks once it is back.
   if (years(born) >= 18) return r && (me || r.why !== 'failed') ? r.why : 'in';

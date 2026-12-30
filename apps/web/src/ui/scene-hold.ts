@@ -37,3 +37,29 @@ export function holdFrame(place: Place, ground: () => number, now = () => perfor
     },
   };
 }
+
+/** Frames drawn of the sight on its ground before the picture goes, and how long it waits for them at most, ms. */
+const [FRAMES, PATIENCE] = [4, 15_000];
+
+/**
+ * Calls `then` once the place's sight is in the city, the ground round the car is there (`world.settled`) and a few
+ * frames are drawn of them; after a while all the same. The files of the far city, still coming, are not waited for.
+ */
+export function whenStands(
+  sight: () => unknown,
+  ground: PromiseLike<unknown> | undefined,
+  then: () => void,
+  frame: (look: () => void) => unknown = requestAnimationFrame,
+  now = () => performance.now(),
+): void {
+  let [grounded, frames] = [false, 0];
+  const there = () => (grounded = true);
+  void Promise.resolve(ground).then(there, there);
+  const since = now();
+  const look = () => {
+    frames = grounded && sight() ? frames + 1 : 0;
+    if (frames < FRAMES && now() - since < PATIENCE) return void frame(look);
+    then();
+  };
+  frame(look);
+}

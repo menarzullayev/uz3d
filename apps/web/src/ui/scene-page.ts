@@ -35,7 +35,7 @@ export interface PageParts {
   /** Draws the card that asks the age into `box` and calls `enter` for who may go in. Without it nothing is asked. */
   card?(box: HTMLElement, enter: () => void): unknown;
   /** The tiles that hide a city which is not there yet when one has gone in. */
-  curtain?: { shut(): void; open(): void };
+  curtain?: { shut(): unknown; open(): unknown };
   /** Called once, as one goes in. */
   entered(): void;
 }
@@ -73,6 +73,8 @@ export function showScenePage(lang: Lang, o: PageParts) {
     next = 'boarding';
     box.hidden = true;
     welcome.hidden = false;
+    // the card's fields have left the screen with the focus in them
+    play.focus();
     // the city is still coming: the page says so where one has just pressed
     if (!live) {
       play.textContent = t('load.wait');
@@ -150,11 +152,12 @@ export function showScenePage(lang: Lang, o: PageParts) {
     },
     /** The live frame stands under the picture: the picture gives way to it. */
     live() {
-      const waited = waiting();
+      // one who waited behind the tiles gets in once they have parted, or the door would open unseen
+      const parting = waiting() ? o.curtain?.open() : undefined;
       live = true;
       dialog.classList.add('is-live');
-      if (waited) o.curtain?.open();
-      step();
+      if (parting) void Promise.resolve(parting).finally(step);
+      else step();
     },
     phase(phase: Phase) {
       if (phase !== 'boarding' && phase !== 'flying' && phase !== 'driving') return;

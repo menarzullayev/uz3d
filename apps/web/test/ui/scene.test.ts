@@ -9,7 +9,7 @@ import type { Phase } from '../../src/scene/index.ts';
 import { frame, PLACES } from '../../src/scene/places.ts';
 import { bornOn } from '../../src/ui/my-data.ts';
 import { declare, known } from '../../src/ui/scene-age.ts';
-import { FADE, GLIDE, holdFrame } from '../../src/ui/scene-hold.ts';
+import { FADE, GLIDE, holdFrame, whenStands } from '../../src/ui/scene-hold.ts';
 import { news, type PageParts, showScenePage } from '../../src/ui/scene-page.ts';
 import { SIGHT } from '../../src/ui/scene-sights.ts';
 import { ADULT_KEY, YOUNG_KEY } from '../../src/ui/settings.ts';
@@ -106,26 +106,6 @@ test('who has no session yet is made a guest by the date', async () => {
   assert.equal(await declare(newcomer.account, yearsAgo(30)), 'in');
   assert.deepEqual(newcomer.asked, [yearsAgo(30)]);
   assert.equal(kept.get(ADULT_KEY), '1');
-});
-
-test('with the service away a young one still does not go in', async () => {
-  assert.equal(await declare(service(undefined).account, yearsAgo(16)), 'teen');
-  assert.ok(kept.has(YOUNG_KEY));
-  kept.clear();
-  assert.equal(await declare(service(undefined).account, yearsAgo(30)), 'in');
-  assert.equal(kept.has(ADULT_KEY), false, 'nothing is known for good: the date was not kept');
-});
-
-test('a young date that could not be saved still counts: another date is no way in', async () => {
-  assert.equal(await declare(service(me()).account, yearsAgo(16)), 'teen');
-  assert.equal(await declare(service(undefined).account, yearsAgo(30)), 'in');
-  assert.equal(await known(service(me()).account), 'teen', 'the card says so before anything is typed');
-});
-
-test('a young one on a device where a grown one played is asked again', async () => {
-  kept.set(ADULT_KEY, '1');
-  await known(service(me({ declared: true })).account);
-  assert.equal(kept.get(ADULT_KEY), '');
 });
 
 test('with the service away a young one still does not go in', async () => {
@@ -373,4 +353,100 @@ test('a lift of the frame, as on a phone held upright, comes only with the glide
   assert.equal(held.apply(camera), false);
   assert.equal(camera.projectionMatrix.elements[9], lifted);
   assert.equal(camera.view!.offsetY, 101, 'the stage’s own figure is left');
+});
+
+test('the picture goes once the sight and its ground are drawn, whatever is still coming', async () => {
+  const frames: (() => void)[] = [];
+  const draw = (n: number) => {
+    for (let i = 0; i < n; i++) frames.shift()?.();
+  };
+  let [sight, stood, at] = [true, 0, 0];
+  let there = () => {};
+  const ground = new Promise<void>((done) => (there = done));
+  const stand = () =>
+    whenStands(
+      () => sight,
+      ground,
+      () => stood++,
+      (look) => frames.push(look),
+      () => at,
+    );
+  stand();
+  draw(10);
+  assert.equal(stood, 0, 'no ground yet');
+  there();
+  await ground;
+  sight = false;
+  draw(10);
+  assert.equal(stood, 0, 'no sight yet');
+  sight = true;
+  draw(3);
+  assert.equal(stood, 0, 'a few frames of them first');
+  draw(1);
+  assert.equal(stood, 1);
+  sight = false;
+  stand();
+  at = 15_000;
+  draw(1);
+  assert.equal(stood, 2, 'and it does not stay for ever');
+});
+
+test('one who waited behind the tiles gets in once they have parted', async () => {
+  let part = () => {};
+  const curtain = { shut: () => {}, open: () => new Promise<void>((done) => (part = done)) };
+  const p = page({ card: undefined, curtain });
+  p.scene.start(p.game);
+  p.get('scene-play').click();
+  p.scene.live();
+  await new Promise(setImmediate);
+  assert.deepEqual(p.said, [], 'the door does not open behind the tiles');
+  part();
+  await new Promise(setImmediate);
+  assert.deepEqual(p.said, ['boarding']);
+});
+
+test('a date given already is judged by what is kept', async () => {
+  let given = false;
+  const account = {
+    me: async () => me(given ? { declared: true, age: 'adult' } : {}),
+    declareAge: async () => {
+      given = true;
+      return { ok: false, why: 'age-given' };
+    },
+  } as unknown as Account;
+  assert.equal(await declare(account, yearsAgo(30)), 'in');
+});
+
+test('a game script that does not come is said on the button, which loads again', () => {
+  const boot = readFileSync(new URL('../../public/landing/boot.js', import.meta.url), 'utf8');
+  const heard: Record<string, (e: unknown) => void> = {};
+  const play = { textContent: 'Öynaş', onclick: undefined as (() => void) | undefined };
+  let reloaded = 0;
+  new Function('location', 'document', 'addEventListener', boot)(
+    { search: '?scene=tower', reload: () => reloaded++ },
+    {
+      documentElement: { dataset: {} },
+      readyState: 'complete',
+      getElementById: (id: string) => (id === 'scene-play' ? play : { dataset: { failed: 'not loaded' } }),
+    },
+    (kind: string, hears: (e: unknown) => void) => (heard[kind] = hears),
+  );
+  heard.error!({ target: { tagName: 'IMG' } });
+  assert.equal(play.textContent, 'Öynaş');
+  heard.error!({ target: { tagName: 'SCRIPT' } });
+  assert.equal(play.textContent, 'not loaded');
+  play.onclick!();
+  assert.equal(reloaded, 1);
+});
+
+test('when the card closes the focus is on the button, not lost with the fields', () => {
+  const p = page();
+  p.scene.start(p.game);
+  p.get('scene-play').click();
+  p.scene.live();
+  p.get('scene-card')
+    .appendChild(p.view.document.createElement('select') as unknown as HTMLElement)
+    .focus();
+  p.enter();
+  assert.equal(p.view.document.activeElement as unknown, p.get('scene-play'));
 });
