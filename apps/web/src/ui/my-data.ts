@@ -27,6 +27,15 @@ export function saveFile(data: unknown): void {
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 
+/** The date of birth as the service takes it; undefined for a half-filled one, or a day that has not been. */
+export function bornOn(day: string, month: string, year: string, today = new Date()): string | undefined {
+  const [d, m, y] = [Number(day), Number(month), Number(year)];
+  const at = new Date(y, m - 1, d);
+  // a date rolls over into the next month: 31 February would be taken for 3 March
+  if (!d || !m || y < 1900 || at > today || at.getMonth() !== m - 1 || at.getDate() !== d) return;
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
 /** Whole years since a YYYY-MM-DD date of birth. */
 export function years(born: string, today = new Date()): number {
   const [y, m, d] = born.split('-').map(Number);

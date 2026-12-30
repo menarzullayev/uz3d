@@ -8,6 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="apple-touch-icon" href="/icon-180.png">
   <link rel="manifest" href="/manifest.webmanifest">
+  <script src="/landing/boot.js"></script>
   <meta property="og:type" content="website">
   <meta property="og:url" content="%VITE_SITE%/">
   <meta property="og:title" content="UzLife">
@@ -19,6 +20,7 @@
   <link rel="stylesheet" href="/src/ui/hud.css">
   <link rel="stylesheet" href="/src/film/film.css">
   <link rel="stylesheet" href="/src/ui/landing.css">
+  <link rel="stylesheet" href="/src/ui/scene.css">
 </head>
 <body>
   <canvas id="view"></canvas>
@@ -129,6 +131,16 @@
         <div id="front-lang"></div>
       </details>
     </div>
+  </dialog>
+  <dialog id="scene" class="uz" aria-labelledby="scene-name">
+    <nav aria-label="Til" data-i18n-label="menu.language"></nav>
+    <div id="scene-welcome">
+      <h1 id="scene-name" data-i18n="app.name">UzLife</h1>
+      <p data-i18n="app.tagline">Brauzerdagi jonli Toşkent</p>
+      <p id="scene-news" hidden></p>
+      <button type="button" id="scene-play" class="uz-btn uz-btn--primary" data-i18n="front.play">Öynaş</button>
+    </div>
+    <div id="scene-card" hidden></div>
   </dialog>
   <section id="race" class="uz" aria-labelledby="race-name" hidden>
     <h2 id="race-name" data-i18n="race.title">Poygalar</h2>

@@ -2,6 +2,7 @@
 import { detectLang, HTML_LANG, isKey, isLang, type Key, type Lang, type Params, translate } from '@uz3d/i18n';
 import type { Ctx, Feature } from '../engine/feature.ts';
 import type { Account } from '../net/account.ts';
+import { type PlaceName, PLACES as SCENE_PLACES } from '../scene/places.ts';
 import { isMine } from '../vehicles/cars.ts';
 import { createDaily } from './daily.ts';
 import { opensAtStart, PAID_KEY, PLAYED_KEY, showFront, showroom } from './front.ts';
@@ -12,6 +13,10 @@ import { openOnce } from './open.ts';
 import { phoneStore } from './phone.ts';
 import { startRacing } from './racing.ts';
 import { createReel, type Moment, mayShow, SHORT, span } from './reel.ts';
+import { ADULT_KEY } from './scene-age.ts';
+import { holdFrame } from './scene-hold.ts';
+import { showScenePage } from './scene-page.ts';
+import { SIGHT } from './scene-sights.ts';
 import { LANG_KEY, read, SHAKE_KEY, setShake, TIER_KEY, withTier, write } from './settings.ts';
 import { createShowNote } from './show-note.ts';
 import { notices } from './stopped.ts';
@@ -110,10 +115,65 @@ const enter = () => {
   entered = true;
   if (built) game?.emit('film:open', undefined);
 };
+// The first scene's page, where public/landing/boot.js says there is one (`?scene=`).
+const place = document.documentElement.dataset?.scene as PlaceName | undefined;
+let scenePage: ReturnType<typeof showScenePage> | undefined;
+/** The account service, once the game has started: the age card waits for it. */
+let started: (account: Account | undefined) => void = () => {};
+function firstScene(): void {
+  const account = new Promise<Account | undefined>((resolve) => (started = resolve));
+  // nobody is asked where there is no service to keep the date, nor a second time on this device
+  const asks = import.meta.env.VITE_API_URL && !read(ADULT_KEY);
+  scenePage = showScenePage(lang, {
+    played: Number(read(PLAYED_KEY)) || 0,
+    now: Date.now(),
+    pressed: 'pressed' in document.documentElement.dataset,
+    card: asks
+      ? (box, go) =>
+          void import('./scene-card.tsx').then(
+            (m) => m.drawSceneCard(box, { lang, account, enter: go }),
+            // the card could not be fetched: the server's own door still asks
+            go,
+          )
+      : undefined,
+    entered: () => write(LANDED_KEY, '1'),
+  });
+}
 // At once, before the city, which loads behind it: the newcomer's page once, the menu after that.
 // (`?.`: a test imports this file with a page of a few elements.)
-if (document.getElementById?.('front') && opensAtStart(location.search, read(PLAYED_KEY), Date.now())) {
+if (place) firstScene();
+else if (document.getElementById?.('front') && opensAtStart(location.search, read(PLAYED_KEY), Date.now())) {
   if (!isNewcomer(read, PAID_KEY, PLAYED_KEY, LANDED_KEY) || !showLanding(enter)) front();
+}
+
+/** The camera stays the picture's while the picture goes (scene-hold.ts). Returns what says that it has begun to. */
+function hold(ctx: Ctx, name: PlaceName): () => void {
+  const { car } = SCENE_PLACES[name];
+  const held = holdFrame(SCENE_PLACES[name], () => ctx.find('ground')?.(car.x, car.z) ?? 0);
+  const scene = ctx.stage.scene;
+  const before = scene.onBeforeRender;
+  let holding = true;
+  scene.onBeforeRender = function (...drawn) {
+    if (holding && drawn[2] === ctx.stage.camera) holding = held.apply(ctx.stage.camera);
+    before.apply(this, drawn);
+  };
+  return held.release;
+}
+
+/** Calls `then` once the place's sight is drawn and files have stopped coming, or after a while all the same. */
+function whenStands(ctx: Ctx, name: PlaceName, then: () => void): void {
+  const since = performance.now();
+  let last = since;
+  const files = new PerformanceObserver(() => (last = performance.now()));
+  files.observe({ type: 'resource' });
+  const look = () => {
+    const now = performance.now();
+    const there = ctx.stage.scene.getObjectByName(SIGHT[name]) && now - last > 1200;
+    if (!there && now - since < 15_000) return void setTimeout(look, 200);
+    files.disconnect();
+    then();
+  };
+  setTimeout(look, 200);
 }
 const menuOpen = () => document.querySelector<HTMLDialogElement>('#front')?.open === true;
 /** Seconds to the next note of when the player was last here. */
@@ -192,6 +252,19 @@ const ui: Feature = {
     if (note) showNote = createShowNote(note, (minutes) => translate(lang, 'show.fireworks.soon', { minutes }));
     hud = startHud(ctx, lang, { report: (who) => near(who), age: () => account(), recall: met.find });
     racing = startRacing(ctx, lang);
+    const page = scenePage;
+    if (page) {
+      ctx.on('scene:phase', ({ phase }) => page.phase(phase));
+      ctx.on('ready', () => {
+        started(ctx.find('account'));
+        page.start(ctx.use('scene'));
+        const release = hold(ctx, place!);
+        whenStands(ctx, place!, () => {
+          release();
+          page.live();
+        });
+      });
+    }
     // fetched while it still exists: after a release the server may no longer have this build's files
     ctx.on('ready', () => {
       built = true;
@@ -354,7 +427,8 @@ const ui: Feature = {
     addEventListener('keydown', (e) => {
       // keys typed inside a window never get here, so Escape in the menu only closes it; in the opening film it only
       // goes past the film
-      if (e.code === 'Escape' && !e.repeat && !document.querySelector('dialog[open], .film')) {
+      const scene = ctx.find('scene')?.phase ?? 'driving';
+      if (e.code === 'Escape' && !e.repeat && scene === 'driving' && !document.querySelector('dialog[open], .film')) {
         e.preventDefault(); // or the same press closes the window it opens
         menu();
       }
@@ -364,9 +438,11 @@ const ui: Feature = {
     clipFrame(ctx, dt);
     // told only to somebody who is in the game, and who has not switched the fireworks off
     const paged =
-      menuOpen() || document.querySelector('#landing[open]') !== null || ctx.find('director')?.busy === true;
+      menuOpen() ||
+      document.querySelector('#landing[open], #scene[open]') !== null ||
+      ctx.find('director')?.busy === true;
     showNote?.(dt, ctx.use('now'), !paged && ctx.find('fx')?.on('fireworks') === true);
-    if ((stamp -= dt) <= 0 && !menuOpen() && !document.querySelector('#landing[open]')) {
+    if ((stamp -= dt) <= 0 && !menuOpen() && !document.querySelector('#landing[open], #scene[open]')) {
       stamp = 10;
       write(PLAYED_KEY, String(Date.now()));
     }
@@ -377,7 +453,11 @@ const ui: Feature = {
     if (link) {
       if (!hearing) {
         hearing = true;
-        link.on('error', (m) => stopped.refused(m.code));
+        link.on('error', (m) => {
+          // the first scene's card asks the age itself: the door comes only after the scene, to whoever it still refuses
+          if (m.code !== 'adults-only' || (ctx.find('scene')?.phase ?? 'driving') === 'driving')
+            stopped.refused(m.code);
+        });
       }
       stopped.state(link.state);
     }

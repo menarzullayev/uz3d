@@ -1,0 +1,198 @@
+/* The first scene's page (scene-page.ts): the picture of the place, which gives way to the live frame; the name and one
+   button low, where a thumb is; the card with the date of birth. Colours and type are the game's (theme.css). */
+#scene {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 72px max(20px, 5vw) max(24px, env(safe-area-inset-bottom));
+  border: 0;
+  overflow: hidden auto;
+  background: transparent;
+  color: var(--uz-on);
+  font: 400 1rem / 1.5 var(--uz-text);
+}
+
+/* on the screen before the game's script has opened it (public/landing/boot.js): `z-index` over the loading screen */
+#scene[open],
+html[data-scene] #scene {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  z-index: 10;
+}
+
+#scene::backdrop {
+  background: transparent;
+}
+
+/* The picture covers the window as the live camera's frame does, wherever the window is narrower than the picture:
+   test/ui/scene-shots.mjs takes it at those shapes. */
+#scene::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  background: #b59a9c center / cover no-repeat;
+  transition: opacity 1.2s ease;
+}
+
+html[data-scene="tower"] #scene::before {
+  background-image: url(/landing/scene-tower-wide.webp);
+}
+
+html[data-scene="temur"] #scene::before {
+  background-image: url(/landing/scene-temur-wide.webp);
+}
+
+html[data-scene="chorsu"] #scene::before {
+  background-image: url(/landing/scene-chorsu-wide.webp);
+}
+
+@media (max-aspect-ratio: 3 / 5) {
+  html[data-scene="tower"] #scene::before {
+    background-image: url(/landing/scene-tower-tall.webp);
+  }
+
+  html[data-scene="temur"] #scene::before {
+    background-image: url(/landing/scene-temur-tall.webp);
+  }
+
+  html[data-scene="chorsu"] #scene::before {
+    background-image: url(/landing/scene-chorsu-tall.webp);
+  }
+}
+
+/* the words stand on the road; this stays over the live frame too, so that nothing jumps */
+#scene::after {
+  content: "";
+  position: fixed;
+  inset: 50% 0 0;
+  z-index: -1;
+  background: linear-gradient(transparent, rgb(8 12 24 / 78%) 85%);
+  pointer-events: none;
+}
+
+#scene.is-live::before {
+  opacity: 0;
+}
+
+#scene.is-gone {
+  opacity: 0;
+  transition: opacity 0.6s;
+  pointer-events: none;
+}
+
+#scene.is-failed {
+  display: none;
+}
+
+/* `auto` keeps it low, and lets a window too short for it be scrolled */
+#scene-welcome,
+#scene-card {
+  box-sizing: border-box;
+  width: min(420px, 100%);
+  margin-top: auto;
+}
+
+#scene h1 {
+  margin: 0;
+  font-size: clamp(3rem, 13vmin, 7rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-shadow: 0 2px 12px var(--uz-halo);
+}
+
+#scene-welcome p {
+  margin: 4px 0 12px;
+  font-size: clamp(1.1rem, 3vmin, 1.5rem);
+  text-shadow: 0 1px 4px var(--uz-halo);
+}
+
+#scene-news span {
+  display: block;
+}
+
+#scene-play {
+  width: 100%;
+  min-height: 60px;
+  font-size: 1.35rem;
+}
+
+#scene-card {
+  padding: 16px;
+  border-radius: var(--uz-r);
+  background: var(--uz-surface);
+  box-shadow: var(--uz-lift);
+}
+
+/* the one thing to press, as wide as the card */
+#scene-card .uz-btn--primary {
+  width: 100%;
+  min-height: 60px;
+  font-size: 1.25rem;
+}
+
+#scene-card[hidden],
+#scene-welcome[hidden],
+#scene-news[hidden] {
+  display: none;
+}
+
+#scene nav {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  right: 12px;
+  display: flex;
+  gap: 4px;
+}
+
+#scene nav a {
+  min-width: 44px;
+  padding: 10px 12px;
+  border-radius: var(--uz-r-s);
+  background: var(--uz-panel);
+  color: var(--uz-on);
+  text-align: center;
+  text-decoration: none;
+}
+
+#scene :focus-visible {
+  outline: 3px solid var(--uz-accent);
+  outline-offset: 2px;
+}
+
+@media (max-aspect-ratio: 1 / 1) {
+  #scene[open],
+  html[data-scene] #scene {
+    align-items: center;
+  }
+
+  #scene-welcome {
+    text-align: center;
+  }
+}
+
+/* a phone held sideways */
+@media (max-height: 480px) {
+  #scene {
+    padding-block: 12px;
+  }
+
+  #scene h1 {
+    font-size: 18vh;
+  }
+
+  #scene-welcome p {
+    margin-bottom: 8px;
+  }
+
+  #scene-play {
+    min-height: 48px;
+  }
+}

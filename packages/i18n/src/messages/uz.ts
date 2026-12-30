@@ -32,6 +32,10 @@ export default {
   'account.link': 'Yana bir kiriş usuli qöşiş',
   'account.telegram': 'Telegram orqali',
   'account.age': 'Tuğilgan sana',
+  'account.day': 'Kun',
+  'account.month': 'Oy',
+  'account.year': 'Yil',
+  'account.age.wrong': 'Bunday sana yöq.',
   'account.age.note':
     'Bir marta kiritiladi, keyin özgartirib bölmaydi. Yoşga qarab ayrim narsalar yopiq bölişi mumkin. 12 yoşga tölmaganlar uçun öyin yopiq.',
   'account.age.save': 'Saqlaş',
@@ -1158,4 +1162,11 @@ export default {
   'landing.night.title': 'Tunda mahalla',
   'landing.night.text': 'Qöşnilar bilan birga kunlik vazifalarni bajaring va haşarga qöşiling.',
   'landing.night.alt': 'Tungi köça, maşina faralari yölni yoritgan',
+  'scene.back.today': 'Bugun şu yerda töxtagan edingiz',
+  'scene.back.yesterday': 'Keça şu yerda töxtagan edingiz',
+  'scene.back.before': 'Oxirgi safar şu yerda töxtagan edingiz',
+  'scene.continue': 'Davom etiş',
+  'scene.show.today': 'Bugun {time} da salyut',
+  'scene.show.now': 'Salyut hozir boşlandi',
+  'scene.show.tomorrow': 'Ertaga {time} da salyut',
 };

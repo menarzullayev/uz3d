@@ -34,6 +34,10 @@ export default {
   'account.link': 'Add another way to sign in',
   'account.telegram': 'With Telegram',
   'account.age': 'Date of birth',
+  'account.day': 'Day',
+  'account.month': 'Month',
+  'account.year': 'Year',
+  'account.age.wrong': 'There is no such date.',
   'account.age.note':
     'You give it once and cannot change it later. Depending on age, some things may be closed. Under 12 cannot play.',
   'account.age.save': 'Save',
@@ -1161,4 +1165,11 @@ export default {
   'landing.night.title': 'Night: the mahalla',
   'landing.night.text': 'Do the day’s tasks with your neighbours and join the hashar.',
   'landing.night.alt': 'A night street lit by the car’s headlights',
+  'scene.back.today': 'You stopped here today',
+  'scene.back.yesterday': 'You stopped here yesterday',
+  'scene.back.before': 'Last time you stopped here',
+  'scene.continue': 'Continue',
+  'scene.show.today': 'Fireworks today at {time}',
+  'scene.show.now': 'The fireworks are on now',
+  'scene.show.tomorrow': 'Fireworks tomorrow at {time}',
 } satisfies Record<keyof typeof uz, string>;

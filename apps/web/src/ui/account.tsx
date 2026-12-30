@@ -4,7 +4,7 @@ import { type Key, type Lang, type Params, translate } from '@uz3d/i18n';
 import { useEffect, useRef, useState } from 'react';
 import type { Account, Me, Result } from '../net/account.ts';
 import type { Link } from '../net/index.ts';
-import { type Reply, saveFile, why, years } from './my-data.ts';
+import { bornOn, type Reply, saveFile, why, years } from './my-data.ts';
 import { SanctionList } from './sanction-list.tsx';
 import { read, YOUNG_KEY } from './settings.ts';
 import { Sheet, show } from './sheet.tsx';
@@ -45,6 +45,9 @@ function Twice({
   );
 }
 
+const numbers = (from: number, count: number, step = 1) => Array.from({ length: count }, (_, i) => from + i * step);
+const PARTS = ['day', 'month', 'year'] as const;
+
 /** The date of birth, asked once and said back as an age before it is kept for good. */
 export function AgeQuestion({
   lang,
@@ -59,22 +62,35 @@ export function AgeQuestion({
   go?: Key;
   note?: Key;
 }) {
-  const [born, setBorn] = useState('');
+  const [part, setPart] = useState({ day: '', month: '', year: '' });
+  const born = bornOn(part.day, part.month, part.year) ?? '';
   const t = (key: Key, values?: Params) => translate(lang, key, values);
+  const now = new Date().getFullYear();
+  const choices = { day: numbers(1, 31), month: numbers(1, 12), year: numbers(now, now - 1899, -1) };
   return (
     <section>
-      <label className="uz-field">
-        {t('account.age')}
-        <input
-          className="uz-input"
-          type="date"
-          autoComplete="bday"
-          min="1900-01-01"
-          max={new Date().toISOString().slice(0, 10)}
-          value={born}
-          onChange={(e) => setBorn(e.target.value)}
-        />
-      </label>
+      {/* three lists and not a date field: that one takes the order of the browser's language, month first in some */}
+      <fieldset className="uz-born">
+        <legend>{t('account.age')}</legend>
+        {PARTS.map((name) => (
+          <label key={name} className="uz-field">
+            {t(`account.${name}`)}
+            <select
+              className="uz-input"
+              name={name}
+              autoComplete={`bday-${name}`}
+              value={part[name]}
+              onChange={(e) => setPart({ ...part, [name]: e.target.value })}
+            >
+              <option value="" />
+              {choices[name].map((n) => (
+                <option key={n}>{n}</option>
+              ))}
+            </select>
+          </label>
+        ))}
+      </fieldset>
+      <p role="alert">{part.day && part.month && part.year && !born ? t('account.age.wrong') : ''}</p>
       <p>{t(note)}</p>
       {/* keyed by the date: a changed date is asked about again */}
       <Twice

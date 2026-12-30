@@ -43,6 +43,12 @@
   object-fit: cover;
 }
 
+/* a picture not asked for yet (landing.ts) would show its words, faintly, through the bar under the button. Unseen
+   but not hidden: a screen reader still has them */
+#landing img:not([src]) {
+  opacity: 0;
+}
+
 /* the words stand on the road, which is dark enough for them; the sky stays as it was */
 #landing article::after,
 #landing header::after {
