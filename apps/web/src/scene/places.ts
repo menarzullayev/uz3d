@@ -37,6 +37,12 @@ export const placeOf = (visit: number): PlaceName => {
   return names[visit % names.length];
 };
 
+/** The hour every scene is lit by, whatever the city's: the sun goes down. */
+export const SUNSET = 18.5;
+/** The hour to light the scene by when `part` (0..1) of the camera's flight is over: on through the day to the city's. */
+export const hourOf = (part: number, city: number) =>
+  (SUNSET + ((((city - SUNSET) % 24) + 24) % 24) * THREE.MathUtils.smootherstep(part, 0, 1)) % 24;
+
 /**
  * Where the camera stands and what it looks at, on ground `y` metres high. In a tall picture it steps back and behind the
  * car, or the car would be cut off.
