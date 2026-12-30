@@ -33,13 +33,20 @@ function visit(stored: Record<string, string> = {}, up = true) {
 test('a date said before the game line is open makes the guest it belongs to, and the line goes on as that guest', async () => {
   const v = visit();
   assert.equal(await v.service.me(), undefined);
-  assert.deepEqual(v.asked, [], 'who only looks at the page is no guest yet');
+  assert.equal(v.asked.length, 0, 'who only looks at the page is no guest yet');
   const said = await v.service.declareAge('1990-05-01');
   assert.equal(said.ok, true);
   assert.deepEqual(v.asked, ['/auth/guest -', '/me/age Bearer guest-1']);
   assert.equal(v.changes(), 1);
+  // The menu goes on as the guest just made: it is no other account.
+  assert.deepEqual(
+    await v.service.request('GET', '/me/sanctions').then((r) => (typeof r === 'string' ? r : r.status)),
+    200,
+  );
+  assert.equal((await v.service.declareAge('1990-05-01')).ok, true);
   await accounts('http://api', v.kept, v.ask, undefined)();
-  assert.deepEqual(v.asked.slice(2), ['/game/ticket Bearer guest-1'], 'one guest, not two');
+  assert.equal(v.asked.at(-1), '/game/ticket Bearer guest-1');
+  assert.equal(v.asked.filter((a) => a.startsWith('/auth/guest')).length, 1, 'one guest, not two');
 });
 
 test('no guest is made where there is a session, nor in place of a real account whose session has ended', async () => {

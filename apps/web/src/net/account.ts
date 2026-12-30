@@ -225,8 +225,8 @@ export function account(o: {
         if (switched()) return { ok: false, why: 'switched' };
         try {
           // not in place of a real account whose session has ended: that one is to sign in again
-          const guest = kept.get() || kept.signed() ? undefined : await keepGuest(await call('/auth/guest'), kept);
-          const r = await call('/me/age', guest ?? kept.get(), { birthDate });
+          if (!kept.get() && !kept.signed()) shown = await keepGuest(await call('/auth/guest'), kept);
+          const r = await call('/me/age', kept.get(), { birthDate });
           if (!r.ok) {
             // given already, perhaps by a call whose answer was lost: the line starts again with the age that is kept
             if (r.status === 409) changed();
