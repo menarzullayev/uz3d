@@ -8,10 +8,24 @@ import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import cobalt from '../../../../assets/registry/car-cobalt.json' with { type: 'json' };
 import { SKY } from '../engine/stage.ts';
 import { createPlates, type PlateSpot, plateSpot } from './plates.ts';
 
 type Corner = 'fl' | 'fr' | 'rl' | 'rr';
+/** Hero files rebuilt under a new name, as their registry entries (pipeline/cars/registry.mjs) name them. */
+const RENAMED: Record<string, typeof cobalt> = { cobalt };
+export const heroName = (kind: string, big: boolean) =>
+  RENAMED[kind]?.files[big ? 'high' : 'low'][0].path.split('/').pop() ?? `hero-${big ? 'high' : 'low'}-${kind}.glb`;
+/** A driver's door, in the car's frame (wheels on the road at y = 0, +z forward, +x left), from pipeline/cars. */
+export interface Door {
+  /** The line it turns about, x and z. */
+  hinge: [number, number];
+  /** Its handle while it is shut. */
+  handle: [number, number, number];
+}
+/** How far the door opens, rad. */
+export const DOOR_OPEN = 1.15;
 /** One entry of vehicles.json, written by pipeline/cars. */
 export interface CarInfo {
   name: string;
@@ -153,7 +167,7 @@ if ( vHas.x > .5 ) {
 export function fetchFleet(renderer: THREE.WebGLRenderer, big: boolean, hero?: string, base = 'assets/cars/') {
   const manager = new KTX2Loader().setTranscoderPath('basis/').detectSupport(renderer);
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const fine = (kind: string) => loader.loadAsync(`${base}hero-${big ? 'high' : 'low'}-${kind}.glb`);
+  const fine = (kind: string) => loader.loadAsync(`${base}${heroName(kind, big)}`);
   const first = hero ? { kind: hero, file: fine(hero) } : undefined;
   first?.file.catch(() => {}); // told when the car is put in place
   const all = Promise.all([
@@ -231,10 +245,26 @@ export async function loadFleet(
     uHas: { value: [] as THREE.Vector2[] },
     /** `HEADS` for every model. */
     uHeads: { value: [] as THREE.Vector4[] },
+    /** The player's driver door: the hinge's x and z and the angle, 0 shut. Its points bear 20 in `_surf.a` (model.mjs). */
+    uDoor: { value: new THREE.Vector3() },
   };
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, hurt);
     s.vertexShader = s.vertexShader
+      .replace(
+        '#include <beginnormal_vertex>',
+        `#include <beginnormal_vertex>
+        if ( doorPoint_() ) objectNormal.xz = swung_( objectNormal.xz );`,
+      )
+      .replace(
+        '#include <batching_pars_vertex>',
+        `#include <batching_pars_vertex>
+        attribute vec4 _surf; uniform int uHurt; uniform vec3 uDoor;
+        bool doorPoint_() {
+          return uDoor.z != 0. && int( getIndirectIndex( gl_DrawID ) ) == uHurt && mod( floor( _surf.a * 255. + .5 ), 60. ) == 20.;
+        }
+        vec2 swung_( vec2 p ) { float c = cos( uDoor.z ), s = sin( uDoor.z ); return vec2( c * p.x + s * p.y, c * p.y - s * p.x ); }`,
+      )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -246,6 +276,10 @@ export async function loadFleet(
         vLamps = float( own_ ? uOwnLamps : code_ / 1024 );
         vHas = vec3( uHas[ kind_ ], position.z - ( own_ ? uHalf.z : uHalves[ kind_ ].z ) );
         vHead = uHeads[ kind_ ];
+        if ( doorPoint_() ) {
+          transformed.xz = uDoor.xy + swung_( transformed.xz - uDoor.xy );
+          vHas.y = 0.; // no drawn saloon behind the glass of a door that stands open
+        }
         mat4 world_ = modelMatrix * batchingMatrix;
         vEye = transpose( mat3( world_ ) ) * ( cameraPosition - world_[ 3 ].xyz );
         if ( own_ || level_ > 0 ) {
@@ -271,7 +305,7 @@ export async function loadFleet(
       )
       .replace(
         '#include <color_pars_vertex>',
-        '#include <color_pars_vertex>\nattribute vec4 _surf; varying vec4 vSurf; varying vec3 vPaint; varying float vUp;\nuniform int uHurt; uniform vec4 uDamage; uniform vec3 uHalf; uniform vec4 uPlate; uniform float uCut; varying float vCut, vHurt, vBroken; varying vec3 vBody; float battered;\n' +
+        '#include <color_pars_vertex>\nvarying vec4 vSurf; varying vec3 vPaint; varying float vUp;\nuniform vec4 uDamage; uniform vec3 uHalf; uniform vec4 uPlate; uniform float uCut; varying float vCut, vHurt, vBroken; varying vec3 vBody; float battered;\n' +
           'uniform int uOwnKind, uOwnLamps; varying float vLamps; varying vec3 vHas, vEye; varying vec4 vHead;\n' +
           `uniform vec4 uHeads[ ${kinds.length} ]; uniform vec3 uHalves[ ${kinds.length} ]; uniform vec4 uPlates[ ${kinds.length} ]; uniform vec2 uHas[ ${kinds.length} ];`,
       )
@@ -413,6 +447,7 @@ export async function loadFleet(
     mineFine = '',
     fineIds: number[] = [],
     wanted = '';
+  const doors = new Map<string, Door>();
   /** Fetches the fine version of one car and puts it in place of the previous one. */
   const fetchFine = async (kind: string) => {
     wanted = kind;
@@ -423,6 +458,7 @@ export async function loadFleet(
       list: [string, THREE.BufferGeometry][] = [];
     g.scene.traverse((o) => {
       if (o instanceof THREE.Mesh) list.push([o.name, o.geometry]);
+      if (o.userData.door) doors.set(kind, o.userData.door as Door);
     });
     if (wanted !== kind) return false;
     for (const [n, i] of [...id]) if (fineIds.includes(i)) id.delete(n);
@@ -586,9 +622,21 @@ export async function loadFleet(
         wheel(POOL * 4 + i, mineKind, `${mineFine}${c}` as Corner, B, p.spin, i < 2 ? p.steer : 0, -p.susp[i]),
       );
     },
+    /** How dusty the street's paint and glass are, 0..1. */
+    dust(amount: number) {
+      hurt.uDust.value = amount;
+    },
     /** The lit lamps of the player's car: the bits of `LampBit`. */
     lamps(bits: number) {
       hurt.uOwnLamps.value = bits;
+    },
+    /** The driver's door of the player's car as it is drawn: none while only the street version is there. */
+    door: (): Door | undefined => (mineFine ? doors.get(mineKind) : undefined),
+    /** Opens it, 0 shut to 1 open. */
+    swing(open: number) {
+      const door = mineFine ? doors.get(mineKind) : undefined;
+      if (!door) hurt.uDoor.value.z = 0;
+      else hurt.uDoor.value.set(door.hinge[0], door.hinge[1], -open * DOOR_OPEN);
     },
     /**
      * Leaves out the player's own car above this height, for the view from the driver's seat: the pillars, the roof
