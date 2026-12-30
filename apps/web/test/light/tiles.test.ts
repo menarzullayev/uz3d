@@ -69,16 +69,53 @@ test('a wall that is shut at once is shut in its first frame, and is gone when i
   assert.equal(it.there, false);
 });
 
-test('tile by tile it closes over the page, and whoever opens it half way frees who waited for it', async () => {
+test('who waits for it to be shut goes on only when it is, also when somebody opens it meanwhile', async () => {
+  const { it, seen } = curtain();
+  let at = Number.NaN;
+  const shut = it.shut().then(() => {
+    at = seen.at(-1) ?? Number.NaN;
+  });
+  await run(CLOSING / 2);
+  assert.ok((seen.at(-1) ?? 0) > 0 && (seen.at(-1) ?? 0) < OPENING);
+  const open = it.open();
+  assert.equal(await told(shut), false);
+  await run(CLOSING);
+  assert.ok(await told(shut));
+  assert.equal(at, 0, 'the wall was whole when they were told');
+  assert.equal(await told(open), false);
+  await run(OPENING + 0.1);
+  assert.ok(await told(open), 'and then it opened by itself');
+  assert.equal(walls(), 0);
+});
+
+test('the last wish counts: shut again, it stays shut', async () => {
   const { it, seen } = curtain();
   const shut = it.shut();
   await run(CLOSING / 2);
-  assert.ok((seen.at(-1) ?? 0) > 0 && (seen.at(-1) ?? 0) < OPENING);
-  assert.equal(await told(shut), false);
   const open = it.open();
-  assert.ok(await told(shut));
-  await run(OPENING);
-  assert.ok(await told(open));
+  assert.equal(it.shut(), shut);
+  await run(CLOSING + OPENING);
+  assert.ok(await told(open), 'nobody waits for ever');
+  assert.equal(seen.at(-1), 0);
+  assert.equal(walls(), 1);
+  void it.open();
+  await run(OPENING + 0.1);
+});
+
+test('it goes by the clock: a device that draws two pictures a second opens it in the same time', async () => {
+  const { it, seen } = curtain();
+  void it.shut(true);
+  await run(0.1);
+  const from = seen.length;
+  void it.open();
+  for (let i = 0; i < Math.ceil(OPENING / 0.5); i++) {
+    clock += 500;
+    for (const f of frames.splice(0)) f(clock);
+  }
+  const way = seen.slice(from);
+  assert.ok(way.length >= 5 && way.every((t, i) => t > (way[i - 1] ?? 0)), `${way}`);
+  assert.equal(way[0], 0.5);
+  assert.equal(walls(), 0);
 });
 
 test('nothing to open is open, and for who asked for less motion no tile moves', async () => {
@@ -131,18 +168,78 @@ test('in the background, where no frame is drawn, both promises are kept all the
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const { it } = curtain();
   let [shut, open] = [false, false];
-  void it.shut().then(() => (shut = true));
-  await Promise.resolve();
+  void it.shut().then(() => {
+    shut = true;
+  });
+  const silence = async (ms: number) => {
+    t.mock.timers.tick(ms);
+    await Promise.resolve();
+  };
+  await silence(1600);
   assert.equal(shut, false);
-  t.mock.timers.tick(CLOSING * 2000 + 600);
-  await Promise.resolve();
+  await silence(1600);
   assert.ok(shut);
   assert.equal(walls(), 1);
-  void it.open().then(() => (open = true));
-  t.mock.timers.tick(OPENING * 2000 + 600);
-  await Promise.resolve();
+  void it.open().then(() => {
+    open = true;
+  });
+  await silence(1600);
+  await silence(1600);
   assert.ok(open);
   assert.equal(walls(), 0);
+});
+
+test('a page that is held up for a while does not lose its wall half way', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { it, seen } = curtain();
+  void it.shut(true);
+  await run(0.1);
+  void it.open();
+  await run(0.5);
+  t.mock.timers.tick(1600); // no frame in all this time
+  assert.equal(walls(), 1);
+  await run(0.1);
+  t.mock.timers.tick(1600);
+  assert.equal(walls(), 1);
+  assert.ok((seen.at(-1) ?? 0) < 1);
+  await run(OPENING);
+  assert.equal(walls(), 0);
+});
+
+/** A wall whose maker or drawing fails from the second time on; what the page was told of it. */
+async function failing(broken: 'make' | 'draw') {
+  let made = 0;
+  let drawn = 0;
+  const says: unknown[] = [];
+  const { error } = console;
+  console.error = (...all: unknown[]) => void says.push(all[0]);
+  const make = () => {
+    if (broken === 'make' && made++) throw new Error('no picture');
+    return {
+      draw() {
+        if (broken === 'draw' && drawn++ > 3) throw new Error('the card is lost');
+      },
+      dispose() {},
+    };
+  };
+  const it = createCurtain('a', false, 1, make as never);
+  const shut = it.shut();
+  await run(0.06);
+  if (broken === 'make') window.dispatchEvent(new window.Event('resize'));
+  await run(CLOSING);
+  console.error = error;
+  return { it, shut, says };
+}
+
+test('a wall that breaks goes, says so once, and nobody waits for it', async () => {
+  for (const broken of ['make', 'draw'] as const) {
+    const { it, shut, says } = await failing(broken);
+    assert.ok(await told(shut), broken);
+    assert.equal(walls(), 0, broken);
+    assert.equal(it.there, false, broken);
+    assert.equal(says.filter((s) => String(s).startsWith('the wall of tiles is gone')).length, 1, broken);
+    assert.equal(frames.length, 0, `${broken}: no more frames`);
+  }
 });
 
 test('when the city cannot be loaded the wall goes, so that the words for it are read', async () => {

@@ -12,7 +12,7 @@ export const share = (phase: Phase, since: number) =>
 /** How much sun there is for beams, by its height: once it is down, the shadows they are asked from are the moon's. */
 export const up = (height: number) => THREE.MathUtils.smoothstep(height, -0.02, 0.07);
 
-/** How much of each effect there is, 0 to 1 and a little over; 0 costs nothing but a test. */
+/** How much of each effect there is: 1 is all of it, the stronger looks go over it; 0 costs nothing but a test. */
 export interface Amounts {
   rays: number;
   depth: number;
@@ -29,8 +29,9 @@ export const LOOKS = {
   },
   // a: only what is far; b: as through a portrait lens, the fence at one's elbow soft too; c: only what is near.
   depth: { a: { far: 0.55, near: 0, wide: 3.5 }, b: { far: 1, near: 1, wide: 8 }, c: { far: 0, near: 1, wide: 5 } },
-  // How wet the street is and how clear its picture: a: just watered, b: pools after a shower, c: damp.
-  mirror: { a: { wet: 0.33, clear: 7.5 }, b: { wet: 0.9, clear: 1.2 }, c: { wet: 0.25, clear: 1.8 } },
+  // `wet` is how much water there is, and with it how wide the pools are; those mirror fully. `film` is how much of a mirror
+  // the damp asphalt between them is, 0 to 1. a: just watered, all of it a film; b: pools after a shower; c: damp.
+  mirror: { a: { wet: 0.33, film: 0.86 }, b: { wet: 0.9, film: 0.6 }, c: { wet: 0.25, film: 0.16 } },
   // How strongly what shines glows, and how far the colours go to those of film: a: an evening, b: a painting, c: as it is.
   glow: { a: { shine: 1.9, film: 1 }, b: { shine: 5, film: 2.4 }, c: { shine: 1.4, film: 0 } },
 } satisfies { [K in keyof Amounts]: Record<Look, unknown> };
@@ -65,7 +66,7 @@ void main() {
   }
   float to = max(dot(ray, toSun), 0.0);
   // Everything one looks at along a line through the sun lies in one plane with it: beams are a fan round the sun.
-  vec3 side = normalize(cross(toSun, vec3(0.0, 1.0, 0.0))), top = cross(side, toSun);
+  vec3 side = normalize(cross(toSun, vec3(0.0, 1.0, 0.0)) + vec3(1e-6, 0.0, 0.0)), top = cross(side, toSun);
   float turnOf = atan(dot(ray, top), dot(ray, side));
   float fan = wave(turnOf * 7.0 + seconds * 0.03) * 0.6 + wave(turnOf * 19.0 - seconds * 0.05) * 0.4;
   gl_FragColor = vec4(all * thick * (spread + (1.0 - spread) * to * to) * mix(1.0, smoothstep(0.2, 0.85, fan) * 1.9, fans),
@@ -100,7 +101,7 @@ void main() {
 }`;
 
 const ALL = `varying vec2 vUv;
-uniform sampler2D map, soft, rays; uniform vec2 one, clear; uniform vec4 much; uniform vec3 warmth; uniform mat4 forth;
+uniform sampler2D map, soft, rays; uniform vec2 one, clear; uniform float film; uniform vec4 much; uniform vec3 warmth; uniform mat4 forth;
 ${PLACE}
 ${FOCUS}
 float noise(vec2 p) {
@@ -140,7 +141,9 @@ void main() {
   vec4 seen = textureLod(map, vUv, 0.0);
   float d = textureLod(depth, vUv, 0.0).r;
   vec3 light = seen.rgb, at = placeAt(vUv, d);
-  float pool = 1.0 - clamp(seen.a, 0.0, 1.0), wet = min(pool * much.z, 1.0);
+  // What is only damp says up to 0.35 of itself (engine/shared.ts), standing water more.
+  float water = 1.0 - clamp(seen.a, 0.0, 1.0), pool = smoothstep(0.355, 0.42, water);
+  float wet = mix(film, 1.0, pool) * smoothstep(0.0, 0.05, water) * much.z;
   // The ground's one material covers the kerb and the path too. They are paler than asphalt, and dry sooner.
   wet *= 1.0 - smoothstep(0.16, 0.3, dot(light, vec3(0.2126, 0.7152, 0.0722)) - 0.012 * length(at));
   if (wet > 0.01 && d < 1.0) {
@@ -152,14 +155,16 @@ void main() {
     vec3 r = place(vUv + vec2(off.x, 0.0)) - at, l = at - place(vUv - vec2(off.x, 0.0));
     vec3 u = place(vUv + vec2(0.0, off.y)) - at, b = at - place(vUv - vec2(0.0, off.y));
     vec3 level = (vec4(0.0, 1.0, 0.0, 0.0) * world).xyz;
-    vec3 up = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(b.z) ? u : b));
+    vec3 across = cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(b.z) ? u : b);
+    float size = length(across);
+    vec3 up = size > 1e-9 ? across / size : level;
     up = mix(level, up, smoothstep(0.985, 0.995, dot(up, level)));
     up = normalize(up + (vec4(wave.x * 0.007, 0.0, wave.y * 0.007, 0.0) * world).xyz);
     vec3 to = reflect(way, up);
     float edge = pow(1.0 - max(dot(-way, up), 0.0), 5.0);
     // Standing water is dark but for what it mirrors; the city has put a blurred sky into it.
-    light *= 1.0 - 0.75 * smoothstep(0.3, 0.9, pool);
-    light = mix(light, mirrored(at + up * 0.0015 * length(at), to, 1.0 - smoothstep(0.3, 0.9, pool)), wet * (0.04 + 0.96 * edge));
+    light *= 1.0 - 0.75 * pool * much.z;
+    light = mix(light, mirrored(at + up * 0.0015 * length(at), to, 1.0 - pool), wet * (0.04 + 0.96 * edge));
   }
   if (much.y > 0.0) light = mix(light, texture2D(soft, vUv).rgb, smoothstep(0.0, 0.35, blurAt(at)));
   if (much.x > 0.0) {
@@ -231,6 +236,7 @@ export function createLens(
     ...{ soft: { value: soft.texture }, rays: { value: rays.texture }, much: { value: much } },
     ...{ warmth: { value: air.warmth }, forth: { value: new THREE.Matrix4() } },
     clear: { value: new THREE.Vector2(0.75, 1) },
+    film: { value: LOOKS.mirror[looks.mirror].film },
   });
   const { shadow } = sun as Sun;
   const size = new THREE.Vector2();

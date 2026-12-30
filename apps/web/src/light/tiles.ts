@@ -52,8 +52,8 @@ float noise(vec2 p) {
 }
 // Two squares laid over one another are the star: 1 on its edge, 0 in its middle.
 float star(vec2 p) { return min(max(abs(p.x), abs(p.y)), max(abs(p.x + p.y), abs(p.x - p.y)) * 0.70711) * 1.41421; }
-float stroke(float d, float at, float wide) { float e = fwidth(d); return 1.0 - smoothstep(wide - e, wide + e, abs(d - at)); }
-float fill(float d, float at) { float e = fwidth(d); return 1.0 - smoothstep(at - e, at + e, d); }
+float stroke(float d, float at, float wide) { float e = fwidth(d) + 1e-5; return 1.0 - smoothstep(wide - e, wide + e, abs(d - at)); }
+float fill(float d, float at) { float e = fwidth(d) + 1e-5; return 1.0 - smoothstep(at - e, at + e, d); }
 // The evening the wall stands in: warm low, blue above, and the sun a hand's breadth over the roofs.
 vec3 evening(vec3 to) {
   vec3 sun = normalize(vec3(0.55 + 0.5 * sin(shine), 0.42, 0.72));
@@ -126,13 +126,15 @@ function piece(form: [number, number][]) {
 /** Draws the wall `t` seconds after it began to open; 0 is shut. `seconds` moves the light over it. */
 export function wall(canvas: HTMLCanvasElement, look: Look, sharp = 1.5) {
   if (look === 'b') return { draw: curtain(canvas) as (t: number, seconds: number) => void, dispose() {} };
+  // A window that is folded away has no size.
+  const [across, down] = [Math.max(1, innerWidth), Math.max(1, innerHeight)];
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, sharp));
-  renderer.setSize(innerWidth, innerHeight, false);
+  renderer.setSize(across, down, false);
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // the shader writes the screen's own colours
-  const camera = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, 0.1, 100);
+  const camera = new THREE.PerspectiveCamera(34, across / down, 0.1, 100);
   // Eight stars and a half across the shorter side, as in the flat one.
-  const high = innerHeight / Math.max(44, Math.min(innerWidth, innerHeight) / 9);
+  const high = down / Math.max(44, Math.min(across, down) / 9);
   const away = high / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   camera.position.z = away;
   const uniforms = {
@@ -189,13 +191,22 @@ export function wall(canvas: HTMLCanvasElement, look: Look, sharp = 1.5) {
  * are always kept, also in a page in the background, which draws no frames, and when nothing had to move.
  */
 export interface Curtain {
-  /** Closes the wall over whatever the page shows, at once or tile by tile. Resolves when it is shut. */
+  /**
+   * Closes the wall over whatever the page shows, at once or tile by tile. Resolves when it is shut and not before, also
+   * when it is asked to open meanwhile; only where there can be no wall does it resolve without one.
+   */
   shut(atOnce?: boolean): Promise<void>;
-  /** Lets see what is there by now, and takes the wall away. Resolves when the last tile is gone. */
+  /**
+   * Lets see what is there by now, and takes the wall away; one that is still closing closes first. Resolves when the last
+   * tile is gone, or when somebody has shut it again.
+   */
   open(): Promise<void>;
   /** Whether any of it is before the page. */
   readonly there: boolean;
 }
+
+/** With no frame drawn for so long, ms, and as long again, nobody sees the tiles: they are where they were going. */
+const SILENT = 1500;
 
 /** The city could not be loaded: the loading screen has its words for it instead of its bar, and they must be read. */
 function failed() {
@@ -207,11 +218,14 @@ function failed() {
 export function createCurtain(look: Look, calm: boolean, sharp: number, make = wall): Curtain {
   let shown: { canvas: HTMLCanvasElement; wall: ReturnType<typeof wall> } | undefined;
   /** Where it stands, seconds of its opening, and how fast that goes on. */
-  let [t, pace, last, turn] = [0, 0, 0, 0];
+  let [t, pace] = [0, 0];
+  /** The moment of the last frame; before the first two there is none, for the first one still builds what it draws. */
+  let last = -1;
+  let [turn, shuts] = [0, 0];
   let told = () => {};
   let way = Promise.resolve();
-  let limit: ReturnType<typeof setTimeout> | undefined;
-  let over = false;
+  let watch: ReturnType<typeof setTimeout> | undefined;
+  let [drawn, over] = [false, false];
 
   function build() {
     const canvas = document.createElement('canvas');
@@ -221,7 +235,9 @@ export function createCurtain(look: Look, calm: boolean, sharp: number, make = w
     canvas.style.cssText =
       'position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:none;z-index:6;pointer-events:none;visibility:visible';
     document.body.append(canvas);
-    // A page that is an open dialog lies over everything but what is put there after it. A question asked later stays on top.
+    // A page that is an open dialog lies over everything but what is put there after it. A question asked later stays on
+    // top. The focus is left in the dialog on purpose: whoever shuts the wall over their own page closes that page too, and
+    // one that is still there when it opens is found as it was.
     if (over) {
       canvas.popover = 'manual';
       canvas.showPopover();
@@ -230,7 +246,12 @@ export function createCurtain(look: Look, calm: boolean, sharp: number, make = w
       return { canvas, wall: make(canvas, look, sharp) };
     } catch (e) {
       console.error('no glazed wall, a painted one:', e); // the card gives no second picture
+    }
+    try {
       return { canvas, wall: make(canvas, 'b') };
+    } catch (e) {
+      canvas.remove();
+      throw e;
     }
   }
   function remove() {
@@ -240,68 +261,91 @@ export function createCurtain(look: Look, calm: boolean, sharp: number, make = w
     shown?.canvas.remove();
     shown = undefined;
   }
-  function again() {
-    shown?.wall.dispose();
-    shown?.canvas.remove();
-    shown = build();
-  }
   /** It is where it was going, or has to be by now. */
   function end() {
-    clearTimeout(limit);
+    clearTimeout(watch);
     if (pace > 0) remove();
     else t = 0;
     pace = 0;
     told();
   }
+  /** There can be no wall any more, or there may be none: the page goes on without it, and so does whoever waits. */
+  function quit(why?: unknown) {
+    if (why) console.error('the wall of tiles is gone, the page goes on:', why);
+    pace = 1;
+    end();
+  }
+  function again() {
+    shown?.wall.dispose();
+    shown?.canvas.remove();
+    shown = undefined;
+    try {
+      shown = build();
+    } catch (e) {
+      quit(e);
+    }
+  }
   function frame(ms: number) {
     if (!shown) return;
     turn = requestAnimationFrame(frame);
-    if (failed()) {
-      pace = 1;
-      end();
-      return;
+    if (failed()) return quit();
+    drawn = true;
+    // By the clock, however few frames a device draws.
+    if (last > 0) t = THREE.MathUtils.clamp(t + ((ms - last) / 1000) * pace, 0, OPENING);
+    last = last < 0 ? 0 : ms;
+    try {
+      shown.wall.draw(calm ? 0 : t, calm ? 0 : ms / 1000);
+    } catch (e) {
+      return quit(e);
     }
-    // A page that is busy does not make the tiles jump.
-    t = THREE.MathUtils.clamp(t + Math.min((ms - (last || ms)) / 1000, 0.1) * pace, 0, OPENING);
-    last = ms;
-    shown.wall.draw(calm ? 0 : t, calm ? 0 : ms / 1000);
     if (calm) shown.canvas.style.opacity = String(1 - t / OPENING);
     if ((pace < 0 && t === 0) || (pace > 0 && t === OPENING)) end();
+  }
+  /** A page that is held up draws again after it; one in the background does not. */
+  function wait() {
+    clearTimeout(watch);
+    watch = setTimeout(() => {
+      if (!drawn) return end();
+      drawn = false;
+      wait();
+    }, SILENT);
   }
   /** `seconds` it takes from one end to the other, less than 0 to shut. Whoever waits for the other way is told too. */
   function go(seconds: number) {
     if (pace * seconds > 0) return way;
     told();
-    clearTimeout(limit);
     pace = (OPENING / seconds) * (calm ? 4 : 1);
-    limit = setTimeout(end, Math.abs(seconds) * 2000 + 500);
+    drawn = true;
+    wait();
     way = new Promise<void>((done) => {
       told = done;
     });
     return way;
+  }
+  function open(): Promise<void> {
+    if (!shown) return Promise.resolve();
+    if (pace >= 0) return go(OPENING);
+    const mine = shuts;
+    return way.then(() => (mine === shuts ? open() : undefined)); // not if it was asked to stay shut since
   }
   return {
     get there() {
       return !!shown;
     },
     shut(atOnce = false) {
+      shuts++;
       if (shown && pace === 0) return Promise.resolve();
       if (!shown) {
         over = document.querySelector('dialog[open]') !== null;
-        try {
-          shown = build();
-        } catch (e) {
-          console.error('no wall at all, the page goes on:', e);
-          document.querySelector('canvas.tiles')?.remove();
-          return Promise.resolve();
-        }
+        again();
+        if (!shown) return Promise.resolve();
         t = atOnce ? 0 : OPENING;
-        last = 0;
+        last = -1;
         addEventListener('resize', again);
         turn = requestAnimationFrame(frame);
       }
       return go(-CLOSING);
     },
-    open: () => (shown ? go(OPENING) : Promise.resolve()),
+    open,
   };
 }

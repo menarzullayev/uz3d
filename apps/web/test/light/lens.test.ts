@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { createLens, share } from '../../src/light/lens.ts';
+import { createLens, LOOKS as KNOBS, share } from '../../src/light/lens.ts';
 import { FLYING } from '../../src/scene/index.ts';
 
 const LOOKS = { rays: 'a', depth: 'a', mirror: 'a', glow: 'a' } as const;
@@ -44,4 +44,21 @@ test("the scene's light stands until the flight, is gone before its end, and nev
     flight.toSorted((a, b) => b - a),
   );
   assert.equal(share('driving', 0), 0);
+});
+
+test('the damp street mirrors as much as its look says, and pools fully in each of them', () => {
+  const films = (['a', 'b', 'c'] as const).map((mirror) => {
+    const lens = createLens({ shadow: { map: null } }, air, { ...LOOKS, mirror });
+    lens.amounts.mirror = 0.5;
+    let last: THREE.ShaderMaterial | undefined;
+    const city = new THREE.WebGLRenderTarget(8, 8, { depthTexture: new THREE.DepthTexture(8, 8) });
+    lens.through(city, (material) => (last = material), camera);
+    assert.equal(last?.uniforms.much.value.z, 0.5);
+    assert.match(last?.fragmentShader ?? '', /mix\(film, 1\.0, pool\)/);
+    return last?.uniforms.film.value;
+  });
+  assert.deepEqual(films, [KNOBS.mirror.a.film, KNOBS.mirror.b.film, KNOBS.mirror.c.film]);
+  // a: a film over all of it; b: more water, less film between the pools; c: least of both.
+  assert.ok(films[0] > films[1] && films[1] > films[2]);
+  assert.ok(KNOBS.mirror.b.wet > KNOBS.mirror.a.wet && KNOBS.mirror.a.wet > KNOBS.mirror.c.wet);
 });

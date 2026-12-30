@@ -50,7 +50,7 @@ const THROUGH = `#include <lights_fragment_end>
   #ifdef USE_MAP
     if (leafSun.w > 0.0 && vMapUv.x < 0.75) {
       // The side of the crown that looks to the sun burns, and the light goes on into it.
-      float outer = 0.18 + 0.82 * smoothstep(-1.5, 4.5, dot(vLeafOut, normalize(leafSun.xz)));
+      float outer = 0.18 + 0.82 * smoothstep(-1.5, 4.5, dot(vLeafOut, normalize(leafSun.xz + 1e-6)));
       float across = 0.35 + 0.65 * abs(dot(normal, (viewMatrix * vec4(leafSun.xyz, 0.0)).xyz));
       reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.5, 1.35, 0.5) * leafWarm * leafSun.w * outer * across * 2.6;
     }
@@ -60,7 +60,8 @@ const NEEDLES = `
   #ifdef USE_MAP
     if (leafSun.w > 0.0 && vMapUv.x < 0.75) {
       vec3 card = cross(dFdx(vViewPosition), dFdy(vViewPosition));
-      if (abs(dot(normalize(card), normalize(vViewPosition))) < 0.22) discard;
+      float along = dot(card, vViewPosition);
+      if (along * along < 0.0484 * dot(card, card) * dot(vViewPosition, vViewPosition)) discard;
     }
   #endif`;
 

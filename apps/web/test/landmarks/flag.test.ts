@@ -16,7 +16,8 @@ test("the wind finds its places in three's shader, works in metres, and leaves t
   };
   mesh.material.onBeforeCompile(shader as never, null as never);
   assert.match(shader.vertexShader, /flagAt\.z \+= flagWave/);
-  assert.match(shader.vertexShader, /objectNormal = normalize\(vec3\(-slope/);
+  assert.match(shader.vertexShader, /objectNormal = normalize\(vec3\(-slope, 0\.0, 1\.0\) \* mat3\(flagLocal\)\)/);
+  assert.doesNotMatch(shader.vertexShader, /sign\(/, 'the sign of a face that looks up is 0: no normal at all');
   assert.equal(shader.uniforms.flagTime, wind.time);
   assert.equal(shader.uniforms.flagLocal.value.elements[0], 4);
   assert.equal(shader.uniforms.flagBack.value.elements[0], 0.25);

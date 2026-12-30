@@ -79,16 +79,15 @@ const light: Feature = {
     const { sight, car } = PLACES[place];
     lens.at(sight.x, sight.z, ctx.find('ground')?.(car.x, car.z) ?? 0);
     if (!fx.calm) lens.seconds.value += dt;
-    const { wet, clear } = LOOKS.mirror[fx.look('mirror')];
     const sun = fx.on('rays') ? much * up(air.toSun.y) : 0;
     lens.amounts.rays = sun * LOOKS.rays[fx.look('rays')].strong;
     backlight.leafSun.value.set(...air.toSun.toArray(), sun);
     backlight.leafWarm.value.copy(air.warmth);
     lens.amounts.depth = fx.on('depth') ? much : 0;
-    lens.amounts.mirror = fx.on('mirror') ? much * clear : 0;
+    lens.amounts.mirror = fx.on('mirror') ? much : 0;
     lens.amounts.glow = fx.on('glow') ? much * LOOKS.glow[fx.look('glow')].film : 0;
     lens.glow = 1 + (LOOKS.glow[fx.look('glow')].shine - 1) * much * Number(fx.on('glow'));
-    if (fx.on('mirror') && phase !== 'flying') stage.day.soak(wet);
+    if (fx.on('mirror') && phase !== 'flying') stage.day.soak(LOOKS.mirror[fx.look('mirror')].wet);
   },
 };
 export default light;
